@@ -1,0 +1,14 @@
+services:
+  tools:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    working_dir: /app
+    volumes:
+      - .:/app
+      - venv:/opt/venv
+      - uv-cache:/root/.cache/uv
+
+volumes:
+  venv:
+  uv-cache:

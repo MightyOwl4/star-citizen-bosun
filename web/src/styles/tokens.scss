@@ -1,0 +1,137 @@
+// Design tokens — the only place raw colors/sizes are allowed.
+// Components consume these as CSS variables: color: var(--text-primary).
+//
+// Four official themes, finalized 2026-07-18 (docs/palette.html shows all):
+//   Onyx       (:root, dark default) — onyx/silver structure, palette blues
+//   Nightshade (data-theme)          — petrol surfaces, sand accents
+//   Dune       (data-theme)          — onyx surfaces, sand accents
+//   Sand       (data-theme, light default) — warm ink; no blue in it
+// Brand constants: Sand Tan #e1b382 · Sand Shadow #c89666 · Night Blue
+// #2d545e · Night Shadow #12343b · Leather #967253 · Umber Ink #382a1f ·
+// Onyx #49494b · Silver #8e8e90. Derived values are commented in place.
+//
+// Accent pattern (both themes): --accent is for accent-as-TEXT (nav
+// highlights, links, the logo via currentColor); --accent-bg + --on-accent
+// are for accent-as-FILL (primary buttons). Never fill with --accent.
+
+:root {
+  // Brand constants
+  --sand: #e1b382;
+  --sand-shadow: #c89666;
+  --night: #2d545e;
+  --night-shadow: #12343b;
+  --leather: #967253;
+  --umber: #382a1f;
+  --umber-soft: #4b3829; // umber + 20% leather (user-picked fill tone)
+  --onyx: #49494b;
+  --silver: #8e8e90;
+
+  // Surfaces (dark default — onyx family)
+  --bg: #2a2a2c; // onyx deepened
+  --bg-raised: #38383a; // onyx step between bg and border
+  --bg-hover: var(--onyx);
+  --border: #545457; // onyx lightened
+  --border-strong: #545457; // slot for higher-contrast outlines if needed
+
+  // Text
+  --text-primary: #e8e6e3; // warm off-white
+  --text-secondary: var(--silver);
+
+  // Accent — default voice of the app: the palette blues
+  --accent: #7fb0bd; // night blue lightened (accent-as-text)
+  --accent-bg: var(--night); // accent-as-fill (primary buttons)
+  --accent-pressed: var(--night-shadow);
+  --on-accent: #e8e6e3;
+
+  // Per-page accents — a page/layout wrapper overrides `--accent`;
+  // components only ever read var(--accent).
+  --accent-ledger: var(--sand);
+  --accent-pipeline: #7fb0bd;
+  --accent-wishlist: #cf9542; // sand deepened toward gold
+
+  // Status
+  --danger: #cf6a4f;
+  --warning: #cf9542;
+  --success: #8fae7e;
+
+  // Spacing scale
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 1rem;
+  --space-4: 1.5rem;
+  --space-5: 2.5rem;
+
+  // Type
+  --font-body: 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'Cascadia Mono', ui-monospace, monospace;
+}
+
+// Nightshade — petrol surfaces, sand accents; color lives in the walls.
+[data-theme='nightshade'] {
+  --bg: var(--night-shadow);
+  --bg-raised: #1a444f; // night-shadow → night midpoint
+  --bg-hover: var(--night);
+  --border: #33606c; // night lightened
+  --border-strong: #33606c;
+
+  --text-primary: #ece1c8;
+  --text-secondary: #b7ab90;
+
+  --accent: var(--sand);
+  --accent-bg: var(--sand);
+  --accent-pressed: var(--sand-shadow);
+  --on-accent: var(--night-shadow);
+
+  --accent-ledger: var(--sand);
+  --accent-pipeline: #7fb0bd;
+  --accent-wishlist: #cf9542;
+}
+
+// Dune — onyx surfaces, sand accents; dunes at night.
+[data-theme='dune'] {
+  --bg: #232326;
+  --bg-raised: #303034;
+  --bg-hover: #3c3c40;
+  --border: var(--onyx);
+  --border-strong: var(--onyx);
+
+  --text-primary: #e9e5dd;
+  --text-secondary: var(--silver);
+
+  --accent: var(--sand);
+  --accent-bg: var(--sand);
+  --accent-pressed: var(--sand-shadow);
+  --on-accent: #232326;
+
+  --accent-ledger: var(--sand);
+  --accent-pipeline: #7fb0bd;
+  --accent-wishlist: #cf9542;
+}
+
+// Sand — light default, "warm ink". For outward-facing surfaces (landing,
+// public profiles) and as an opt-in app theme. Deliberate tradeoffs,
+// user-approved: page bg favors color over max contrast (holds only large
+// UI elements; small text lives on the raised cream surfaces).
+[data-theme='sand'] {
+  --bg: #e4bb8f; // sand + 10% white
+  --bg-raised: #ece1c8; // cream (extracted from the palette reference)
+  --bg-hover: #d8ab7a;
+  --border: var(--sand-shadow);
+  --border-strong: #7a5f45; // leather deepened; ghost-button outlines
+
+  --text-primary: var(--umber);
+  --text-secondary: #54402f; // umber + 30% leather
+
+  --accent: var(--umber);
+  --accent-bg: var(--umber-soft);
+  --accent-pressed: var(--umber);
+  --on-accent: #f3e6cd;
+
+  --accent-ledger: var(--umber);
+  --accent-pipeline: var(--night); // blue allowed only as rare page accent
+  --accent-wishlist: #a8721f;
+
+  --danger: #a04a33;
+  --warning: #a8721f;
+  --success: #5c7a4d;
+}

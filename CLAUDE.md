@@ -1,0 +1,77 @@
+# Bosun — Star Citizen player companion (monorepo)
+
+Project name: **Bosun** (public-facing "SC Bosun"; chosen 2026-07-18) —
+the ship's officer for equipment, stores, and rigging. Packages:
+`@bosun/web`, Python package `bosun`.
+
+Two apps that work standalone or in tandem, tracking ore through
+mining → refinery → storage → transfer:
+
+- `desktop/` — Windows-only Python 3.12 + PyQt6 companion app:
+  hotkey-triggered screen capture + OCR of in-game screens, local SQLite
+  ledger, overlay/confirm UI. uv-managed; see `desktop/README.md`.
+  Commands (all containerized): `make sync` / `make test` / `make lint`
+  in `desktop/`; `make dev` (GUI) is a host-run exception needing an OK.
+- `web/` — Vite + React 19 + TypeScript strict + TanStack Query + Supabase
+  (used as a plain relational store; static hosting on Vercel/CloudFront):
+  ledger views, planning, wishlist; must be useful without the desktop app
+  running. Conventions contract: `web/FRONTEND_ARCHITECTURE.md`.
+  Dev server: `docker compose up` in `web/` (port 5173); tests:
+  `docker compose run --rm web npm run test:run`.
+- `shared/` — contracts both apps depend on: ledger schema, closed
+  vocabularies (ores, refineries, methods), sync/API contract.
+
+Read `ARCHITECTURE.md` for the bird's-eye view and hard constraints,
+`RESEARCH.md` for the feasibility research behind every major decision.
+
+## How we develop (spec-driven, loose)
+
+We follow the speckit *pattern* — specify → clarify → plan → tasks →
+implement — but **not** its tooling. Guide the process manually:
+
+- Each feature gets a folder `specs/<scope>/NNN-short-name/` where scope is
+  `shared` (spans both apps), `web`, or `desktop`. `NNN` is globally
+  sequential across all three scopes (001, 002, … — never reused).
+- Inside, in lifecycle order: `spec.md` (what & why, no tech), then
+  `plan.md` (how, per-app breakdown for shared features), then `tasks.md`
+  (dependency-ordered), then implementation in the app dirs.
+- Clarifying questions get asked before planning; answers are folded back
+  into `spec.md`, not kept as a separate transcript.
+- **Do not run `.specify/scripts/`** and do not invoke the `/speckit-*`
+  skills unless the user explicitly asks. The templates in
+  `.specify/templates/` are fine as starting points for spec/plan/tasks
+  files — copy the shape, skip the script-driven ceremony.
+- **No forced branching.** Never auto-create feature branches. Work on the
+  current branch; the user decides if/when to branch. Commit only when
+  asked.
+
+## Command execution rules
+
+- **Host commands go through git-bash** (the Bash tool, POSIX syntax) for
+  anything git/grep/sed-like — looking up or manipulating source code.
+  Use PowerShell only when something is genuinely Windows-specific.
+- **Never invoke project third-party dependencies directly on the host**
+  (no host `pip install`, `npm install`, or running the project's
+  libraries/tools on host). Supply-chain-attack containment: all
+  dependency installation and execution happens in Docker —
+  - `web/` gets a docker-compose setup (created with the project);
+  - Python work runs in a base `python` image with the repo mounted.
+  Host-native tools that are fine: git, editors, docker itself, and
+  stock OS utilities. If a task seems to require breaking this rule
+  (e.g. live screen-capture testing needs host access), stop and ask.
+
+## Hard constraints (from RESEARCH.md — EULA/anti-cheat posture)
+
+Never, in any code in this repo: read game memory, inject/hook into the
+game process, modify game files, or automate game input. Capture is
+passive and external (hotkey-triggered screenshots), display is a separate
+topmost window or second screen. OCR runs on CPU in short bursts at low
+process priority.
+
+## Environment notes
+
+- Windows 11 host. Per the execution rules above, Python + Tesseract +
+  all pip packages live in Docker, not on the host (the host `py` 3.14
+  exists but is not for project work).
+- The desktop capture agent is Windows-only by design; ledger/web layers
+  stay portable.

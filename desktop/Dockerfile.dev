@@ -1,0 +1,16 @@
+# Dev/test image for the desktop app's non-GUI layers (parsers, OCR, ledger).
+# The PyQt6 GUI itself runs on the Windows host — see README.
+FROM python:3.12-bookworm
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        tesseract-ocr \
+        libglib2.0-0 \
+        libgl1 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /usr/local/bin/
+
+ENV UV_LINK_MODE=copy \
+    UV_PROJECT_ENVIRONMENT=/opt/venv
+
+WORKDIR /app

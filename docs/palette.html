@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bosun — themes</title>
+<style>
+  body { margin: 0; padding: 28px; background: #17181c; color: #e6ebf5;
+         font-family: 'Segoe UI', system-ui, sans-serif; }
+  h1 { font-size: 19px; letter-spacing: .07em; text-transform: uppercase; margin: 0 0 4px; }
+  .sub { color: #98a0b0; font-size: 13px; margin: 0 0 24px; }
+  .themes { display: flex; gap: 18px; flex-wrap: wrap; align-items: flex-start; }
+
+  h2 { font-size: 13px; letter-spacing: .06em; text-transform: uppercase;
+       color: #e1b382; margin: 4px 0 10px; }
+  .palettes { display: flex; gap: 34px; flex-wrap: wrap; margin-bottom: 26px; }
+  .swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+  .sw { width: 92px; border-radius: 8px; overflow: hidden; font-size: 11px; }
+  .sw .c { height: 54px; }
+  .sw .l { background: #101216; color: #b8bfcc; padding: 5px 8px; }
+
+  /* A — deep blue & tan (dark utility) */
+  .theme-a {
+    --bg: #12343b; --bg-raised: #1a444f; --border: #33606c;
+    --text: #ece1c8; --text-2: #b7ab90;
+    --accent: #e1b382; --success: #8fae7e; --danger: #cf6a4f;
+  }
+  /* B — onyx/silver structure + palette blues (rose gold dropped) */
+  .theme-b {
+    --bg: #2a2a2c; --bg-raised: #38383a; --border: #545457;
+    --text: #e8e6e3; --text-2: #8e8e90;
+    --accent: #7fb0bd; --accent-bg: #2d545e; --on-accent: #e8e6e3;
+    --success: #8fae7e; --danger: #cf6a4f;
+  }
+  /* E — light editorial, warm ink: blues → umber/leather */
+  .theme-e {
+    --bg: #e4bb8f; --bg-raised: #ece1c8; --border: #c89666;
+    --border-strong: #7a5f45;
+    --text: #382a1f; --text-2: #54402f;
+    --accent: #382a1f; --accent-bg: #4b3829; --on-accent: #f3e6cd;
+    --success: #5c7a4d; --danger: #a04a33;
+  }
+  /* C — hybrid: onyx/silver structure, sand & petrol accents, no gold */
+  .theme-c {
+    --bg: #232326; --bg-raised: #303034; --border: #49494b;
+    --text: #e9e5dd; --text-2: #8e8e90;
+    --accent: #e1b382; --success: #8fae7e; --danger: #cf6a4f;
+  }
+
+  .app { width: 430px; background: var(--bg); border: 1px solid var(--border);
+         border-radius: 12px; overflow: hidden; color: var(--text); }
+  .bar { display: flex; align-items: center; gap: 10px; padding: 12px 16px;
+         border-bottom: 1px solid var(--border); }
+  .bar svg { width: 25px; height: 25px; color: var(--accent); }
+  .bar .name { font-weight: 600; letter-spacing: .12em; font-size: 13px; }
+  .bar nav { margin-left: auto; display: flex; gap: 13px; font-size: 12px;
+             color: var(--text-2); }
+  .bar nav .on { color: var(--accent); font-weight: 600; }
+  .pad { padding: 14px 16px; }
+  .card { background: var(--bg-raised); border: 1px solid var(--border);
+          border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; }
+  .card h3 { margin: 0 0 10px; font-size: 11.5px; letter-spacing: .05em;
+             text-transform: uppercase; color: var(--text-2); }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th { text-align: left; color: var(--text-2); font-weight: 600; font-size: 10.5px;
+       text-transform: uppercase; letter-spacing: .05em; padding: 4px 6px; }
+  td { padding: 6px; border-top: 1px solid var(--border); }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .chip { display: inline-block; padding: 2px 8px; border-radius: 99px;
+          font-size: 10.5px; font-weight: 600; }
+  .chip.ok  { background: color-mix(in srgb, var(--success) 22%, transparent);
+              color: var(--success); }
+  .chip.low { background: color-mix(in srgb, var(--danger) 22%, transparent);
+              color: var(--danger); }
+  .btnrow { display: flex; gap: 10px; }
+  .btn { padding: 7px 14px; border-radius: 7px; font-size: 12.5px; font-weight: 600;
+         border: 1px solid transparent; }
+  .btn.primary { background: var(--accent-bg, var(--accent));
+                 color: var(--on-accent, var(--bg)); }
+  .btn.ghost { border-color: var(--border-strong, var(--border));
+               color: var(--text-2); }
+  .cap { font-size: 11.5px; color: #98a0b0; margin-top: 8px; max-width: 430px; }
+  .cap b { color: #cfd6e2; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="mark-angular" viewBox="0 0 100 100">
+    <g transform="rotate(-28 50 58)" fill="currentColor" stroke="none">
+      <polygon points="10,44.5 14.8,47.2 14.8,52.8 10,55.5 5.2,52.8 5.2,47.2"
+               fill="none" stroke="currentColor" stroke-width="3"/>
+      <polygon points="16,45 58,48 58,54 16,55"/>
+      <path fill-rule="evenodd" d="M58,50 L68,45 L78,50 L83,60 L78,70 L68,75 L58,70 L53,60 Z
+               M68,45.8 L71.2,49 L68,52.2 L64.8,49 Z"/>
+      <polygon points="18.5,55 62,71 56,76 17,59"/>
+    </g>
+  </symbol>
+</svg>
+
+<h1>Palette candidates — same UI, tokens only</h1>
+<p class="sub">Four official themes (2026-07-18): <b>1 Nightshade</b> ·
+<b>2 Onyx (dark default)</b> · <b>3 Dune</b> · <b>4 Sand (light default)</b>.
+All live in web/src/styles/tokens.scss as data-theme blocks.</p>
+
+<div class="palettes">
+  <div>
+    <h2>Deep blue &amp; tan (canonical)</h2>
+    <div class="swatches">
+      <div class="sw"><div class="c" style="background:#e1b382"></div><div class="l">Sand Tan<br>#e1b382</div></div>
+      <div class="sw"><div class="c" style="background:#c89666"></div><div class="l">Sand Shadow<br>#c89666</div></div>
+      <div class="sw"><div class="c" style="background:#2d545e"></div><div class="l">Night Blue<br>#2d545e</div></div>
+      <div class="sw"><div class="c" style="background:#12343b"></div><div class="l">Night Shadow<br>#12343b</div></div>
+      <div class="sw"><div class="c" style="background:#967253"></div><div class="l">Leather*<br>#967253</div></div>
+      <div class="sw"><div class="c" style="background:#382a1f"></div><div class="l">Umber Ink*<br>#382a1f</div></div>
+    </div>
+    <p style="font-size:11px;color:#98a0b0;margin:8px 0 0">* extracted from the reference image
+    (4% / 2% coverage), not part of the published four-color palette.</p>
+  </div>
+  <div>
+    <h2>Precious metals</h2>
+    <div class="swatches">
+      <div class="sw"><div class="c" style="background:#bd8c7d"></div><div class="l">Rose Gold<br>#bd8c7d</div></div>
+      <div class="sw"><div class="c" style="background:#d1bfa7"></div><div class="l">Soft Gold<br>#d1bfa7</div></div>
+      <div class="sw"><div class="c" style="background:#8e8e90"></div><div class="l">Silver<br>#8e8e90</div></div>
+      <div class="sw"><div class="c" style="background:#49494b"></div><div class="l">Onyx<br>#49494b</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="themes">
+
+  <div>
+    <div class="app theme-a">
+      <div class="bar">
+        <svg><use href="#mark-angular"/></svg><span class="name">BOSUN</span>
+        <nav><span class="on">Inventory</span><span>Wishlist</span><span>Loadouts</span><span>Craft</span></nav>
+      </div>
+      <div class="pad">
+        <div class="card">
+          <h3>Inventory — Port Tressler</h3>
+          <table>
+            <tr><th>Material</th><th>Tier</th><th style="text-align:right">SCU</th><th>State</th></tr>
+            <tr><td>Agricium</td><td>T2</td><td class="num">12.5</td><td><span class="chip ok">stored</span></td></tr>
+            <tr><td>Hadanite</td><td>—</td><td class="num">7</td><td><span class="chip ok">stored</span></td></tr>
+            <tr><td>Quantanium</td><td>T1</td><td class="num">0.8</td><td><span class="chip low">need 3.2</span></td></tr>
+          </table>
+        </div>
+        <div class="btnrow"><span class="btn primary">Add to wishlist</span><span class="btn ghost">Refine plan</span></div>
+      </div>
+    </div>
+    <p class="cap"><b>1 · Nightshade.</b> Petrol Night-Shadow surfaces, sand accents —
+    the surfaces themselves carry color. Distinctive, warm, branded.</p>
+  </div>
+
+  <div>
+    <div class="app theme-b">
+      <div class="bar">
+        <svg><use href="#mark-angular"/></svg><span class="name">BOSUN</span>
+        <nav><span class="on">Inventory</span><span>Wishlist</span><span>Loadouts</span><span>Craft</span></nav>
+      </div>
+      <div class="pad">
+        <div class="card">
+          <h3>Inventory — Port Tressler</h3>
+          <table>
+            <tr><th>Material</th><th>Tier</th><th style="text-align:right">SCU</th><th>State</th></tr>
+            <tr><td>Agricium</td><td>T2</td><td class="num">12.5</td><td><span class="chip ok">stored</span></td></tr>
+            <tr><td>Hadanite</td><td>—</td><td class="num">7</td><td><span class="chip ok">stored</span></td></tr>
+            <tr><td>Quantanium</td><td>T1</td><td class="num">0.8</td><td><span class="chip low">need 3.2</span></td></tr>
+          </table>
+        </div>
+        <div class="btnrow"><span class="btn primary">Add to wishlist</span><span class="btn ghost">Refine plan</span></div>
+      </div>
+    </div>
+    <p class="cap"><b>2 · Onyx — dark default.</b> Onyx/silver structure with the palette
+    blues: Night Blue #2d545e as fills, its lighter cousin #7fb0bd as accent
+    text/nav/logo. Differs from Dune only in accent hue.</p>
+  </div>
+
+  <div>
+    <div class="app theme-c">
+      <div class="bar">
+        <svg><use href="#mark-angular"/></svg><span class="name">BOSUN</span>
+        <nav><span class="on">Inventory</span><span>Wishlist</span><span>Loadouts</span><span>Craft</span></nav>
+      </div>
+      <div class="pad">
+        <div class="card">
+          <h3>Inventory — Port Tressler</h3>
+          <table>
+            <tr><th>Material</th><th>Tier</th><th style="text-align:right">SCU</th><th>State</th></tr>
+            <tr><td>Agricium</td><td>T2</td><td class="num">12.5</td><td><span class="chip ok">stored</span></td></tr>
+            <tr><td>Hadanite</td><td>—</td><td class="num">7</td><td><span class="chip ok">stored</span></td></tr>
+            <tr><td>Quantanium</td><td>T1</td><td class="num">0.8</td><td><span class="chip low">need 3.2</span></td></tr>
+          </table>
+        </div>
+        <div class="btnrow"><span class="btn primary">Add to wishlist</span><span class="btn ghost">Refine plan</span></div>
+      </div>
+    </div>
+    <p class="cap"><b>3 · Dune.</b> Onyx surfaces with the sand-tan accent — dunes at
+    night. Neutral canvas for data, brand warmth only where you interact.</p>
+  </div>
+
+  <div>
+    <div class="app theme-e">
+      <div class="bar">
+        <svg><use href="#mark-angular"/></svg><span class="name">BOSUN</span>
+        <nav><span class="on">Inventory</span><span>Wishlist</span><span>Loadouts</span><span>Craft</span></nav>
+      </div>
+      <div class="pad">
+        <div class="card">
+          <h3>Inventory — Port Tressler</h3>
+          <table>
+            <tr><th>Material</th><th>Tier</th><th style="text-align:right">SCU</th><th>State</th></tr>
+            <tr><td>Agricium</td><td>T2</td><td class="num">12.5</td><td><span class="chip ok">stored</span></td></tr>
+            <tr><td>Hadanite</td><td>—</td><td class="num">7</td><td><span class="chip ok">stored</span></td></tr>
+            <tr><td>Quantanium</td><td>T1</td><td class="num">0.8</td><td><span class="chip low">need 3.2</span></td></tr>
+          </table>
+        </div>
+        <div class="btnrow"><span class="btn primary">Add to wishlist</span><span class="btn ghost">Refine plan</span></div>
+        <div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border)">
+          <div style="font-size:10.5px; color:var(--text-2); text-transform:uppercase;
+                      letter-spacing:.05em; margin-bottom:6px">Fill weight test — umber → leather</div>
+          <div class="btnrow" style="flex-wrap:wrap; gap:6px">
+            <span class="btn primary" style="background:#382a1f">#382a1f</span>
+            <span class="btn primary" style="background:#4b3829">#4b3829</span>
+            <span class="btn primary" style="background:#54402f">#54402f</span>
+            <span class="btn primary" style="background:#5e4734">#5e4734</span>
+            <span class="btn primary" style="background:#674e39">#674e39</span>
+            <span class="btn primary" style="background:#967253">#967253</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="cap"><b>4 · Sand — light default.</b> Warm ink: sand #e4bb8f page, cream
+    cards, umber #382a1f ink; button fill <b>#4b3829</b> ("umber soft", umber +
+    20% leather, ~7.8:1 with cream text). Fill-weight strip kept for reference.</p>
+  </div>
+
+</div>
+
+</body>
+</html>

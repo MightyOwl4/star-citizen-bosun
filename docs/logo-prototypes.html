@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bosun — logo prototypes</title>
+<style>
+  body { margin: 0; padding: 32px; background: #171a21; color: #e6ebf5;
+         font-family: 'Segoe UI', system-ui, sans-serif; }
+  h1 { font-size: 20px; letter-spacing: .08em; text-transform: uppercase; margin: 0 0 4px; }
+  p.sub { color: #8b94a8; margin: 0 0 28px; font-size: 14px; }
+  .variant { margin-bottom: 36px; }
+  .variant h2 { font-size: 14px; color: #d9a73f; letter-spacing: .06em;
+                text-transform: uppercase; margin: 0 0 10px; }
+  .row { display: flex; gap: 14px; align-items: stretch; flex-wrap: wrap; }
+  .tile { border-radius: 10px; display: flex; align-items: center;
+          justify-content: center; padding: 18px; }
+  .dark  { background: #0b0e14; border: 1px solid #232b3d; }
+  .light { background: #f2f0ea; border: 1px solid #d8d4c8; }
+  .big svg { width: 150px; height: 150px; }
+  .strip { background: #0b0e14; border: 1px solid #232b3d; border-radius: 10px;
+           display: flex; align-items: flex-end; gap: 22px; padding: 18px 22px; }
+  .strip figure { margin: 0; text-align: center; }
+  .strip figcaption { color: #8b94a8; font-size: 11px; margin-top: 8px; }
+  .gold { color: #d9a73f; }
+  .ink  { color: #2a2e38; }
+  .pale { color: #e6ebf5; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <!-- ===== 1. CLASSIC — smooth silhouette ===== -->
+    <symbol id="mark-classic" viewBox="0 0 100 100">
+      <g transform="rotate(-28 50 58)" fill="currentColor" stroke="none">
+        <circle cx="10.5" cy="50" r="5" fill="none" stroke="currentColor" stroke-width="3"/>
+        <polygon points="16,45.5 58,48 58,54 16,54.5"/>
+        <path fill-rule="evenodd" d="M83,60 A15,15 0 1,1 53,60 A15,15 0 1,1 83,60 Z
+                 M71.2,49 A3.2,3.2 0 1,1 64.8,49 A3.2,3.2 0 1,1 71.2,49 Z"/>
+        <path d="M19,54 Q42,62 60,71 L55.5,75.5 Q36,65 17.5,58 Z"/>
+      </g>
+    </symbol>
+
+    <!-- ===== 2. ANGULAR — faceted sci-fi cut ===== -->
+    <symbol id="mark-angular" viewBox="0 0 100 100">
+      <g transform="rotate(-28 50 58)" fill="currentColor" stroke="none">
+        <polygon points="10,44.5 14.8,47.2 14.8,52.8 10,55.5 5.2,52.8 5.2,47.2"
+                 fill="none" stroke="currentColor" stroke-width="3"/>
+        <polygon points="16,45 58,48 58,54 16,55"/>
+        <path fill-rule="evenodd" d="M58,50 L68,45 L78,50 L83,60 L78,70 L68,75 L58,70 L53,60 Z
+                 M68,45.8 L71.2,49 L68,52.2 L64.8,49 Z"/>
+        <polygon points="18.5,55 62,71 56,76 17,59"/>
+      </g>
+    </symbol>
+
+    <!-- ===== 3. BADGE — roundel / app icon ===== -->
+    <symbol id="badge" viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r="45" fill="none" stroke="currentColor" stroke-width="4.5"/>
+      <use href="#mark-classic" x="17" y="14" width="66" height="66"/>
+      <g fill="currentColor">
+        <circle cx="34" cy="83.5" r="1.8"/>
+        <circle cx="50" cy="86.5" r="1.8"/>
+        <circle cx="66" cy="83.5" r="1.8"/>
+      </g>
+    </symbol>
+
+    <!-- ===== 4. ORBIT — whistle with orbit ring ===== -->
+    <symbol id="orbit" viewBox="0 0 100 100">
+      <g fill="none" stroke="currentColor" stroke-width="2.4">
+        <ellipse cx="50" cy="55" rx="46" ry="15" transform="rotate(-18 50 55)"/>
+      </g>
+      <circle cx="89" cy="38" r="3.4" fill="currentColor"/>
+      <use href="#mark-classic" x="10" y="12" width="80" height="80"/>
+    </symbol>
+  </defs>
+</svg>
+
+<h1>Bosun — logo prototypes</h1>
+<p class="sub">The bosun's call: tube, buoy, keel, lanyard ring. Flat vector, token colors
+(#d9a73f gold on #0b0e14). Right-hand strip shows true 64 / 32 / 16 px rendering.</p>
+
+<div class="variant">
+  <h2>1 · Classic call</h2>
+  <div class="row">
+    <div class="tile dark big gold"><svg><use href="#mark-classic"/></svg></div>
+    <div class="tile light big ink"><svg><use href="#mark-classic"/></svg></div>
+    <div class="tile dark big pale"><svg><use href="#mark-classic"/></svg></div>
+    <div class="strip gold">
+      <figure><svg width="64" height="64"><use href="#mark-classic"/></svg><figcaption>64</figcaption></figure>
+      <figure><svg width="32" height="32"><use href="#mark-classic"/></svg><figcaption>32</figcaption></figure>
+      <figure><svg width="16" height="16"><use href="#mark-classic"/></svg><figcaption>16</figcaption></figure>
+    </div>
+  </div>
+</div>
+
+<div class="variant">
+  <h2>2 · Angular (sci-fi facets)</h2>
+  <div class="row">
+    <div class="tile dark big gold"><svg><use href="#mark-angular"/></svg></div>
+    <div class="tile light big ink"><svg><use href="#mark-angular"/></svg></div>
+    <div class="tile dark big pale"><svg><use href="#mark-angular"/></svg></div>
+    <div class="strip gold">
+      <figure><svg width="64" height="64"><use href="#mark-angular"/></svg><figcaption>64</figcaption></figure>
+      <figure><svg width="32" height="32"><use href="#mark-angular"/></svg><figcaption>32</figcaption></figure>
+      <figure><svg width="16" height="16"><use href="#mark-angular"/></svg><figcaption>16</figcaption></figure>
+    </div>
+  </div>
+</div>
+
+<div class="variant">
+  <h2>3 · Badge / app-icon roundel</h2>
+  <div class="row">
+    <div class="tile dark big gold"><svg><use href="#badge"/></svg></div>
+    <div class="tile light big ink"><svg><use href="#badge"/></svg></div>
+    <div class="tile dark big pale"><svg><use href="#badge"/></svg></div>
+    <div class="strip gold">
+      <figure><svg width="64" height="64"><use href="#badge"/></svg><figcaption>64</figcaption></figure>
+      <figure><svg width="32" height="32"><use href="#badge"/></svg><figcaption>32</figcaption></figure>
+      <figure><svg width="16" height="16"><use href="#badge"/></svg><figcaption>16</figcaption></figure>
+    </div>
+  </div>
+</div>
+
+<div class="variant">
+  <h2>4 · Orbit (space nod)</h2>
+  <div class="row">
+    <div class="tile dark big gold"><svg><use href="#orbit"/></svg></div>
+    <div class="tile light big ink"><svg><use href="#orbit"/></svg></div>
+    <div class="tile dark big pale"><svg><use href="#orbit"/></svg></div>
+    <div class="strip gold">
+      <figure><svg width="64" height="64"><use href="#orbit"/></svg><figcaption>64</figcaption></figure>
+      <figure><svg width="32" height="32"><use href="#orbit"/></svg><figcaption>32</figcaption></figure>
+      <figure><svg width="16" height="16"><use href="#orbit"/></svg><figcaption>16</figcaption></figure>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,16 @@
+// Shared SCSS mixins. Pull in with a *relative* @use, e.g. from a
+// component: @use '../../styles/mixins'; (the @/ alias doesn't work in SCSS).
+
+@mixin panel {
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: var(--space-3);
+}
+
+@mixin focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
