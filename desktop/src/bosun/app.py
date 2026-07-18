@@ -1,15 +1,65 @@
-"""PyQt6 entry point. GUI imports stay inside main() so the non-GUI
-layers (capture parsing, OCR, ledger) remain importable in the headless
-test container."""
+"""Application entry point.
+
+GUI imports stay INSIDE main() so every non-GUI layer (extract, vocab,
+sync) remains importable headless — tests and the CLI never touch Qt.
+"""
+
+from __future__ import annotations
 
 
 def main() -> int:
-    from PyQt6.QtWidgets import QApplication, QLabel, QMainWindow
+    from PyQt6.QtCore import QObject, pyqtSignal
+    from PyQt6.QtWidgets import QApplication, QLabel, QMainWindow, QVBoxLayout, QWidget
+
+    from bosun.capture.hotkey import grab_primary_monitor, start_hotkey_listener
+    from bosun.config import load_config
+    from bosun.extract.base import make_extractor
+    from bosun.extract.validate import validate_screen
+    from bosun.sync.refinery import push_screen
+    from bosun.ui.confirm import show_confirm_dialog
+    from bosun.vocab import default_cache_path, fetch_vocab, load_vocab, save_vocab
+
+    config = load_config()
+    vocab_path = default_cache_path()
+    if vocab_path.exists():
+        vocab = load_vocab(vocab_path)
+    elif config.supabase_url:
+        vocab = fetch_vocab(config.supabase_url, config.supabase_key)
+        save_vocab(vocab, vocab_path)
+    else:
+        print("configure BOSUN_SUPABASE_URL (or ~/.bosun/config.json) first")
+        return 2
 
     app = QApplication([])
+
+    class Bridge(QObject):
+        # hotkey fires on a pynput thread; Qt work must hop to the GUI thread
+        captured = pyqtSignal(object)
+
+    bridge = Bridge()
+
+    def on_hotkey() -> None:
+        bridge.captured.emit(grab_primary_monitor())
+
+    def handle_capture(img) -> None:
+        extractor = make_extractor(config, vocab)
+        screen = extractor.extract(img)
+        validate_screen(screen, vocab)
+        show_confirm_dialog(
+            screen,
+            on_submit=lambda s: push_screen(s, config.supabase_url, config.supabase_key),
+        )
+
+    bridge.captured.connect(handle_capture)
+    listener = start_hotkey_listener(config.hotkey, on_hotkey)  # noqa: F841
+
     window = QMainWindow()
     window.setWindowTitle("Bosun")
-    window.setCentralWidget(QLabel("mined → refining → stored → in transit → sold"))
-    window.resize(480, 240)
+    central = QWidget()
+    layout = QVBoxLayout(central)
+    layout.addWidget(QLabel(f"Refinery capture armed — press {config.hotkey}"))
+    layout.addWidget(QLabel(f"extractor: {config.extractor}"))
+    window.setCentralWidget(central)
+    window.resize(480, 160)
     window.show()
     return app.exec()

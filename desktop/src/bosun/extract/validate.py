@@ -1,0 +1,316 @@
+"""Backend-agnostic validation: domain facts correct noisy extraction.
+
+Order matters: character-class repair -> vocabulary matching -> quality
+snapping to the material's 8 tier constants -> row arithmetic
+(todo + done = yield). Confidence is REPLACED by validation evidence,
+not averaged — an exact tier match outranks any OCR confidence.
+"""
+
+from __future__ import annotations
+
+import re
+
+from rapidfuzz import fuzz, process
+
+from bosun.extract.models import (
+    Field,
+    FieldStatus,
+    MaterialRow,
+    RefineryScreen,
+    WorkOrderPanel,
+)
+from bosun.vocab import Vocab
+
+DIGIT_CONFUSIONS = str.maketrans(
+    {
+        "B": "8", "O": "0", "o": "0", "Q": "0", "D": "0",
+        "I": "1", "l": "1", "|": "1", "i": "1",
+        "S": "5", "s": "5", "Z": "2", "z": "2", "G": "6", "A": "4",
+        ",": "", " ": "", "'": "", "’": "",
+    }
+)
+
+TIME_RE = re.compile(r"(?:(\d+)\s*h)?\s*(?:(\d+)\s*m)?\s*(?:(\d+)\s*s)?", re.IGNORECASE)
+
+
+def repair_digits(raw: str) -> str:
+    return raw.translate(DIGIT_CONFUSIONS)
+
+
+def parse_int(raw: str) -> int | None:
+    cleaned = repair_digits(raw)
+    cleaned = re.sub(r"[^0-9]", "", cleaned)
+    return int(cleaned) if cleaned else None
+
+
+def parse_float(raw: str) -> float | None:
+    cleaned = repair_digits(raw)
+    cleaned = re.sub(r"[^0-9.]", "", cleaned)
+    try:
+        return float(cleaned) if cleaned else None
+    except ValueError:
+        return None
+
+
+def parse_time_s(raw: str) -> int | None:
+    m = TIME_RE.fullmatch(raw.strip())
+    if not m or not any(m.groups()):
+        return None
+    h, mi, s = (int(g) if g else 0 for g in m.groups())
+    return h * 3600 + mi * 60 + s
+
+
+def match_material(field: Field[str], vocab: Vocab, quality_hint: int | None) -> Field[str]:
+    if not field.raw.strip():
+        field.status = FieldStatus.MISSING
+        return field
+    query = field.raw.strip().upper()
+    hits = process.extract(query, list(vocab.materials.keys()), scorer=fuzz.WRatio, limit=2)
+    if not hits:
+        field.status = FieldStatus.UNMATCHED
+        field.conf = 0.0
+        return field
+    (name, score, _), *rest = hits
+    # joint inference: near-tie broken by whose tier table contains the
+    # OCR'd quality
+    if rest and rest[0][1] >= score - 5 and quality_hint is not None:
+        for cand, _s, _i in hits:
+            if quality_hint in vocab.tiers.get(vocab.materials[cand], ()):
+                name, score = cand, max(score, 88)
+                break
+    if score >= 88:
+        field.value = vocab.materials[name]
+        field.status = FieldStatus.OK if query == name else FieldStatus.SNAPPED
+        field.conf = max(field.conf, min(0.97, score / 100))
+    elif score >= 70:
+        field.value = vocab.materials[name]
+        field.status = FieldStatus.LOW_CONF
+        field.conf = 0.5 + (score - 70) / 18 * 0.35
+    else:
+        field.value = None
+        field.status = FieldStatus.UNMATCHED
+        field.conf = 0.0
+    return field
+
+
+def snap_quality(field: Field[int], tiers: tuple[int, ...]) -> Field[int]:
+    value = field.value if field.value is not None else parse_int(field.raw)
+    if value is None:
+        field.status = FieldStatus.MISSING if not field.raw else FieldStatus.UNMATCHED
+        field.conf = 0.0
+        return field
+    if not tiers:
+        field.value = value
+        field.status = FieldStatus.LOW_CONF  # nothing to validate against
+        field.conf = min(field.conf, 0.7)
+        return field
+    if value in tiers:
+        field.value = value
+        field.status = FieldStatus.OK
+        field.conf = max(field.conf, 0.97)  # domain proof beats OCR conf
+        return field
+    # single digit-substitution distance to exactly one constant?
+    text = str(value)
+    candidates = [
+        t
+        for t in tiers
+        if len(str(t)) == len(text)
+        and sum(a != b for a, b in zip(text, str(t), strict=True)) == 1
+    ]
+    if len(candidates) == 1:
+        field.value = candidates[0]
+        field.status = FieldStatus.SNAPPED
+        field.conf = 0.85
+    elif len(candidates) > 1:
+        field.value = min(candidates, key=lambda t: abs(t - value))
+        field.status = FieldStatus.LOW_CONF
+        field.conf = 0.5
+    else:
+        field.value = value
+        field.status = FieldStatus.UNMATCHED
+        field.conf = min(field.conf, 0.4)
+    return field
+
+
+def segment_merged_digits(row: MaterialRow, tiers: tuple[int, ...]) -> bool:
+    """OCR fused the four numeric cells into one digit run (e.g.
+    "33016521439213"). Domain constraints make the split deterministic:
+    QUALITY must be a tier constant PREFIX, and the remainder must cut
+    into yield/todo/done with todo + done = yield (±1). A unique
+    solution is triple-corroborated — strong evidence."""
+    digits = re.sub(r"\D", "", repair_digits(row.quality.raw))
+    if len(digits) < 4:
+        return False
+    solutions: list[tuple[int, int, int, int]] = []
+    for tier in tiers:
+        prefix = str(tier)
+        head = digits[: len(prefix)]
+        if len(head) < len(prefix):
+            continue
+        # exact prefix, or one misread digit in it (9→3 etc.)
+        substitutions = sum(a != b for a, b in zip(head, prefix, strict=True))
+        if substitutions > 1:
+            continue
+        rest = digits[len(prefix):]
+        for i in range(1, len(rest) - 1):
+            for j in range(i + 1, len(rest)):
+                y, t, d = int(rest[:i]), int(rest[i:j]), int(rest[j:])
+                if abs((t + d) - y) <= 1:
+                    solutions.append((tier, y, t, d))
+    exact = [s for s in solutions if s[2] + s[3] == s[1]]
+    pool = exact or solutions
+    if len(pool) != 1:
+        return False
+    tier, y, t, d = pool[0]
+    conf = 0.93 if exact else 0.85
+    bbox = row.quality.bbox
+    row.quality = Field(tier, row.quality.raw, conf, FieldStatus.SNAPPED,
+                        "segmentation", bbox)
+    row.yield_cscu = Field(y, str(y), conf, FieldStatus.REPAIRED, "segmentation", bbox)
+    row.todo_cscu = Field(t, str(t), conf, FieldStatus.REPAIRED, "segmentation", bbox)
+    row.done_cscu = Field(d, str(d), conf, FieldStatus.REPAIRED, "segmentation", bbox)
+    return True
+
+
+def segment_merged_pair(row: MaterialRow, tiers: tuple[int, ...]) -> bool:
+    """Completed-panel variant: rows carry only QUALITY + YIELD, so a
+    fused run splits as tier-constant prefix + remainder-as-yield."""
+    digits = re.sub(r"\D", "", repair_digits(row.quality.raw))
+    if len(digits) < 4:
+        return False
+    solutions: list[tuple[int, int, int]] = []  # (tier, yield, prefix subs)
+    for tier in tiers:
+        prefix = str(tier)
+        head = digits[: len(prefix)]
+        rest = digits[len(prefix):]
+        if len(head) < len(prefix) or not rest:
+            continue
+        subs = sum(a != b for a, b in zip(head, prefix, strict=True))
+        if subs <= 1:
+            solutions.append((tier, int(rest), subs))
+    exact = [s for s in solutions if s[2] == 0]
+    pool = exact or solutions
+    if len(pool) != 1:
+        return False
+    tier, yield_value, _subs = pool[0]
+    conf = 0.9 if exact else 0.82
+    bbox = row.quality.bbox
+    row.quality = Field(tier, row.quality.raw, conf, FieldStatus.SNAPPED,
+                        "segmentation", bbox)
+    row.yield_cscu = Field(yield_value, str(yield_value), conf,
+                           FieldStatus.REPAIRED, "segmentation", bbox)
+    row.todo_cscu = Field(0, "0", conf, FieldStatus.OK, "derived", None)
+    row.done_cscu = Field(yield_value, str(yield_value), conf,
+                          FieldStatus.REPAIRED, "derived", bbox)
+    return True
+
+
+def check_row_arithmetic(row: MaterialRow) -> MaterialRow:
+    y, t, d = row.yield_cscu.value, row.todo_cscu.value, row.done_cscu.value
+    if y is None or t is None or d is None:
+        return row
+    if abs((t + d) - y) <= 1:  # the screen occasionally rounds by 1
+        for f in (row.yield_cscu, row.todo_cscu, row.done_cscu):
+            f.conf = max(f.conf, 0.95)
+            if f.status is FieldStatus.LOW_CONF:
+                f.status = FieldStatus.OK
+        return row
+    # try repairing ONLY the lowest-confidence of the three
+    fields = sorted(
+        (row.yield_cscu, row.todo_cscu, row.done_cscu), key=lambda f: f.conf
+    )
+    suspect = fields[0]
+    others = fields[1:]
+    if all(o.value is not None for o in others):
+        fixed: int | None = None
+        if suspect is row.yield_cscu:
+            fixed = (row.todo_cscu.value or 0) + (row.done_cscu.value or 0)
+        elif suspect is row.todo_cscu:
+            fixed = (row.yield_cscu.value or 0) - (row.done_cscu.value or 0)
+        else:
+            fixed = (row.yield_cscu.value or 0) - (row.todo_cscu.value or 0)
+        if fixed is not None and fixed >= 0:
+            suspect.value = fixed
+            suspect.status = FieldStatus.REPAIRED
+            suspect.conf = 0.8
+            return row
+    for f in (row.yield_cscu, row.todo_cscu, row.done_cscu):
+        f.status = FieldStatus.LOW_CONF
+        f.conf = min(f.conf, 0.6)
+    return row
+
+
+def match_station(field: Field[str], vocab: Vocab) -> Field[str]:
+    if not field.raw.strip():
+        field.status = FieldStatus.MISSING
+        return field
+    # token_set: the station line often carries joined banner junk
+    # ("… REFINEMENTCENTER MIGHTYOWL4") — subset matching sees through it
+    hit = process.extractOne(
+        field.raw.strip().upper(), list(vocab.stations.keys()),
+        scorer=fuzz.token_set_ratio,
+    )
+    if hit and hit[1] >= 85:
+        field.value = vocab.stations[hit[0]]
+        field.status = FieldStatus.OK if hit[1] >= 95 else FieldStatus.SNAPPED
+        field.conf = max(field.conf, hit[1] / 100)
+    else:
+        field.value = None
+        field.status = FieldStatus.UNMATCHED
+        field.conf = 0.0
+    return field
+
+
+def validate_screen(screen: RefineryScreen, vocab: Vocab) -> RefineryScreen:
+    match_station(screen.station, vocab)
+    for panel in screen.panels:
+        _validate_panel(panel, vocab)
+        # footer/banner text sometimes leaks in as rows: no vocabulary
+        # match AND no usable number means it was never a material row
+        panel.rows = [
+            r
+            for r in panel.rows
+            if not (r.material.value is None and r.yield_cscu.value is None)
+        ]
+    return screen
+
+
+def _validate_panel(panel: WorkOrderPanel, vocab: Vocab) -> None:
+    for row in panel.rows:
+        quality_hint = row.quality.value if row.quality.value is not None else parse_int(
+            row.quality.raw
+        )
+        match_material(row.material, vocab, quality_hint)
+        tiers = vocab.tiers.get(row.material.value or "", ())
+        merged_shape = (
+            row.yield_cscu.value is None
+            and row.todo_cscu.value is None
+            and row.done_cscu.value is None
+            and len(re.sub(r"\D", "", row.quality.raw)) >= 6
+        )
+        if merged_shape:
+            if panel.completed and segment_merged_pair(row, tiers):
+                continue
+            if segment_merged_digits(row, tiers):
+                continue
+        snap_quality(row.quality, tiers)
+        for f in (row.yield_cscu, row.todo_cscu, row.done_cscu):
+            if f.value is None:
+                f.value = parse_int(f.raw)
+                if f.value is None and f.status is not FieldStatus.MISSING:
+                    f.status = FieldStatus.UNMATCHED
+                    f.conf = 0.0
+        check_row_arithmetic(row)
+    if panel.total_yield_cscu.value is None:
+        panel.total_yield_cscu.value = parse_float(panel.total_yield_cscu.raw)
+    if panel.time_remaining_s.value is None:
+        parsed = parse_time_s(panel.time_remaining_s.raw)
+        panel.time_remaining_s.value = parsed
+        if parsed is not None and panel.time_remaining_s.conf < 0.8:
+            panel.time_remaining_s.conf = 0.8
+            panel.time_remaining_s.status = FieldStatus.OK
+    # panel-level cross-check: completed sum ≈ footer total
+    done_sum = sum(r.done_cscu.value or 0 for r in panel.rows)
+    total = panel.total_yield_cscu.value
+    if total is not None and not panel.rows_truncated and abs(done_sum - total) <= 1.0:
+        panel.total_yield_cscu.conf = max(panel.total_yield_cscu.conf, 0.95)

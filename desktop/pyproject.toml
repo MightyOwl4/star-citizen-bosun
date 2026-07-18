@@ -29,7 +29,10 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["src", "tests"]
+markers = [
+  "ocr: slow golden tests running the real OCR runtime over fixture screenshots",
+]
 
 [tool.ruff]
 line-length = 100

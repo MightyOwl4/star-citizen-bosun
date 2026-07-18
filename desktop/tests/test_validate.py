@@ -1,0 +1,73 @@
+from bosun.extract.local_ocr.layout import reconstruct
+from bosun.extract.models import Field, FieldStatus
+from bosun.extract.validate import (
+    parse_time_s,
+    repair_digits,
+    snap_quality,
+    validate_screen,
+)
+from conftest import icarus_words
+
+TUNGSTEN = "60f116f4-c02a-45b2-9ded-333747795124"
+STILERON = "8cd317a3-df9b-4315-8ac3-0f1fca42dfd4"
+ICARUS = "54ab7b59-e808-43c4-9e5b-fbfaa03eb3d5"
+
+
+def low(raw: str) -> Field[int]:
+    return Field(None, raw, 0.6, FieldStatus.LOW_CONF, "test")
+
+
+def test_full_screen_validation(vocab):
+    screen = reconstruct(icarus_words(), 1100, 600)
+    validate_screen(screen, vocab)
+    assert screen.station.value == ICARUS
+    row = screen.panels[0].rows[0]
+    assert row.material.value == TUNGSTEN
+    assert row.quality.value == 858
+    assert row.quality.status is FieldStatus.OK
+    assert row.quality.conf >= 0.97  # exact tier constant beats OCR conf
+    assert (row.yield_cscu.value, row.todo_cscu.value, row.done_cscu.value) == (253, 249, 4)
+    assert row.yield_cscu.conf >= 0.95  # todo+done corroboration
+    assert screen.panels[0].total_yield_cscu.value == 5.58
+    assert screen.panels[0].time_remaining_s.value == 12 * 60 + 57
+
+
+def test_digit_confusion_repair_and_snap(vocab):
+    tiers = vocab.tiers[TUNGSTEN]
+    f = low("B58")  # B->8 repair, then exact tier
+    snap_quality(f, tiers)
+    assert (f.value, f.status) == (858, FieldStatus.OK)
+    g = low("868")  # one substitution from exactly 858
+    snap_quality(g, tiers)
+    assert (g.value, g.status) == (858, FieldStatus.SNAPPED)
+    h = low("444")  # nowhere near a constant
+    snap_quality(h, tiers)
+    assert h.status is FieldStatus.UNMATCHED
+    assert h.conf <= 0.4
+
+
+def test_arithmetic_repairs_lowest_confidence(vocab):
+    screen = reconstruct(icarus_words(), 1100, 600)
+    row = screen.panels[0].rows[0]
+    row.todo_cscu.raw = "299"  # misread; yield 253 done 4 disagree
+    row.todo_cscu.conf = 0.3
+    validate_screen(screen, vocab)
+    assert row.todo_cscu.value == 249  # 253 - 4
+    assert row.todo_cscu.status is FieldStatus.REPAIRED
+
+
+def test_hallucinated_quality_gets_flagged(vocab):
+    """Backend-agnosticism: an LLM inventing q860 must not pass."""
+    f = Field(860, "860", 0.9, FieldStatus.LOW_CONF, "vision-api")
+    snap_quality(f, vocab.tiers[TUNGSTEN])
+    assert f.status is FieldStatus.UNMATCHED
+    assert f.conf <= 0.4
+
+
+def test_repair_and_time_helpers():
+    assert repair_digits("1,652") == "1652"
+    assert repair_digits("9O2") == "902"
+    assert parse_time_s("12m 57s") == 777
+    assert parse_time_s("11h 29m") == 41340
+    assert parse_time_s("4h 42m") == 16920
+    assert parse_time_s("nonsense") is None
