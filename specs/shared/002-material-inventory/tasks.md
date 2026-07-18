@@ -48,6 +48,9 @@ Status legend: [ ] todo · [x] done · [~] in progress.
 - [ ] T12 OAuth feature prerequisite: replace dev RLS policies with
       auth.uid() ownership; providers Google + Discord (no email regs);
       RSI via handle verification (no public OAuth).
+      → PROMOTED to feature 006 (specs/shared/006-accounts-auth-lockdown/,
+      outlined 2026-07-18): full lockdown list, RLS audit test, desktop
+      PKCE login. Implement 006 before any public registration.
 - [ ] T13 Quality data for gems/hand-minables (item-kind ingredients):
       find/sync their quantized constants so the picker covers them.
 - [ ] T14 Refine-or-not helper (secondary function of quality tiers) —
