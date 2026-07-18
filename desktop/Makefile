@@ -1,5 +1,6 @@
-# All targets run in the tools container except `dev` (GUI needs the host).
-.PHONY: sync test lint dev build clean
+# All targets run in the tools container except `dev` and `build-win`
+# (GUI and Windows packaging need the host).
+.PHONY: sync test lint dev build-win clean
 
 sync:
 	docker compose run --rm tools uv sync
@@ -16,11 +17,11 @@ lint:
 dev:
 	uv run python -m bosun
 
-# PyInstaller must run on Windows to produce a Windows exe — host-run,
-# wired up when packaging becomes a feature (starfield-tool's build.sh
-# is the template: version stamping + asset bundling).
-build:
-	@echo "Packaging not wired up yet (host-run PyInstaller; see README)" && exit 1
+# HOST-RUN EXCEPTION: PyInstaller must run on Windows to produce a
+# Windows exe. One-file build with version stamp + bundled assets.
+#   make build-win VERSION=0.1.0
+build-win:
+	./bin/build-win.sh $(VERSION)
 
 clean:
 	rm -rf build/ dist/

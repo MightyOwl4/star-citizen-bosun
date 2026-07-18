@@ -11,12 +11,14 @@ def main() -> int:
     from PyQt6.QtCore import QObject, pyqtSignal
     from PyQt6.QtWidgets import QApplication, QLabel, QMainWindow, QVBoxLayout, QWidget
 
+    from bosun._version import __version__
     from bosun.capture.hotkey import grab_primary_monitor, start_hotkey_listener
     from bosun.config import load_config
     from bosun.extract.base import make_extractor
     from bosun.extract.validate import validate_screen
     from bosun.sync.refinery import push_screen
     from bosun.ui.confirm import show_confirm_dialog
+    from bosun.ui.tray import Tray, load_app_icon
     from bosun.vocab import default_cache_path, fetch_vocab, load_vocab, save_vocab
 
     config = load_config()
@@ -41,18 +43,29 @@ def main() -> int:
     def on_hotkey() -> None:
         bridge.captured.emit(grab_primary_monitor())
 
-    def handle_capture(img) -> None:
-        extractor = make_extractor(config, vocab)
-        screen = extractor.extract(img)
-        validate_screen(screen, vocab)
-        show_confirm_dialog(
-            screen,
-            on_submit=lambda s: push_screen(s, config.supabase_url, config.supabase_key),
+    def push_and_notify(s) -> None:
+        counts = push_screen(s, config.supabase_url, config.supabase_key)
+        tray.notify(
+            "Bosun — pushed",
+            f"{counts['orders']} orders, {counts['yields']} yield rows"
+            + (f", {counts['skipped_transferred']} already transferred"
+               if counts["skipped_transferred"] else ""),
         )
+
+    def handle_capture(img) -> None:
+        tray.set_status("parsing capture…")
+        try:
+            extractor = make_extractor(config, vocab)
+            screen = extractor.extract(img)
+            validate_screen(screen, vocab)
+            show_confirm_dialog(screen, on_submit=push_and_notify)
+        finally:
+            tray.set_status("armed")
 
     bridge.captured.connect(handle_capture)
     listener = start_hotkey_listener(config.hotkey, on_hotkey)  # noqa: F841
 
+    app.setWindowIcon(load_app_icon())
     window = QMainWindow()
     window.setWindowTitle("Bosun")
     central = QWidget()
@@ -61,5 +74,17 @@ def main() -> int:
     layout.addWidget(QLabel(f"extractor: {config.extractor}"))
     window.setCentralWidget(central)
     window.resize(480, 160)
+
+    tray = Tray(
+        window=window,
+        hotkey=config.hotkey,
+        extractor=config.extractor,
+        version=__version__,
+        on_quit=app.quit,
+    )
+    # closing the window minimizes to the tray; Quit lives in its menu
+    app.setQuitOnLastWindowClosed(False)
     window.show()
-    return app.exec()
+    exit_code = app.exec()
+    tray.hide()
+    return exit_code
