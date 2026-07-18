@@ -1,57 +1,139 @@
 import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
-import { useBlueprintEdges, useBlueprints, useItems, useMaterials } from '@/lib/api/crafting';
-import { computeHaveNeed, useHoldings } from '@/lib/api/materials';
-import { fuzzyFilter } from '@/lib/fuzzy';
-import type { BlueprintRow } from '@/types/crafting';
+import {
+  useBlueprints,
+  useBlueprintSlots,
+  useCraftingProperties,
+  useItems,
+  useMaterials,
+  useSlotModifiers,
+  useSlotOptions,
+} from '@/lib/api/crafting';
+import { formatCraftTime } from '@/lib/craftQuality';
+import { displayMaterialName } from '@/lib/elementCodes';
+import { fuzzyScore, WORD_START_SCORE } from '@/lib/fuzzy';
+import type { SlotModifierRow, SlotOptionRow, SlotRow } from '@/types/crafting';
 import styles from './CraftingPage.module.scss';
 
-function craftTime(seconds: number): string {
-  const h = Math.floor(seconds / 3600);
-  const m = Math.round((seconds % 3600) / 60);
-  return h > 0 ? `${h}h ${m}m` : `${m}m`;
+const INGREDIENT_COLUMNS = 3;
+
+interface LibraryRow {
+  bpUuid: string;
+  name: string;
+  imageUrl: string | null;
+  type: string;
+  subtype: string;
+  classifier: string;
+  grade: string;
+  size: string;
+  craftTime: number;
+  /** per slot: "Stileron 0.56 SCU" + affected property */
+  ingredients: Array<{ label: string; property: string | null }>;
 }
 
+/** The Crafting Library (feature 004): every craftable as a table row. */
 export function CraftingPage() {
   const { selected: version } = useGameVersion();
   const versionId = version?.id ?? null;
-  const { data: items = [], isPending: itemsPending } = useItems(versionId);
+  const { data: items = [], isPending } = useItems(versionId);
   const { data: blueprints = [] } = useBlueprints(versionId);
   const { data: materials = [] } = useMaterials(versionId);
+  const { data: slots = [] } = useBlueprintSlots(versionId);
+  const { data: options = [] } = useSlotOptions(versionId);
+  const { data: modifiers = [] } = useSlotModifiers(versionId);
+  const { data: properties = [] } = useCraftingProperties(versionId);
+  const navigate = useNavigate();
 
-  const [query, setQuery] = useState('');
-  const [selectedBp, setSelectedBp] = useState<BlueprintRow | null>(null);
+  const rows = useMemo<LibraryRow[]>(() => {
+    const itemsByUuid = new Map(items.map((i) => [i.uuid, i]));
+    const materialsByUuid = new Map(materials.map((m) => [m.uuid, m]));
+    const propName = new Map(properties.map((p) => [p.key, p.name ?? p.key]));
+    const slotsByBp = new Map<string, SlotRow[]>();
+    for (const s of slots) {
+      const list = slotsByBp.get(s.blueprint_uuid) ?? [];
+      list.push(s);
+      slotsByBp.set(s.blueprint_uuid, list);
+    }
+    const optionByKey = new Map<string, SlotOptionRow>();
+    for (const o of options) {
+      const key = `${o.blueprint_uuid}|${o.slot_ordinal}`;
+      if (!optionByKey.has(key)) optionByKey.set(key, o); // first option
+    }
+    const modByKey = new Map<string, SlotModifierRow>();
+    for (const m of modifiers) {
+      const key = `${m.blueprint_uuid}|${m.slot_ordinal}`;
+      if (!modByKey.has(key)) modByKey.set(key, m);
+    }
 
-  const itemsByUuid = useMemo(() => new Map(items.map((i) => [i.uuid, i])), [items]);
-  const materialsByUuid = useMemo(
-    () => new Map(materials.map((m) => [m.uuid, m])),
-    [materials],
-  );
-  const searchable = useMemo(
+    return blueprints
+      .map((bp) => {
+        const item = itemsByUuid.get(bp.output_item_uuid);
+        const bpSlots = (slotsByBp.get(bp.uuid) ?? []).sort((a, b) => a.ordinal - b.ordinal);
+        const ingredients = bpSlots.map((s) => {
+          const o = optionByKey.get(`${bp.uuid}|${s.ordinal}`);
+          const m = modByKey.get(`${bp.uuid}|${s.ordinal}`);
+          if (!o) return { label: s.name ?? '—', property: null };
+          const subject = o.material_uuid
+            ? displayMaterialName(materialsByUuid.get(o.material_uuid)?.name ?? '?')
+            : (itemsByUuid.get(o.item_uuid ?? '')?.name ?? '?');
+          const qty = o.kind === 'resource' ? `${o.quantity} SCU` : `×${o.quantity}`;
+          return {
+            label: `${subject} ${qty}`,
+            property: m ? (propName.get(m.property_key) ?? m.property_key) : null,
+          };
+        });
+        return {
+          bpUuid: bp.uuid,
+          name: item?.name ?? '(unnamed)',
+          imageUrl: item?.image_url ?? null,
+          type: item?.type_label ?? bp.fab_type ?? '—',
+          subtype: item?.sub_type_label ?? bp.fab_subtype ?? '—',
+          classifier: item?.classifier ?? '—',
+          grade: item?.grade ?? '—',
+          size: item?.size !== null && item?.size !== undefined ? String(item.size) : '—',
+          craftTime: bp.craft_time_seconds,
+          ingredients,
+        };
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [blueprints, items, materials, slots, options, modifiers, properties]);
+
+  // ---- filters
+  const [nameFilter, setNameFilter] = useState('');
+  const [typeFilter, setTypeFilter] = useState('');
+  const [classifierFilter, setClassifierFilter] = useState('');
+  const [gradeFilter, setGradeFilter] = useState('');
+  const [sizeFilter, setSizeFilter] = useState('');
+
+  const distinct = useMemo(() => {
+    const pick = (f: (r: LibraryRow) => string) =>
+      [...new Set(rows.map(f))].filter((v) => v !== '—').sort();
+    return {
+      types: pick((r) => r.type),
+      classifiers: pick((r) => r.classifier),
+      grades: pick((r) => r.grade),
+      sizes: pick((r) => r.size).sort((a, b) => Number(a) - Number(b)),
+    };
+  }, [rows]);
+
+  const visible = useMemo(
     () =>
-      blueprints.map((bp) => ({
-        bp,
-        name: itemsByUuid.get(bp.output_item_uuid)?.name ?? '(unnamed)',
-      })),
-    [blueprints, itemsByUuid],
-  );
-  const results = useMemo(
-    () => fuzzyFilter(query, searchable, (e) => e.name),
-    [query, searchable],
+      rows.filter((r) => {
+        if (nameFilter.trim() && fuzzyScore(nameFilter, r.name) < WORD_START_SCORE)
+          return false;
+        if (typeFilter && r.type !== typeFilter) return false;
+        if (classifierFilter && r.classifier !== classifierFilter) return false;
+        if (gradeFilter && r.grade !== gradeFilter) return false;
+        if (sizeFilter && r.size !== sizeFilter) return false;
+        return true;
+      }),
+    [rows, nameFilter, typeFilter, classifierFilter, gradeFilter, sizeFilter],
   );
 
-  const { data: edges } = useBlueprintEdges(versionId, selectedBp?.uuid ?? null);
-  const output = selectedBp ? itemsByUuid.get(selectedBp.output_item_uuid) : null;
-
-  const { data: holdings = [] } = useHoldings();
-  const haveNeed = useMemo(
-    () => (edges ? computeHaveNeed(edges.ingredients, holdings, materials) : []),
-    [edges, holdings, materials],
-  );
-  const haveNeedByOrdinal = useMemo(
-    () => new Map(haveNeed.map((hn) => [hn.edge.ordinal, hn])),
-    [haveNeed],
-  );
+  const anyFilter =
+    nameFilter !== '' || typeFilter !== '' || classifierFilter !== '' ||
+    gradeFilter !== '' || sizeFilter !== '';
 
   if (!version) {
     return <p className={styles.hint}>No dataset synced yet — run the data sync first.</p>;
@@ -59,116 +141,120 @@ export function CraftingPage() {
 
   return (
     <div className={styles.page}>
-      <section className={styles.searchPane}>
+      <div className={styles.filterBar}>
+        <span className={styles.filterLabel}>filter</span>
         <input
-          className={styles.search}
-          placeholder="Search craftable items… (typos ok)"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          autoFocus
+          className={styles.nameInput}
+          placeholder="Item name…"
+          value={nameFilter}
+          onChange={(e) => setNameFilter(e.target.value)}
         />
-        {itemsPending && <p className={styles.hint}>loading dataset…</p>}
-        <ul className={styles.results}>
-          {results.map(({ bp, name }) => (
-            <li key={bp.uuid}>
-              <button
-                className={bp.uuid === selectedBp?.uuid ? styles.hitActive : styles.hit}
-                onClick={() => setSelectedBp(bp)}
+        <Select value={typeFilter} onChange={setTypeFilter} all="all types" options={distinct.types} />
+        <Select value={classifierFilter} onChange={setClassifierFilter} all="all classes" options={distinct.classifiers} />
+        <Select value={gradeFilter} onChange={setGradeFilter} all="grade" options={distinct.grades} />
+        <Select value={sizeFilter} onChange={setSizeFilter} all="size" options={distinct.sizes} />
+        {anyFilter && (
+          <button
+            className={styles.clearBtn}
+            onClick={() => {
+              setNameFilter(''); setTypeFilter(''); setClassifierFilter('');
+              setGradeFilter(''); setSizeFilter('');
+            }}
+          >
+            clear ✕
+          </button>
+        )}
+        <span className={styles.count}>
+          {visible.length} / {rows.length}
+        </span>
+      </div>
+
+      {isPending && <p className={styles.hint}>loading dataset…</p>}
+
+      <div className={styles.scroll}>
+        <table className={styles.table}>
+          <thead>
+            <tr>
+              <th className={styles.nameCol}>Name</th>
+              <th>Type</th>
+              <th>Subtype</th>
+              <th>Class</th>
+              <th className={styles.narrowCol}>Grade</th>
+              <th className={styles.narrowCol}>Size</th>
+              {Array.from({ length: INGREDIENT_COLUMNS }, (_, i) => (
+                <th key={i} className={styles.ingCol}>
+                  Ingredient {i + 1}
+                </th>
+              ))}
+              <th className={styles.timeCol}>Time</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map((r) => (
+              <tr
+                key={r.bpUuid}
+                className={styles.row}
+                onClick={() => navigate(`/crafting/${r.bpUuid}`)}
               >
-                <span>{name}</span>
-                <span className={styles.meta}>{craftTime(bp.craft_time_seconds)}</span>
-              </button>
-            </li>
-          ))}
-          {query && results.length === 0 && !itemsPending && (
-            <li className={styles.hint}>nothing matches “{query}”</li>
-          )}
-        </ul>
-      </section>
-
-      {selectedBp && output && (
-        <section className={styles.detail}>
-          <header className={styles.detailHeader}>
-            {output.image_url ? (
-              <img className={styles.image} src={output.image_url} alt="" />
-            ) : (
-              <div className={styles.imagePlaceholder} aria-hidden>
-                ∅
-              </div>
-            )}
-            <div>
-              <h2 className={styles.title}>{output.name}</h2>
-              <p className={styles.meta}>
-                {[output.type, output.sub_type, output.rarity && `rarity: ${output.rarity}`]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </p>
-              <p className={styles.meta}>
-                craft time {craftTime(selectedBp.craft_time_seconds)} ·{' '}
-                {selectedBp.is_available_by_default
-                  ? 'blueprint available by default'
-                  : `unlocked via ${selectedBp.unlocking_missions_count} mission(s)`}
-              </p>
-            </div>
-          </header>
-
-          <h3 className={styles.section}>Ingredients</h3>
-          <table className={styles.table}>
-            <tbody>
-              {edges?.ingredients.map((e) => {
-                const name =
-                  e.kind === 'resource'
-                    ? materialsByUuid.get(e.material_uuid ?? '')?.name
-                    : itemsByUuid.get(e.item_uuid ?? '')?.name;
-                const hn = haveNeedByOrdinal.get(e.ordinal);
-                return (
-                  <tr key={e.ordinal}>
-                    <td>{name ?? '(unknown)'}</td>
-                    <td className={styles.num}>
-                      {e.quantity} {e.unit === 'scu' ? 'SCU' : '×'}
+                <td className={styles.nameCol}>
+                  {r.imageUrl ? (
+                    <img className={styles.thumb} src={r.imageUrl} alt="" loading="lazy" />
+                  ) : (
+                    <span className={styles.thumbEmpty} aria-hidden />
+                  )}
+                  {r.name}
+                </td>
+                <td>{r.type}</td>
+                <td>{r.subtype}</td>
+                <td>{r.classifier}</td>
+                <td className={styles.narrowCol}>{r.grade}</td>
+                <td className={styles.narrowCol}>{r.size}</td>
+                {Array.from({ length: INGREDIENT_COLUMNS }, (_, i) => {
+                  const ing = r.ingredients[i];
+                  return (
+                    <td key={i} className={styles.ingCol}>
+                      {ing ? (
+                        <>
+                          <span className={styles.ingLabel}>{ing.label}</span>
+                          {ing.property && (
+                            <span className={styles.ingProperty}>{ing.property}</span>
+                          )}
+                        </>
+                      ) : (
+                        <span className={styles.zero}>·</span>
+                      )}
                     </td>
-                    <td className={styles.haveNeed}>
-                      {hn &&
-                        (hn.missing === 0 ? (
-                          <span className={styles.chipOk}>have {hn.have}</span>
-                        ) : (
-                          <span className={styles.chipMissing}>
-                            need {hn.missing} more
-                            {hn.refinableRaw > 0 && ` (+${hn.refinableRaw} raw)`}
-                          </span>
-                        ))}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-
-          {edges && edges.dismantleReturns.length > 0 && (
-            <>
-              <h3 className={styles.section}>Dismantle returns</h3>
-              <table className={styles.table}>
-                <tbody>
-                  {edges.dismantleReturns.map((e) => {
-                    const name =
-                      e.kind === 'resource'
-                        ? materialsByUuid.get(e.material_uuid ?? '')?.name
-                        : itemsByUuid.get(e.item_uuid ?? '')?.name;
-                    return (
-                      <tr key={e.ordinal}>
-                        <td>{name ?? '(unknown)'}</td>
-                        <td className={styles.num}>
-                          {e.quantity} {e.unit === 'scu' ? 'SCU' : '×'}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </>
-          )}
-        </section>
-      )}
+                  );
+                })}
+                <td className={styles.timeCol}>{formatCraftTime(r.craftTime)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
+  );
+}
+
+function Select({
+  value,
+  onChange,
+  all,
+  options,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  all: string;
+  options: string[];
+}) {
+  return (
+    <select className={styles.select} value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">{all}</option>
+      {options.map((o) => (
+        <option key={o} value={o}>
+          {o}
+        </option>
+      ))}
+    </select>
   );
 }

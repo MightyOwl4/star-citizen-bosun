@@ -29,6 +29,14 @@ export const queryKeys = {
       ['crafting', versionId, 'material', materialUuid, 'qualityTiers'] as const,
     allQualityTiers: (versionId: number) => ['crafting', versionId, 'qualityTiers'] as const,
     locations: (versionId: number) => ['crafting', versionId, 'locations'] as const,
+    slots: (versionId: number) => ['crafting', versionId, 'slots'] as const,
+    slotOptions: (versionId: number) => ['crafting', versionId, 'slotOptions'] as const,
+    slotModifiers: (versionId: number) => ['crafting', versionId, 'slotModifiers'] as const,
+    properties: (versionId: number) => ['crafting', versionId, 'properties'] as const,
+    dismantleBlacklist: (versionId: number) =>
+      ['crafting', versionId, 'dismantleBlacklist'] as const,
+    itemStats: (versionId: number, itemUuid: string) =>
+      ['crafting', versionId, 'item', itemUuid, 'stats'] as const,
   },
   // Inventory keys are user-scoped, NOT version-scoped: holdings span
   // game patches (FR-006).
@@ -36,4 +44,7 @@ export const queryKeys = {
     holdings: (userId: string) => ['materials', userId, 'holdings'] as const,
     compositions: (userId: string) => ['materials', userId, 'compositions'] as const,
   },
+  presets: (userId: string, itemUuid: string) =>
+    ['presets', userId, itemUuid] as const,
+  refinery: (userId: string) => ['refinery', userId] as const,
 } as const;

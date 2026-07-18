@@ -135,7 +135,7 @@ function snapshotFingerprints(s: Snapshot): Fingerprints {
     item: new Map(
       [...s.items.values()].map((i) => [
         i.uuid,
-        [i.name, i.class, i.type, i.sub_type, i.grade, i.rarity, i.commodity_uuid, i.image_url].join(FP_SEP),
+        [i.name, i.class, i.type, i.sub_type, i.grade, i.rarity, i.commodity_uuid, i.size, i.classifier, i.type_label, i.sub_type_label, i.image_url].join(FP_SEP),
       ]),
     ),
     location: new Map(s.locations.map((l) => [l.uuid, locationFp(l)])),
@@ -148,6 +148,8 @@ function snapshotFingerprints(s: Snapshot): Fingerprints {
           b.craft_time_seconds,
           b.is_available_by_default,
           b.unlocking_missions_count,
+          b.fab_type,
+          b.fab_subtype,
           ing.get(b.uuid) ?? '',
           dis.get(b.uuid) ?? '',
         ].join(FP_SEP),
@@ -162,12 +164,13 @@ async function dbFingerprints(client: pg.PoolClient, versionId: number): Promise
     [versionId],
   );
   const items = await client.query(
-    'select uuid, name, class, type, sub_type, grade, rarity, commodity_uuid, image_url from items where game_version_id = $1',
+    'select uuid, name, class, type, sub_type, grade, rarity, commodity_uuid, size, classifier, type_label, sub_type_label, image_url from items where game_version_id = $1',
     [versionId],
   );
   const bps = await client.query(
     `select b.uuid, b.key, b.output_item_uuid, b.craft_time_seconds,
-            b.is_available_by_default, b.unlocking_missions_count
+            b.is_available_by_default, b.unlocking_missions_count,
+            b.fab_type, b.fab_subtype
        from blueprints b where b.game_version_id = $1`,
     [versionId],
   );
@@ -221,7 +224,7 @@ async function dbFingerprints(client: pg.PoolClient, versionId: number): Promise
     item: new Map(
       items.rows.map((i) => [
         i.uuid,
-        [i.name, i.class, i.type, i.sub_type, i.grade, i.rarity, i.commodity_uuid, i.image_url].join(FP_SEP),
+        [i.name, i.class, i.type, i.sub_type, i.grade, i.rarity, i.commodity_uuid, i.size, i.classifier, i.type_label, i.sub_type_label, i.image_url].join(FP_SEP),
       ]),
     ),
     location: new Map(
@@ -242,6 +245,8 @@ async function dbFingerprints(client: pg.PoolClient, versionId: number): Promise
           b.craft_time_seconds,
           b.is_available_by_default,
           b.unlocking_missions_count,
+          b.fab_type,
+          b.fab_subtype,
           ing.get(b.uuid) ?? '',
           dis.get(b.uuid) ?? '',
         ].join(FP_SEP),
@@ -320,18 +325,18 @@ export async function writeSnapshot(
     await insertRows(
       client,
       'items',
-      ['game_version_id', 'uuid', 'name', 'class', 'type', 'sub_type', 'grade', 'rarity', 'commodity_uuid', 'image_url', 'source', 'fetched_at'],
+      ['game_version_id', 'uuid', 'name', 'class', 'type', 'sub_type', 'grade', 'rarity', 'commodity_uuid', 'size', 'classifier', 'type_label', 'sub_type_label', 'image_url', 'source', 'fetched_at'],
       [...snapshot.items.values()].map((i) => [
-        versionId, i.uuid, i.name, i.class, i.type, i.sub_type, i.grade, i.rarity, i.commodity_uuid, i.image_url, source, fetchedAt,
+        versionId, i.uuid, i.name, i.class, i.type, i.sub_type, i.grade, i.rarity, i.commodity_uuid, i.size, i.classifier, i.type_label, i.sub_type_label, i.image_url, source, fetchedAt,
       ]),
     );
     await insertRows(
       client,
       'blueprints',
-      ['game_version_id', 'uuid', 'key', 'output_item_uuid', 'craft_time_seconds', 'is_available_by_default', 'unlocking_missions_count', 'source', 'fetched_at'],
+      ['game_version_id', 'uuid', 'key', 'output_item_uuid', 'craft_time_seconds', 'is_available_by_default', 'unlocking_missions_count', 'fab_type', 'fab_subtype', 'source', 'fetched_at'],
       snapshot.blueprints.map((b) => [
         versionId, b.uuid, b.key, b.output_item_uuid, b.craft_time_seconds,
-        b.is_available_by_default, b.unlocking_missions_count, source, fetchedAt,
+        b.is_available_by_default, b.unlocking_missions_count, b.fab_type, b.fab_subtype, source, fetchedAt,
       ]),
     );
     const edgeCols = ['game_version_id', 'blueprint_uuid', 'ordinal', 'kind', 'material_uuid', 'item_uuid', 'quantity', 'unit'];
@@ -402,6 +407,58 @@ export async function writeSnapshot(
       'deposit_locations',
       ['game_version_id', 'deposit_key', 'location_uuid'],
       snapshot.depositLocations.map((d) => [versionId, d.deposit_key, d.location_uuid]),
+    );
+
+    // Crafting data from the scmdb source (004)
+    await insertRows(
+      client,
+      'crafting_properties',
+      ['game_version_id', 'key', 'name', 'unit', 'category'],
+      snapshot.craftingProperties.map((p) => [versionId, p.key, p.name, p.unit, p.category]),
+    );
+    await insertRows(
+      client,
+      'blueprint_slots',
+      ['game_version_id', 'blueprint_uuid', 'ordinal', 'name'],
+      snapshot.blueprintSlots.map((s) => [versionId, s.blueprint_uuid, s.ordinal, s.name]),
+    );
+    await insertRows(
+      client,
+      'blueprint_slot_options',
+      ['game_version_id', 'blueprint_uuid', 'slot_ordinal', 'ordinal', 'kind', 'material_uuid', 'item_uuid', 'quantity', 'min_quality'],
+      snapshot.slotOptions.map((o) => [
+        versionId, o.blueprint_uuid, o.slot_ordinal, o.ordinal, o.kind,
+        o.material_uuid, o.item_uuid, o.quantity, o.min_quality,
+      ]),
+    );
+    await insertRows(
+      client,
+      'blueprint_slot_modifiers',
+      ['game_version_id', 'blueprint_uuid', 'slot_ordinal', 'ordinal', 'property_key', 'start_quality', 'end_quality', 'modifier_at_start', 'modifier_at_end'],
+      snapshot.slotModifiers.map((m) => [
+        versionId, m.blueprint_uuid, m.slot_ordinal, m.ordinal, m.property_key,
+        m.start_quality, m.end_quality, m.modifier_at_start, m.modifier_at_end,
+      ]),
+    );
+    if (snapshot.craftingMeta) {
+      await insertRows(
+        client,
+        'crafting_meta',
+        ['game_version_id', 'scmdb_version', 'dismantle_efficiency', 'dismantle_time_seconds'],
+        [[versionId, snapshot.craftingMeta.scmdb_version, snapshot.craftingMeta.dismantle_efficiency, snapshot.craftingMeta.dismantle_time_seconds]],
+      );
+    }
+    await insertRows(
+      client,
+      'dismantle_blacklist',
+      ['game_version_id', 'material_uuid'],
+      snapshot.dismantleBlacklist.map((uuid) => [versionId, uuid]),
+    );
+    await insertRows(
+      client,
+      'item_stats',
+      ['game_version_id', 'item_uuid', 'grp', 'key', 'value_num', 'value_text'],
+      snapshot.itemStats.map((s) => [versionId, s.item_uuid, s.grp, s.key, s.num, s.text]),
     );
 
     const prevVersion = await client.query(

@@ -43,6 +43,11 @@ export interface ItemRow {
   rarity: string | null;
   /** gem items link to their commodity/material record (00008) */
   commodity_uuid: string | null;
+  /** identity fields from item details (00013) */
+  size: number | null;
+  classifier: string | null;
+  type_label: string | null;
+  sub_type_label: string | null;
   image_url: string | null;
 }
 
@@ -52,6 +57,54 @@ export interface BlueprintRow {
   craft_time_seconds: number;
   is_available_by_default: boolean;
   unlocking_missions_count: number;
+  /** fab categories from the scmdb source (00014) */
+  fab_type: string | null;
+  fab_subtype: string | null;
+}
+
+// ---- crafting workbench rows (00014, scmdb source) ----
+
+export interface SlotRow {
+  blueprint_uuid: string;
+  ordinal: number;
+  name: string | null;
+}
+
+export interface SlotOptionRow {
+  blueprint_uuid: string;
+  slot_ordinal: number;
+  ordinal: number;
+  kind: 'resource' | 'item';
+  material_uuid: string | null;
+  item_uuid: string | null;
+  quantity: number;
+  min_quality: number | null;
+}
+
+export interface SlotModifierRow {
+  blueprint_uuid: string;
+  slot_ordinal: number;
+  ordinal: number;
+  property_key: string;
+  start_quality: number | null;
+  end_quality: number | null;
+  modifier_at_start: number | null;
+  modifier_at_end: number | null;
+}
+
+export interface CraftingPropertyRow {
+  key: string;
+  name: string | null;
+  unit: string | null;
+  category: string | null;
+}
+
+export interface ItemStatRow {
+  item_uuid: string;
+  grp: string;
+  key: string;
+  value_num: number | null;
+  value_text: string | null;
 }
 
 export interface LocationRow {

@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import { MemoryRouter } from 'react-router';
 import { GameVersionProvider } from '@/app/gameVersion';
 import { CraftingPage } from '@/pages/CraftingPage';
 
@@ -19,9 +20,11 @@ vi.mock('@/lib/supabase/client', () => {
 function wrapper({ children }: { children: ReactNode }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return (
-    <QueryClientProvider client={client}>
-      <GameVersionProvider>{children}</GameVersionProvider>
-    </QueryClientProvider>
+    <MemoryRouter>
+      <QueryClientProvider client={client}>
+        <GameVersionProvider>{children}</GameVersionProvider>
+      </QueryClientProvider>
+    </MemoryRouter>
   );
 }
 

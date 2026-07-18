@@ -15,6 +15,8 @@ import {
   type Snapshot,
 } from '../src/normalize.ts';
 import { applyMigrations, makePool, writeSnapshot } from '../src/db.ts';
+import { extractCrafting } from '../src/scmdb.ts';
+import { scmdbFixture } from './scmdb.test.ts';
 
 const MIGRATIONS = fileURLToPath(new URL('../../../supabase/migrations', import.meta.url));
 
@@ -41,6 +43,8 @@ async function fixtureSnapshot(build?: string): Promise<Snapshot> {
   applyCommodityCatalog(snapshot, [ore]);
   snapshot.qualityTiers = extractQualityTiers([ore]);
   extractMiningData(snapshot, [ore]);
+  const agricium = [...snapshot.materials.values()].find((m) => m.name.startsWith('Agricium'))!;
+  extractCrafting(snapshot, scmdbFixture(agricium.uuid));
   return snapshot;
 }
 
@@ -91,6 +95,24 @@ describe('writeSnapshot', () => {
     expect(Number(counts.rows[0].deps)).toBe(snap.deposits.length);
     expect(Number(counts.rows[0].depmats)).toBe(snap.depositMaterials.length);
     expect(Number(counts.rows[0].deplocs)).toBe(snap.depositLocations.length);
+    const crafting = await pool.query(
+      `select
+         (select count(*) from blueprint_slots where game_version_id = $1) as slots,
+         (select count(*) from blueprint_slot_options where game_version_id = $1) as opts,
+         (select count(*) from blueprint_slot_modifiers where game_version_id = $1) as mods,
+         (select count(*) from item_stats where game_version_id = $1) as stats,
+         (select count(*) from dismantle_blacklist where game_version_id = $1) as bl,
+         (select scmdb_version from crafting_meta where game_version_id = $1) as ver`,
+      [result.gameVersionId],
+    );
+    expect(Number(crafting.rows[0].slots)).toBe(snap.blueprintSlots.length);
+    expect(Number(crafting.rows[0].opts)).toBe(snap.slotOptions.length);
+    expect(Number(crafting.rows[0].mods)).toBe(snap.slotModifiers.length);
+    expect(Number(crafting.rows[0].stats)).toBe(snap.itemStats.length);
+    expect(Number(crafting.rows[0].bl)).toBe(snap.dismantleBlacklist.length);
+    expect(crafting.rows[0].ver).toBe('4.9.0-test');
+    expect(snap.blueprintSlots.length).toBeGreaterThan(0);
+    expect(snap.itemStats.length).toBeGreaterThan(0);
     // fixture overlap (Agricium ore spawns at fixture locations) means
     // the mining tables are actually exercised, not vacuously zero
     expect(snap.odds.length).toBeGreaterThan(0);

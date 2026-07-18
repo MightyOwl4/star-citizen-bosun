@@ -69,6 +69,13 @@ export const itemDetailSchema = z.object({
     uuid: z.uuid(),
     name: z.string(),
     class_name: z.string().nullable().optional().default(null),
+    // identity fields (004): `class` here is the component classifier
+    // ("Military", "Competition", …); `grade` the in-game letter grade
+    class: z.string().nullable().optional().default(null),
+    grade: z.union([z.string(), z.number()]).nullable().optional().default(null),
+    size: z.number().nullable().optional().default(null),
+    type_label: z.string().nullable().optional().default(null),
+    sub_type_label: z.string().nullable().optional().default(null),
     type: z.string().nullable().optional().default(null),
     sub_type: z.string().nullable().optional().default(null),
     rarity: z.string().nullable().optional().default(null),

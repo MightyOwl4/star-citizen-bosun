@@ -46,6 +46,11 @@ export interface ItemRow {
   grade: string | null;
   rarity: string | null;
   commodity_uuid: string | null;
+  /** identity fields from item details (004) */
+  size: number | null;
+  classifier: string | null;
+  type_label: string | null;
+  sub_type_label: string | null;
   image_url: string | null;
 }
 
@@ -56,6 +61,9 @@ export interface BlueprintRow {
   craft_time_seconds: number;
   is_available_by_default: boolean;
   unlocking_missions_count: number;
+  /** fab categories from the scmdb source (004) */
+  fab_type: string | null;
+  fab_subtype: string | null;
 }
 
 export interface EdgeRow {
@@ -132,6 +140,57 @@ export interface DepositLocationRow {
   location_uuid: string;
 }
 
+// ---- crafting rows from the scmdb source (004) ----
+
+export interface CraftingPropertyRow {
+  key: string;
+  name: string | null;
+  unit: string | null;
+  category: string | null;
+}
+
+export interface BlueprintSlotRow {
+  blueprint_uuid: string;
+  ordinal: number;
+  name: string | null;
+}
+
+export interface SlotOptionRow {
+  blueprint_uuid: string;
+  slot_ordinal: number;
+  ordinal: number;
+  kind: 'resource' | 'item';
+  material_uuid: string | null;
+  item_uuid: string | null;
+  quantity: number;
+  min_quality: number | null;
+}
+
+export interface SlotModifierRow {
+  blueprint_uuid: string;
+  slot_ordinal: number;
+  ordinal: number;
+  property_key: string;
+  start_quality: number | null;
+  end_quality: number | null;
+  modifier_at_start: number | null;
+  modifier_at_end: number | null;
+}
+
+export interface CraftingMetaRow {
+  scmdb_version: string | null;
+  dismantle_efficiency: number | null;
+  dismantle_time_seconds: number | null;
+}
+
+export interface ItemStatRow {
+  item_uuid: string;
+  grp: string;
+  key: string;
+  num: number | null;
+  text: string | null;
+}
+
 export interface Snapshot {
   build: string;
   materials: Map<string, MaterialRow>;
@@ -145,6 +204,13 @@ export interface Snapshot {
   deposits: DepositRow[];
   depositMaterials: DepositMaterialRow[];
   depositLocations: DepositLocationRow[];
+  craftingProperties: CraftingPropertyRow[];
+  blueprintSlots: BlueprintSlotRow[];
+  slotOptions: SlotOptionRow[];
+  slotModifiers: SlotModifierRow[];
+  craftingMeta: CraftingMetaRow | null;
+  dismantleBlacklist: string[];
+  itemStats: ItemStatRow[];
 }
 
 export function normalize(build: string, records: SourceBlueprint[]): Snapshot {
@@ -189,6 +255,10 @@ export function normalize(build: string, records: SourceBlueprint[]): Snapshot {
         grade: null,
         rarity: null,
         commodity_uuid: null,
+        size: null,
+        classifier: null,
+        type_label: null,
+        sub_type_label: null,
         image_url: null,
       });
     }
@@ -209,6 +279,8 @@ export function normalize(build: string, records: SourceBlueprint[]): Snapshot {
       craft_time_seconds: rec.craft_time_seconds,
       is_available_by_default: rec.is_available_by_default,
       unlocking_missions_count: rec.unlocking_missions_count,
+      fab_type: null,
+      fab_subtype: null,
     });
 
     rec.ingredients.forEach((ing, i) => {
@@ -280,6 +352,13 @@ export function normalize(build: string, records: SourceBlueprint[]): Snapshot {
     deposits: [],
     depositMaterials: [],
     depositLocations: [],
+    craftingProperties: [],
+    blueprintSlots: [],
+    slotOptions: [],
+    slotModifiers: [],
+    craftingMeta: null,
+    dismantleBlacklist: [],
+    itemStats: [],
   };
 }
 
@@ -549,6 +628,13 @@ export function enrich(snapshot: Snapshot, itemDetails: Map<string, ItemDetail>)
     row.type ??= detail.type;
     row.sub_type ??= detail.sub_type;
     row.rarity = detail.rarity;
+    // detail values WIN over blueprint-payload stubs (004): the detail
+    // grade is the in-game letter; blueprint grades are numeric junk
+    if (detail.grade !== null) row.grade = String(detail.grade);
+    row.size = detail.size;
+    row.classifier = detail.class;
+    row.type_label = detail.type_label;
+    row.sub_type_label = detail.sub_type_label;
     const composition = detail.resource_container?.default_composition ?? [];
     const dominant = [...composition]
       .filter((e) => e.commodity?.uuid)

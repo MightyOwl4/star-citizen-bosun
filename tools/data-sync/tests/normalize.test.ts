@@ -238,6 +238,11 @@ describe('normalize', () => {
             uuid: someItem,
             name: 'X',
             class_name: 'cls',
+            class: 'Competition',
+            grade: 'A',
+            size: 2,
+            type_label: 'Power Plant',
+            sub_type_label: 'Power',
             type: null,
             sub_type: null,
             rarity: 'Rare',
@@ -255,5 +260,10 @@ describe('normalize', () => {
     expect(row.rarity).toBe('Rare');
     expect(row.image_url).toBe('http://t');
     expect(row.commodity_uuid).toBe('3e5fdc37-cb59-4fd3-8168-e3c538ab9722');
+    // identity fields (004): detail values win over blueprint stubs
+    expect(row.classifier).toBe('Competition');
+    expect(row.grade).toBe('A');
+    expect(row.size).toBe(2);
+    expect(row.type_label).toBe('Power Plant');
   });
 });

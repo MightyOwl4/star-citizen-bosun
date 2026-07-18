@@ -23,6 +23,7 @@ import {
 } from './normalize.ts';
 import { applyMigrations, makePool, type Channel, type Trigger } from './db.ts';
 import { writeSnapshot } from './db.ts';
+import { extractCrafting, fetchScmdbCrafting } from './scmdb.ts';
 
 const { values: args } = parseArgs({
   options: {
@@ -109,6 +110,20 @@ if (args['no-enrich']) {
     `[sync] location details: ${locationDetails.size} of ${candidates.length} candidates; ` +
       `${storageCount} storage locations`,
   );
+
+  console.log(`[sync] pulling scmdb crafting dumps…`);
+  const scmdb = await fetchScmdbCrafting();
+  if (scmdb) {
+    const dropped = extractCrafting(snapshot, scmdb);
+    console.log(
+      `[sync] crafting (scmdb ${scmdb.blueprints.version}): ` +
+        `${snapshot.blueprintSlots.length} slots, ${snapshot.slotOptions.length} options, ` +
+        `${snapshot.slotModifiers.length} modifiers, ${snapshot.craftingProperties.length} properties, ` +
+        `${snapshot.itemStats.length} item-stat rows, ${snapshot.dismantleBlacklist.length} blacklisted ` +
+        `(dropped: ${dropped.droppedBlueprints} bps, ${dropped.droppedOptions} options, ` +
+        `${dropped.droppedItemStats} item stats, ${dropped.droppedBlacklist} blacklist)`,
+    );
+  }
 }
 console.log(`[sync] materials total: ${snapshot.materials.size}`);
 

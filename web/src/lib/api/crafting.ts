@@ -10,11 +10,16 @@ import { fetchAllPages } from '@/lib/api/paging';
 import { queryKeys } from '@/lib/query';
 import type {
   BlueprintRow,
+  CraftingPropertyRow,
   EdgeRow,
   GameVersion,
   ItemRow,
+  ItemStatRow,
   LocationRow,
   MaterialRow,
+  SlotModifierRow,
+  SlotOptionRow,
+  SlotRow,
 } from '@/types/crafting';
 
 function unwrap<T>(result: { data: T | null; error: { message: string } | null }): T {
@@ -45,7 +50,9 @@ export function useItems(versionId: number | null) {
       fetchAllPages((from, to) =>
         supabase
           .from('items')
-          .select('uuid, name, class, type, sub_type, grade, rarity, commodity_uuid, image_url')
+          .select(
+            'uuid, name, class, type, sub_type, grade, rarity, commodity_uuid, size, classifier, type_label, sub_type_label, image_url',
+          )
           .eq('game_version_id', versionId)
           .order('uuid')
           .range(from, to),
@@ -81,7 +88,7 @@ export function useBlueprints(versionId: number | null) {
         supabase
           .from('blueprints')
           .select(
-            'uuid, output_item_uuid, craft_time_seconds, is_available_by_default, unlocking_missions_count',
+            'uuid, output_item_uuid, craft_time_seconds, is_available_by_default, unlocking_missions_count, fab_type, fab_subtype',
           )
           .eq('game_version_id', versionId)
           .order('uuid')
@@ -136,6 +143,113 @@ export function useBlueprintEdges(versionId: number | null, blueprintUuid: strin
         dismantleReturns: unwrap<EdgeRow[]>(dismantleReturns),
       };
     },
+  });
+}
+
+// ---- crafting workbench data (00014, scmdb source) ----
+
+export function useBlueprintSlots(versionId: number | null) {
+  return useQuery({
+    queryKey: queryKeys.crafting.slots(versionId ?? -1),
+    enabled: versionId !== null,
+    queryFn: (): Promise<SlotRow[]> =>
+      fetchAllPages((from, to) =>
+        supabase
+          .from('blueprint_slots')
+          .select('blueprint_uuid, ordinal, name')
+          .eq('game_version_id', versionId)
+          .order('blueprint_uuid')
+          .order('ordinal')
+          .range(from, to),
+      ),
+  });
+}
+
+export function useSlotOptions(versionId: number | null) {
+  return useQuery({
+    queryKey: queryKeys.crafting.slotOptions(versionId ?? -1),
+    enabled: versionId !== null,
+    queryFn: (): Promise<SlotOptionRow[]> =>
+      fetchAllPages((from, to) =>
+        supabase
+          .from('blueprint_slot_options')
+          .select(
+            'blueprint_uuid, slot_ordinal, ordinal, kind, material_uuid, item_uuid, quantity, min_quality',
+          )
+          .eq('game_version_id', versionId)
+          .order('blueprint_uuid')
+          .order('slot_ordinal')
+          .order('ordinal')
+          .range(from, to),
+      ),
+  });
+}
+
+export function useSlotModifiers(versionId: number | null) {
+  return useQuery({
+    queryKey: queryKeys.crafting.slotModifiers(versionId ?? -1),
+    enabled: versionId !== null,
+    queryFn: (): Promise<SlotModifierRow[]> =>
+      fetchAllPages((from, to) =>
+        supabase
+          .from('blueprint_slot_modifiers')
+          .select(
+            'blueprint_uuid, slot_ordinal, ordinal, property_key, start_quality, end_quality, modifier_at_start, modifier_at_end',
+          )
+          .eq('game_version_id', versionId)
+          .order('blueprint_uuid')
+          .order('slot_ordinal')
+          .order('ordinal')
+          .range(from, to),
+      ),
+  });
+}
+
+export function useCraftingProperties(versionId: number | null) {
+  return useQuery({
+    queryKey: queryKeys.crafting.properties(versionId ?? -1),
+    enabled: versionId !== null,
+    queryFn: (): Promise<CraftingPropertyRow[]> =>
+      fetchAllPages((from, to) =>
+        supabase
+          .from('crafting_properties')
+          .select('key, name, unit, category')
+          .eq('game_version_id', versionId)
+          .order('key')
+          .range(from, to),
+      ),
+  });
+}
+
+export function useDismantleBlacklist(versionId: number | null) {
+  return useQuery({
+    queryKey: queryKeys.crafting.dismantleBlacklist(versionId ?? -1),
+    enabled: versionId !== null,
+    queryFn: async (): Promise<string[]> =>
+      unwrap<Array<{ material_uuid: string }>>(
+        await supabase
+          .from('dismantle_blacklist')
+          .select('material_uuid')
+          .eq('game_version_id', versionId),
+      ).map((r) => r.material_uuid),
+  });
+}
+
+export function useItemStats(versionId: number | null, itemUuid: string | null) {
+  return useQuery({
+    queryKey: queryKeys.crafting.itemStats(versionId ?? -1, itemUuid ?? ''),
+    enabled: versionId !== null && itemUuid !== null,
+    queryFn: (): Promise<ItemStatRow[]> =>
+      fetchAllPages((from, to) =>
+        supabase
+          .from('item_stats')
+          .select('item_uuid, grp, key, value_num, value_text')
+          .eq('game_version_id', versionId)
+          .eq('item_uuid', itemUuid)
+          .order('grp')
+          .order('key')
+          .range(from, to),
+      ),
   });
 }
 

@@ -54,6 +54,7 @@ const materials: MaterialRow[] = [
 const gemItem: ItemRow = {
   uuid: GEM, name: 'Hadanite', class: null, type: null, sub_type: null,
   grade: null, rarity: 'Epic', commodity_uuid: GEM_MAT, image_url: null,
+  size: null, classifier: null, type_label: null, sub_type_label: null,
 };
 
 const tiers: QualityTierRow[] = [
