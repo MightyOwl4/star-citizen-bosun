@@ -1,0 +1,31 @@
+# Tag-triggered Windows release: push a version tag (e.g. 0.1.0) and a
+# windows runner packages the desktop app with the SAME bin/build-win.sh
+# used locally, then attaches bosun-<tag>.exe to a GitHub Release.
+name: release-win
+
+on:
+  push:
+    tags:
+      - "[0-9]*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Build Windows executable
+        run: ./bin/build-win.sh "$GITHUB_REF_NAME"
+      - name: Rename exe with version
+        run: cp build/win/dist/bosun.exe "build/win/dist/bosun-${GITHUB_REF_NAME}.exe"
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: desktop/build/win/dist/bosun-*.exe
