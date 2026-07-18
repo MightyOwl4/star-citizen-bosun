@@ -16,8 +16,8 @@ export function CraftingMaterialsView({
   locationsByUuid: Map<string, LocationRow>;
 }) {
   const [expanded, setExpanded] = useState<string | null>(null);
-  const groups: Array<{ key: 'ship' | 'hand'; title: string }> = [
-    { key: 'ship', title: 'Ship mineables' },
+  const groups: Array<{ key: 'mineral' | 'hand'; title: string }> = [
+    { key: 'mineral', title: 'Minerals (refined ship-mining output)' },
     { key: 'hand', title: 'Harvestables (hand & ROC)' },
   ];
 

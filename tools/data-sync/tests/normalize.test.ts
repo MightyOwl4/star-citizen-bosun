@@ -10,6 +10,7 @@ import {
   applyCommodityCatalog,
   enrich,
   extractQualityTiers,
+  materialCategory,
   normalize,
   normalizeLocations,
 } from '../src/normalize.ts';
@@ -103,6 +104,9 @@ describe('normalize', () => {
     expect(oreRow.refines_to_uuid).toBe(refined.uuid);
     // ship-vs-hand mineable flags carried through from the source
     expect(oreRow.has_ship_mineables).toBe(ore.has_ship_mineables);
+    // category taxonomy from the display-name suffix
+    expect(oreRow.category).toBe('Ore'); // "Agricium (Ore) (UnrefinedOres)"
+    expect(snap.materials.get(refined.uuid)!.category).toBe('Metal');
     const refinedRow = snap.materials.get(refined.uuid)!;
     expect(refinedRow.kind).toBe('refined'); // has raw_versions
     // Every catalog entry landed; all materials measured in SCU
@@ -112,6 +116,15 @@ describe('normalize', () => {
     for (const c of list.filter((x) => x.is_mineable)) {
       expect(snap.materials.get(c.uuid)!.kind).toBe('raw_resource');
     }
+  });
+
+  it('materialCategory reads the display-name suffix taxonomy', () => {
+    expect(materialCategory('Aphorite (Mineral)')).toBe('Mineral');
+    expect(materialCategory('Carinite (Pure) (Mineral)')).toBe('Mineral');
+    expect(materialCategory('Agricium (Ore) (UnrefinedOres)')).toBe('Ore');
+    expect(materialCategory('Bluemoon Fungus (Organic)')).toBe('Organic');
+    expect(materialCategory('Plain Name')).toBeNull();
+    expect(materialCategory(null)).toBeNull();
   });
 
   it('extracts per-ore quality tiers matching the 8-bracket model', async () => {

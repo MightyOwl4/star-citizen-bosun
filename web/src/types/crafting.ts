@@ -14,6 +14,9 @@ export interface MaterialRow {
   kind: 'raw_resource' | 'refined' | 'gem' | 'component' | 'unknown';
   unit: 'scu' | 'count';
   tier: string | null;
+  /** source taxonomy: Ore (ship-mineable), Mineral (harvestable),
+   * Metal, Gas, Organic, Vice, … (00010) */
+  category: string | null;
   /** raw form → its refined counterpart (00004) */
   refines_to_uuid: string | null;
   has_ship_mineables: boolean;

@@ -62,7 +62,7 @@ export function useMaterials(versionId: number | null) {
         await supabase
           .from('materials')
           .select(
-            'uuid, name, kind, unit, tier, refines_to_uuid, has_ship_mineables, has_ground_vehicle_mineables, has_harvestables, has_fps_mineables, image_url',
+            'uuid, name, kind, unit, tier, category, refines_to_uuid, has_ship_mineables, has_ground_vehicle_mineables, has_harvestables, has_fps_mineables, image_url',
           )
           .eq('game_version_id', versionId)
           .order('name')

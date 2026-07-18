@@ -213,7 +213,7 @@ export interface CraftingMaterialEntry {
 
 export interface CraftingMaterialRow {
   material: MaterialRow;
-  group: 'ship' | 'hand';
+  group: 'mineral' | 'hand';
   unit: 'scu' | 'count';
   /** index 0–7 by quality bracket; null when nothing held in that tier */
   perTier: (TierCell | null)[];
@@ -252,24 +252,44 @@ export function aggregateCraftingMaterials(
   // units, not SCU.
   const gemMaterials = new Set(itemToCommodity.values());
 
+  // raw ore uuid per refined output — the tier-constant tables are keyed
+  // by the RAW ore (deposit data), while rows are the refined forms.
+  const rawFor = new Map<string, string>();
+  for (const m of materials) {
+    if (m.refines_to_uuid) rawFor.set(m.refines_to_uuid, m.uuid);
+  }
+
+  // Refinery-byproduct pseudo-commodities carrying the (Mineral) suffix
+  // upstream but not manageable crafting materials (user-vetoed).
+  const EXCLUDED = ['Inert Materials', 'Mixed Mining'];
+
   const rows = new Map<string, CraftingMaterialRow>();
   for (const material of materials) {
-    // The wiki's method flags are incomplete (e.g. Sadaryx: all false),
-    // so classification falls back to refinability: ores refine,
-    // gems/harvestables don't.
-    const isShip =
-      material.has_ship_mineables ||
-      (material.kind === 'raw_resource' && material.refines_to_uuid !== null);
+    if (EXCLUDED.some((x) => material.name.startsWith(x))) continue;
+    // The inventory manages REFINED output (bagged raw ore is
+    // inaccessible; refinery output is what gets held/screenshotted):
+    // the Minerals group rows are refine-targets. Orphan raw ores whose
+    // refined counterpart is missing upstream (Jaclium, Saldynium) stand
+    // in as themselves until the catalog links them. Harvestable gems
+    // are Minerals that neither refine nor are refine-targets.
+    const isMineral =
+      (rawFor.has(material.uuid) &&
+        // refine-targets outside the mineral families (e.g. salvage →
+        // Construction Materials (ProcessedGoods)) are not minerals
+        ['Metal', 'Mineral', 'Nonmetal'].includes(material.category ?? '')) ||
+      (material.kind === 'raw_resource' &&
+        material.refines_to_uuid === null &&
+        (material.category === 'Ore' || material.category === 'Raw_Minerals'));
     const isHarvest =
-      material.has_fps_mineables ||
-      material.has_ground_vehicle_mineables ||
-      material.has_harvestables ||
-      (material.kind === 'raw_resource' && material.refines_to_uuid === null);
-    if (!isShip && !isHarvest) continue;
+      !isMineral &&
+      material.category === 'Mineral' &&
+      material.refines_to_uuid === null &&
+      !rawFor.has(material.uuid);
+    if (!isMineral && !isHarvest) continue;
     rows.set(material.uuid, {
       material,
-      group: isShip ? 'ship' : 'hand',
-      unit: !isShip && gemMaterials.has(material.uuid) ? 'count' : 'scu',
+      group: isMineral ? 'mineral' : 'hand',
+      unit: !isMineral && gemMaterials.has(material.uuid) ? 'count' : 'scu',
       perTier: Array.from({ length: 8 }, () => null),
       unspecified: 0,
       total: 0,
@@ -301,9 +321,10 @@ export function aggregateCraftingMaterials(
       row.unspecified += qty;
       continue;
     }
+    const tierSource = rawFor.get(row.material.uuid) ?? row.material.uuid;
     const cell = row.perTier[idx] ?? {
       quantity: 0,
-      qualityValue: tierValueByMaterial.get(row.material.uuid)?.get(idx) ?? h.quality,
+      qualityValue: tierValueByMaterial.get(tierSource)?.get(idx) ?? h.quality,
     };
     cell.quantity += qty;
     row.perTier[idx] = cell;

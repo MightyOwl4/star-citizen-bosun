@@ -128,7 +128,7 @@ function snapshotFingerprints(s: Snapshot): Fingerprints {
     material: new Map(
       [...s.materials.values()].map((m) => [
         m.uuid,
-        [m.name, m.kind, m.unit, m.tier, m.refines_to_uuid, m.has_ship_mineables, m.has_ground_vehicle_mineables, m.has_harvestables, m.has_fps_mineables, m.image_url, tiers.get(m.uuid) ?? ''].join(FP_SEP),
+        [m.name, m.kind, m.unit, m.tier, m.category, m.refines_to_uuid, m.has_ship_mineables, m.has_ground_vehicle_mineables, m.has_harvestables, m.has_fps_mineables, m.image_url, tiers.get(m.uuid) ?? ''].join(FP_SEP),
       ]),
     ),
     item: new Map(
@@ -157,7 +157,7 @@ function snapshotFingerprints(s: Snapshot): Fingerprints {
 
 async function dbFingerprints(client: pg.PoolClient, versionId: number): Promise<Fingerprints> {
   const mats = await client.query(
-    'select uuid, name, kind, unit, tier, refines_to_uuid, has_ship_mineables, has_ground_vehicle_mineables, has_harvestables, has_fps_mineables, image_url from materials where game_version_id = $1',
+    'select uuid, name, kind, unit, tier, category, refines_to_uuid, has_ship_mineables, has_ground_vehicle_mineables, has_harvestables, has_fps_mineables, image_url from materials where game_version_id = $1',
     [versionId],
   );
   const items = await client.query(
@@ -204,7 +204,7 @@ async function dbFingerprints(client: pg.PoolClient, versionId: number): Promise
     material: new Map(
       mats.rows.map((m) => [
         m.uuid,
-        [m.name, m.kind, m.unit, m.tier, m.refines_to_uuid, m.has_ship_mineables, m.has_ground_vehicle_mineables, m.has_harvestables, m.has_fps_mineables, m.image_url, tiers.get(m.uuid) ?? ''].join(FP_SEP),
+        [m.name, m.kind, m.unit, m.tier, m.category, m.refines_to_uuid, m.has_ship_mineables, m.has_ground_vehicle_mineables, m.has_harvestables, m.has_fps_mineables, m.image_url, tiers.get(m.uuid) ?? ''].join(FP_SEP),
       ]),
     ),
     item: new Map(
@@ -293,9 +293,9 @@ export async function writeSnapshot(
     await insertRows(
       client,
       'materials',
-      ['game_version_id', 'uuid', 'name', 'kind', 'unit', 'tier', 'refines_to_uuid', 'has_ship_mineables', 'has_ground_vehicle_mineables', 'has_harvestables', 'has_fps_mineables', 'image_url', 'source', 'fetched_at'],
+      ['game_version_id', 'uuid', 'name', 'kind', 'unit', 'tier', 'category', 'refines_to_uuid', 'has_ship_mineables', 'has_ground_vehicle_mineables', 'has_harvestables', 'has_fps_mineables', 'image_url', 'source', 'fetched_at'],
       [...snapshot.materials.values()].map((m) => [
-        versionId, m.uuid, m.name, m.kind, m.unit, m.tier, m.refines_to_uuid, m.has_ship_mineables, m.has_ground_vehicle_mineables, m.has_harvestables, m.has_fps_mineables, m.image_url, source, fetchedAt,
+        versionId, m.uuid, m.name, m.kind, m.unit, m.tier, m.category, m.refines_to_uuid, m.has_ship_mineables, m.has_ground_vehicle_mineables, m.has_harvestables, m.has_fps_mineables, m.image_url, source, fetchedAt,
       ]),
     );
     await insertRows(

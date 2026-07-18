@@ -19,6 +19,9 @@ export interface MaterialRow {
   kind: 'raw_resource' | 'refined' | 'gem' | 'component' | 'unknown';
   unit: 'scu' | 'count';
   tier: string | null;
+  /** source taxonomy from the display-name suffix: Ore, Mineral, Metal,
+   * Gas, Organic, Vice, … (Ore = ship-mineable, Mineral = harvestable) */
+  category: string | null;
   refines_to_uuid: string | null;
   has_ship_mineables: boolean;
   has_ground_vehicle_mineables: boolean;
@@ -105,6 +108,7 @@ export function normalize(build: string, records: SourceBlueprint[]): Snapshot {
         kind: 'unknown',
         unit: 'scu',
         tier: null,
+        category: null,
         refines_to_uuid: null,
         has_ship_mineables: false,
         has_ground_vehicle_mineables: false,
@@ -301,6 +305,20 @@ export function normalizeLocations(records: SourceLocation[]): LocationRow[] {
 }
 
 /**
+ * Category from the display-name suffix taxonomy. The last parenthetical
+ * wins ("Carinite (Pure) (Mineral)" → Mineral), with the raw-ore wrapper
+ * normalized ("Agricium (Ore) (UnrefinedOres)" → Ore).
+ */
+export function materialCategory(displayName: string | null): string | null {
+  if (!displayName) return null;
+  const matches = [...displayName.matchAll(/\(([^)]+)\)/g)].map((m) => m[1]);
+  if (matches.length === 0) return null;
+  let last = matches[matches.length - 1];
+  if (last === 'UnrefinedOres') last = matches.length > 1 ? matches[matches.length - 2] : 'Ore';
+  return last;
+}
+
+/**
  * Fold the full commodity catalog into the snapshot's materials: raw
  * ores AND refined forms (user requirement 2026-07-18 — raw Aluminum is
  * sellable unrefined), linked via refined_version. Kind derivation:
@@ -328,6 +346,7 @@ export function applyCommodityCatalog(
       kind,
       unit: 'scu',
       tier: c.tier === null ? null : String(c.tier),
+      category: materialCategory(c.display_name),
       refines_to_uuid: c.refined_version?.uuid ?? null,
       has_ship_mineables: c.has_ship_mineables,
       has_ground_vehicle_mineables: c.has_ground_vehicle_mineables,
