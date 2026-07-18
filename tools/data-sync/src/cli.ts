@@ -10,11 +10,14 @@ import {
   fetchCommodityDetail,
   fetchDetails,
   fetchItemDetail,
+  fetchLocationDetail,
 } from './fetch.ts';
 import {
   applyCommodityCatalog,
   enrich,
+  extractMiningData,
   extractQualityTiers,
+  isAmenityCandidate,
   normalize,
   normalizeLocations,
 } from './normalize.ts';
@@ -41,7 +44,8 @@ console.log(`[sync] got ${records.length} blueprints @ ${build}`);
 
 const snapshot = normalize(build, records);
 console.log(`[sync] pulling locations…`);
-snapshot.locations = normalizeLocations(await fetchAllLocations(build));
+const locationRecords = await fetchAllLocations(build);
+snapshot.locations = normalizeLocations(locationRecords);
 console.log(`[sync] pulling commodity catalog…`);
 const commodityList = await fetchAllCommodities();
 console.log(
@@ -75,10 +79,36 @@ if (args['no-enrich']) {
       `${snapshot.qualityTiers.length} quality-tier rows`,
   );
 
+  const dropped = extractMiningData(snapshot, fullCatalog);
+  console.log(
+    `[sync] mining data: ${snapshot.odds.length} odds, ${snapshot.deposits.length} deposits, ` +
+      `${snapshot.depositMaterials.length} deposit materials, ` +
+      `${snapshot.depositLocations.length} placements ` +
+      `(dropped: ${dropped.droppedLocations} unknown-location, ` +
+      `${dropped.droppedMaterials} unknown-material rows)`,
+  );
+
   console.log(`[sync] enriching items from detail endpoints (throttled)…`);
   const items = await fetchDetails(snapshot.items.keys(), fetchItemDetail);
   enrich(snapshot, items);
   console.log(`[sync] enriched: ${items.size} items`);
+
+  // Amenities (→ has_storage) only exist on detail payloads; asteroids
+  // and nav points never have them, so only real places get fetched.
+  console.log(`[sync] enriching locations (amenities → storage flags)…`);
+  const candidates = locationRecords.filter(isAmenityCandidate);
+  const locationDetails = await fetchDetails(
+    candidates.map((l) => l.uuid),
+    fetchLocationDetail,
+  );
+  snapshot.locations = normalizeLocations(
+    locationRecords.map((l) => locationDetails.get(l.uuid) ?? l),
+  );
+  const storageCount = snapshot.locations.filter((l) => l.has_storage).length;
+  console.log(
+    `[sync] location details: ${locationDetails.size} of ${candidates.length} candidates; ` +
+      `${storageCount} storage locations`,
+  );
 }
 console.log(`[sync] materials total: ${snapshot.materials.size}`);
 

@@ -8,6 +8,7 @@ import {
 } from '../src/source.ts';
 import {
   applyCommodityCatalog,
+  extractMiningData,
   extractQualityTiers,
   normalize,
   normalizeLocations,
@@ -39,6 +40,7 @@ async function fixtureSnapshot(build?: string): Promise<Snapshot> {
   ).data;
   applyCommodityCatalog(snapshot, [ore]);
   snapshot.qualityTiers = extractQualityTiers([ore]);
+  extractMiningData(snapshot, [ore]);
   return snapshot;
 }
 
@@ -74,13 +76,24 @@ describe('writeSnapshot', () => {
          (select count(*) from blueprints where game_version_id = $1) as bps,
          (select count(*) from materials where game_version_id = $1) as mats,
          (select count(*) from blueprint_ingredients where game_version_id = $1) as ings,
-         (select count(*) from locations where game_version_id = $1) as locs`,
+         (select count(*) from locations where game_version_id = $1) as locs,
+         (select count(*) from material_location_odds where game_version_id = $1) as odds,
+         (select count(*) from deposits where game_version_id = $1) as deps,
+         (select count(*) from deposit_materials where game_version_id = $1) as depmats,
+         (select count(*) from deposit_locations where game_version_id = $1) as deplocs`,
       [result.gameVersionId],
     );
     expect(Number(counts.rows[0].bps)).toBe(snap.blueprints.length);
     expect(Number(counts.rows[0].mats)).toBe(snap.materials.size);
     expect(Number(counts.rows[0].ings)).toBe(snap.ingredients.length);
     expect(Number(counts.rows[0].locs)).toBe(snap.locations.length);
+    expect(Number(counts.rows[0].odds)).toBe(snap.odds.length);
+    expect(Number(counts.rows[0].deps)).toBe(snap.deposits.length);
+    expect(Number(counts.rows[0].depmats)).toBe(snap.depositMaterials.length);
+    expect(Number(counts.rows[0].deplocs)).toBe(snap.depositLocations.length);
+    // fixture overlap (Agricium ore spawns at fixture locations) means
+    // the mining tables are actually exercised, not vacuously zero
+    expect(snap.odds.length).toBeGreaterThan(0);
     // First snapshot of the channel: nothing to diff against
     expect(result.changes).toHaveLength(0);
   });

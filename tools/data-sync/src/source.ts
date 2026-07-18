@@ -106,6 +106,13 @@ export const commoditySchema = z.object({
   name: z.string(),
   display_name: z.string().nullable().optional().default(null),
   kind: z.string().nullable().optional().default(null),
+  // Mining/scan scalars (feature 003) — null on most commodities.
+  density_g_per_cc: z.number().nullable().optional().default(null),
+  instability: z.number().nullable().optional().default(null),
+  resistance: z.number().nullable().optional().default(null),
+  volatility: z.number().nullable().optional().default(null),
+  volatility_health_decay_per_second: z.number().nullable().optional().default(null),
+  signature: z.number().nullable().optional().default(null),
   is_mineable: z.boolean().optional().default(false),
   has_ship_mineables: z.boolean().optional().default(false),
   has_fps_mineables: z.boolean().optional().default(false),
@@ -123,15 +130,34 @@ export const commoditySchema = z.object({
     .array(z.object({ uuid: z.string(), name: z.string() }))
     .optional()
     .default([]),
-  // Detail payloads only: the ore-distribution tree. We consume just
-  // the per-material quality quantization here; the rest (signatures,
-  // probabilities, deposit compositions) is a future feature's food.
+  // Detail payloads only: the ore-distribution tree — spawn odds and
+  // quality per location, plus rock archetypes (deposits) with cluster
+  // shape and per-material composition (feature 003).
   locations: z
     .array(
       z.object({
+        uuid: z.string().nullable().optional().default(null),
+        group_probability: z.number().nullable().optional().default(null),
+        relative_probability: z.number().nullable().optional().default(null),
+        quality_min: z.number().nullable().optional().default(null),
+        quality_max: z.number().nullable().optional().default(null),
         resources: z
           .array(
             z.object({
+              key: z.string().nullable().optional().default(null),
+              label: z.string().nullable().optional().default(null),
+              signature: z.number().nullable().optional().default(null),
+              clustering: z
+                .object({
+                  min_size: z.number().nullable().optional().default(null),
+                  max_size: z.number().nullable().optional().default(null),
+                  min_proximity: z.number().nullable().optional().default(null),
+                  max_proximity: z.number().nullable().optional().default(null),
+                  probability: z.number().nullable().optional().default(null),
+                })
+                .nullable()
+                .optional()
+                .default(null),
               materials: z
                 .array(
                   z.object({
@@ -140,6 +166,14 @@ export const commoditySchema = z.object({
                       .array(z.number())
                       .nullish()
                       .transform((v) => v ?? []),
+                    quality_min: z.number().nullable().optional().default(null),
+                    quality_max: z.number().nullable().optional().default(null),
+                    quality_mean: z.number().nullable().optional().default(null),
+                    quality_stddev: z.number().nullable().optional().default(null),
+                    min_percentage: z.number().nullable().optional().default(null),
+                    max_percentage: z.number().nullable().optional().default(null),
+                    instability: z.number().nullable().optional().default(null),
+                    resistance: z.number().nullable().optional().default(null),
                   }),
                 )
                 .optional()
@@ -191,9 +225,14 @@ export const locationSchema = z.object({
     .nullable()
     .optional()
     .default(null),
+  // The in-game QT feature list (hangars, pads, shops, …). Always []
+  // on list payloads — only detail fetches populate it.
+  amenities: z.array(z.object({ name: z.string() })).optional().default([]),
   images: z.array(imageSchema).optional().default([]),
 });
 export type SourceLocation = z.infer<typeof locationSchema>;
+
+export const locationDetailResponseSchema = z.object({ data: locationSchema });
 
 export const locationPageSchema = z.object({
   data: z.array(locationSchema),

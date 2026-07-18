@@ -96,7 +96,8 @@ interface Fingerprints {
 function locationFp(l: LocationRow): string {
   return [
     l.name, l.slug, l.classification, l.designation, l.system,
-    l.parent_uuid, l.has_resources, l.image_url,
+    l.parent_uuid, l.has_resources, l.has_storage,
+    l.amenities.join('|'), l.image_url,
   ].join(FP_SEP);
 }
 
@@ -128,7 +129,7 @@ function snapshotFingerprints(s: Snapshot): Fingerprints {
     material: new Map(
       [...s.materials.values()].map((m) => [
         m.uuid,
-        [m.name, m.kind, m.unit, m.tier, m.category, m.refines_to_uuid, m.has_ship_mineables, m.has_ground_vehicle_mineables, m.has_harvestables, m.has_fps_mineables, m.image_url, tiers.get(m.uuid) ?? ''].join(FP_SEP),
+        [m.name, m.kind, m.unit, m.tier, m.category, m.refines_to_uuid, m.has_ship_mineables, m.has_ground_vehicle_mineables, m.has_harvestables, m.has_fps_mineables, m.density_g_per_cc, m.instability, m.resistance, m.volatility, m.volatility_health_decay, m.signature, m.image_url, tiers.get(m.uuid) ?? ''].join(FP_SEP),
       ]),
     ),
     item: new Map(
@@ -157,7 +158,7 @@ function snapshotFingerprints(s: Snapshot): Fingerprints {
 
 async function dbFingerprints(client: pg.PoolClient, versionId: number): Promise<Fingerprints> {
   const mats = await client.query(
-    'select uuid, name, kind, unit, tier, category, refines_to_uuid, has_ship_mineables, has_ground_vehicle_mineables, has_harvestables, has_fps_mineables, image_url from materials where game_version_id = $1',
+    'select uuid, name, kind, unit, tier, category, refines_to_uuid, has_ship_mineables, has_ground_vehicle_mineables, has_harvestables, has_fps_mineables, density_g_per_cc, instability, resistance, volatility, volatility_health_decay, signature, image_url from materials where game_version_id = $1',
     [versionId],
   );
   const items = await client.query(
@@ -190,10 +191,20 @@ async function dbFingerprints(client: pg.PoolClient, versionId: number): Promise
   const dis = edgeSig(await edges('blueprint_dismantle_returns'));
   const locs = await client.query(
     `select uuid, name, slug, classification, designation, system, parent_uuid,
-            has_resources, image_url
+            has_resources, has_storage, image_url
        from locations where game_version_id = $1`,
     [versionId],
   );
+  const amenityRows = await client.query(
+    `select location_uuid, name from location_amenities where game_version_id = $1`,
+    [versionId],
+  );
+  const amenitiesByLoc = new Map<string, string[]>();
+  for (const r of amenityRows.rows) {
+    const list = amenitiesByLoc.get(r.location_uuid) ?? [];
+    list.push(r.name);
+    amenitiesByLoc.set(r.location_uuid, list);
+  }
   const tierRows = await client.query(
     `select material_uuid, tier_index, quality_value
        from material_quality_tiers where game_version_id = $1`,
@@ -204,7 +215,7 @@ async function dbFingerprints(client: pg.PoolClient, versionId: number): Promise
     material: new Map(
       mats.rows.map((m) => [
         m.uuid,
-        [m.name, m.kind, m.unit, m.tier, m.category, m.refines_to_uuid, m.has_ship_mineables, m.has_ground_vehicle_mineables, m.has_harvestables, m.has_fps_mineables, m.image_url, tiers.get(m.uuid) ?? ''].join(FP_SEP),
+        [m.name, m.kind, m.unit, m.tier, m.category, m.refines_to_uuid, m.has_ship_mineables, m.has_ground_vehicle_mineables, m.has_harvestables, m.has_fps_mineables, m.density_g_per_cc, m.instability, m.resistance, m.volatility, m.volatility_health_decay, m.signature, m.image_url, tiers.get(m.uuid) ?? ''].join(FP_SEP),
       ]),
     ),
     item: new Map(
@@ -213,7 +224,15 @@ async function dbFingerprints(client: pg.PoolClient, versionId: number): Promise
         [i.name, i.class, i.type, i.sub_type, i.grade, i.rarity, i.commodity_uuid, i.image_url].join(FP_SEP),
       ]),
     ),
-    location: new Map(locs.rows.map((l) => [l.uuid, locationFp(l as LocationRow)])),
+    location: new Map(
+      locs.rows.map((l) => [
+        l.uuid,
+        locationFp({
+          ...l,
+          amenities: (amenitiesByLoc.get(l.uuid) ?? []).sort(),
+        } as LocationRow),
+      ]),
+    ),
     blueprint: new Map(
       bps.rows.map((b) => [
         b.uuid,
@@ -293,9 +312,9 @@ export async function writeSnapshot(
     await insertRows(
       client,
       'materials',
-      ['game_version_id', 'uuid', 'name', 'kind', 'unit', 'tier', 'category', 'refines_to_uuid', 'has_ship_mineables', 'has_ground_vehicle_mineables', 'has_harvestables', 'has_fps_mineables', 'image_url', 'source', 'fetched_at'],
+      ['game_version_id', 'uuid', 'name', 'kind', 'unit', 'tier', 'category', 'refines_to_uuid', 'has_ship_mineables', 'has_ground_vehicle_mineables', 'has_harvestables', 'has_fps_mineables', 'density_g_per_cc', 'instability', 'resistance', 'volatility', 'volatility_health_decay', 'signature', 'image_url', 'source', 'fetched_at'],
       [...snapshot.materials.values()].map((m) => [
-        versionId, m.uuid, m.name, m.kind, m.unit, m.tier, m.category, m.refines_to_uuid, m.has_ship_mineables, m.has_ground_vehicle_mineables, m.has_harvestables, m.has_fps_mineables, m.image_url, source, fetchedAt,
+        versionId, m.uuid, m.name, m.kind, m.unit, m.tier, m.category, m.refines_to_uuid, m.has_ship_mineables, m.has_ground_vehicle_mineables, m.has_harvestables, m.has_fps_mineables, m.density_g_per_cc, m.instability, m.resistance, m.volatility, m.volatility_health_decay, m.signature, m.image_url, source, fetchedAt,
       ]),
     );
     await insertRows(
@@ -334,11 +353,55 @@ export async function writeSnapshot(
     await insertRows(
       client,
       'locations',
-      ['game_version_id', 'uuid', 'name', 'slug', 'classification', 'designation', 'system', 'parent_uuid', 'parent_name', 'has_resources', 'image_url', 'source', 'fetched_at'],
+      ['game_version_id', 'uuid', 'name', 'slug', 'classification', 'designation', 'system', 'parent_uuid', 'parent_name', 'has_resources', 'has_storage', 'image_url', 'source', 'fetched_at'],
       snapshot.locations.map((l) => [
         versionId, l.uuid, l.name, l.slug, l.classification, l.designation, l.system,
-        l.parent_uuid, l.parent_name, l.has_resources, l.image_url, source, fetchedAt,
+        l.parent_uuid, l.parent_name, l.has_resources, l.has_storage, l.image_url, source, fetchedAt,
       ]),
+    );
+    await insertRows(
+      client,
+      'location_amenities',
+      ['game_version_id', 'location_uuid', 'name'],
+      snapshot.locations.flatMap((l) =>
+        l.amenities.map((name) => [versionId, l.uuid, name]),
+      ),
+    );
+
+    // Mining data (003) — after materials & locations (FK targets)
+    await insertRows(
+      client,
+      'material_location_odds',
+      ['game_version_id', 'material_uuid', 'location_uuid', 'group_probability', 'relative_probability', 'quality_min', 'quality_max'],
+      snapshot.odds.map((o) => [
+        versionId, o.material_uuid, o.location_uuid, o.group_probability,
+        o.relative_probability, o.quality_min, o.quality_max,
+      ]),
+    );
+    await insertRows(
+      client,
+      'deposits',
+      ['game_version_id', 'key', 'label', 'signature', 'cluster_min_size', 'cluster_max_size', 'cluster_min_proximity', 'cluster_max_proximity', 'cluster_probability'],
+      snapshot.deposits.map((d) => [
+        versionId, d.key, d.label, d.signature, d.cluster_min_size, d.cluster_max_size,
+        d.cluster_min_proximity, d.cluster_max_proximity, d.cluster_probability,
+      ]),
+    );
+    await insertRows(
+      client,
+      'deposit_materials',
+      ['game_version_id', 'deposit_key', 'ordinal', 'material_uuid', 'quality_min', 'quality_max', 'quality_mean', 'quality_stddev', 'min_percentage', 'max_percentage', 'instability', 'resistance'],
+      snapshot.depositMaterials.map((m) => [
+        versionId, m.deposit_key, m.ordinal, m.material_uuid, m.quality_min, m.quality_max,
+        m.quality_mean, m.quality_stddev, m.min_percentage, m.max_percentage,
+        m.instability, m.resistance,
+      ]),
+    );
+    await insertRows(
+      client,
+      'deposit_locations',
+      ['game_version_id', 'deposit_key', 'location_uuid'],
+      snapshot.depositLocations.map((d) => [versionId, d.deposit_key, d.location_uuid]),
     );
 
     const prevVersion = await client.query(

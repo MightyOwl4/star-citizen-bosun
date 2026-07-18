@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "sync": "tsx src/cli.ts",
+    "migrate": "tsx scripts/apply-migrations.mts",
     "test": "vitest",
     "test:run": "vitest run",
     "typecheck": "tsc --noEmit"

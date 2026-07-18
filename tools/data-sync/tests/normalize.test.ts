@@ -9,6 +9,7 @@ import {
 import {
   applyCommodityCatalog,
   enrich,
+  extractMiningData,
   extractQualityTiers,
   materialCategory,
   normalize,
@@ -73,6 +74,31 @@ describe('normalize', () => {
     const aberdeen = rows.find((r) => r.name === 'Aberdeen');
     expect(aberdeen?.classification).toBe('Moon');
     expect(aberdeen?.system).toBe('Stanton System');
+    // list payloads carry no amenities → no storage flags yet
+    expect(rows.every((r) => !r.has_storage && r.amenities.length === 0)).toBe(true);
+  });
+
+  it('derives has_storage from the QT feature list (amenities)', async () => {
+    const raw = JSON.parse(
+      await readFile(new URL('../fixtures/locations-page1.json', import.meta.url), 'utf8'),
+    );
+    const [a, b, c] = locationPageSchema.parse(raw).data;
+    const rows = normalizeLocations([
+      // station-like: freight elevator + hangar → storage
+      { ...a, amenities: [{ name: 'Commodity Trading - Freight Elevator' }, { name: 'Hangar L' }] },
+      // clinic-like: shops/medical only → no storage
+      { ...b, amenities: [{ name: 'Clinic' }, { name: 'Buy Armor' }] },
+      // outpost with just a pad → storage
+      { ...c, amenities: [{ name: 'Landing Pad M' }] },
+    ]);
+    const by = new Map(rows.map((r) => [r.uuid, r]));
+    expect(by.get(a.uuid)?.has_storage).toBe(true);
+    expect(by.get(a.uuid)?.amenities).toEqual([
+      'Commodity Trading - Freight Elevator',
+      'Hangar L',
+    ]);
+    expect(by.get(b.uuid)?.has_storage).toBe(false);
+    expect(by.get(c.uuid)?.has_storage).toBe(true);
   });
 
   it('applyCommodityCatalog adds raw+refined forms with links', async () => {
@@ -149,6 +175,54 @@ describe('normalize', () => {
       expect(t.quality_value).toBeGreaterThanOrEqual(t.bracket_min);
       expect(t.quality_value).toBeLessThanOrEqual(t.bracket_max);
     }
+  });
+
+  it('extractMiningData: scalars, odds, deposits; unknown refs dropped', async () => {
+    const ore = commodityDetailResponseSchema.parse(
+      JSON.parse(
+        await readFile(new URL('../fixtures/commodity-sample.json', import.meta.url), 'utf8'),
+      ),
+    ).data;
+    const snap = normalize('t', []);
+    applyCommodityCatalog(snap, [ore]);
+
+    const loc0 = ore.locations.find((l) => l.uuid)!;
+    snap.locations = [
+      {
+        uuid: loc0.uuid!,
+        name: 'known location',
+        slug: null,
+        classification: null,
+        designation: null,
+        system: null,
+        parent_uuid: null,
+        parent_name: null,
+        has_resources: true,
+        has_storage: false,
+        amenities: [],
+        image_url: null,
+      },
+    ];
+    const dropped = extractMiningData(snap, [ore]);
+
+    // exactly the one known location produced an odds row
+    expect(snap.odds).toHaveLength(1);
+    expect(snap.odds[0]).toMatchObject({
+      material_uuid: ore.uuid,
+      location_uuid: loc0.uuid,
+      group_probability: loc0.group_probability,
+      quality_min: loc0.quality_min,
+      quality_max: loc0.quality_max,
+    });
+    // its rock archetypes landed, and every constituent row references a
+    // material known to the snapshot (FR-025)
+    expect(snap.deposits.length).toBeGreaterThan(0);
+    expect(snap.depositLocations.every((d) => d.location_uuid === loc0.uuid)).toBe(true);
+    for (const dm of snap.depositMaterials) {
+      expect(snap.materials.has(dm.material_uuid)).toBe(true);
+    }
+    // the other ~dozens of source locations were dropped as unknown
+    expect(dropped.droppedLocations).toBeGreaterThan(0);
   });
 
   it('enrich layers item details onto stubs', async () => {

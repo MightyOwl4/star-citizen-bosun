@@ -8,6 +8,7 @@ import {
   commodityDetailResponseSchema,
   commodityPageSchema,
   itemDetailSchema,
+  locationDetailResponseSchema,
   locationPageSchema,
   type ItemDetail,
   type SourceBlueprint,
@@ -107,6 +108,15 @@ export async function fetchCommodityDetail(
   const raw = await getJson(`${base}/commodities/${uuid}`);
   if (raw === null) return null;
   return commodityDetailResponseSchema.parse(raw).data;
+}
+
+export async function fetchLocationDetail(
+  uuid: string,
+  base = BASE,
+): Promise<SourceLocation | null> {
+  const raw = await getJson(`${base}/locations/${uuid}`);
+  if (raw === null) return null;
+  return locationDetailResponseSchema.parse(raw).data;
 }
 
 export async function fetchItemDetail(uuid: string, base = BASE): Promise<ItemDetail | null> {

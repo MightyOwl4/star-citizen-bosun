@@ -27,6 +27,13 @@ export interface MaterialRow {
   has_ground_vehicle_mineables: boolean;
   has_harvestables: boolean;
   has_fps_mineables: boolean;
+  /** mining/scan scalars (003) — null on non-mineables */
+  density_g_per_cc: number | null;
+  instability: number | null;
+  resistance: number | null;
+  volatility: number | null;
+  volatility_health_decay: number | null;
+  signature: number | null;
   image_url: string | null;
 }
 
@@ -71,6 +78,10 @@ export interface LocationRow {
   parent_uuid: string | null;
   parent_name: string | null;
   has_resources: boolean;
+  /** player inventory storage available (derived from amenities) */
+  has_storage: boolean;
+  /** in-game QT feature list, sorted (empty unless detail-enriched) */
+  amenities: string[];
   image_url: string | null;
 }
 
@@ -82,6 +93,45 @@ export interface QualityTierRow {
   bracket_max: number;
 }
 
+export interface MaterialLocationOddsRow {
+  material_uuid: string;
+  location_uuid: string;
+  group_probability: number | null;
+  relative_probability: number | null;
+  quality_min: number | null;
+  quality_max: number | null;
+}
+
+export interface DepositRow {
+  key: string;
+  label: string | null;
+  signature: number | null;
+  cluster_min_size: number | null;
+  cluster_max_size: number | null;
+  cluster_min_proximity: number | null;
+  cluster_max_proximity: number | null;
+  cluster_probability: number | null;
+}
+
+export interface DepositMaterialRow {
+  deposit_key: string;
+  ordinal: number;
+  material_uuid: string;
+  quality_min: number | null;
+  quality_max: number | null;
+  quality_mean: number | null;
+  quality_stddev: number | null;
+  min_percentage: number | null;
+  max_percentage: number | null;
+  instability: number | null;
+  resistance: number | null;
+}
+
+export interface DepositLocationRow {
+  deposit_key: string;
+  location_uuid: string;
+}
+
 export interface Snapshot {
   build: string;
   materials: Map<string, MaterialRow>;
@@ -91,6 +141,10 @@ export interface Snapshot {
   dismantles: EdgeRow[];
   locations: LocationRow[];
   qualityTiers: QualityTierRow[];
+  odds: MaterialLocationOddsRow[];
+  deposits: DepositRow[];
+  depositMaterials: DepositMaterialRow[];
+  depositLocations: DepositLocationRow[];
 }
 
 export function normalize(build: string, records: SourceBlueprint[]): Snapshot {
@@ -114,6 +168,12 @@ export function normalize(build: string, records: SourceBlueprint[]): Snapshot {
         has_ground_vehicle_mineables: false,
         has_harvestables: false,
         has_fps_mineables: false,
+        density_g_per_cc: null,
+        instability: null,
+        resistance: null,
+        volatility: null,
+        volatility_health_decay: null,
+        signature: null,
         image_url: null,
       });
     }
@@ -216,6 +276,10 @@ export function normalize(build: string, records: SourceBlueprint[]): Snapshot {
     dismantles,
     locations: [],
     qualityTiers: [],
+    odds: [],
+    deposits: [],
+    depositMaterials: [],
+    depositLocations: [],
   };
 }
 
@@ -278,6 +342,31 @@ export function extractQualityTiers(catalog: SourceCommodity[]): QualityTierRow[
   );
 }
 
+// Detail fetches are pointless for these — they never carry amenities.
+const AMENITY_SKIP_CLASSIFICATIONS = new Set(['Asteroid', 'Anomaly', 'Nav. Point']);
+
+/** Worth a detail fetch for amenities (stations, cities, outposts, …). */
+export function isAmenityCandidate(rec: SourceLocation): boolean {
+  const cls = rec.type?.classification ?? rec.type?.name ?? '';
+  return !AMENITY_SKIP_CLASSIFICATIONS.has(cls);
+}
+
+/**
+ * The in-game QT feature list is the storage tell (user 2026-07-19):
+ * hangars, landing pads, garages, and freight elevators / loading docks
+ * mark locations where player inventory can actually live. Shops or a
+ * clinic alone do not.
+ */
+function hasStorage(amenities: string[]): boolean {
+  return amenities.some(
+    (name) =>
+      name.startsWith('Hangar') ||
+      name.startsWith('Landing Pad') ||
+      name === 'Garage' ||
+      name.startsWith('Commodity Trading -'),
+  );
+}
+
 /**
  * Source locations → rows. Scrubs the source's placeholder parents and
  * dedupes by uuid — the source list contains duplicates (observed in
@@ -289,6 +378,7 @@ export function normalizeLocations(records: SourceLocation[]): LocationRow[] {
   return [...byUuid.values()].map((rec) => {
     const parentBroken =
       !rec.parent?.uuid || (rec.parent.name ?? '').includes('UNINITIALIZED');
+    const amenities = rec.amenities.map((a) => a.name).sort();
     return {
       uuid: rec.uuid,
       name: rec.name,
@@ -299,6 +389,8 @@ export function normalizeLocations(records: SourceLocation[]): LocationRow[] {
       parent_uuid: parentBroken ? null : rec.parent!.uuid,
       parent_name: parentBroken ? null : rec.parent!.name,
       has_resources: rec.has_resources,
+      has_storage: hasStorage(amenities),
+      amenities,
       image_url: pickImage(rec.images),
     };
   });
@@ -352,10 +444,102 @@ export function applyCommodityCatalog(
       has_ground_vehicle_mineables: c.has_ground_vehicle_mineables,
       has_harvestables: c.has_harvestables,
       has_fps_mineables: c.has_fps_mineables,
+      density_g_per_cc: c.density_g_per_cc,
+      instability: c.instability,
+      resistance: c.resistance,
+      volatility: c.volatility,
+      volatility_health_decay: c.volatility_health_decay_per_second,
+      signature: c.signature,
       image_url: pickImage(c.images),
     });
   }
 }
+
+/**
+ * Mining data (003) from the commodity details' locations[] trees:
+ * per-(material, location) spawn odds and the deposit (rock archetype)
+ * catalog. Deposits dedupe by key across commodities (first record
+ * wins — the same rock appears in every constituent's detail). Rows
+ * pointing at locations/materials absent from the snapshot are dropped
+ * and counted, never emitted dangling.
+ */
+export function extractMiningData(
+  snapshot: Snapshot,
+  catalog: SourceCommodity[],
+): { droppedLocations: number; droppedMaterials: number } {
+  const knownLocations = new Set(snapshot.locations.map((l) => l.uuid));
+  const oddsByKey = new Map<string, MaterialLocationOddsRow>();
+  const deposits = new Map<string, DepositRow>();
+  const depositMaterials: DepositMaterialRow[] = [];
+  const depositLocations = new Map<string, DepositLocationRow>();
+  let droppedLocations = 0;
+  let droppedMaterials = 0;
+
+  for (const c of catalog) {
+    for (const loc of c.locations) {
+      if (!loc.uuid) continue;
+      if (!knownLocations.has(loc.uuid)) {
+        droppedLocations += 1;
+        continue;
+      }
+      oddsByKey.set(`${c.uuid}${FIELD_SEP}${loc.uuid}`, {
+        material_uuid: c.uuid,
+        location_uuid: loc.uuid,
+        group_probability: loc.group_probability,
+        relative_probability: loc.relative_probability,
+        quality_min: loc.quality_min,
+        quality_max: loc.quality_max,
+      });
+      for (const res of loc.resources) {
+        if (!res.key) continue;
+        depositLocations.set(`${res.key}${FIELD_SEP}${loc.uuid}`, {
+          deposit_key: res.key,
+          location_uuid: loc.uuid,
+        });
+        if (deposits.has(res.key)) continue;
+        deposits.set(res.key, {
+          key: res.key,
+          label: res.label,
+          signature: res.signature,
+          cluster_min_size: res.clustering?.min_size ?? null,
+          cluster_max_size: res.clustering?.max_size ?? null,
+          cluster_min_proximity: res.clustering?.min_proximity ?? null,
+          cluster_max_proximity: res.clustering?.max_proximity ?? null,
+          cluster_probability: res.clustering?.probability ?? null,
+        });
+        res.materials.forEach((m, ordinal) => {
+          if (!m.uuid) return;
+          if (!snapshot.materials.has(m.uuid)) {
+            droppedMaterials += 1;
+            return;
+          }
+          depositMaterials.push({
+            deposit_key: res.key!,
+            ordinal,
+            material_uuid: m.uuid,
+            quality_min: m.quality_min,
+            quality_max: m.quality_max,
+            quality_mean: m.quality_mean,
+            quality_stddev: m.quality_stddev,
+            min_percentage: m.min_percentage,
+            max_percentage: m.max_percentage,
+            instability: m.instability,
+            resistance: m.resistance,
+          });
+        });
+      }
+    }
+  }
+
+  snapshot.odds = [...oddsByKey.values()];
+  snapshot.deposits = [...deposits.values()];
+  snapshot.depositMaterials = depositMaterials;
+  snapshot.depositLocations = [...depositLocations.values()];
+  return { droppedLocations, droppedMaterials };
+}
+
+// Map-key separator for composite keys (uuids/keys never contain it).
+const FIELD_SEP = '|';
 
 export function enrich(snapshot: Snapshot, itemDetails: Map<string, ItemDetail>): void {
   for (const [uuid, detail] of itemDetails) {
