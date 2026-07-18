@@ -23,6 +23,13 @@ export interface MaterialRow {
   has_ground_vehicle_mineables: boolean;
   has_harvestables: boolean;
   has_fps_mineables: boolean;
+  /** mining/scan scalars (00011) — mostly on the raw form */
+  density_g_per_cc: number | null;
+  instability: number | null;
+  resistance: number | null;
+  volatility: number | null;
+  volatility_health_decay: number | null;
+  signature: number | null;
   image_url: string | null;
 }
 
@@ -53,6 +60,8 @@ export interface LocationRow {
   classification: string | null;
   system: string | null;
   parent_name: string | null;
+  /** player inventory storage available (amenity-derived, 00012) */
+  has_storage: boolean;
 }
 
 export interface EdgeRow {

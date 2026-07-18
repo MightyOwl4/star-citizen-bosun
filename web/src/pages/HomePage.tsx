@@ -1,10 +1,53 @@
+import { Link } from 'react-router';
+import { Logo } from '@/components/Logo/Logo';
+import { AnvilIcon, CrateIcon, PickaxeIcon } from '@/components/Icons/Icons';
 import styles from './HomePage.module.scss';
+
+const SECTIONS = [
+  {
+    to: '/materials',
+    title: 'Materials',
+    blurb: 'What you hold, where it sits, and at which quality tier.',
+    Icon: PickaxeIcon,
+  },
+  {
+    to: '/crafting',
+    title: 'Crafting',
+    blurb: 'Every recipe in the game — ingredients, craft times, have vs. need.',
+    Icon: AnvilIcon,
+  },
+  {
+    to: '/catalog',
+    title: 'Catalog',
+    blurb: 'The full game-data catalog behind it all, synced per game version.',
+    Icon: CrateIcon,
+  },
+];
 
 export function HomePage() {
   return (
-    <main className={styles.page}>
-      <h1 className={styles.title}>Bosun</h1>
-      <p className={styles.tagline}>Star Citizen player companion — gear, crafting, inventory</p>
-    </main>
+    <div className={styles.page}>
+      <section className={styles.hero}>
+        <Logo size={96} className={styles.mark} />
+        <h1 className={styles.title}>Bosun</h1>
+        <p className={styles.tagline}>
+          Every captain&rsquo;s trusted companion in the &rsquo;verse.
+        </p>
+      </section>
+      <div className={styles.cards}>
+        {SECTIONS.map(({ to, title, blurb, Icon }) => (
+          <Link key={to} to={to} className={styles.card}>
+            <hgroup className={styles.cardHeader}>
+              <Icon size={38} className={styles.cardIcon} />
+              <h2 className={styles.cardTitle}>{title}</h2>
+            </hgroup>
+            <p className={styles.cardBlurb}>{blurb}</p>
+            <span className={styles.cardGo} aria-hidden>
+              →
+            </span>
+          </Link>
+        ))}
+      </div>
+    </div>
   );
 }

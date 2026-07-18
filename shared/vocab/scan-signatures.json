@@ -1,0 +1,33 @@
+{
+  "description": "Per-ore ship-scanner base signatures (RS values), keyed by base commodity name. NOT available from the wiki API for SHIP ORES — its materials.signature is a class value there (all raw ores share 4700). Curated from the community scan-code table (scmdb.net / RainbowRamen sc-mining-hud, 4.7-era; Stileron 3185 verified against Strata and in-'verse observation 2026-07-19). A rock with n units returns n × base. GEMS are the exception: their synced class values (3000/4000) match Strata, so consumers fall back to materials.signature when a name is absent here — only Aphorite needs an entry (null upstream). Diamond: unknown everywhere.",
+  "signatures": {
+    "Quantainium": 3170,
+    "Stileron": 3185,
+    "Savrilium": 3200,
+    "Ouratite": 3370,
+    "Riccite": 3385,
+    "Lindinium": 3400,
+    "Beryl": 3540,
+    "Taranite": 3555,
+    "Borase": 3570,
+    "Gold": 3585,
+    "Bexalite": 3600,
+    "Laranite": 3825,
+    "Aslarite": 3840,
+    "Titanium": 3855,
+    "Tungsten": 3870,
+    "Agricium": 3885,
+    "Torite": 3900,
+    "Aphorite": 3000,
+    "Hephaestanite": 4180,
+    "Tin": 4195,
+    "Quartz": 4210,
+    "Corundum": 4225,
+    "Copper": 4240,
+    "Silicon": 4255,
+    "Iron": 4270,
+    "Aluminum": 4285,
+    "Ice": 4300,
+    "Pressurized Ice": 4300
+  }
+}

@@ -28,16 +28,24 @@ export function fuzzyScore(query: string, target: string): number {
   return Math.min(50, hits);
 }
 
+/**
+ * Score floor that admits only prefix and word-start matches — the
+ * right strictness for FILTERS ("iron" must not match "Stileron").
+ * Mid-word substrings score 100 - offset (< 100), subsequences ≤ 50.
+ */
+export const WORD_START_SCORE = 100;
+
 export function fuzzyFilter<T>(
   query: string,
   entries: readonly T[],
   key: (entry: T) => string,
   limit = 25,
+  minScore = 1,
 ): T[] {
   if (!query.trim()) return [];
   return entries
     .map((entry) => ({ entry, score: fuzzyScore(query, key(entry)) }))
-    .filter((s) => s.score > 0)
+    .filter((s) => s.score >= minScore)
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)
     .map((s) => s.entry);

@@ -1,107 +1,96 @@
+@use '../styles/mixins';
+
 .group {
   margin-bottom: var(--space-4);
 }
 
 .groupTitle {
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--text-secondary);
+  @include mixins.section-label;
+
+  font-size: 0.92rem;
   margin-bottom: var(--space-2);
 }
 
-.scroll {
-  overflow-x: auto;
+.matHead {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
-.table {
-  width: 100%;
-  border-collapse: collapse;
+.listBtn {
+  display: inline-flex;
+  align-items: center;
+  background: transparent;
+  color: var(--text-secondary);
+  border: 0;
+  padding: var(--space-1);
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    color: var(--accent);
+  }
+
+  &:disabled {
+    opacity: 0.25;
+    cursor: default;
+  }
+}
+
+// ---- per-location dialog
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background: rgb(0 0 0 / 0.45);
+}
+
+.dialog {
+  @include mixins.panel;
+
+  width: min(92vw, 960px); // room for the full tier grid
+  max-height: 78vh;
+  overflow-y: auto;
+  box-shadow: var(--shadow-pop);
+}
+
+.dialogHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.dialogTitle {
+  flex: 1;
+  font-size: 1.05rem;
+  margin: 0;
+}
+
+.dialogMeta {
+  color: var(--text-secondary);
   font-size: 0.85rem;
-  background: var(--bg-raised);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-
-  th {
-    text-align: right;
-    color: var(--text-secondary);
-    font-size: 0.7rem;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    padding: var(--space-1) var(--space-2);
-    border-bottom: 1px solid var(--border);
-    white-space: nowrap;
-  }
-
-  td {
-    padding: var(--space-1) var(--space-2);
-    border-top: 1px solid var(--border);
-  }
+  font-weight: 400;
 }
 
-.matCol {
-  text-align: left !important;
-  min-width: 160px;
-}
-
-.tierCol,
-.totalCol {
-  min-width: 58px;
-}
-
-.row,
-.rowEmpty {
+.close {
+  background: transparent;
+  color: var(--text-secondary);
+  border: 0;
   cursor: pointer;
 
   &:hover {
-    background: var(--bg-hover);
+    color: var(--danger);
   }
 }
 
-.rowEmpty {
-  color: var(--text-secondary);
-}
-
-.cell {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.qty {
-  font-weight: 600;
-}
-
-.q {
-  display: block;
-  color: var(--accent);
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-}
-
-.zero {
-  color: var(--border);
-}
-
-.total {
+.dialogTotal {
+  margin-top: var(--space-2);
   text-align: right;
   font-weight: 600;
-  white-space: nowrap;
-}
-
-.detailRow td {
-  background: var(--bg);
-}
-
-.detail {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  padding: var(--space-1) 0;
-  font-size: 0.8rem;
-  color: var(--text-secondary);
-}
-
-.detailEntry {
-  white-space: nowrap;
+  font-size: 0.95rem;
 }

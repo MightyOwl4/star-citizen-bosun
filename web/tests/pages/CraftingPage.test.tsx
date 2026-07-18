@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { GameVersionProvider } from '@/app/gameVersion';
-import { CraftingPage } from './CraftingPage';
+import { CraftingPage } from '@/pages/CraftingPage';
 
 // Minimal supabase mock: any query chain resolves to empty data.
 vi.mock('@/lib/supabase/client', () => {

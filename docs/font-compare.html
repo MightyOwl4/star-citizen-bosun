@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bosun — webfont candidates</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Saira:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono:wght@400;600&family=Michroma&family=Titillium+Web:wght@400;600&family=Share+Tech+Mono&family=Space+Grotesk:wght@400;600&family=Inter:wght@400;600&family=Space+Mono:wght@400;700&display=swap">
+<style>
+  /* Onyx theme constants */
+  :root {
+    --bg: #2a2a2c; --bg-raised: #38383a; --border: #545457;
+    --text: #e8e6e3; --text-2: #8e8e90;
+    --accent: #7fb0bd; --accent-bg: #2d545e; --on-accent: #e8e6e3;
+    --sand: #e1b382;
+  }
+  body { margin: 0; padding: 28px; background: #1e1e20; color: var(--text);
+         font-family: 'Segoe UI', system-ui, sans-serif; }
+  h1 { font-size: 20px; letter-spacing: .08em; text-transform: uppercase; margin: 0 0 4px; }
+  p.sub { color: var(--text-2); margin: 0 0 26px; font-size: 14px; max-width: 70ch; }
+  .option { margin-bottom: 34px; }
+  .option > h2 { font-size: 14px; color: var(--sand); letter-spacing: .06em;
+                 text-transform: uppercase; margin: 0 0 4px; }
+  .option > p { color: var(--text-2); font-size: 13px; margin: 0 0 10px; }
+
+  .mock { background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+          overflow: hidden; max-width: 1100px; }
+  .bar { display: flex; align-items: center; gap: 22px; padding: 10px 20px;
+         border-bottom: 1px solid var(--border); }
+  .brand { display: inline-flex; align-items: center; gap: 9px; color: var(--accent); }
+  .brand svg { width: 30px; height: 30px; }
+  .word { font-family: var(--f-display); font-size: 1.3rem; font-weight: 600; letter-spacing: .14em; }
+  .nav { display: flex; gap: 16px; font-family: var(--f-body); font-size: 1.05rem; }
+  .nav .on { color: var(--accent); font-weight: 600; border-bottom: 2px solid var(--accent); }
+  .nav span { color: var(--text-2); padding: 4px 2px; }
+  .spacer { flex: 1; }
+  .stamp { font-family: var(--f-mono); font-size: .75rem; color: var(--text-2); }
+
+  .body { padding: 18px 20px 20px; font-family: var(--f-body); }
+  .tagline { color: var(--text-2); font-size: 1.02rem; margin: 0 0 14px; }
+  .seclabel { font-family: var(--f-body); font-size: .8rem; text-transform: uppercase;
+              letter-spacing: .06em; color: var(--text-2); margin: 0 0 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem;
+          background: var(--bg-raised); border: 1px solid var(--border); }
+  th { font-family: var(--f-body); text-align: right; color: var(--text-2); font-size: .7rem;
+       text-transform: uppercase; letter-spacing: .05em; padding: 5px 10px;
+       border-bottom: 1px solid var(--border); }
+  th.l, td.l { text-align: left; }
+  td { padding: 5px 10px; border-top: 1px solid var(--border); text-align: right;
+       font-variant-numeric: tabular-nums; }
+  .code { display: inline-block; width: 2em; margin-right: 9px; color: var(--accent);
+          font-family: var(--f-mono); font-size: .75rem; font-weight: 600; text-align: center;
+          border: 1px solid var(--border); border-radius: 4px; }
+  .q { display: block; color: var(--accent); font-family: var(--f-mono); font-size: .68rem; }
+  .tot { font-weight: 600; }
+  .datum { margin-top: 12px; font-family: var(--f-mono); font-size: .8rem; color: var(--text-2); }
+  .datum b { color: var(--accent); font-weight: 600; }
+  .btn { display: inline-block; margin-top: 14px; background: var(--accent-bg); color: var(--on-accent);
+         font-family: var(--f-body); font-weight: 600; font-size: .9rem;
+         border-radius: 7px; padding: 5px 16px; }
+
+  .oX { --f-display: 'Michroma'; --f-body: 'Barlow'; --f-mono: 'IBM Plex Mono'; }
+  .oA { --f-display: 'Chakra Petch'; --f-body: 'Barlow'; --f-mono: 'JetBrains Mono'; }
+  .oB { --f-display: 'Saira'; --f-body: 'IBM Plex Sans'; --f-mono: 'IBM Plex Mono'; }
+  .oC { --f-display: 'Michroma'; --f-body: 'Titillium Web'; --f-mono: 'Share Tech Mono'; }
+  .oD { --f-display: 'Space Grotesk'; --f-body: 'Inter'; --f-mono: 'Space Mono'; }
+</style>
+</head>
+<body>
+
+<h1>Bosun — webfont candidates</h1>
+<p class="sub">Four self-hostable (OFL) pairings rendered on the real UI: wordmark/display ·
+body/UI · data mono. Same Onyx surfaces, same content — only the type changes.</p>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="mark" viewBox="0 0 100 100">
+      <g transform="rotate(-28 50 58)" fill="currentColor" stroke="none">
+        <polygon points="10,44.5 14.8,47.2 14.8,52.8 10,55.5 5.2,52.8 5.2,47.2"
+                 fill="none" stroke="currentColor" stroke-width="3"/>
+        <polygon points="16,45 58,48 58,54 16,55"/>
+        <path fill-rule="evenodd" d="M58,50 L68,45 L78,50 L83,60 L78,70 L68,75 L58,70 L53,60 Z
+                 M68,45.8 L71.2,49 L68,52.2 L64.8,49 Z"/>
+        <polygon points="18.5,55 62,71 56,76 17,59"/>
+      </g>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="option oX">
+  <h2>&#9733; · Pick-and-match — Michroma / Barlow / IBM Plex Mono</h2>
+  <p>C&rsquo;s wide tech display over A&rsquo;s industrial body, with the Plex data mono from B.</p>
+  <div class="mock"><div class="bar">
+      <span class="brand"><svg><use href="#mark"/></svg><span class="word" style="font-size:1.05rem">BOSUN</span></span>
+      <span class="nav"><span class="on">Inventory</span><span>Crafting</span><span>Materials</span></span>
+      <span class="spacer"></span><span class="stamp">data: LIVE 4.9.0-LIVE.12232306</span>
+    </div><div class="body">
+      <p class="tagline">Every captain&rsquo;s trusted companion in the &rsquo;verse.</p>
+      <p class="seclabel">Minerals (refined ship-mining output)</p>
+      <table><tr><th class="l">Material</th><th>T0</th><th>T1</th><th>Total</th></tr>
+        <tr><td class="l"><span class="code">Ag</span>Agricium (Metal)</td><td>2.23<span class="q">q346</span></td><td>12.5<span class="q">q588</span></td><td class="tot">14.73 SCU</td></tr>
+        <tr><td class="l"><span class="code">Qu</span>Quantainium (Mineral)</td><td>·</td><td>·</td><td class="tot">—</td></tr>
+        <tr><td class="l"><span class="code">Sx</span>Sadaryx (Mineral)</td><td>·</td><td>·</td><td class="tot">—</td></tr></table>
+      <p class="datum">instability <b>1000</b> · resistance <b>0.95</b> · density <b>20.45 g/cc</b> · cluster <b>2×2 @ 25%</b></p>
+      <span class="btn">Add holding</span>
+    </div></div>
+</div>
+
+<div class="option oA">
+  <h2>A · Ship console — Chakra Petch / Barlow / JetBrains Mono</h2>
+  <p>Squared technical wordmark, slightly-condensed industrial body, crisp programmer mono for the data voice.</p>
+  <div class="mock"><div class="bar">
+      <span class="brand"><svg><use href="#mark"/></svg><span class="word">BOSUN</span></span>
+      <span class="nav"><span class="on">Inventory</span><span>Crafting</span><span>Materials</span></span>
+      <span class="spacer"></span><span class="stamp">data: LIVE 4.9.0-LIVE.12232306</span>
+    </div><div class="body">
+      <p class="tagline">Every captain&rsquo;s trusted companion in the &rsquo;verse.</p>
+      <p class="seclabel">Minerals (refined ship-mining output)</p>
+      <table><tr><th class="l">Material</th><th>T0</th><th>T1</th><th>Total</th></tr>
+        <tr><td class="l"><span class="code">Ag</span>Agricium (Metal)</td><td>2.23<span class="q">q346</span></td><td>12.5<span class="q">q588</span></td><td class="tot">14.73 SCU</td></tr>
+        <tr><td class="l"><span class="code">Qu</span>Quantainium (Mineral)</td><td>·</td><td>·</td><td class="tot">—</td></tr>
+        <tr><td class="l"><span class="code">Sx</span>Sadaryx (Mineral)</td><td>·</td><td>·</td><td class="tot">—</td></tr></table>
+      <p class="datum">instability <b>1000</b> · resistance <b>0.95</b> · density <b>20.45 g/cc</b> · cluster <b>2×2 @ 25%</b></p>
+      <span class="btn">Add holding</span>
+    </div></div>
+</div>
+
+<div class="option oB">
+  <h2>B · Industrial manifest — Saira / IBM Plex Sans / IBM Plex Mono</h2>
+  <p>Engineering-drawing display, neutral workhorse body built for dense screens, matching Plex mono.</p>
+  <div class="mock"><div class="bar">
+      <span class="brand"><svg><use href="#mark"/></svg><span class="word">BOSUN</span></span>
+      <span class="nav"><span class="on">Inventory</span><span>Crafting</span><span>Materials</span></span>
+      <span class="spacer"></span><span class="stamp">data: LIVE 4.9.0-LIVE.12232306</span>
+    </div><div class="body">
+      <p class="tagline">Every captain&rsquo;s trusted companion in the &rsquo;verse.</p>
+      <p class="seclabel">Minerals (refined ship-mining output)</p>
+      <table><tr><th class="l">Material</th><th>T0</th><th>T1</th><th>Total</th></tr>
+        <tr><td class="l"><span class="code">Ag</span>Agricium (Metal)</td><td>2.23<span class="q">q346</span></td><td>12.5<span class="q">q588</span></td><td class="tot">14.73 SCU</td></tr>
+        <tr><td class="l"><span class="code">Qu</span>Quantainium (Mineral)</td><td>·</td><td>·</td><td class="tot">—</td></tr>
+        <tr><td class="l"><span class="code">Sx</span>Sadaryx (Mineral)</td><td>·</td><td>·</td><td class="tot">—</td></tr></table>
+      <p class="datum">instability <b>1000</b> · resistance <b>0.95</b> · density <b>20.45 g/cc</b> · cluster <b>2×2 @ 25%</b></p>
+      <span class="btn">Add holding</span>
+    </div></div>
+</div>
+
+<div class="option oC">
+  <h2>C · HUD overlay — Michroma / Titillium Web / Share Tech Mono</h2>
+  <p>The most sci-fi of the four: wide tech display, aerospace body (ESA's font), terminal-style mono.</p>
+  <div class="mock"><div class="bar">
+      <span class="brand"><svg><use href="#mark"/></svg><span class="word" style="font-size:1.05rem">BOSUN</span></span>
+      <span class="nav"><span class="on">Inventory</span><span>Crafting</span><span>Materials</span></span>
+      <span class="spacer"></span><span class="stamp">data: LIVE 4.9.0-LIVE.12232306</span>
+    </div><div class="body">
+      <p class="tagline">Every captain&rsquo;s trusted companion in the &rsquo;verse.</p>
+      <p class="seclabel">Minerals (refined ship-mining output)</p>
+      <table><tr><th class="l">Material</th><th>T0</th><th>T1</th><th>Total</th></tr>
+        <tr><td class="l"><span class="code">Ag</span>Agricium (Metal)</td><td>2.23<span class="q">q346</span></td><td>12.5<span class="q">q588</span></td><td class="tot">14.73 SCU</td></tr>
+        <tr><td class="l"><span class="code">Qu</span>Quantainium (Mineral)</td><td>·</td><td>·</td><td class="tot">—</td></tr>
+        <tr><td class="l"><span class="code">Sx</span>Sadaryx (Mineral)</td><td>·</td><td>·</td><td class="tot">—</td></tr></table>
+      <p class="datum">instability <b>1000</b> · resistance <b>0.95</b> · density <b>20.45 g/cc</b> · cluster <b>2×2 @ 25%</b></p>
+      <span class="btn">Add holding</span>
+    </div></div>
+</div>
+
+<div class="option oD">
+  <h2>D · Modern space — Space Grotesk / Inter / Space Mono</h2>
+  <p>Contemporary grotesque display with character, the most neutral body of the set, quirky retro-terminal mono.</p>
+  <div class="mock"><div class="bar">
+      <span class="brand"><svg><use href="#mark"/></svg><span class="word">BOSUN</span></span>
+      <span class="nav"><span class="on">Inventory</span><span>Crafting</span><span>Materials</span></span>
+      <span class="spacer"></span><span class="stamp">data: LIVE 4.9.0-LIVE.12232306</span>
+    </div><div class="body">
+      <p class="tagline">Every captain&rsquo;s trusted companion in the &rsquo;verse.</p>
+      <p class="seclabel">Minerals (refined ship-mining output)</p>
+      <table><tr><th class="l">Material</th><th>T0</th><th>T1</th><th>Total</th></tr>
+        <tr><td class="l"><span class="code">Ag</span>Agricium (Metal)</td><td>2.23<span class="q">q346</span></td><td>12.5<span class="q">q588</span></td><td class="tot">14.73 SCU</td></tr>
+        <tr><td class="l"><span class="code">Qu</span>Quantainium (Mineral)</td><td>·</td><td>·</td><td class="tot">—</td></tr>
+        <tr><td class="l"><span class="code">Sx</span>Sadaryx (Mineral)</td><td>·</td><td>·</td><td class="tot">—</td></tr></table>
+      <p class="datum">instability <b>1000</b> · resistance <b>0.95</b> · density <b>20.45 g/cc</b> · cluster <b>2×2 @ 25%</b></p>
+      <span class="btn">Add holding</span>
+    </div></div>
+</div>
+
+</body>
+</html>

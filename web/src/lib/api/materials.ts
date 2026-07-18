@@ -1,13 +1,15 @@
 /**
- * Inventory hooks (feature 002). Holdings are user-scoped and span
- * game patches; catalog lookups (names, tiers) stay version-scoped.
- * All writes go through the mock session's user id (lib/session).
+ * Materials hooks (feature 002 — DDD term: "Materials" is the player's
+ * holdings context). Holdings are user-scoped and span game patches;
+ * catalog lookups (names, tiers) stay version-scoped. All writes go
+ * through the mock session's user id (lib/session).
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
+import { fetchAllPages } from '@/lib/api/paging';
 import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
-import type { CompositionRow, HoldingRow, QualityTierRow } from '@/types/inventory';
+import type { CompositionRow, HoldingRow, QualityTierRow } from '@/types/materials';
 import type { EdgeRow, ItemRow, MaterialRow } from '@/types/crafting';
 import { tierIndexFor } from '@/lib/quality';
 
@@ -20,16 +22,17 @@ function unwrap<T>(result: { data: T | null; error: { message: string } | null }
 export function useHoldings() {
   const userId = currentUserId();
   return useQuery({
-    queryKey: queryKeys.inventory.holdings(userId),
-    queryFn: async (): Promise<HoldingRow[]> =>
-      unwrap(
-        await supabase
+    queryKey: queryKeys.materials.holdings(userId),
+    queryFn: (): Promise<HoldingRow[]> =>
+      fetchAllPages((from, to) =>
+        supabase
           .from('holdings')
           .select(
             'id, user_id, material_uuid, item_uuid, location_uuid, quality, quantity, unit, recorded_build, updated_at',
           )
           .eq('user_id', userId)
-          .range(0, 9999),
+          .order('id')
+          .range(from, to),
       ),
   });
 }
@@ -54,13 +57,15 @@ export function useAllQualityTiers(versionId: number | null) {
   return useQuery({
     queryKey: queryKeys.crafting.allQualityTiers(versionId ?? -1),
     enabled: versionId !== null,
-    queryFn: async (): Promise<QualityTierRow[]> =>
-      unwrap(
-        await supabase
+    queryFn: (): Promise<QualityTierRow[]> =>
+      fetchAllPages((from, to) =>
+        supabase
           .from('material_quality_tiers')
           .select('material_uuid, tier_index, quality_value, bracket_min, bracket_max')
           .eq('game_version_id', versionId)
-          .range(0, 9999),
+          .order('material_uuid')
+          .order('tier_index')
+          .range(from, to),
       ),
   });
 }
@@ -70,13 +75,15 @@ export function useAllQualityTiers(versionId: number | null) {
 export function useCompositions() {
   const userId = currentUserId();
   return useQuery({
-    queryKey: queryKeys.inventory.compositions(userId),
-    queryFn: async (): Promise<CompositionRow[]> =>
-      unwrap(
-        await supabase
+    queryKey: queryKeys.materials.compositions(userId),
+    queryFn: (): Promise<CompositionRow[]> =>
+      fetchAllPages((from, to) =>
+        supabase
           .from('holding_compositions')
           .select('holding_id, material_uuid, quality')
-          .range(0, 9999),
+          .order('holding_id')
+          .order('material_uuid')
+          .range(from, to),
       ),
   });
 }
@@ -94,7 +101,7 @@ export function useSetComposition() {
       );
     },
     onSuccess: () =>
-      qc.invalidateQueries({ queryKey: queryKeys.inventory.compositions(userId) }),
+      qc.invalidateQueries({ queryKey: queryKeys.materials.compositions(userId) }),
   });
 }
 
@@ -113,7 +120,7 @@ export function useDeleteComposition() {
       );
     },
     onSuccess: () =>
-      qc.invalidateQueries({ queryKey: queryKeys.inventory.compositions(userId) }),
+      qc.invalidateQueries({ queryKey: queryKeys.materials.compositions(userId) }),
   });
 }
 
@@ -167,7 +174,7 @@ export function useUpsertHolding() {
         );
       }
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.inventory.holdings(userId) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.materials.holdings(userId) }),
   });
 }
 
@@ -180,7 +187,7 @@ export function useSetHoldingQuantity() {
         await supabase.from('holdings').update({ quantity }).eq('id', id).select('id'),
       );
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.inventory.holdings(userId) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.materials.holdings(userId) }),
   });
 }
 
@@ -191,7 +198,7 @@ export function useDeleteHolding() {
     mutationFn: async (id: number) => {
       unwrap(await supabase.from('holdings').delete().eq('id', id).select('id'));
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.inventory.holdings(userId) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.materials.holdings(userId) }),
   });
 }
 

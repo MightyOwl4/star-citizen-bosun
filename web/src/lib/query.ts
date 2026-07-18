@@ -32,8 +32,8 @@ export const queryKeys = {
   },
   // Inventory keys are user-scoped, NOT version-scoped: holdings span
   // game patches (FR-006).
-  inventory: {
-    holdings: (userId: string) => ['inventory', userId, 'holdings'] as const,
-    compositions: (userId: string) => ['inventory', userId, 'compositions'] as const,
+  materials: {
+    holdings: (userId: string) => ['materials', userId, 'holdings'] as const,
+    compositions: (userId: string) => ['materials', userId, 'compositions'] as const,
   },
 } as const;

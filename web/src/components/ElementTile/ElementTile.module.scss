@@ -1,0 +1,165 @@
+@use '../../styles/mixins';
+
+.tile {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: var(--tile-size, 3em);
+  height: var(--tile-size, 3em);
+  padding: var(--tile-pad, 0);
+  vertical-align: middle;
+  background: transparent;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: var(--tile-font, 0.86rem);
+  font-weight: 600;
+  text-align: center;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.code {
+  line-height: 1.15;
+}
+
+// small signature under the code (Strata's element layout)
+.sig {
+  font-size: 0.68em;
+  font-weight: 400;
+  line-height: 1.1;
+  color: var(--text-secondary);
+}
+
+button.tile {
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--accent);
+  }
+
+  @include mixins.focus-ring;
+}
+
+// ---- full element card popup
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60; // above the per-location dialog (50)
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background: rgb(0 0 0 / 0.45);
+}
+
+.card {
+  @include mixins.panel;
+
+  width: min(92vw, 460px);
+  padding: var(--space-4);
+  box-shadow: var(--shadow-pop);
+}
+
+.cardHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.cardId {
+  flex: 1;
+}
+
+.cardName {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.cardMeta {
+  margin: 2px 0 0;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.cardClose {
+  align-self: flex-start;
+  background: transparent;
+  color: var(--text-secondary);
+  border: 0;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--danger);
+  }
+}
+
+.props {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+}
+
+.prop {
+  dt {
+    @include mixins.section-label;
+
+    font-size: 0.72rem;
+  }
+
+  dd {
+    margin: 2px 0 0;
+    font-family: var(--font-mono);
+    font-size: 0.95rem;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.stripCaption {
+  @include mixins.section-label;
+
+  font-size: 0.68rem;
+  margin: var(--space-3) 0 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
+.tierStrip {
+  display: flex;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+
+.tierCell {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.tierLabel {
+  @include mixins.section-label;
+
+  font-size: 0.68rem;
+}
+
+.tierValue {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+}
+
+.credit {
+  margin: var(--space-3) 0 0;
+  text-align: right;
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+
+  a {
+    color: var(--accent);
+  }
+}

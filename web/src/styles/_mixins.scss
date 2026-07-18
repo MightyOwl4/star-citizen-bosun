@@ -1,10 +1,11 @@
-// Shared SCSS mixins. Pull in with a *relative* @use, e.g. from a
-// component: @use '../../styles/mixins'; (the @/ alias doesn't work in SCSS).
+// Shared SCSS mixins — the UI primitives every page composes from.
+// Pull in with a *relative* @use, e.g. from a component:
+// @use '../../styles/mixins'; (the @/ alias doesn't work in SCSS).
 
 @mixin panel {
   background: var(--bg-raised);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-2);
   padding: var(--space-3);
 }
 
@@ -13,4 +14,174 @@
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
+}
+
+// Text inputs & selects
+@mixin control {
+  background: var(--bg);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-1);
+  padding: var(--space-1) var(--space-2);
+  font-size: 0.9rem;
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+}
+
+// Filled call-to-action button (accent-as-FILL — see tokens.scss)
+@mixin btn-primary {
+  background: var(--accent-bg, var(--accent));
+  color: var(--on-accent, var(--bg));
+  border: 0;
+  border-radius: var(--radius-1);
+  padding: var(--space-1) var(--space-3);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--accent-pressed, var(--accent-bg));
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  @include focus-ring;
+}
+
+// Quiet outlined button; pass $active-selector for a toggled state
+@mixin btn-ghost {
+  background: transparent;
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-1);
+  padding: var(--space-1) var(--space-2);
+  font-size: 0.85rem;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--text-primary);
+    border-color: var(--border-strong);
+  }
+
+  @include focus-ring;
+}
+
+// Pill-shaped filter/tag chip; toggled state = accent text + border
+@mixin chip {
+  background: transparent;
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  padding: 2px var(--space-2);
+  font-size: 0.75rem;
+  cursor: pointer;
+
+  @include focus-ring;
+}
+
+@mixin chip-active {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+// Selectable list row (search results, catalog lists)
+@mixin list-row {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  background: transparent;
+  color: var(--text-primary);
+  border: 1px solid transparent;
+  border-radius: var(--radius-1);
+  padding: var(--space-1) var(--space-2);
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--bg-raised);
+  }
+
+  @include focus-ring;
+}
+
+@mixin list-row-active {
+  background: var(--bg-raised);
+  border-color: var(--accent);
+}
+
+// Bordered data table on a raised surface
+@mixin data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2);
+
+  td {
+    padding: var(--space-1) var(--space-2);
+    border-top: 1px solid var(--border);
+  }
+}
+
+// Plain in-panel table (no own surface — lives inside a panel)
+@mixin inline-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+
+  td {
+    padding: var(--space-1) var(--space-2);
+    border-top: 1px solid var(--border);
+  }
+}
+
+// Floating suggestion list under a control (position: relative parent)
+@mixin dropdown {
+  position: absolute;
+  z-index: 5;
+  inset-inline: 0;
+  top: 100%;
+  margin: 2px 0 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-1);
+  box-shadow: var(--shadow-pop);
+
+  button {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-2);
+    background: transparent;
+    color: var(--text-primary);
+    border: 0;
+    border-radius: 5px;
+    padding: var(--space-1) var(--space-2);
+    font-size: 0.85rem;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--bg-hover);
+    }
+  }
+}
+
+// Small uppercase section label
+@mixin section-label {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
 }

@@ -45,6 +45,11 @@ implement — but **not** its tooling. Guide the process manually:
   (dependency-ordered), then implementation in the app dirs.
 - Clarifying questions get asked before planning; answers are folded back
   into `spec.md`, not kept as a separate transcript.
+- **DDD by spirit** (naming & structuring, no ceremony): the ubiquitous
+  language wins — once a user-facing term is adopted it is used
+  everywhere (routes, components, files, query keys, specs). E.g. the
+  holdings context is **Materials** (was "inventory"), the game-data
+  browser is **Catalog**. Renames follow the language, not vice versa.
 - **Do not run `.specify/scripts/`** and do not invoke the `/speckit-*`
   skills unless the user explicitly asks. The templates in
   `.specify/templates/` are fine as starting points for spec/plan/tasks

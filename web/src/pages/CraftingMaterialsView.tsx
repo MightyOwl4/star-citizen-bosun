@@ -1,21 +1,60 @@
-import { useState } from 'react';
-import type { CraftingMaterialRow } from '@/lib/api/inventory';
-import type { LocationRow } from '@/types/crafting';
+import { useEffect, useMemo, useState } from 'react';
+import { ElementCard } from '@/components/ElementTile/ElementCard';
+import { ElementTile } from '@/components/ElementTile/ElementTile';
+import { TierTable, type TierCell, type TierTableRow } from '@/components/TierTable/TierTable';
+import type { CraftingMaterialRow } from '@/lib/api/materials';
+import { displayMaterialName, elementCodeFor } from '@/lib/elementCodes';
+import { resolveScanSignature } from '@/lib/scanSignatures';
+import { tierIndexFor } from '@/lib/quality';
+import type { LocationRow, MaterialRow } from '@/types/crafting';
+import type { QualityTierRow } from '@/types/materials';
 import styles from './CraftingMaterialsView.module.scss';
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /**
  * The "do I have THAT?" table (002b): ship & hand mineables with
- * per-tier quantities aggregated across all locations. Location detail
- * only on expansion — the second question, not the first.
+ * per-tier quantities aggregated across all locations. The second
+ * question — "where?" — lives behind the per-row list button: the same
+ * tier grid, but with locations as rows. Note: quantities recorded
+ * without a quality still count into totals (the add form will become
+ * strict later).
  */
 export function CraftingMaterialsView({
   rows,
   locationsByUuid,
+  materials,
+  allTiers,
 }: {
   rows: CraftingMaterialRow[];
   locationsByUuid: Map<string, LocationRow>;
+  materials: MaterialRow[];
+  allTiers: QualityTierRow[];
 }) {
-  const [expanded, setExpanded] = useState<string | null>(null);
+  const [dialogRow, setDialogRow] = useState<CraftingMaterialRow | null>(null);
+  const [cardMaterial, setCardMaterial] = useState<MaterialRow | null>(null);
+  // refined uuid → its raw ore form (mining scalars live there)
+  const rawByRefined = useMemo(
+    () =>
+      new Map(
+        materials
+          .filter((m) => m.refines_to_uuid !== null)
+          .map((m) => [m.refines_to_uuid!, m]),
+      ),
+    [materials],
+  );
+  const cardRaw = cardMaterial ? (rawByRefined.get(cardMaterial.uuid) ?? null) : null;
+  const cardTiers = useMemo(
+    () =>
+      cardMaterial
+        ? allTiers.filter(
+            (t) =>
+              t.material_uuid === cardMaterial.uuid ||
+              (cardRaw !== null && t.material_uuid === cardRaw.uuid),
+          )
+        : [],
+    [allTiers, cardMaterial, cardRaw],
+  );
   const groups: Array<{ key: 'mineral' | 'hand'; title: string }> = [
     { key: 'mineral', title: 'Minerals (refined ship-mining output)' },
     { key: 'hand', title: 'Harvestables (hand & ROC)' },
@@ -29,102 +68,173 @@ export function CraftingMaterialsView({
         return (
           <section key={g.key} className={styles.group}>
             <h3 className={styles.groupTitle}>{g.title}</h3>
-            <div className={styles.scroll}>
-              <table className={styles.table}>
-                <thead>
-                  <tr>
-                    <th className={styles.matCol}>Material</th>
-                    {Array.from({ length: 8 }, (_, i) => (
-                      <th key={i} className={styles.tierCol}>
-                        T{i}
-                      </th>
-                    ))}
-                    <th className={styles.tierCol}>n/a</th>
-                    <th className={styles.totalCol}>Total</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {groupRows.map((r) => (
-                    <RowBlock
-                      key={r.material.uuid}
-                      row={r}
-                      expanded={expanded === r.material.uuid}
-                      onToggle={() =>
-                        setExpanded(expanded === r.material.uuid ? null : r.material.uuid)
-                      }
-                      locationsByUuid={locationsByUuid}
-                    />
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <TierTable
+              headerLabel="Material"
+              rows={groupRows.map((r) => ({
+                key: r.material.uuid,
+                header: (
+                  <MaterialHeader
+                    material={r.material}
+                    onOpenCard={() => setCardMaterial(r.material)}
+                  />
+                ),
+                perTier: r.perTier,
+                total: r.total,
+                unit: r.unit,
+                actions: (
+                  <button
+                    className={styles.listBtn}
+                    title="inventory per location"
+                    disabled={r.entries.length === 0}
+                    onClick={() => setDialogRow(r)}
+                  >
+                    <PinIcon />
+                  </button>
+                ),
+              }))}
+            />
           </section>
         );
       })}
+      {dialogRow && (
+        <LocationsDialog
+          row={dialogRow}
+          locationsByUuid={locationsByUuid}
+          onOpenCard={() => setCardMaterial(dialogRow.material)}
+          onClose={() => setDialogRow(null)}
+        />
+      )}
+      {cardMaterial && (
+        <ElementCard
+          material={cardMaterial}
+          raw={cardRaw}
+          tiers={cardTiers}
+          onClose={() => setCardMaterial(null)}
+        />
+      )}
     </div>
   );
 }
 
-function RowBlock({
+function MaterialHeader({
+  material,
+  onOpenCard,
+}: {
+  material: MaterialRow;
+  onOpenCard: () => void;
+}) {
+  const code = elementCodeFor(material.name);
+  return (
+    <span className={styles.matHead}>
+      {code && (
+        <ElementTile
+          code={code}
+          signature={resolveScanSignature(material)}
+          title="element card"
+          onClick={onOpenCard}
+        />
+      )}
+      {displayMaterialName(material.name)}
+    </span>
+  );
+}
+
+function PinIcon() {
+  return (
+    <svg width={16} height={16} viewBox="0 0 100 100" aria-hidden>
+      <g fill="none" stroke="currentColor" strokeWidth={9} strokeLinecap="round">
+        {/* map pin over a ground line — "where is it" */}
+        <path d="M50,14 C66,14 77,26 77,40 C77,56 50,74 50,74 C50,74 23,56 23,40 C23,26 34,14 50,14 Z" />
+        <circle cx="50" cy="39" r="9" />
+        <path d="M26,88 H74" />
+      </g>
+    </svg>
+  );
+}
+
+/** One material's holdings re-cut with locations as the tier-grid rows. */
+function locationRows(
+  row: CraftingMaterialRow,
+  locationsByUuid: Map<string, LocationRow>,
+): TierTableRow[] {
+  const byLocation = new Map<string, { perTier: (TierCell | null)[]; total: number }>();
+  for (const e of row.entries) {
+    const rec =
+      byLocation.get(e.locationUuid) ??
+      { perTier: Array.from({ length: 8 }, () => null) as (TierCell | null)[], total: 0 };
+    if (e.quality !== null) {
+      const t = tierIndexFor(e.quality);
+      if (t !== -1) {
+        const cell = rec.perTier[t] ?? { quantity: 0, qualityValue: e.quality };
+        cell.quantity = round2(cell.quantity + e.quantity);
+        rec.perTier[t] = cell;
+      }
+    }
+    rec.total = round2(rec.total + e.quantity);
+    byLocation.set(e.locationUuid, rec);
+  }
+  const name = (uuid: string) => locationsByUuid.get(uuid)?.name ?? '(unknown location)';
+  return [...byLocation.entries()]
+    .sort(([a], [b]) => name(a).localeCompare(name(b)))
+    .map(([uuid, rec]) => ({
+      key: uuid,
+      header: name(uuid),
+      perTier: rec.perTier,
+      total: rec.total,
+      unit: row.unit,
+    }));
+}
+
+function LocationsDialog({
   row,
-  expanded,
-  onToggle,
   locationsByUuid,
+  onOpenCard,
+  onClose,
 }: {
   row: CraftingMaterialRow;
-  expanded: boolean;
-  onToggle: () => void;
   locationsByUuid: Map<string, LocationRow>;
+  onOpenCard: () => void;
+  onClose: () => void;
 }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
   const unitLabel = row.unit === 'scu' ? 'SCU' : '×';
   return (
-    <>
-      <tr
-        className={row.total > 0 ? styles.row : styles.rowEmpty}
-        onClick={onToggle}
+    <div className={styles.overlay} onClick={onClose}>
+      <div
+        className={styles.dialog}
+        role="dialog"
+        aria-modal="true"
+        onClick={(e) => e.stopPropagation()}
       >
-        <td className={styles.matCol}>{row.material.name}</td>
-        {row.perTier.map((cell, i) => (
-          <td key={i} className={styles.cell}>
-            {cell ? (
-              <>
-                <span className={styles.qty}>{cell.quantity}</span>
-                {cell.qualityValue !== null && (
-                  <span className={styles.q}>q{cell.qualityValue}</span>
-                )}
-              </>
-            ) : (
-              <span className={styles.zero}>·</span>
-            )}
-          </td>
-        ))}
-        <td className={styles.cell}>
-          {row.unspecified > 0 ? (
-            <span className={styles.qty}>{row.unspecified}</span>
-          ) : (
-            <span className={styles.zero}>·</span>
+        <header className={styles.dialogHeader}>
+          {elementCodeFor(row.material.name) && (
+            <ElementTile
+              code={elementCodeFor(row.material.name)!}
+              signature={resolveScanSignature(row.material)}
+              title="element card"
+              onClick={onOpenCard}
+            />
           )}
-        </td>
-        <td className={styles.total}>
-          {row.total > 0 ? `${row.total} ${unitLabel}` : '—'}
-        </td>
-      </tr>
-      {expanded && row.entries.length > 0 && (
-        <tr className={styles.detailRow}>
-          <td colSpan={11}>
-            <div className={styles.detail}>
-              {row.entries.map((e) => (
-                <span key={e.holdingId} className={styles.detailEntry}>
-                  {locationsByUuid.get(e.locationUuid)?.name ?? '(unknown location)'}
-                  {e.quality !== null && <span className={styles.q}> q{e.quality}</span>}
-                  {' — '}
-                  {e.quantity} {unitLabel}
-                </span>
-              ))}
-            </div>
-          </td>
-        </tr>
-      )}
-    </>
+          <h4 className={styles.dialogTitle}>
+            {displayMaterialName(row.material.name)}
+            <span className={styles.dialogMeta}> · by location</span>
+          </h4>
+          <button className={styles.close} title="close" onClick={onClose}>
+            ✕
+          </button>
+        </header>
+        <TierTable headerLabel="Location" rows={locationRows(row, locationsByUuid)} />
+        <p className={styles.dialogTotal}>
+          {row.total} {unitLabel} total
+        </p>
+      </div>
+    </div>
   );
 }

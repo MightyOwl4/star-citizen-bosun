@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useGameVersion } from '@/app/gameVersion';
 import { useBlueprintEdges, useBlueprints, useItems, useMaterials } from '@/lib/api/crafting';
-import { computeHaveNeed, useHoldings } from '@/lib/api/inventory';
+import { computeHaveNeed, useHoldings } from '@/lib/api/materials';
 import { fuzzyFilter } from '@/lib/fuzzy';
 import type { BlueprintRow } from '@/types/crafting';
 import styles from './CraftingPage.module.scss';

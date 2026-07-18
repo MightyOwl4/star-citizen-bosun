@@ -1,97 +1,314 @@
 import { useMemo, useState } from 'react';
 import { useGameVersion } from '@/app/gameVersion';
-import { useBlueprints, useItems, useMaterials, useMaterialUsage } from '@/lib/api/crafting';
-import type { MaterialRow } from '@/types/crafting';
+import { useItems, useLocations, useMaterials } from '@/lib/api/crafting';
+import {
+  aggregateCraftingMaterials,
+  useAllQualityTiers,
+  useHoldings,
+  useQualityTiers,
+  useUpsertHolding,
+} from '@/lib/api/materials';
+import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
+import { CraftingMaterialsView } from './CraftingMaterialsView';
+import { displayMaterialName } from '@/lib/elementCodes';
+import { fuzzyFilter, fuzzyScore, WORD_START_SCORE } from '@/lib/fuzzy';
 import styles from './MaterialsPage.module.scss';
 
-const KINDS = ['all', 'raw_resource', 'refined', 'gem', 'component', 'unknown'] as const;
+type SubjectPick =
+  | { kind: 'material'; uuid: string; name: string; matKind: string }
+  | { kind: 'item'; uuid: string; name: string };
 
 export function MaterialsPage() {
   const { selected: version } = useGameVersion();
   const versionId = version?.id ?? null;
-  const { data: materials = [], isPending } = useMaterials(versionId);
-  const { data: blueprints = [] } = useBlueprints(versionId);
+  const { data: materials = [] } = useMaterials(versionId);
   const { data: items = [] } = useItems(versionId);
+  const { data: locations = [] } = useLocations(versionId);
+  const { data: holdings = [], isPending } = useHoldings();
+  const { data: allTiers = [] } = useAllQualityTiers(versionId);
+  const upsert = useUpsertHolding();
 
-  const [kind, setKind] = useState<(typeof KINDS)[number]>('all');
-  const [selected, setSelected] = useState<MaterialRow | null>(null);
-
-  const filtered = useMemo(
-    () => materials.filter((m) => kind === 'all' || m.kind === kind),
-    [materials, kind],
+  const locationsByUuid = useMemo(() => new Map(locations.map((l) => [l.uuid, l])), [locations]);
+  // Only places with actual inventory storage (hangars/pads/freight
+  // elevators — 00012) are valid for holdings; clinics etc. stay out,
+  // as do the source's unnamed "<= PLACEHOLDER =>" records.
+  const storageLocations = useMemo(
+    () => locations.filter((l) => l.has_storage && !l.name.includes('PLACEHOLDER')),
+    [locations],
   );
-  const outputName = useMemo(() => {
-    const itemsByUuid = new Map(items.map((i) => [i.uuid, i.name]));
-    return new Map(
-      blueprints.map((bp) => [bp.uuid, itemsByUuid.get(bp.output_item_uuid) ?? '(unnamed)']),
+
+  // ---- add form state
+  const [subjectQuery, setSubjectQuery] = useState('');
+  const [subject, setSubject] = useState<SubjectPick | null>(null);
+  const [quality, setQuality] = useState<string>(''); // '' = unspecified
+  const [locationQuery, setLocationQuery] = useState('');
+  const [locationUuid, setLocationUuid] = useState<string | null>(null);
+  const [qty, setQty] = useState<string>('');
+
+  const subjectPool = useMemo<SubjectPick[]>(
+    () => [
+      ...materials.map((m) => ({
+        kind: 'material' as const, uuid: m.uuid, name: m.name, matKind: m.kind,
+      })),
+      ...items.map((i) => ({ kind: 'item' as const, uuid: i.uuid, name: i.name })),
+    ],
+    [materials, items],
+  );
+  const subjectHits = useMemo(
+    () => (subject ? [] : fuzzyFilter(subjectQuery, subjectPool, (s) => s.name, 8)),
+    [subjectQuery, subjectPool, subject],
+  );
+  const locationHits = useMemo(
+    () => (locationUuid ? [] : fuzzyFilter(locationQuery, storageLocations, (l) => l.name, 8)),
+    [locationQuery, storageLocations, locationUuid],
+  );
+  const { data: tiers = [] } = useQualityTiers(
+    versionId,
+    subject?.kind === 'material' ? subject.uuid : null,
+  );
+
+  const canAdd = subject && locationUuid && Number(qty) > 0 && version;
+  const submit = () => {
+    if (!canAdd) return;
+    upsert.mutate({
+      material_uuid: subject.kind === 'material' ? subject.uuid : null,
+      item_uuid: subject.kind === 'item' ? subject.uuid : null,
+      location_uuid: locationUuid,
+      quality: quality === '' ? null : Number(quality),
+      quantity: Number(qty),
+      unit: subject.kind === 'material' ? 'scu' : 'count',
+      recorded_build: version.build,
+    });
+    setSubject(null); setSubjectQuery(''); setQuality('');
+    setLocationUuid(null); setLocationQuery(''); setQty('');
+  };
+
+  // ---- filters (also scope the per-location dialog: it renders from
+  // the filtered aggregation's entries)
+  const [nameFilter, setNameFilter] = useState('');
+  const [filterLocQuery, setFilterLocQuery] = useState('');
+  const [filterLocUuid, setFilterLocUuid] = useState<string | null>(null);
+  const [qMin, setQMin] = useState('');
+  const [qMax, setQMax] = useState('');
+
+  const filteredHoldings = useMemo(() => {
+    const min = qMin === '' ? null : Number(qMin);
+    const max = qMax === '' ? null : Number(qMax);
+    return holdings.filter((h) => {
+      if (filterLocUuid && h.location_uuid !== filterLocUuid) return false;
+      if (min !== null || max !== null) {
+        // a quality range never matches quality-less holdings
+        if (h.quality === null) return false;
+        if (min !== null && h.quality < min) return false;
+        if (max !== null && h.quality > max) return false;
+      }
+      return true;
+    });
+  }, [holdings, filterLocUuid, qMin, qMax]);
+
+  const craftingRows = useMemo(
+    () => aggregateCraftingMaterials(filteredHoldings, materials, items, allTiers),
+    [filteredHoldings, materials, items, allTiers],
+  );
+  // Word-start strictness: a FILTER for "iron" must match Iron, not
+  // Stileron — unlike the typo-tolerant search boxes.
+  const visibleRows = useMemo(
+    () =>
+      nameFilter.trim()
+        ? craftingRows.filter(
+            (r) =>
+              fuzzyScore(nameFilter, displayMaterialName(r.material.name)) >=
+              WORD_START_SCORE,
+          )
+        : craftingRows,
+    [craftingRows, nameFilter],
+  );
+
+  const nameSuggestions = useMemo(() => {
+    if (!nameFilter.trim()) return [];
+    const names = [...new Set(craftingRows.map((r) => displayMaterialName(r.material.name)))];
+    return fuzzyFilter(nameFilter, names, (n) => n, 8, WORD_START_SCORE).filter(
+      (n) => n.toLowerCase() !== nameFilter.trim().toLowerCase(),
     );
-  }, [blueprints, items]);
+  }, [craftingRows, nameFilter]);
 
-  const { data: usage = [] } = useMaterialUsage(versionId, selected?.uuid ?? null);
+  const filterLocHits = useMemo(
+    () => (filterLocUuid ? [] : fuzzyFilter(filterLocQuery, storageLocations, (l) => l.name, 8)),
+    [filterLocQuery, storageLocations, filterLocUuid],
+  );
 
-  if (!version) {
-    return <p className={styles.hint}>No dataset synced yet — run the data sync first.</p>;
-  }
+  const anyFilter =
+    nameFilter !== '' || filterLocUuid !== null || qMin !== '' || qMax !== '';
+  const clearFilters = () => {
+    setNameFilter('');
+    setFilterLocQuery('');
+    setFilterLocUuid(null);
+    setQMin('');
+    setQMax('');
+  };
+
+  if (!version) return <p className={styles.hint}>No dataset synced yet.</p>;
 
   return (
     <div className={styles.page}>
-      <section>
-        <div className={styles.filters}>
-          {KINDS.map((k) => (
-            <button
-              key={k}
-              className={k === kind ? styles.filterActive : styles.filter}
-              onClick={() => setKind(k)}
-            >
-              {k.replace('_', ' ')}
-            </button>
-          ))}
-        </div>
-        {isPending && <p className={styles.hint}>loading materials…</p>}
-        <ul className={styles.list}>
-          {filtered.map((m) => (
-            <li key={m.uuid}>
-              <button
-                className={m.uuid === selected?.uuid ? styles.rowActive : styles.row}
-                onClick={() => setSelected(m)}
-              >
-                <span>{m.name}</span>
-                <span className={styles.meta}>
-                  {[m.kind.replace('_', ' '), m.tier && `T${m.tier}`].filter(Boolean).join(' · ')}
-                </span>
+      <section className={styles.addCard}>
+        <h2 className={styles.section}>Add holding</h2>
+        <div className={styles.formRow}>
+          <div className={styles.field}>
+            {subject ? (
+              <button className={styles.picked} onClick={() => setSubject(null)}>
+                {subject.name} ✕
               </button>
-            </li>
-          ))}
-        </ul>
+            ) : (
+              <Autocomplete
+                placeholder="Material or item…"
+                query={subjectQuery}
+                onQuery={setSubjectQuery}
+                hits={subjectHits}
+                keyOf={(s) => s.uuid}
+                onPick={setSubject}
+                renderHit={(s) => (
+                  <>
+                    {s.name}
+                    <span className={styles.meta}>
+                      {s.kind === 'material' ? s.matKind.replace('_', ' ') : 'item'}
+                    </span>
+                  </>
+                )}
+              />
+            )}
+          </div>
+
+          {subject?.kind === 'material' && tiers.length > 0 ? (
+            <select
+              className={styles.input}
+              value={quality}
+              onChange={(e) => setQuality(e.target.value)}
+            >
+              <option value="">quality: n/a</option>
+              {tiers.map((t) => (
+                <option key={t.tier_index} value={t.quality_value}>
+                  q{t.quality_value}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              className={styles.inputSmall}
+              placeholder="q (0–1000)"
+              inputMode="numeric"
+              value={quality}
+              onChange={(e) => setQuality(e.target.value.replace(/\D/g, ''))}
+            />
+          )}
+
+          <div className={styles.field}>
+            {locationUuid ? (
+              <button className={styles.picked} onClick={() => setLocationUuid(null)}>
+                {locationsByUuid.get(locationUuid)?.name} ✕
+              </button>
+            ) : (
+              <Autocomplete
+                placeholder="Location…"
+                query={locationQuery}
+                onQuery={setLocationQuery}
+                hits={locationHits}
+                keyOf={(l) => l.uuid}
+                onPick={(l) => setLocationUuid(l.uuid)}
+                renderHit={(l) => (
+                  <>
+                    {l.name}
+                    <span className={styles.meta}>
+                      {[l.classification, l.parent_name].filter(Boolean).join(' · ')}
+                    </span>
+                  </>
+                )}
+              />
+            )}
+          </div>
+
+          <input
+            className={styles.inputSmall}
+            placeholder={subject?.kind === 'item' ? 'count' : 'SCU'}
+            inputMode="decimal"
+            value={qty}
+            onChange={(e) => setQty(e.target.value)}
+          />
+          <button className={styles.primary} disabled={!canAdd} onClick={submit}>
+            Add
+          </button>
+        </div>
       </section>
 
-      {selected && (
-        <section className={styles.detail}>
-          <h2 className={styles.title}>{selected.name}</h2>
-          <p className={styles.meta}>
-            {[
-              selected.kind.replace('_', ' '),
-              selected.tier && `tier ${selected.tier}`,
-              `unit: ${selected.unit.toUpperCase()}`,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </p>
-          <h3 className={styles.section}>Used by {usage.length} recipe(s)</h3>
-          <table className={styles.table}>
-            <tbody>
-              {usage.map((e) => (
-                <tr key={`${e.blueprint_uuid}-${e.ordinal}`}>
-                  <td>{outputName.get(e.blueprint_uuid) ?? e.blueprint_uuid}</td>
-                  <td className={styles.num}>
-                    {e.quantity} {e.unit === 'scu' ? 'SCU' : '×'}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      )}
+      <section>
+        <div className={styles.filterBar}>
+          <span className={styles.filterLabel}>filter</span>
+          <div className={styles.field}>
+            <Autocomplete
+              placeholder="Material name…"
+              query={nameFilter}
+              onQuery={setNameFilter}
+              hits={nameSuggestions}
+              keyOf={(n) => n}
+              onPick={setNameFilter}
+              renderHit={(n) => n}
+            />
+          </div>
+          <div className={styles.field}>
+            {filterLocUuid ? (
+              <button className={styles.picked} onClick={() => setFilterLocUuid(null)}>
+                {locationsByUuid.get(filterLocUuid)?.name} ✕
+              </button>
+            ) : (
+              <Autocomplete
+                placeholder="Location…"
+                query={filterLocQuery}
+                onQuery={setFilterLocQuery}
+                hits={filterLocHits}
+                keyOf={(l) => l.uuid}
+                onPick={(l) => setFilterLocUuid(l.uuid)}
+                renderHit={(l) => (
+                  <>
+                    {l.name}
+                    <span className={styles.meta}>
+                      {[l.classification, l.parent_name].filter(Boolean).join(' · ')}
+                    </span>
+                  </>
+                )}
+              />
+            )}
+          </div>
+          <input
+            className={styles.inputQ}
+            placeholder="q ≥"
+            inputMode="numeric"
+            value={qMin}
+            onChange={(e) => setQMin(e.target.value.replace(/\D/g, ''))}
+          />
+          <input
+            className={styles.inputQ}
+            placeholder="q ≤"
+            inputMode="numeric"
+            value={qMax}
+            onChange={(e) => setQMax(e.target.value.replace(/\D/g, ''))}
+          />
+          {anyFilter && (
+            <button className={styles.clearBtn} onClick={clearFilters}>
+              clear ✕
+            </button>
+          )}
+        </div>
+
+        {isPending && <p className={styles.hint}>loading holdings…</p>}
+        {!isPending && (
+          <CraftingMaterialsView
+            rows={visibleRows}
+            locationsByUuid={locationsByUuid}
+            materials={materials}
+            allTiers={allTiers}
+          />
+        )}
+      </section>
     </div>
   );
 }

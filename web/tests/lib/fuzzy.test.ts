@@ -1,4 +1,15 @@
-import { fuzzyFilter, fuzzyScore } from './fuzzy';
+import { fuzzyFilter, fuzzyScore, WORD_START_SCORE } from '@/lib/fuzzy';
+
+it('WORD_START_SCORE separates word-start matches from loose ones', () => {
+  // filters must not surface Stileron for "iron"…
+  expect(fuzzyScore('iron', 'Stileron')).toBeLessThan(WORD_START_SCORE);
+  // …but prefix and word-start matches pass
+  expect(fuzzyScore('iron', 'Iron')).toBeGreaterThanOrEqual(WORD_START_SCORE);
+  expect(fuzzyScore('ice', 'Pressurized Ice')).toBeGreaterThanOrEqual(WORD_START_SCORE);
+  expect(
+    fuzzyFilter('iron', ['Iron', 'Stileron'], (n) => n, 8, WORD_START_SCORE),
+  ).toEqual(['Iron']);
+});
 
 const names = [
   'Omnisky III Cannon',

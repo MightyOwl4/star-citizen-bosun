@@ -1,0 +1,114 @@
+@use '../../styles/mixins';
+
+// Type sizes carry a 15% uplift over the app baseline (user call
+// 2026-07-18 — these grids are what players stare at).
+
+.scroll {
+  overflow-x: auto;
+}
+
+.table {
+  @include mixins.data-table;
+
+  font-size: 0.98rem;
+  overflow: hidden; // clips the column-crosshair bands below
+
+  td,
+  th {
+    position: relative;
+  }
+
+  th {
+    text-align: right;
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: var(--space-1) var(--space-2);
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+    vertical-align: bottom;
+  }
+}
+
+.range {
+  display: block;
+  font-size: 0.66rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--text-secondary);
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
+}
+
+.headCol {
+  text-align: left !important;
+  min-width: 160px;
+}
+
+.tierCol,
+.totalCol {
+  min-width: 64px;
+}
+
+// Crosshair hover: the row tints via tr:hover, the column via a tall
+// translucent band grown from the hovered cell (clipped by the table).
+// Same accent tint on both axes so they read as one crosshair.
+$crosshair: color-mix(in srgb, var(--accent) 9%, transparent);
+
+.row,
+.rowEmpty {
+  &:hover {
+    background: $crosshair;
+  }
+}
+
+.cell:hover::after,
+th.tierCol:hover::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: -5000px;
+  height: 10000px;
+  background: $crosshair;
+  pointer-events: none;
+}
+
+.cell {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  &[data-clickable] {
+    cursor: pointer;
+  }
+}
+
+.qty {
+  font-weight: 600;
+}
+
+.q {
+  display: block;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+}
+
+.zero {
+  color: var(--border);
+}
+
+.total {
+  text-align: right;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.actionsCol {
+  width: 44px;
+}
+
+.actions {
+  text-align: center;
+}

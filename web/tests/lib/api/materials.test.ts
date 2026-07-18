@@ -1,5 +1,5 @@
-import { aggregateCraftingMaterials, computeHaveNeed } from './inventory';
-import type { HoldingRow, QualityTierRow } from '@/types/inventory';
+import { aggregateCraftingMaterials, computeHaveNeed } from '@/lib/api/materials';
+import type { HoldingRow, QualityTierRow } from '@/types/materials';
 import type { EdgeRow, ItemRow, MaterialRow } from '@/types/crafting';
 
 const REFINED = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -22,6 +22,12 @@ const noFlags = {
   has_ground_vehicle_mineables: false,
   has_harvestables: false,
   has_fps_mineables: false,
+  density_g_per_cc: null,
+  instability: null,
+  resistance: null,
+  volatility: null,
+  volatility_health_decay: null,
+  signature: null,
 };
 
 const materials: MaterialRow[] = [

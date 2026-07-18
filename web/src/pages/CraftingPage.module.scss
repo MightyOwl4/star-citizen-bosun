@@ -1,3 +1,5 @@
+@use '../styles/mixins';
+
 .page {
   --accent: var(--accent-wishlist);
 
@@ -20,17 +22,11 @@
 }
 
 .search {
+  @include mixins.control;
+
   background: var(--bg-raised);
-  color: var(--text-primary);
-  border: 1px solid var(--border);
-  border-radius: 8px;
   padding: var(--space-2) var(--space-3);
   font-size: 1rem;
-
-  &:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 1px;
-  }
 }
 
 .results {
@@ -44,33 +40,16 @@
 
 .hit,
 .hitActive {
-  width: 100%;
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-2);
-  background: transparent;
-  color: var(--text-primary);
-  border: 1px solid transparent;
-  border-radius: 6px;
-  padding: var(--space-1) var(--space-2);
-  font-size: 0.9rem;
-  text-align: left;
-  cursor: pointer;
-
-  &:hover {
-    background: var(--bg-raised);
-  }
+  @include mixins.list-row;
 }
 
 .hitActive {
-  background: var(--bg-raised);
-  border-color: var(--accent);
+  @include mixins.list-row-active;
 }
 
 .detail {
-  background: var(--bg-raised);
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  @include mixins.panel;
+
   padding: var(--space-4);
 }
 
@@ -86,7 +65,7 @@
   width: 96px;
   height: 96px;
   object-fit: cover;
-  border-radius: 8px;
+  border-radius: var(--radius-1);
   border: 1px solid var(--border);
 }
 
@@ -104,22 +83,13 @@
 }
 
 .section {
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--text-secondary);
+  @include mixins.section-label;
+
   margin: var(--space-3) 0 var(--space-2);
 }
 
 .table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.9rem;
-
-  td {
-    padding: var(--space-1) var(--space-2);
-    border-top: 1px solid var(--border);
-  }
+  @include mixins.inline-table;
 }
 
 .num {

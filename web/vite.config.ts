@@ -12,6 +12,10 @@ export default defineConfig({
   server: {
     host: true,
     port: 5173,
+    fs: {
+      // allow imports from the repo-level shared/ contracts dir
+      allow: ['..'],
+    },
     watch: {
       // The dev server runs in a Linux container over a Windows bind mount;
       // inotify events don't cross that boundary, so poll.
@@ -21,7 +25,7 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'jsdom',
-    setupFiles: 'src/test/setup.ts',
+    setupFiles: 'tests/setup.ts',
     css: false,
   },
 });

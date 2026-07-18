@@ -1,0 +1,98 @@
+import type { ReactNode } from 'react';
+import { QUALITY_BRACKETS } from '@/lib/quality';
+import styles from './TierTable.module.scss';
+
+// Highest quality first — the tiers players chase lead the table.
+const TIERS_DESC = Array.from({ length: 8 }, (_, i) => 7 - i);
+
+export interface TierCell {
+  quantity: number;
+  qualityValue: number | null;
+}
+
+export interface TierTableRow {
+  key: string;
+  /** first-column content — material tile + name, location name, … */
+  header: ReactNode;
+  /** indexed by tier 0–7 (the table renders them descending) */
+  perTier: ReadonlyArray<TierCell | null>;
+  total: number;
+  unit: 'scu' | 'count';
+  /** optional trailing actions cell; column appears if any row has one */
+  actions?: ReactNode;
+}
+
+/**
+ * Quality-tier grid (T7→T0 with bracket ranges, crosshair hover,
+ * per-row totals). The first column and the actions column are the
+ * caller's; populated cells become clickable when onCellClick is given.
+ */
+export function TierTable({
+  rows,
+  headerLabel,
+  onCellClick,
+}: {
+  rows: TierTableRow[];
+  headerLabel: string;
+  onCellClick?: (row: TierTableRow, tier: number) => void;
+}) {
+  const hasActions = rows.some((r) => r.actions !== undefined);
+  return (
+    <div className={styles.scroll}>
+      <table className={styles.table}>
+        <thead>
+          <tr>
+            <th className={styles.headCol}>{headerLabel}</th>
+            {TIERS_DESC.map((t) => (
+              <th key={t} className={styles.tierCol}>
+                T{t}
+                <small className={styles.range}>
+                  ({QUALITY_BRACKETS[t][0]}–{QUALITY_BRACKETS[t][1]})
+                </small>
+              </th>
+            ))}
+            <th className={styles.totalCol}>Total</th>
+            {hasActions && <th className={styles.actionsCol} />}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => {
+            const unitLabel = row.unit === 'scu' ? 'SCU' : '×';
+            return (
+              <tr key={row.key} className={row.total > 0 ? styles.row : styles.rowEmpty}>
+                <td className={styles.headCol}>{row.header}</td>
+                {TIERS_DESC.map((t) => {
+                  const cell = row.perTier[t] ?? null;
+                  const clickable = cell !== null && onCellClick !== undefined;
+                  return (
+                    <td
+                      key={t}
+                      className={styles.cell}
+                      data-clickable={clickable || undefined}
+                      onClick={clickable ? () => onCellClick(row, t) : undefined}
+                    >
+                      {cell ? (
+                        <>
+                          <span className={styles.qty}>{cell.quantity}</span>
+                          {cell.qualityValue !== null && (
+                            <span className={styles.q}>q{cell.qualityValue}</span>
+                          )}
+                        </>
+                      ) : (
+                        <span className={styles.zero}>·</span>
+                      )}
+                    </td>
+                  );
+                })}
+                <td className={styles.total}>
+                  {row.total > 0 ? `${row.total} ${unitLabel}` : '—'}
+                </td>
+                {hasActions && <td className={styles.actions}>{row.actions}</td>}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}

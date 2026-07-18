@@ -1,113 +1,96 @@
+@use '../styles/mixins';
+
 .page {
   --accent: var(--accent-ledger);
 
-  display: grid;
-  grid-template-columns: minmax(280px, 420px) 1fr;
-  gap: var(--space-4);
-  align-items: start;
-}
-
-@media (max-width: 720px) {
-  .page {
-    grid-template-columns: 1fr;
-  }
-}
-
-.filters {
-  display: flex;
-  gap: var(--space-1);
-  flex-wrap: wrap;
-  margin-bottom: var(--space-2);
-}
-
-.filter,
-.filterActive {
-  background: transparent;
-  color: var(--text-secondary);
-  border: 1px solid var(--border);
-  border-radius: 99px;
-  padding: 2px var(--space-2);
-  font-size: 0.75rem;
-  cursor: pointer;
-}
-
-.filterActive {
-  color: var(--accent);
-  border-color: var(--accent);
-}
-
-.list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-4);
+  max-width: 1200px;
+  margin-inline: auto;
 }
 
-.row,
-.rowActive {
-  width: 100%;
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-2);
-  background: transparent;
-  color: var(--text-primary);
-  border: 1px solid transparent;
-  border-radius: 6px;
-  padding: var(--space-1) var(--space-2);
-  font-size: 0.9rem;
-  cursor: pointer;
+.addCard {
+  @include mixins.panel;
 
-  &:hover {
-    background: var(--bg-raised);
-  }
-}
-
-.rowActive {
-  background: var(--bg-raised);
-  border-color: var(--accent);
-}
-
-.detail {
-  background: var(--bg-raised);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: var(--space-4);
-}
-
-.title {
-  font-size: 1.15rem;
-  margin-bottom: var(--space-1);
+  padding: var(--space-3) var(--space-4);
 }
 
 .section {
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--text-secondary);
-  margin: var(--space-3) 0 var(--space-2);
+  @include mixins.section-label;
+
+  margin-bottom: var(--space-2);
 }
 
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.9rem;
+.formRow {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
 
-  td {
-    padding: var(--space-1) var(--space-2);
-    border-top: 1px solid var(--border);
+.field {
+  position: relative;
+  flex: 1 1 180px;
+}
+
+.input,
+.inputSmall,
+.inputQ,
+.picked {
+  @include mixins.control;
+
+  width: 100%;
+}
+
+.inputSmall {
+  width: 110px;
+  flex: 0 0 auto;
+}
+
+.inputQ {
+  width: 76px;
+  flex: 0 0 auto;
+}
+
+.picked {
+  cursor: pointer;
+  border-color: var(--accent);
+  text-align: left;
+}
+
+.primary {
+  @include mixins.btn-primary;
+}
+
+.filterBar {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  align-items: flex-start;
+  margin-bottom: var(--space-3);
+
+  .field {
+    flex: 0 1 220px;
   }
 }
 
-.num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
+.filterLabel {
+  @include mixins.section-label;
+
+  align-self: center;
+}
+
+.clearBtn {
+  @include mixins.btn-ghost;
+
+  align-self: center;
 }
 
 .meta {
   color: var(--text-secondary);
-  font-size: 0.8rem;
+  font-size: 0.78rem;
+  font-weight: 400;
 }
 
 .hint {

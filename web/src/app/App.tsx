@@ -1,18 +1,21 @@
-import { Route, Routes } from 'react-router';
+import { Navigate, Route, Routes } from 'react-router';
 import { Layout } from '@/app/Layout';
 import { HomePage } from '@/pages/HomePage';
 import { CraftingPage } from '@/pages/CraftingPage';
+import { CatalogPage } from '@/pages/CatalogPage';
 import { MaterialsPage } from '@/pages/MaterialsPage';
-import { InventoryPage } from '@/pages/InventoryPage';
 
 export function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
         <Route path="/" element={<HomePage />} />
-        <Route path="/inventory" element={<InventoryPage />} />
-        <Route path="/crafting" element={<CraftingPage />} />
+        {/* "Materials" = the player's holdings (renamed from Inventory
+            2026-07-18); the game-data browser moved to /catalog */}
         <Route path="/materials" element={<MaterialsPage />} />
+        <Route path="/crafting" element={<CraftingPage />} />
+        <Route path="/catalog" element={<CatalogPage />} />
+        <Route path="/inventory" element={<Navigate to="/materials" replace />} />
       </Route>
     </Routes>
   );

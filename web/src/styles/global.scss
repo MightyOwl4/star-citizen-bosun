@@ -11,6 +11,17 @@ body {
   background: var(--bg);
   color: var(--text-primary);
   font-family: var(--font-body);
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+// Native form controls don't inherit the body font by default
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
 }
 
 h1,
@@ -18,4 +29,9 @@ h2,
 h3,
 p {
   margin: 0;
+}
+
+::selection {
+  background: var(--accent-bg);
+  color: var(--on-accent);
 }

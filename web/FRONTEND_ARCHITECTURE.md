@@ -19,7 +19,7 @@ tests. Never npm on the host.
 src/
   app/         # app shell: providers.tsx, App.tsx (route config)
   pages/       # one module per route/screen
-  components/  # shared presentational primitives (X/X.tsx + .module.scss + .test.tsx)
+  components/  # shared presentational primitives (X/X.tsx + .module.scss)
   hooks/       # cross-cutting reusable hooks (not data fetching)
   lib/
     supabase/  # typed Supabase client (client.ts)
@@ -28,7 +28,8 @@ src/
     *.ts       # pure utilities (no React)
   styles/      # tokens.scss, global.scss, _mixins.scss
   types/       # shared domain types + database.types.ts (generated, stub for now)
-  test/        # Vitest setup + helpers
+tests/         # ALL tests + setup.ts, mirroring src/ paths (never inside
+               # src/ — colocated tests were search noise)
 ```
 
 **Where does X go?**
@@ -36,7 +37,8 @@ src/
 | You're adding… | Put it in |
 | --- | --- |
 | A screen for a route | `pages/XPage.tsx` |
-| Markup reused by 2+ pages | `components/X/X.tsx` (+ `.module.scss` + `.test.tsx`) |
+| Markup reused by 2+ pages | `components/X/X.tsx` (+ `.module.scss`) |
+| A test for `src/<path>/x.ts` | `tests/<path>/x.test.ts` |
 | A Supabase read/write | `lib/api/<domain>.ts` as a `useQuery`/`useMutation` hook |
 | Generic reusable logic | `hooks/useX.ts` |
 | A pure helper (no React) | `lib/x.ts` |
@@ -57,6 +59,10 @@ a hook in `lib/api/<domain>.ts`.
   affected key or update the cache optimistically.
 - Loading/error state comes from the hook (`isPending`, `isError`) — no
   ad-hoc `useState` flags or silent `console.error`.
+- **Bulk reads page through `fetchAllPages`** (`lib/api/paging.ts`) with a
+  deterministic `.order(...)` (unique column or PK). Hosted Supabase caps
+  every PostgREST response at its max-rows setting (1000 by default), so a
+  lone `.range(0, 9999)` silently truncates the catalog.
 
 ## Styling — CSS Modules + SCSS + tokens
 
@@ -71,8 +77,10 @@ a hook in `lib/api/<domain>.ts`.
 
 ## Testing — Vitest + RTL
 
-- Globals are on (`describe`/`it`/`expect`/`vi` need no import); setup is
-  `src/test/setup.ts`; config lives in the `test` block of `vite.config.ts`.
+- Tests live in `tests/`, mirroring `src/` paths, and import via the `@/`
+  alias. Globals are on (`describe`/`it`/`expect`/`vi` need no import);
+  setup is `tests/setup.ts`; config lives in the `test` block of
+  `vite.config.ts`.
 - Test: pure utils and hooks (unit), shared components (render/interaction),
   a smoke render per page. Data hooks: mock `@/lib/supabase/client` and
   wrap in a `QueryClientProvider`.

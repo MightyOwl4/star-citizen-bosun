@@ -1,0 +1,87 @@
+@use '../styles/mixins';
+
+.page {
+  --accent: var(--accent-ledger);
+
+  display: grid;
+  grid-template-columns: minmax(280px, 420px) 1fr;
+  gap: var(--space-4);
+  align-items: start;
+}
+
+@media (max-width: 720px) {
+  .page {
+    grid-template-columns: 1fr;
+  }
+}
+
+.filters {
+  display: flex;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-2);
+}
+
+.filter,
+.filterActive {
+  @include mixins.chip;
+}
+
+.filterActive {
+  @include mixins.chip-active;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.row,
+.rowActive {
+  @include mixins.list-row;
+}
+
+.rowActive {
+  @include mixins.list-row-active;
+}
+
+.detail {
+  @include mixins.panel;
+
+  padding: var(--space-4);
+}
+
+.title {
+  font-size: 1.15rem;
+  margin-bottom: var(--space-1);
+}
+
+.section {
+  @include mixins.section-label;
+
+  margin: var(--space-3) 0 var(--space-2);
+}
+
+.table {
+  @include mixins.inline-table;
+}
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.meta {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+
+.hint {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  padding: var(--space-2);
+}

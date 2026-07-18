@@ -6,6 +6,7 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
+import { fetchAllPages } from '@/lib/api/paging';
 import { queryKeys } from '@/lib/query';
 import type {
   BlueprintRow,
@@ -15,8 +16,6 @@ import type {
   LocationRow,
   MaterialRow,
 } from '@/types/crafting';
-
-const MAX_ROWS = 9999;
 
 function unwrap<T>(result: { data: T | null; error: { message: string } | null }): T {
   if (result.error) throw new Error(result.error.message);
@@ -42,13 +41,14 @@ export function useItems(versionId: number | null) {
   return useQuery({
     queryKey: queryKeys.crafting.items(versionId ?? -1),
     enabled: versionId !== null,
-    queryFn: async (): Promise<ItemRow[]> =>
-      unwrap(
-        await supabase
+    queryFn: (): Promise<ItemRow[]> =>
+      fetchAllPages((from, to) =>
+        supabase
           .from('items')
           .select('uuid, name, class, type, sub_type, grade, rarity, commodity_uuid, image_url')
           .eq('game_version_id', versionId)
-          .range(0, MAX_ROWS),
+          .order('uuid')
+          .range(from, to),
       ),
   });
 }
@@ -57,16 +57,17 @@ export function useMaterials(versionId: number | null) {
   return useQuery({
     queryKey: queryKeys.crafting.materials(versionId ?? -1),
     enabled: versionId !== null,
-    queryFn: async (): Promise<MaterialRow[]> =>
-      unwrap(
-        await supabase
+    queryFn: (): Promise<MaterialRow[]> =>
+      fetchAllPages((from, to) =>
+        supabase
           .from('materials')
           .select(
-            'uuid, name, kind, unit, tier, category, refines_to_uuid, has_ship_mineables, has_ground_vehicle_mineables, has_harvestables, has_fps_mineables, image_url',
+            'uuid, name, kind, unit, tier, category, refines_to_uuid, has_ship_mineables, has_ground_vehicle_mineables, has_harvestables, has_fps_mineables, density_g_per_cc, instability, resistance, volatility, volatility_health_decay, signature, image_url',
           )
           .eq('game_version_id', versionId)
           .order('name')
-          .range(0, MAX_ROWS),
+          .order('uuid')
+          .range(from, to),
       ),
   });
 }
@@ -75,15 +76,16 @@ export function useBlueprints(versionId: number | null) {
   return useQuery({
     queryKey: queryKeys.crafting.blueprints(versionId ?? -1),
     enabled: versionId !== null,
-    queryFn: async (): Promise<BlueprintRow[]> =>
-      unwrap(
-        await supabase
+    queryFn: (): Promise<BlueprintRow[]> =>
+      fetchAllPages((from, to) =>
+        supabase
           .from('blueprints')
           .select(
             'uuid, output_item_uuid, craft_time_seconds, is_available_by_default, unlocking_missions_count',
           )
           .eq('game_version_id', versionId)
-          .range(0, MAX_ROWS),
+          .order('uuid')
+          .range(from, to),
       ),
   });
 }
@@ -92,14 +94,15 @@ export function useLocations(versionId: number | null) {
   return useQuery({
     queryKey: queryKeys.crafting.locations(versionId ?? -1),
     enabled: versionId !== null,
-    queryFn: async (): Promise<LocationRow[]> =>
-      unwrap(
-        await supabase
+    queryFn: (): Promise<LocationRow[]> =>
+      fetchAllPages((from, to) =>
+        supabase
           .from('locations')
-          .select('uuid, name, classification, system, parent_name')
+          .select('uuid, name, classification, system, parent_name, has_storage')
           .eq('game_version_id', versionId)
           .order('name')
-          .range(0, MAX_ROWS),
+          .order('uuid')
+          .range(from, to),
       ),
   });
 }
@@ -140,14 +143,16 @@ export function useMaterialUsage(versionId: number | null, materialUuid: string 
   return useQuery({
     queryKey: queryKeys.crafting.materialUsage(versionId ?? -1, materialUuid ?? ''),
     enabled: versionId !== null && materialUuid !== null,
-    queryFn: async (): Promise<EdgeRow[]> =>
-      unwrap(
-        await supabase
+    queryFn: (): Promise<EdgeRow[]> =>
+      fetchAllPages((from, to) =>
+        supabase
           .from('blueprint_ingredients')
           .select('blueprint_uuid, ordinal, kind, material_uuid, item_uuid, quantity, unit')
           .eq('game_version_id', versionId)
           .eq('material_uuid', materialUuid)
-          .range(0, MAX_ROWS),
+          .order('blueprint_uuid')
+          .order('ordinal')
+          .range(from, to),
       ),
   });
 }
