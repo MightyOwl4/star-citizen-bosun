@@ -3,7 +3,7 @@ import { QueryClient } from '@tanstack/react-query';
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: 30_000,
+      staleTime: 60_000,
       retry: 1,
     },
   },
@@ -11,11 +11,19 @@ export const queryClient = new QueryClient({
 
 /**
  * Central query-key factory — never hand-write a key array in a hook.
- * Grow this as domains appear (ledger, wishlist, prices, …).
+ * Crafting keys are version-scoped (FR-012/013): the selected game
+ * version id is part of the key, so switching versions re-partitions
+ * the cache instead of refetching over stale entries.
  */
 export const queryKeys = {
-  ledger: {
-    all: ['ledger'] as const,
-    byLocation: (location: string) => ['ledger', 'location', location] as const,
+  gameVersions: ['gameVersions'] as const,
+  crafting: {
+    items: (versionId: number) => ['crafting', versionId, 'items'] as const,
+    materials: (versionId: number) => ['crafting', versionId, 'materials'] as const,
+    blueprints: (versionId: number) => ['crafting', versionId, 'blueprints'] as const,
+    blueprintEdges: (versionId: number, blueprintUuid: string) =>
+      ['crafting', versionId, 'blueprint', blueprintUuid, 'edges'] as const,
+    materialUsage: (versionId: number, materialUuid: string) =>
+      ['crafting', versionId, 'material', materialUuid, 'usage'] as const,
   },
 } as const;

@@ -1,0 +1,348 @@
+/**
+ * Postgres writer. Snapshots are written whole in one transaction; the
+ * game_versions.status flip to 'complete' is the last statement, so
+ * readers never observe a partial version. Re-running a build that is
+ * already complete is a no-op. The diff against the previous complete
+ * build of the same channel becomes sync_changes rows.
+ */
+import pg from 'pg';
+import { readdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { EdgeRow, LocationRow, Snapshot } from './normalize.ts';
+
+export type Channel = 'LIVE' | 'PTU' | 'EPTU' | 'TECH-PREVIEW';
+export type Trigger = 'manual' | 'schedule';
+
+export interface ChangeEntry {
+  record_type: 'material' | 'item' | 'blueprint' | 'location';
+  record_uuid: string;
+  change: 'added' | 'changed' | 'removed';
+}
+
+export interface SyncResult {
+  status: 'noop' | 'completed';
+  gameVersionId: number;
+  runId: number;
+  changes: ChangeEntry[];
+}
+
+export function makePool(databaseUrl = process.env.DATABASE_URL): pg.Pool {
+  if (!databaseUrl) throw new Error('DATABASE_URL is not set');
+  // Hosted Supabase requires TLS; its pooler chain isn't in the default
+  // trust store, so verification is relaxed there. Local containers
+  // (compose network) stay non-TLS.
+  const ssl = databaseUrl.includes('supabase.com') ? { rejectUnauthorized: false } : undefined;
+  return new pg.Pool({ connectionString: databaseUrl, ssl });
+}
+
+/** Test/local bootstrap: apply supabase/migrations/*.sql in order. */
+export async function applyMigrations(pool: pg.Pool, migrationsDir: string): Promise<void> {
+  const files = (await readdir(migrationsDir)).filter((f) => f.endsWith('.sql')).sort();
+  const client = await pool.connect();
+  try {
+    await client.query('begin');
+    await client.query(
+      'create table if not exists _migrations (name text primary key, applied_at timestamptz not null default now())',
+    );
+    for (const file of files) {
+      const seen = await client.query('select 1 from _migrations where name = $1', [file]);
+      if (seen.rowCount) continue;
+      await client.query(await readFile(join(migrationsDir, file), 'utf8'));
+      await client.query('insert into _migrations (name) values ($1)', [file]);
+    }
+    await client.query('commit');
+  } catch (e) {
+    await client.query('rollback');
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
+async function insertRows(
+  client: pg.PoolClient,
+  table: string,
+  columns: string[],
+  rows: unknown[][],
+): Promise<void> {
+  const CHUNK = 500;
+  for (let at = 0; at < rows.length; at += CHUNK) {
+    const chunk = rows.slice(at, at + CHUNK);
+    const params: unknown[] = [];
+    const tuples = chunk
+      .map(
+        (row) =>
+          `(${row.map((v) => `$${params.push(v)}`).join(',')})`,
+      )
+      .join(',');
+    await client.query(
+      `insert into ${table} (${columns.join(',')}) values ${tuples}`,
+      params,
+    );
+  }
+}
+
+// Field separator inside fingerprint strings — a control char (SOH) that
+// never occurs in the data, so adjacent fields can't blur together.
+const FP_SEP = String.fromCharCode(1);
+
+interface Fingerprints {
+  material: Map<string, string>;
+  item: Map<string, string>;
+  blueprint: Map<string, string>;
+  location: Map<string, string>;
+}
+
+function locationFp(l: LocationRow): string {
+  return [
+    l.name, l.slug, l.classification, l.designation, l.system,
+    l.parent_uuid, l.has_resources, l.image_url,
+  ].join(FP_SEP);
+}
+
+function edgeSig(edges: EdgeRow[]): Map<string, string> {
+  const by = new Map<string, string[]>();
+  for (const e of edges) {
+    const list = by.get(e.blueprint_uuid) ?? [];
+    list.push(`${e.kind}:${e.material_uuid ?? e.item_uuid}:${e.quantity}:${e.unit}`);
+    by.set(e.blueprint_uuid, list);
+  }
+  return new Map([...by].map(([k, v]) => [k, v.sort().join('|')]));
+}
+
+function snapshotFingerprints(s: Snapshot): Fingerprints {
+  const ing = edgeSig(s.ingredients);
+  const dis = edgeSig(s.dismantles);
+  return {
+    material: new Map(
+      [...s.materials.values()].map((m) => [
+        m.uuid,
+        [m.name, m.kind, m.unit, m.tier, m.refines_to_uuid, m.image_url].join(FP_SEP),
+      ]),
+    ),
+    item: new Map(
+      [...s.items.values()].map((i) => [
+        i.uuid,
+        [i.name, i.class, i.type, i.sub_type, i.grade, i.rarity, i.image_url].join(FP_SEP),
+      ]),
+    ),
+    location: new Map(s.locations.map((l) => [l.uuid, locationFp(l)])),
+    blueprint: new Map(
+      s.blueprints.map((b) => [
+        b.uuid,
+        [
+          b.key,
+          b.output_item_uuid,
+          b.craft_time_seconds,
+          b.is_available_by_default,
+          b.unlocking_missions_count,
+          ing.get(b.uuid) ?? '',
+          dis.get(b.uuid) ?? '',
+        ].join(FP_SEP),
+      ]),
+    ),
+  };
+}
+
+async function dbFingerprints(client: pg.PoolClient, versionId: number): Promise<Fingerprints> {
+  const mats = await client.query(
+    'select uuid, name, kind, unit, tier, refines_to_uuid, image_url from materials where game_version_id = $1',
+    [versionId],
+  );
+  const items = await client.query(
+    'select uuid, name, class, type, sub_type, grade, rarity, image_url from items where game_version_id = $1',
+    [versionId],
+  );
+  const bps = await client.query(
+    `select b.uuid, b.key, b.output_item_uuid, b.craft_time_seconds,
+            b.is_available_by_default, b.unlocking_missions_count
+       from blueprints b where b.game_version_id = $1`,
+    [versionId],
+  );
+  const edges = async (table: string) =>
+    (
+      await client.query(
+        `select blueprint_uuid, kind, material_uuid, item_uuid, quantity, unit
+           from ${table} where game_version_id = $1`,
+        [versionId],
+      )
+    ).rows.map((r) => ({
+      blueprint_uuid: r.blueprint_uuid,
+      ordinal: 0,
+      kind: r.kind,
+      material_uuid: r.material_uuid,
+      item_uuid: r.item_uuid,
+      quantity: Number(r.quantity),
+      unit: r.unit,
+    })) as EdgeRow[];
+  const ing = edgeSig(await edges('blueprint_ingredients'));
+  const dis = edgeSig(await edges('blueprint_dismantle_returns'));
+  const locs = await client.query(
+    `select uuid, name, slug, classification, designation, system, parent_uuid,
+            has_resources, image_url
+       from locations where game_version_id = $1`,
+    [versionId],
+  );
+  return {
+    material: new Map(
+      mats.rows.map((m) => [
+        m.uuid,
+        [m.name, m.kind, m.unit, m.tier, m.refines_to_uuid, m.image_url].join(FP_SEP),
+      ]),
+    ),
+    item: new Map(
+      items.rows.map((i) => [
+        i.uuid,
+        [i.name, i.class, i.type, i.sub_type, i.grade, i.rarity, i.image_url].join(FP_SEP),
+      ]),
+    ),
+    location: new Map(locs.rows.map((l) => [l.uuid, locationFp(l as LocationRow)])),
+    blueprint: new Map(
+      bps.rows.map((b) => [
+        b.uuid,
+        [
+          b.key,
+          b.output_item_uuid,
+          b.craft_time_seconds,
+          b.is_available_by_default,
+          b.unlocking_missions_count,
+          ing.get(b.uuid) ?? '',
+          dis.get(b.uuid) ?? '',
+        ].join(FP_SEP),
+      ]),
+    ),
+  };
+}
+
+function diff(prev: Fingerprints, next: Fingerprints): ChangeEntry[] {
+  const out: ChangeEntry[] = [];
+  for (const type of ['material', 'item', 'blueprint', 'location'] as const) {
+    const a = prev[type];
+    const b = next[type];
+    for (const [uuid, fp] of b) {
+      if (!a.has(uuid)) out.push({ record_type: type, record_uuid: uuid, change: 'added' });
+      else if (a.get(uuid) !== fp)
+        out.push({ record_type: type, record_uuid: uuid, change: 'changed' });
+    }
+    for (const uuid of a.keys()) {
+      if (!b.has(uuid)) out.push({ record_type: type, record_uuid: uuid, change: 'removed' });
+    }
+  }
+  return out;
+}
+
+export async function writeSnapshot(
+  pool: pg.Pool,
+  snapshot: Snapshot,
+  channel: Channel,
+  trigger: Trigger,
+  source = 'sc-wiki-api',
+  force = false,
+): Promise<SyncResult> {
+  const client = await pool.connect();
+  const fetchedAt = new Date();
+  try {
+    await client.query('begin');
+    const run = await client.query(
+      `insert into sync_runs (trigger, status) values ($1, 'running') returning id`,
+      [trigger],
+    );
+    const runId: number = run.rows[0].id;
+
+    const existing = await client.query(
+      'select id, status from game_versions where channel = $1 and build = $2',
+      [channel, snapshot.build],
+    );
+    if (existing.rows[0]?.status === 'complete' && !force) {
+      await client.query(
+        `update sync_runs set status = 'noop', finished_at = now(), game_version_id = $2 where id = $1`,
+        [runId, existing.rows[0].id],
+      );
+      await client.query('commit');
+      return { status: 'noop', gameVersionId: existing.rows[0].id, runId, changes: [] };
+    }
+    // A stale 'syncing' version (crashed run) — or any version under
+    // --force — is replaced wholesale.
+    if (existing.rows[0]) {
+      await client.query('delete from game_versions where id = $1', [existing.rows[0].id]);
+    }
+
+    const version = await client.query(
+      `insert into game_versions (channel, build, status) values ($1, $2, 'syncing') returning id`,
+      [channel, snapshot.build],
+    );
+    const versionId: number = version.rows[0].id;
+
+    await insertRows(
+      client,
+      'materials',
+      ['game_version_id', 'uuid', 'name', 'kind', 'unit', 'tier', 'refines_to_uuid', 'image_url', 'source', 'fetched_at'],
+      [...snapshot.materials.values()].map((m) => [
+        versionId, m.uuid, m.name, m.kind, m.unit, m.tier, m.refines_to_uuid, m.image_url, source, fetchedAt,
+      ]),
+    );
+    await insertRows(
+      client,
+      'items',
+      ['game_version_id', 'uuid', 'name', 'class', 'type', 'sub_type', 'grade', 'rarity', 'image_url', 'source', 'fetched_at'],
+      [...snapshot.items.values()].map((i) => [
+        versionId, i.uuid, i.name, i.class, i.type, i.sub_type, i.grade, i.rarity, i.image_url, source, fetchedAt,
+      ]),
+    );
+    await insertRows(
+      client,
+      'blueprints',
+      ['game_version_id', 'uuid', 'key', 'output_item_uuid', 'craft_time_seconds', 'is_available_by_default', 'unlocking_missions_count', 'source', 'fetched_at'],
+      snapshot.blueprints.map((b) => [
+        versionId, b.uuid, b.key, b.output_item_uuid, b.craft_time_seconds,
+        b.is_available_by_default, b.unlocking_missions_count, source, fetchedAt,
+      ]),
+    );
+    const edgeCols = ['game_version_id', 'blueprint_uuid', 'ordinal', 'kind', 'material_uuid', 'item_uuid', 'quantity', 'unit'];
+    const edgeVals = (e: EdgeRow) => [
+      versionId, e.blueprint_uuid, e.ordinal, e.kind, e.material_uuid, e.item_uuid, e.quantity, e.unit,
+    ];
+    await insertRows(client, 'blueprint_ingredients', edgeCols, snapshot.ingredients.map(edgeVals));
+    await insertRows(client, 'blueprint_dismantle_returns', edgeCols, snapshot.dismantles.map(edgeVals));
+    await insertRows(
+      client,
+      'locations',
+      ['game_version_id', 'uuid', 'name', 'slug', 'classification', 'designation', 'system', 'parent_uuid', 'parent_name', 'has_resources', 'image_url', 'source', 'fetched_at'],
+      snapshot.locations.map((l) => [
+        versionId, l.uuid, l.name, l.slug, l.classification, l.designation, l.system,
+        l.parent_uuid, l.parent_name, l.has_resources, l.image_url, source, fetchedAt,
+      ]),
+    );
+
+    const prevVersion = await client.query(
+      `select id from game_versions
+        where channel = $1 and status = 'complete' and id <> $2
+        order by id desc limit 1`,
+      [channel, versionId],
+    );
+    let changes: ChangeEntry[] = [];
+    if (prevVersion.rows[0]) {
+      const prev = await dbFingerprints(client, prevVersion.rows[0].id);
+      changes = diff(prev, snapshotFingerprints(snapshot));
+      await insertRows(
+        client,
+        'sync_changes',
+        ['run_id', 'record_type', 'record_uuid', 'change'],
+        changes.map((c) => [runId, c.record_type, c.record_uuid, c.change]),
+      );
+    }
+
+    await client.query(`update game_versions set status = 'complete' where id = $1`, [versionId]);
+    await client.query(
+      `update sync_runs set status = 'completed', finished_at = now(), game_version_id = $2 where id = $1`,
+      [runId, versionId],
+    );
+    await client.query('commit');
+    return { status: 'completed', gameVersionId: versionId, runId, changes };
+  } catch (e) {
+    await client.query('rollback');
+    throw e;
+  } finally {
+    client.release();
+  }
+}

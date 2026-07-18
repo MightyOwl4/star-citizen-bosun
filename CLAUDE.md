@@ -20,6 +20,14 @@ mining → refinery → storage → transfer:
   `docker compose run --rm web npm run test:run`.
 - `shared/` — contracts both apps depend on: ledger schema, closed
   vocabularies (ores, refineries, methods), sync/API contract.
+- `supabase/` — SQL migrations, the cross-app data contract (versioned
+  game-data snapshots, later user data). Applied by tools and tests.
+- `tools/data-sync/` — TypeScript pipeline pulling SC Wiki API game data
+  into the DB as immutable per-(channel,build) snapshots. Commands (in
+  that dir): `docker compose run --rm tools npm run test:run` / `... npm
+  run sync -- --channel LIVE [--no-enrich] [--apply-migrations]`.
+- `docs/` — brand/design artifacts (palette.html — the four official
+  themes, logo-prototypes.html).
 
 Read `ARCHITECTURE.md` for the bird's-eye view and hard constraints,
 `RESEARCH.md` for the feasibility research behind every major decision.

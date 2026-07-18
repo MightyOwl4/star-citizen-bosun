@@ -32,7 +32,18 @@ blueprints).
         user_refineries_jobs_add push) · SC Wiki /api/blueprints
 ```
 
-## The three parts and what each owns
+## Game-data plane (feature 001, built 2026-07-18)
+
+`tools/data-sync` pulls the SC Wiki API (blueprints, commodities, items)
+and writes **immutable versioned snapshots** into the DB: every record
+is keyed by (game_version_id, uuid); LIVE/PTU builds coexist; a change
+report is the diff between consecutive builds of a channel. The web app
+reads version-scoped via a global version selector. Schema lives in
+`supabase/migrations/` — the cross-app contract. Quality model from
+source data: materials carry `tier`, items carry `rarity`, blueprint
+outputs carry `grade`.
+
+## The parts and what each owns
 
 ### `desktop/` — capture companion (Python, Windows 10/11 only)
 

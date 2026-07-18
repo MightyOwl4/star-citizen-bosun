@@ -1,0 +1,38 @@
+# Scheduled + manual game-data sync (feature 001, FR-011).
+# Disabled until the hosted Supabase project exists: set the repo
+# variable DATA_SYNC_ENABLED=true and the secret SUPABASE_DB_URL
+# (the project's Postgres connection string, service credentials).
+name: data-sync
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Game channel to sync
+        default: LIVE
+        type: choice
+        options: [LIVE, PTU, EPTU, TECH-PREVIEW]
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    if: ${{ vars.DATA_SYNC_ENABLED == 'true' }}
+    defaults:
+      run:
+        working-directory: tools/data-sync
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Run sync
+        env:
+          DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: >
+          npm run sync --
+          --channel ${{ inputs.channel || 'LIVE' }}
+          --trigger ${{ github.event_name == 'schedule' && 'schedule' || 'manual' }}
+          --apply-migrations

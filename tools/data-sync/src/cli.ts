@@ -1,0 +1,101 @@
+/**
+ * Sync CLI. Usage (inside the tools container):
+ *   npm run sync -- --channel LIVE [--trigger schedule] [--no-enrich] [--dry-run]
+ */
+import { parseArgs } from 'node:util';
+import {
+  fetchAllBlueprints,
+  fetchAllCommodities,
+  fetchAllLocations,
+  fetchCommodityDetail,
+  fetchDetails,
+  fetchItemDetail,
+} from './fetch.ts';
+import { applyCommodityCatalog, enrich, normalize, normalizeLocations } from './normalize.ts';
+import { applyMigrations, makePool, type Channel, type Trigger } from './db.ts';
+import { writeSnapshot } from './db.ts';
+
+const { values: args } = parseArgs({
+  options: {
+    channel: { type: 'string', default: 'LIVE' },
+    trigger: { type: 'string', default: 'manual' },
+    'dry-run': { type: 'boolean', default: false },
+    'no-enrich': { type: 'boolean', default: false },
+    'apply-migrations': { type: 'boolean', default: false },
+    force: { type: 'boolean', default: false },
+  },
+});
+
+const channel = args.channel as Channel;
+const trigger = args.trigger as Trigger;
+
+console.log(`[sync] pulling blueprints (channel param: ${channel})…`);
+const { build, records } = await fetchAllBlueprints();
+console.log(`[sync] got ${records.length} blueprints @ ${build}`);
+
+const snapshot = normalize(build, records);
+console.log(`[sync] pulling locations…`);
+snapshot.locations = normalizeLocations(await fetchAllLocations(build));
+console.log(`[sync] pulling commodity catalog…`);
+const commodityList = await fetchAllCommodities();
+console.log(
+  `[sync] normalized: ${snapshot.materials.size} materials, ${snapshot.items.size} items, ` +
+    `${snapshot.blueprints.length} blueprints, ${snapshot.ingredients.length} ingredients, ` +
+    `${snapshot.locations.length} locations`,
+);
+
+if (args['no-enrich']) {
+  // Fast path: base catalog only (no raw-variant expansion, no images)
+  applyCommodityCatalog(snapshot, commodityList);
+} else {
+  console.log(`[sync] expanding commodity details (raw ore variants, links)…`);
+  const details = await fetchDetails(
+    commodityList.map((c) => c.uuid),
+    fetchCommodityDetail,
+  );
+  // Follow raw_versions to the ore-variant records the list omits
+  const rawUuids = new Set<string>();
+  for (const d of details.values()) {
+    for (const rv of d.raw_versions) {
+      if (!details.has(rv.uuid)) rawUuids.add(rv.uuid);
+    }
+  }
+  const rawDetails = await fetchDetails(rawUuids, fetchCommodityDetail);
+  applyCommodityCatalog(snapshot, [...details.values(), ...rawDetails.values()]);
+  console.log(
+    `[sync] commodity catalog: ${details.size} base + ${rawDetails.size} raw variants`,
+  );
+
+  console.log(`[sync] enriching items from detail endpoints (throttled)…`);
+  const items = await fetchDetails(snapshot.items.keys(), fetchItemDetail);
+  enrich(snapshot, items);
+  console.log(`[sync] enriched: ${items.size} items`);
+}
+console.log(`[sync] materials total: ${snapshot.materials.size}`);
+
+if (args['dry-run']) {
+  console.log('[sync] dry run — not writing');
+  process.exit(0);
+}
+
+const pool = makePool();
+if (args['apply-migrations']) {
+  await applyMigrations(pool, new URL('../../../supabase/migrations', import.meta.url).pathname);
+}
+const result = await writeSnapshot(pool, snapshot, channel, trigger, 'sc-wiki-api', args.force);
+await pool.end();
+
+if (result.status === 'noop') {
+  console.log(`[sync] ${channel} ${build} already complete — no-op`);
+} else {
+  const counts = { added: 0, changed: 0, removed: 0 };
+  for (const c of result.changes) counts[c.change] += 1;
+  console.log(
+    `[sync] wrote version ${result.gameVersionId} (${channel} ${build}); ` +
+      `changes vs previous build: +${counts.added} ~${counts.changed} -${counts.removed}`,
+  );
+  for (const c of result.changes.slice(0, 40)) {
+    console.log(`  ${c.change.padEnd(7)} ${c.record_type.padEnd(9)} ${c.record_uuid}`);
+  }
+  if (result.changes.length > 40) console.log(`  … and ${result.changes.length - 40} more`);
+}
