@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useGameVersion } from '@/app/gameVersion';
 import { useBlueprintEdges, useBlueprints, useItems, useMaterials } from '@/lib/api/crafting';
+import { computeHaveNeed, useHoldings } from '@/lib/api/inventory';
 import { fuzzyFilter } from '@/lib/fuzzy';
 import type { BlueprintRow } from '@/types/crafting';
 import styles from './CraftingPage.module.scss';
@@ -41,6 +42,16 @@ export function CraftingPage() {
 
   const { data: edges } = useBlueprintEdges(versionId, selectedBp?.uuid ?? null);
   const output = selectedBp ? itemsByUuid.get(selectedBp.output_item_uuid) : null;
+
+  const { data: holdings = [] } = useHoldings();
+  const haveNeed = useMemo(
+    () => (edges ? computeHaveNeed(edges.ingredients, holdings, materials) : []),
+    [edges, holdings, materials],
+  );
+  const haveNeedByOrdinal = useMemo(
+    () => new Map(haveNeed.map((hn) => [hn.edge.ordinal, hn])),
+    [haveNeed],
+  );
 
   if (!version) {
     return <p className={styles.hint}>No dataset synced yet — run the data sync first.</p>;
@@ -109,11 +120,23 @@ export function CraftingPage() {
                   e.kind === 'resource'
                     ? materialsByUuid.get(e.material_uuid ?? '')?.name
                     : itemsByUuid.get(e.item_uuid ?? '')?.name;
+                const hn = haveNeedByOrdinal.get(e.ordinal);
                 return (
                   <tr key={e.ordinal}>
                     <td>{name ?? '(unknown)'}</td>
                     <td className={styles.num}>
                       {e.quantity} {e.unit === 'scu' ? 'SCU' : '×'}
+                    </td>
+                    <td className={styles.haveNeed}>
+                      {hn &&
+                        (hn.missing === 0 ? (
+                          <span className={styles.chipOk}>have {hn.have}</span>
+                        ) : (
+                          <span className={styles.chipMissing}>
+                            need {hn.missing} more
+                            {hn.refinableRaw > 0 && ` (+${hn.refinableRaw} raw)`}
+                          </span>
+                        ))}
                     </td>
                   </tr>
                 );

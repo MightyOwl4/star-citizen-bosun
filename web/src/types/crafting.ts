@@ -14,6 +14,12 @@ export interface MaterialRow {
   kind: 'raw_resource' | 'refined' | 'gem' | 'component' | 'unknown';
   unit: 'scu' | 'count';
   tier: string | null;
+  /** raw form → its refined counterpart (00004) */
+  refines_to_uuid: string | null;
+  has_ship_mineables: boolean;
+  has_ground_vehicle_mineables: boolean;
+  has_harvestables: boolean;
+  has_fps_mineables: boolean;
   image_url: string | null;
 }
 
@@ -25,6 +31,8 @@ export interface ItemRow {
   sub_type: string | null;
   grade: string | null;
   rarity: string | null;
+  /** gem items link to their commodity/material record (00008) */
+  commodity_uuid: string | null;
   image_url: string | null;
 }
 
@@ -34,6 +42,14 @@ export interface BlueprintRow {
   craft_time_seconds: number;
   is_available_by_default: boolean;
   unlocking_missions_count: number;
+}
+
+export interface LocationRow {
+  uuid: string;
+  name: string;
+  classification: string | null;
+  system: string | null;
+  parent_name: string | null;
 }
 
 export interface EdgeRow {

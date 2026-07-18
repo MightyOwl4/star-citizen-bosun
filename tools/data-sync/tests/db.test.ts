@@ -1,8 +1,18 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { blueprintPageSchema, locationPageSchema } from '../src/source.ts';
-import { normalize, normalizeLocations, type Snapshot } from '../src/normalize.ts';
+import {
+  blueprintPageSchema,
+  commodityDetailResponseSchema,
+  locationPageSchema,
+} from '../src/source.ts';
+import {
+  applyCommodityCatalog,
+  extractQualityTiers,
+  normalize,
+  normalizeLocations,
+  type Snapshot,
+} from '../src/normalize.ts';
 import { applyMigrations, makePool, writeSnapshot } from '../src/db.ts';
 
 const MIGRATIONS = fileURLToPath(new URL('../../../supabase/migrations', import.meta.url));
@@ -22,6 +32,13 @@ async function fixtureSnapshot(build?: string): Promise<Snapshot> {
     await readFile(new URL('../fixtures/locations-page1.json', import.meta.url), 'utf8'),
   );
   snapshot.locations = normalizeLocations(locationPageSchema.parse(locRaw).data);
+  const ore = commodityDetailResponseSchema.parse(
+    JSON.parse(
+      await readFile(new URL('../fixtures/commodity-sample.json', import.meta.url), 'utf8'),
+    ),
+  ).data;
+  applyCommodityCatalog(snapshot, [ore]);
+  snapshot.qualityTiers = extractQualityTiers([ore]);
   return snapshot;
 }
 

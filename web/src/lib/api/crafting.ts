@@ -12,6 +12,7 @@ import type {
   EdgeRow,
   GameVersion,
   ItemRow,
+  LocationRow,
   MaterialRow,
 } from '@/types/crafting';
 
@@ -45,7 +46,7 @@ export function useItems(versionId: number | null) {
       unwrap(
         await supabase
           .from('items')
-          .select('uuid, name, class, type, sub_type, grade, rarity, image_url')
+          .select('uuid, name, class, type, sub_type, grade, rarity, commodity_uuid, image_url')
           .eq('game_version_id', versionId)
           .range(0, MAX_ROWS),
       ),
@@ -60,7 +61,9 @@ export function useMaterials(versionId: number | null) {
       unwrap(
         await supabase
           .from('materials')
-          .select('uuid, name, kind, unit, tier, image_url')
+          .select(
+            'uuid, name, kind, unit, tier, refines_to_uuid, has_ship_mineables, has_ground_vehicle_mineables, has_harvestables, has_fps_mineables, image_url',
+          )
           .eq('game_version_id', versionId)
           .order('name')
           .range(0, MAX_ROWS),
@@ -80,6 +83,22 @@ export function useBlueprints(versionId: number | null) {
             'uuid, output_item_uuid, craft_time_seconds, is_available_by_default, unlocking_missions_count',
           )
           .eq('game_version_id', versionId)
+          .range(0, MAX_ROWS),
+      ),
+  });
+}
+
+export function useLocations(versionId: number | null) {
+  return useQuery({
+    queryKey: queryKeys.crafting.locations(versionId ?? -1),
+    enabled: versionId !== null,
+    queryFn: async (): Promise<LocationRow[]> =>
+      unwrap(
+        await supabase
+          .from('locations')
+          .select('uuid, name, classification, system, parent_name')
+          .eq('game_version_id', versionId)
+          .order('name')
           .range(0, MAX_ROWS),
       ),
   });

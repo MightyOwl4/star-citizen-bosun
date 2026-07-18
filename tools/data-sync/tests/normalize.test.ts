@@ -9,6 +9,7 @@ import {
 import {
   applyCommodityCatalog,
   enrich,
+  extractQualityTiers,
   normalize,
   normalizeLocations,
 } from '../src/normalize.ts';
@@ -100,6 +101,8 @@ describe('normalize', () => {
     expect(oreRow.kind).toBe('raw_resource');
     expect(oreRow.tier).toBe('uncommon');
     expect(oreRow.refines_to_uuid).toBe(refined.uuid);
+    // ship-vs-hand mineable flags carried through from the source
+    expect(oreRow.has_ship_mineables).toBe(ore.has_ship_mineables);
     const refinedRow = snap.materials.get(refined.uuid)!;
     expect(refinedRow.kind).toBe('refined'); // has raw_versions
     // Every catalog entry landed; all materials measured in SCU
@@ -108,6 +111,30 @@ describe('normalize', () => {
     // List-page mineables classify as raw resources
     for (const c of list.filter((x) => x.is_mineable)) {
       expect(snap.materials.get(c.uuid)!.kind).toBe('raw_resource');
+    }
+  });
+
+  it('extracts per-ore quality tiers matching the 8-bracket model', async () => {
+    const ore = commodityDetailResponseSchema.parse(
+      JSON.parse(
+        await readFile(new URL('../fixtures/commodity-sample.json', import.meta.url), 'utf8'),
+      ),
+    ).data;
+    const tiers = extractQualityTiers([ore]);
+    // Agricium (Ore) union across all its deposit locations: the eight
+    // per-bracket constants (user-supplied model, source-verified)
+    const agricium = tiers.filter((t) => t.material_uuid === ore.uuid);
+    expect(agricium.map((t) => t.quality_value)).toEqual([
+      346, 588, 667, 796, 852, 943, 971, 1000,
+    ]);
+    expect(agricium.map((t) => t.tier_index)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(agricium[0].bracket_min).toBe(0);
+    expect(agricium[0].bracket_max).toBe(399);
+    expect(agricium[7].bracket_min).toBe(999);
+    // every extracted value sits inside its bracket
+    for (const t of tiers) {
+      expect(t.quality_value).toBeGreaterThanOrEqual(t.bracket_min);
+      expect(t.quality_value).toBeLessThanOrEqual(t.bracket_max);
     }
   });
 
@@ -127,6 +154,11 @@ describe('normalize', () => {
             type: null,
             sub_type: null,
             rarity: 'Rare',
+            resource_container: {
+              default_composition: [
+                { weight: 1, commodity: { uuid: '3e5fdc37-cb59-4fd3-8168-e3c538ab9722' } },
+              ],
+            },
             images: [{ original_url: 'http://o', thumbnail_url: 'http://t' }],
           },
         ],
@@ -135,5 +167,6 @@ describe('normalize', () => {
     const row = snap.items.get(someItem)!;
     expect(row.rarity).toBe('Rare');
     expect(row.image_url).toBe('http://t');
+    expect(row.commodity_uuid).toBe('3e5fdc37-cb59-4fd3-8168-e3c538ab9722');
   });
 });

@@ -25,5 +25,15 @@ export const queryKeys = {
       ['crafting', versionId, 'blueprint', blueprintUuid, 'edges'] as const,
     materialUsage: (versionId: number, materialUuid: string) =>
       ['crafting', versionId, 'material', materialUuid, 'usage'] as const,
+    qualityTiers: (versionId: number, materialUuid: string) =>
+      ['crafting', versionId, 'material', materialUuid, 'qualityTiers'] as const,
+    allQualityTiers: (versionId: number) => ['crafting', versionId, 'qualityTiers'] as const,
+    locations: (versionId: number) => ['crafting', versionId, 'locations'] as const,
+  },
+  // Inventory keys are user-scoped, NOT version-scoped: holdings span
+  // game patches (FR-006).
+  inventory: {
+    holdings: (userId: string) => ['inventory', userId, 'holdings'] as const,
+    compositions: (userId: string) => ['inventory', userId, 'compositions'] as const,
   },
 } as const;

@@ -72,6 +72,28 @@ export const itemDetailSchema = z.object({
     type: z.string().nullable().optional().default(null),
     sub_type: z.string().nullable().optional().default(null),
     rarity: z.string().nullable().optional().default(null),
+    // Gem items (hand-minables) are resource containers whose default
+    // composition lists constituent commodities with weights — the
+    // dominant one is the item↔commodity link.
+    resource_container: z
+      .object({
+        default_composition: z
+          .array(
+            z.object({
+              weight: z.number().nullable().optional().default(null),
+              commodity: z
+                .object({ uuid: z.string() })
+                .nullable()
+                .optional()
+                .default(null),
+            }),
+          )
+          .nullish()
+          .transform((v) => v ?? []),
+      })
+      .nullable()
+      .optional()
+      .default(null),
     images: z.array(imageSchema).optional().default([]),
   }),
 });
@@ -85,6 +107,10 @@ export const commoditySchema = z.object({
   display_name: z.string().nullable().optional().default(null),
   kind: z.string().nullable().optional().default(null),
   is_mineable: z.boolean().optional().default(false),
+  has_ship_mineables: z.boolean().optional().default(false),
+  has_fps_mineables: z.boolean().optional().default(false),
+  has_ground_vehicle_mineables: z.boolean().optional().default(false),
+  has_harvestables: z.boolean().optional().default(false),
   tier: z.union([z.string(), z.number()]).nullable().optional().default(null),
   refined_version: z
     .object({ uuid: z.string().nullable().optional().default(null) })
@@ -95,6 +121,35 @@ export const commoditySchema = z.object({
   // refined commodity, e.g. Agricium → [Agricium (Ore)].
   raw_versions: z
     .array(z.object({ uuid: z.string(), name: z.string() }))
+    .optional()
+    .default([]),
+  // Detail payloads only: the ore-distribution tree. We consume just
+  // the per-material quality quantization here; the rest (signatures,
+  // probabilities, deposit compositions) is a future feature's food.
+  locations: z
+    .array(
+      z.object({
+        resources: z
+          .array(
+            z.object({
+              materials: z
+                .array(
+                  z.object({
+                    uuid: z.string().nullable().optional().default(null),
+                    quality_quantized_values: z
+                      .array(z.number())
+                      .nullish()
+                      .transform((v) => v ?? []),
+                  }),
+                )
+                .optional()
+                .default([]),
+            }),
+          )
+          .optional()
+          .default([]),
+      }),
+    )
     .optional()
     .default([]),
   images: z.array(imageSchema).optional().default([]),

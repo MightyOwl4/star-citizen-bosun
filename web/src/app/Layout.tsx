@@ -13,6 +13,9 @@ export function Layout() {
           BOSUN
         </NavLink>
         <nav className={styles.nav}>
+          <NavLink to="/inventory" className={link}>
+            Inventory
+          </NavLink>
           <NavLink to="/crafting" className={link}>
             Crafting
           </NavLink>

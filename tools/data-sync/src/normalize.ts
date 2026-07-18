@@ -20,6 +20,10 @@ export interface MaterialRow {
   unit: 'scu' | 'count';
   tier: string | null;
   refines_to_uuid: string | null;
+  has_ship_mineables: boolean;
+  has_ground_vehicle_mineables: boolean;
+  has_harvestables: boolean;
+  has_fps_mineables: boolean;
   image_url: string | null;
 }
 
@@ -31,6 +35,7 @@ export interface ItemRow {
   sub_type: string | null;
   grade: string | null;
   rarity: string | null;
+  commodity_uuid: string | null;
   image_url: string | null;
 }
 
@@ -66,6 +71,14 @@ export interface LocationRow {
   image_url: string | null;
 }
 
+export interface QualityTierRow {
+  material_uuid: string;
+  tier_index: number;
+  quality_value: number;
+  bracket_min: number;
+  bracket_max: number;
+}
+
 export interface Snapshot {
   build: string;
   materials: Map<string, MaterialRow>;
@@ -74,6 +87,7 @@ export interface Snapshot {
   ingredients: EdgeRow[];
   dismantles: EdgeRow[];
   locations: LocationRow[];
+  qualityTiers: QualityTierRow[];
 }
 
 export function normalize(build: string, records: SourceBlueprint[]): Snapshot {
@@ -92,6 +106,10 @@ export function normalize(build: string, records: SourceBlueprint[]): Snapshot {
         unit: 'scu',
         tier: null,
         refines_to_uuid: null,
+        has_ship_mineables: false,
+        has_ground_vehicle_mineables: false,
+        has_harvestables: false,
+        has_fps_mineables: false,
         image_url: null,
       });
     }
@@ -106,6 +124,7 @@ export function normalize(build: string, records: SourceBlueprint[]): Snapshot {
         sub_type: null,
         grade: null,
         rarity: null,
+        commodity_uuid: null,
         image_url: null,
       });
     }
@@ -184,7 +203,75 @@ export function normalize(build: string, records: SourceBlueprint[]): Snapshot {
     });
   }
 
-  return { build, materials, items, blueprints, ingredients, dismantles, locations: [] };
+  return {
+    build,
+    materials,
+    items,
+    blueprints,
+    ingredients,
+    dismantles,
+    locations: [],
+    qualityTiers: [],
+  };
+}
+
+// In-game quality (0–1000) quantization brackets. Game constants,
+// user-supplied 2026-07-18 and verified against source data: every ore
+// has exactly one constant quality value inside each bracket.
+export const QUALITY_BRACKETS: ReadonlyArray<readonly [number, number]> = [
+  [0, 399],
+  [400, 599],
+  [600, 699],
+  [700, 799],
+  [800, 899],
+  [900, 949],
+  [950, 998],
+  [999, 1000],
+];
+
+/**
+ * Union each material's quality_quantized_values across every deposit
+ * composition in every commodity detail, then assign bracket indices.
+ * A value outside all brackets, or two distinct values in one bracket
+ * for the same material, violates the game's quantization model — fail
+ * loudly rather than store a broken table.
+ */
+export function extractQualityTiers(catalog: SourceCommodity[]): QualityTierRow[] {
+  const byMaterial = new Map<string, Set<number>>();
+  for (const c of catalog) {
+    for (const loc of c.locations) {
+      for (const res of loc.resources) {
+        for (const m of res.materials) {
+          if (!m.uuid || m.quality_quantized_values.length === 0) continue;
+          const set = byMaterial.get(m.uuid) ?? new Set<number>();
+          m.quality_quantized_values.forEach((v) => set.add(v));
+          byMaterial.set(m.uuid, set);
+        }
+      }
+    }
+  }
+  const rows: QualityTierRow[] = [];
+  for (const [uuid, values] of byMaterial) {
+    const perBracket = new Map<number, number>();
+    for (const value of values) {
+      const idx = QUALITY_BRACKETS.findIndex(([lo, hi]) => value >= lo && value <= hi);
+      if (idx === -1) throw new Error(`material ${uuid}: quality ${value} fits no bracket`);
+      const existing = perBracket.get(idx);
+      if (existing !== undefined && existing !== value) {
+        throw new Error(
+          `material ${uuid}: bracket ${idx} has two values (${existing}, ${value})`,
+        );
+      }
+      perBracket.set(idx, value);
+    }
+    for (const [tier_index, quality_value] of perBracket) {
+      const [bracket_min, bracket_max] = QUALITY_BRACKETS[tier_index];
+      rows.push({ material_uuid: uuid, tier_index, quality_value, bracket_min, bracket_max });
+    }
+  }
+  return rows.sort(
+    (a, b) => a.material_uuid.localeCompare(b.material_uuid) || a.tier_index - b.tier_index,
+  );
 }
 
 /**
@@ -242,6 +329,10 @@ export function applyCommodityCatalog(
       unit: 'scu',
       tier: c.tier === null ? null : String(c.tier),
       refines_to_uuid: c.refined_version?.uuid ?? null,
+      has_ship_mineables: c.has_ship_mineables,
+      has_ground_vehicle_mineables: c.has_ground_vehicle_mineables,
+      has_harvestables: c.has_harvestables,
+      has_fps_mineables: c.has_fps_mineables,
       image_url: pickImage(c.images),
     });
   }
@@ -255,6 +346,11 @@ export function enrich(snapshot: Snapshot, itemDetails: Map<string, ItemDetail>)
     row.type ??= detail.type;
     row.sub_type ??= detail.sub_type;
     row.rarity = detail.rarity;
+    const composition = detail.resource_container?.default_composition ?? [];
+    const dominant = [...composition]
+      .filter((e) => e.commodity?.uuid)
+      .sort((a, b) => (b.weight ?? 0) - (a.weight ?? 0))[0];
+    row.commodity_uuid = dominant?.commodity?.uuid ?? null;
     row.image_url = pickImage(detail.images);
   }
 }

@@ -11,7 +11,13 @@ import {
   fetchDetails,
   fetchItemDetail,
 } from './fetch.ts';
-import { applyCommodityCatalog, enrich, normalize, normalizeLocations } from './normalize.ts';
+import {
+  applyCommodityCatalog,
+  enrich,
+  extractQualityTiers,
+  normalize,
+  normalizeLocations,
+} from './normalize.ts';
 import { applyMigrations, makePool, type Channel, type Trigger } from './db.ts';
 import { writeSnapshot } from './db.ts';
 
@@ -61,9 +67,12 @@ if (args['no-enrich']) {
     }
   }
   const rawDetails = await fetchDetails(rawUuids, fetchCommodityDetail);
-  applyCommodityCatalog(snapshot, [...details.values(), ...rawDetails.values()]);
+  const fullCatalog = [...details.values(), ...rawDetails.values()];
+  applyCommodityCatalog(snapshot, fullCatalog);
+  snapshot.qualityTiers = extractQualityTiers(fullCatalog);
   console.log(
-    `[sync] commodity catalog: ${details.size} base + ${rawDetails.size} raw variants`,
+    `[sync] commodity catalog: ${details.size} base + ${rawDetails.size} raw variants; ` +
+      `${snapshot.qualityTiers.length} quality-tier rows`,
   );
 
   console.log(`[sync] enriching items from detail endpoints (throttled)…`);

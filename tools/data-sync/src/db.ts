@@ -110,20 +110,31 @@ function edgeSig(edges: EdgeRow[]): Map<string, string> {
   return new Map([...by].map(([k, v]) => [k, v.sort().join('|')]));
 }
 
+function tierSig(rows: { material_uuid: string; tier_index: number; quality_value: number }[]) {
+  const by = new Map<string, string[]>();
+  for (const t of rows) {
+    const list = by.get(t.material_uuid) ?? [];
+    list.push(`${t.tier_index}:${t.quality_value}`);
+    by.set(t.material_uuid, list);
+  }
+  return new Map([...by].map(([k, v]) => [k, v.sort().join('|')]));
+}
+
 function snapshotFingerprints(s: Snapshot): Fingerprints {
   const ing = edgeSig(s.ingredients);
   const dis = edgeSig(s.dismantles);
+  const tiers = tierSig(s.qualityTiers);
   return {
     material: new Map(
       [...s.materials.values()].map((m) => [
         m.uuid,
-        [m.name, m.kind, m.unit, m.tier, m.refines_to_uuid, m.image_url].join(FP_SEP),
+        [m.name, m.kind, m.unit, m.tier, m.refines_to_uuid, m.has_ship_mineables, m.has_ground_vehicle_mineables, m.has_harvestables, m.has_fps_mineables, m.image_url, tiers.get(m.uuid) ?? ''].join(FP_SEP),
       ]),
     ),
     item: new Map(
       [...s.items.values()].map((i) => [
         i.uuid,
-        [i.name, i.class, i.type, i.sub_type, i.grade, i.rarity, i.image_url].join(FP_SEP),
+        [i.name, i.class, i.type, i.sub_type, i.grade, i.rarity, i.commodity_uuid, i.image_url].join(FP_SEP),
       ]),
     ),
     location: new Map(s.locations.map((l) => [l.uuid, locationFp(l)])),
@@ -146,11 +157,11 @@ function snapshotFingerprints(s: Snapshot): Fingerprints {
 
 async function dbFingerprints(client: pg.PoolClient, versionId: number): Promise<Fingerprints> {
   const mats = await client.query(
-    'select uuid, name, kind, unit, tier, refines_to_uuid, image_url from materials where game_version_id = $1',
+    'select uuid, name, kind, unit, tier, refines_to_uuid, has_ship_mineables, has_ground_vehicle_mineables, has_harvestables, has_fps_mineables, image_url from materials where game_version_id = $1',
     [versionId],
   );
   const items = await client.query(
-    'select uuid, name, class, type, sub_type, grade, rarity, image_url from items where game_version_id = $1',
+    'select uuid, name, class, type, sub_type, grade, rarity, commodity_uuid, image_url from items where game_version_id = $1',
     [versionId],
   );
   const bps = await client.query(
@@ -183,17 +194,23 @@ async function dbFingerprints(client: pg.PoolClient, versionId: number): Promise
        from locations where game_version_id = $1`,
     [versionId],
   );
+  const tierRows = await client.query(
+    `select material_uuid, tier_index, quality_value
+       from material_quality_tiers where game_version_id = $1`,
+    [versionId],
+  );
+  const tiers = tierSig(tierRows.rows);
   return {
     material: new Map(
       mats.rows.map((m) => [
         m.uuid,
-        [m.name, m.kind, m.unit, m.tier, m.refines_to_uuid, m.image_url].join(FP_SEP),
+        [m.name, m.kind, m.unit, m.tier, m.refines_to_uuid, m.has_ship_mineables, m.has_ground_vehicle_mineables, m.has_harvestables, m.has_fps_mineables, m.image_url, tiers.get(m.uuid) ?? ''].join(FP_SEP),
       ]),
     ),
     item: new Map(
       items.rows.map((i) => [
         i.uuid,
-        [i.name, i.class, i.type, i.sub_type, i.grade, i.rarity, i.image_url].join(FP_SEP),
+        [i.name, i.class, i.type, i.sub_type, i.grade, i.rarity, i.commodity_uuid, i.image_url].join(FP_SEP),
       ]),
     ),
     location: new Map(locs.rows.map((l) => [l.uuid, locationFp(l as LocationRow)])),
@@ -276,17 +293,17 @@ export async function writeSnapshot(
     await insertRows(
       client,
       'materials',
-      ['game_version_id', 'uuid', 'name', 'kind', 'unit', 'tier', 'refines_to_uuid', 'image_url', 'source', 'fetched_at'],
+      ['game_version_id', 'uuid', 'name', 'kind', 'unit', 'tier', 'refines_to_uuid', 'has_ship_mineables', 'has_ground_vehicle_mineables', 'has_harvestables', 'has_fps_mineables', 'image_url', 'source', 'fetched_at'],
       [...snapshot.materials.values()].map((m) => [
-        versionId, m.uuid, m.name, m.kind, m.unit, m.tier, m.refines_to_uuid, m.image_url, source, fetchedAt,
+        versionId, m.uuid, m.name, m.kind, m.unit, m.tier, m.refines_to_uuid, m.has_ship_mineables, m.has_ground_vehicle_mineables, m.has_harvestables, m.has_fps_mineables, m.image_url, source, fetchedAt,
       ]),
     );
     await insertRows(
       client,
       'items',
-      ['game_version_id', 'uuid', 'name', 'class', 'type', 'sub_type', 'grade', 'rarity', 'image_url', 'source', 'fetched_at'],
+      ['game_version_id', 'uuid', 'name', 'class', 'type', 'sub_type', 'grade', 'rarity', 'commodity_uuid', 'image_url', 'source', 'fetched_at'],
       [...snapshot.items.values()].map((i) => [
-        versionId, i.uuid, i.name, i.class, i.type, i.sub_type, i.grade, i.rarity, i.image_url, source, fetchedAt,
+        versionId, i.uuid, i.name, i.class, i.type, i.sub_type, i.grade, i.rarity, i.commodity_uuid, i.image_url, source, fetchedAt,
       ]),
     );
     await insertRows(
@@ -304,6 +321,16 @@ export async function writeSnapshot(
     ];
     await insertRows(client, 'blueprint_ingredients', edgeCols, snapshot.ingredients.map(edgeVals));
     await insertRows(client, 'blueprint_dismantle_returns', edgeCols, snapshot.dismantles.map(edgeVals));
+    await insertRows(
+      client,
+      'material_quality_tiers',
+      ['game_version_id', 'material_uuid', 'tier_index', 'quality_value', 'bracket_min', 'bracket_max'],
+      snapshot.qualityTiers
+        .filter((t) => snapshot.materials.has(t.material_uuid))
+        .map((t) => [
+          versionId, t.material_uuid, t.tier_index, t.quality_value, t.bracket_min, t.bracket_max,
+        ]),
+    );
     await insertRows(
       client,
       'locations',

@@ -1,0 +1,107 @@
+.group {
+  margin-bottom: var(--space-4);
+}
+
+.groupTitle {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+  margin-bottom: var(--space-2);
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+
+  th {
+    text-align: right;
+    color: var(--text-secondary);
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: var(--space-1) var(--space-2);
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  td {
+    padding: var(--space-1) var(--space-2);
+    border-top: 1px solid var(--border);
+  }
+}
+
+.matCol {
+  text-align: left !important;
+  min-width: 160px;
+}
+
+.tierCol,
+.totalCol {
+  min-width: 58px;
+}
+
+.row,
+.rowEmpty {
+  cursor: pointer;
+
+  &:hover {
+    background: var(--bg-hover);
+  }
+}
+
+.rowEmpty {
+  color: var(--text-secondary);
+}
+
+.cell {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.qty {
+  font-weight: 600;
+}
+
+.q {
+  display: block;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+}
+
+.zero {
+  color: var(--border);
+}
+
+.total {
+  text-align: right;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.detailRow td {
+  background: var(--bg);
+}
+
+.detail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-1) 0;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.detailEntry {
+  white-space: nowrap;
+}
