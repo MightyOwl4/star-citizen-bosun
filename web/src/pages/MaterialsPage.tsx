@@ -9,7 +9,9 @@ import {
   useUpsertHolding,
 } from '@/lib/api/materials';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
+import { useRefineryOrders } from '@/lib/api/refinery';
 import { CraftingMaterialsView } from './CraftingMaterialsView';
+import { RefineryOrdersPanel } from './RefineryOrdersPanel';
 import { displayMaterialName } from '@/lib/elementCodes';
 import { fuzzyFilter, fuzzyScore, WORD_START_SCORE } from '@/lib/fuzzy';
 import styles from './MaterialsPage.module.scss';
@@ -28,7 +30,9 @@ export function MaterialsPage() {
   const { data: allTiers = [] } = useAllQualityTiers(versionId);
   const upsert = useUpsertHolding();
 
+  const { data: refineryOrders = [] } = useRefineryOrders();
   const locationsByUuid = useMemo(() => new Map(locations.map((l) => [l.uuid, l])), [locations]);
+  const materialsByUuid = useMemo(() => new Map(materials.map((m) => [m.uuid, m])), [materials]);
   // Only places with actual inventory storage (hangars/pads/freight
   // elevators — 00012) are valid for holdings; clinics etc. stay out,
   // as do the source's unnamed "<= PLACEHOLDER =>" records.
@@ -239,6 +243,14 @@ export function MaterialsPage() {
           </button>
         </div>
       </section>
+
+      <RefineryOrdersPanel
+        orders={refineryOrders}
+        locationsByUuid={locationsByUuid}
+        storageLocations={storageLocations}
+        materialsByUuid={materialsByUuid}
+        recordedBuild={version.build}
+      />
 
       <section>
         <div className={styles.filterBar}>

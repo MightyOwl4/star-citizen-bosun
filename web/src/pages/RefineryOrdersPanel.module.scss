@@ -1,0 +1,157 @@
+@use '../styles/mixins';
+
+.panel {
+  @include mixins.panel;
+
+  padding: var(--space-3) var(--space-4);
+}
+
+.title {
+  @include mixins.section-label;
+
+  font-size: 0.92rem;
+  margin-bottom: var(--space-2);
+}
+
+.order {
+  padding: var(--space-2) 0;
+
+  & + & {
+    border-top: 1px solid var(--border);
+  }
+}
+
+.orderHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-2);
+}
+
+.station {
+  font-weight: 600;
+}
+
+.orderNo {
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+}
+
+.eta,
+.etaReady {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.etaReady {
+  color: var(--success);
+  font-weight: 600;
+}
+
+.transferBtn {
+  @include mixins.btn-ghost;
+
+  margin-inline-start: auto;
+}
+
+.discardTrigger {
+  @include mixins.btn-ghost;
+
+  color: var(--text-secondary);
+
+  &:hover {
+    color: var(--danger);
+    border-color: var(--danger);
+  }
+}
+
+.discardConfirm {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+.discardWarn {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.discardBtn {
+  @include mixins.btn-ghost;
+
+  color: var(--danger);
+  border-color: var(--danger);
+
+  &:hover:not(:disabled) {
+    background: var(--danger);
+    color: var(--on-accent);
+  }
+}
+
+.destPicker {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+  min-width: 300px;
+}
+
+.destPicked {
+  @include mixins.control;
+
+  border-color: var(--accent);
+  cursor: pointer;
+}
+
+.confirm {
+  @include mixins.btn-primary;
+}
+
+.cancel {
+  background: transparent;
+  color: var(--text-secondary);
+  border: 0;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--danger);
+  }
+}
+
+.yields {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.yieldChip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-1);
+  padding: var(--space-1) var(--space-2);
+  font-size: 0.9rem;
+}
+
+.q {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+
+.qty {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.empty {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}

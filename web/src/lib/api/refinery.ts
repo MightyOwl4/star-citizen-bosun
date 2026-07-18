@@ -1,0 +1,143 @@
+/**
+ * Refinery orders (feature 005): captured from the desktop app's
+ * screen capture, tied to the refinery's location until the user
+ * explicitly transfers yields into holdings at a chosen storage
+ * location (station inventory or a docked ship — any storage location
+ * for now; "logistics"/in-transit states come later).
+ */
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { supabase } from '@/lib/supabase/client';
+import { queryKeys } from '@/lib/query';
+import { currentUserId } from '@/lib/session';
+import type { RefineryOrderRow, RefineryYieldRow } from '@/types/materials';
+
+function unwrap<T>(result: { data: T | null; error: { message: string } | null }): T {
+  if (result.error) throw new Error(result.error.message);
+  if (result.data === null) throw new Error('empty response');
+  return result.data;
+}
+
+export interface RefineryOrder extends RefineryOrderRow {
+  yields: RefineryYieldRow[];
+}
+
+export function useRefineryOrders() {
+  const userId = currentUserId();
+  return useQuery({
+    queryKey: queryKeys.refinery(userId),
+    queryFn: async (): Promise<RefineryOrder[]> => {
+      const orders = unwrap<RefineryOrderRow[]>(
+        await supabase
+          .from('refinery_orders')
+          .select(
+            'id, user_id, location_uuid, order_number, status, captured_at, eta, updated_at',
+          )
+          .eq('user_id', userId)
+          .eq('status', 'processing')
+          .order('eta', { ascending: true, nullsFirst: false }),
+      );
+      if (orders.length === 0) return [];
+      const yields = unwrap<RefineryYieldRow[]>(
+        await supabase
+          .from('refinery_order_yields')
+          .select('order_id, material_uuid, quality, yield_cscu, done_cscu')
+          .in('order_id', orders.map((o) => o.id))
+          .order('quality'),
+      );
+      return orders.map((o) => ({
+        ...o,
+        yields: yields.filter((y) => y.order_id === o.id),
+      }));
+    },
+  });
+}
+
+/**
+ * The explicit "transfer to <storage location>": each yield row merges
+ * into holdings at the destination ((material, quality, location) key,
+ * cSCU ÷ 100 → SCU), then the order flips to 'transferred'.
+ */
+export function useTransferOrder() {
+  const userId = currentUserId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: {
+      order: RefineryOrder;
+      destinationUuid: string;
+      recordedBuild: string;
+    }) => {
+      for (const y of input.order.yields) {
+        const scu = y.yield_cscu / 100;
+        const existing = unwrap<Array<{ id: number; quantity: number }>>(
+          await supabase
+            .from('holdings')
+            .select('id, quantity')
+            .eq('user_id', userId)
+            .eq('material_uuid', y.material_uuid)
+            .is('item_uuid', null)
+            .eq('location_uuid', input.destinationUuid)
+            .eq('quality', y.quality),
+        );
+        if (existing[0]) {
+          unwrap(
+            await supabase
+              .from('holdings')
+              .update({ quantity: Number(existing[0].quantity) + scu })
+              .eq('id', existing[0].id)
+              .select('id'),
+          );
+        } else {
+          unwrap(
+            await supabase
+              .from('holdings')
+              .insert({
+                user_id: userId,
+                material_uuid: y.material_uuid,
+                item_uuid: null,
+                location_uuid: input.destinationUuid,
+                quality: y.quality,
+                quantity: scu,
+                unit: 'scu',
+                recorded_build: input.recordedBuild,
+              })
+              .select('id'),
+          );
+        }
+      }
+      unwrap(
+        await supabase
+          .from('refinery_orders')
+          .update({ status: 'transferred', updated_at: new Date().toISOString() })
+          .eq('id', input.order.id)
+          .select('id'),
+      );
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.refinery(userId) });
+      qc.invalidateQueries({ queryKey: queryKeys.materials.holdings(userId) });
+    },
+  });
+}
+
+/**
+ * Manual escape hatch: delete a captured order outright (yield rows
+ * cascade). For when capture/merge state got messed up and the user
+ * wants to recapture from a clean slate — nothing touches holdings.
+ */
+export function useDiscardOrder() {
+  const userId = currentUserId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (orderId: number) => {
+      const result = await supabase
+        .from('refinery_orders')
+        .delete()
+        .eq('id', orderId)
+        .eq('user_id', userId);
+      if (result.error) throw new Error(result.error.message);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.refinery(userId) });
+    },
+  });
+}
