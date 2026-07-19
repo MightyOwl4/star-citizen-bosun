@@ -49,8 +49,11 @@ export function App() {
           path="/catalog"
           element={<RequireAuth><CatalogPage /></RequireAuth>}
         />
+        {/* second-tier navigation is router-based so it survives
+            refresh/deep links */}
+        <Route path="/settings" element={<Navigate to="/settings/account" replace />} />
         <Route
-          path="/settings"
+          path="/settings/:tab"
           element={<RequireAuth><SettingsPage /></RequireAuth>}
         />
         <Route path="/privacy" element={<PrivacyPage />} />

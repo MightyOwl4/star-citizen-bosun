@@ -4,9 +4,14 @@
  * (RPC delete_account, confirmed by typing the handle).
  */
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Navigate, NavLink, useNavigate, useParams } from 'react-router';
 import { supabase } from '@/lib/supabase/client';
 import { displayHandle, useAuth } from '@/lib/auth';
+import {
+  loadPreferences,
+  savePreferences,
+  type Preferences,
+} from '@/lib/preferences';
 import styles from './SettingsPage.module.scss';
 
 const PROVIDER_LABEL: Record<string, string> = {
@@ -15,17 +20,35 @@ const PROVIDER_LABEL: Record<string, string> = {
   email: 'E-mail',
 };
 
+const TABS = ['account', 'preferences'] as const;
+type Tab = (typeof TABS)[number];
+
 export function SettingsPage() {
   const { session } = useAuth();
   const navigate = useNavigate();
+  // second-tier navigation lives in the URL (/settings/<tab>) so a
+  // refresh or shared link lands on the same tab
+  const { tab: tabParam } = useParams();
+  const [prefs, setPrefs] = useState<Preferences>(() => loadPreferences());
   const [confirming, setConfirming] = useState(false);
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  if (!TABS.includes(tabParam as Tab)) {
+    return <Navigate to="/settings/account" replace />;
+  }
+  const tab = tabParam as Tab;
+
   if (!session) return null; // route is gated; belt and braces
   const handle = displayHandle(session);
   const identities = session.user.identities ?? [];
+
+  const setPref = <K extends keyof Preferences>(key: K, value: Preferences[K]) => {
+    const next = { ...prefs, [key]: value };
+    setPrefs(next);
+    savePreferences(next);
+  };
 
   const deleteAccount = async () => {
     setBusy(true);
@@ -44,6 +67,63 @@ export function SettingsPage() {
     <div className={styles.page}>
       <h1 className={styles.title}>Settings</h1>
 
+      <nav className={styles.tabs}>
+        {TABS.map((t) => (
+          <NavLink
+            key={t}
+            to={`/settings/${t}`}
+            className={({ isActive }) => (isActive ? styles.tabActive : styles.tab)}
+          >
+            {t === 'account' ? 'Account' : 'Preferences'}
+          </NavLink>
+        ))}
+      </nav>
+
+      {tab === 'preferences' && (
+        <section className={styles.card}>
+          <h2 className={styles.section}>Preferences</h2>
+          <label className={styles.prefRow}>
+            <span className={styles.prefText}>
+              <span className={styles.prefName}>Meaningful rows by default</span>
+              <span className={styles.prefHint}>
+                Materials opens with &ldquo;meaningful rows only&rdquo; already on.
+              </span>
+            </span>
+            <input
+              type="checkbox"
+              className={styles.switchInput}
+              checked={prefs.meaningfulRowsDefault}
+              onChange={(e) => setPref('meaningfulRowsDefault', e.target.checked)}
+            />
+            <span className={styles.switchTrack}>
+              <span className={styles.switchKnob} />
+            </span>
+          </label>
+          <div className={styles.prefRow}>
+            <span className={styles.prefText}>
+              <span className={styles.prefName}>Preferred quantity unit</span>
+              <span className={styles.prefHint}>
+                What the bulk-add dialog starts in — cSCU matches the
+                in-game refinery/inventory readouts.
+              </span>
+            </span>
+            <span className={styles.segment}>
+              {(['scu', 'cscu'] as const).map((u) => (
+                <button
+                  key={u}
+                  className={prefs.preferredUnit === u ? styles.segmentActive : styles.segmentBtn}
+                  onClick={() => setPref('preferredUnit', u)}
+                >
+                  {u === 'scu' ? 'SCU' : 'cSCU'}
+                </button>
+              ))}
+            </span>
+          </div>
+        </section>
+      )}
+
+      {tab === 'account' && (
+      <>
       <section className={styles.card}>
         <h2 className={styles.section}>Account</h2>
         <div className={styles.row}>
@@ -132,6 +212,8 @@ export function SettingsPage() {
           </div>
         )}
       </section>
+      </>
+      )}
     </div>
   );
 }
