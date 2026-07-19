@@ -1,0 +1,183 @@
+@use '../styles/mixins';
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgb(0 0 0 / 55%);
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+}
+
+.dialog {
+  @include mixins.panel;
+
+  width: min(640px, 96vw);
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-3) var(--space-4);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-bottom: var(--space-3);
+}
+
+.title {
+  @include mixins.section-label;
+
+  font-size: 0.95rem;
+}
+
+.unitSwitch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+  cursor: pointer;
+  user-select: none;
+}
+
+.unit,
+.unitActive {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.unitActive {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.switchInput {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.switchTrack {
+  width: 34px;
+  height: 18px;
+  border-radius: 9px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  position: relative;
+  flex-shrink: 0;
+}
+
+.switchKnob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent);
+  transition: transform 0.15s ease;
+
+  .switchInput:checked + .switchTrack & {
+    transform: translateX(16px);
+  }
+}
+
+.close {
+  background: transparent;
+  border: 0;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 1rem;
+
+  &:hover {
+    color: var(--danger);
+  }
+}
+
+.locationRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+
+  > :last-child {
+    flex: 1;
+  }
+}
+
+.label {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  overflow-y: auto;
+  // breathing room so focus rings/borders don't clip against the
+  // scroll container's edges
+  padding: 3px 3px 3px 3px;
+  margin: -3px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr 110px 90px;
+  gap: var(--space-2);
+  align-items: start;
+
+  > * {
+    min-width: 0;
+  }
+}
+
+.picked {
+  @include mixins.control;
+
+  border-color: var(--accent);
+  cursor: pointer;
+  text-align: start;
+}
+
+.quality,
+.qty {
+  @include mixins.control;
+}
+
+.qty {
+  font-family: var(--font-mono);
+}
+
+.meta {
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  margin-inline-start: var(--space-2);
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  justify-content: flex-end;
+}
+
+.submit {
+  @include mixins.btn-primary;
+}
+
+.warn {
+  color: var(--danger);
+  font-size: 0.82rem;
+}
+
+.error {
+  color: var(--danger);
+  font-size: 0.85rem;
+  margin-inline-end: auto;
+}

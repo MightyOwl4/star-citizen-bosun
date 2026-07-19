@@ -1,0 +1,323 @@
+/**
+ * Bulk add-holdings dialog: one mandatory storage location, many
+ * resource rows — strictly validated (name must resolve, quality must
+ * be a legal tier constant for that resource), quantities entered in
+ * SCU or cSCU via the header flip switch (materials only; gems and
+ * other items always count in pieces). Rows grow on demand.
+ */
+import { useEffect, useMemo, useState } from 'react';
+import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
+import { useUpsertHolding } from '@/lib/api/materials';
+import { buildBulkPayloads, type BulkEntry, type BulkUnitMode } from '@/lib/bulkAdd';
+import { displayMaterialName } from '@/lib/elementCodes';
+import { fuzzyFilter, WORD_START_SCORE } from '@/lib/fuzzy';
+import { loadPreferences } from '@/lib/preferences';
+import type { LocationRow, MaterialRow } from '@/types/crafting';
+import type { QualityTierRow } from '@/types/materials';
+import styles from './BulkAddDialog.module.scss';
+
+interface Subject {
+  kind: 'material' | 'item';
+  uuid: string;
+  name: string;
+  meta: string;
+}
+
+interface RowState {
+  id: number;
+  query: string;
+  subject: Subject | null;
+  quality: string; // '' until chosen; 'na' when the subject has no tiers
+  qty: string;
+}
+
+const INITIAL_ROWS = 5;
+let nextId = 0;
+const blankRow = (): RowState => ({ id: nextId++, query: '', subject: null, quality: '', qty: '' });
+
+export function BulkAddDialog({
+  resources,
+  materials,
+  storageLocations,
+  allTiers,
+  recordedBuild,
+  onClose,
+}: {
+  /** The subject pool — exactly the materials the tier table displays. */
+  resources: MaterialRow[];
+  /** Full material catalog — used to follow refined→raw tier links. */
+  materials: MaterialRow[];
+  storageLocations: LocationRow[];
+  allTiers: QualityTierRow[];
+  recordedBuild: string;
+  onClose: () => void;
+}) {
+  const upsert = useUpsertHolding();
+  const [locationQuery, setLocationQuery] = useState('');
+  const [location, setLocation] = useState<LocationRow | null>(null);
+  const [unitMode, setUnitMode] = useState<BulkUnitMode>(
+    () => loadPreferences().preferredUnit,
+  );
+  const [rows, setRows] = useState<RowState[]>(() =>
+    Array.from({ length: INITIAL_ROWS }, blankRow),
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const subjects = useMemo<Subject[]>(
+    () =>
+      resources.map((m) => ({
+        kind: 'material' as const,
+        uuid: m.uuid,
+        name: displayMaterialName(m.name),
+        meta: m.kind.replace('_', ' '),
+      })),
+    [resources],
+  );
+
+  // legal tier constants per subject. Tiers are recorded under the RAW
+  // ore's uuid — a refined pick (Stileron the metal) must follow its
+  // raw form via refines_to, same as the tier table and element cards.
+  const tiersFor = useMemo(() => {
+    const rawByRefined = new Map(
+      materials
+        .filter((m) => m.refines_to_uuid !== null)
+        .map((m) => [m.refines_to_uuid!, m.uuid]),
+    );
+    return (s: Subject): number[] => {
+      const uuids = new Set([s.uuid, rawByRefined.get(s.uuid)].filter(Boolean));
+      return allTiers
+        .filter((t) => uuids.has(t.material_uuid))
+        .map((t) => t.quality_value)
+        .sort((a, b) => b - a);
+    };
+  }, [materials, allTiers]);
+
+  const patch = (id: number, part: Partial<RowState>) =>
+    setRows((rs) => {
+      const out = rs.map((r) => (r.id === id ? { ...r, ...part } : r));
+      // grow on demand: keep one untouched row at the tail
+      if (out[out.length - 1].subject !== null) out.push(blankRow());
+      return out;
+    });
+
+  const locationHits = location
+    ? []
+    : fuzzyFilter(locationQuery, storageLocations, (l) => l.name, 8, WORD_START_SCORE);
+
+  interface Validated {
+    entries: BulkEntry[];
+    incomplete: number;
+  }
+  const validated = useMemo<Validated>(() => {
+    const entries: BulkEntry[] = [];
+    let incomplete = 0;
+    for (const r of rows) {
+      const touched = r.subject !== null || r.query !== '' || r.qty !== '' || r.quality !== '';
+      if (!touched) continue;
+      const qty = Number(r.qty);
+      const tiers = r.subject ? tiersFor(r.subject) : [];
+      const qualityOk =
+        tiers.length === 0 ? r.quality === 'na' : tiers.includes(Number(r.quality));
+      if (r.subject === null || !qualityOk || !(qty > 0)) {
+        incomplete += 1;
+        continue;
+      }
+      entries.push({
+        subject: r.subject,
+        quality: r.quality === 'na' ? null : Number(r.quality),
+        qty,
+      });
+    }
+    return { entries, incomplete };
+  }, [rows, tiersFor]);
+
+  const canSubmit =
+    location !== null && validated.entries.length > 0 && validated.incomplete === 0 && !busy;
+
+  const submit = async () => {
+    if (!location) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const payloads = buildBulkPayloads(
+        validated.entries, unitMode, location.uuid, recordedBuild,
+      );
+      for (const p of payloads) await upsert.mutateAsync(p);
+      onClose();
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className={styles.overlay} onClick={onClose}>
+      <div
+        className={styles.dialog}
+        role="dialog"
+        aria-modal="true"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <header className={styles.head}>
+          <h3 className={styles.title}>Add materials</h3>
+          <label className={styles.unitSwitch} title="Quantity unit for all material rows">
+            <span className={unitMode === 'scu' ? styles.unitActive : styles.unit}>SCU</span>
+            <input
+              type="checkbox"
+              className={styles.switchInput}
+              checked={unitMode === 'cscu'}
+              onChange={(e) => setUnitMode(e.target.checked ? 'cscu' : 'scu')}
+            />
+            <span className={styles.switchTrack}>
+              <span className={styles.switchKnob} />
+            </span>
+            <span className={unitMode === 'cscu' ? styles.unitActive : styles.unit}>cSCU</span>
+          </label>
+          <button className={styles.close} title="close" onClick={onClose}>
+            ✕
+          </button>
+        </header>
+
+        <div className={styles.locationRow}>
+          <span className={styles.label}>Location</span>
+          {location ? (
+            <button
+              className={styles.picked}
+              onClick={() => {
+                setLocation(null);
+                setLocationQuery('');
+              }}
+            >
+              {location.name} ✕
+            </button>
+          ) : (
+            <Autocomplete
+              placeholder="Storage location…"
+              query={locationQuery}
+              onQuery={setLocationQuery}
+              hits={locationHits}
+              keyOf={(l) => l.uuid}
+              onPick={(l) => {
+                setLocation(l);
+                requestAnimationFrame(() => {
+                  document
+                    .querySelector<HTMLInputElement>(`.${styles.rows} input`)
+                    ?.focus();
+                });
+              }}
+              renderHit={(l) => (
+                <>
+                  {l.name}
+                  <span className={styles.meta}>
+                    {[l.classification, l.parent_name].filter(Boolean).join(' · ')}
+                  </span>
+                </>
+              )}
+            />
+          )}
+        </div>
+
+        <div className={styles.rows}>
+          {rows.map((r) => {
+            const tiers = r.subject ? tiersFor(r.subject) : [];
+            return (
+              <div key={r.id} className={styles.row}>
+                {r.subject ? (
+                  <button
+                    className={styles.picked}
+                    onClick={() => patch(r.id, { subject: null, query: '', quality: '' })}
+                  >
+                    {r.subject.name} ✕
+                  </button>
+                ) : (
+                  <Autocomplete
+                    placeholder="Resource…"
+                    query={r.query}
+                    onQuery={(q) => patch(r.id, { query: q })}
+                    hits={r.query ? fuzzyFilter(r.query, subjects, (s) => s.name, 6) : []}
+                    keyOf={(s) => `${s.kind}:${s.uuid}`}
+                    onPick={(s) => {
+                      patch(r.id, {
+                        subject: s,
+                        query: '',
+                        quality: tiersFor(s).length === 0 ? 'na' : '',
+                      });
+                      // the input turns into the picked chip — advance
+                      // focus so Tab flow continues instead of landing
+                      // back on the chip: quality select, or straight
+                      // to quantity when quality is locked to n/a
+                      const target =
+                        tiersFor(s).length > 0
+                          ? `[data-quality="${r.id}"]`
+                          : `[data-qty="${r.id}"]`;
+                      requestAnimationFrame(() => {
+                        document.querySelector<HTMLElement>(target)?.focus();
+                      });
+                    }}
+                    renderHit={(s) => (
+                      <>
+                        {s.name}
+                        <span className={styles.meta}>{s.meta}</span>
+                      </>
+                    )}
+                  />
+                )}
+                <select
+                  className={styles.quality}
+                  data-quality={r.id}
+                  disabled={r.subject === null || tiers.length === 0}
+                  value={r.quality}
+                  onChange={(e) => patch(r.id, { quality: e.target.value })}
+                >
+                  {tiers.length === 0 ? (
+                    <option value="na">q: n/a</option>
+                  ) : (
+                    <>
+                      <option value="">q…</option>
+                      {tiers.map((t) => (
+                        <option key={t} value={t}>
+                          q{t}
+                        </option>
+                      ))}
+                    </>
+                  )}
+                </select>
+                <input
+                  className={styles.qty}
+                  data-qty={r.id}
+                  placeholder={unitMode === 'scu' ? 'SCU' : 'cSCU'}
+                  inputMode="decimal"
+                  value={r.qty}
+                  onChange={(e) => patch(r.id, { qty: e.target.value })}
+                />
+              </div>
+            );
+          })}
+        </div>
+
+        <footer className={styles.foot}>
+          {error && <span className={styles.error}>{error}</span>}
+          {validated.incomplete > 0 && (
+            <span className={styles.warn}>
+              {validated.incomplete} row{validated.incomplete > 1 ? 's' : ''} incomplete
+            </span>
+          )}
+          <button className={styles.submit} disabled={!canSubmit} onClick={() => void submit()}>
+            {busy
+              ? 'Adding…'
+              : `Add ${validated.entries.length} holding${validated.entries.length === 1 ? '' : 's'}`}
+          </button>
+        </footer>
+      </div>
+    </div>
+  );
+}

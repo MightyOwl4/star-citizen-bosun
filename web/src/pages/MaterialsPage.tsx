@@ -5,20 +5,16 @@ import {
   aggregateCraftingMaterials,
   useAllQualityTiers,
   useHoldings,
-  useQualityTiers,
-  useUpsertHolding,
 } from '@/lib/api/materials';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
 import { useRefineryOrders } from '@/lib/api/refinery';
+import { BulkAddDialog } from './BulkAddDialog';
 import { CraftingMaterialsView } from './CraftingMaterialsView';
 import { RefineryOrdersPanel } from './RefineryOrdersPanel';
 import { displayMaterialName } from '@/lib/elementCodes';
 import { fuzzyFilter, fuzzyScore, WORD_START_SCORE } from '@/lib/fuzzy';
+import { loadPreferences } from '@/lib/preferences';
 import styles from './MaterialsPage.module.scss';
-
-type SubjectPick =
-  | { kind: 'material'; uuid: string; name: string; matKind: string }
-  | { kind: 'item'; uuid: string; name: string };
 
 export function MaterialsPage() {
   const { selected: version } = useGameVersion();
@@ -28,7 +24,6 @@ export function MaterialsPage() {
   const { data: locations = [] } = useLocations(versionId);
   const { data: holdings = [], isPending } = useHoldings();
   const { data: allTiers = [] } = useAllQualityTiers(versionId);
-  const upsert = useUpsertHolding();
 
   const { data: refineryOrders = [] } = useRefineryOrders();
   const locationsByUuid = useMemo(() => new Map(locations.map((l) => [l.uuid, l])), [locations]);
@@ -41,56 +36,8 @@ export function MaterialsPage() {
     [locations],
   );
 
-  // ---- add form state
-  const [subjectQuery, setSubjectQuery] = useState('');
-  const [subject, setSubject] = useState<SubjectPick | null>(null);
-  const [quality, setQuality] = useState<string>(''); // '' = unspecified
-  const [locationQuery, setLocationQuery] = useState('');
-  const [locationUuid, setLocationUuid] = useState<string | null>(null);
-  const [qty, setQty] = useState<string>('');
-
-  const subjectPool = useMemo<SubjectPick[]>(
-    () => [
-      ...materials.map((m) => ({
-        kind: 'material' as const, uuid: m.uuid, name: m.name, matKind: m.kind,
-      })),
-      ...items.map((i) => ({ kind: 'item' as const, uuid: i.uuid, name: i.name })),
-    ],
-    [materials, items],
-  );
-  const subjectHits = useMemo(
-    () => (subject ? [] : fuzzyFilter(subjectQuery, subjectPool, (s) => s.name, 8)),
-    [subjectQuery, subjectPool, subject],
-  );
-  // word-start strictness: location names are typed as prefixes —
-  // subsequence noise ("tres" surfacing half the verse) helps nobody
-  const locationHits = useMemo(
-    () =>
-      locationUuid
-        ? []
-        : fuzzyFilter(locationQuery, storageLocations, (l) => l.name, 8, WORD_START_SCORE),
-    [locationQuery, storageLocations, locationUuid],
-  );
-  const { data: tiers = [] } = useQualityTiers(
-    versionId,
-    subject?.kind === 'material' ? subject.uuid : null,
-  );
-
-  const canAdd = subject && locationUuid && Number(qty) > 0 && version;
-  const submit = () => {
-    if (!canAdd) return;
-    upsert.mutate({
-      material_uuid: subject.kind === 'material' ? subject.uuid : null,
-      item_uuid: subject.kind === 'item' ? subject.uuid : null,
-      location_uuid: locationUuid,
-      quality: quality === '' ? null : Number(quality),
-      quantity: Number(qty),
-      unit: subject.kind === 'material' ? 'scu' : 'count',
-      recorded_build: version.build,
-    });
-    setSubject(null); setSubjectQuery(''); setQuality('');
-    setLocationUuid(null); setLocationQuery(''); setQty('');
-  };
+  // bulk add-holdings dialog (replaced the inline add form 2026-07-19)
+  const [bulkOpen, setBulkOpen] = useState(false);
 
   // ---- filters (also scope the per-location dialog: it renders from
   // the filtered aggregation's entries)
@@ -104,8 +51,11 @@ export function MaterialsPage() {
   const [qMax, setQMax] = useState('');
   // view preference, not a filter (survives "clear"): hide materials
   // with nothing held under the current filters — with a location
-  // filter active this also hides everything stored only elsewhere
-  const [meaningfulOnly, setMeaningfulOnly] = useState(true);
+  // filter active this also hides everything stored only elsewhere.
+  // Initial state comes from Settings → Preferences (off by default).
+  const [meaningfulOnly, setMeaningfulOnly] = useState(
+    () => loadPreferences().meaningfulRowsDefault,
+  );
 
   const filteredHoldings = useMemo(() => {
     const min = qMin === '' ? null : Number(qMin);
@@ -171,107 +121,6 @@ export function MaterialsPage() {
 
   return (
     <div className={styles.page}>
-      <section className={styles.addCard}>
-        <h2 className={styles.section}>Add holding</h2>
-        <div className={styles.formRow}>
-          <div className={styles.field}>
-            {subject ? (
-              <button
-                className={styles.picked}
-                onClick={() => {
-                  setSubject(null);
-                  setSubjectQuery('');
-                }}
-              >
-                {subject.name} ✕
-              </button>
-            ) : (
-              <Autocomplete
-                placeholder="Material or item…"
-                query={subjectQuery}
-                onQuery={setSubjectQuery}
-                hits={subjectHits}
-                keyOf={(s) => s.uuid}
-                onPick={setSubject}
-                renderHit={(s) => (
-                  <>
-                    {s.name}
-                    <span className={styles.meta}>
-                      {s.kind === 'material' ? s.matKind.replace('_', ' ') : 'item'}
-                    </span>
-                  </>
-                )}
-              />
-            )}
-          </div>
-
-          {subject?.kind === 'material' && tiers.length > 0 ? (
-            <select
-              className={styles.input}
-              value={quality}
-              onChange={(e) => setQuality(e.target.value)}
-            >
-              <option value="">quality: n/a</option>
-              {tiers.map((t) => (
-                <option key={t.tier_index} value={t.quality_value}>
-                  q{t.quality_value}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <input
-              className={styles.inputSmall}
-              placeholder="q (0–1000)"
-              inputMode="numeric"
-              value={quality}
-              onChange={(e) => setQuality(e.target.value.replace(/\D/g, ''))}
-            />
-          )}
-
-          <div className={styles.field}>
-            {locationUuid ? (
-              <button
-                className={styles.picked}
-                onClick={() => {
-                  setLocationUuid(null);
-                  setLocationQuery('');
-                }}
-              >
-                {locationsByUuid.get(locationUuid)?.name} ✕
-              </button>
-            ) : (
-              <Autocomplete
-                placeholder="Location…"
-                query={locationQuery}
-                onQuery={setLocationQuery}
-                hits={locationHits}
-                keyOf={(l) => l.uuid}
-                onPick={(l) => setLocationUuid(l.uuid)}
-                renderHit={(l) => (
-                  <>
-                    {l.name}
-                    <span className={styles.meta}>
-                      {[l.classification, l.parent_name].filter(Boolean).join(' · ')}
-                    </span>
-                  </>
-                )}
-              />
-            )}
-          </div>
-
-          <input
-            className={styles.inputSmall}
-            placeholder={subject?.kind === 'item' ? 'count' : 'SCU'}
-            inputMode="decimal"
-            value={qty}
-            onChange={(e) => setQty(e.target.value)}
-          />
-          <button className={styles.primary} disabled={!canAdd} onClick={submit}>
-            Add
-          </button>
-        </div>
-      </section>
-
       <RefineryOrdersPanel
         orders={refineryOrders}
         locationsByUuid={locationsByUuid}
@@ -282,6 +131,13 @@ export function MaterialsPage() {
 
       <section>
         <div className={styles.filterBar}>
+          <button
+            className={styles.addBtn}
+            title="Add materials in bulk"
+            onClick={() => setBulkOpen(true)}
+          >
+            + Add
+          </button>
           <span className={styles.filterLabel}>filter</span>
           <div className={styles.field}>
             {namePicked ? (
@@ -385,6 +241,17 @@ export function MaterialsPage() {
           />
         )}
       </section>
+
+      {bulkOpen && (
+        <BulkAddDialog
+          resources={craftingRows.map((r) => r.material)}
+          materials={materials}
+          storageLocations={storageLocations}
+          allTiers={allTiers}
+          recordedBuild={version.build}
+          onClose={() => setBulkOpen(false)}
+        />
+      )}
     </div>
   );
 }
