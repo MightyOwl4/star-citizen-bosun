@@ -13,6 +13,13 @@
 
 .dropdown {
   @include mixins.dropdown;
+
+  // portaled to <body>: must float above dialog overlays (z 40) and
+  // cap its height for long lists near viewport edges
+  z-index: 60;
+  max-height: 240px;
+  overflow-y: auto;
+  margin: 0;
 }
 
 // keyboard highlight — same look as hover (mouse hover also moves the
