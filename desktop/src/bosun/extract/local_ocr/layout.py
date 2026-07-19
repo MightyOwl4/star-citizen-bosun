@@ -184,6 +184,25 @@ def _group_rows(words: list[WordBox]) -> list[list[WordBox]]:
     return [sorted(r, key=lambda w: w.cx) for r in rows]
 
 
+# The order-SETUP panel ("WORK ORDER 0") sits pinned outside the
+# horizontal scroll and carries a MATERIALS SELECTED table whose rows
+# (material, tier-constant quality, qty) would validate as plausible
+# yields — it must never be parsed as a work order. Two independent
+# marker hits required so one OCR artifact can't disqualify a real
+# panel.
+SETUP_MARKERS = ("SETUP", "MANIFEST", "SELECTED", "QUOTE", "CANCEL")
+
+
+def is_setup_panel(words: list[WordBox]) -> bool:
+    hits = 0
+    for marker in SETUP_MARKERS:
+        if any(marker in w.text.upper() for w in words):
+            hits += 1
+            if hits >= 2:
+                return True
+    return False
+
+
 def parse_panel(words: list[WordBox]) -> WorkOrderPanel:
     # COMPLETED panels: big title + "WORK ORDER COMPLETE" banner; the
     # table drops TO DO / DONE (rows are QUALITY + YIELD only)
@@ -232,7 +251,9 @@ def parse_panel(words: list[WordBox]) -> WorkOrderPanel:
         )
         if neighbor:
             digits = re.sub(r"\D", "", neighbor.text)
-            if digits:
+            # zero-padded numbers are the "// DETAILS 01" section tags,
+            # never the order number (terminal shows those unpadded)
+            if digits and not digits.startswith("0") and "//" not in neighbor.text:
                 order_no = Field(int(digits), neighbor.text, neighbor.conf,
                                  FieldStatus.OK, "rapidocr", neighbor.quad)
                 break
@@ -339,20 +360,42 @@ def parse_panel(words: list[WordBox]) -> WorkOrderPanel:
 
 def infer_missing_order_numbers(panels: list[WorkOrderPanel]) -> None:
     """Order numbers ascend left-to-right on the terminal. When OCR
-    misses one (the lone digit is tiny), infer it from neighbours at
-    LOW confidence — the confirm dialog will flag it."""
-    for i, p in enumerate(panels):
-        if p.order_no.value is not None:
-            continue
-        if i > 0 and panels[i - 1].order_no.value is not None:
-            guess = panels[i - 1].order_no.value + 1
-        elif i + 1 < len(panels) and panels[i + 1].order_no.value is not None:
-            guess = panels[i + 1].order_no.value - 1
-        else:
-            guess = i + 1
+    misses one (the lone digit is tiny), infer it RELATIVE to a panel
+    whose number was actually read — never from screen position alone:
+    horizontal scroll means the leftmost visible panel can be any
+    order (seen live: order 1 scrolled off, leftmost was order 2).
+    With no anchor at all the number stays MISSING (skipped on push,
+    editable in the dialog)."""
+    def _infer(p: WorkOrderPanel, guess: int) -> None:
         if guess >= 1:
             p.order_no = Field(guess, p.order_no.raw, 0.6, FieldStatus.LOW_CONF,
                                "inferred", p.order_no.bbox)
+
+    # visible orders are CONSECUTIVE ascending: anchored numbers must
+    # satisfy value_j - value_i == j - i. If they disagree, one glyph
+    # was misread — trust only the most confident anchor and re-derive
+    # the rest relative to it.
+    anchored = [i for i, p in enumerate(panels) if p.order_no.value is not None]
+    consistent = all(
+        panels[j].order_no.value - panels[i].order_no.value == j - i
+        for i, j in zip(anchored, anchored[1:], strict=False)
+    )
+    if not consistent:
+        best = max(anchored, key=lambda i: panels[i].order_no.conf)
+        for i in anchored:
+            if i != best:
+                p = panels[i]
+                p.order_no = Field(None, p.order_no.raw, 0.0,
+                                   FieldStatus.LOW_CONF, "conflict", p.order_no.bbox)
+
+    # left-to-right off anchored left neighbours, then the mirror pass
+    for i, p in enumerate(panels):
+        if p.order_no.value is None and i > 0 and panels[i - 1].order_no.value is not None:
+            _infer(p, panels[i - 1].order_no.value + 1)
+    for i in range(len(panels) - 2, -1, -1):
+        p = panels[i]
+        if p.order_no.value is None and panels[i + 1].order_no.value is not None:
+            _infer(p, panels[i + 1].order_no.value - 1)
 
 
 def reconstruct(words: list[WordBox], img_width: float, img_height: float) -> RefineryScreen:

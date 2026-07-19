@@ -18,6 +18,7 @@ from bosun.extract.local_ocr.layout import (
     find_panels,
     find_station,
     infer_missing_order_numbers,
+    is_setup_panel,
     parse_panel,
 )
 from bosun.extract.models import Field, FieldStatus, Quad, RefineryScreen, WordBox
@@ -57,6 +58,7 @@ class LocalOcrExtractor:
         # pass 2: per-panel crops, zoomed + contrast-enhanced — recovers
         # the small digits the full-frame pass loses on dark panels
         panels = []
+        setup_skipped = False
         for left, right in bounds:
             x0 = max(0, int(left))
             x1 = min(work.shape[1], int(right))
@@ -75,10 +77,16 @@ class LocalOcrExtractor:
                 )
                 for w in engine.run_rapidocr(crop)
             ]
-            panels.append(parse_panel(explode_words(panel_words)))
+            exploded = explode_words(panel_words)
+            if is_setup_panel(exploded):
+                setup_skipped = True
+                continue
+            panels.append(parse_panel(exploded))
         panels = [p for p in panels if p.rows or p.order_no.value is not None]
         infer_missing_order_numbers(panels)
         screen = RefineryScreen(station=station, panels=panels, extractor="local-ocr")
+        if setup_skipped:
+            screen.warnings.append("order-setup panel on screen — ignored")
         validate_screen(screen, self._vocab)
         if self._reread:
             self._reread_uncertain(screen, work)

@@ -56,9 +56,15 @@ def main(argv: list[str] | None = None) -> int:
     print(json.dumps(screen.to_dict(), indent=1))
 
     if args.push:
+        from bosun.auth import LOGIN_HINT, get_valid_tokens
         from bosun.sync.refinery import push_screen
 
-        counts = push_screen(screen, config.supabase_url, config.supabase_key)
+        tokens = get_valid_tokens(config.supabase_url, config.supabase_key)
+        if tokens is None:
+            print(LOGIN_HINT, file=sys.stderr)
+            return 2
+        counts = push_screen(screen, config.supabase_url, config.supabase_key,
+                             tokens.access_token, tokens.user_id)
         print(json.dumps({"pushed": counts}), file=sys.stderr)
     return 0
 

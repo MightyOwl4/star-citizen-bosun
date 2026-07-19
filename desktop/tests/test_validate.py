@@ -71,3 +71,33 @@ def test_repair_and_time_helpers():
     assert parse_time_s("11h 29m") == 41340
     assert parse_time_s("4h 42m") == 16920
     assert parse_time_s("nonsense") is None
+
+
+def test_quality_snaps_across_one_dropped_digit():
+    from bosun.extract.models import Field, FieldStatus
+    from bosun.extract.validate import snap_quality
+
+    # seen live: TIN quality read "88" for tier constant 880
+    f = snap_quality(
+        Field(88, "88", 0.9, FieldStatus.OK, "rapidocr"), (312, 510, 656, 880)
+    )
+    assert f.value == 880
+    assert f.status is FieldStatus.SNAPPED
+
+    # ambiguous indel (two candidates) must stay unmatched
+    f2 = snap_quality(
+        Field(88, "88", 0.9, FieldStatus.OK, "rapidocr"), (880, 881)
+    )
+    assert f2.status is FieldStatus.UNMATCHED
+
+
+def test_material_matches_despite_stray_punctuation(vocab):
+    from bosun.extract.models import Field, FieldStatus
+    from bosun.extract.validate import match_material
+
+    # seen live: short names sink below threshold over one dot ("TIN.")
+    f = match_material(
+        Field(None, "TUNGSTEN.", 0.9, FieldStatus.UNMATCHED, "rapidocr"), vocab, None
+    )
+    assert f.value is not None
+    assert f.status is FieldStatus.OK

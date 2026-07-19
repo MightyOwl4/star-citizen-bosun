@@ -12,6 +12,7 @@ import cv2
 import pytest
 
 from bosun.extract.local_ocr.pipeline import LocalOcrExtractor
+from bosun.extract.models import FieldStatus
 from bosun.extract.validate import validate_screen
 from conftest import IMAGES
 
@@ -47,7 +48,12 @@ def test_icarus_single_order(vocab):
     assert screen.station.value == ICARUS
     assert len(screen.panels) == 1
     panel = screen.panels[0]
-    assert panel.order_no.value == 1
+    # the order glyph is unreadable in this capture, and with no other
+    # anchored panel there is nothing to infer from: a lone panel can
+    # be ANY order after horizontal scroll (seen live at Ruin), so the
+    # honest answer is MISSING — the dialog's Order cell takes the fix
+    assert panel.order_no.value is None
+    assert panel.order_no.status is FieldStatus.MISSING
     assert len(panel.rows) == 2
     for row in panel.rows:
         assert row.material.value == TUNGSTEN

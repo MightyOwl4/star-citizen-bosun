@@ -7,12 +7,15 @@ shared DB. GUI imports stay inside functions (headless-importable)."""
 from __future__ import annotations
 
 from bosun.extract.models import FieldStatus, RefineryScreen
+from bosun.extract.validate import match_material
+from bosun.vocab import Vocab
 
 UNCERTAIN = 0.9
 
 
-def show_confirm_dialog(screen: RefineryScreen, on_submit) -> None:
-    from PyQt6.QtGui import QColor
+def show_confirm_dialog(screen: RefineryScreen, on_submit, vocab: Vocab | None = None) -> None:
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtGui import QColor, QKeySequence, QShortcut
     from PyQt6.QtWidgets import (
         QDialog,
         QDialogButtonBox,
@@ -42,10 +45,18 @@ def show_confirm_dialog(screen: RefineryScreen, on_submit) -> None:
         ["Order", "Material", "Quality", "Yield cSCU", "To do", "Done"]
     )
     highlight = QColor(207, 106, 79, 90)
+    # confidently resolved materials show their canonical name, not the
+    # raw OCR text ("TIN." reads as TIN once matched)
+    name_of = {uuid: name for name, uuid in vocab.materials.items()} if vocab else {}
     for r, (panel, row) in enumerate(rows):
+        material_text = (
+            name_of.get(row.material.value, row.material.raw)
+            if row.material.status in (FieldStatus.OK, FieldStatus.SNAPPED)
+            else row.material.raw
+        )
         cells = [
             (str(panel.order_no.value or ""), panel.order_no),
-            (row.material.raw, row.material),
+            (material_text, row.material),
             (str(row.quality.value if row.quality.value is not None else row.quality.raw),
              row.quality),
             (str(row.yield_cscu.value if row.yield_cscu.value is not None else row.yield_cscu.raw),
@@ -63,27 +74,64 @@ def show_confirm_dialog(screen: RefineryScreen, on_submit) -> None:
                 item.setBackground(highlight)
             table.setItem(r, c, item)
     layout.addWidget(table)
+    # a user edit is authoritative — drop the uncertainty highlight
+    # (connected AFTER filling so setup doesn't trigger it)
+    table.itemChanged.connect(lambda item: item.setBackground(QColor(0, 0, 0, 0)))
+    # Enter on a selected cell OPENS the editor (Qt's default is F2);
+    # WidgetShortcut scope keeps it away from an open editor's commit
+    def _edit_current():
+        item = table.currentItem()
+        if item is not None and table.state() != table.State.EditingState:
+            table.editItem(item)
+
+    for key in ("Return", "Enter"):
+        QShortcut(QKeySequence(key), table, activated=_edit_current,
+                  context=Qt.ShortcutContext.WidgetShortcut)
 
     buttons = QDialogButtonBox(
         QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
     )
-    buttons.accepted.connect(lambda: (_apply_edits(screen, table), on_submit(screen),
+    buttons.accepted.connect(lambda: (_apply_edits(screen, table, vocab), on_submit(screen),
                                       dialog.accept()))
     buttons.rejected.connect(dialog.reject)
+    # Enter belongs to the table's cell editor, NOT the OK button —
+    # auto-default made a stray Return dispatch the push mid-edit.
+    # Explicit click or Ctrl+Enter submits.
+    for b in buttons.buttons():
+        b.setAutoDefault(False)
+        b.setDefault(False)
+    QShortcut(QKeySequence("Ctrl+Return"), dialog, activated=buttons.accepted.emit)
     layout.addWidget(buttons)
     dialog.resize(720, 380)
     dialog.exec()
 
 
-def _apply_edits(screen: RefineryScreen, table) -> None:
-    def val(row_index: int, col: int) -> int | None:
+def _apply_edits(screen: RefineryScreen, table, vocab: Vocab | None = None) -> None:
+    def text(row_index: int, col: int) -> str:
         item = table.item(row_index, col)
-        text = (item.text() if item else "").strip()
-        return int(text) if text.isdigit() else None
+        return (item.text() if item else "").strip()
+
+    def val(row_index: int, col: int) -> int | None:
+        t = text(row_index, col)
+        return int(t) if t.isdigit() else None
 
     r = 0
     for panel in screen.panels:
+        # order number is per-panel: the panel's first table row wins
+        order_edited = val(r, 0)
+        if order_edited is not None and order_edited != panel.order_no.value:
+            panel.order_no.value = order_edited
+            panel.order_no.source = "user"
+            panel.order_no.conf = 1.0
         for row in panel.rows:
+            # material edits re-resolve against the vocabulary — a
+            # corrected name must actually reach the push
+            mat_text = text(r, 1)
+            if vocab is not None and mat_text and mat_text != row.material.raw:
+                row.material.raw = mat_text
+                row.material.value = None
+                row.material.source = "user"
+                match_material(row.material, vocab, val(r, 2))
             for col, f in ((2, row.quality), (3, row.yield_cscu),
                            (4, row.todo_cscu), (5, row.done_cscu)):
                 edited = val(r, col)

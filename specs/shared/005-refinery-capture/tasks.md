@@ -37,13 +37,14 @@ Follow-ups:
       were correctly red-flagged and skipped on push, but should not
       reach the dialog (e.g. also prune UNMATCHED material when the
       quality snaps to no tier constant)
-- [ ] T20 order-number recycling: stations reuse order numbers, so
-      upsert-by-(user,location,order_number) + yield MERGE can mix
-      yields from a previous physical order into a new one (seen live:
-      fixture-test rows survived into the real capture). Consider
-      replacing (not merging) yields when a re-capture's row set
-      conflicts, or archiving orders on transfer/collect. Partial
-      mitigation (2026-07-18): push skips already-transferred order
-      numbers (no resurrection), web panel got a Discard button as the
-      manual reset — but a recycled number stays invisible to capture
-      until the old transferred record is discarded
+- [x] T20 order-number instability — RESOLVED 2026-07-19 after live
+      data loss proved terminal order numbers are POSITIONS that
+      renumber on collection (a new order captured as #2 merged into
+      the old #2 and overwrote its colliding Stileron q681 row; data
+      hand-repaired). Migration 00017 dropped the
+      (user,location,order_number) uniqueness; identity is the row id
+      and push matches panels to orders by content fingerprint (the
+      (material,quality) yield-key set): transferred match → skip,
+      live match → update + adopt number, same number with zero
+      overlap → new record, never a merge. Discard button remains the
+      manual escape hatch

@@ -1,4 +1,4 @@
-"""push_screen guards: transferred orders stay transferred."""
+"""push_screen: content-fingerprint identity (00017) + dialog edits."""
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ from bosun.sync.refinery import push_screen
 
 STATION = "1c585a2e-73c4-4bc5-8922-e0b434b8c8ea"  # Ruin Station
 TUNGSTEN = "60f116f4-0000-0000-0000-000000000000"
+USER = "e74d9c8c-0000-0000-0000-000000000000"  # signed-in auth id
 
 
 def ok(value, raw=""):
@@ -48,50 +49,151 @@ def screen(*panels: WorkOrderPanel) -> RefineryScreen:
 
 
 class FakeRest:
-    """Minimal REST double recording writes; GET returns canned orders."""
+    """REST double: canned orders/yields on GET, records all writes."""
 
-    def __init__(self, transferred_order_numbers: list[int]):
-        self.transferred = transferred_order_numbers
+    def __init__(self, orders=None, yields=None):
+        self.orders = orders or []  # [{id, order_number, status}]
+        self.yields = yields or []  # [{order_id, material_uuid, quality}]
         self.order_posts: list[dict] = []
+        self.order_patches: list[tuple[str, dict]] = []
         self.yield_posts: list[dict] = []
         self._next_id = 100
 
     def handler(self, request: httpx.Request) -> httpx.Response:
-        if request.method == "GET" and request.url.path.endswith("/refinery_orders"):
-            body = [{"order_number": n} for n in self.transferred]
-            return httpx.Response(200, json=body)
+        # every request must run as the signed-in user (feature 006)
+        assert request.headers.get("authorization") == "Bearer tok"
+        path = request.url.path
+        if request.method == "GET" and path.endswith("/refinery_orders"):
+            return httpx.Response(200, json=self.orders)
+        if request.method == "GET" and path.endswith("/refinery_order_yields"):
+            return httpx.Response(200, json=self.yields)
+        if request.method == "PATCH" and path.endswith("/refinery_orders"):
+            self.order_patches.append(
+                (str(request.url.params.get("id")), json.loads(request.content))
+            )
+            return httpx.Response(200, json=[])
         payload = json.loads(request.content)
-        if request.url.path.endswith("/refinery_orders"):
+        if path.endswith("/refinery_orders"):
             self.order_posts.extend(payload)
             self._next_id += 1
             return httpx.Response(201, json=[{**payload[0], "id": self._next_id}])
-        if request.url.path.endswith("/refinery_order_yields"):
+        if path.endswith("/refinery_order_yields"):
             self.yield_posts.extend(payload)
             return httpx.Response(201, json=payload)
         raise AssertionError(f"unexpected request: {request.method} {request.url}")
 
 
-def test_transferred_orders_are_skipped_on_recapture():
-    rest = FakeRest(transferred_order_numbers=[1])
-    counts = push_screen(
-        screen(panel(1, [row(TUNGSTEN, 858, 253)]), panel(2, [row(TUNGSTEN, 902, 73)])),
-        "https://x.test",
-        "key",
-        transport=httpx.MockTransport(rest.handler),
+def push(rest: FakeRest, s: RefineryScreen) -> dict[str, int]:
+    return push_screen(s, "https://x.test", "key", auth_token="tok", user_id=USER,
+                       transport=httpx.MockTransport(rest.handler))
+
+
+def test_transferred_content_is_skipped_on_recapture():
+    rest = FakeRest(
+        orders=[{"id": 1, "order_number": 1, "status": "transferred"}],
+        yields=[{"order_id": 1, "material_uuid": TUNGSTEN, "quality": 858}],
     )
-    assert counts["orders"] == 1
+    counts = push(rest, screen(
+        panel(1, [row(TUNGSTEN, 858, 253)]),   # same content — banked already
+        panel(2, [row(TUNGSTEN, 902, 73)]),    # genuinely new
+    ))
     assert counts["skipped_transferred"] == 1
+    assert counts["orders"] == 1
     assert [p["order_number"] for p in rest.order_posts] == [2]
-    assert [y["quality"] for y in rest.yield_posts] == [902]
 
 
-def test_upsert_payload_never_carries_status():
-    rest = FakeRest(transferred_order_numbers=[])
-    push_screen(
-        screen(panel(1, [row(TUNGSTEN, 858, 253)])),
-        "https://x.test",
-        "key",
-        transport=httpx.MockTransport(rest.handler),
+def test_renumbered_order_matches_by_content():
+    # physical order was #4; after collections the terminal shows #2 —
+    # the fingerprint identifies it and the record adopts the number
+    rest = FakeRest(
+        orders=[{"id": 9, "order_number": 4, "status": "processing"}],
+        yields=[{"order_id": 9, "material_uuid": TUNGSTEN, "quality": 858}],
     )
+    counts = push(rest, screen(panel(2, [row(TUNGSTEN, 858, 253)])))
+    assert counts["orders"] == 1
+    assert rest.order_posts == []  # updated, not duplicated
+    assert rest.order_patches[0][0] == "eq.9"
+    assert rest.order_patches[0][1]["order_number"] == 2
+    assert rest.yield_posts[0]["order_id"] == 9
+
+
+def test_same_number_disjoint_content_is_a_new_order():
+    # the dangerous live case: a NEW order inherited number 2 — zero
+    # yield-key overlap with the old record means no merge, new row
+    rest = FakeRest(
+        orders=[{"id": 2, "order_number": 2, "status": "processing"}],
+        yields=[{"order_id": 2, "material_uuid": TUNGSTEN, "quality": 858}],
+    )
+    counts = push(rest, screen(panel(2, [row(TUNGSTEN, 902, 73)])))
+    assert counts["orders"] == 1
+    assert rest.order_patches == []  # old record untouched
+    assert [p["order_number"] for p in rest.order_posts] == [2]
+    assert rest.yield_posts[0]["order_id"] == 101  # the new record's id
+
+
+def test_order_payload_never_carries_status():
+    rest = FakeRest()
+    push(rest, screen(panel(1, [row(TUNGSTEN, 858, 253)])))
     assert rest.order_posts, "order should have been pushed"
     assert all("status" not in p for p in rest.order_posts)
+
+
+class FakeItem:
+    def __init__(self, t):
+        self._t = t
+
+    def text(self):
+        return self._t
+
+
+class FakeTable:
+    def __init__(self, grid):
+        self._grid = grid
+
+    def item(self, r, c):
+        return FakeItem(self._grid[r][c])
+
+
+def test_dialog_edits_apply_material_and_order(vocab):
+    from bosun.ui.confirm import _apply_edits
+
+    s = screen(panel(1, [row(TUNGSTEN, 858, 253)]))
+    p = s.panels[0]
+    p.order_no = Field(None, "", 0.0, FieldStatus.MISSING)
+    r0 = p.rows[0]
+    r0.material = Field(None, "TUNGSTEN.", 0.4, FieldStatus.UNMATCHED)
+    _apply_edits(s, FakeTable([["4", "TUNGSTEN", "858", "253", "249", "4"]]), vocab)
+    assert p.order_no.value == 4
+    assert r0.material.value is not None  # re-resolved against vocab
+    assert r0.quality.value == 858
+
+
+def test_scroll_capture_beats_transferred_key_collision():
+    # live regression (2026-07-19): scroll-2 of the big processing
+    # order shared ONE (material, quality) key with a small transferred
+    # order (ratio 0.5) and was wrongly skipped as "already banked".
+    # Winner-takes-all overlap must hand it to the live order.
+    M = [f"00000000-0000-0000-0000-00000000000{i}" for i in range(1, 7)]
+    rest = FakeRest(
+        orders=[
+            {"id": 3, "order_number": 3, "status": "transferred"},
+            {"id": 9, "order_number": 4, "status": "processing"},
+        ],
+        yields=[
+            {"order_id": 3, "material_uuid": M[0], "quality": 330},
+            {"order_id": 3, "material_uuid": M[1], "quality": 325},  # collides
+            {"order_id": 9, "material_uuid": M[2], "quality": 886},
+            {"order_id": 9, "material_uuid": M[3], "quality": 880},
+            {"order_id": 9, "material_uuid": M[4], "quality": 510},
+            {"order_id": 9, "material_uuid": M[0], "quality": 330},
+        ],
+    )
+    counts = push(rest, screen(panel(2, [  # terminal renumbered 4 -> 2
+        row(M[2], 886, 38), row(M[3], 880, 53), row(M[4], 510, 56),
+        row(M[1], 325, 533), row(M[5], 896, 22),  # scroll-2 newcomers
+    ])))
+    assert counts["skipped_transferred"] == 0
+    assert counts["orders"] == 1
+    assert rest.order_posts == []               # no duplicate created
+    assert rest.order_patches[0][0] == "eq.9"   # live order took the panel
+    assert {y["quality"] for y in rest.yield_posts} == {886, 880, 510, 325, 896}

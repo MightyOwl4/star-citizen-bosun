@@ -1,4 +1,4 @@
-from bosun.extract.local_ocr.layout import find_panels, reconstruct
+from bosun.extract.local_ocr.layout import find_panels, is_setup_panel, reconstruct
 from conftest import icarus_words, word
 
 
@@ -50,3 +50,63 @@ def test_multi_panel_bounds():
     assert screen.panels[1].order_no.value == 2
     assert screen.panels[1].rows[0].material.raw == "STILERON"
     assert screen.panels[1].time_remaining_s.raw == "11h 29m"
+
+
+def test_setup_panel_is_detected_and_real_panels_are_not():
+    # the pinned order-SETUP panel: "WORK ORDER 0" + a MATERIALS
+    # SELECTED table whose rows would otherwise validate as yields
+    setup = [
+        word("SETUP", 700, 60, 90, 22),
+        word("WORK ORDER", 620, 95, 100, 12),
+        word("0", 740, 95, 12, 12),
+        word("IN MANIFEST", 640, 130, 90, 12),
+        word("MATERIALS SELECTED", 630, 200, 150, 11),
+        word("QUALITY", 790, 200, 60, 11),
+        word("STILERON (ORE)", 650, 230, 110, 14),
+        word("330", 800, 230, 30, 14),
+        word("2191", 840, 230, 36, 14),
+        word("CANCEL", 660, 500, 60, 14),
+        word("GET QUOTE", 760, 500, 80, 14),
+    ]
+    assert is_setup_panel(setup)
+    assert not is_setup_panel(icarus_words())
+    # a single stray marker word must not disqualify a real panel
+    assert not is_setup_panel(icarus_words() + [word("CANCEL", 900, 500, 60, 14)])
+
+
+def _panel(order_value, conf=0.9):
+    from bosun.extract.models import Field, FieldStatus, WorkOrderPanel, missing_field
+
+    if order_value is None:
+        order = missing_field("rapidocr")
+    else:
+        order = Field(order_value, str(order_value), conf, FieldStatus.OK, "rapidocr")
+    return WorkOrderPanel(
+        order_no=order, rows=[], total_yield_cscu=missing_field(),
+        time_remaining_s=missing_field(),
+    )
+
+
+def test_order_inference_is_relative_never_positional():
+    from bosun.extract.local_ocr.layout import infer_missing_order_numbers
+
+    # leftmost visible panel is order 2 (order 1 scrolled off): the
+    # unanchored neighbours derive from the read "3", not from position
+    panels = [_panel(None), _panel(3), _panel(None)]
+    infer_missing_order_numbers(panels)
+    assert [p.order_no.value for p in panels] == [2, 3, 4]
+
+    # no anchor at all -> honest MISSING, nothing invented
+    blind = [_panel(None), _panel(None)]
+    infer_missing_order_numbers(blind)
+    assert [p.order_no.value for p in blind] == [None, None]
+
+
+def test_conflicting_order_anchors_resolved_by_confidence():
+    from bosun.extract.local_ocr.layout import infer_missing_order_numbers
+
+    # panel 0 read "2" confidently; panel 1 misread "1" (e.g. a DETAILS
+    # tag) at lower conf — consecutive-ascending rule keeps the best
+    panels = [_panel(2, conf=0.95), _panel(1, conf=0.6)]
+    infer_missing_order_numbers(panels)
+    assert [p.order_no.value for p in panels] == [2, 3]

@@ -64,7 +64,13 @@ def match_material(field: Field[str], vocab: Vocab, quality_hint: int | None) ->
     if not field.raw.strip():
         field.status = FieldStatus.MISSING
         return field
-    query = field.raw.strip().upper()
+    # strip stray punctuation — on short names one dot sinks the score
+    # below threshold ("TIN." vs TIN, seen live)
+    query = re.sub(r"[^A-Z0-9 ]", " ", field.raw.upper()).strip()
+    if not query:
+        field.status = FieldStatus.UNMATCHED
+        field.conf = 0.0
+        return field
     hits = process.extract(query, list(vocab.materials.keys()), scorer=fuzz.WRatio, limit=2)
     if not hits:
         field.status = FieldStatus.UNMATCHED
@@ -121,10 +127,27 @@ def snap_quality(field: Field[int], tiers: tuple[int, ...]) -> Field[int]:
         field.value = candidates[0]
         field.status = FieldStatus.SNAPPED
         field.conf = 0.85
-    elif len(candidates) > 1:
+        return field
+    if len(candidates) > 1:
         field.value = min(candidates, key=lambda t: abs(t - value))
         field.status = FieldStatus.LOW_CONF
         field.conf = 0.5
+        return field
+    # single dropped/extra digit (seen live: TIN quality read "88" for
+    # tier constant 880) — snap only when exactly one constant is one
+    # insert/delete away
+    def _one_indel(a: str, b: str) -> bool:
+        if len(a) > len(b):
+            a, b = b, a
+        if len(b) - len(a) != 1:
+            return False
+        return any(a == b[:i] + b[i + 1:] for i in range(len(b)))
+
+    indel = [t for t in tiers if _one_indel(text, str(t))]
+    if len(indel) == 1:
+        field.value = indel[0]
+        field.status = FieldStatus.SNAPPED
+        field.conf = 0.8
     else:
         field.value = value
         field.status = FieldStatus.UNMATCHED
