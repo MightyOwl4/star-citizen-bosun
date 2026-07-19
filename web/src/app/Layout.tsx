@@ -69,10 +69,13 @@ export function Layout() {
               <ScalesIcon size={20} />
               Trade
             </NavLink>
-            <NavLink to="/catalog" className={link} onClick={close}>
-              <CrateIcon size={20} />
-              Catalog
-            </NavLink>
+            {/* raw data browser — dev-only until it earns a public face */}
+            {import.meta.env.DEV && (
+              <NavLink to="/catalog" className={link} onClick={close}>
+                <CrateIcon size={20} />
+                Catalog
+              </NavLink>
+            )}
             <NavLink to="/settings" className={link} onClick={close}>
               <GearIcon size={20} />
               Settings

@@ -29,12 +29,15 @@ const SECTIONS = [
     blurb: 'What your stock is worth, every deal, and the running balance.',
     Icon: ScalesIcon,
   },
-  {
-    to: '/catalog',
-    title: 'Catalog',
-    blurb: 'The full game-data catalog behind it all, synced per game version.',
-    Icon: CrateIcon,
-  },
+  // raw data browser — dev-only until it earns a public face
+  ...(import.meta.env.DEV
+    ? [{
+        to: '/catalog',
+        title: 'Catalog',
+        blurb: 'The full game-data catalog behind it all, synced per game version.',
+        Icon: CrateIcon,
+      }]
+    : []),
   {
     to: '/capture',
     title: 'Capture',

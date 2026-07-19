@@ -50,10 +50,15 @@ export function App() {
           path="/crafting/:blueprintUuid"
           element={<RequireAuth><CraftingDetailPage /></RequireAuth>}
         />
-        <Route
-          path="/catalog"
-          element={<RequireAuth><CatalogPage /></RequireAuth>}
-        />
+        {/* raw data browser — dev-only until it earns a public face */}
+        {import.meta.env.DEV ? (
+          <Route
+            path="/catalog"
+            element={<RequireAuth><CatalogPage /></RequireAuth>}
+          />
+        ) : (
+          <Route path="/catalog" element={<Navigate to="/" replace />} />
+        )}
         <Route path="/trade" element={<Navigate to="/trade/market" replace />} />
         <Route
           path="/trade/:tab"
