@@ -1,7 +1,8 @@
 /**
  * Trade log (feature 008): the ledger — every deal with its facility,
- * peer, goods, and totals. Deleting removes only the record; stock is
- * never rolled back (the escape hatch for mis-entries).
+ * peer, goods, and totals. Deleting offers a choice: record only, or
+ * record + stock rollback (refused when the stock has since moved —
+ * the inverse is exact or not at all).
  */
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
@@ -30,6 +31,15 @@ export function TradeLogView({
   const { data: trades = [], isPending } = useTrades();
   const del = useDeleteTrade();
   const [deleteFor, setDeleteFor] = useState<number | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const runDelete = (t: Trade, rollback: boolean) => {
+    setDeleteError(null);
+    del.mutate(
+      { trade: t, rollback },
+      { onError: (e) => setDeleteError((e as Error).message) },
+    );
+    setDeleteFor(null);
+  };
 
   const lineName = (l: TradeLineRow): string =>
     l.material_uuid
@@ -178,6 +188,7 @@ export function TradeLogView({
           ))}
         </div>
       )}
+      {deleteError && <p className={styles.deleteErrorLine}>{deleteError}</p>}
       {isPending && <p className={styles.hint}>loading trades…</p>}
       {!isPending && trades.length === 0 && (
         <p className={styles.hint}>No trades recorded yet.</p>
@@ -207,18 +218,22 @@ export function TradeLogView({
             <span className={styles.total}>{formatAuec(total(t))} aUEC</span>
             {deleteFor === t.id ? (
               <span className={styles.deleteConfirm}>
-                <span className={styles.deleteWarn}>
-                  Remove the record? Stock is not rolled back.
-                </span>
+                <span className={styles.deleteWarn}>Remove the record?</span>
                 <button
                   className={styles.deleteBtn}
                   disabled={del.isPending}
-                  onClick={() => {
-                    del.mutate(t.id);
-                    setDeleteFor(null);
-                  }}
+                  title="ledger row only — stock stays as it is"
+                  onClick={() => runDelete(t, false)}
                 >
-                  Delete
+                  Record only
+                </button>
+                <button
+                  className={styles.deleteBtn}
+                  disabled={del.isPending}
+                  title="also undo the stock effects — refuses if the stock has since moved"
+                  onClick={() => runDelete(t, true)}
+                >
+                  + roll back stock
                 </button>
                 <button className={styles.cancel} onClick={() => setDeleteFor(null)}>
                   ✕

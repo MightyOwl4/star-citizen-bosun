@@ -71,3 +71,17 @@ describe('cargoFromYields', () => {
     ]);
   });
 });
+
+
+it('display-rounded takes validate against raw stored floats', () => {
+  const h = holding({ quantity: 3.6399999999999997 });
+  expect(pickValid({ holding: h, take: 3.64 })).toBe(true);
+  expect(pickValid({ holding: h, take: 3.65 })).toBe(false);
+});
+
+
+it('display-rounded takes validate against raw stored floats', () => {
+  const h = holding({ quantity: 3.6399999999999997 });
+  expect(pickValid({ holding: h, take: 3.64 })).toBe(true);
+  expect(pickValid({ holding: h, take: 3.65 })).toBe(false);
+});

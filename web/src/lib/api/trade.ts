@@ -361,19 +361,151 @@ export function useRecordBuy() {
   });
 }
 
-/** Removes the record only — holdings/transits are never rolled back. */
+/**
+ * Delete a trade record — optionally rolling its stock effects back
+ * (user rule: rollback should be an OPTION, not silent). The inverse
+ * is exact or refused: if the stock has since moved (holding drained
+ * below the line, transit no longer underway), the delete aborts with
+ * a message instead of inventing inventory.
+ */
 export function useDeleteTrade() {
   const userId = currentUserId();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (tradeId: number) => {
+    mutationFn: async ({ trade, rollback }: { trade: Trade; rollback: boolean }) => {
+      if (rollback) {
+        for (const l of trade.lines) {
+          if (trade.direction === 'buy') {
+            await removeStock(userId, trade, l);
+          } else {
+            await returnStock(userId, trade, l);
+          }
+        }
+      }
       const result = await supabase
         .from('trades')
         .delete()
-        .eq('id', tradeId)
+        .eq('id', trade.id)
         .eq('user_id', userId);
       if (result.error) throw new Error(result.error.message);
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.trades(userId) }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.trades(userId) });
+      qc.invalidateQueries({ queryKey: queryKeys.materials.holdings(userId) });
+      qc.invalidateQueries({ queryKey: queryKeys.transits(userId) });
+    },
   });
+}
+
+/** Inverse of a BUY line: take the bought quantity back OUT. */
+async function removeStock(userId: string, trade: Trade, l: TradeLineRow): Promise<void> {
+  if (trade.transit_id !== null && trade.location_uuid === null) {
+    // bought into an existing transit — must still be underway
+    await decrementRows(
+      'transit_cargo',
+      await matchTransitCargo(trade.transit_id, l),
+      l,
+      'the transit no longer carries this cargo — roll back manually',
+    );
+    return;
+  }
+  if (trade.location_uuid === null) {
+    throw new Error('no original location on record — roll back manually');
+  }
+  let query = supabase
+    .from('holdings')
+    .select('id, quantity')
+    .eq('user_id', userId)
+    .eq('location_uuid', trade.location_uuid);
+  query =
+    l.material_uuid !== null
+      ? query.eq('material_uuid', l.material_uuid)
+      : query.eq('item_uuid', l.item_uuid);
+  query = l.quality === null ? query.is('quality', null) : query.eq('quality', l.quality);
+  const rows = unwrap<Array<{ id: number; quantity: number }>>(await query);
+  await decrementRows(
+    'holdings',
+    rows,
+    l,
+    'the stock has moved from the original location — roll back manually',
+  );
+}
+
+async function matchTransitCargo(
+  transitId: number,
+  l: TradeLineRow,
+): Promise<Array<{ id: number; quantity: number }>> {
+  const t = unwrap<Array<{ status: string }>>(
+    await supabase.from('transits').select('status').eq('id', transitId),
+  );
+  if (t[0]?.status !== 'in_transit') {
+    throw new Error('the transit already ended — roll back manually');
+  }
+  let query = supabase
+    .from('transit_cargo')
+    .select('id, quantity')
+    .eq('transit_id', transitId);
+  query =
+    l.material_uuid !== null
+      ? query.eq('material_uuid', l.material_uuid)
+      : query.eq('item_uuid', l.item_uuid);
+  query = l.quality === null ? query.is('quality', null) : query.eq('quality', l.quality);
+  return unwrap<Array<{ id: number; quantity: number }>>(await query);
+}
+
+async function decrementRows(
+  table: 'holdings' | 'transit_cargo',
+  rows: Array<{ id: number; quantity: number }>,
+  l: TradeLineRow,
+  movedMessage: string,
+): Promise<void> {
+  const have = rows.reduce((acc, r) => acc + Number(r.quantity), 0);
+  const need = Number(l.quantity);
+  if (have + 1e-9 < need) throw new Error(movedMessage);
+  const row = rows[0];
+  const rest = Math.round((Number(row.quantity) - need) * 100) / 100;
+  if (rest > 0) {
+    unwrap(
+      await supabase.from(table).update({ quantity: rest }).eq('id', row.id).select('id'),
+    );
+  } else {
+    unwrap(await supabase.from(table).delete().eq('id', row.id).select('id'));
+  }
+}
+
+/** Inverse of a SELL line: put the sold quantity back where it was. */
+async function returnStock(userId: string, trade: Trade, l: TradeLineRow): Promise<void> {
+  const draft = {
+    material_uuid: l.material_uuid,
+    item_uuid: l.item_uuid,
+    quality: l.quality,
+    quantity: Number(l.quantity),
+    unit: l.unit,
+    recorded_build: trade.recorded_build,
+  };
+  if (trade.transit_id !== null) {
+    // sold off a transit — return to its cargo if still underway
+    const rows = await matchTransitCargo(trade.transit_id, l);
+    if (rows[0]) {
+      unwrap(
+        await supabase
+          .from('transit_cargo')
+          .update({ quantity: Number(rows[0].quantity) + draft.quantity })
+          .eq('id', rows[0].id)
+          .select('id'),
+      );
+    } else {
+      unwrap(
+        await supabase
+          .from('transit_cargo')
+          .insert({ transit_id: trade.transit_id, ...draft })
+          .select('id'),
+      );
+    }
+    return;
+  }
+  if (trade.location_uuid === null) {
+    throw new Error('no original location on record — roll back manually');
+  }
+  await mergeCargoIntoHoldings(userId, draft, trade.location_uuid);
 }
