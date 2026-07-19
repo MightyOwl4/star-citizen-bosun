@@ -70,6 +70,8 @@ export interface RefineryYieldRow {
   /** terminal shows cSCU; ÷100 → SCU at transfer/display */
   yield_cscu: number;
   done_cscu: number | null;
+  /** on-terminal row slot — display mirrors the refinery screen */
+  position: number | null;
 }
 
 // ---- logistics transits (00019): cargo on the move, not safely

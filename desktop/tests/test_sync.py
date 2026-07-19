@@ -279,3 +279,20 @@ def test_yield_value_conflict_is_a_hard_reject():
     assert counts["orders"] == 1
     assert rest.order_patches == []                          # no merge
     assert [p["order_number"] for p in rest.order_posts] == [4]
+
+
+def test_yield_positions_mirror_screen_order_and_merges_append():
+    # new order: positions follow the SCREEN row order (not quality)
+    rest = FakeRest()
+    push(rest, screen(panel(1, [row(TUNGSTEN, 902, 73), row(TUNGSTEN, 858, 253)])))
+    assert [(y["quality"], y["position"]) for y in rest.yield_posts] == [(902, 0), (858, 1)]
+
+    # merge: existing rows keep their terminal slot, newcomers append
+    rest = FakeRest(
+        orders=[{"id": 9, "order_number": 1, "status": "processing"}],
+        yields=[{"order_id": 9, "material_uuid": TUNGSTEN, "quality": 902,
+                 "yield_cscu": 73, "position": 0}],
+    )
+    push(rest, screen(panel(1, [row(TUNGSTEN, 902, 73), row(TUNGSTEN, 858, 253)])))
+    by_quality = {y["quality"]: y.get("position") for y in rest.yield_posts}
+    assert by_quality == {902: 0, 858: 1}

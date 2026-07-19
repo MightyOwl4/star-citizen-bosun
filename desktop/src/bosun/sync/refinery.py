@@ -30,7 +30,9 @@ Key = tuple[str, int]
 
 
 def _panel_keys(panel: WorkOrderPanel) -> dict[Key, dict]:
-    """Resolved yield rows keyed by (material_uuid, quality)."""
+    """Resolved yield rows keyed by (material_uuid, quality), in
+    on-screen order (insertion order carries the terminal's row
+    sequence into `position`)."""
     rows: dict[Key, dict] = {}
     for r in panel.rows:
         if r.material.value is None or r.quality.value is None or r.yield_cscu.value is None:
@@ -161,19 +163,20 @@ def push_screen(
         resp.raise_for_status()
         existing = resp.json()
         fingerprints: dict[int, dict[Key, int | None]] = {o["id"]: {} for o in existing}
+        positions: dict[int, dict[Key, int | None]] = {o["id"]: {} for o in existing}
         if existing:
             yr = c.get(
                 "/refinery_order_yields",
                 params={
                     "order_id": f"in.({','.join(str(o['id']) for o in existing)})",
-                    "select": "order_id,material_uuid,quality,yield_cscu",
+                    "select": "order_id,material_uuid,quality,yield_cscu,position",
                 },
             )
             yr.raise_for_status()
             for row in yr.json():
-                fingerprints[row["order_id"]][(row["material_uuid"], row["quality"])] = (
-                    row.get("yield_cscu")
-                )
+                key = (row["material_uuid"], row["quality"])
+                fingerprints[row["order_id"]][key] = row.get("yield_cscu")
+                positions[row["order_id"]][key] = row.get("position")
         resolved: list[tuple[WorkOrderPanel, dict[Key, dict]]] = []
         for panel in screen.panels:
             rows = _panel_keys(panel)
@@ -228,10 +231,23 @@ def push_screen(
                 order_id = pr.json()[0]["id"]
             counts["orders"] += 1
 
+            known = positions.get(order_id, {})
+            taken = [p for p in known.values() if p is not None]
+            next_pos = (max(taken) + 1) if taken else 0
+            payload = []
+            for key, r in rows.items():
+                entry = {"order_id": order_id, **r}
+                if key in known:
+                    if known[key] is not None:
+                        entry["position"] = known[key]  # keep terminal slot
+                else:
+                    entry["position"] = next_pos
+                    next_pos += 1
+                payload.append(entry)
             yp = c.post(
                 "/refinery_order_yields",
                 params={"on_conflict": "order_id,material_uuid,quality"},
-                json=[{"order_id": order_id, **r} for r in rows.values()],
+                json=payload,
             )
             yp.raise_for_status()
             counts["yields"] += len(rows)
