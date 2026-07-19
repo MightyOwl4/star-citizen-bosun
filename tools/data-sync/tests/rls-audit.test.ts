@@ -120,6 +120,27 @@ describe('RLS audit', () => {
     expect(new Set(r.rows.map((x) => x.proname))).toEqual(SECDEF);
   });
 
+  it('SECURITY DEFINER functions: pinned search_path, minimal EXECUTE', async () => {
+    const r = await pool.query(`
+      select p.proname,
+        coalesce(p.proconfig::text, '') like '%search_path%' as pinned,
+        has_function_privilege('anon', p.oid, 'execute') as anon_exec,
+        has_function_privilege('authenticated', p.oid, 'execute') as auth_exec
+      from pg_proc p
+      join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public' and p.prosecdef
+      order by p.proname
+    `);
+    for (const f of r.rows) {
+      expect(f.pinned, `${f.proname} must pin search_path`).toBe(true);
+      expect(f.anon_exec, `anon must not execute ${f.proname}`).toBe(false);
+      // delete_account is the one intentional authenticated RPC
+      expect(f.auth_exec, `authenticated EXECUTE on ${f.proname}`).toBe(
+        f.proname === 'delete_account',
+      );
+    }
+  });
+
   it('no views in public (views bypass RLS as their owner by default)', async () => {
     const r = await pool.query(`
       select c.relname
