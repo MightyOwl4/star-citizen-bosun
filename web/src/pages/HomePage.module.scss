@@ -68,7 +68,7 @@
   grid-template-columns: repeat(3, minmax(200px, 260px));
   gap: var(--space-3);
 
-  @media (max-width: 720px) {
+  @media (max-width: mixins.$compact) {
     grid-template-columns: 1fr;
   }
 }

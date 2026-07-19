@@ -1,3 +1,5 @@
+@use '../styles/mixins';
+
 .shell {
   display: flex;
   flex-direction: column;
@@ -38,9 +40,6 @@
   letter-spacing: 0.14em;
 }
 
-// breakpoint where the full header no longer fits (seen congested at
-// iPad Pro 1024) — below it, .menus collapses behind the burger
-$narrow: 1180px;
 
 .burger {
   display: none;
@@ -55,7 +54,7 @@ $narrow: 1180px;
     color: var(--text-primary);
   }
 
-  @media (max-width: $narrow) {
+  @media (max-width: mixins.$narrow) {
     display: inline-flex;
   }
 }
@@ -69,7 +68,7 @@ $narrow: 1180px;
   align-self: stretch;
 }
 
-@media (max-width: $narrow) {
+@media (max-width: mixins.$narrow) {
   .menus {
     display: none;
   }
@@ -97,7 +96,7 @@ $narrow: 1180px;
   align-self: stretch;
   margin-inline-start: var(--space-3); // breathing room after the brand
 
-  @media (max-width: $narrow) {
+  @media (max-width: mixins.$narrow) {
     flex-direction: column;
     gap: var(--space-2);
     margin-inline-start: 0;

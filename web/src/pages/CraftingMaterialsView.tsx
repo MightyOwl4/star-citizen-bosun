@@ -135,7 +135,7 @@ function MaterialHeader({
           onClick={onOpenCard}
         />
       )}
-      {displayMaterialName(material.name)}
+      <span className={styles.matName}>{displayMaterialName(material.name)}</span>
     </span>
   );
 }

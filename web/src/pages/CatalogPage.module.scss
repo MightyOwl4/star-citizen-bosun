@@ -9,7 +9,7 @@
   align-items: start;
 }
 
-@media (max-width: 720px) {
+@media (max-width: mixins.$compact) {
   .page {
     grid-template-columns: 1fr;
   }

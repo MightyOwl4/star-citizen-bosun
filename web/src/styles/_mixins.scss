@@ -2,6 +2,13 @@
 // Pull in with a *relative* @use, e.g. from a component:
 // @use '../../styles/mixins'; (the @/ alias doesn't work in SCSS).
 
+// Responsive breakpoints. $narrow: the full header stops fitting
+// (congested at iPad Pro 1024) — nav folds into the burger. $compact:
+// 800px is the last width the app "somewhat works" at (user-set,
+// 2026-07-19) — phone-targeted triage below it, not full support.
+$narrow: 1180px;
+$compact: 800px;
+
 @mixin panel {
   background: var(--bg-raised);
   border: 1px solid var(--border);
