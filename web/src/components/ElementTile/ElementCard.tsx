@@ -3,6 +3,7 @@ import type { MaterialRow } from '@/types/crafting';
 import type { QualityTierRow } from '@/types/materials';
 import { displayMaterialName, elementCodeFor } from '@/lib/elementCodes';
 import { tierTitle } from '@/lib/quality';
+import { curatedQualityTiers } from '@/lib/qualityTiersVocab';
 import { scanSignatureFor } from '@/lib/scanSignatures';
 import { ElementTile } from './ElementTile';
 import styles from './ElementTile.module.scss';
@@ -56,6 +57,10 @@ export function ElementCard({
   // value for ship ores); synced fallback is correct for gems/orphans.
   const signature = scanSignatureFor(material.name) ?? pick((m) => m.signature);
   const byIndex = new Map(tiers.map((t) => [t.tier_index, t.quality_value]));
+  // polyfill: curated constants IFF the sync carries nothing (orphan
+  // harvestables like Sadaryx have in-game tiers the wiki lacks)
+  const curated = byIndex.size === 0 ? curatedQualityTiers(material.name) : null;
+  if (curated) curated.forEach((q, i) => byIndex.set(i, q));
 
   const props: Array<[string, string]> = [
     ['Scan signature', fmt(signature)],

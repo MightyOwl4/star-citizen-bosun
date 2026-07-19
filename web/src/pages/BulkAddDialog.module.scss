@@ -145,8 +145,13 @@
 }
 
 .quality,
+.qualityBad,
 .qty {
   @include mixins.control;
+}
+
+.qualityBad {
+  border-color: var(--danger);
 }
 
 .qty {

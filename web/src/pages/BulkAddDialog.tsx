@@ -12,6 +12,8 @@ import { buildBulkPayloads, type BulkEntry, type BulkUnitMode } from '@/lib/bulk
 import { displayMaterialName } from '@/lib/elementCodes';
 import { fuzzyFilter, WORD_START_SCORE } from '@/lib/fuzzy';
 import { loadPreferences } from '@/lib/preferences';
+import { freeQualityValid } from '@/lib/quality';
+import { curatedQualityTiers } from '@/lib/qualityTiersVocab';
 import type { LocationRow, MaterialRow } from '@/types/crafting';
 import type { QualityTierRow } from '@/types/materials';
 import styles from './BulkAddDialog.module.scss';
@@ -27,7 +29,9 @@ interface RowState {
   id: number;
   query: string;
   subject: Subject | null;
-  quality: string; // '' until chosen; 'na' when the subject has no tiers
+  /** '' until chosen; free 0-1000 text when the subject has no synced
+   * tiers (blank = quality-less) */
+  quality: string;
   qty: string;
 }
 
@@ -83,9 +87,11 @@ export function BulkAddDialog({
     [resources],
   );
 
-  // legal tier constants per subject. Tiers are recorded under the RAW
-  // ore's uuid — a refined pick (Stileron the metal) must follow its
-  // raw form via refines_to, same as the tier table and element cards.
+  // legal tier constants per subject, plus q0 — shop/mission-bought
+  // stock of any tiered material is quality 0. Tiers are recorded
+  // under the RAW ore's uuid — a refined pick (Stileron the metal)
+  // must follow its raw form via refines_to, same as the tier table
+  // and element cards.
   const tiersFor = useMemo(() => {
     const rawByRefined = new Map(
       materials
@@ -94,10 +100,16 @@ export function BulkAddDialog({
     );
     return (s: Subject): number[] => {
       const uuids = new Set([s.uuid, rawByRefined.get(s.uuid)].filter(Boolean));
-      return allTiers
+      let tiers = allTiers
         .filter((t) => uuids.has(t.material_uuid))
         .map((t) => t.quality_value)
         .sort((a, b) => b - a);
+      // polyfill: curated constants IFF the sync carries nothing
+      if (tiers.length === 0) {
+        const curated = curatedQualityTiers(s.name);
+        if (curated) tiers = [...curated].sort((a, b) => b - a);
+      }
+      return tiers.length > 0 ? [...tiers, 0] : tiers;
     };
   }, [materials, allTiers]);
 
@@ -125,15 +137,20 @@ export function BulkAddDialog({
       if (!touched) continue;
       const qty = Number(r.qty);
       const tiers = r.subject ? tiersFor(r.subject) : [];
+      // r.quality '' would coerce to 0 — q0 is legal, empty is not.
+      // Subjects without synced tier constants (orphan harvestables
+      // like Sadaryx) take a free 0-1000 value; blank = quality-less.
       const qualityOk =
-        tiers.length === 0 ? r.quality === 'na' : tiers.includes(Number(r.quality));
+        tiers.length === 0
+          ? r.quality === '' || freeQualityValid(r.quality)
+          : r.quality !== '' && tiers.includes(Number(r.quality));
       if (r.subject === null || !qualityOk || !(qty > 0)) {
         incomplete += 1;
         continue;
       }
       entries.push({
         subject: r.subject,
-        quality: r.quality === 'na' ? null : Number(r.quality),
+        quality: r.quality === '' ? null : Number(r.quality),
         qty,
       });
     }
@@ -246,21 +263,14 @@ export function BulkAddDialog({
                     hits={r.query ? fuzzyFilter(r.query, subjects, (s) => s.name, 6) : []}
                     keyOf={(s) => `${s.kind}:${s.uuid}`}
                     onPick={(s) => {
-                      patch(r.id, {
-                        subject: s,
-                        query: '',
-                        quality: tiersFor(s).length === 0 ? 'na' : '',
-                      });
+                      patch(r.id, { subject: s, query: '', quality: '' });
                       // the input turns into the picked chip — advance
                       // focus so Tab flow continues instead of landing
-                      // back on the chip: quality select, or straight
-                      // to quantity when quality is locked to n/a
-                      const target =
-                        tiersFor(s).length > 0
-                          ? `[data-quality="${r.id}"]`
-                          : `[data-qty="${r.id}"]`;
+                      // back on the chip
                       requestAnimationFrame(() => {
-                        document.querySelector<HTMLElement>(target)?.focus();
+                        document
+                          .querySelector<HTMLElement>(`[data-quality="${r.id}"]`)
+                          ?.focus();
                       });
                     }}
                     renderHit={(s) => (
@@ -271,26 +281,39 @@ export function BulkAddDialog({
                     )}
                   />
                 )}
-                <select
-                  className={styles.quality}
-                  data-quality={r.id}
-                  disabled={r.subject === null || tiers.length === 0}
-                  value={r.quality}
-                  onChange={(e) => patch(r.id, { quality: e.target.value })}
-                >
-                  {tiers.length === 0 ? (
-                    <option value="na">q: n/a</option>
-                  ) : (
-                    <>
-                      <option value="">q…</option>
-                      {tiers.map((t) => (
-                        <option key={t} value={t}>
-                          q{t}
-                        </option>
-                      ))}
-                    </>
-                  )}
-                </select>
+                {r.subject !== null && tiers.length === 0 ? (
+                  // no synced tier constants (orphan harvestables have
+                  // in-game tiers our source lacks) — free 0-1000
+                  // entry, blank = quality-less
+                  <input
+                    className={
+                      r.quality !== '' && !freeQualityValid(r.quality)
+                        ? styles.qualityBad
+                        : styles.quality
+                    }
+                    data-quality={r.id}
+                    placeholder="q 0-1000"
+                    inputMode="numeric"
+                    title="tier constants for this material are not synced — enter the observed quality"
+                    value={r.quality}
+                    onChange={(e) => patch(r.id, { quality: e.target.value })}
+                  />
+                ) : (
+                  <select
+                    className={styles.quality}
+                    data-quality={r.id}
+                    disabled={r.subject === null}
+                    value={r.quality}
+                    onChange={(e) => patch(r.id, { quality: e.target.value })}
+                  >
+                    <option value="">q…</option>
+                    {tiers.map((t) => (
+                      <option key={t} value={t}>
+                        {t === 0 ? 'q0 (shop)' : `q${t}`}
+                      </option>
+                    ))}
+                  </select>
+                )}
                 <input
                   className={styles.qty}
                   data-qty={r.id}

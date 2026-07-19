@@ -26,6 +26,16 @@ export function tierTitle(tier: number): string {
 }
 
 /**
+ * Free-entry quality (materials whose tier constants aren't synced —
+ * orphan harvestables like Sadaryx have in-game tiers our data source
+ * doesn't carry): any integer quality value in the game's range.
+ */
+export function freeQualityValid(q: string): boolean {
+  const n = Number(q);
+  return q.trim() !== '' && Number.isInteger(n) && n >= 0 && n <= 1000;
+}
+
+/**
  * UEX marketplace quality brackets (feature 008) — close to but NOT
  * the in-game tiers (UEX: 1=Q1–499, 2=Q500–599, …, 7=Q950–1000; the
  * game splits 950–998/999–1000 and 0–399/400–599 differently). Always

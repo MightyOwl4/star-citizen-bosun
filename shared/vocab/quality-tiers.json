@@ -1,0 +1,6 @@
+{
+  "description": "Per-material quality tier constants (T0-T7) for materials the wiki API carries NO deposit/tier data for — orphan harvestables have real in-game tiers the sync can't see. POLYFILL ONLY: consumers use these IFF the synced material_quality_tiers has no rows for the material; synced data always wins. Keyed by base commodity name. Sadaryx (new with QV breaker missions, 4.8): user-observed in-'verse 2026-07-19 (258/510/688/797/940 seen live, 865/971/1000 completing the ladder).",
+  "tiers": {
+    "Sadaryx": [258, 510, 688, 797, 865, 940, 971, 1000]
+  }
+}
