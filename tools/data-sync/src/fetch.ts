@@ -21,11 +21,31 @@ const THROTTLE_MS = 150;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+const RETRIES = 3;
+
 async function getJson(url: string): Promise<unknown | null> {
-  const res = await fetch(url, { headers: { accept: 'application/json' } });
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`GET ${url} -> ${res.status}`);
-  return res.json();
+  // the wiki sits behind Cloudflare — transient 5xx (525 SSL handshake,
+  // 502/503) and network blips killed whole scheduled runs; retry with
+  // backoff before declaring failure
+  for (let attempt = 0; ; attempt++) {
+    let status: number | string;
+    try {
+      const res = await fetch(url, { headers: { accept: 'application/json' } });
+      if (res.status === 404) return null;
+      if (res.ok) return res.json();
+      if (res.status < 500 || attempt >= RETRIES) {
+        throw new Error(`GET ${url} -> ${res.status}`);
+      }
+      status = res.status;
+    } catch (e) {
+      if (attempt >= RETRIES || (e instanceof Error && e.message.startsWith('GET '))) {
+        throw e;
+      }
+      status = 'network error';
+    }
+    await sleep(1000 * 2 ** attempt);
+    console.warn(`[fetch] ${status} on ${url} — retry ${attempt + 1}/${RETRIES}`);
+  }
 }
 
 export class MixedBuildError extends Error {
@@ -125,15 +145,26 @@ export async function fetchItemDetail(uuid: string, base = BASE): Promise<ItemDe
   return itemDetailSchema.parse(raw).data;
 }
 
-/** Fetch details for many uuids, throttled; nulls (404s) are dropped. */
+/** Fetch details for many uuids, throttled; nulls (404s) are dropped.
+ * Enrichment is BEST-EFFORT: a uuid that still fails after retries is
+ * skipped with a warning — the 6-hourly schedule self-heals it — but a
+ * failure STREAK aborts (the source is down, not unlucky). */
 export async function fetchDetails<T>(
   uuids: Iterable<string>,
   one: (uuid: string) => Promise<T | null>,
 ): Promise<Map<string, T>> {
   const out = new Map<string, T>();
+  let streak = 0;
   for (const uuid of uuids) {
-    const detail = await one(uuid);
-    if (detail !== null) out.set(uuid, detail);
+    try {
+      const detail = await one(uuid);
+      if (detail !== null) out.set(uuid, detail);
+      streak = 0;
+    } catch (e) {
+      streak += 1;
+      console.warn(`[fetch] detail skipped (${uuid}): ${(e as Error).message}`);
+      if (streak >= 5) throw new Error(`detail fetches failing in a streak: ${(e as Error).message}`);
+    }
     await sleep(THROTTLE_MS);
   }
   return out;
