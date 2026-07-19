@@ -74,8 +74,17 @@ th.tierCol:hover::after {
   pointer-events: none;
 }
 
+// vertical column separators — dashed and half-strength so they
+// guide the eye without gridlocking it
+th.tierCol,
+.cell,
+.totalCol,
+.total {
+  border-inline-start: 1px dashed color-mix(in srgb, var(--border) 60%, transparent);
+}
+
 .cell {
-  text-align: right;
+  text-align: center;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 
@@ -84,15 +93,17 @@ th.tierCol:hover::after {
   }
 }
 
+// one centered line, baseline-aligned: `2.5 q354` — sizes/colors keep
+// the two apart, the shared baseline keeps them one statement
 .qty {
   font-weight: 600;
 }
 
 .q {
-  display: block;
   color: var(--accent);
   font-family: var(--font-mono);
   font-size: 0.78rem;
+  margin-inline-start: 0.35em;
 }
 
 .zero {
