@@ -70,6 +70,19 @@ export function ScalesIcon({ size = 24, className }: IconProps) {
   );
 }
 
+/** Capture reticle — the desktop companion app. */
+export function ReticleIcon({ size = 24, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden className={className}>
+      <g {...strokeProps}>
+        <circle cx="50" cy="50" r="24" />
+        <path d="M50,14 L50,30 M50,70 L50,86 M14,50 L30,50 M70,50 L86,50" />
+        <circle cx="50" cy="50" r="3" />
+      </g>
+    </svg>
+  );
+}
+
 /** Gear — the Settings section. */
 export function GearIcon({ size = 24, className }: IconProps) {
   return (

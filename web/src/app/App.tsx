@@ -20,6 +20,7 @@ import { CraftingPage } from '@/pages/CraftingPage';
 import { CraftingDetailPage } from '@/pages/CraftingDetailPage';
 import { CatalogPage } from '@/pages/CatalogPage';
 import { MaterialsPage } from '@/pages/MaterialsPage';
+import { CapturePage } from '@/pages/CapturePage';
 import { PrivacyPage } from '@/pages/PrivacyPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { ThanksPage } from '@/pages/ThanksPage';
@@ -67,6 +68,8 @@ export function App() {
         />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/thanks" element={<ThanksPage />} />
+        {/* public teaser — propaganda may be consumed while signed out */}
+        <Route path="/capture" element={<CapturePage />} />
         <Route path="/inventory" element={<Navigate to="/materials" replace />} />
       </Route>
     </Routes>

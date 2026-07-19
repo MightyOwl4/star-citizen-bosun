@@ -1,6 +1,12 @@
 import { Link } from 'react-router';
 import { Logo } from '@/components/Logo/Logo';
-import { AnvilIcon, CrateIcon, PickaxeIcon } from '@/components/Icons/Icons';
+import {
+  AnvilIcon,
+  CrateIcon,
+  PickaxeIcon,
+  ReticleIcon,
+  ScalesIcon,
+} from '@/components/Icons/Icons';
 import { useOptionalAuth } from '@/lib/auth';
 import styles from './HomePage.module.scss';
 
@@ -18,10 +24,23 @@ const SECTIONS = [
     Icon: AnvilIcon,
   },
   {
+    to: '/trade',
+    title: 'Trade',
+    blurb: 'What your stock is worth, every deal, and the running balance.',
+    Icon: ScalesIcon,
+  },
+  {
     to: '/catalog',
     title: 'Catalog',
     blurb: 'The full game-data catalog behind it all, synced per game version.',
     Icon: CrateIcon,
+  },
+  {
+    to: '/capture',
+    title: 'Capture',
+    blurb: 'The Windows companion: hotkey your refinery screens straight into the ledger.',
+    Icon: ReticleIcon,
+    badge: 'soon',
   },
 ];
 
@@ -50,11 +69,12 @@ export function HomePage() {
         </p>
       </section>
       <div className={styles.cards}>
-        {SECTIONS.map(({ to, title, blurb, Icon }) => (
+        {SECTIONS.map(({ to, title, blurb, Icon, badge }) => (
           <Link key={to} to={to} className={styles.card}>
             <hgroup className={styles.cardHeader}>
               <Icon size={38} className={styles.cardIcon} />
               <h2 className={styles.cardTitle}>{title}</h2>
+              {badge && <span className={styles.cardBadge}>{badge}</span>}
             </hgroup>
             <p className={styles.cardBlurb}>{blurb}</p>
             <span className={styles.cardGo} aria-hidden>
