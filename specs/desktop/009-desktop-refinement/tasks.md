@@ -7,5 +7,6 @@
       sign out), file feed (picker + drag-and-drop), scan-log panel,
       event wiring.
 - [x] T04 make test + make lint green.
-- [ ] T05 Live GUI pass (user, make dev): sign out/in from buttons,
-      feed a fixture screenshot, verify log survives restart.
+- [x] T05 Live GUI pass (user, 2026-07-19): file-fed a real order
+      screenshot → parsed → pushed to prod (2 Ruin orders), sandbox
+      untouched. Smoke good.
