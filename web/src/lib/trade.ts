@@ -4,13 +4,13 @@
  * arithmetic (locations and transits both allow partial subtraction).
  */
 import { uexBracketFor } from '@/lib/quality';
+import { round2 } from '@/lib/quantity';
 import type { HoldingRow, TransitCargoRow } from '@/types/materials';
 import type { CommodityAvgRow, MarketPriceRow } from '@/types/trade';
 
 /** Below this many active listings a market average is weak evidence. */
 export const CONFIDENT_LISTINGS_MIN = 3;
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
 
 // ---- price book -----------------------------------------------------
 

@@ -5,6 +5,7 @@
  * (subject, quality) rows by summing quantities.
  */
 import type { UpsertHoldingInput } from '@/lib/api/materials';
+import { round2 } from '@/lib/quantity';
 
 export type BulkUnitMode = 'scu' | 'cscu';
 
@@ -20,7 +21,6 @@ export interface BulkEntry {
   qty: number;
 }
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
 
 export function buildBulkPayloads(
   entries: BulkEntry[],

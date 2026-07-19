@@ -6,6 +6,7 @@ import type { CraftingMaterialRow } from '@/lib/api/materials';
 import { displayMaterialName, elementCodeFor } from '@/lib/elementCodes';
 import { resolveScanSignature } from '@/lib/scanSignatures';
 import { tierIndexFor } from '@/lib/quality';
+import { formatQty } from '@/lib/quantity';
 import type { LocationRow, MaterialRow } from '@/types/crafting';
 import type { QualityTierRow } from '@/types/materials';
 import styles from './CraftingMaterialsView.module.scss';
@@ -232,7 +233,7 @@ function LocationsDialog({
         </header>
         <TierTable headerLabel="Location" rows={locationRows(row, locationsByUuid)} />
         <p className={styles.dialogTotal}>
-          {row.total} {unitLabel} total
+          {formatQty(row.total)} {unitLabel} total
         </p>
       </div>
     </div>

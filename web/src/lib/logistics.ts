@@ -4,6 +4,7 @@
  * and converting refinery yields into transit cargo.
  */
 import type { HoldingRow, RefineryYieldRow, TransitCargoRow } from '@/types/materials';
+import { round2 } from '@/lib/quantity';
 
 /** What the new-transit dialog collects per holdings row at the origin. */
 export interface TransitPick {
@@ -14,7 +15,6 @@ export interface TransitPick {
 
 export type CargoDraft = Omit<TransitCargoRow, 'id' | 'transit_id'>;
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
 
 export function pickValid(p: TransitPick): boolean {
   return p.take > 0 && p.take <= Number(p.holding.quantity);

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { QUALITY_BRACKETS, tierTitle } from '@/lib/quality';
+import { formatQty } from '@/lib/quantity';
 import styles from './TierTable.module.scss';
 
 // Highest quality first — the tiers players chase lead the table.
@@ -73,7 +74,7 @@ export function TierTable({
                     >
                       {cell ? (
                         <>
-                          <span className={styles.qty}>{cell.quantity}</span>
+                          <span className={styles.qty}>{formatQty(cell.quantity)}</span>
                           {cell.qualityValue !== null && (
                             <span className={styles.q}>q{cell.qualityValue}</span>
                           )}
@@ -85,7 +86,7 @@ export function TierTable({
                   );
                 })}
                 <td className={styles.total}>
-                  {row.total > 0 ? `${row.total} ${unitLabel}` : '—'}
+                  {row.total > 0 ? `${formatQty(row.total)} ${unitLabel}` : '—'}
                 </td>
                 {hasActions && <td className={styles.actions}>{row.actions}</td>}
               </tr>
