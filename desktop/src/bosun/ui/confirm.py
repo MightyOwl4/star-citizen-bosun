@@ -13,7 +13,9 @@ from bosun.vocab import Vocab
 UNCERTAIN = 0.9
 
 
-def show_confirm_dialog(screen: RefineryScreen, on_submit, vocab: Vocab | None = None) -> None:
+def show_confirm_dialog(screen: RefineryScreen, on_submit, vocab: Vocab | None = None) -> bool:
+    """Returns True when the user submitted, False when dismissed —
+    the scan log (feature 009) records which."""
     from PyQt6.QtCore import Qt
     from PyQt6.QtGui import QColor, QKeySequence, QShortcut
     from PyQt6.QtWidgets import (
@@ -103,7 +105,7 @@ def show_confirm_dialog(screen: RefineryScreen, on_submit, vocab: Vocab | None =
     QShortcut(QKeySequence("Ctrl+Return"), dialog, activated=buttons.accepted.emit)
     layout.addWidget(buttons)
     dialog.resize(720, 380)
-    dialog.exec()
+    return dialog.exec() == QDialog.DialogCode.Accepted
 
 
 def _apply_edits(screen: RefineryScreen, table, vocab: Vocab | None = None) -> None:
