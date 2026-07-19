@@ -10,6 +10,20 @@
   margin-inline: auto;
 }
 
+// second-tier tabs — shared look with Settings (/settings/:tab)
+.tabs {
+  @include mixins.tab-bar;
+}
+
+.tab,
+.tabActive {
+  @include mixins.tab;
+}
+
+.tabActive {
+  @include mixins.tab-active;
+}
+
 .addCard {
   @include mixins.panel;
 
@@ -85,6 +99,14 @@
   @include mixins.btn-primary;
 
   align-self: center;
+}
+
+// context action at the tab bar's right end, clear of the tabs
+.tabAction {
+  margin-inline-start: auto;
+  display: flex;
+  align-items: center;
+  padding-bottom: var(--space-1);
 }
 
 .clearBtn {

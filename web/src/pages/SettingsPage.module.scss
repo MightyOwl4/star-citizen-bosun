@@ -13,31 +13,16 @@
 }
 
 .tabs {
-  display: flex;
-  gap: var(--space-2);
-  border-bottom: 1px solid var(--border);
+  @include mixins.tab-bar;
 }
 
 .tab,
 .tabActive {
-  background: transparent;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  color: var(--text-secondary);
-  padding: var(--space-2) var(--space-3);
-  font-size: 0.95rem;
-  cursor: pointer;
-  text-decoration: none;
-
-  &:hover {
-    color: var(--text-primary);
-  }
+  @include mixins.tab;
 }
 
 .tabActive {
-  color: var(--accent);
-  font-weight: 600;
-  border-bottom-color: var(--accent);
+  @include mixins.tab-active;
 }
 
 .card {

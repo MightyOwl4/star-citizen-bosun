@@ -8,8 +8,10 @@ import { Navigate, NavLink, useNavigate, useParams } from 'react-router';
 import { supabase } from '@/lib/supabase/client';
 import { displayHandle, useAuth } from '@/lib/auth';
 import {
+  applyFontScale,
   loadPreferences,
   savePreferences,
+  type FontScale,
   type Preferences,
 } from '@/lib/preferences';
 import styles from './SettingsPage.module.scss';
@@ -48,6 +50,7 @@ export function SettingsPage() {
     const next = { ...prefs, [key]: value };
     setPrefs(next);
     savePreferences(next);
+    if (key === 'fontScale') applyFontScale(next.fontScale);
   };
 
   const deleteAccount = async () => {
@@ -73,6 +76,7 @@ export function SettingsPage() {
             key={t}
             to={`/settings/${t}`}
             className={({ isActive }) => (isActive ? styles.tabActive : styles.tab)}
+            data-label={t === 'account' ? 'Account' : 'Preferences'}
           >
             {t === 'account' ? 'Account' : 'Preferences'}
           </NavLink>
@@ -115,6 +119,31 @@ export function SettingsPage() {
                   onClick={() => setPref('preferredUnit', u)}
                 >
                   {u === 'scu' ? 'SCU' : 'cSCU'}
+                </button>
+              ))}
+            </span>
+          </div>
+          <div className={styles.prefRow}>
+            <span className={styles.prefText}>
+              <span className={styles.prefName}>Font size</span>
+              <span className={styles.prefHint}>
+                Everything scales with it — text, spacing, controls.
+              </span>
+            </span>
+            <span className={styles.segment}>
+              {(
+                [
+                  ['compact', '−20%'],
+                  ['normal', 'normal'],
+                  ['large', '+20%'],
+                ] as Array<[FontScale, string]>
+              ).map(([scale, label]) => (
+                <button
+                  key={scale}
+                  className={prefs.fontScale === scale ? styles.segmentActive : styles.segmentBtn}
+                  onClick={() => setPref('fontScale', scale)}
+                >
+                  {label}
                 </button>
               ))}
             </span>

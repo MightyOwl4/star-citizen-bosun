@@ -178,6 +178,85 @@
   }
 }
 
+// Second-tier tab bar (Settings, Materials — router-based sub-tabs).
+// The tab element must carry data-label with its own text: a hidden
+// bold copy reserves the bold width so activating a tab (600 weight)
+// doesn't shift the row ("breathing").
+@mixin tab-bar {
+  display: flex;
+  gap: var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+
+@mixin tab {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--text-secondary);
+  padding: var(--space-2) var(--space-3);
+  font-size: 0.95rem;
+  cursor: pointer;
+  text-decoration: none;
+
+  &::after {
+    content: attr(data-label);
+    font-weight: 600;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+  }
+
+  &:hover {
+    color: var(--text-primary);
+  }
+}
+
+@mixin tab-active {
+  color: var(--accent);
+  font-weight: 600;
+  border-bottom-color: var(--accent);
+}
+
+// Long-form article page (Privacy, Thanks — text-only public pages)
+@mixin text-page {
+  max-width: 44rem;
+  margin-inline: auto;
+  line-height: 1.6;
+
+  h1 {
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    margin-bottom: var(--space-1);
+  }
+
+  h2 {
+    font-size: 1.05rem;
+    margin: var(--space-4) 0 var(--space-2);
+    color: var(--accent);
+  }
+
+  p,
+  ul {
+    margin-bottom: var(--space-2);
+    color: var(--text-primary);
+  }
+
+  ul {
+    padding-inline-start: 1.2rem;
+
+    li {
+      margin-bottom: var(--space-2);
+    }
+  }
+
+  a {
+    color: var(--accent);
+  }
+}
+
 // Small uppercase section label
 @mixin section-label {
   font-size: 0.8rem;

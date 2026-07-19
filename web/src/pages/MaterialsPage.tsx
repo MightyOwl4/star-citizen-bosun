@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { Navigate, NavLink, useParams } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
 import { useItems, useLocations, useMaterials } from '@/lib/api/crafting';
 import {
@@ -10,13 +11,20 @@ import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
 import { useRefineryOrders } from '@/lib/api/refinery';
 import { BulkAddDialog } from './BulkAddDialog';
 import { CraftingMaterialsView } from './CraftingMaterialsView';
+import { LogisticsView } from './LogisticsView';
 import { RefineryOrdersPanel } from './RefineryOrdersPanel';
 import { displayMaterialName } from '@/lib/elementCodes';
 import { fuzzyFilter, fuzzyScore, WORD_START_SCORE } from '@/lib/fuzzy';
 import { loadPreferences } from '@/lib/preferences';
 import styles from './MaterialsPage.module.scss';
 
+const TABS = ['holdings', 'logistics'] as const;
+type Tab = (typeof TABS)[number];
+
 export function MaterialsPage() {
+  // second-tier navigation lives in the URL (/materials/<tab>) so a
+  // refresh or shared link lands on the same tab
+  const { tab: tabParam } = useParams();
   const { selected: version } = useGameVersion();
   const versionId = version?.id ?? null;
   const { data: materials = [] } = useMaterials(versionId);
@@ -117,10 +125,41 @@ export function MaterialsPage() {
     setQMax('');
   };
 
+  if (!TABS.includes(tabParam as Tab)) {
+    return <Navigate to="/materials/holdings" replace />;
+  }
+  const tab = tabParam as Tab;
+
   if (!version) return <p className={styles.hint}>No dataset synced yet.</p>;
+
+  if (tab === 'logistics') {
+    return (
+      <div className={styles.page}>
+        <MaterialsTabs action={null} />
+        <LogisticsView
+          holdings={holdings}
+          locationsByUuid={locationsByUuid}
+          storageLocations={storageLocations}
+          materialsByUuid={materialsByUuid}
+          items={items}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className={styles.page}>
+      <MaterialsTabs
+        action={
+          <button
+            className={styles.addBtn}
+            title="Add materials in bulk"
+            onClick={() => setBulkOpen(true)}
+          >
+            + Add
+          </button>
+        }
+      />
       <RefineryOrdersPanel
         orders={refineryOrders}
         locationsByUuid={locationsByUuid}
@@ -131,13 +170,6 @@ export function MaterialsPage() {
 
       <section>
         <div className={styles.filterBar}>
-          <button
-            className={styles.addBtn}
-            title="Add materials in bulk"
-            onClick={() => setBulkOpen(true)}
-          >
-            + Add
-          </button>
           <span className={styles.filterLabel}>filter</span>
           <div className={styles.field}>
             {namePicked ? (
@@ -253,5 +285,28 @@ export function MaterialsPage() {
         />
       )}
     </div>
+  );
+}
+
+/** Tab bar with an optional context action pinned to its right end. */
+function MaterialsTabs({ action }: { action: ReactNode }) {
+  return (
+    <nav className={styles.tabs}>
+      <NavLink
+        to="/materials/holdings"
+        className={({ isActive }) => (isActive ? styles.tabActive : styles.tab)}
+        data-label="Holdings"
+      >
+        Holdings
+      </NavLink>
+      <NavLink
+        to="/materials/logistics"
+        className={({ isActive }) => (isActive ? styles.tabActive : styles.tab)}
+        data-label="Logistics"
+      >
+        Logistics
+      </NavLink>
+      {action !== null && <span className={styles.tabAction}>{action}</span>}
+    </nav>
   );
 }

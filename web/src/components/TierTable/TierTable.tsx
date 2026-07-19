@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { QUALITY_BRACKETS } from '@/lib/quality';
+import { QUALITY_BRACKETS, tierTitle } from '@/lib/quality';
 import styles from './TierTable.module.scss';
 
 // Highest quality first — the tiers players chase lead the table.
@@ -44,7 +44,7 @@ export function TierTable({
           <tr>
             <th className={styles.headCol}>{headerLabel}</th>
             {TIERS_DESC.map((t) => (
-              <th key={t} className={styles.tierCol}>
+              <th key={t} className={styles.tierCol} title={tierTitle(t)}>
                 T{t}
                 <small className={styles.range}>
                   ({QUALITY_BRACKETS[t][0]}–{QUALITY_BRACKETS[t][1]})

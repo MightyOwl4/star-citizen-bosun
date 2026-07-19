@@ -22,6 +22,7 @@ import { CatalogPage } from '@/pages/CatalogPage';
 import { MaterialsPage } from '@/pages/MaterialsPage';
 import { PrivacyPage } from '@/pages/PrivacyPage';
 import { SettingsPage } from '@/pages/SettingsPage';
+import { ThanksPage } from '@/pages/ThanksPage';
 
 export function App() {
   // Re-key the whole route tree on the acting user so every mounted
@@ -32,9 +33,11 @@ export function App() {
       <Route element={<Layout />}>
         <Route path="/" element={<HomePage />} />
         {/* "Materials" = the player's holdings (renamed from Inventory
-            2026-07-18); the game-data browser moved to /catalog */}
+            2026-07-18); the game-data browser moved to /catalog.
+            Sub-tabs (holdings | logistics) are router-based. */}
+        <Route path="/materials" element={<Navigate to="/materials/holdings" replace />} />
         <Route
-          path="/materials"
+          path="/materials/:tab"
           element={<RequireAuth><MaterialsPage /></RequireAuth>}
         />
         <Route
@@ -57,6 +60,7 @@ export function App() {
           element={<RequireAuth><SettingsPage /></RequireAuth>}
         />
         <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/thanks" element={<ThanksPage />} />
         <Route path="/inventory" element={<Navigate to="/materials" replace />} />
       </Route>
     </Routes>

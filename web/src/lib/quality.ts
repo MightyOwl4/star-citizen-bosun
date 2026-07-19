@@ -18,3 +18,9 @@ export const QUALITY_BRACKETS: ReadonlyArray<readonly [number, number]> = [
 export function tierIndexFor(quality: number): number {
   return QUALITY_BRACKETS.findIndex(([lo, hi]) => quality >= lo && quality <= hi);
 }
+
+/** Tooltip text for a tier label, e.g. "Quality tier T4: 800 – 899". */
+export function tierTitle(tier: number): string {
+  const [lo, hi] = QUALITY_BRACKETS[tier];
+  return `Quality tier T${tier}: ${lo} – ${hi}`;
+}
