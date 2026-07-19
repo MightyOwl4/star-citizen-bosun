@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { formatAuec } from '@/lib/auec';
+import { formatAuecShort } from '@/lib/auec';
 import { QUALITY_BRACKETS, tierTitle } from '@/lib/quality';
 import { formatQty } from '@/lib/quantity';
 import styles from './TierTable.module.scss';
@@ -97,7 +97,7 @@ export function TierTable({
                                   title="kiosk total (terminal average)"
                                 >
                                   {cell.trade.kioskTotal !== null
-                                    ? formatAuec(cell.trade.kioskTotal)
+                                    ? formatAuecShort(cell.trade.kioskTotal)
                                     : '·'}
                                 </span>
                                 <span
@@ -111,7 +111,7 @@ export function TierTable({
                                   }
                                 >
                                   {cell.trade.uexTotal !== null
-                                    ? formatAuec(cell.trade.uexTotal)
+                                    ? formatAuecShort(cell.trade.uexTotal)
                                     : '·'}
                                 </span>
                               </span>

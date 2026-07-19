@@ -10,7 +10,7 @@
 import { useMemo } from 'react';
 import { ElementTile } from '@/components/ElementTile/ElementTile';
 import { TierTable } from '@/components/TierTable/TierTable';
-import { formatAuec } from '@/lib/auec';
+import { formatAuec, formatAuecShort } from '@/lib/auec';
 import { displayMaterialName, elementCodeFor } from '@/lib/elementCodes';
 import { loadPreferences } from '@/lib/preferences';
 import { resolveScanSignature } from '@/lib/scanSignatures';
@@ -42,7 +42,15 @@ export function TradeMarketView({
     [assessed],
   );
 
-  const held = rows.filter((r) => r.total > 0);
+  // one flat table -> plain alphabetical (Materials sorts within its
+  // two group sections; here the groups merge)
+  const held = rows
+    .filter((r) => r.total > 0)
+    .sort((a, b) =>
+      displayMaterialName(a.material.name).localeCompare(
+        displayMaterialName(b.material.name),
+      ),
+    );
 
   return (
     <section className={styles.panel}>
@@ -98,7 +106,7 @@ export function TradeMarketView({
                   className={styles.rowValue}
                   title="stock value (best confident price per bucket)"
                 >
-                  {value && value.totalValue > 0 ? formatAuec(value.totalValue) : '—'}
+                  {value && value.totalValue > 0 ? formatAuecShort(value.totalValue) : '—'}
                   {value?.hasUnpriced && (
                     <span className={styles.unpricedMark} title="some buckets have no known price">
                       *
