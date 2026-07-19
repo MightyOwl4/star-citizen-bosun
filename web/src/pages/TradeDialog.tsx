@@ -19,6 +19,7 @@ import {
 import { displayMaterialName } from '@/lib/elementCodes';
 import { fuzzyFilter, WORD_START_SCORE } from '@/lib/fuzzy';
 import { pickValid } from '@/lib/logistics';
+import { formatQty } from '@/lib/quantity';
 import { freeQualityValid } from '@/lib/quality';
 import { curatedQualityTiers } from '@/lib/qualityTiersVocab';
 import { cargoPickValid, resolveSellPrice, type PriceBook } from '@/lib/trade';
@@ -163,23 +164,25 @@ export function TradeDialog({
   ).length;
   const sellTotal = sellPicks.reduce((acc, p) => acc + (p.total ?? 0), 0);
 
-  // fill every row: full quantity + market-estimate totals (typed
-  // prices are kept) — the kiosk dump-everything move
-  const sellAll = () => {
+  // fill one row with its FULL (display-rounded — no 3.639999) amount;
+  // typed prices survive, empty ones get the market estimate
+  const fillRow = (r: (typeof sellRows)[number]) =>
     setTakes((ts) => {
-      const next = { ...ts };
-      for (const r of sellRows) {
-        const prev = next[r.id] ?? { take: '', price: '' };
-        next[r.id] = {
-          take: String(r.available),
-          price: prev.price !== ''
-            ? prev.price
-            : prefillTotal(r.materialUuid, r.itemUuid, r.quality, r.available),
-        };
-      }
-      return next;
+      const prev = ts[r.id] ?? { take: '', price: '' };
+      return {
+        ...ts,
+        [r.id]: {
+          take: formatQty(r.available),
+          price:
+            prev.price !== ''
+              ? prev.price
+              : prefillTotal(r.materialUuid, r.itemUuid, r.quality, r.available),
+        },
+      };
     });
-  };
+
+  // the kiosk dump-everything move
+  const sellAll = () => sellRows.forEach(fillRow);
 
   const canSell =
     sellPicks.length > 0 &&
@@ -508,9 +511,13 @@ export function TradeDialog({
                       {subjectName(r.materialUuid, r.itemUuid)}
                       {r.quality !== null && <span className={styles.q}>q{r.quality}</span>}
                     </span>
-                    <span className={styles.avail}>
-                      {r.unit === 'scu' ? `${r.available.toFixed(2)} SCU` : `×${r.available}`}
-                    </span>
+                    <button
+                      className={styles.availBtn}
+                      title="sell the full amount"
+                      onClick={() => fillRow(r)}
+                    >
+                      {r.unit === 'scu' ? `${formatQty(r.available)} SCU` : `×${formatQty(r.available)}`}
+                    </button>
                     <input
                       className={badTake ? styles.inputBad : styles.input}
                       placeholder="sell…"

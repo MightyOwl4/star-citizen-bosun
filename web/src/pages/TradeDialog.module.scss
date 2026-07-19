@@ -151,12 +151,27 @@
   margin-inline-start: var(--space-2);
 }
 
-.avail {
+.avail,
+.availBtn {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-size: 0.85rem;
   color: var(--text-secondary);
   text-align: right;
+}
+
+// the inventory number doubles as "sell it all" for its row
+.availBtn {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--accent);
+  }
+
+  @include mixins.focus-ring;
 }
 
 .input,
