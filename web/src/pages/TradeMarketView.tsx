@@ -7,7 +7,7 @@
  * muted otherwise. Deliberately its own view, NOT merged into
  * Materials: trade-unique interactions (per-cell actions) land here.
  */
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { ElementTile } from '@/components/ElementTile/ElementTile';
 import { TierTable } from '@/components/TierTable/TierTable';
 import { formatAuec, formatAuecShort } from '@/lib/auec';
@@ -15,6 +15,7 @@ import { displayMaterialName, elementCodeFor } from '@/lib/elementCodes';
 import { loadPreferences } from '@/lib/preferences';
 import { resolveScanSignature } from '@/lib/scanSignatures';
 import { assessHoldings, tradeSignal, type PriceBook } from '@/lib/trade';
+import { TradeCellCard } from './TradeCellCard';
 import type { CraftingMaterialRow } from '@/lib/api/materials';
 import type { HoldingRow } from '@/types/materials';
 import styles from './TradeMarketView.module.scss';
@@ -32,6 +33,11 @@ export function TradeMarketView({
   book: PriceBook;
 }) {
   const prefs = loadPreferences();
+  const [cellCard, setCellCard] = useState<{
+    row: CraftingMaterialRow;
+    quality: number | null;
+    quantity: number;
+  } | null>(null);
 
   const { rows: assessed, totalValue } = useMemo(
     () => assessHoldings(holdings, commodityByItem, book),
@@ -67,6 +73,13 @@ export function TradeMarketView({
         <TierTable
           headerLabel="Material"
           headerLabelCompact="Mat."
+          onCellClick={(tableRow, tier) => {
+            const r = held.find((h) => h.material.uuid === tableRow.key);
+            const cell = r?.perTier[tier];
+            if (r && cell) {
+              setCellCard({ row: r, quality: cell.qualityValue, quantity: cell.quantity });
+            }
+          }}
           rows={held.map((r) => {
             const value = valueBySubject.get(r.material.uuid);
             const code = elementCodeFor(r.material.name);
@@ -116,6 +129,16 @@ export function TradeMarketView({
               ),
             };
           })}
+        />
+      )}
+      {cellCard && (
+        <TradeCellCard
+          material={cellCard.row.material}
+          quality={cellCard.quality}
+          quantity={cellCard.quantity}
+          unit={cellCard.row.unit}
+          book={book}
+          onClose={() => setCellCard(null)}
         />
       )}
     </section>
