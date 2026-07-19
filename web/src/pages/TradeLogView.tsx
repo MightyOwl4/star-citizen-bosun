@@ -4,15 +4,19 @@
  * never rolled back (the escape hatch for mis-entries).
  */
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
+import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
 import { formatAuec } from '@/lib/auec';
 import { useDeleteTrade, useTrades, type Trade } from '@/lib/api/trade';
-import { tradeBalances } from '@/lib/trade';
+import { filterTradeLog, tradeBalances } from '@/lib/trade';
 import { displayMaterialName } from '@/lib/elementCodes';
+import { fuzzyFilter } from '@/lib/fuzzy';
 import type { ItemRow, LocationRow, MaterialRow } from '@/types/crafting';
 import type { TradeLineRow } from '@/types/trade';
 import styles from './TradeLogView.module.scss';
 
 const FACILITY_LABEL = { commodity: 'commodity kiosk', uex: 'UEX', discord: 'Discord' } as const;
+const FACILITIES = ['commodity', 'uex', 'discord'] as const;
 
 export function TradeLogView({
   materialsByUuid,
@@ -32,8 +36,54 @@ export function TradeLogView({
       ? displayMaterialName(materialsByUuid.get(l.material_uuid)?.name ?? '(unknown)')
       : (itemsByUuid.get(l.item_uuid ?? '')?.name ?? '(unknown)');
 
+  // ---- search form, URL-backed (?from=&to=&ch=&res=uuid,uuid): the
+  // balance recomputes over the filtered slice — refresh/share safe
+  const [searchParams, setSearchParams] = useSearchParams();
+  const from = searchParams.get('from');
+  const to = searchParams.get('to');
+  const chParam = searchParams.get('ch');
+  const facility = (FACILITIES as readonly string[]).includes(chParam ?? '')
+    ? (chParam as (typeof FACILITIES)[number])
+    : null;
+  const subjects = (searchParams.get('res') ?? '').split(',').filter(Boolean);
+  const setParam = (key: string, value: string | null) => {
+    const p = new URLSearchParams(searchParams);
+    if (value) p.set(key, value);
+    else p.delete(key);
+    setSearchParams(p, { replace: true });
+  };
+  const anyFilter = from !== null || to !== null || facility !== null || subjects.length > 0;
+
+  const [resQuery, setResQuery] = useState('');
+  // offer only subjects that actually appear in the ledger
+  const ledgerSubjects = useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const t of trades) {
+      for (const l of t.lines) {
+        const uuid = l.material_uuid ?? l.item_uuid;
+        if (uuid && !seen.has(uuid)) seen.set(uuid, lineName(l));
+      }
+    }
+    return [...seen.entries()].map(([uuid, name]) => ({ uuid, name }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trades, materialsByUuid, itemsByUuid]);
+  const subjectName = (uuid: string) =>
+    ledgerSubjects.find((s) => s.uuid === uuid)?.name ?? '(unknown)';
+  const resHits = resQuery
+    ? fuzzyFilter(
+        resQuery,
+        ledgerSubjects.filter((s) => !subjects.includes(s.uuid)),
+        (s) => s.name,
+        6,
+      )
+    : [];
+
+  const filtered = useMemo(
+    () => filterTradeLog(trades, { from, to, facility, subjects }),
+    [trades, from, to, facility, subjects],
+  );
   const total = (t: Trade) => t.lines.reduce((acc, l) => acc + Number(l.amount), 0);
-  const balances = useMemo(() => tradeBalances(trades), [trades]);
+  const balances = useMemo(() => tradeBalances(filtered), [filtered]);
   const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${formatAuec(Math.abs(n))}`;
 
   return (
@@ -53,6 +103,69 @@ export function TradeLogView({
           {signed(balances.total)} aUEC
         </span>
       </div>
+      <div className={styles.filterBar}>
+        <span className={styles.filterLabel}>filter</span>
+        <input
+          className={styles.dateInput}
+          type="date"
+          value={from ?? ''}
+          onChange={(e) => setParam('from', e.target.value || null)}
+        />
+        <span className={styles.filterDash}>–</span>
+        <input
+          className={styles.dateInput}
+          type="date"
+          value={to ?? ''}
+          onChange={(e) => setParam('to', e.target.value || null)}
+        />
+        <select
+          className={styles.channelSelect}
+          value={facility ?? ''}
+          onChange={(e) => setParam('ch', e.target.value || null)}
+        >
+          <option value="">all channels</option>
+          {FACILITIES.map((f) => (
+            <option key={f} value={f}>
+              {FACILITY_LABEL[f]}
+            </option>
+          ))}
+        </select>
+        {subjects.map((uuid) => (
+          <button
+            key={uuid}
+            className={styles.resChip}
+            title="remove from filter"
+            onClick={() =>
+              setParam('res', subjects.filter((s) => s !== uuid).join(',') || null)
+            }
+          >
+            {subjectName(uuid)} ✕
+          </button>
+        ))}
+        <span className={styles.resPicker}>
+          <Autocomplete
+            placeholder="+ resource…"
+            query={resQuery}
+            onQuery={setResQuery}
+            hits={resHits}
+            keyOf={(s) => s.uuid}
+            onPick={(s) => {
+              setParam('res', [...subjects, s.uuid].join(','));
+              setResQuery('');
+            }}
+            renderHit={(s) => s.name}
+          />
+        </span>
+        {anyFilter && (
+          <button
+            className={styles.clearBtn}
+            onClick={() => setSearchParams({}, { replace: true })}
+          >
+            clear ✕
+          </button>
+        )}
+      </div>
+
       {balances.perBuild.length > 1 && (
         <div className={styles.perBuild}>
           {balances.perBuild.map((b) => (
@@ -69,7 +182,10 @@ export function TradeLogView({
       {!isPending && trades.length === 0 && (
         <p className={styles.hint}>No trades recorded yet.</p>
       )}
-      {trades.map((t) => (
+      {!isPending && trades.length > 0 && filtered.length === 0 && (
+        <p className={styles.hint}>nothing matches the filter</p>
+      )}
+      {filtered.map((t) => (
         <div key={t.id} className={styles.trade}>
           <div className={styles.tradeHead}>
             <span className={styles.date} title={new Date(t.traded_at).toLocaleString()}>

@@ -4,6 +4,7 @@ import {
   buildPriceBook,
   cargoPickValid,
   lineAmount,
+  filterTradeLog,
   planCargoDecrements,
   resolveSellPrice,
   tradeBalances,
@@ -161,6 +162,43 @@ describe('lineAmount', () => {
   it('settles in whole aUEC', () => {
     expect(lineAmount(0.76, 790_000)).toBe(600_400);
     expect(lineAmount(3, 88_900)).toBe(266_700);
+  });
+});
+
+describe('filterTradeLog', () => {
+  const t = (partial: Record<string, unknown>) => ({
+    facility: 'uex',
+    traded_at: '2026-07-19T12:00:00Z',
+    lines: [
+      { material_uuid: STILERON, item_uuid: null },
+      { material_uuid: null, item_uuid: GEM_ITEM },
+    ],
+    ...partial,
+  });
+
+  it('applies date range inclusively and channel', () => {
+    const trades = [
+      t({ traded_at: '2026-07-10T08:00:00' }),
+      t({ traded_at: '2026-07-19T23:00:00' }),
+      t({ traded_at: '2026-07-20T00:01:00' }),
+      t({ facility: 'commodity' }),
+    ];
+    const got = filterTradeLog(trades, {
+      from: '2026-07-19', to: '2026-07-19', facility: 'uex', subjects: [],
+    });
+    expect(got).toHaveLength(1);
+  });
+
+  it('resource filter keeps only matching lines of matching trades', () => {
+    const trades = [
+      t({}),
+      t({ lines: [{ material_uuid: null, item_uuid: GEM_ITEM }] }),
+    ];
+    const got = filterTradeLog(trades, {
+      from: null, to: null, facility: null, subjects: [STILERON],
+    });
+    expect(got).toHaveLength(1);
+    expect(got[0].lines).toEqual([{ material_uuid: STILERON, item_uuid: null }]);
   });
 });
 

@@ -192,6 +192,52 @@ export function lineAmount(quantity: number, unitPrice: number): number {
   return Math.round(quantity * unitPrice);
 }
 
+// ---- trade log filter -----------------------------------------------
+
+export interface LogFilter {
+  /** YYYY-MM-DD, inclusive */
+  from: string | null;
+  to: string | null;
+  facility: 'commodity' | 'uex' | 'discord' | null;
+  /** material/item uuids; empty = all */
+  subjects: string[];
+}
+
+/**
+ * Narrow the ledger: date range, channel, and resources. With a
+ * resource filter active, matching trades keep ONLY their matching
+ * lines — so the balance answers "how did I do on THESE goods", not
+ * polluted by whatever else rode in the same deal.
+ */
+export function filterTradeLog<
+  T extends {
+    facility: string;
+    traded_at: string;
+    lines: Array<{ material_uuid: string | null; item_uuid: string | null }>;
+  },
+>(trades: T[], f: LogFilter): T[] {
+  const fromMs = f.from ? new Date(`${f.from}T00:00:00`).getTime() : null;
+  const toMs = f.to ? new Date(`${f.to}T23:59:59.999`).getTime() : null;
+  const subjects = new Set(f.subjects);
+  const out: T[] = [];
+  for (const t of trades) {
+    const ts = new Date(t.traded_at).getTime();
+    if (fromMs !== null && ts < fromMs) continue;
+    if (toMs !== null && ts > toMs) continue;
+    if (f.facility !== null && t.facility !== f.facility) continue;
+    if (subjects.size > 0) {
+      const lines = t.lines.filter(
+        (l) => subjects.has(l.material_uuid ?? '') || subjects.has(l.item_uuid ?? ''),
+      );
+      if (lines.length === 0) continue;
+      out.push({ ...t, lines });
+    } else {
+      out.push(t);
+    }
+  }
+  return out;
+}
+
 // ---- trade balance --------------------------------------------------
 
 export interface BalanceTrade {

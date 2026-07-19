@@ -46,6 +46,44 @@
   color: var(--danger);
 }
 
+.filterBar {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: var(--space-2);
+}
+
+.filterLabel {
+  @include mixins.section-label;
+}
+
+.dateInput,
+.channelSelect {
+  @include mixins.control;
+
+  width: auto;
+  flex: 0 0 auto;
+}
+
+.filterDash {
+  color: var(--text-secondary);
+}
+
+.resChip {
+  @include mixins.chip;
+  @include mixins.chip-active;
+}
+
+.resPicker {
+  flex: 0 1 180px;
+  min-width: 140px;
+}
+
+.clearBtn {
+  @include mixins.btn-ghost;
+}
+
 .perBuild {
   display: flex;
   gap: var(--space-2);
