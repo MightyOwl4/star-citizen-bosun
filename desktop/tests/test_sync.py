@@ -259,3 +259,23 @@ def test_panels_of_one_screen_claim_distinct_orders():
     patched = sorted(p[0] for p in rest.order_patches)
     assert patched == ["eq.2", "eq.3"]       # exact matches merge in place
     assert [p["order_number"] for p in rest.order_posts] == [4]  # 4 is NEW
+
+
+def test_yield_value_conflict_is_a_hard_reject():
+    # user rule (2026-07-19): the operator reviews values before push,
+    # and YIELD is fixed at order setup — a shared q-bucket whose
+    # yields disagree (q330: 1124 vs 986) is a DIFFERENT physical
+    # order. Even overlap 2 (accept territory) must not merge.
+    rest = FakeRest(
+        orders=[{"id": 3, "order_number": 3, "status": "processing"}],
+        yields=[
+            {"order_id": 3, "material_uuid": STILERON, "quality": 330, "yield_cscu": 1124},
+            {"order_id": 3, "material_uuid": RICCITE, "quality": 325, "yield_cscu": 1129},
+        ],
+    )
+    counts = push(rest, screen(panel(4, [
+        row(STILERON, 330, 986), row(RICCITE, 325, 533),
+    ])))
+    assert counts["orders"] == 1
+    assert rest.order_patches == []                          # no merge
+    assert [p["order_number"] for p in rest.order_posts] == [4]

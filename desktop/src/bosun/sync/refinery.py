@@ -3,8 +3,9 @@
 Identity model (00017, learned from live data loss): the terminal
 RENUMBERS work orders when earlier ones are collected, so the screen's
 order number is display info, not identity. A captured panel is matched
-to existing orders by its content fingerprint — the set of
-(material, quality) yield keys, which is stable for a physical order:
+to existing orders by its content fingerprint — the (material, quality)
+yield buckets AND their yield values, both fixed for a physical order
+(YIELD is set at order creation; only TO DO/DONE move):
 
 - fingerprint matches a TRANSFERRED order      -> skip (already banked)
 - fingerprint matches a live order             -> update it (adopt the
@@ -45,14 +46,19 @@ def _panel_keys(panel: WorkOrderPanel) -> dict[Key, dict]:
 
 def _accept_score(
     panel_no: int | None,
-    keys: set[Key],
+    rows: dict[Key, int | None],
     order: dict,
-    fp: set[Key],
+    fp: dict[Key, int | None],
 ) -> tuple[int, bool] | None:
     """(overlap, same_number) when this order is an acceptable match
     for the panel, else None.
 
     Rules, each learned from live data loss:
+    - yield VALUES are part of identity (user rule 2026-07-19): an
+      order's YIELD column is fixed at setup — only TO DO/DONE move —
+      and the operator reviews values before push. A shared
+      (material, quality) bucket whose yields DISAGREE is proof of a
+      DIFFERENT physical order: hard reject, no merge.
     - live match: overlap >= 2, or >= 1 with the same number, or a
       single-key side fully contained (single-row orders / one-row
       partial scrolls). A bare ratio >= 0.5 misfired live: a 7-row
@@ -64,31 +70,35 @@ def _accept_score(
       overlap; a shared tier constant between different orders won't
       reach it.
     """
-    overlap = len(keys & fp)
+    shared = rows.keys() & fp.keys()
+    for k in shared:
+        if rows[k] is not None and fp[k] is not None and rows[k] != fp[k]:
+            return None  # same bucket, different yield -> different order
+    overlap = len(shared)
     transferred = order["status"] == "transferred"
     same_no = (
         not transferred
         and panel_no is not None
         and order["order_number"] == panel_no
     )
-    if same_no and overlap == 0 and keys and fp:
+    if same_no and overlap == 0 and rows and fp:
         return None  # the number was inherited by a different order
     if transferred:
-        ratio = overlap / min(len(keys), len(fp)) if keys and fp else 0.0
+        ratio = overlap / min(len(rows), len(fp)) if rows and fp else 0.0
         accept = ratio >= 0.75
     else:
         accept = (
             overlap >= 2
             or (same_no and overlap >= 1)
-            or (overlap >= 1 and min(len(keys), len(fp)) == 1)
+            or (overlap >= 1 and min(len(rows), len(fp)) == 1)
         )
     return (overlap, same_no) if accept else None
 
 
 def _assign(
-    panels: list[tuple[int | None, set[Key]]],
+    panels: list[tuple[int | None, dict[Key, int | None]]],
     orders: list[dict],
-    fingerprints: dict[int, set[Key]],
+    fingerprints: dict[int, dict[Key, int | None]],
 ) -> dict[int, dict]:
     """Panel index -> matched order, each order claimed at most ONCE.
 
@@ -98,10 +108,10 @@ def _assign(
     neighbour). Best evidence claims first, globally.
     """
     candidates: list[tuple[tuple[int, bool], int, dict]] = []
-    for i, (panel_no, keys) in enumerate(panels):
+    for i, (panel_no, rows) in enumerate(panels):
         for order in orders:
             score = _accept_score(
-                panel_no, keys, order, fingerprints.get(order["id"], set())
+                panel_no, rows, order, fingerprints.get(order["id"], {})
             )
             if score is not None:
                 candidates.append((score, i, order))
@@ -150,18 +160,20 @@ def push_screen(
         )
         resp.raise_for_status()
         existing = resp.json()
-        fingerprints: dict[int, set[Key]] = {o["id"]: set() for o in existing}
+        fingerprints: dict[int, dict[Key, int | None]] = {o["id"]: {} for o in existing}
         if existing:
             yr = c.get(
                 "/refinery_order_yields",
                 params={
                     "order_id": f"in.({','.join(str(o['id']) for o in existing)})",
-                    "select": "order_id,material_uuid,quality",
+                    "select": "order_id,material_uuid,quality,yield_cscu",
                 },
             )
             yr.raise_for_status()
             for row in yr.json():
-                fingerprints[row["order_id"]].add((row["material_uuid"], row["quality"]))
+                fingerprints[row["order_id"]][(row["material_uuid"], row["quality"])] = (
+                    row.get("yield_cscu")
+                )
         resolved: list[tuple[WorkOrderPanel, dict[Key, dict]]] = []
         for panel in screen.panels:
             rows = _panel_keys(panel)
@@ -170,7 +182,10 @@ def push_screen(
                 continue  # nothing resolved — identity unknowable, skip
             resolved.append((panel, rows))
         assignment = _assign(
-            [(panel.order_no.value, set(rows)) for panel, rows in resolved],
+            [
+                (panel.order_no.value, {k: r["yield_cscu"] for k, r in rows.items()})
+                for panel, rows in resolved
+            ],
             existing,
             fingerprints,
         )
