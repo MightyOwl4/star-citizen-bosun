@@ -7,7 +7,11 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
-import { mergeCargoIntoHoldings, type Transit } from '@/lib/api/logistics';
+import {
+  createTransitWithCargo,
+  mergeCargoIntoHoldings,
+  type Transit,
+} from '@/lib/api/logistics';
 import { planHoldingDecrements, type TransitPick } from '@/lib/logistics';
 import { lineAmount, planCargoDecrements, type CargoPick } from '@/lib/trade';
 import { queryKeys } from '@/lib/query';
@@ -204,25 +208,114 @@ export interface BuyLine {
   unitPrice: number;
 }
 
+export type BuyDestination =
+  | { kind: 'location'; locationUuid: string }
+  | { kind: 'transit'; transitId: number }
+  // UEX etiquette: buyer travels to the seller — bought goods often go
+  // straight onto a haul that starts right there at the deal's door
+  | {
+      kind: 'newTransit';
+      means: 'personal' | 'ship';
+      carrier: string;
+      originUuid: string;
+      destinationUuid: string;
+    };
+
 export type BuyInput = TradeHead & {
-  locationUuid: string;
+  destination: BuyDestination;
   recordedBuild: string;
   lines: BuyLine[];
 };
 
+/** Read-merge-write a bought line into a transit's cargo. */
+async function mergeIntoTransitCargo(
+  transitId: number,
+  line: BuyLine,
+  recordedBuild: string,
+): Promise<void> {
+  let query = supabase
+    .from('transit_cargo')
+    .select('id, quantity')
+    .eq('transit_id', transitId);
+  query =
+    line.material_uuid !== null
+      ? query.eq('material_uuid', line.material_uuid)
+      : query.eq('item_uuid', line.item_uuid);
+  query = line.quality === null ? query.is('quality', null) : query.eq('quality', line.quality);
+  const existing = unwrap<Array<{ id: number; quantity: number }>>(await query);
+  if (existing[0]) {
+    unwrap(
+      await supabase
+        .from('transit_cargo')
+        .update({ quantity: Number(existing[0].quantity) + line.quantity })
+        .eq('id', existing[0].id)
+        .select('id'),
+    );
+  } else {
+    unwrap(
+      await supabase
+        .from('transit_cargo')
+        .insert({
+          transit_id: transitId,
+          material_uuid: line.material_uuid,
+          item_uuid: line.item_uuid,
+          quality: line.quality,
+          quantity: line.quantity,
+          unit: line.unit,
+          recorded_build: recordedBuild,
+        })
+        .select('id'),
+    );
+  }
+}
+
+/**
+ * Bought goods land in holdings at a location, or straight onto a
+ * transit already underway (bought mid-haul, delivered at the end).
+ */
 export function useRecordBuy() {
   const userId = currentUserId();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: BuyInput) => {
+      const dest = input.destination;
+      // a fresh haul starting at the deal's door gets created first,
+      // carrying the bought goods as its initial cargo
+      let transitId: number | null = dest.kind === 'transit' ? dest.transitId : null;
+      if (dest.kind === 'newTransit') {
+        transitId = await createTransitWithCargo(
+          userId,
+          {
+            means: dest.means,
+            carrier: dest.carrier,
+            origin_uuid: dest.originUuid,
+            destination_uuid: dest.destinationUuid,
+          },
+          input.lines.map((l) => ({
+            material_uuid: l.material_uuid,
+            item_uuid: l.item_uuid,
+            quality: l.quality,
+            quantity: l.quantity,
+            unit: l.unit,
+            recorded_build: input.recordedBuild,
+          })),
+        );
+      }
       await insertTrade(
         userId,
         {
           direction: 'buy',
           facility: input.facility,
           peerHandle: input.peerHandle,
-          location_uuid: input.locationUuid,
-          transit_id: null,
+          // where the deal happened: the chosen location, or the new
+          // haul's origin (that's the seller's door)
+          location_uuid:
+            dest.kind === 'location'
+              ? dest.locationUuid
+              : dest.kind === 'newTransit'
+                ? dest.originUuid
+                : null,
+          transit_id: transitId,
         },
         input.lines.map((l) => ({
           material_uuid: l.material_uuid,
@@ -235,23 +328,32 @@ export function useRecordBuy() {
         })),
       );
       for (const l of input.lines) {
-        await mergeCargoIntoHoldings(
-          userId,
-          {
-            material_uuid: l.material_uuid,
-            item_uuid: l.item_uuid,
-            quality: l.quality,
-            quantity: l.quantity,
-            unit: l.unit,
-            recorded_build: input.recordedBuild,
-          },
-          input.locationUuid,
-        );
+        if (dest.kind === 'location') {
+          await mergeCargoIntoHoldings(
+            userId,
+            {
+              material_uuid: l.material_uuid,
+              item_uuid: l.item_uuid,
+              quality: l.quality,
+              quantity: l.quantity,
+              unit: l.unit,
+              recorded_build: input.recordedBuild,
+            },
+            dest.locationUuid,
+          );
+        } else if (dest.kind === 'transit') {
+          await mergeIntoTransitCargo(dest.transitId, l, input.recordedBuild);
+        }
+        // newTransit: the lines already rode in as the initial cargo
       }
     },
-    onSuccess: () => {
+    onSuccess: (_data, input) => {
       qc.invalidateQueries({ queryKey: queryKeys.trades(userId) });
-      qc.invalidateQueries({ queryKey: queryKeys.materials.holdings(userId) });
+      if (input.destination.kind === 'location') {
+        qc.invalidateQueries({ queryKey: queryKeys.materials.holdings(userId) });
+      } else {
+        qc.invalidateQueries({ queryKey: queryKeys.transits(userId) });
+      }
     },
   });
 }

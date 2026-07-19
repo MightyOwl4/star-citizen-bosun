@@ -7,7 +7,11 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Navigate, NavLink, useParams } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
 import { useItems, useLocations, useMaterials } from '@/lib/api/crafting';
-import { useAllQualityTiers, useHoldings } from '@/lib/api/materials';
+import {
+  aggregateCraftingMaterials,
+  useAllQualityTiers,
+  useHoldings,
+} from '@/lib/api/materials';
 import { useTransits } from '@/lib/api/logistics';
 import { useCommodityAverages, useMarketAverages } from '@/lib/api/prices';
 import { buildPriceBook } from '@/lib/trade';
@@ -51,6 +55,13 @@ export function TradePage() {
   const book = useMemo(
     () => buildPriceBook(marketPrices, commodityPrices),
     [marketPrices, commodityPrices],
+  );
+  // the buy picker offers the same curated universe as the Materials
+  // table / bulk-add — one row per manageable form, no raw/refined
+  // display-name doubles
+  const resources = useMemo(
+    () => aggregateCraftingMaterials(holdings, materials, items, allTiers).map((r) => r.material),
+    [holdings, materials, items, allTiers],
   );
 
   if (!TABS.includes(tabParam as Tab)) {
@@ -109,6 +120,7 @@ export function TradePage() {
           storageLocations={storageLocations}
           locationsByUuid={locationsByUuid}
           materials={materials}
+          resources={resources}
           materialsByUuid={materialsByUuid}
           itemsByUuid={itemsByUuid}
           commodityByItem={commodityByItem}

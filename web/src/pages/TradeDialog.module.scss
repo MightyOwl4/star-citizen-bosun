@@ -110,6 +110,9 @@
   gap: var(--space-1);
   overflow-y: auto;
   margin-top: var(--space-2);
+  // room for the suggestion dropdown + a comfortable list before the
+  // dialog resorts to scrolling
+  min-height: 240px;
   // breathing room so focus rings/borders don't clip at the scroll edges
   padding: 3px;
   margin-inline: -3px;
