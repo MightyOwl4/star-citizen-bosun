@@ -114,6 +114,12 @@ export function Layout() {
         <NavLink to="/privacy" className={styles.footerLink}>
           Privacy
         </NavLink>
+        <span
+          className={styles.version}
+          title={__APP_COMMIT__ ? `deploy ${__APP_COMMIT__}` : 'local build'}
+        >
+          v{__APP_VERSION__}
+        </span>
       </footer>
     </div>
   );

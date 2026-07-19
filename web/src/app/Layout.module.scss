@@ -161,3 +161,10 @@
 .footerNote {
   margin-inline-end: auto;
 }
+
+.version {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
