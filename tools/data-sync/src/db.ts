@@ -44,6 +44,9 @@ export async function applyMigrations(pool: pg.Pool, migrationsDir: string): Pro
     await client.query(
       'create table if not exists _migrations (name text primary key, applied_at timestamptz not null default now())',
     );
+    // RLS on, zero policies: PostgREST clients see nothing; the runner
+    // is the table owner and bypasses RLS (Supabase linter 0013)
+    await client.query('alter table _migrations enable row level security');
     for (const file of files) {
       const seen = await client.query('select 1 from _migrations where name = $1', [file]);
       if (seen.rowCount) continue;

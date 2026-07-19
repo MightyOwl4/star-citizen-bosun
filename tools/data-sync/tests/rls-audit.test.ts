@@ -30,9 +30,10 @@ afterAll(async () => {
 
 // ---- reviewed whitelists (changes = security review) -----------------
 
-// migration-runner bookkeeping: no user data, world-readable content
-// (the same file names live in the public repo)
-const RLS_EXEMPT = new Set(['_migrations']);
+// No exemptions: even the migration-runner bookkeeping table runs RLS
+// (zero policies — clients see nothing, the owner-connected runner
+// bypasses; Supabase linter 0013 agrees).
+const RLS_EXEMPT = new Set<string>([]);
 
 // user-data tables the authenticated role may write (own rows via RLS)
 const AUTH_WRITE = new Set([
