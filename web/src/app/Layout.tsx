@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet } from 'react-router';
 import { AuthMenu } from '@/components/AuthMenu/AuthMenu';
+import { useAuth } from '@/lib/auth';
 import { AnvilIcon, CrateIcon, GearIcon, PickaxeIcon, ScalesIcon } from '@/components/Icons/Icons';
 import { Logo } from '@/components/Logo/Logo';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher/ThemeSwitcher';
@@ -15,6 +16,7 @@ export function Layout() {
   // on wide screens .menus renders inline and the burger is hidden
   const [menuOpen, setMenuOpen] = useState(false);
   const barRef = useRef<HTMLElement>(null);
+  const { session } = useAuth();
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -76,10 +78,14 @@ export function Layout() {
                 Catalog
               </NavLink>
             )}
-            <NavLink to="/settings" className={link} onClick={close}>
-              <GearIcon size={20} />
-              Settings
-            </NavLink>
+            {/* account-scoped page — pointless (and subjectively
+                buggy-looking) while signed out */}
+            {session !== null && (
+              <NavLink to="/settings" className={link} onClick={close}>
+                <GearIcon size={20} />
+                Settings
+              </NavLink>
+            )}
           </nav>
           <div className={styles.spacer} />
           <ThemeSwitcher />
