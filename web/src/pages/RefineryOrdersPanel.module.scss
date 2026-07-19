@@ -51,6 +51,12 @@
   font-weight: 600;
 }
 
+.captured {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
 .transferBtn {
   @include mixins.btn-ghost;
 

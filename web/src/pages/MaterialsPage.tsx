@@ -62,8 +62,13 @@ export function MaterialsPage() {
     () => (subject ? [] : fuzzyFilter(subjectQuery, subjectPool, (s) => s.name, 8)),
     [subjectQuery, subjectPool, subject],
   );
+  // word-start strictness: location names are typed as prefixes —
+  // subsequence noise ("tres" surfacing half the verse) helps nobody
   const locationHits = useMemo(
-    () => (locationUuid ? [] : fuzzyFilter(locationQuery, storageLocations, (l) => l.name, 8)),
+    () =>
+      locationUuid
+        ? []
+        : fuzzyFilter(locationQuery, storageLocations, (l) => l.name, 8, WORD_START_SCORE),
     [locationQuery, storageLocations, locationUuid],
   );
   const { data: tiers = [] } = useQualityTiers(
@@ -90,10 +95,17 @@ export function MaterialsPage() {
   // ---- filters (also scope the per-location dialog: it renders from
   // the filtered aggregation's entries)
   const [nameFilter, setNameFilter] = useState('');
+  // set when the name came from picking a suggestion — renders as a
+  // chip with ✕, same interaction as the location picker
+  const [namePicked, setNamePicked] = useState<string | null>(null);
   const [filterLocQuery, setFilterLocQuery] = useState('');
   const [filterLocUuid, setFilterLocUuid] = useState<string | null>(null);
   const [qMin, setQMin] = useState('');
   const [qMax, setQMax] = useState('');
+  // view preference, not a filter (survives "clear"): hide materials
+  // with nothing held under the current filters — with a location
+  // filter active this also hides everything stored only elsewhere
+  const [meaningfulOnly, setMeaningfulOnly] = useState(true);
 
   const filteredHoldings = useMemo(() => {
     const min = qMin === '' ? null : Number(qMin);
@@ -116,17 +128,17 @@ export function MaterialsPage() {
   );
   // Word-start strictness: a FILTER for "iron" must match Iron, not
   // Stileron — unlike the typo-tolerant search boxes.
-  const visibleRows = useMemo(
-    () =>
-      nameFilter.trim()
-        ? craftingRows.filter(
-            (r) =>
-              fuzzyScore(nameFilter, displayMaterialName(r.material.name)) >=
-              WORD_START_SCORE,
-          )
-        : craftingRows,
-    [craftingRows, nameFilter],
-  );
+  const visibleRows = useMemo(() => {
+    let rows = nameFilter.trim()
+      ? craftingRows.filter(
+          (r) =>
+            fuzzyScore(nameFilter, displayMaterialName(r.material.name)) >=
+            WORD_START_SCORE,
+        )
+      : craftingRows;
+    if (meaningfulOnly) rows = rows.filter((r) => r.total > 0);
+    return rows;
+  }, [craftingRows, nameFilter, meaningfulOnly]);
 
   const nameSuggestions = useMemo(() => {
     if (!nameFilter.trim()) return [];
@@ -137,7 +149,10 @@ export function MaterialsPage() {
   }, [craftingRows, nameFilter]);
 
   const filterLocHits = useMemo(
-    () => (filterLocUuid ? [] : fuzzyFilter(filterLocQuery, storageLocations, (l) => l.name, 8)),
+    () =>
+      filterLocUuid
+        ? []
+        : fuzzyFilter(filterLocQuery, storageLocations, (l) => l.name, 8, WORD_START_SCORE),
     [filterLocQuery, storageLocations, filterLocUuid],
   );
 
@@ -145,6 +160,7 @@ export function MaterialsPage() {
     nameFilter !== '' || filterLocUuid !== null || qMin !== '' || qMax !== '';
   const clearFilters = () => {
     setNameFilter('');
+    setNamePicked(null);
     setFilterLocQuery('');
     setFilterLocUuid(null);
     setQMin('');
@@ -160,7 +176,13 @@ export function MaterialsPage() {
         <div className={styles.formRow}>
           <div className={styles.field}>
             {subject ? (
-              <button className={styles.picked} onClick={() => setSubject(null)}>
+              <button
+                className={styles.picked}
+                onClick={() => {
+                  setSubject(null);
+                  setSubjectQuery('');
+                }}
+              >
                 {subject.name} ✕
               </button>
             ) : (
@@ -208,7 +230,13 @@ export function MaterialsPage() {
 
           <div className={styles.field}>
             {locationUuid ? (
-              <button className={styles.picked} onClick={() => setLocationUuid(null)}>
+              <button
+                className={styles.picked}
+                onClick={() => {
+                  setLocationUuid(null);
+                  setLocationQuery('');
+                }}
+              >
                 {locationsByUuid.get(locationUuid)?.name} ✕
               </button>
             ) : (
@@ -256,19 +284,40 @@ export function MaterialsPage() {
         <div className={styles.filterBar}>
           <span className={styles.filterLabel}>filter</span>
           <div className={styles.field}>
-            <Autocomplete
-              placeholder="Material name…"
-              query={nameFilter}
-              onQuery={setNameFilter}
-              hits={nameSuggestions}
-              keyOf={(n) => n}
-              onPick={setNameFilter}
-              renderHit={(n) => n}
-            />
+            {namePicked ? (
+              <button
+                className={styles.picked}
+                onClick={() => {
+                  setNamePicked(null);
+                  setNameFilter('');
+                }}
+              >
+                {namePicked} ✕
+              </button>
+            ) : (
+              <Autocomplete
+                placeholder="Material name…"
+                query={nameFilter}
+                onQuery={setNameFilter}
+                hits={nameSuggestions}
+                keyOf={(n) => n}
+                onPick={(n) => {
+                  setNameFilter(n);
+                  setNamePicked(n);
+                }}
+                renderHit={(n) => n}
+              />
+            )}
           </div>
           <div className={styles.field}>
             {filterLocUuid ? (
-              <button className={styles.picked} onClick={() => setFilterLocUuid(null)}>
+              <button
+                className={styles.picked}
+                onClick={() => {
+                  setFilterLocUuid(null);
+                  setFilterLocQuery('');
+                }}
+              >
                 {locationsByUuid.get(filterLocUuid)?.name} ✕
               </button>
             ) : (
@@ -309,6 +358,21 @@ export function MaterialsPage() {
               clear ✕
             </button>
           )}
+          <label
+            className={styles.switchWrap}
+            title="Hide materials with nothing held under the current filters"
+          >
+            <input
+              type="checkbox"
+              className={styles.switchInput}
+              checked={meaningfulOnly}
+              onChange={(e) => setMeaningfulOnly(e.target.checked)}
+            />
+            <span className={styles.switchTrack}>
+              <span className={styles.switchKnob} />
+            </span>
+            meaningful rows only
+          </label>
         </div>
 
         {isPending && <p className={styles.hint}>loading holdings…</p>}

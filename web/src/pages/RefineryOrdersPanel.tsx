@@ -1,21 +1,29 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
-import { ElementTile } from '@/components/ElementTile/ElementTile';
 import { useDiscardOrder, useTransferOrder, type RefineryOrder } from '@/lib/api/refinery';
-import { displayMaterialName, elementCodeFor } from '@/lib/elementCodes';
-import { fuzzyFilter } from '@/lib/fuzzy';
-import { resolveScanSignature } from '@/lib/scanSignatures';
+import { displayMaterialName } from '@/lib/elementCodes';
+import { fuzzyFilter, WORD_START_SCORE } from '@/lib/fuzzy';
 import type { LocationRow, MaterialRow } from '@/types/crafting';
 import styles from './RefineryOrdersPanel.module.scss';
 
-function etaLabel(eta: string | null): string {
+function etaLabel(eta: string | null, now: number): string {
   if (!eta) return '—';
-  const ms = new Date(eta).getTime() - Date.now();
+  const ms = new Date(eta).getTime() - now;
   if (ms <= 0) return 'ready';
   const totalMinutes = Math.round(ms / 60_000);
   const h = Math.floor(totalMinutes / 60);
   const m = totalMinutes % 60;
   return h > 0 ? `~${h}h ${m}m` : `~${m}m`;
+}
+
+/** "captured 3h 20m ago" — how fresh the pushed report is. */
+function capturedLabel(capturedAt: string, now: number): string {
+  const min = Math.max(0, Math.round((now - new Date(capturedAt).getTime()) / 60_000));
+  if (min < 1) return 'captured just now';
+  if (min < 60) return `captured ${min}m ago`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `captured ${h}h ${min % 60}m ago`;
+  return `captured ${Math.floor(h / 24)}d ${h % 24}h ago`;
 }
 
 /**
@@ -36,6 +44,13 @@ export function RefineryOrdersPanel({
   materialsByUuid: Map<string, MaterialRow>;
   recordedBuild: string;
 }) {
+  // live clock: countdowns tick and "ready" flips without a reload
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, []);
+
   const transfer = useTransferOrder();
   const discard = useDiscardOrder();
   const [transferFor, setTransferFor] = useState<number | null>(null);
@@ -47,21 +62,24 @@ export function RefineryOrdersPanel({
 
   const destHits = destUuid
     ? []
-    : fuzzyFilter(destQuery, storageLocations, (l) => l.name, 8);
+    : fuzzyFilter(destQuery, storageLocations, (l) => l.name, 8, WORD_START_SCORE);
 
   return (
     <section className={styles.panel}>
       <h3 className={styles.title}>Refinery orders</h3>
       {orders.map((o) => {
         const station = locationsByUuid.get(o.location_uuid)?.name ?? '(unknown station)';
-        const ready = o.eta !== null && new Date(o.eta).getTime() <= Date.now();
+        const ready = o.eta !== null && new Date(o.eta).getTime() <= now;
         return (
           <div key={o.id} className={styles.order}>
             <div className={styles.orderHead}>
               <span className={styles.station}>{station}</span>
               <span className={styles.orderNo}>order {o.order_number}</span>
               <span className={ready ? styles.etaReady : styles.eta}>
-                {etaLabel(o.eta)}
+                {etaLabel(o.eta, now)}
+              </span>
+              <span className={styles.captured} title={new Date(o.captured_at).toLocaleString()}>
+                {capturedLabel(o.captured_at, now)}
               </span>
               {discardFor === o.id ? (
                 <span className={styles.discardConfirm}>
@@ -85,7 +103,13 @@ export function RefineryOrdersPanel({
               ) : transferFor === o.id ? (
                 <span className={styles.destPicker}>
                   {destUuid ? (
-                    <button className={styles.destPicked} onClick={() => setDestUuid(null)}>
+                    <button
+                      className={styles.destPicked}
+                      onClick={() => {
+                        setDestUuid(null);
+                        setDestQuery('');
+                      }}
+                    >
                       {locationsByUuid.get(destUuid)?.name} ✕
                     </button>
                   ) : (
@@ -153,17 +177,8 @@ export function RefineryOrdersPanel({
             <div className={styles.yields}>
               {o.yields.map((y) => {
                 const material = materialsByUuid.get(y.material_uuid);
-                const code = material ? elementCodeFor(material.name) : null;
                 return (
                   <span key={`${y.material_uuid}-${y.quality}`} className={styles.yieldChip}>
-                    {code && material && (
-                      <ElementTile
-                        code={code}
-                        signature={resolveScanSignature(material)}
-                        size="2.2em"
-                        fontSize="0.7rem"
-                      />
-                    )}
                     {material ? displayMaterialName(material.name) : '(unknown)'}
                     <span className={styles.q}>q{y.quality}</span>
                     <span className={styles.qty}>{(y.yield_cscu / 100).toFixed(2)} SCU</span>
