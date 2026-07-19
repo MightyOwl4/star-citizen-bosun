@@ -40,14 +40,18 @@ export function TradeLogView({
     <section className={styles.panel}>
       <div className={styles.head}>
         <h3 className={styles.title}>Trade log</h3>
-        {trades.length > 0 && (
-          <span
-            className={balances.total >= 0 ? styles.balancePlus : styles.balanceMinus}
-            title="all trades tracked via Bosun: sells earn, buys spend"
-          >
-            {signed(balances.total)} aUEC
-          </span>
-        )}
+        <span
+          className={
+            balances.total > 0
+              ? styles.balancePlus
+              : balances.total < 0
+                ? styles.balanceMinus
+                : styles.balanceZero
+          }
+          title="all trades tracked via Bosun: sells earn, buys spend"
+        >
+          {signed(balances.total)} aUEC
+        </span>
       </div>
       {balances.perBuild.length > 1 && (
         <div className={styles.perBuild}>

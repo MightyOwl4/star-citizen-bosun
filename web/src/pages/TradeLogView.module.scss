@@ -20,16 +20,22 @@
 }
 
 .balancePlus,
-.balanceMinus {
+.balanceMinus,
+.balanceZero {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
 
 .head .balancePlus,
-.head .balanceMinus {
+.head .balanceMinus,
+.head .balanceZero {
   margin-inline-start: auto;
   font-size: 1.05rem;
+}
+
+.balanceZero {
+  color: var(--text-secondary);
 }
 
 .balancePlus {
