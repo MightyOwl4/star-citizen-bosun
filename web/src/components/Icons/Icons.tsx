@@ -55,6 +55,21 @@ export function CrateIcon({ size = 24, className }: IconProps) {
   );
 }
 
+/** Balance scales — the Trade section. */
+export function ScalesIcon({ size = 24, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden className={className}>
+      <g {...strokeProps}>
+        <path d="M50,22 L50,72" />
+        <path d="M22,32 L78,32" />
+        <path d="M34,76 L66,76" />
+        <path d="M22,32 L12,54 L32,54 Z" />
+        <path d="M78,32 L68,54 L88,54 Z" />
+      </g>
+    </svg>
+  );
+}
+
 /** Gear — the Settings section. */
 export function GearIcon({ size = 24, className }: IconProps) {
   return (

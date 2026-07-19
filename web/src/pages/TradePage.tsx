@@ -1,0 +1,135 @@
+/**
+ * Trade (feature 008): pricing over holdings + the trade ledger.
+ * Sub-tabs are router-based (/trade/market | /trade/log); the sell/buy
+ * actions live at the tab row's right end.
+ */
+import { useMemo, useState, type ReactNode } from 'react';
+import { Navigate, NavLink, useParams } from 'react-router';
+import { useGameVersion } from '@/app/gameVersion';
+import { useItems, useLocations, useMaterials } from '@/lib/api/crafting';
+import { useAllQualityTiers, useHoldings } from '@/lib/api/materials';
+import { useTransits } from '@/lib/api/logistics';
+import { useCommodityAverages, useMarketAverages } from '@/lib/api/prices';
+import { buildPriceBook } from '@/lib/trade';
+import { TradeDialog } from './TradeDialog';
+import { TradeLogView } from './TradeLogView';
+import { TradeMarketView } from './TradeMarketView';
+import styles from './TradePage.module.scss';
+
+const TABS = ['market', 'log'] as const;
+type Tab = (typeof TABS)[number];
+
+export function TradePage() {
+  const { tab: tabParam } = useParams();
+  const { selected: version } = useGameVersion();
+  const versionId = version?.id ?? null;
+  const { data: materials = [] } = useMaterials(versionId);
+  const { data: items = [] } = useItems(versionId);
+  const { data: locations = [] } = useLocations(versionId);
+  const { data: holdings = [] } = useHoldings();
+  const { data: allTiers = [] } = useAllQualityTiers(versionId);
+  const { data: transits = [] } = useTransits();
+  const { data: marketPrices = [] } = useMarketAverages();
+  const { data: commodityPrices = [] } = useCommodityAverages();
+
+  const [dialog, setDialog] = useState<'sell' | 'buy' | null>(null);
+
+  const materialsByUuid = useMemo(() => new Map(materials.map((m) => [m.uuid, m])), [materials]);
+  const itemsByUuid = useMemo(() => new Map(items.map((i) => [i.uuid, i])), [items]);
+  const locationsByUuid = useMemo(() => new Map(locations.map((l) => [l.uuid, l])), [locations]);
+  const storageLocations = useMemo(
+    () => locations.filter((l) => l.has_storage && !l.name.includes('PLACEHOLDER')),
+    [locations],
+  );
+  const commodityByItem = useMemo(
+    () =>
+      new Map(
+        items.filter((i) => i.commodity_uuid).map((i) => [i.uuid, i.commodity_uuid!]),
+      ),
+    [items],
+  );
+  const book = useMemo(
+    () => buildPriceBook(marketPrices, commodityPrices),
+    [marketPrices, commodityPrices],
+  );
+
+  if (!TABS.includes(tabParam as Tab)) {
+    return <Navigate to="/trade/market" replace />;
+  }
+  const tab = tabParam as Tab;
+
+  if (!version) return <p className={styles.hint}>No dataset synced yet.</p>;
+
+  const pricesSynced = marketPrices.length > 0 || commodityPrices.length > 0;
+
+  return (
+    <div className={styles.page}>
+      <nav className={styles.tabs}>
+        <TradeTab to="/trade/market" label="Market" />
+        <TradeTab to="/trade/log" label="Log" />
+        <span className={styles.tabAction}>
+          <button className={styles.sellBtn} onClick={() => setDialog('sell')}>
+            Sell…
+          </button>
+          <button className={styles.buyBtn} onClick={() => setDialog('buy')}>
+            Buy…
+          </button>
+        </span>
+      </nav>
+
+      {!pricesSynced && (
+        <p className={styles.hint}>
+          No price data synced yet — the UEX price sync hasn&rsquo;t run.
+          Assessment shows quantities only until it does.
+        </p>
+      )}
+
+      {tab === 'market' && (
+        <TradeMarketView
+          holdings={holdings}
+          materialsByUuid={materialsByUuid}
+          itemsByUuid={itemsByUuid}
+          commodityByItem={commodityByItem}
+          book={book}
+        />
+      )}
+      {tab === 'log' && (
+        <TradeLogView
+          materialsByUuid={materialsByUuid}
+          itemsByUuid={itemsByUuid}
+          locationsByUuid={locationsByUuid}
+        />
+      )}
+
+      {dialog !== null && (
+        <TradeDialog
+          mode={dialog}
+          holdings={holdings}
+          transits={transits}
+          storageLocations={storageLocations}
+          locationsByUuid={locationsByUuid}
+          materials={materials}
+          materialsByUuid={materialsByUuid}
+          itemsByUuid={itemsByUuid}
+          commodityByItem={commodityByItem}
+          allTiers={allTiers}
+          book={book}
+          recordedBuild={version.build}
+          onClose={() => setDialog(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+function TradeTab({ to, label }: { to: string; label: ReactNode }) {
+  return (
+    <NavLink
+      to={to}
+      className={({ isActive }) => (isActive ? styles.tabActive : styles.tab)}
+      data-label={typeof label === 'string' ? label : undefined}
+    >
+      {label}
+    </NavLink>
+  );
+}

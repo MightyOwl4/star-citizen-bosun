@@ -1,0 +1,30 @@
+# UEX price sync (feature 008): player-market averages per quality
+# bracket + commodity terminal prices, every 12 hours. Needs the
+# secrets SUPABASE_DB_URL (already set) and UEX_API_TOKEN (from the
+# user's UEX "My Apps" registration) — without the token the script
+# skips gracefully, keeping the workflow green until it's configured.
+name: prices
+
+on:
+  schedule:
+    - cron: '41 */12 * * *'
+  workflow_dispatch:
+
+jobs:
+  sync-prices:
+    runs-on: ubuntu-latest
+    if: ${{ vars.DATA_SYNC_ENABLED == 'true' }}
+    defaults:
+      run:
+        working-directory: tools/data-sync
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Sync UEX prices
+        env:
+          DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+          UEX_API_TOKEN: ${{ secrets.UEX_API_TOKEN }}
+        run: npm run sync:prices

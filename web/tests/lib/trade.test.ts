@@ -1,0 +1,164 @@
+import { uexBracketFor } from '@/lib/quality';
+import {
+  assessHoldings,
+  buildPriceBook,
+  cargoPickValid,
+  lineAmount,
+  planCargoDecrements,
+  resolveSellPrice,
+} from '@/lib/trade';
+import type { HoldingRow, TransitCargoRow } from '@/types/materials';
+import type { CommodityAvgRow, MarketPriceRow } from '@/types/trade';
+
+const STILERON = 'aaaaaaaa-0000-4000-8000-000000000001';
+const GEM_ITEM = 'bbbbbbbb-0000-4000-8000-000000000001';
+const GEM_COMMODITY = 'bbbbbbbb-0000-4000-8000-000000000002';
+
+const market = (partial: Partial<MarketPriceRow>): MarketPriceRow => ({
+  item_uuid: STILERON, quality_tier: 2, operation: 'sell', listings_count: 10,
+  price_avg: 800_000, price_avg_week: null, price_avg_month: 790_000,
+  fetched_at: '', ...partial,
+});
+
+const commodityAvg: CommodityAvgRow = {
+  uex_commodity_id: 5, commodity_uuid: STILERON, commodity_name: 'Stileron',
+  price_buy_avg: null, price_sell_avg: 120_000, fetched_at: '',
+};
+
+function holding(partial: Partial<HoldingRow>): HoldingRow {
+  return {
+    id: 1, user_id: 'u', material_uuid: STILERON, item_uuid: null,
+    location_uuid: 'loc', quality: 517, quantity: 2, unit: 'scu',
+    recorded_build: 'b', updated_at: '', ...partial,
+  };
+}
+
+describe('uexBracketFor', () => {
+  it('maps quality values onto UEX brackets (not game tiers)', () => {
+    expect(uexBracketFor(0)).toBe(0);
+    expect(uexBracketFor(330)).toBe(1);
+    expect(uexBracketFor(499)).toBe(1);
+    expect(uexBracketFor(517)).toBe(2);
+    expect(uexBracketFor(747)).toBe(4);
+    expect(uexBracketFor(949)).toBe(6);
+    // the game splits 950-998 / 999-1000; UEX merges them
+    expect(uexBracketFor(964)).toBe(7);
+    expect(uexBracketFor(1000)).toBe(7);
+  });
+});
+
+describe('resolveSellPrice', () => {
+  it('prefers a confident market bracket (30d window)', () => {
+    const book = buildPriceBook([market({})], [commodityAvg]);
+    const p = resolveSellPrice(book, [STILERON], 517);
+    expect(p).toEqual({ unitPrice: 790_000, source: 'market', lowEvidence: false });
+  });
+
+  it('falls back to the terminal baseline when the bracket is missing or weak', () => {
+    const book = buildPriceBook(
+      [market({ quality_tier: 7, listings_count: 1, price_avg_month: 5_000_000 })],
+      [commodityAvg],
+    );
+    // missing bracket entirely
+    expect(resolveSellPrice(book, [STILERON], 517)).toMatchObject({
+      unitPrice: 120_000,
+      source: 'terminal',
+    });
+    // weak market evidence loses to the terminal
+    expect(resolveSellPrice(book, [STILERON], 1000)).toMatchObject({
+      unitPrice: 120_000,
+      source: 'terminal',
+    });
+  });
+
+  it('uses weak market evidence (flagged) only when no terminal price exists', () => {
+    const book = buildPriceBook(
+      [market({ item_uuid: GEM_COMMODITY, quality_tier: 7, listings_count: 1, price_avg_month: 88_900 })],
+      [],
+    );
+    const p = resolveSellPrice(book, [GEM_ITEM, GEM_COMMODITY], 964);
+    expect(p).toEqual({ unitPrice: 88_900, source: 'market', lowEvidence: true });
+  });
+
+  it('returns null when nothing is known', () => {
+    const book = buildPriceBook([], []);
+    expect(resolveSellPrice(book, [STILERON], 517).unitPrice).toBeNull();
+  });
+});
+
+describe('assessHoldings', () => {
+  it('values buckets across locations and sums the fleet total', () => {
+    const book = buildPriceBook([market({})], [commodityAvg]);
+    const holdings = [
+      holding({ id: 1, quality: 517, quantity: 2 }),
+      holding({ id: 2, quality: 517, quantity: 1, location_uuid: 'loc2' }),
+      holding({ id: 3, quality: 330, quantity: 4 }), // no market bracket → terminal
+    ];
+    const { rows, totalValue } = assessHoldings(holdings, new Map(), book);
+    expect(rows).toHaveLength(1);
+    const [r] = rows;
+    expect(r.totalQuantity).toBe(7);
+    const q517 = r.buckets.find((b) => b.quality === 517)!;
+    expect(q517.quantity).toBe(3);
+    expect(q517.value).toBe(3 * 790_000);
+    const q330 = r.buckets.find((b) => b.quality === 330)!;
+    expect(q330.price.source).toBe('terminal');
+    expect(q330.value).toBe(4 * 120_000);
+    expect(totalValue).toBe(3 * 790_000 + 4 * 120_000);
+    expect(r.hasUnpriced).toBe(false);
+  });
+
+  it('gems price via their commodity uuid; unpriced buckets are flagged', () => {
+    const book = buildPriceBook(
+      [market({ item_uuid: GEM_COMMODITY, quality_tier: 7, price_avg_month: 88_900 })],
+      [],
+    );
+    const holdings = [
+      holding({ id: 1, material_uuid: null, item_uuid: GEM_ITEM, unit: 'count', quality: 964, quantity: 12 }),
+      holding({ id: 2, material_uuid: null, item_uuid: GEM_ITEM, unit: 'count', quality: 100, quantity: 3 }),
+    ];
+    const { rows, totalValue } = assessHoldings(
+      holdings,
+      new Map([[GEM_ITEM, GEM_COMMODITY]]),
+      book,
+    );
+    const [r] = rows;
+    expect(r.unit).toBe('count');
+    expect(r.buckets.find((b) => b.quality === 964)!.value).toBe(12 * 88_900);
+    expect(r.buckets.find((b) => b.quality === 100)!.value).toBeNull();
+    expect(r.hasUnpriced).toBe(true);
+    expect(totalValue).toBe(12 * 88_900);
+  });
+});
+
+describe('cargo picks', () => {
+  const cargo = (partial: Partial<TransitCargoRow>): TransitCargoRow => ({
+    id: 1, transit_id: 9, material_uuid: STILERON, item_uuid: null,
+    quality: 517, quantity: 5, unit: 'scu', recorded_build: 'b', ...partial,
+  });
+
+  it('validates 0 < take ≤ carried', () => {
+    expect(cargoPickValid({ cargo: cargo({}), take: 5 })).toBe(true);
+    expect(cargoPickValid({ cargo: cargo({}), take: 5.01 })).toBe(false);
+    expect(cargoPickValid({ cargo: cargo({}), take: 0 })).toBe(false);
+  });
+
+  it('plans partial subtraction; full take deletes', () => {
+    expect(
+      planCargoDecrements([
+        { cargo: cargo({ id: 1, quantity: 5 }), take: 2 },
+        { cargo: cargo({ id: 2, quantity: 5 }), take: 5 },
+      ]),
+    ).toEqual([
+      { id: 1, quantity: 3 },
+      { id: 2, quantity: null },
+    ]);
+  });
+});
+
+describe('lineAmount', () => {
+  it('settles in whole aUEC', () => {
+    expect(lineAmount(0.76, 790_000)).toBe(600_400);
+    expect(lineAmount(3, 88_900)).toBe(266_700);
+  });
+});

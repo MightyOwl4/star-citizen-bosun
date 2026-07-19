@@ -1,0 +1,46 @@
+@use '../styles/mixins';
+
+.page {
+  --accent: var(--accent-pipeline);
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 1200px;
+  margin-inline: auto;
+}
+
+.tabs {
+  @include mixins.tab-bar;
+}
+
+.tab,
+.tabActive {
+  @include mixins.tab;
+}
+
+.tabActive {
+  @include mixins.tab-active;
+}
+
+.tabAction {
+  margin-inline-start: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-bottom: var(--space-1);
+}
+
+.sellBtn {
+  @include mixins.btn-primary;
+}
+
+.buyBtn {
+  @include mixins.btn-ghost;
+}
+
+.hint {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  padding: var(--space-2);
+}

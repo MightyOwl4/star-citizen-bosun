@@ -44,6 +44,8 @@ const AUTH_WRITE = new Set([
   'refinery_order_yields',
   'transits',
   'transit_cargo',
+  'trades',
+  'trade_lines',
 ]);
 
 // reviewed SECURITY DEFINER functions in public

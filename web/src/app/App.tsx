@@ -23,6 +23,7 @@ import { MaterialsPage } from '@/pages/MaterialsPage';
 import { PrivacyPage } from '@/pages/PrivacyPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { ThanksPage } from '@/pages/ThanksPage';
+import { TradePage } from '@/pages/TradePage';
 
 export function App() {
   // Re-key the whole route tree on the acting user so every mounted
@@ -51,6 +52,11 @@ export function App() {
         <Route
           path="/catalog"
           element={<RequireAuth><CatalogPage /></RequireAuth>}
+        />
+        <Route path="/trade" element={<Navigate to="/trade/market" replace />} />
+        <Route
+          path="/trade/:tab"
+          element={<RequireAuth><TradePage /></RequireAuth>}
         />
         {/* second-tier navigation is router-based so it survives
             refresh/deep links */}

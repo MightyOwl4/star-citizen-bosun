@@ -1,0 +1,50 @@
+// Row shapes for feature 008 (supabase/migrations/00020).
+
+/** Player-marketplace average per (item, UEX bracket, operation). */
+export interface MarketPriceRow {
+  item_uuid: string;
+  quality_tier: number;
+  operation: 'buy' | 'sell';
+  /** active listings behind the average — the confidence signal */
+  listings_count: number;
+  price_avg: number | null;
+  price_avg_week: number | null;
+  price_avg_month: number | null;
+  fetched_at: string;
+}
+
+/** Per-commodity terminal baseline (from the UEX commodities list). */
+export interface CommodityAvgRow {
+  uex_commodity_id: number;
+  commodity_uuid: string | null;
+  commodity_name: string;
+  price_buy_avg: number | null;
+  price_sell_avg: number | null;
+  fetched_at: string;
+}
+
+export interface TradeRow {
+  id: number;
+  user_id: string;
+  direction: 'buy' | 'sell';
+  facility: 'commodity' | 'uex' | 'discord';
+  peer_handle: string;
+  location_uuid: string | null;
+  transit_id: number | null;
+  traded_at: string;
+}
+
+/** Same subject semantics as HoldingRow, plus the agreed pricing. */
+export interface TradeLineRow {
+  id: number;
+  trade_id: number;
+  material_uuid: string | null;
+  item_uuid: string | null;
+  quality: number | null;
+  quantity: number;
+  unit: 'scu' | 'count';
+  /** aUEC per unit */
+  unit_price: number;
+  /** line total as dealt */
+  amount: number;
+}

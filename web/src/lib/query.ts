@@ -48,4 +48,11 @@ export const queryKeys = {
     ['presets', userId, itemUuid] as const,
   refinery: (userId: string) => ['refinery', userId] as const,
   transits: (userId: string) => ['transits', userId] as const,
+  // price snapshots are global (cron-written), not user- or
+  // version-scoped — freshness rides on fetched_at
+  prices: {
+    market: ['prices', 'market'] as const,
+    commodities: ['prices', 'commodities'] as const,
+  },
+  trades: (userId: string) => ['trades', userId] as const,
 } as const;

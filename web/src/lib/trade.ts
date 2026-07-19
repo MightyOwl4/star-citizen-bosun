@@ -1,0 +1,193 @@
+/**
+ * Trade helpers (pure — unit tested): bucket price resolution over the
+ * synced UEX data, holdings assessment, and the sell-side stock
+ * arithmetic (locations and transits both allow partial subtraction).
+ */
+import { uexBracketFor } from '@/lib/quality';
+import type { HoldingRow, TransitCargoRow } from '@/types/materials';
+import type { CommodityAvgRow, MarketPriceRow } from '@/types/trade';
+
+/** Below this many active listings a market average is weak evidence. */
+export const CONFIDENT_LISTINGS_MIN = 3;
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+// ---- price book -----------------------------------------------------
+
+export interface PriceBook {
+  /** sell averages keyed by `${uuid}|${uexBracket}` */
+  marketSell: Map<string, MarketPriceRow>;
+  /** terminal sell baseline keyed by commodity uuid */
+  terminalSell: Map<string, number>;
+}
+
+export function buildPriceBook(
+  market: MarketPriceRow[],
+  commodities: CommodityAvgRow[],
+): PriceBook {
+  const marketSell = new Map<string, MarketPriceRow>();
+  for (const m of market) {
+    if (m.operation !== 'sell') continue;
+    marketSell.set(`${m.item_uuid}|${m.quality_tier}`, m);
+  }
+  const terminalSell = new Map<string, number>();
+  for (const c of commodities) {
+    if (c.commodity_uuid && c.price_sell_avg !== null && c.price_sell_avg > 0) {
+      terminalSell.set(c.commodity_uuid, Number(c.price_sell_avg));
+    }
+  }
+  return { marketSell, terminalSell };
+}
+
+export interface ResolvedPrice {
+  unitPrice: number | null;
+  source: 'market' | 'terminal' | null;
+  /** true when the price rests on fewer listings than the threshold */
+  lowEvidence: boolean;
+}
+
+/**
+ * Preference order: confident marketplace bracket average (30d window,
+ * falling back to the current one) → terminal baseline → weak market
+ * average (flagged) → nothing. `uuids` lists every uuid the subject is
+ * known by (a gem holding: item uuid + its commodity uuid).
+ */
+export function resolveSellPrice(
+  book: PriceBook,
+  uuids: string[],
+  quality: number | null,
+): ResolvedPrice {
+  const bracket = quality === null ? 0 : uexBracketFor(quality);
+  let weak: MarketPriceRow | null = null;
+  for (const uuid of uuids) {
+    const m = book.marketSell.get(`${uuid}|${bracket}`);
+    if (!m) continue;
+    const price = m.price_avg_month ?? m.price_avg;
+    if (price === null) continue;
+    if (m.listings_count >= CONFIDENT_LISTINGS_MIN) {
+      return { unitPrice: Number(price), source: 'market', lowEvidence: false };
+    }
+    weak ??= m;
+  }
+  for (const uuid of uuids) {
+    const t = book.terminalSell.get(uuid);
+    if (t !== undefined) return { unitPrice: t, source: 'terminal', lowEvidence: false };
+  }
+  if (weak) {
+    return {
+      unitPrice: Number(weak.price_avg_month ?? weak.price_avg),
+      source: 'market',
+      lowEvidence: true,
+    };
+  }
+  return { unitPrice: null, source: null, lowEvidence: false };
+}
+
+// ---- assessment -----------------------------------------------------
+
+export interface AssessmentBucket {
+  quality: number | null;
+  quantity: number;
+  price: ResolvedPrice;
+  /** quantity × unit price; null when unpriced */
+  value: number | null;
+}
+
+export interface AssessmentRow {
+  /** primary subject uuid — material, or the item uuid for gems */
+  subjectUuid: string;
+  kind: 'material' | 'item';
+  unit: 'scu' | 'count';
+  buckets: AssessmentBucket[];
+  totalQuantity: number;
+  /** sum of priced buckets */
+  totalValue: number;
+  /** true when any bucket had no price at all */
+  hasUnpriced: boolean;
+}
+
+/**
+ * Value everything owned. Buckets are exact quality values (holdings
+ * are quantized to tier constants anyway); the view lays them out.
+ * `commodityByItem` maps item uuid → commodity uuid so gems price
+ * under whichever uuid UEX actually lists.
+ */
+export function assessHoldings(
+  holdings: HoldingRow[],
+  commodityByItem: Map<string, string>,
+  book: PriceBook,
+): { rows: AssessmentRow[]; totalValue: number } {
+  const rows = new Map<string, AssessmentRow>();
+  for (const h of holdings) {
+    const subjectUuid = h.material_uuid ?? h.item_uuid;
+    if (!subjectUuid) continue;
+    const kind = h.material_uuid !== null ? 'material' : 'item';
+    const row = rows.get(subjectUuid) ?? {
+      subjectUuid,
+      kind,
+      unit: h.unit,
+      buckets: [],
+      totalQuantity: 0,
+      totalValue: 0,
+      hasUnpriced: false,
+    };
+    rows.set(subjectUuid, row);
+    const qty = Number(h.quantity);
+    row.totalQuantity = round2(row.totalQuantity + qty);
+    const bucket = row.buckets.find((b) => b.quality === h.quality);
+    if (bucket) {
+      bucket.quantity = round2(bucket.quantity + qty);
+      bucket.value = bucket.price.unitPrice === null
+        ? null
+        : Math.round(bucket.quantity * bucket.price.unitPrice);
+    } else {
+      const uuids =
+        kind === 'material'
+          ? [subjectUuid]
+          : [subjectUuid, ...(commodityByItem.has(subjectUuid)
+              ? [commodityByItem.get(subjectUuid)!]
+              : [])];
+      const price = resolveSellPrice(book, uuids, h.quality);
+      row.buckets.push({
+        quality: h.quality,
+        quantity: qty,
+        price,
+        value: price.unitPrice === null ? null : Math.round(qty * price.unitPrice),
+      });
+    }
+  }
+  let totalValue = 0;
+  for (const row of rows.values()) {
+    row.buckets.sort((a, b) => (b.quality ?? -1) - (a.quality ?? -1));
+    row.totalValue = row.buckets.reduce((acc, b) => acc + (b.value ?? 0), 0);
+    row.hasUnpriced = row.buckets.some((b) => b.value === null);
+    totalValue += row.totalValue;
+  }
+  return { rows: [...rows.values()], totalValue };
+}
+
+// ---- sell-side stock arithmetic ------------------------------------
+
+export interface CargoPick {
+  cargo: TransitCargoRow;
+  take: number;
+}
+
+export function cargoPickValid(p: CargoPick): boolean {
+  return p.take > 0 && p.take <= Number(p.cargo.quantity);
+}
+
+/** Partial subtraction from transit cargo — null quantity = delete. */
+export function planCargoDecrements(
+  picks: CargoPick[],
+): Array<{ id: number; quantity: number | null }> {
+  return picks.map((p) => {
+    const rest = round2(Number(p.cargo.quantity) - p.take);
+    return { id: p.cargo.id, quantity: rest > 0 ? rest : null };
+  });
+}
+
+/** aUEC deals settle in whole credits. */
+export function lineAmount(quantity: number, unitPrice: number): number {
+  return Math.round(quantity * unitPrice);
+}

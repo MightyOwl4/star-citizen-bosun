@@ -24,3 +24,20 @@ export function tierTitle(tier: number): string {
   const [lo, hi] = QUALITY_BRACKETS[tier];
   return `Quality tier T${tier}: ${lo} – ${hi}`;
 }
+
+/**
+ * UEX marketplace quality brackets (feature 008) — close to but NOT
+ * the in-game tiers (UEX: 1=Q1–499, 2=Q500–599, …, 7=Q950–1000; the
+ * game splits 950–998/999–1000 and 0–399/400–599 differently). Always
+ * map from the actual quality VALUE, never from a tier index.
+ */
+export function uexBracketFor(quality: number): number {
+  if (quality <= 0) return 0;
+  if (quality <= 499) return 1;
+  if (quality <= 599) return 2;
+  if (quality <= 699) return 3;
+  if (quality <= 799) return 4;
+  if (quality <= 899) return 5;
+  if (quality <= 949) return 6;
+  return 7;
+}

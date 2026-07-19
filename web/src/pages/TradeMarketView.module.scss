@@ -1,0 +1,126 @@
+@use '../styles/mixins';
+
+.panel {
+  @include mixins.panel;
+
+  padding: var(--space-3) var(--space-4);
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.title {
+  @include mixins.section-label;
+
+  font-size: 0.92rem;
+}
+
+.grandTotal {
+  margin-inline-start: auto;
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.row {
+  padding: var(--space-2) 0;
+
+  & + & {
+    border-top: 1px solid var(--border);
+  }
+}
+
+.rowHead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin-bottom: var(--space-1);
+}
+
+.name {
+  font-weight: 600;
+}
+
+.rowQty {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.rowTotal {
+  margin-inline-start: auto;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.unpricedMark {
+  color: var(--warning);
+}
+
+.buckets {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.bucket,
+.bucketWeak,
+.bucketUnpriced {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-1);
+  padding: var(--space-1) var(--space-2);
+  font-size: 0.88rem;
+}
+
+// terminal-sourced / thin-evidence prices speak more quietly
+.bucketWeak {
+  border-style: dashed;
+
+  .unitPrice,
+  .value {
+    color: var(--text-secondary);
+  }
+}
+
+.bucketUnpriced {
+  opacity: 0.6;
+}
+
+.q {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+
+.qty {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.unitPrice {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.hint {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  padding: var(--space-2) 0;
+}

@@ -1,0 +1,166 @@
+@use '../styles/mixins';
+
+.panel {
+  @include mixins.panel;
+
+  padding: var(--space-3) var(--space-4);
+}
+
+.title {
+  @include mixins.section-label;
+
+  font-size: 0.92rem;
+  margin-bottom: var(--space-2);
+}
+
+.trade {
+  padding: var(--space-2) 0;
+
+  & + & {
+    border-top: 1px solid var(--border);
+  }
+}
+
+.tradeHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-1);
+}
+
+.date {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.sellTag,
+.buyTag {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.sellTag {
+  color: var(--success);
+}
+
+.buyTag {
+  color: var(--warning);
+}
+
+.facility {
+  font-weight: 600;
+}
+
+.peer {
+  font-weight: 400;
+  font-style: italic;
+  color: var(--text-secondary);
+  margin-inline-start: var(--space-2);
+}
+
+.place {
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+}
+
+.total {
+  margin-inline-start: auto;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.deleteTrigger {
+  @include mixins.btn-ghost;
+
+  color: var(--text-secondary);
+
+  &:hover {
+    color: var(--danger);
+    border-color: var(--danger);
+  }
+}
+
+.deleteConfirm {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.deleteWarn {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.deleteBtn {
+  @include mixins.btn-ghost;
+
+  color: var(--danger);
+  border-color: var(--danger);
+
+  &:hover:not(:disabled) {
+    background: var(--danger);
+    color: var(--on-accent);
+  }
+}
+
+.cancel {
+  background: transparent;
+  color: var(--text-secondary);
+  border: 0;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--danger);
+  }
+}
+
+.lines {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.lineChip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-1);
+  padding: var(--space-1) var(--space-2);
+  font-size: 0.88rem;
+}
+
+.q {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+
+.qty {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.unitPrice {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.amount {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.hint {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  padding: var(--space-2) 0;
+}
