@@ -1,22 +1,59 @@
+import type { ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { Layout } from '@/app/Layout';
+import { SignInGate } from '@/components/SignInGate/SignInGate';
+import { useAuth } from '@/lib/auth';
+
+/** The app makes little sense without an account: everything except
+ * the home page requires a session. Signed out, the sign-in gate
+ * renders IN PLACE — the URL is preserved and OAuth returns the user
+ * to it. During session restore nothing renders (prevents deep links
+ * flashing the gate on refresh). */
+function RequireAuth({ children }: { children: ReactNode }) {
+  const { session, loading } = useAuth();
+  if (loading) return null;
+  if (!session) return <SignInGate />;
+  return <>{children}</>;
+}
 import { HomePage } from '@/pages/HomePage';
 import { CraftingPage } from '@/pages/CraftingPage';
 import { CraftingDetailPage } from '@/pages/CraftingDetailPage';
 import { CatalogPage } from '@/pages/CatalogPage';
 import { MaterialsPage } from '@/pages/MaterialsPage';
+import { PrivacyPage } from '@/pages/PrivacyPage';
+import { SettingsPage } from '@/pages/SettingsPage';
 
 export function App() {
+  // Re-key the whole route tree on the acting user so every mounted
+  // page re-reads currentUserId() after sign-in/out.
+  const { userId } = useAuth();
   return (
-    <Routes>
+    <Routes key={userId}>
       <Route element={<Layout />}>
         <Route path="/" element={<HomePage />} />
         {/* "Materials" = the player's holdings (renamed from Inventory
             2026-07-18); the game-data browser moved to /catalog */}
-        <Route path="/materials" element={<MaterialsPage />} />
-        <Route path="/crafting" element={<CraftingPage />} />
-        <Route path="/crafting/:blueprintUuid" element={<CraftingDetailPage />} />
-        <Route path="/catalog" element={<CatalogPage />} />
+        <Route
+          path="/materials"
+          element={<RequireAuth><MaterialsPage /></RequireAuth>}
+        />
+        <Route
+          path="/crafting"
+          element={<RequireAuth><CraftingPage /></RequireAuth>}
+        />
+        <Route
+          path="/crafting/:blueprintUuid"
+          element={<RequireAuth><CraftingDetailPage /></RequireAuth>}
+        />
+        <Route
+          path="/catalog"
+          element={<RequireAuth><CatalogPage /></RequireAuth>}
+        />
+        <Route
+          path="/settings"
+          element={<RequireAuth><SettingsPage /></RequireAuth>}
+        />
+        <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/inventory" element={<Navigate to="/materials" replace />} />
       </Route>
     </Routes>

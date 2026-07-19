@@ -38,11 +38,70 @@
   letter-spacing: 0.14em;
 }
 
+// breakpoint where the full header no longer fits (seen congested at
+// iPad Pro 1024) — below it, .menus collapses behind the burger
+$narrow: 1180px;
+
+.burger {
+  display: none;
+  background: transparent;
+  border: 0;
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: var(--space-2);
+  margin-inline-start: auto;
+
+  &:hover {
+    color: var(--text-primary);
+  }
+
+  @media (max-width: $narrow) {
+    display: inline-flex;
+  }
+}
+
+.menus,
+.menusOpen {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex: 1;
+  align-self: stretch;
+}
+
+@media (max-width: $narrow) {
+  .menus {
+    display: none;
+  }
+
+  .menusOpen {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    z-index: 20;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-3);
+    width: min(320px, 92vw);
+    padding: var(--space-4);
+    background: var(--bg-raised);
+    border: 1px solid var(--border);
+    border-top: 0;
+    border-radius: 0 0 var(--radius-1) var(--radius-1);
+  }
+}
+
 .nav {
   display: flex;
   gap: var(--space-4);
   align-self: stretch;
   margin-inline-start: var(--space-3); // breathing room after the brand
+
+  @media (max-width: $narrow) {
+    flex-direction: column;
+    gap: var(--space-2);
+    margin-inline-start: 0;
+  }
 }
 
 .link,
@@ -82,6 +141,9 @@
 }
 
 .footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
   padding: var(--space-2) var(--space-4);
   border-top: 1px solid var(--border);
   color: var(--text-secondary);
@@ -90,4 +152,9 @@
   a {
     color: var(--accent);
   }
+}
+
+.footerLink {
+  margin-inline-start: auto;
+  white-space: nowrap;
 }

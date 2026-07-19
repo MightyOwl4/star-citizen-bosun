@@ -1,0 +1,97 @@
+/**
+ * Auth context (feature 006): wraps the Supabase session, keeps
+ * session.ts's synchronous currentUserId() in step, and exposes
+ * sign-in/out. Providers: Discord + Google only (no email regs).
+ */
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from 'react';
+import type { Session } from '@supabase/supabase-js';
+import { supabase } from '@/lib/supabase/client';
+import { currentUserId, setSessionUserId } from '@/lib/session';
+
+export type AuthProviderName = 'discord' | 'google';
+
+interface AuthState {
+  session: Session | null;
+  /** Resolved id every query runs as (session, or dev fallback pre-00016). */
+  userId: string;
+  /** True until the persisted session (if any) has been restored. */
+  loading: boolean;
+  signIn: (provider: AuthProviderName) => Promise<void>;
+  signOut: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthState | null>(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [session, setSession] = useState<Session | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    // onAuthStateChange fires INITIAL_SESSION after restore, then
+    // SIGNED_IN / SIGNED_OUT / TOKEN_REFRESHED as they happen.
+    const { data } = supabase.auth.onAuthStateChange((_event, s) => {
+      setSessionUserId(s?.user.id ?? null);
+      setSession(s);
+      setLoading(false);
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  const signIn = async (provider: AuthProviderName) => {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider,
+      // full URL, not origin: signing in from a gated deep link puts
+      // the user back exactly where they were headed (needs the
+      // wildcard redirect patterns in the Supabase allow-list)
+      options: { redirectTo: window.location.href },
+    });
+    if (error) throw new Error(error.message);
+  };
+
+  const signOut = async () => {
+    const { error } = await supabase.auth.signOut();
+    if (error) throw new Error(error.message);
+  };
+
+  return (
+    <AuthContext.Provider
+      value={{ session, userId: session?.user.id ?? currentUserId(), loading, signIn, signOut }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth(): AuthState {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth outside AuthProvider');
+  return ctx;
+}
+
+/** Null outside AuthProvider — for components that must also render
+ * in provider-less contexts (unit tests, storybook-style harnesses). */
+export function useOptionalAuth(): AuthState | null {
+  return useContext(AuthContext);
+}
+
+/** Display name for the signed-in user (provider metadata, id tail last). */
+export function displayHandle(session: Session): string {
+  const meta = session.user.user_metadata as Record<string, unknown>;
+  const name = meta.custom_claims && typeof meta.custom_claims === 'object'
+    ? (meta.custom_claims as Record<string, unknown>).global_name
+    : undefined;
+  return (
+    (typeof name === 'string' && name) ||
+    (typeof meta.full_name === 'string' && meta.full_name) ||
+    (typeof meta.name === 'string' && meta.name) ||
+    (typeof meta.preferred_username === 'string' && meta.preferred_username) ||
+    session.user.email ||
+    session.user.id.slice(0, 8)
+  );
+}

@@ -1,0 +1,69 @@
+import styles from './PrivacyPage.module.scss';
+
+/**
+ * Public page (outside the auth gate) — required by Google's OAuth
+ * brand verification and honest to a fault: this is a hobby project
+ * with no monetization and no tracking.
+ */
+export function PrivacyPage() {
+  return (
+    <article className={styles.page}>
+      <h1>Privacy</h1>
+      <p className={styles.updated}>Last updated: 2026-07-19</p>
+
+      <p>
+        Bosun is a free, non-commercial hobby project for Star Citizen
+        players. There are no ads, no analytics, no tracking pixels, and
+        no selling or sharing of your data — ever. This page lists the
+        little we do store and why.
+      </p>
+
+      <h2>What we store</h2>
+      <ul>
+        <li>
+          <strong>Your account</strong> — when you sign in with Discord or
+          Google, our database (hosted on Supabase) keeps your e-mail
+          address, provider account id, and display name. That&rsquo;s
+          what makes your data yours and nobody else&rsquo;s.
+        </li>
+        <li>
+          <strong>What you put in</strong> — material holdings, refinery
+          orders, craft presets, and similar game data you enter or
+          capture. It&rsquo;s visible only to your account.
+        </li>
+        <li>
+          <strong>Error reports</strong> — if something breaks we may use
+          Sentry to collect the error, which can include your IP address
+          and browser details. Used solely for fixing bugs.
+        </li>
+        <li>
+          <strong>Browser storage</strong> — your session token and UI
+          preferences (like the theme) live in your own browser&rsquo;s
+          local storage. No third-party cookies.
+        </li>
+      </ul>
+
+      <h2>Who else is involved</h2>
+      <p>
+        Sign-in is handled by Discord or Google under their own privacy
+        policies; we only receive the basics listed above. Data lives on
+        Supabase&rsquo;s infrastructure. Game data (items, materials,
+        locations) comes from public community sources and contains
+        nothing about you.
+      </p>
+
+      <h2>Deleting your data</h2>
+      <p>
+        Ask, and your account and everything under it is deleted.
+        Self-service deletion is planned; until then, contact the
+        operator (see below).
+      </p>
+
+      <h2>Contact</h2>
+      <p>
+        Bosun is run by a single player. Reach the operator on Discord
+        (<span className={styles.mono}>mightyowl4</span>).
+      </p>
+    </article>
+  );
+}

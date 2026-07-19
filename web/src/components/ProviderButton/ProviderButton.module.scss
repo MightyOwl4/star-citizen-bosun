@@ -1,0 +1,54 @@
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 220px;
+}
+
+%provider {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 12px;
+  height: 40px;
+  border-radius: var(--radius-1);
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+// Discord brand kit: white Clyde on blurple
+.discord {
+  @extend %provider;
+
+  background: #5865f2;
+  border: 1px solid #5865f2;
+  color: #fff;
+
+  &:hover {
+    background: #4752c4;
+    border-color: #4752c4;
+  }
+}
+
+// Google identity branding: light scheme — white surface, #1f1f1f
+// label, #747775 outline, unmodified four-color G (fixed colors on
+// purpose: brand buttons don't follow the app theme)
+.google {
+  @extend %provider;
+
+  background: #fff;
+  border: 1px solid #747775;
+  color: #1f1f1f;
+
+  &:hover {
+    background: #f2f2f2;
+  }
+}
+
+.error {
+  color: var(--danger);
+  font-size: 0.8rem;
+}

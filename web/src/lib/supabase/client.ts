@@ -10,4 +10,14 @@ if (!url || !anonKey) {
   );
 }
 
-export const supabase = createClient<Database>(url, anonKey);
+// PKCE flow (feature 006): the OAuth callback lands on any route with
+// ?code=…; detectSessionInUrl exchanges it (verifier in localStorage)
+// and strips the params. Session persists across reloads.
+export const supabase = createClient<Database>(url, anonKey, {
+  auth: {
+    flowType: 'pkce',
+    detectSessionInUrl: true,
+    persistSession: true,
+    autoRefreshToken: true,
+  },
+});

@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import { Logo } from '@/components/Logo/Logo';
 import { AnvilIcon, CrateIcon, PickaxeIcon } from '@/components/Icons/Icons';
+import { useOptionalAuth } from '@/lib/auth';
 import styles from './HomePage.module.scss';
 
 const SECTIONS = [
@@ -25,6 +26,8 @@ const SECTIONS = [
 ];
 
 export function HomePage() {
+  const auth = useOptionalAuth();
+  const signedOut = auth !== null && !auth.loading && auth.session === null;
   return (
     <div className={styles.page}>
       <section className={styles.hero}>
@@ -33,6 +36,12 @@ export function HomePage() {
         <p className={styles.tagline}>
           Every captain&rsquo;s trusted companion in the &rsquo;verse.
         </p>
+        {signedOut && (
+          <p className={styles.boardingCall}>
+            Sign in (top right) to come aboard — your materials, orders,
+            and presets live under your account.
+          </p>
+        )}
       </section>
       <div className={styles.cards}>
         {SECTIONS.map(({ to, title, blurb, Icon }) => (

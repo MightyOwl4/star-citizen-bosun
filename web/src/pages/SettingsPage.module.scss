@@ -1,0 +1,147 @@
+@use '../styles/mixins';
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 44rem;
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+}
+
+.card {
+  @include mixins.panel;
+
+  padding: var(--space-3) var(--space-4);
+}
+
+.dangerCard {
+  @include mixins.panel;
+
+  padding: var(--space-3) var(--space-4);
+  border-color: var(--danger);
+}
+
+.section {
+  @include mixins.section-label;
+
+  margin-bottom: var(--space-3);
+}
+
+.subsection {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  margin: var(--space-3) 0 var(--space-2);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.label {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.value {
+  font-weight: 600;
+}
+
+.meta {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-family: var(--font-mono);
+}
+
+.identities {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-1);
+}
+
+.provider {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--accent);
+  min-width: 4.5rem;
+}
+
+.hint {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  margin-top: var(--space-2);
+}
+
+.dangerText {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  flex: 1;
+  min-width: 240px;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  color: var(--text-primary);
+}
+
+.dangerBtn {
+  @include mixins.btn-ghost;
+
+  color: var(--danger);
+  border-color: var(--danger);
+
+  &:hover:not(:disabled) {
+    background: var(--danger);
+    color: var(--on-accent);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.cancelBtn {
+  background: transparent;
+  border: 0;
+  color: var(--text-secondary);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--text-primary);
+  }
+}
+
+.confirmBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.confirmInput {
+  @include mixins.control;
+
+  font-family: var(--font-mono);
+}
+
+.error {
+  color: var(--danger);
+  font-size: 0.85rem;
+}

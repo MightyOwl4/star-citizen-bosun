@@ -54,3 +54,16 @@ export function CrateIcon({ size = 24, className }: IconProps) {
     </svg>
   );
 }
+
+/** Gear — the Settings section. */
+export function GearIcon({ size = 24, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden className={className}>
+      <g {...strokeProps}>
+        <circle cx="50" cy="50" r="14" />
+        <path d="M50,22 L50,32 M50,68 L50,78 M78,50 L68,50 M32,50 L22,50" />
+        <path d="M70,30 L63,37 M37,63 L30,70 M70,70 L63,63 M37,37 L30,30" />
+      </g>
+    </svg>
+  );
+}

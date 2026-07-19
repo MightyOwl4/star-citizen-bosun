@@ -1,5 +1,7 @@
+import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet } from 'react-router';
-import { AnvilIcon, CrateIcon, PickaxeIcon } from '@/components/Icons/Icons';
+import { AuthMenu } from '@/components/AuthMenu/AuthMenu';
+import { AnvilIcon, CrateIcon, GearIcon, PickaxeIcon } from '@/components/Icons/Icons';
 import { Logo } from '@/components/Logo/Logo';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher/ThemeSwitcher';
 import { VersionSelector } from '@/components/VersionSelector/VersionSelector';
@@ -9,41 +11,90 @@ const link = ({ isActive }: { isActive: boolean }) =>
   isActive ? styles.linkActive : styles.link;
 
 export function Layout() {
+  // hamburger state only matters under the narrow-header breakpoint;
+  // on wide screens .menus renders inline and the burger is hidden
+  const [menuOpen, setMenuOpen] = useState(false);
+  const barRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (barRef.current && !barRef.current.contains(e.target as Node)) setMenuOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [menuOpen]);
+
+  const close = () => setMenuOpen(false);
+
   return (
     <div className={styles.shell}>
-      <header className={styles.bar}>
-        <NavLink to="/" className={styles.brand}>
+      <header className={styles.bar} ref={barRef}>
+        <NavLink to="/" className={styles.brand} onClick={close}>
           <Logo size={34} className={styles.mark} />
           <span className={styles.wordmark}>BOSUN</span>
         </NavLink>
-        <nav className={styles.nav}>
-          <NavLink to="/materials" className={link}>
-            <PickaxeIcon size={20} />
-            Materials
-          </NavLink>
-          <NavLink to="/crafting" className={link}>
-            <AnvilIcon size={20} />
-            Crafting
-          </NavLink>
-          <NavLink to="/catalog" className={link}>
-            <CrateIcon size={20} />
-            Catalog
-          </NavLink>
-        </nav>
-        <div className={styles.spacer} />
-        <ThemeSwitcher />
-        <VersionSelector />
+        <button
+          className={styles.burger}
+          aria-label="menu"
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen((v) => !v)}
+        >
+          <svg width={22} height={22} viewBox="0 0 100 100" aria-hidden>
+            <g stroke="currentColor" strokeWidth={9} strokeLinecap="round">
+              <path d="M15,28 H85" />
+              <path d="M15,50 H85" />
+              <path d="M15,72 H85" />
+            </g>
+          </svg>
+        </button>
+        <div className={menuOpen ? styles.menusOpen : styles.menus}>
+          <nav className={styles.nav}>
+            <NavLink to="/materials" className={link} onClick={close}>
+              <PickaxeIcon size={20} />
+              Materials
+            </NavLink>
+            <NavLink to="/crafting" className={link} onClick={close}>
+              <AnvilIcon size={20} />
+              Crafting
+            </NavLink>
+            <NavLink to="/catalog" className={link} onClick={close}>
+              <CrateIcon size={20} />
+              Catalog
+            </NavLink>
+            <NavLink to="/settings" className={link} onClick={close}>
+              <GearIcon size={20} />
+              Settings
+            </NavLink>
+          </nav>
+          <div className={styles.spacer} />
+          <ThemeSwitcher />
+          <VersionSelector />
+          <AuthMenu />
+        </div>
       </header>
       <main className={styles.main}>
         <Outlet />
       </main>
       <footer className={styles.footer}>
-        Game data &amp; images from the{' '}
-        <a href="https://starcitizen.tools" target="_blank" rel="noreferrer">
-          Star Citizen Wiki
-        </a>{' '}
-        (CC-BY-SA). Bosun is an unofficial fan project, not affiliated with
-        Cloud Imperium Games.
+        <span>
+          Game data &amp; images from the{' '}
+          <a href="https://starcitizen.tools" target="_blank" rel="noreferrer">
+            Star Citizen Wiki
+          </a>{' '}
+          (CC-BY-SA). Bosun is an unofficial fan project, not affiliated with
+          Cloud Imperium Games.
+        </span>
+        <NavLink to="/privacy" className={styles.footerLink}>
+          Privacy
+        </NavLink>
       </footer>
     </div>
   );

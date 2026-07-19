@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /$
+Disallow: /materials
+Disallow: /crafting
+Disallow: /catalog
+Disallow: /inventory
