@@ -40,13 +40,17 @@ interface LibraryRow {
 export function CraftingPage() {
   const { selected: version } = useGameVersion();
   const versionId = version?.id ?? null;
-  const { data: items = [], isPending } = useItems(versionId);
-  const { data: blueprints = [] } = useBlueprints(versionId);
-  const { data: materials = [] } = useMaterials(versionId);
-  const { data: slots = [] } = useBlueprintSlots(versionId);
-  const { data: options = [] } = useSlotOptions(versionId);
+  const { data: items = [], isPending: itemsPending } = useItems(versionId);
+  const { data: blueprints = [], isPending: bpsPending } = useBlueprints(versionId);
+  const { data: materials = [], isPending: matsPending } = useMaterials(versionId);
+  const { data: slots = [], isPending: slotsPending } = useBlueprintSlots(versionId);
+  const { data: options = [], isPending: optsPending } = useSlotOptions(versionId);
   const { data: modifiers = [] } = useSlotModifiers(versionId);
   const { data: properties = [] } = useCraftingProperties(versionId);
+  // the queries land WHOLE but at different times — rendering rows
+  // before items arrive shows a page of "(unnamed)" (which sorts
+  // first); hold the table until the identity data is in
+  const isPending = itemsPending || bpsPending || matsPending || slotsPending || optsPending;
   const navigate = useNavigate();
 
   const rows = useMemo<LibraryRow[]>(() => {
@@ -70,7 +74,15 @@ export function CraftingPage() {
       if (!modByKey.has(key)) modByKey.set(key, m);
     }
 
+    // dev-artifact outputs leak through the upstream data: blueprints
+    // whose product has no name (stubbed "(unnamed)" by the sync) or
+    // CIG's own "<= PLACEHOLDER =>" items. Not craftable goals — hide
+    // them from the library (same treatment as placeholder locations).
+    const artifact = (name: string) =>
+      name === '(unnamed)' || name.includes('PLACEHOLDER');
+
     return blueprints
+      .filter((bp) => !artifact(itemsByUuid.get(bp.output_item_uuid)?.name ?? '(unnamed)'))
       .map((bp) => {
         const item = itemsByUuid.get(bp.output_item_uuid);
         const bpSlots = (slotsByBp.get(bp.uuid) ?? []).sort((a, b) => a.ordinal - b.ordinal);
@@ -203,6 +215,7 @@ export function CraftingPage() {
 
       {isPending && <p className={styles.hint}>loading dataset…</p>}
 
+      {!isPending && (
       <div className={styles.scroll}>
         <table className={styles.table}>
           <thead>
@@ -264,8 +277,9 @@ export function CraftingPage() {
           </tbody>
         </table>
       </div>
+      )}
 
-      {pageCount > 1 && (
+      {!isPending && pageCount > 1 && (
         <nav className={styles.pager}>
           <button
             className={styles.pageBtn}

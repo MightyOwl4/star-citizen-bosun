@@ -38,3 +38,8 @@
       Stanton 150k tradeoff display).
 - [ ] F4 Own price history tables + trend charts.
 - [ ] F5 Trade editing (v1 is create + delete only).
+- [x] F6 Curated quality-tiers vocab BUILT 2026-07-19
+      (shared/vocab/quality-tiers.json, polyfill IFF sync has no rows;
+      seeded with the user-observed Sadaryx ladder 258→1000). Free
+      0-1000 entry remains the fallback for orphans not yet curated —
+      new observations are one JSON line each.

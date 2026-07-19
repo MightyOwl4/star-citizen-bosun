@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
+import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { BrowserRouter } from 'react-router';
 import { queryClient } from '@/lib/query';
 import { GameVersionProvider } from '@/app/gameVersion';
@@ -13,6 +14,9 @@ export function Providers({ children }: { children: ReactNode }) {
           <BrowserRouter>{children}</BrowserRouter>
         </GameVersionProvider>
       </AuthProvider>
+      {/* dev-only cache inspector — tree-shaken out of production
+          builds by the package itself when NODE_ENV=production */}
+      {import.meta.env.DEV && <ReactQueryDevtools initialIsOpen={false} />}
     </QueryClientProvider>
   );
 }

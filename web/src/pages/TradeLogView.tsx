@@ -4,6 +4,7 @@
  * never rolled back (the escape hatch for mis-entries).
  */
 import { useState } from 'react';
+import { formatAuec } from '@/lib/auec';
 import { useDeleteTrade, useTrades, type Trade } from '@/lib/api/trade';
 import { displayMaterialName } from '@/lib/elementCodes';
 import type { ItemRow, LocationRow, MaterialRow } from '@/types/crafting';
@@ -58,9 +59,7 @@ export function TradeLogView({
               </span>
             )}
             {t.transit_id !== null && <span className={styles.place}>from transit</span>}
-            <span className={styles.total}>
-              {total(t).toLocaleString('en-US')} aUEC
-            </span>
+            <span className={styles.total}>{formatAuec(total(t))} aUEC</span>
             {deleteFor === t.id ? (
               <span className={styles.deleteConfirm}>
                 <span className={styles.deleteWarn}>
@@ -98,12 +97,8 @@ export function TradeLogView({
                 <span className={styles.qty}>
                   {l.unit === 'scu' ? `${Number(l.quantity)} SCU` : `×${Number(l.quantity)}`}
                 </span>
-                <span className={styles.unitPrice}>
-                  @{Number(l.unit_price).toLocaleString('en-US')}
-                </span>
-                <span className={styles.amount}>
-                  {Number(l.amount).toLocaleString('en-US')}
-                </span>
+                <span className={styles.unitPrice}>@{formatAuec(Number(l.unit_price))}</span>
+                <span className={styles.amount}>{formatAuec(Number(l.amount))}</span>
               </span>
             ))}
           </div>

@@ -46,7 +46,7 @@ it('renders valued buckets and the fleet total', () => {
 
   expect(screen.getByText('Stileron')).toBeInTheDocument();
   expect(screen.getByText('q517')).toBeInTheDocument();
-  // 3 × 790,000 = grand total AND the row total
-  expect(screen.getAllByText('2,370,000 aUEC').length).toBeGreaterThan(0);
-  expect(screen.getByText('@790,000')).toBeInTheDocument();
+  // 3 × 790,000 = grand total AND the row total, trader-style compact
+  expect(screen.getAllByText('2.37M aUEC').length).toBeGreaterThan(0);
+  expect(screen.getByText('@790k')).toBeInTheDocument();
 });

@@ -6,13 +6,14 @@
  * marketplace brackets.
  */
 import { useMemo } from 'react';
+import { formatAuec } from '@/lib/auec';
 import { displayMaterialName } from '@/lib/elementCodes';
 import { assessHoldings, type PriceBook } from '@/lib/trade';
 import type { HoldingRow } from '@/types/materials';
 import type { ItemRow, MaterialRow } from '@/types/crafting';
 import styles from './TradeMarketView.module.scss';
 
-const aUEC = (n: number) => `${n.toLocaleString('en-US')} aUEC`;
+const aUEC = (n: number) => `${formatAuec(n)} aUEC`;
 
 export function TradeMarketView({
   holdings,
@@ -95,12 +96,10 @@ export function TradeMarketView({
                   {row.unit === 'scu' ? `${b.quantity} SCU` : `×${b.quantity}`}
                 </span>
                 {b.price.unitPrice !== null && (
-                  <span className={styles.unitPrice}>
-                    @{b.price.unitPrice.toLocaleString('en-US')}
-                  </span>
+                  <span className={styles.unitPrice}>@{formatAuec(b.price.unitPrice)}</span>
                 )}
                 <span className={styles.value}>
-                  {b.value !== null ? b.value.toLocaleString('en-US') : '·'}
+                  {b.value !== null ? formatAuec(b.value) : '·'}
                 </span>
               </span>
             ))}
