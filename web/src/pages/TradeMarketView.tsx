@@ -7,6 +7,7 @@
  */
 import { useMemo } from 'react';
 import { formatAuec } from '@/lib/auec';
+import { formatQty } from '@/lib/quantity';
 import { displayMaterialName } from '@/lib/elementCodes';
 import { assessHoldings, type PriceBook } from '@/lib/trade';
 import type { HoldingRow } from '@/types/materials';
@@ -59,7 +60,9 @@ export function TradeMarketView({
           <div className={styles.rowHead}>
             <span className={styles.name}>{name(row)}</span>
             <span className={styles.rowQty}>
-              {row.unit === 'scu' ? `${row.totalQuantity} SCU` : `×${row.totalQuantity}`}
+              {row.unit === 'scu'
+                ? `${formatQty(row.totalQuantity)} SCU`
+                : `×${formatQty(row.totalQuantity)}`}
             </span>
             <span className={styles.rowTotal}>
               {row.totalValue > 0 ? aUEC(row.totalValue) : '—'}
@@ -93,7 +96,7 @@ export function TradeMarketView({
               >
                 {b.quality !== null && <span className={styles.q}>q{b.quality}</span>}
                 <span className={styles.qty}>
-                  {row.unit === 'scu' ? `${b.quantity} SCU` : `×${b.quantity}`}
+                  {row.unit === 'scu' ? `${formatQty(b.quantity)} SCU` : `×${formatQty(b.quantity)}`}
                 </span>
                 {b.price.unitPrice !== null && (
                   <span className={styles.unitPrice}>@{formatAuec(b.price.unitPrice)}</span>
