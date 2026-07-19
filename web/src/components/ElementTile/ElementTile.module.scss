@@ -152,14 +152,3 @@ button.tile {
   font-family: var(--font-mono);
   font-size: 0.78rem;
 }
-
-.credit {
-  margin: var(--space-3) 0 0;
-  text-align: right;
-  color: var(--text-secondary);
-  font-size: 0.72rem;
-
-  a {
-    color: var(--accent);
-  }
-}

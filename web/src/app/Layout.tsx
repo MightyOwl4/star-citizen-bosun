@@ -84,14 +84,20 @@ export function Layout() {
         <Outlet />
       </main>
       <footer className={styles.footer}>
-        <span>
-          Game data &amp; images from the{' '}
-          <a href="https://starcitizen.tools" target="_blank" rel="noreferrer">
-            Star Citizen Wiki
+        <span className={styles.footerNote}>
+          Bosun&rsquo;s way of viewing things is{' '}
+          <a
+            href="https://creativecommons.org/licenses/by-sa/4.0/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            CC-BY-SA
           </a>{' '}
-          (CC-BY-SA). Bosun is an unofficial fan project, not affiliated with
-          Cloud Imperium Games.
+          — any project is welcome to take inspiration, as we did.
         </span>
+        <NavLink to="/thanks" className={styles.footerLink}>
+          Thanks
+        </NavLink>
         <NavLink to="/privacy" className={styles.footerLink}>
           Privacy
         </NavLink>

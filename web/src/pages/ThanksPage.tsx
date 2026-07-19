@@ -1,0 +1,79 @@
+import styles from './ThanksPage.module.scss';
+
+/**
+ * Public page (outside the auth gate) — credits for every community
+ * source and tool Bosun builds on. All attribution lives here; the
+ * footer and in-app popups just link to it.
+ */
+export function ThanksPage() {
+  return (
+    <article className={styles.page}>
+      <h1>Thanks</h1>
+
+      <p>
+        Bosun stands on the work of the Star Citizen community. Nothing
+        here would exist without these projects — go visit them.
+      </p>
+
+      <h2>Data sources</h2>
+      <ul>
+        <li>
+          <strong>
+            <a href="https://starcitizen.tools" target="_blank" rel="noreferrer">
+              Star Citizen Wiki
+            </a>
+          </strong>{' '}
+          — the backbone: game data and images throughout the app come
+          from the wiki&rsquo;s public API, licensed{' '}
+          <a
+            href="https://creativecommons.org/licenses/by-sa/4.0/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            CC-BY-SA
+          </a>
+          .
+        </li>
+        <li>
+          <strong>
+            <a href="https://scmdb.net" target="_blank" rel="noreferrer">
+              scmdb
+            </a>{' '}
+            &amp; sc-mining-hud (RainbowRamen)
+          </strong>{' '}
+          — the community scan-code table behind our per-ore scan
+          signatures and the rarity-based quantity caps on element
+          cards; scmdb&rsquo;s public crafting data dumps power the
+          entire Crafting library (recipes, quality curves, product
+          stats). A design inspiration too.
+        </li>
+        <li>
+          <strong>
+            <a href="https://strata.celd.space" target="_blank" rel="noreferrer">
+              Strata
+            </a>
+          </strong>{' '}
+          — the element-code curation our ore badges mirror: periodic
+          symbols where the ore is a real element, their invented
+          two-letter codes otherwise.
+        </li>
+        <li>
+          <strong>
+            <a href="https://uexcorp.space" target="_blank" rel="noreferrer">
+              UEX
+            </a>
+          </strong>{' '}
+          — terminology we happily adopt (&ldquo;harvestables&rdquo;);
+          commodity prices reach us through the wiki API&rsquo;s UEX
+          price data.
+        </li>
+      </ul>
+
+      <p className={styles.disclaimer}>
+        Bosun is an unofficial fan project, not affiliated with Cloud
+        Imperium Games. Star Citizen®, Squadron 42® and Cloud Imperium®
+        are registered trademarks of Cloud Imperium Rights LLC.
+      </p>
+    </article>
+  );
+}

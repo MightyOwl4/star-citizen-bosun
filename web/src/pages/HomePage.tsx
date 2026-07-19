@@ -42,6 +42,12 @@ export function HomePage() {
             and presets live under your account.
           </p>
         )}
+        <p className={styles.alphaWarning}>
+          <strong>Early development</strong> — expect rough edges,
+          shifting features, and the occasional lost cargo. On the
+          bright side: by the standards of the game we serve, we have a
+          good 14 years before anyone may call that an excuse.
+        </p>
       </section>
       <div className={styles.cards}>
         {SECTIONS.map(({ to, title, blurb, Icon }) => (

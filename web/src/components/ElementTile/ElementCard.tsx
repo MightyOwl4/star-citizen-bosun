@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import type { MaterialRow } from '@/types/crafting';
 import type { QualityTierRow } from '@/types/materials';
 import { displayMaterialName, elementCodeFor } from '@/lib/elementCodes';
+import { tierTitle } from '@/lib/quality';
 import { scanSignatureFor } from '@/lib/scanSignatures';
 import { ElementTile } from './ElementTile';
 import styles from './ElementTile.module.scss';
@@ -123,7 +124,7 @@ export function ElementCard({
             <p className={styles.stripCaption}>Quality tiers</p>
             <div className={styles.tierStrip}>
               {TIERS_DESC.map((t) => (
-                <span key={t} className={styles.tierCell}>
+                <span key={t} className={styles.tierCell} title={tierTitle(t)}>
                   <span className={styles.tierLabel}>T{t}</span>
                   <span className={styles.tierValue}>
                     {byIndex.has(t) ? `q${byIndex.get(t)}` : '·'}
@@ -134,12 +135,6 @@ export function ElementCard({
           </>
         )}
 
-        <p className={styles.credit}>
-          data available thanks to{' '}
-          <a href="https://strata.celd.space" target="_blank" rel="noreferrer">
-            Strata
-          </a>
-        </p>
       </div>
     </div>
   );

@@ -54,9 +54,9 @@ export function PrivacyPage() {
 
       <h2>Deleting your data</h2>
       <p>
-        Ask, and your account and everything under it is deleted.
-        Self-service deletion is planned; until then, contact the
-        operator (see below).
+        Delete your account yourself any time under Settings →
+        Account — it removes the account and everything under it,
+        immediately and permanently.
       </p>
 
       <h2>Contact</h2>

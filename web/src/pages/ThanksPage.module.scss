@@ -1,0 +1,13 @@
+@use '../styles/mixins';
+
+.page {
+  @include mixins.text-page;
+}
+
+.disclaimer {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
