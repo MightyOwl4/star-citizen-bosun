@@ -121,6 +121,29 @@
   white-space: nowrap;
 }
 
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--space-3) 0;
+}
+
+.pageBtn {
+  @include mixins.btn-ghost;
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+}
+
+.pageInfo {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
 .hint {
   color: var(--text-secondary);
   font-size: 0.9rem;

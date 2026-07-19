@@ -14,3 +14,9 @@
 .dropdown {
   @include mixins.dropdown;
 }
+
+// keyboard highlight — same look as hover (mouse hover also moves the
+// active index, so the two never disagree)
+.activeHit {
+  background: var(--bg-hover) !important;
+}

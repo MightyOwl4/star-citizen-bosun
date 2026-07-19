@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useMemo } from 'react';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
 import {
   useBlueprints,
@@ -17,6 +17,10 @@ import type { SlotModifierRow, SlotOptionRow, SlotRow } from '@/types/crafting';
 import styles from './CraftingPage.module.scss';
 
 const INGREDIENT_COLUMNS = 3;
+// rendering the whole library (1000+ rows × 10 cells) lags the page —
+// paginate; the page number lives in the URL (?page=N) so refresh and
+// Back-from-detail land where you were
+const PAGE_SIZE = 50;
 
 interface LibraryRow {
   bpUuid: string;
@@ -99,12 +103,33 @@ export function CraftingPage() {
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [blueprints, items, materials, slots, options, modifiers, properties]);
 
-  // ---- filters
-  const [nameFilter, setNameFilter] = useState('');
-  const [typeFilter, setTypeFilter] = useState('');
-  const [classifierFilter, setClassifierFilter] = useState('');
-  const [gradeFilter, setGradeFilter] = useState('');
-  const [sizeFilter, setSizeFilter] = useState('');
+  // ---- filters + page, all URL-backed (?q=&type=&class=&grade=&size=
+  // &page=): refresh, share, and Back-from-detail all restore the view.
+  // Filter edits replace history (no entry per keystroke); page moves
+  // push. Any filter change resets to page 1.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const nameFilter = searchParams.get('q') ?? '';
+  const typeFilter = searchParams.get('type') ?? '';
+  const classifierFilter = searchParams.get('class') ?? '';
+  const gradeFilter = searchParams.get('grade') ?? '';
+  const sizeFilter = searchParams.get('size') ?? '';
+
+  const update = (mutate: (p: URLSearchParams) => void, replace: boolean) => {
+    const p = new URLSearchParams(searchParams);
+    mutate(p);
+    setSearchParams(p, { replace });
+  };
+  const setFilter = (key: string) => (v: string) =>
+    update((p) => {
+      if (v) p.set(key, v);
+      else p.delete(key);
+      p.delete('page');
+    }, true);
+  const setPage = (n: number) =>
+    update((p) => {
+      if (n <= 1) p.delete('page');
+      else p.set('page', String(n));
+    }, false);
 
   const distinct = useMemo(() => {
     const pick = (f: (r: LibraryRow) => string) =>
@@ -135,6 +160,16 @@ export function CraftingPage() {
     nameFilter !== '' || typeFilter !== '' || classifierFilter !== '' ||
     gradeFilter !== '' || sizeFilter !== '';
 
+  const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
+  const page = Math.min(
+    Math.max(1, Number(searchParams.get('page')) || 1),
+    pageCount,
+  );
+  const paged = useMemo(
+    () => visible.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    [visible, page],
+  );
+
   if (!version) {
     return <p className={styles.hint}>No dataset synced yet — run the data sync first.</p>;
   }
@@ -147,19 +182,16 @@ export function CraftingPage() {
           className={styles.nameInput}
           placeholder="Item name…"
           value={nameFilter}
-          onChange={(e) => setNameFilter(e.target.value)}
+          onChange={(e) => setFilter('q')(e.target.value)}
         />
-        <Select value={typeFilter} onChange={setTypeFilter} all="all types" options={distinct.types} />
-        <Select value={classifierFilter} onChange={setClassifierFilter} all="all classes" options={distinct.classifiers} />
-        <Select value={gradeFilter} onChange={setGradeFilter} all="grade" options={distinct.grades} />
-        <Select value={sizeFilter} onChange={setSizeFilter} all="size" options={distinct.sizes} />
+        <Select value={typeFilter} onChange={setFilter('type')} all="all types" options={distinct.types} />
+        <Select value={classifierFilter} onChange={setFilter('class')} all="all classes" options={distinct.classifiers} />
+        <Select value={gradeFilter} onChange={setFilter('grade')} all="grade" options={distinct.grades} />
+        <Select value={sizeFilter} onChange={setFilter('size')} all="size" options={distinct.sizes} />
         {anyFilter && (
           <button
             className={styles.clearBtn}
-            onClick={() => {
-              setNameFilter(''); setTypeFilter(''); setClassifierFilter('');
-              setGradeFilter(''); setSizeFilter('');
-            }}
+            onClick={() => setSearchParams({}, { replace: true })}
           >
             clear ✕
           </button>
@@ -190,7 +222,7 @@ export function CraftingPage() {
             </tr>
           </thead>
           <tbody>
-            {visible.map((r) => (
+            {paged.map((r) => (
               <tr
                 key={r.bpUuid}
                 className={styles.row}
@@ -232,6 +264,28 @@ export function CraftingPage() {
           </tbody>
         </table>
       </div>
+
+      {pageCount > 1 && (
+        <nav className={styles.pager}>
+          <button
+            className={styles.pageBtn}
+            disabled={page <= 1}
+            onClick={() => setPage(page - 1)}
+          >
+            ‹ prev
+          </button>
+          <span className={styles.pageInfo}>
+            page {page} / {pageCount}
+          </span>
+          <button
+            className={styles.pageBtn}
+            disabled={page >= pageCount}
+            onClick={() => setPage(page + 1)}
+          >
+            next ›
+          </button>
+        </nav>
+      )}
     </div>
   );
 }

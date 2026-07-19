@@ -39,3 +39,31 @@ it('dismisses on Escape and on pick', () => {
   expect(onPick).toHaveBeenCalledWith('Aluminum');
   expect(screen.queryByText('Agricium')).not.toBeInTheDocument();
 });
+
+it('keyboard: arrows move the highlight, Enter picks', () => {
+  const onPick = setup();
+  const input = screen.getByPlaceholderText('Search…');
+  fireEvent.focus(input);
+  fireEvent.keyDown(input, { key: 'ArrowDown' });
+  fireEvent.keyDown(input, { key: 'ArrowDown' });
+  fireEvent.keyDown(input, { key: 'Enter' });
+  expect(onPick).toHaveBeenCalledWith('Aluminum');
+  expect(screen.queryByText('Agricium')).not.toBeInTheDocument();
+});
+
+it('keyboard: Enter with no highlight picks the top hit', () => {
+  const onPick = setup();
+  const input = screen.getByPlaceholderText('Search…');
+  fireEvent.focus(input);
+  fireEvent.keyDown(input, { key: 'Enter' });
+  expect(onPick).toHaveBeenCalledWith('Agricium');
+});
+
+it('keyboard: ArrowUp from the top wraps to the last hit', () => {
+  const onPick = setup();
+  const input = screen.getByPlaceholderText('Search…');
+  fireEvent.focus(input);
+  fireEvent.keyDown(input, { key: 'ArrowUp' });
+  fireEvent.keyDown(input, { key: 'Enter' });
+  expect(onPick).toHaveBeenCalledWith('Aluminum');
+});
