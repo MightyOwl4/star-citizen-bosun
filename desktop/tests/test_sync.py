@@ -197,3 +197,65 @@ def test_scroll_capture_beats_transferred_key_collision():
     assert rest.order_posts == []               # no duplicate created
     assert rest.order_patches[0][0] == "eq.9"   # live order took the panel
     assert {y["quality"] for y in rest.yield_posts} == {886, 880, 510, 325, 896}
+
+
+RICCITE = "aaaa0000-0000-0000-0000-000000000000"
+STILERON = "8cd317a3-0000-0000-0000-000000000000"
+TARANITE = "bbbb0000-0000-0000-0000-000000000000"
+CORUNDUM = "cccc0000-0000-0000-0000-000000000000"
+TIN = "dddd0000-0000-0000-0000-000000000000"
+LARANITE = "eeee0000-0000-0000-0000-000000000000"
+
+
+def test_shared_tier_bucket_does_not_swallow_small_order():
+    # LIVE CORRUPTION (2026-07-19): the big order #4 shares ONE bucket
+    # (Stileron q330) with the small 2-row order #3 — ratio hit 0.5 and
+    # #4's panel swallowed #3's record. Small fingerprints need real
+    # overlap evidence: #4 must become a NEW order, #3 stays intact.
+    rest = FakeRest(
+        orders=[{"id": 3, "order_number": 3, "status": "processing"}],
+        yields=[
+            {"order_id": 3, "material_uuid": STILERON, "quality": 330},
+            {"order_id": 3, "material_uuid": RICCITE, "quality": 325},
+        ],
+    )
+    counts = push(rest, screen(panel(4, [
+        row(STILERON, 330, 986), row(STILERON, 681, 288), row(CORUNDUM, 665, 136),
+        row(CORUNDUM, 793, 86), row(CORUNDUM, 886, 38), row(TIN, 880, 53),
+        row(LARANITE, 510, 56),
+    ])))
+    assert counts["orders"] == 1
+    assert rest.order_patches == []          # order 3 untouched
+    assert [p["order_number"] for p in rest.order_posts] == [4]
+
+
+def test_panels_of_one_screen_claim_distinct_orders():
+    # Exclusivity: panels on one screen are distinct physical orders —
+    # even when a big panel would (weakly) match a small order that its
+    # neighbour panel matches exactly, each DB order is claimed once.
+    rest = FakeRest(
+        orders=[
+            {"id": 2, "order_number": 2, "status": "processing"},
+            {"id": 3, "order_number": 3, "status": "processing"},
+        ],
+        yields=[
+            {"order_id": 2, "material_uuid": STILERON, "quality": 517},
+            {"order_id": 2, "material_uuid": STILERON, "quality": 681},
+            {"order_id": 2, "material_uuid": TARANITE, "quality": 646},
+            {"order_id": 3, "material_uuid": STILERON, "quality": 330},
+            {"order_id": 3, "material_uuid": RICCITE, "quality": 325},
+        ],
+    )
+    counts = push(rest, screen(
+        panel(2, [row(STILERON, 517, 215), row(STILERON, 681, 76), row(TARANITE, 646, 33)]),
+        panel(3, [row(STILERON, 330, 1124), row(RICCITE, 325, 1129)]),
+        panel(4, [
+            row(STILERON, 330, 986), row(STILERON, 681, 288), row(CORUNDUM, 665, 136),
+            row(CORUNDUM, 793, 86), row(CORUNDUM, 886, 38), row(TIN, 880, 53),
+            row(LARANITE, 510, 56),
+        ]),
+    ))
+    assert counts["orders"] == 3
+    patched = sorted(p[0] for p in rest.order_patches)
+    assert patched == ["eq.2", "eq.3"]       # exact matches merge in place
+    assert [p["order_number"] for p in rest.order_posts] == [4]  # 4 is NEW

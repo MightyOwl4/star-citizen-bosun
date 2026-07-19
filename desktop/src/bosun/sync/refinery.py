@@ -43,45 +43,77 @@ def _panel_keys(panel: WorkOrderPanel) -> dict[Key, dict]:
     return rows
 
 
-def _match(
+def _accept_score(
     panel_no: int | None,
     keys: set[Key],
-    orders: list[dict],
-    fingerprints: dict[int, set[Key]],
-) -> dict | None:
-    """Best existing order for this panel, or None for a new record.
+    order: dict,
+    fp: set[Key],
+) -> tuple[int, bool] | None:
+    """(overlap, same_number) when this order is an acceptable match
+    for the panel, else None.
 
-    ALL orders compete by absolute key overlap (winner takes the
-    panel) — thresholds alone misfired live: a scroll capture shared
-    one (Riccite, q325) key with a small transferred order (ratio 0.5)
-    and lost its true live match (overlap 3, but ratio 3/7). Rules:
-    - live match: overlap >= 2, or >= 1 with the same number, or
-      ratio >= 0.5 (single-row orders)
+    Rules, each learned from live data loss:
+    - live match: overlap >= 2, or >= 1 with the same number, or a
+      single-key side fully contained (single-row orders / one-row
+      partial scrolls). A bare ratio >= 0.5 misfired live: a 7-row
+      order sharing ONE tier bucket (Stileron q330) with a 2-row order
+      hit 1/2 = 0.5 and swallowed it — small fingerprints need full
+      overlap-2 evidence.
     - transferred match: ratio >= 0.75 — a genuinely recaptured
       transferred order shows its FULL final row set, so near-total
       overlap; a shared tier constant between different orders won't
-      reach it
+      reach it.
     """
-    best, best_score = None, (0, False)
-    for order in orders:
-        fp = fingerprints.get(order["id"], set())
-        overlap = len(keys & fp)
-        transferred = order["status"] == "transferred"
-        same_no = (
-            not transferred
-            and panel_no is not None
-            and order["order_number"] == panel_no
-        )
-        if same_no and overlap == 0 and keys and fp:
-            continue  # the number was inherited by a different order
+    overlap = len(keys & fp)
+    transferred = order["status"] == "transferred"
+    same_no = (
+        not transferred
+        and panel_no is not None
+        and order["order_number"] == panel_no
+    )
+    if same_no and overlap == 0 and keys and fp:
+        return None  # the number was inherited by a different order
+    if transferred:
         ratio = overlap / min(len(keys), len(fp)) if keys and fp else 0.0
-        if transferred:
-            accept = ratio >= 0.75
-        else:
-            accept = overlap >= 2 or (same_no and overlap >= 1) or ratio >= 0.5
-        if accept and (overlap, same_no) > best_score:
-            best, best_score = order, (overlap, same_no)
-    return best
+        accept = ratio >= 0.75
+    else:
+        accept = (
+            overlap >= 2
+            or (same_no and overlap >= 1)
+            or (overlap >= 1 and min(len(keys), len(fp)) == 1)
+        )
+    return (overlap, same_no) if accept else None
+
+
+def _assign(
+    panels: list[tuple[int | None, set[Key]]],
+    orders: list[dict],
+    fingerprints: dict[int, set[Key]],
+) -> dict[int, dict]:
+    """Panel index -> matched order, each order claimed at most ONCE.
+
+    Panels on one screen are distinct physical orders by definition —
+    greedy per-panel matching let two panels merge into the same
+    record live (a big order sharing one tier bucket with its small
+    neighbour). Best evidence claims first, globally.
+    """
+    candidates: list[tuple[tuple[int, bool], int, dict]] = []
+    for i, (panel_no, keys) in enumerate(panels):
+        for order in orders:
+            score = _accept_score(
+                panel_no, keys, order, fingerprints.get(order["id"], set())
+            )
+            if score is not None:
+                candidates.append((score, i, order))
+    candidates.sort(key=lambda c: c[0], reverse=True)
+    assignment: dict[int, dict] = {}
+    claimed: set[int] = set()
+    for _score, i, order in candidates:
+        if i in assignment or order["id"] in claimed:
+            continue
+        assignment[i] = order
+        claimed.add(order["id"])
+    return assignment
 
 
 def push_screen(
@@ -130,13 +162,20 @@ def push_screen(
             yr.raise_for_status()
             for row in yr.json():
                 fingerprints[row["order_id"]].add((row["material_uuid"], row["quality"]))
+        resolved: list[tuple[WorkOrderPanel, dict[Key, dict]]] = []
         for panel in screen.panels:
             rows = _panel_keys(panel)
             counts["skipped_rows"] += len(panel.rows) - len(rows)
             if not rows:
                 continue  # nothing resolved — identity unknowable, skip
-            keys = set(rows)
-            matched = _match(panel.order_no.value, keys, existing, fingerprints)
+            resolved.append((panel, rows))
+        assignment = _assign(
+            [(panel.order_no.value, set(rows)) for panel, rows in resolved],
+            existing,
+            fingerprints,
+        )
+        for i, (panel, rows) in enumerate(resolved):
+            matched = assignment.get(i)
             if matched is not None and matched["status"] == "transferred":
                 counts["skipped_transferred"] += 1
                 continue
