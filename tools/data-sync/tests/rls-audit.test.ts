@@ -42,6 +42,8 @@ const AUTH_WRITE = new Set([
   'craft_preset_values',
   'refinery_orders',
   'refinery_order_yields',
+  'transits',
+  'transit_cargo',
 ]);
 
 // reviewed SECURITY DEFINER functions in public

@@ -47,4 +47,5 @@ export const queryKeys = {
   presets: (userId: string, itemUuid: string) =>
     ['presets', userId, itemUuid] as const,
   refinery: (userId: string) => ['refinery', userId] as const,
+  transits: (userId: string) => ['transits', userId] as const,
 } as const;

@@ -71,3 +71,31 @@ export interface RefineryYieldRow {
   yield_cscu: number;
   done_cscu: number | null;
 }
+
+// ---- logistics transits (00019): cargo on the move, not safely
+// stored anywhere — personal storage or a ship's cargo grid ----
+
+export interface TransitRow {
+  id: number;
+  user_id: string;
+  means: 'personal' | 'ship';
+  /** free-text "where" (ship name etc.) until fleet management exists */
+  carrier: string;
+  origin_uuid: string;
+  destination_uuid: string;
+  status: 'in_transit' | 'completed' | 'lost';
+  started_at: string;
+  ended_at: string | null;
+}
+
+/** Same column semantics as HoldingRow so completion is a plain merge. */
+export interface TransitCargoRow {
+  id: number;
+  transit_id: number;
+  material_uuid: string | null;
+  item_uuid: string | null;
+  quality: number | null;
+  quantity: number;
+  unit: 'scu' | 'count';
+  recorded_build: string;
+}

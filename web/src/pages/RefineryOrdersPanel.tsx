@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
-import { useDiscardOrder, useTransferOrder, type RefineryOrder } from '@/lib/api/refinery';
+import {
+  useDiscardOrder,
+  useTransferOrder,
+  useTransferOrderToTransit,
+  type RefineryOrder,
+} from '@/lib/api/refinery';
 import { displayMaterialName } from '@/lib/elementCodes';
 import { fuzzyFilter, WORD_START_SCORE } from '@/lib/fuzzy';
 import type { LocationRow, MaterialRow } from '@/types/crafting';
@@ -52,11 +57,17 @@ export function RefineryOrdersPanel({
   }, []);
 
   const transfer = useTransferOrder();
+  const toTransit = useTransferOrderToTransit();
   const discard = useDiscardOrder();
   const [transferFor, setTransferFor] = useState<number | null>(null);
   const [discardFor, setDiscardFor] = useState<number | null>(null);
   const [destQuery, setDestQuery] = useState('');
   const [destUuid, setDestUuid] = useState<string | null>(null);
+  // destination kind: straight into holdings at a storage location, or
+  // into a new transit (feature 007) — then means + carrier apply
+  const [mode, setMode] = useState<'storage' | 'transit'>('storage');
+  const [means, setMeans] = useState<'personal' | 'ship'>('ship');
+  const [carrier, setCarrier] = useState('');
 
   if (orders.length === 0) return null;
 
@@ -102,6 +113,38 @@ export function RefineryOrdersPanel({
                 </span>
               ) : transferFor === o.id ? (
                 <span className={styles.destPicker}>
+                  <span className={styles.modeSeg}>
+                    {(['storage', 'transit'] as const).map((m) => (
+                      <button
+                        key={m}
+                        className={mode === m ? styles.segActive : styles.seg}
+                        onClick={() => setMode(m)}
+                      >
+                        {m === 'storage' ? 'to storage' : 'to transit'}
+                      </button>
+                    ))}
+                  </span>
+                  {mode === 'transit' && (
+                    <>
+                      <span className={styles.modeSeg}>
+                        {(['personal', 'ship'] as const).map((m) => (
+                          <button
+                            key={m}
+                            className={means === m ? styles.segActive : styles.seg}
+                            onClick={() => setMeans(m)}
+                          >
+                            {m}
+                          </button>
+                        ))}
+                      </span>
+                      <input
+                        className={styles.carrierInput}
+                        placeholder={means === 'ship' ? 'which ship?' : 'carrier…'}
+                        value={carrier}
+                        onChange={(e) => setCarrier(e.target.value)}
+                      />
+                    </>
+                  )}
                   {destUuid ? (
                     <button
                       className={styles.destPicked}
@@ -114,7 +157,7 @@ export function RefineryOrdersPanel({
                     </button>
                   ) : (
                     <Autocomplete
-                      placeholder="Transfer to…"
+                      placeholder={mode === 'storage' ? 'Transfer to…' : 'Bound for…'}
                       query={destQuery}
                       onQuery={setDestQuery}
                       hits={destHits}
@@ -125,17 +168,28 @@ export function RefineryOrdersPanel({
                   )}
                   <button
                     className={styles.confirm}
-                    disabled={destUuid === null || transfer.isPending}
+                    disabled={destUuid === null || transfer.isPending || toTransit.isPending}
                     onClick={() => {
                       if (destUuid === null) return;
-                      transfer.mutate({
-                        order: o,
-                        destinationUuid: destUuid,
-                        recordedBuild,
-                      });
+                      if (mode === 'storage') {
+                        transfer.mutate({
+                          order: o,
+                          destinationUuid: destUuid,
+                          recordedBuild,
+                        });
+                      } else {
+                        toTransit.mutate({
+                          order: o,
+                          means,
+                          carrier: carrier.trim(),
+                          destinationUuid: destUuid,
+                          recordedBuild,
+                        });
+                      }
                       setTransferFor(null);
                       setDestUuid(null);
                       setDestQuery('');
+                      setCarrier('');
                     }}
                   >
                     Confirm

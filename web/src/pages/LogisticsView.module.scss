@@ -1,0 +1,195 @@
+@use '../styles/mixins';
+
+.panel {
+  @include mixins.panel;
+
+  padding: var(--space-3) var(--space-4);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.title {
+  @include mixins.section-label;
+
+  font-size: 0.92rem;
+}
+
+.newBtn {
+  @include mixins.btn-primary;
+
+  margin-inline-start: auto;
+}
+
+.transit,
+.closed {
+  padding: var(--space-2) 0;
+
+  & + & {
+    border-top: 1px solid var(--border);
+  }
+}
+
+.closed {
+  opacity: 0.55;
+}
+
+.historyTitle {
+  @include mixins.section-label;
+
+  font-size: 0.8rem;
+  margin: var(--space-3) 0 var(--space-1);
+}
+
+.transitHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-2);
+}
+
+.started {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.transport {
+  font-weight: 600;
+}
+
+.carrier {
+  font-weight: 400;
+  color: var(--text-secondary);
+  margin-inline-start: var(--space-2);
+  font-style: italic;
+}
+
+.route {
+  font-size: 0.9rem;
+}
+
+.arrow {
+  color: var(--accent);
+}
+
+.doneTag,
+.lostTag {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.doneTag {
+  color: var(--success);
+}
+
+.lostTag {
+  color: var(--danger);
+}
+
+.actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+.completeBtn {
+  @include mixins.btn-ghost;
+
+  color: var(--success);
+  border-color: var(--success);
+
+  &:hover:not(:disabled) {
+    background: var(--success);
+    color: var(--on-accent);
+  }
+}
+
+.discardTrigger {
+  @include mixins.btn-ghost;
+
+  color: var(--text-secondary);
+
+  &:hover {
+    color: var(--danger);
+    border-color: var(--danger);
+  }
+}
+
+.discardConfirm {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+.discardWarn {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.discardBtn {
+  @include mixins.btn-ghost;
+
+  color: var(--danger);
+  border-color: var(--danger);
+
+  &:hover:not(:disabled) {
+    background: var(--danger);
+    color: var(--on-accent);
+  }
+}
+
+.cancel {
+  background: transparent;
+  color: var(--text-secondary);
+  border: 0;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--danger);
+  }
+}
+
+.cargo {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.cargoChip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-1);
+  padding: var(--space-1) var(--space-2);
+  font-size: 0.9rem;
+}
+
+.q {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+
+.qty {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.hint {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  padding: var(--space-2) 0;
+}

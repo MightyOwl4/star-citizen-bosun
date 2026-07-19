@@ -113,6 +113,36 @@
   cursor: pointer;
 }
 
+.modeSeg {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-1);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.seg,
+.segActive {
+  background: transparent;
+  border: 0;
+  color: var(--text-secondary);
+  padding: var(--space-1) var(--space-2);
+  font-size: 0.82rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.segActive {
+  background: var(--accent-bg, var(--accent));
+  color: var(--on-accent, var(--bg));
+}
+
+.carrierInput {
+  @include mixins.control;
+
+  width: 130px;
+}
+
 .confirm {
   @include mixins.btn-primary;
 }

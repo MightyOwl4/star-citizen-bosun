@@ -7,6 +7,8 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
+import { createTransitWithCargo } from '@/lib/api/logistics';
+import { cargoFromYields } from '@/lib/logistics';
 import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
 import type { RefineryOrderRow, RefineryYieldRow } from '@/types/materials';
@@ -115,6 +117,48 @@ export function useTransferOrder() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.refinery(userId) });
       qc.invalidateQueries({ queryKey: queryKeys.materials.holdings(userId) });
+    },
+  });
+}
+
+/**
+ * Transfer to a TRANSIT instead of a storage location (feature 007):
+ * the yields become the cargo of a new transit whose origin is the
+ * refinery station — they never touch holdings at the origin. The
+ * order flips to 'transferred' exactly like a normal transfer.
+ */
+export function useTransferOrderToTransit() {
+  const userId = currentUserId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: {
+      order: RefineryOrder;
+      means: 'personal' | 'ship';
+      carrier: string;
+      destinationUuid: string;
+      recordedBuild: string;
+    }) => {
+      await createTransitWithCargo(
+        userId,
+        {
+          means: input.means,
+          carrier: input.carrier,
+          origin_uuid: input.order.location_uuid,
+          destination_uuid: input.destinationUuid,
+        },
+        cargoFromYields(input.order.yields, input.recordedBuild),
+      );
+      unwrap(
+        await supabase
+          .from('refinery_orders')
+          .update({ status: 'transferred', updated_at: new Date().toISOString() })
+          .eq('id', input.order.id)
+          .select('id'),
+      );
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.refinery(userId) });
+      qc.invalidateQueries({ queryKey: queryKeys.transits(userId) });
     },
   });
 }

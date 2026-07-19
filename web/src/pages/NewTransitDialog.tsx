@@ -1,0 +1,227 @@
+/**
+ * New-transit dialog (feature 007): means + free-text carrier +
+ * strictly validated origin/destination, then cargo picked from the
+ * holdings actually present at the origin — take-quantities validated
+ * against stock and subtracted when the transit starts.
+ */
+import { useEffect, useMemo, useState } from 'react';
+import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
+import { useCreateTransit } from '@/lib/api/logistics';
+import { pickValid, type TransitPick } from '@/lib/logistics';
+import { displayMaterialName } from '@/lib/elementCodes';
+import { fuzzyFilter, WORD_START_SCORE } from '@/lib/fuzzy';
+import type { HoldingRow } from '@/types/materials';
+import type { ItemRow, LocationRow, MaterialRow } from '@/types/crafting';
+import styles from './NewTransitDialog.module.scss';
+
+export function NewTransitDialog({
+  holdings,
+  storageLocations,
+  materialsByUuid,
+  itemsByUuid,
+  onClose,
+}: {
+  holdings: HoldingRow[];
+  storageLocations: LocationRow[];
+  materialsByUuid: Map<string, MaterialRow>;
+  itemsByUuid: Map<string, ItemRow>;
+  onClose: () => void;
+}) {
+  const create = useCreateTransit();
+  const [means, setMeans] = useState<'personal' | 'ship'>('ship');
+  const [carrier, setCarrier] = useState('');
+  const [originQuery, setOriginQuery] = useState('');
+  const [origin, setOrigin] = useState<LocationRow | null>(null);
+  const [destQuery, setDestQuery] = useState('');
+  const [dest, setDest] = useState<LocationRow | null>(null);
+  /** holding id → take-quantity as typed ('' = not loaded) */
+  const [takes, setTakes] = useState<Record<number, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const atOrigin = useMemo(
+    () =>
+      origin === null
+        ? []
+        : holdings
+            .filter((h) => h.location_uuid === origin.uuid)
+            .sort((a, b) => subjectName(a).localeCompare(subjectName(b))),
+    [holdings, origin],
+  );
+
+  function subjectName(h: HoldingRow): string {
+    return h.material_uuid
+      ? displayMaterialName(materialsByUuid.get(h.material_uuid)?.name ?? '(unknown)')
+      : (itemsByUuid.get(h.item_uuid ?? '')?.name ?? '(unknown)');
+  }
+
+  const picks: TransitPick[] = useMemo(
+    () =>
+      atOrigin
+        .filter((h) => (takes[h.id] ?? '') !== '')
+        .map((h) => ({ holding: h, take: Number(takes[h.id]) })),
+    [atOrigin, takes],
+  );
+  const invalid = picks.filter((p) => !pickValid(p)).length;
+
+  const canSubmit =
+    origin !== null && dest !== null && picks.length > 0 && invalid === 0 && !busy;
+
+  const submit = async () => {
+    if (!origin || !dest) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await create.mutateAsync({
+        means,
+        carrier: carrier.trim(),
+        originUuid: origin.uuid,
+        destinationUuid: dest.uuid,
+        picks,
+      });
+      onClose();
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  };
+
+  const locationPicker = (
+    picked: LocationRow | null,
+    setPicked: (l: LocationRow | null) => void,
+    query: string,
+    setQuery: (q: string) => void,
+    placeholder: string,
+  ) =>
+    picked ? (
+      <button
+        className={styles.picked}
+        onClick={() => {
+          setPicked(null);
+          setQuery('');
+        }}
+      >
+        {picked.name} ✕
+      </button>
+    ) : (
+      <Autocomplete
+        placeholder={placeholder}
+        query={query}
+        onQuery={setQuery}
+        hits={fuzzyFilter(query, storageLocations, (l) => l.name, 8, WORD_START_SCORE)}
+        keyOf={(l) => l.uuid}
+        onPick={setPicked}
+        renderHit={(l) => (
+          <>
+            {l.name}
+            <span className={styles.meta}>
+              {[l.classification, l.parent_name].filter(Boolean).join(' · ')}
+            </span>
+          </>
+        )}
+      />
+    );
+
+  return (
+    <div className={styles.overlay} onClick={onClose}>
+      <div
+        className={styles.dialog}
+        role="dialog"
+        aria-modal="true"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <header className={styles.head}>
+          <h3 className={styles.title}>New transit</h3>
+          <div className={styles.meansSeg}>
+            {(['personal', 'ship'] as const).map((m) => (
+              <button
+                key={m}
+                className={means === m ? styles.segActive : styles.seg}
+                onClick={() => setMeans(m)}
+              >
+                {m === 'personal' ? 'personal storage' : 'ship'}
+              </button>
+            ))}
+          </div>
+          <button className={styles.close} title="close" onClick={onClose}>
+            ✕
+          </button>
+        </header>
+
+        <div className={styles.fieldRow}>
+          <span className={styles.label}>Carrier</span>
+          <input
+            className={styles.carrier}
+            placeholder={
+              means === 'ship' ? 'which ship? (free text)' : 'who carries it? (free text)'
+            }
+            value={carrier}
+            onChange={(e) => setCarrier(e.target.value)}
+          />
+        </div>
+        <div className={styles.fieldRow}>
+          <span className={styles.label}>From</span>
+          {locationPicker(origin, setOrigin, originQuery, setOriginQuery, 'Origin…')}
+        </div>
+        <div className={styles.fieldRow}>
+          <span className={styles.label}>To</span>
+          {locationPicker(dest, setDest, destQuery, setDestQuery, 'Destination…')}
+        </div>
+
+        {origin !== null && (
+          <div className={styles.stock}>
+            {atOrigin.length === 0 && (
+              <p className={styles.hint}>nothing held at {origin.name}</p>
+            )}
+            {atOrigin.map((h) => {
+              const take = takes[h.id] ?? '';
+              const bad = take !== '' && !pickValid({ holding: h, take: Number(take) });
+              return (
+                <div key={h.id} className={styles.stockRow}>
+                  <span className={styles.stockName}>
+                    {subjectName(h)}
+                    {h.quality !== null && <span className={styles.q}>q{h.quality}</span>}
+                  </span>
+                  <span className={styles.avail}>
+                    {h.unit === 'scu'
+                      ? `${Number(h.quantity).toFixed(2)} SCU`
+                      : `×${Number(h.quantity)}`}
+                  </span>
+                  <input
+                    className={bad ? styles.takeBad : styles.take}
+                    placeholder="load…"
+                    inputMode="decimal"
+                    value={take}
+                    onChange={(e) =>
+                      setTakes((ts) => ({ ...ts, [h.id]: e.target.value }))
+                    }
+                  />
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        <footer className={styles.foot}>
+          {error && <span className={styles.error}>{error}</span>}
+          {invalid > 0 && (
+            <span className={styles.warn}>
+              {invalid} load quantit{invalid > 1 ? 'ies' : 'y'} invalid (0 &lt; load ≤ held)
+            </span>
+          )}
+          <button className={styles.submit} disabled={!canSubmit} onClick={() => void submit()}>
+            {busy ? 'Starting…' : `Start transit (${picks.length} cargo)`}
+          </button>
+        </footer>
+      </div>
+    </div>
+  );
+}
