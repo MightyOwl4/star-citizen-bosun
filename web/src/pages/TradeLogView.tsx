@@ -3,9 +3,10 @@
  * peer, goods, and totals. Deleting removes only the record; stock is
  * never rolled back (the escape hatch for mis-entries).
  */
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { formatAuec } from '@/lib/auec';
 import { useDeleteTrade, useTrades, type Trade } from '@/lib/api/trade';
+import { tradeBalances } from '@/lib/trade';
 import { displayMaterialName } from '@/lib/elementCodes';
 import type { ItemRow, LocationRow, MaterialRow } from '@/types/crafting';
 import type { TradeLineRow } from '@/types/trade';
@@ -32,10 +33,34 @@ export function TradeLogView({
       : (itemsByUuid.get(l.item_uuid ?? '')?.name ?? '(unknown)');
 
   const total = (t: Trade) => t.lines.reduce((acc, l) => acc + Number(l.amount), 0);
+  const balances = useMemo(() => tradeBalances(trades), [trades]);
+  const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${formatAuec(Math.abs(n))}`;
 
   return (
     <section className={styles.panel}>
-      <h3 className={styles.title}>Trade log</h3>
+      <div className={styles.head}>
+        <h3 className={styles.title}>Trade log</h3>
+        {trades.length > 0 && (
+          <span
+            className={balances.total >= 0 ? styles.balancePlus : styles.balanceMinus}
+            title="all trades tracked via Bosun: sells earn, buys spend"
+          >
+            {signed(balances.total)} aUEC
+          </span>
+        )}
+      </div>
+      {balances.perBuild.length > 1 && (
+        <div className={styles.perBuild}>
+          {balances.perBuild.map((b) => (
+            <span key={b.build} className={styles.buildChip}>
+              <span className={styles.buildName}>{b.build}</span>
+              <span className={b.balance >= 0 ? styles.balancePlus : styles.balanceMinus}>
+                {signed(b.balance)}
+              </span>
+            </span>
+          ))}
+        </div>
+      )}
       {isPending && <p className={styles.hint}>loading trades…</p>}
       {!isPending && trades.length === 0 && (
         <p className={styles.hint}>No trades recorded yet.</p>

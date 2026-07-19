@@ -180,7 +180,7 @@ export function TradeDialog({
         }));
         if (picks.some((p) => !pickValid(p))) throw new Error('invalid pick');
         await sell.mutateAsync({
-          facility, peerHandle: peer.trim(), source: 'location',
+          facility, peerHandle: peer.trim(), recordedBuild, source: 'location',
           locationUuid: location.uuid, picks,
         });
       } else if (transit) {
@@ -191,7 +191,8 @@ export function TradeDialog({
         }));
         if (picks.some((p) => !cargoPickValid(p))) throw new Error('invalid pick');
         await sell.mutateAsync({
-          facility, peerHandle: peer.trim(), source: 'transit', transit, picks,
+          facility, peerHandle: peer.trim(), recordedBuild, source: 'transit',
+          transit, picks,
         });
       }
       onClose();

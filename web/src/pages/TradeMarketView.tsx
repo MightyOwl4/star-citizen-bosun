@@ -46,7 +46,7 @@ export function TradeMarketView({
   return (
     <section className={styles.panel}>
       <div className={styles.head}>
-        <h3 className={styles.title}>Fleet assessment</h3>
+        <h3 className={styles.title}>Stock evaluation</h3>
         <span className={styles.grandTotal}>{aUEC(totalValue)}</span>
       </div>
 

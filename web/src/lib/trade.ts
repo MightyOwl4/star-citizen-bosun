@@ -191,3 +191,36 @@ export function planCargoDecrements(
 export function lineAmount(quantity: number, unitPrice: number): number {
   return Math.round(quantity * unitPrice);
 }
+
+// ---- trade balance --------------------------------------------------
+
+export interface BalanceTrade {
+  direction: 'buy' | 'sell';
+  recorded_build: string;
+  lines: Array<{ amount: number }>;
+}
+
+/**
+ * The Bosun-tracked trading balance: sells earn, buys spend. Broken
+ * down per game build because patch economies are incomparable.
+ */
+export function tradeBalances(trades: BalanceTrade[]): {
+  total: number;
+  perBuild: Array<{ build: string; balance: number }>;
+} {
+  const perBuild = new Map<string, number>();
+  let total = 0;
+  for (const t of trades) {
+    const sum = t.lines.reduce((acc, l) => acc + Number(l.amount), 0);
+    const signed = t.direction === 'sell' ? sum : -sum;
+    total += signed;
+    const build = t.recorded_build || '(unknown)';
+    perBuild.set(build, (perBuild.get(build) ?? 0) + signed);
+  }
+  return {
+    total,
+    perBuild: [...perBuild.entries()]
+      .map(([build, balance]) => ({ build, balance }))
+      .sort((a, b) => b.build.localeCompare(a.build)),
+  };
+}

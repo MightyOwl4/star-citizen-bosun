@@ -6,6 +6,7 @@ import {
   lineAmount,
   planCargoDecrements,
   resolveSellPrice,
+  tradeBalances,
 } from '@/lib/trade';
 import type { HoldingRow, TransitCargoRow } from '@/types/materials';
 import type { CommodityAvgRow, MarketPriceRow } from '@/types/trade';
@@ -160,5 +161,22 @@ describe('lineAmount', () => {
   it('settles in whole aUEC', () => {
     expect(lineAmount(0.76, 790_000)).toBe(600_400);
     expect(lineAmount(3, 88_900)).toBe(266_700);
+  });
+});
+
+describe('tradeBalances', () => {
+  it('sells earn, buys spend, split per build (newest first)', () => {
+    const { total, perBuild } = tradeBalances([
+      { direction: 'sell', recorded_build: '4.9.0', lines: [{ amount: 2_000_000 }, { amount: 500_000 }] },
+      { direction: 'buy', recorded_build: '4.9.0', lines: [{ amount: 300_000 }] },
+      { direction: 'buy', recorded_build: '4.8.0', lines: [{ amount: 1_000_000 }] },
+      { direction: 'sell', recorded_build: '', lines: [{ amount: 50_000 }] },
+    ]);
+    expect(total).toBe(1_250_000);
+    expect(perBuild).toEqual([
+      { build: '4.9.0', balance: 2_200_000 },
+      { build: '4.8.0', balance: -1_000_000 },
+      { build: '(unknown)', balance: 50_000 },
+    ]);
   });
 });

@@ -31,6 +31,8 @@ export interface TradeRow {
   peer_handle: string;
   location_uuid: string | null;
   transit_id: number | null;
+  /** game build the deal happened under — patch economies differ */
+  recorded_build: string;
   traded_at: string;
 }
 

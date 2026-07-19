@@ -37,7 +37,7 @@ export function useTrades() {
         await supabase
           .from('trades')
           .select(
-            'id, user_id, direction, facility, peer_handle, location_uuid, transit_id, traded_at',
+            'id, user_id, direction, facility, peer_handle, location_uuid, transit_id, recorded_build, traded_at',
           )
           .eq('user_id', userId)
           .order('traded_at', { ascending: false }),
@@ -71,6 +71,7 @@ async function insertTrade(
     direction: 'buy' | 'sell';
     location_uuid: string | null;
     transit_id: number | null;
+    recorded_build: string;
   },
   lines: Array<Omit<TradeLineRow, 'id' | 'trade_id'>>,
 ): Promise<void> {
@@ -84,6 +85,7 @@ async function insertTrade(
         peer_handle: head.peerHandle,
         location_uuid: head.location_uuid,
         transit_id: head.transit_id,
+        recorded_build: head.recorded_build,
       })
       .select('id'),
   );
@@ -98,8 +100,7 @@ async function insertTrade(
 export type PricedHoldingPick = TransitPick & { unitPrice: number };
 export type PricedCargoPick = CargoPick & { unitPrice: number };
 
-export type SellInput = TradeHead &
-  (
+export type SellInput = TradeHead & { recordedBuild: string } & (
     | { source: 'location'; locationUuid: string; picks: PricedHoldingPick[] }
     | { source: 'transit'; transit: Transit; picks: PricedCargoPick[] }
   );
@@ -137,6 +138,7 @@ export function useRecordSell() {
           peerHandle: input.peerHandle,
           location_uuid: input.source === 'location' ? input.locationUuid : null,
           transit_id: input.source === 'transit' ? input.transit.id : null,
+          recorded_build: input.recordedBuild,
         },
         lines,
       );
@@ -316,6 +318,7 @@ export function useRecordBuy() {
                 ? dest.originUuid
                 : null,
           transit_id: transitId,
+          recorded_build: input.recordedBuild,
         },
         input.lines.map((l) => ({
           material_uuid: l.material_uuid,

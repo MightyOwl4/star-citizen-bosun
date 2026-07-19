@@ -6,11 +6,61 @@
   padding: var(--space-3) var(--space-4);
 }
 
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
 .title {
   @include mixins.section-label;
 
   font-size: 0.92rem;
+}
+
+.balancePlus,
+.balanceMinus {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.head .balancePlus,
+.head .balanceMinus {
+  margin-inline-start: auto;
+  font-size: 1.05rem;
+}
+
+.balancePlus {
+  color: var(--success);
+}
+
+.balanceMinus {
+  color: var(--danger);
+}
+
+.perBuild {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
   margin-bottom: var(--space-2);
+}
+
+.buildChip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-1);
+  padding: var(--space-1) var(--space-2);
+  font-size: 0.82rem;
+}
+
+.buildName {
+  font-family: var(--font-mono);
+  color: var(--text-secondary);
 }
 
 .trade {
