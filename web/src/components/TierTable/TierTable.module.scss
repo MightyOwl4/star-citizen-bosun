@@ -117,6 +117,29 @@ th.tierCol:hover::after {
   display: none;
 }
 
+.tradeLine {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+}
+
+.kioskPrice {
+  color: var(--accent);
+}
+
+.uexWorth {
+  color: var(--success);
+  font-weight: 700;
+}
+
+.uexMuted {
+  color: var(--text-secondary);
+  opacity: 0.65;
+}
+
 // ---- $compact (phone triage): tooltips still carry the ranges; the
 // Total column goes entirely — width for the tiers themselves ----
 @media (max-width: mixins.$compact) {
@@ -135,6 +158,10 @@ th.tierCol:hover::after {
 
   .headFull {
     display: none;
+  }
+
+  .tradeLine {
+    display: none; // the 660px floor keeps its width budget
   }
 
   .headAbbr {

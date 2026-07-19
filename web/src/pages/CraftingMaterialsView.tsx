@@ -6,6 +6,8 @@ import type { CraftingMaterialRow } from '@/lib/api/materials';
 import { displayMaterialName, elementCodeFor } from '@/lib/elementCodes';
 import { resolveScanSignature } from '@/lib/scanSignatures';
 import { tierIndexFor } from '@/lib/quality';
+import { loadPreferences } from '@/lib/preferences';
+import { tradeSignal, type PriceBook } from '@/lib/trade';
 import { formatQty } from '@/lib/quantity';
 import type { LocationRow, MaterialRow } from '@/types/crafting';
 import type { QualityTierRow } from '@/types/materials';
@@ -26,11 +28,13 @@ export function CraftingMaterialsView({
   locationsByUuid,
   materials,
   allTiers,
+  book,
 }: {
   rows: CraftingMaterialRow[];
   locationsByUuid: Map<string, LocationRow>;
   materials: MaterialRow[];
   allTiers: QualityTierRow[];
+  book: PriceBook;
 }) {
   const [dialogRow, setDialogRow] = useState<CraftingMaterialRow | null>(null);
   const [cardMaterial, setCardMaterial] = useState<MaterialRow | null>(null);
@@ -56,6 +60,7 @@ export function CraftingMaterialsView({
         : [],
     [allTiers, cardMaterial, cardRaw],
   );
+  const prefs = loadPreferences();
   const groups: Array<{ key: 'mineral' | 'hand'; title: string }> = [
     { key: 'mineral', title: 'Minerals (refined ship-mining output)' },
     { key: 'hand', title: 'Harvestables (hand & ROC)' },
@@ -80,7 +85,20 @@ export function CraftingMaterialsView({
                     onOpenCard={() => setCardMaterial(r.material)}
                   />
                 ),
-                perTier: r.perTier,
+                perTier: r.perTier.map((cell) =>
+                  cell === null
+                    ? null
+                    : {
+                        ...cell,
+                        trade: tradeSignal(
+                          cell.quantity,
+                          cell.qualityValue,
+                          [r.material.uuid],
+                          book,
+                          prefs,
+                        ),
+                      },
+                ),
                 total: r.total,
                 unit: r.unit,
                 actions: (

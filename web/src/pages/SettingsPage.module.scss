@@ -250,3 +250,22 @@
   color: var(--danger);
   font-size: 0.85rem;
 }
+
+.numWrap {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.numInput {
+  @include mixins.control;
+
+  width: 90px;
+  font-family: var(--font-mono);
+  text-align: right;
+}
+
+.numUnit {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}

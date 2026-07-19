@@ -166,6 +166,64 @@ export function assessHoldings(
   return { rows: [...rows.values()], totalValue };
 }
 
+// ---- tier-cell trade signal ----------------------------------------
+
+export interface TradeSignal {
+  /** kiosk total for the bucket (qty × terminal avg); null unknown */
+  kioskTotal: number | null;
+  /** UEX marketplace total for the bucket; null when no bracket data */
+  uexTotal: number | null;
+  /** the user's hassle criteria: premium% OR absolute gain — met, on
+   * confident evidence only */
+  worth: boolean;
+}
+
+/**
+ * Bosun doesn't decide — it makes deciding easy (user design,
+ * 2026-07-19): each tier cell shows kiosk vs UEX totals, and the UEX
+ * side lights up only when EITHER user threshold clears — the premium
+ * percentage ("won't fly out for 20% more") or the absolute gain
+ * ("600 SCU at a small premium is still millions"). Thin marketplace
+ * evidence (< CONFIDENT_LISTINGS_MIN listings) never lights up.
+ */
+export function tradeSignal(
+  quantity: number,
+  quality: number | null,
+  uuids: string[],
+  book: PriceBook,
+  prefs: { uexMinPremiumPct: number; uexMinGainAuec: number },
+): TradeSignal {
+  let kioskUnit: number | null = null;
+  for (const uuid of uuids) {
+    const t = book.terminalSell.get(uuid);
+    if (t !== undefined) {
+      kioskUnit = t;
+      break;
+    }
+  }
+  const bracket = quality === null ? 0 : uexBracketFor(quality);
+  let uexUnit: number | null = null;
+  let confident = false;
+  for (const uuid of uuids) {
+    const m = book.marketSell.get(`${uuid}|${bracket}`);
+    if (!m) continue;
+    const price = m.price_avg_month ?? m.price_avg;
+    if (price === null) continue;
+    uexUnit = Number(price);
+    confident = m.listings_count >= CONFIDENT_LISTINGS_MIN;
+    break;
+  }
+  const kioskTotal = kioskUnit !== null ? Math.round(quantity * kioskUnit) : null;
+  const uexTotal = uexUnit !== null ? Math.round(quantity * uexUnit) : null;
+  let worth = false;
+  if (confident && kioskUnit !== null && uexUnit !== null) {
+    const premiumPct = (uexUnit / kioskUnit - 1) * 100;
+    const gain = (uexTotal ?? 0) - (kioskTotal ?? 0);
+    worth = premiumPct >= prefs.uexMinPremiumPct || gain >= prefs.uexMinGainAuec;
+  }
+  return { kioskTotal, uexTotal, worth };
+}
+
 // ---- sell-side stock arithmetic ------------------------------------
 
 export interface CargoPick {

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { formatAuec } from '@/lib/auec';
 import { QUALITY_BRACKETS, tierTitle } from '@/lib/quality';
 import { formatQty } from '@/lib/quantity';
 import styles from './TierTable.module.scss';
@@ -9,6 +10,8 @@ const TIERS_DESC = Array.from({ length: 8 }, (_, i) => 7 - i);
 export interface TierCell {
   quantity: number;
   qualityValue: number | null;
+  /** kiosk vs UEX bucket totals + the user's worth-the-trip verdict */
+  trade?: { kioskTotal: number | null; uexTotal: number | null; worth: boolean };
 }
 
 export interface TierTableRow {
@@ -86,6 +89,33 @@ export function TierTable({
                           {cell.qualityValue !== null && (
                             <span className={styles.q}>q{cell.qualityValue}</span>
                           )}
+                          {cell.trade &&
+                            (cell.trade.kioskTotal !== null || cell.trade.uexTotal !== null) && (
+                              <span className={styles.tradeLine}>
+                                <span
+                                  className={styles.kioskPrice}
+                                  title="kiosk total (terminal average)"
+                                >
+                                  {cell.trade.kioskTotal !== null
+                                    ? formatAuec(cell.trade.kioskTotal)
+                                    : '·'}
+                                </span>
+                                <span
+                                  className={
+                                    cell.trade.worth ? styles.uexWorth : styles.uexMuted
+                                  }
+                                  title={
+                                    cell.trade.worth
+                                      ? 'UEX total — clears your worth-the-trip bar'
+                                      : 'UEX total — below your thresholds (or thin evidence)'
+                                  }
+                                >
+                                  {cell.trade.uexTotal !== null
+                                    ? formatAuec(cell.trade.uexTotal)
+                                    : '·'}
+                                </span>
+                              </span>
+                            )}
                         </>
                       ) : (
                         <span className={styles.zero}>·</span>

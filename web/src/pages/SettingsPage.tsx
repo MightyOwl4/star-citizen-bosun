@@ -5,6 +5,7 @@
  */
 import { useState } from 'react';
 import { Navigate, NavLink, useNavigate, useParams } from 'react-router';
+import { formatAuec, parseAuec } from '@/lib/auec';
 import { supabase } from '@/lib/supabase/client';
 import { displayHandle, useAuth } from '@/lib/auth';
 import {
@@ -32,6 +33,10 @@ export function SettingsPage() {
   // refresh or shared link lands on the same tab
   const { tab: tabParam } = useParams();
   const [prefs, setPrefs] = useState<Preferences>(() => loadPreferences());
+  // free-typed M/k amount ("2.5M") — committed when it parses
+  const [gainText, setGainText] = useState(() =>
+    formatAuec(loadPreferences().uexMinGainAuec),
+  );
   const [confirming, setConfirming] = useState(false);
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
@@ -121,6 +126,50 @@ export function SettingsPage() {
                   {u === 'scu' ? 'SCU' : 'cSCU'}
                 </button>
               ))}
+            </span>
+          </div>
+          <div className={styles.prefRow}>
+            <span className={styles.prefText}>
+              <span className={styles.prefName}>Worth-the-trip premium</span>
+              <span className={styles.prefHint}>
+                UEX price lights up green in the tier table when it beats
+                the kiosk by at least this percentage&hellip;
+              </span>
+            </span>
+            <span className={styles.numWrap}>
+              <input
+                className={styles.numInput}
+                inputMode="numeric"
+                value={prefs.uexMinPremiumPct}
+                onChange={(e) => {
+                  const n = Number(e.target.value);
+                  if (Number.isFinite(n) && n >= 0) setPref('uexMinPremiumPct', n);
+                }}
+              />
+              <span className={styles.numUnit}>%</span>
+            </span>
+          </div>
+          <div className={styles.prefRow}>
+            <span className={styles.prefText}>
+              <span className={styles.prefName}>Worth-the-trip gain</span>
+              <span className={styles.prefHint}>
+                &hellip;OR when the absolute extra profit clears this bar
+                (big stock at a small premium can still be millions).
+                Accepts M/k.
+              </span>
+            </span>
+            <span className={styles.numWrap}>
+              <input
+                className={styles.numInput}
+                inputMode="numeric"
+                value={gainText}
+                onChange={(e) => {
+                  setGainText(e.target.value);
+                  const n = parseAuec(e.target.value);
+                  if (n !== null) setPref('uexMinGainAuec', n);
+                }}
+              />
+              <span className={styles.numUnit}>aUEC</span>
             </span>
           </div>
           <div className={styles.prefRow}>
