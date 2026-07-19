@@ -99,14 +99,19 @@ export function TradeDialog({
       ? [materialUuid]
       : [itemUuid!, ...(commodityByItem.has(itemUuid!) ? [commodityByItem.get(itemUuid!)!] : [])];
 
-  const prefillPrice = (
+  const prefillTotal = (
     materialUuid: string | null,
     itemUuid: string | null,
     quality: number | null,
+    take: number,
   ): string => {
     const p = resolveSellPrice(book, priceUuids(materialUuid, itemUuid), quality);
-    // compact prefill ("790k") — the inputs speak M/k
-    return p.unitPrice !== null ? formatAuec(p.unitPrice) : '';
+    // compact prefill ("2.4M") — a market ESTIMATE of the line total;
+    // the operator overwrites it with what the deal actually settled
+    // at (kiosk demand saturation makes big dumps pay under list)
+    return p.unitPrice !== null && take > 0
+      ? formatAuec(Math.round(p.unitPrice * take))
+      : '';
   };
 
   const sellRows: Array<{
@@ -148,19 +153,33 @@ export function TradeDialog({
         .map((r) => ({
           row: r,
           take: Number(takes[r.id].take),
-          price: parseAuec(takes[r.id].price),
+          total: parseAuec(takes[r.id].price),
           priceRaw: takes[r.id].price,
         })),
     [sellRows, takes],
   );
   const sellInvalid = sellPicks.filter(
-    (p) => !(p.take > 0 && p.take <= p.row.available) || p.price === null,
+    (p) => !(p.take > 0 && p.take <= p.row.available) || p.total === null,
   ).length;
-  const sellTotal = sellPicks.reduce(
-    (acc, p) =>
-      acc + (p.take > 0 && p.price !== null ? Math.round(p.take * p.price) : 0),
-    0,
-  );
+  const sellTotal = sellPicks.reduce((acc, p) => acc + (p.total ?? 0), 0);
+
+  // fill every row: full quantity + market-estimate totals (typed
+  // prices are kept) — the kiosk dump-everything move
+  const sellAll = () => {
+    setTakes((ts) => {
+      const next = { ...ts };
+      for (const r of sellRows) {
+        const prev = next[r.id] ?? { take: '', price: '' };
+        next[r.id] = {
+          take: String(r.available),
+          price: prev.price !== ''
+            ? prev.price
+            : prefillTotal(r.materialUuid, r.itemUuid, r.quality, r.available),
+        };
+      }
+      return next;
+    });
+  };
 
   const canSell =
     sellPicks.length > 0 &&
@@ -176,7 +195,7 @@ export function TradeDialog({
         const picks: PricedHoldingPick[] = sellPicks.map((p) => ({
           holding: holdings.find((h) => h.id === p.row.id)!,
           take: p.take,
-          unitPrice: p.price!,
+          unitPrice: p.total! / p.take,
         }));
         if (picks.some((p) => !pickValid(p))) throw new Error('invalid pick');
         await sell.mutateAsync({
@@ -187,7 +206,7 @@ export function TradeDialog({
         const picks: PricedCargoPick[] = sellPicks.map((p) => ({
           cargo: transit.cargo.find((c: TransitCargoRow) => c.id === p.row.id)!,
           take: p.take,
-          unitPrice: p.price!,
+          unitPrice: p.total! / p.take,
         }));
         if (picks.some((p) => !cargoPickValid(p))) throw new Error('invalid pick');
         await sell.mutateAsync({
@@ -273,7 +292,7 @@ export function TradeDialog({
       const touched = r.material !== null || r.query !== '' || r.qty !== '' || r.price !== '';
       if (!touched) continue;
       const qty = Number(r.qty);
-      const price = parseAuec(r.price);
+      const total = parseAuec(r.price);
       const tiers = r.material ? tiersFor(r.material) : [];
       // r.quality '' would coerce to 0 — q0 is legal, empty is not.
       // Materials without synced tier data (orphan harvestables like
@@ -283,7 +302,7 @@ export function TradeDialog({
         tiers.length === 0
           ? r.quality === '' || freeQualityValid(r.quality)
           : r.quality !== '' && tiers.includes(Number(r.quality));
-      if (r.material === null || !qualityOk || !(qty > 0) || price === null) {
+      if (r.material === null || !qualityOk || !(qty > 0) || total === null) {
         incomplete += 1;
         continue;
       }
@@ -293,7 +312,7 @@ export function TradeDialog({
         quality: r.quality === '' ? null : Number(r.quality),
         quantity: qty,
         unit: 'scu',
-        unitPrice: price,
+        unitPrice: total / qty,
       });
     }
     return { lines, incomplete };
@@ -302,7 +321,7 @@ export function TradeDialog({
   const buyTotal = buyValidated.lines.reduce(
     (acc, l) => acc + Math.round(l.quantity * l.unitPrice),
     0,
-  );
+  );  // unitPrice is total/qty, so this reconstructs the entered totals
   const buyDestOk =
     buyDest === 'location'
       ? buyLocation !== null
@@ -436,6 +455,14 @@ export function TradeDialog({
                   </button>
                 ))}
               </span>
+              <button
+                className={styles.segBtn}
+                title="fill every row: full quantity, market-estimate totals"
+                onClick={sellAll}
+                disabled={sellRows.length === 0}
+              >
+                Sell all
+              </button>
               {source === 'location' ? (
                 locationPicker(location, setLocation, locQuery, setLocQuery, 'Stock at…')
               ) : (
@@ -497,15 +524,19 @@ export function TradeDialog({
                             price:
                               t.price !== '' || e.target.value === ''
                                 ? t.price
-                                : prefillPrice(r.materialUuid, r.itemUuid, r.quality),
+                                : prefillTotal(
+                                    r.materialUuid, r.itemUuid, r.quality,
+                                    Number(e.target.value),
+                                  ),
                           },
                         }))
                       }
                     />
                     <input
                       className={badPrice ? styles.inputBad : styles.input}
-                      placeholder="aUEC/u"
+                      placeholder="total aUEC"
                       inputMode="numeric"
+                      title="what the deal settled at, for this line"
                       value={t.price}
                       onChange={(e) =>
                         setTakes((ts) => ({ ...ts, [r.id]: { ...t, price: e.target.value } }))
@@ -699,8 +730,9 @@ export function TradeDialog({
                     />
                     <input
                       className={styles.input}
-                      placeholder="aUEC/u"
+                      placeholder="total aUEC"
                       inputMode="numeric"
+                      title="what the deal settled at, for this line"
                       value={r.price}
                       onChange={(e) => patchBuy(r.id, { price: e.target.value })}
                     />
