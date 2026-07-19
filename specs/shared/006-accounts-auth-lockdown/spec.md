@@ -1,7 +1,11 @@
 # 006 — Accounts & auth lockdown
 
-Status: OUTLINED 2026-07-18 (written ahead of time; implement before
-any public registration — this feature is the rollout gate).
+Status: IN PROGRESS 2026-07-18 (this feature is the rollout gate —
+no public registration before it ships).
+
+Clarifications (2026-07-18): dev-user data is DROPPED, not migrated —
+the user starts clean on their real account. Both providers (Discord
+AND Google) are configured up front; login UI ships with two buttons.
 
 ## What & why
 

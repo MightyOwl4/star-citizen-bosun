@@ -1,0 +1,164 @@
+/**
+ * RLS / grants audit (feature 006, FR-065) — the sandbox's systemic
+ * guard. The one realistic escape vector after lockdown is a FUTURE
+ * mistake: a table shipped without RLS, a stray write grant, an
+ * unreviewed SECURITY DEFINER. This suite fails loud on any drift;
+ * every whitelist addition below must be a conscious security review.
+ */
+import { fileURLToPath } from 'node:url';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { applyMigrations, makePool } from '../src/db.ts';
+
+const MIGRATIONS = fileURLToPath(new URL('../../../supabase/migrations', import.meta.url));
+const TEST_DB = 'bosun_rls_audit';
+let pool: ReturnType<typeof makePool>;
+
+beforeAll(async () => {
+  const adminUrl = process.env.DATABASE_URL;
+  if (!adminUrl) throw new Error('DATABASE_URL is not set');
+  const admin = makePool(adminUrl);
+  await admin.query(`drop database if exists ${TEST_DB} with (force)`);
+  await admin.query(`create database ${TEST_DB}`);
+  await admin.end();
+  pool = makePool(adminUrl.replace(/\/[^/]+$/, `/${TEST_DB}`));
+  await applyMigrations(pool, MIGRATIONS);
+});
+
+afterAll(async () => {
+  await pool.end();
+});
+
+// ---- reviewed whitelists (changes = security review) -----------------
+
+// migration-runner bookkeeping: no user data, world-readable content
+// (the same file names live in the public repo)
+const RLS_EXEMPT = new Set(['_migrations']);
+
+// user-data tables the authenticated role may write (own rows via RLS)
+const AUTH_WRITE = new Set([
+  'holdings',
+  'holding_compositions',
+  'craft_presets',
+  'craft_preset_values',
+  'refinery_orders',
+  'refinery_order_yields',
+]);
+
+// reviewed SECURITY DEFINER functions in public
+const SECDEF = new Set([
+  'log_holding_change', // holdings audit trigger (00006)
+  'handle_new_auth_user', // profile-on-signup trigger (00016)
+  'delete_account', // self-service deletion rpc (00018)
+]);
+
+describe('RLS audit', () => {
+  it('every public table enforces row level security', async () => {
+    const r = await pool.query(`
+      select c.relname
+      from pg_class c
+      join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity
+      order by c.relname
+    `);
+    const offenders = r.rows.map((x) => x.relname).filter((t) => !RLS_EXEMPT.has(t));
+    expect(offenders).toEqual([]);
+  });
+
+  it('anon holds zero write grants', async () => {
+    const r = await pool.query(`
+      select table_name, privilege_type
+      from information_schema.role_table_grants
+      where table_schema = 'public'
+        and grantee = 'anon'
+        and privilege_type in ('INSERT', 'UPDATE', 'DELETE', 'TRUNCATE')
+    `);
+    expect(r.rows).toEqual([]);
+  });
+
+  it('authenticated write grants match the whitelist exactly', async () => {
+    const r = await pool.query(`
+      select distinct table_name
+      from information_schema.role_table_grants
+      where table_schema = 'public'
+        and grantee = 'authenticated'
+        and privilege_type in ('INSERT', 'UPDATE', 'DELETE')
+      order by table_name
+    `);
+    expect(new Set(r.rows.map((x) => x.table_name))).toEqual(AUTH_WRITE);
+  });
+
+  it('users.handle is the only authenticated column grant', async () => {
+    const ok = await pool.query(
+      `select has_column_privilege('authenticated', 'users', 'handle', 'UPDATE') as ok`,
+    );
+    expect(ok.rows[0].ok).toBe(true);
+    const r = await pool.query(`
+      select table_name, column_name, privilege_type
+      from information_schema.column_privileges
+      where table_schema = 'public'
+        and grantee = 'authenticated'
+        and privilege_type in ('INSERT', 'UPDATE')
+        and not (table_name = 'users' and column_name = 'handle')
+        and table_name not in (${[...AUTH_WRITE].map((t) => `'${t}'`).join(',')})
+    `);
+    expect(r.rows).toEqual([]);
+  });
+
+  it('no unreviewed SECURITY DEFINER functions in public', async () => {
+    const r = await pool.query(`
+      select p.proname
+      from pg_proc p
+      join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public' and p.prosecdef
+      order by p.proname
+    `);
+    expect(new Set(r.rows.map((x) => x.proname))).toEqual(SECDEF);
+  });
+
+  it('no views in public (views bypass RLS as their owner by default)', async () => {
+    const r = await pool.query(`
+      select c.relname
+      from pg_class c
+      join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and c.relkind in ('v', 'm')
+    `);
+    expect(r.rows).toEqual([]);
+  });
+
+  it('end to end: anon INSERT is rejected, another user is invisible', async () => {
+    const someone = '11111111-1111-4111-8111-111111111111';
+    await pool.query(`insert into users (id, handle) values ($1, 'ghost')`, [someone]);
+    await pool.query(
+      `insert into holdings (user_id, material_uuid, item_uuid, location_uuid,
+                             quality, quantity, unit, recorded_build)
+       values ($1, '44444444-4444-4444-8444-444444444444', null,
+               '22222222-2222-4222-8222-222222222222', null, 1, 'scu', 'test')`,
+      [someone],
+    );
+    const client = await pool.connect();
+    try {
+      await client.query('begin');
+      await client.query('set local role anon');
+      await expect(
+        client.query(`insert into holdings (user_id, material_uuid, item_uuid,
+          location_uuid, quality, quantity, unit, recorded_build)
+          values ('${someone}', '44444444-4444-4444-8444-444444444444', null,
+          '22222222-2222-4222-8222-222222222222', 100, 1, 'scu', 'x')`),
+      ).rejects.toThrow(/permission denied/);
+      await client.query('rollback');
+
+      // authenticated-but-different-user sees nothing of ghost's rows
+      await client.query('begin');
+      await client.query('set local role authenticated');
+      await client.query(
+        `select set_config('request.jwt.claim.sub',
+          '33333333-3333-4333-8333-333333333333', true)`,
+      );
+      const r = await client.query('select * from holdings');
+      expect(r.rows).toEqual([]);
+      await client.query('rollback');
+    } finally {
+      client.release();
+    }
+  });
+});
