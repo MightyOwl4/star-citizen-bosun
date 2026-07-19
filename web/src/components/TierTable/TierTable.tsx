@@ -31,10 +31,13 @@ export interface TierTableRow {
 export function TierTable({
   rows,
   headerLabel,
+  headerLabelCompact,
   onCellClick,
 }: {
   rows: TierTableRow[];
   headerLabel: string;
+  /** shown below the $compact breakpoint instead of headerLabel */
+  headerLabelCompact?: string;
   onCellClick?: (row: TierTableRow, tier: number) => void;
 }) {
   const hasActions = rows.some((r) => r.actions !== undefined);
@@ -43,7 +46,12 @@ export function TierTable({
       <table className={styles.table}>
         <thead>
           <tr>
-            <th className={styles.headCol}>{headerLabel}</th>
+            <th className={styles.headCol}>
+              <span className={styles.headFull}>{headerLabel}</span>
+              {headerLabelCompact && (
+                <span className={styles.headAbbr}>{headerLabelCompact}</span>
+              )}
+            </th>
             {TIERS_DESC.map((t) => (
               <th key={t} className={styles.tierCol} title={tierTitle(t)}>
                 T{t}

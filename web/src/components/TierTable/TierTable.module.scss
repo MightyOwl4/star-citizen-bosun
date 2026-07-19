@@ -113,6 +113,10 @@ th.tierCol:hover::after {
   text-align: center;
 }
 
+.headAbbr {
+  display: none;
+}
+
 // ---- $compact (phone triage): tooltips still carry the ranges; the
 // Total column goes entirely — width for the tiers themselves ----
 @media (max-width: mixins.$compact) {
@@ -123,5 +127,17 @@ th.tierCol:hover::after {
   .totalCol,
   .total {
     display: none;
+  }
+
+  .headCol {
+    min-width: 0;
+  }
+
+  .headFull {
+    display: none;
+  }
+
+  .headAbbr {
+    display: inline;
   }
 }

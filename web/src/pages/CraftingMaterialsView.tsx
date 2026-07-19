@@ -71,6 +71,7 @@ export function CraftingMaterialsView({
             <h3 className={styles.groupTitle}>{g.title}</h3>
             <TierTable
               headerLabel="Material"
+              headerLabelCompact="Mat."
               rows={groupRows.map((r) => ({
                 key: r.material.uuid,
                 header: (
@@ -231,7 +232,7 @@ function LocationsDialog({
             ✕
           </button>
         </header>
-        <TierTable headerLabel="Location" rows={locationRows(row, locationsByUuid)} />
+        <TierTable headerLabel="Location" headerLabelCompact="Loc." rows={locationRows(row, locationsByUuid)} />
         <p className={styles.dialogTotal}>
           {formatQty(row.total)} {unitLabel} total
         </p>
