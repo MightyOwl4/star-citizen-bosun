@@ -16,8 +16,12 @@ export interface TransitPick {
 export type CargoDraft = Omit<TransitCargoRow, 'id' | 'transit_id'>;
 
 
+// half a centi-SCU of tolerance: display-rounded takes (3.64) must
+// validate against raw stored floats (3.6399999…)
+const QTY_EPSILON = 0.005;
+
 export function pickValid(p: TransitPick): boolean {
-  return p.take > 0 && p.take <= Number(p.holding.quantity);
+  return p.take > 0 && p.take <= Number(p.holding.quantity) + QTY_EPSILON;
 }
 
 export function cargoFromPicks(picks: TransitPick[]): CargoDraft[] {

@@ -160,7 +160,7 @@ export function TradeDialog({
     [sellRows, takes],
   );
   const sellInvalid = sellPicks.filter(
-    (p) => !(p.take > 0 && p.take <= p.row.available) || p.total === null,
+    (p) => !(p.take > 0 && p.take <= p.row.available + 0.005) || p.total === null,
   ).length;
   const sellTotal = sellPicks.reduce((acc, p) => acc + (p.total ?? 0), 0);
 
@@ -503,7 +503,7 @@ export function TradeDialog({
               )}
               {sellRows.map((r) => {
                 const t = takes[r.id] ?? { take: '', price: '' };
-                const badTake = t.take !== '' && !(Number(t.take) > 0 && Number(t.take) <= r.available);
+                const badTake = t.take !== '' && !(Number(t.take) > 0 && Number(t.take) <= r.available + 0.005);
                 const badPrice = t.take !== '' && parseAuec(t.price) === null;
                 return (
                   <div key={r.id} className={styles.stockRow}>

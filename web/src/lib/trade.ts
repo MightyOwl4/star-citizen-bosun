@@ -232,7 +232,8 @@ export interface CargoPick {
 }
 
 export function cargoPickValid(p: CargoPick): boolean {
-  return p.take > 0 && p.take <= Number(p.cargo.quantity);
+  // same half-centi tolerance as pickValid: rounded takes vs raw floats
+  return p.take > 0 && p.take <= Number(p.cargo.quantity) + 0.005;
 }
 
 /** Partial subtraction from transit cargo — null quantity = delete. */
