@@ -1,0 +1,2 @@
+# bash chokes on CRLF — shell scripts stay LF on every checkout
+*.sh text eol=lf
