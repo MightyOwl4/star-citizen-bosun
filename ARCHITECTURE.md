@@ -67,8 +67,10 @@ desktop app.
 Stack: Vite · React 19 + Router · TypeScript strict · TanStack Query ·
 Supabase (managed Postgres used strictly relationally — no JSONB, schema
 stays portable) · CSS Modules + SCSS tokens · Vitest + RTL. Deploys as a
-static build (Vercel or CloudFront); Supabase is the only backend, and its
-REST API + row-level security doubles as the desktop app's sync target.
+static build on **Vercel at https://sc-bosun.space** (decided 2026-07-19;
+`web/vercel.json` carries the SPA rewrite + headers); Supabase is the only
+backend, and its REST API + row-level security doubles as the desktop
+app's sync target.
 Conventions: `web/FRONTEND_ARCHITECTURE.md`.
 
 Standalone mode: fully functional with manual entry only — no desktop app
