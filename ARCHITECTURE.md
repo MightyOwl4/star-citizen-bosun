@@ -76,6 +76,26 @@ Conventions: `web/FRONTEND_ARCHITECTURE.md`.
 Standalone mode: fully functional with manual entry only — no desktop app
 required.
 
+## Environments & release flow (set 2026-07-19, launch day)
+
+Branch ladder: **`dev`** (unstable, daily work) → **`main`** (stable,
+CI-green; every push makes a Vercel *preview* = staging, deliberately
+against the production DB — prerelease validation on real data) →
+**`release`** (production at https://sc-bosun.space; moved only by
+pushing a `web-<version>` tag, which `.github/workflows/web-release.yml`
+fast-forwards — Vercel's Git integration ignores tags). Desktop releases
+keep their separate plain-version tags.
+
+Databases: **prime** (hosted Supabase, production + main-preview staging)
+and **bosun-dev** (second hosted project, same migration chain) for
+local development. The seam is Vite's env layering: git-ignored
+`web/.env.development` holds the dev project's keys, so `docker compose
+up` (the dev server) talks to the sandbox while builds keep prime.
+Migrations rehearse on the local compose Postgres, then apply to
+bosun-dev and prime via the runner with the respective git-ignored
+`.env.dev` / `.env.hosted` DATABASE_URLs. OAuth providers carry both
+projects' callback URLs.
+
 ### `shared/` — contracts (no app code)
 
 Owns: **ledger schema** (item, qty, location, container, pipeline state,
