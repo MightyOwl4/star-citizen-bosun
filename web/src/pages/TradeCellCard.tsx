@@ -50,28 +50,24 @@ export function TradeCellCard({
   const qtyLabel = unit === 'scu' ? `${formatQty(quantity)} SCU` : `×${formatQty(quantity)}`;
   const tier = quality !== null ? tierIndexFor(quality) : -1;
 
+  // grid flows two per visual row: averages up top, totals below
   const rows: Array<[string, string, string?]> = [
     [
-      'Kiosk average',
+      'Kiosk avg',
       kioskUnit !== null ? `${formatAuec(kioskUnit)} ${perUnit}` : '—',
       'commodity terminal average (quality-blind)',
     ],
     [
-      `UEX offers avg (30d, ${UEX_BRACKETS[bracket]})`,
+      `Player avg${marketRow ? ` (${listings} offer${listings === 1 ? '' : 's'})` : ''}`,
       uexUnit !== null ? `${formatAuec(uexUnit)} ${perUnit}` : '—',
-      'average ASKING price across active listings — what sellers want, not necessarily what buyers paid',
-    ],
-    [
-      'Active listings',
-      marketRow ? String(listings) : '—',
-      `the evidence behind the average — below ${CONFIDENT_LISTINGS_MIN} it never lights up`,
+      `UEX marketplace 30d average for ${UEX_BRACKETS[bracket]} — ASKING prices across the active listings counted, not settled deals; below ${CONFIDENT_LISTINGS_MIN} offers it never lights up`,
     ],
     [
       `Kiosk total (${qtyLabel})`,
       kioskUnit !== null ? `${formatAuec(Math.round(quantity * kioskUnit))} aUEC` : '—',
     ],
     [
-      `At offers avg (${qtyLabel})`,
+      'Player total',
       uexUnit !== null ? `${formatAuec(Math.round(quantity * uexUnit))} aUEC` : '—',
       'what the owned amount would fetch IF the asking prices held',
     ],
