@@ -1,0 +1,24 @@
+# Tag-driven web releases: Vercel's production branch is `release`
+# (set in Vercel project settings), so pushing main only makes
+# previews. Tagging web-<version> fast-forwards `release` to the
+# tagged commit; Vercel's Git integration picks the push up and ships
+# production. Mirrors the desktop's tag-triggered release flow.
+name: web-release
+
+on:
+  push:
+    tags:
+      - "web-[0-9]*"
+
+permissions:
+  contents: write
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Advance release branch to the tagged commit
+        run: git push origin "HEAD:refs/heads/release"
