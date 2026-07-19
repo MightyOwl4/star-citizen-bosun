@@ -12,6 +12,11 @@ on:
 jobs:
   web:
     runs-on: ubuntu-latest
+    env:
+      # the client module fail-fasts without these; tests mock all
+      # supabase calls, so placeholders are correct here
+      VITE_SUPABASE_URL: http://localhost:54321
+      VITE_SUPABASE_ANON_KEY: ci-placeholder
     defaults:
       run:
         working-directory: web
