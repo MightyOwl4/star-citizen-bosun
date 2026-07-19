@@ -1,7 +1,8 @@
 /**
  * Trade log (feature 008): the ledger — every deal with its facility,
- * peer, goods, and totals. Deleting removes only the record; stock is
- * never rolled back (the escape hatch for mis-entries).
+ * peer, goods, and totals. Deleting offers a choice: record only, or
+ * record + stock rollback (refused when the stock has since moved —
+ * the inverse is exact or not at all).
  */
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
