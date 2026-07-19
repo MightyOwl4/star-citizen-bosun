@@ -39,11 +39,15 @@ export function useRefineryOrders() {
           .order('eta', { ascending: true, nullsFirst: false }),
       );
       if (orders.length === 0) return [];
+      // rows in on-terminal order (position, stamped at capture) so a
+      // side-by-side comparison with the refinery screen just works;
+      // legacy rows without a position sort last, by quality
       const yields = unwrap<RefineryYieldRow[]>(
         await supabase
           .from('refinery_order_yields')
-          .select('order_id, material_uuid, quality, yield_cscu, done_cscu')
+          .select('order_id, material_uuid, quality, yield_cscu, done_cscu, position')
           .in('order_id', orders.map((o) => o.id))
+          .order('position', { nullsFirst: false })
           .order('quality'),
       );
       return orders.map((o) => ({

@@ -6,6 +6,7 @@ import type { CraftingMaterialRow } from '@/lib/api/materials';
 import { displayMaterialName, elementCodeFor } from '@/lib/elementCodes';
 import { resolveScanSignature } from '@/lib/scanSignatures';
 import { tierIndexFor } from '@/lib/quality';
+import { formatQty } from '@/lib/quantity';
 import type { LocationRow, MaterialRow } from '@/types/crafting';
 import type { QualityTierRow } from '@/types/materials';
 import styles from './CraftingMaterialsView.module.scss';
@@ -70,6 +71,7 @@ export function CraftingMaterialsView({
             <h3 className={styles.groupTitle}>{g.title}</h3>
             <TierTable
               headerLabel="Material"
+              headerLabelCompact="Mat."
               rows={groupRows.map((r) => ({
                 key: r.material.uuid,
                 header: (
@@ -134,7 +136,7 @@ function MaterialHeader({
           onClick={onOpenCard}
         />
       )}
-      {displayMaterialName(material.name)}
+      <span className={styles.matName}>{displayMaterialName(material.name)}</span>
     </span>
   );
 }
@@ -230,9 +232,9 @@ function LocationsDialog({
             ✕
           </button>
         </header>
-        <TierTable headerLabel="Location" rows={locationRows(row, locationsByUuid)} />
+        <TierTable headerLabel="Location" headerLabelCompact="Loc." rows={locationRows(row, locationsByUuid)} />
         <p className={styles.dialogTotal}>
-          {row.total} {unitLabel} total
+          {formatQty(row.total)} {unitLabel} total
         </p>
       </div>
     </div>

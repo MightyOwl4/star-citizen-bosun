@@ -1,22 +1,42 @@
 """Application entry point.
 
 GUI imports stay INSIDE main() so every non-GUI layer (extract, vocab,
-sync) remains importable headless — tests and the CLI never touch Qt.
+sync, ledger) remains importable headless — tests and the CLI never
+touch Qt.
+
+Feature 009: sign-in lives in the UI (worker-thread PKCE, no CLI
+incantation), screenshots can be fed as files (picker + drag-and-drop
+— the hotkey pipeline, exactly), and a persistent scan log accounts
+for everything that was parsed and what reached the server.
 """
 
 from __future__ import annotations
 
 
-def main() -> int:
+def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
+    import threading
+    from pathlib import Path
+
     from PyQt6.QtCore import QObject, pyqtSignal
-    from PyQt6.QtWidgets import QApplication, QLabel, QMainWindow, QVBoxLayout, QWidget
+    from PyQt6.QtWidgets import (
+        QApplication,
+        QFileDialog,
+        QHBoxLayout,
+        QLabel,
+        QListWidget,
+        QMainWindow,
+        QPushButton,
+        QVBoxLayout,
+        QWidget,
+    )
 
     from bosun._version import __version__
-    from bosun.auth import LOGIN_HINT, get_valid_tokens
+    from bosun.auth import auth_path, get_valid_tokens, login
     from bosun.capture.hotkey import grab_primary_monitor, start_hotkey_listener
     from bosun.config import load_config
     from bosun.extract.base import make_extractor
     from bosun.extract.validate import validate_screen
+    from bosun.ledger.db import connect, default_ledger_path, log_scan, recent_scans
     from bosun.sync.refinery import push_screen
     from bosun.ui.confirm import show_confirm_dialog
     from bosun.ui.tray import Tray, load_app_icon
@@ -33,21 +53,52 @@ def main() -> int:
         print("configure BOSUN_SUPABASE_URL (or ~/.bosun/config.json) first")
         return 2
 
+    ledger = connect(default_ledger_path())
+
     app = QApplication([])
 
+    IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".bmp", ".webp"}
+
     class Bridge(QObject):
-        # hotkey fires on a pynput thread; Qt work must hop to the GUI thread
-        captured = pyqtSignal(object)
+        # hotkey fires on a pynput thread; auth on a worker thread —
+        # Qt work must hop to the GUI thread via signals
+        captured = pyqtSignal(object, str)  # image, source
+        auth_done = pyqtSignal(object)
+        auth_failed = pyqtSignal(str)
 
     bridge = Bridge()
 
     def on_hotkey() -> None:
-        bridge.captured.emit(grab_primary_monitor())
+        bridge.captured.emit(grab_primary_monitor(), "hotkey")
 
-    def push_and_notify(s) -> None:
+    # ---- scan log -----------------------------------------------------
+
+    def event_line(e: dict) -> str:
+        from datetime import datetime
+
+        local_at = datetime.fromisoformat(e["at"]).astimezone().strftime("%Y-%m-%d %H:%M")
+        bits = [local_at, e["source"], e["outcome"]]
+        if e["station"]:
+            bits.append(e["station"])
+        if e["orders"] or e["yield_rows"]:
+            bits.append(f"{e['orders']} orders / {e['yield_rows']} rows")
+        if e["detail"]:
+            bits.append(e["detail"])
+        return "  ·  ".join(str(b) for b in bits)
+
+    def record(source: str, outcome: str, *, station: str = "", orders: int = 0,
+               yield_rows: int = 0, detail: str = "") -> None:
+        log_scan(ledger, source=source, outcome=outcome, station=station,
+                 orders=orders, yield_rows=yield_rows, detail=detail)
+        log_list.insertItem(0, event_line(recent_scans(ledger, 1)[0]))
+
+    # ---- capture pipeline (hotkey and file share it) ------------------
+
+    def push_and_notify(s, source: str) -> None:
         tokens = get_valid_tokens(config.supabase_url, config.supabase_key)
         if tokens is None:
-            tray.notify("Bosun — sign in required", LOGIN_HINT)
+            tray.notify("Bosun — sign in required", "use the Sign in button")
+            record(source, "error", detail="push blocked: not signed in")
             return
         counts = push_screen(s, config.supabase_url, config.supabase_key,
                              tokens.access_token, tokens.user_id)
@@ -57,33 +108,153 @@ def main() -> int:
             + (f", {counts['skipped_transferred']} already transferred"
                if counts["skipped_transferred"] else ""),
         )
+        record(source, "pushed", station=s.station.raw,
+               orders=counts["orders"], yield_rows=counts["yields"])
 
-    def handle_capture(img) -> None:
+    def handle_capture(img, source: str) -> None:
         tray.set_status("parsing capture…")
         try:
             extractor = make_extractor(config, vocab)
             screen = extractor.extract(img)
             validate_screen(screen, vocab)
-            show_confirm_dialog(screen, on_submit=push_and_notify, vocab=vocab)
+            n_rows = sum(len(p.rows) for p in screen.panels)
+            record(source, "parsed", station=screen.station.raw,
+                   orders=len(screen.panels), yield_rows=n_rows)
+            submitted = show_confirm_dialog(
+                screen, on_submit=lambda s: push_and_notify(s, source), vocab=vocab
+            )
+            if not submitted:
+                record(source, "dismissed", station=screen.station.raw)
+        except Exception as e:  # log, never crash the tray app
+            record(source, "error", detail=str(e)[:200])
+            tray.notify("Bosun — scan failed", str(e)[:120])
         finally:
             tray.set_status("armed")
 
     bridge.captured.connect(handle_capture)
     listener = start_hotkey_listener(config.hotkey, on_hotkey)  # noqa: F841
 
+    # ---- screenshot file feed ----------------------------------------
+
+    def feed_files(paths: list[str]) -> None:
+        import cv2
+
+        for p in paths:
+            img = cv2.imread(p)
+            if img is None:
+                record("file", "error", detail=f"unreadable image: {Path(p).name}")
+                continue
+            handle_capture(img, "file")
+
+    def pick_files() -> None:
+        paths, _ = QFileDialog.getOpenFileNames(
+            window, "Scan screenshots",
+            filter="Screenshots (*.png *.jpg *.jpeg *.bmp *.webp)",
+        )
+        if paths:
+            feed_files(paths)
+
+    class MainWindow(QMainWindow):
+        """Accepts dropped screenshot files — same pipeline as the picker."""
+
+        def dragEnterEvent(self, e):  # noqa: N802 (Qt API)
+            urls = e.mimeData().urls()
+            if urls and all(
+                Path(u.toLocalFile()).suffix.lower() in IMAGE_SUFFIXES for u in urls
+            ):
+                e.acceptProposedAction()
+
+        def dropEvent(self, e):  # noqa: N802 (Qt API)
+            feed_files([u.toLocalFile() for u in e.mimeData().urls()])
+
+    # ---- auth row -----------------------------------------------------
+
+    def refresh_auth_row() -> None:
+        session = get_valid_tokens(config.supabase_url, config.supabase_key)
+        signed_in = session is not None
+        auth_label.setText(
+            f"signed in: {session.handle}" if signed_in else "not signed in"
+        )
+        discord_btn.setVisible(not signed_in)
+        google_btn.setVisible(not signed_in)
+        signout_btn.setVisible(signed_in)
+
+    def start_login(provider: str) -> None:
+        discord_btn.setEnabled(False)
+        google_btn.setEnabled(False)
+        auth_label.setText("waiting for the browser…")
+
+        def worker() -> None:
+            try:
+                bridge.auth_done.emit(
+                    login(config.supabase_url, config.supabase_key, provider=provider)
+                )
+            except Exception as e:
+                bridge.auth_failed.emit(str(e)[:200])
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def on_auth_done(tokens) -> None:
+        discord_btn.setEnabled(True)
+        google_btn.setEnabled(True)
+        refresh_auth_row()
+        tray.notify("Bosun — signed in", tokens.handle)
+
+    def on_auth_failed(message: str) -> None:
+        discord_btn.setEnabled(True)
+        google_btn.setEnabled(True)
+        refresh_auth_row()
+        tray.notify("Bosun — sign-in failed", message)
+
+    def sign_out() -> None:
+        auth_path().unlink(missing_ok=True)
+        refresh_auth_row()
+
+    bridge.auth_done.connect(on_auth_done)
+    bridge.auth_failed.connect(on_auth_failed)
+
+    # ---- window -------------------------------------------------------
+
     app.setWindowIcon(load_app_icon())
-    window = QMainWindow()
+    window = MainWindow()
     window.setWindowTitle("Bosun")
+    window.setAcceptDrops(True)
     central = QWidget()
     layout = QVBoxLayout(central)
-    layout.addWidget(QLabel(f"Refinery capture armed — press {config.hotkey}"))
-    layout.addWidget(QLabel(f"extractor: {config.extractor}"))
-    session = get_valid_tokens(config.supabase_url, config.supabase_key)
+
     layout.addWidget(QLabel(
-        f"signed in: {session.handle}" if session else LOGIN_HINT
+        f"Refinery capture armed — press {config.hotkey}, or drop a screenshot here"
     ))
+    layout.addWidget(QLabel(f"extractor: {config.extractor}"))
+
+    auth_row = QHBoxLayout()
+    auth_label = QLabel()
+    discord_btn = QPushButton("Sign in with Discord")
+    google_btn = QPushButton("Sign in with Google")
+    signout_btn = QPushButton("Sign out")
+    discord_btn.clicked.connect(lambda: start_login("discord"))
+    google_btn.clicked.connect(lambda: start_login("google"))
+    signout_btn.clicked.connect(sign_out)
+    auth_row.addWidget(auth_label)
+    auth_row.addStretch(1)
+    for b in (discord_btn, google_btn, signout_btn):
+        auth_row.addWidget(b)
+    layout.addLayout(auth_row)
+
+    scan_btn = QPushButton("Scan screenshot…")
+    scan_btn.clicked.connect(pick_files)
+    layout.addWidget(scan_btn)
+
+    log_label = QLabel("scan log")
+    layout.addWidget(log_label)
+    log_list = QListWidget()
+    for e in recent_scans(ledger):
+        log_list.addItem(event_line(e))
+    layout.addWidget(log_list, 1)
+
+    refresh_auth_row()
     window.setCentralWidget(central)
-    window.resize(480, 160)
+    window.resize(640, 420)
 
     tray = Tray(
         window=window,

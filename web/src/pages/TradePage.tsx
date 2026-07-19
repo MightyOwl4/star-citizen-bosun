@@ -97,9 +97,8 @@ export function TradePage() {
 
       {tab === 'market' && (
         <TradeMarketView
+          rows={aggregateCraftingMaterials(holdings, materials, items, allTiers)}
           holdings={holdings}
-          materialsByUuid={materialsByUuid}
-          itemsByUuid={itemsByUuid}
           commodityByItem={commodityByItem}
           book={book}
         />

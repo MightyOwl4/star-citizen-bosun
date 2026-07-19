@@ -13,6 +13,8 @@ describe('preferences', () => {
       meaningfulRowsDefault: false,
       preferredUnit: 'scu',
       fontScale: 'normal',
+      uexMinPremiumPct: 50,
+      uexMinGainAuec: 1_000_000,
     });
   });
 
@@ -21,11 +23,15 @@ describe('preferences', () => {
       meaningfulRowsDefault: true,
       preferredUnit: 'cscu',
       fontScale: 'large',
+      uexMinPremiumPct: 30,
+      uexMinGainAuec: 2_500_000,
     });
     expect(loadPreferences()).toEqual({
       meaningfulRowsDefault: true,
       preferredUnit: 'cscu',
       fontScale: 'large',
+      uexMinPremiumPct: 30,
+      uexMinGainAuec: 2_500_000,
     });
   });
 

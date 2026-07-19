@@ -94,3 +94,10 @@
   font-weight: 600;
   font-size: 0.95rem;
 }
+
+// ---- $compact (phone triage): the element tile IS the identity ----
+.matName {
+  @media (max-width: mixins.$compact) {
+    display: none;
+  }
+}

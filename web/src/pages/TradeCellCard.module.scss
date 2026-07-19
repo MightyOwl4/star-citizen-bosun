@@ -1,0 +1,86 @@
+@use '../styles/mixins';
+
+// visually a sibling of the element card (ElementTile.module.scss) —
+// same overlay/header/props grammar, pricing body
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background: rgb(0 0 0 / 0.45);
+}
+
+.card {
+  @include mixins.panel;
+
+  width: min(92vw, 460px);
+  padding: var(--space-4);
+  box-shadow: var(--shadow-pop);
+}
+
+.cardHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.cardId {
+  flex: 1;
+}
+
+.cardName {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.cardQ {
+  margin-inline-start: var(--space-2);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 1rem;
+}
+
+.cardMeta {
+  margin: 2px 0 0;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.cardClose {
+  align-self: flex-start;
+  background: transparent;
+  color: var(--text-secondary);
+  border: 0;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--danger);
+  }
+}
+
+.props {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4) var(--space-3); // breathing room between rows
+  margin: 0;
+}
+
+.prop {
+  dt {
+    @include mixins.section-label;
+
+    font-size: 0.72rem;
+  }
+
+  dd {
+    margin: 2px 0 0;
+    font-family: var(--font-mono);
+    font-size: 0.95rem;
+    font-variant-numeric: tabular-nums;
+  }
+}

@@ -2,6 +2,15 @@
 // Pull in with a *relative* @use, e.g. from a component:
 // @use '../../styles/mixins'; (the @/ alias doesn't work in SCSS).
 
+// Responsive breakpoints. $narrow: the full header stops fitting
+// (congested at iPad Pro 1024) — nav folds into the burger. $compact:
+// below it phone-targeted triage kicks in (not full support). With
+// the tier-table triage (tiles-only, no ranges/total) the Materials
+// section presents reasonably down to ~660px (verified 2026-07-19) —
+// treat 660 as the practical floor before things truly break.
+$narrow: 1180px;
+$compact: 800px;
+
 @mixin panel {
   background: var(--bg-raised);
   border: 1px solid var(--border);

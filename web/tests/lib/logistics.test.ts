@@ -62,8 +62,8 @@ describe('planHoldingDecrements', () => {
 describe('cargoFromYields', () => {
   it('converts cSCU to SCU and stamps the build', () => {
     const yields: RefineryYieldRow[] = [
-      { order_id: 1, material_uuid: MAT, quality: 681, yield_cscu: 76, done_cscu: 76 },
-      { order_id: 1, material_uuid: MAT, quality: 330, yield_cscu: 1124, done_cscu: null },
+      { order_id: 1, material_uuid: MAT, quality: 681, yield_cscu: 76, done_cscu: 76, position: 0 },
+      { order_id: 1, material_uuid: MAT, quality: 330, yield_cscu: 1124, done_cscu: null, position: 1 },
     ];
     expect(cargoFromYields(yields, '4.9.0')).toEqual([
       { material_uuid: MAT, item_uuid: null, quality: 681, quantity: 0.76, unit: 'scu', recorded_build: '4.9.0' },

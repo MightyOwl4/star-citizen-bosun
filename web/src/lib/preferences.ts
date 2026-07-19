@@ -13,12 +13,21 @@ export interface Preferences {
   preferredUnit: 'scu' | 'cscu';
   /** Root font size: everything is rem-based, so this scales the UI. */
   fontScale: FontScale;
+  /** UEX premium (%) below which player-market selling isn't worth
+   * the hassle — "I won't fly out for 20% more". */
+  uexMinPremiumPct: number;
+  /** ...UNLESS the absolute gain clears this bar (big stock, small
+   * premium, still millions on the table). Either criterion lights
+   * the UEX price up in the tier table. */
+  uexMinGainAuec: number;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
   meaningfulRowsDefault: false,
   preferredUnit: 'scu',
   fontScale: 'normal',
+  uexMinPremiumPct: 50,
+  uexMinGainAuec: 1_000_000,
 };
 
 // -20% / normal / +20% on the root font size; index.html's boot
@@ -49,6 +58,14 @@ export function loadPreferences(): Preferences {
         parsed.fontScale !== undefined && parsed.fontScale in FONT_SCALE_PERCENT
           ? parsed.fontScale
           : DEFAULT_PREFERENCES.fontScale,
+      uexMinPremiumPct:
+        typeof parsed.uexMinPremiumPct === 'number' && parsed.uexMinPremiumPct >= 0
+          ? parsed.uexMinPremiumPct
+          : DEFAULT_PREFERENCES.uexMinPremiumPct,
+      uexMinGainAuec:
+        typeof parsed.uexMinGainAuec === 'number' && parsed.uexMinGainAuec >= 0
+          ? parsed.uexMinGainAuec
+          : DEFAULT_PREFERENCES.uexMinGainAuec,
     };
   } catch {
     return DEFAULT_PREFERENCES;

@@ -1,22 +1,95 @@
-"""Database bootstrap. Only schema_version exists until the shared
-ledger-schema spec lands; migrations grow from here."""
+"""Local SQLite ledger.
 
+Schema v1 (feature 009): scan_events — the in-app account of what was
+scanned and what reached the server. Purely local observability; the
+shared cross-app ledger schema still lands later and migrations grow
+from here.
+"""
+
+from __future__ import annotations
+
+import os
 import sqlite3
+from datetime import UTC, datetime
+from pathlib import Path
 
-SCHEMA_VERSION = 0
+SCHEMA_VERSION = 1
 
 
-def connect(path: str = ":memory:") -> sqlite3.Connection:
-    conn = sqlite3.connect(path)
+def default_ledger_path() -> Path:
+    return Path(os.path.expanduser("~")) / ".bosun" / "ledger.sqlite"
+
+
+def connect(path: str | Path = ":memory:") -> sqlite3.Connection:
+    if isinstance(path, Path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(path))
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute(
         "CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)"
     )
     if conn.execute("SELECT COUNT(*) FROM schema_version").fetchone()[0] == 0:
-        conn.execute("INSERT INTO schema_version (version) VALUES (?)", (SCHEMA_VERSION,))
-        conn.commit()
+        conn.execute("INSERT INTO schema_version (version) VALUES (0)")
+    _migrate(conn)
+    conn.commit()
     return conn
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    v = schema_version(conn)
+    if v < 1:
+        conn.execute(
+            """
+            CREATE TABLE scan_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                at TEXT NOT NULL,                -- ISO-8601 UTC
+                source TEXT NOT NULL,            -- 'hotkey' | 'file'
+                station TEXT NOT NULL DEFAULT '',
+                orders INTEGER NOT NULL DEFAULT 0,
+                yield_rows INTEGER NOT NULL DEFAULT 0,
+                outcome TEXT NOT NULL,           -- parsed|pushed|dismissed|error
+                detail TEXT NOT NULL DEFAULT ''
+            )
+            """
+        )
+        conn.execute("UPDATE schema_version SET version = 1")
 
 
 def schema_version(conn: sqlite3.Connection) -> int:
     return conn.execute("SELECT version FROM schema_version").fetchone()[0]
+
+
+def log_scan(
+    conn: sqlite3.Connection,
+    *,
+    source: str,
+    outcome: str,
+    station: str = "",
+    orders: int = 0,
+    yield_rows: int = 0,
+    detail: str = "",
+) -> None:
+    conn.execute(
+        "INSERT INTO scan_events (at, source, station, orders, yield_rows, outcome, detail)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (
+            datetime.now(UTC).isoformat(timespec="seconds"),
+            source,
+            station,
+            orders,
+            yield_rows,
+            outcome,
+            detail,
+        ),
+    )
+    conn.commit()
+
+
+def recent_scans(conn: sqlite3.Connection, limit: int = 50) -> list[dict]:
+    rows = conn.execute(
+        "SELECT at, source, station, orders, yield_rows, outcome, detail"
+        " FROM scan_events ORDER BY id DESC LIMIT ?",
+        (limit,),
+    ).fetchall()
+    keys = ("at", "source", "station", "orders", "yield_rows", "outcome", "detail")
+    return [dict(zip(keys, r, strict=True)) for r in rows]

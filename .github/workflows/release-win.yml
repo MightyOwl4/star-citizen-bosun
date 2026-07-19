@@ -1,6 +1,13 @@
 # Tag-triggered Windows release: push a version tag (e.g. 0.1.0) and a
 # windows runner packages the desktop app with the SAME bin/build-win.sh
-# used locally, then attaches bosun-<tag>.exe to a GitHub Release.
+# used locally.
+#
+# Distribution while the source repo is private: the release publishes
+# to the PUBLIC MightyOwl4/bosun-releases repo (downloads + issue
+# tracker for users; no source leaves this repo). Needs the
+# RELEASES_TOKEN secret — a fine-grained PAT with Contents read/write
+# on bosun-releases only. SHA-256 ships in the release body and as a
+# .sha256 file next to the exe.
 name: release-win
 
 on:
@@ -9,7 +16,7 @@ on:
       - "[0-9]*"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-and-release:
@@ -25,7 +32,29 @@ jobs:
         run: ./bin/build-win.sh "$GITHUB_REF_NAME"
       - name: Rename exe with version
         run: cp build/win/dist/bosun.exe "build/win/dist/bosun-${GITHUB_REF_NAME}.exe"
-      - name: Create GitHub Release
+      - name: Compute SHA-256
+        id: hash
+        run: |
+          cd build/win/dist
+          sha256sum "bosun-${GITHUB_REF_NAME}.exe" | tee "bosun-${GITHUB_REF_NAME}.exe.sha256"
+          echo "sha256=$(cut -d' ' -f1 "bosun-${GITHUB_REF_NAME}.exe.sha256")" >> "$GITHUB_OUTPUT"
+      - name: Publish to the public releases repo
         uses: softprops/action-gh-release@v2
         with:
-          files: desktop/build/win/dist/bosun-*.exe
+          repository: MightyOwl4/bosun-releases
+          token: ${{ secrets.RELEASES_TOKEN }}
+          tag_name: ${{ github.ref_name }}
+          name: Bosun ${{ github.ref_name }}
+          files: |
+            desktop/build/win/dist/bosun-*.exe
+            desktop/build/win/dist/bosun-*.exe.sha256
+          body: |
+            Bosun desktop ${{ github.ref_name }} — the Windows companion for
+            https://sc-bosun.space (hotkey/file refinery capture → your ledger).
+
+            **SHA-256** `bosun-${{ github.ref_name }}.exe`:
+            ```
+            ${{ steps.hash.outputs.sha256 }}
+            ```
+            Verify: `Get-FileHash bosun-${{ github.ref_name }}.exe` (PowerShell)
+            and compare.

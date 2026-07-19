@@ -8,6 +8,7 @@ import {
   planCargoDecrements,
   resolveSellPrice,
   tradeBalances,
+  tradeSignal,
 } from '@/lib/trade';
 import type { HoldingRow, TransitCargoRow } from '@/types/materials';
 import type { CommodityAvgRow, MarketPriceRow } from '@/types/trade';
@@ -216,5 +217,49 @@ describe('tradeBalances', () => {
       { build: '4.8.0', balance: -1_000_000 },
       { build: '(unknown)', balance: 50_000 },
     ]);
+  });
+});
+
+
+describe('tradeSignal', () => {
+  const prefs = { uexMinPremiumPct: 50, uexMinGainAuec: 1_000_000 };
+
+  it('lights up on premium percentage', () => {
+    // kiosk 120k, UEX 800k → +567% — the Stileron q500 case
+    const book = buildPriceBook(
+      [market({ quality_tier: 2, listings_count: 5, price_avg_month: 800_000 })],
+      [commodityAvg],
+    );
+    const s = tradeSignal(2.15, 517, [STILERON], book, prefs);
+    expect(s.kioskTotal).toBe(Math.round(2.15 * 120_000));
+    expect(s.uexTotal).toBe(Math.round(2.15 * 800_000));
+    expect(s.worth).toBe(true);
+  });
+
+  it('lights up on absolute gain despite a small premium', () => {
+    // +25% premium fails the 50% bar, but 600 SCU × 30k = 18M gain
+    const book = buildPriceBook(
+      [market({ quality_tier: 1, listings_count: 5, price_avg_month: 150_000 })],
+      [commodityAvg],
+    );
+    const s = tradeSignal(600, 517 - 100, [STILERON], book, prefs); // q417 → bracket 1
+    expect(s.worth).toBe(true);
+  });
+
+  it('stays muted below both bars and on thin evidence', () => {
+    // +20% on 1 SCU: 24k gain — "1 SCU… probably not"
+    const small = buildPriceBook(
+      [market({ quality_tier: 2, listings_count: 5, price_avg_month: 144_000 })],
+      [commodityAvg],
+    );
+    expect(tradeSignal(1, 517, [STILERON], small, prefs).worth).toBe(false);
+    // huge premium but a single listing — never trust thin evidence
+    const thin = buildPriceBook(
+      [market({ quality_tier: 2, listings_count: 1, price_avg_month: 10_000_000 })],
+      [commodityAvg],
+    );
+    const s = tradeSignal(5, 517, [STILERON], thin, prefs);
+    expect(s.worth).toBe(false);
+    expect(s.uexTotal).not.toBeNull(); // shown, just muted
   });
 });

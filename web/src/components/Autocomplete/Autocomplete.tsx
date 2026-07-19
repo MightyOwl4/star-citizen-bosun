@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import styles from './Autocomplete.module.scss';
 
 /**
@@ -7,6 +8,13 @@ import styles from './Autocomplete.module.scss';
  * list dismisses on outside click, Escape, and pick. Keyboard:
  * ArrowDown/ArrowUp move the active hit, Enter picks it (or the top
  * hit when none is highlighted), Escape closes.
+ *
+ * The list PORTALS to document.body with a fixed position anchored to
+ * the input: dialogs wrap their rows in overflow scrollers, and an
+ * in-place absolute dropdown gets clipped at the container edge (the
+ * 5th add-holdings row had no visible suggestions). It re-anchors on
+ * scroll/resize and flips above the input when the viewport below is
+ * tight.
  */
 export function Autocomplete<T>({
   placeholder,
@@ -28,17 +36,50 @@ export function Autocomplete<T>({
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const rootRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const [anchor, setAnchor] = useState<{
+    left: number;
+    top: number;
+    width: number;
+    up: boolean;
+  } | null>(null);
+
+  const showing = open && hits.length > 0;
 
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
+      const t = e.target as Node;
+      if (rootRef.current?.contains(t)) return;
+      if (listRef.current?.contains(t)) return; // portal lives outside root
+      setOpen(false);
     };
     document.addEventListener('mousedown', onDown);
     return () => document.removeEventListener('mousedown', onDown);
   }, [open]);
+
+  // anchor the portal to the input; follow container scrolls and
+  // window resizes while showing
+  useLayoutEffect(() => {
+    if (!showing) {
+      setAnchor(null);
+      return;
+    }
+    const place = () => {
+      const r = rootRef.current?.getBoundingClientRect();
+      if (!r) return;
+      const up = window.innerHeight - r.bottom < 240 && r.top > 240;
+      setAnchor({ left: r.left, top: up ? r.top : r.bottom, width: r.width, up });
+    };
+    place();
+    window.addEventListener('resize', place);
+    // capture-phase: scrolls of ANY ancestor (dialog scrollers included)
+    document.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      document.removeEventListener('scroll', place, true);
+    };
+  }, [showing]);
 
   // hits change under the highlight as the user types — keep it valid
   useEffect(() => {
@@ -82,21 +123,35 @@ export function Autocomplete<T>({
           }
         }}
       />
-      {open && hits.length > 0 && (
-        <ul className={styles.dropdown}>
-          {hits.map((h, i) => (
-            <li key={keyOf(h)}>
-              <button
-                className={i === active ? styles.activeHit : undefined}
-                onMouseEnter={() => setActive(i)}
-                onClick={() => pick(h)}
-              >
-                {renderHit(h)}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      {showing &&
+        anchor &&
+        createPortal(
+          <ul
+            className={styles.dropdown}
+            ref={listRef}
+            style={{
+              position: 'fixed',
+              left: anchor.left,
+              width: anchor.width,
+              ...(anchor.up
+                ? { bottom: window.innerHeight - anchor.top + 2, top: 'auto' }
+                : { top: anchor.top + 2 }),
+            }}
+          >
+            {hits.map((h, i) => (
+              <li key={keyOf(h)}>
+                <button
+                  className={i === active ? styles.activeHit : undefined}
+                  onMouseEnter={() => setActive(i)}
+                  onClick={() => pick(h)}
+                >
+                  {renderHit(h)}
+                </button>
+              </li>
+            ))}
+          </ul>,
+          document.body,
+        )}
     </div>
   );
 }
