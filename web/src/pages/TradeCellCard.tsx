@@ -57,9 +57,9 @@ export function TradeCellCard({
       'commodity terminal average (quality-blind)',
     ],
     [
-      `Player market (30d, ${UEX_BRACKETS[bracket]})`,
+      `UEX offers avg (30d, ${UEX_BRACKETS[bracket]})`,
       uexUnit !== null ? `${formatAuec(uexUnit)} ${perUnit}` : '—',
-      'UEX marketplace average for this quality bracket',
+      'average ASKING price across active listings — what sellers want, not necessarily what buyers paid',
     ],
     [
       'Active listings',
@@ -71,8 +71,9 @@ export function TradeCellCard({
       kioskUnit !== null ? `${formatAuec(Math.round(quantity * kioskUnit))} aUEC` : '—',
     ],
     [
-      `Player market total (${qtyLabel})`,
+      `At offers avg (${qtyLabel})`,
       uexUnit !== null ? `${formatAuec(Math.round(quantity * uexUnit))} aUEC` : '—',
+      'what the owned amount would fetch IF the asking prices held',
     ],
   ];
 

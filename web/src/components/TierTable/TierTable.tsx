@@ -106,8 +106,8 @@ export function TierTable({
                                   }
                                   title={
                                     cell.trade.worth
-                                      ? 'UEX total — clears your worth-the-trip bar'
-                                      : 'UEX total — below your thresholds (or thin evidence)'
+                                      ? 'UEX offers total — clears your worth-the-trip bar'
+                                      : 'UEX offers total — below your thresholds (or thin evidence)'
                                   }
                                 >
                                   {cell.trade.uexTotal !== null
