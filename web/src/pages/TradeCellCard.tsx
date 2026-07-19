@@ -58,16 +58,16 @@ export function TradeCellCard({
       'commodity terminal average (quality-blind)',
     ],
     [
-      `Player avg${marketRow ? ` (${listings} offer${listings === 1 ? '' : 's'})` : ''}`,
+      `UEX avg${marketRow ? ` (${listings} offer${listings === 1 ? '' : 's'})` : ''}`,
       uexUnit !== null ? `${formatAuec(uexUnit)} ${perUnit}` : '—',
       `UEX marketplace 30d average for ${UEX_BRACKETS[bracket]} — ASKING prices across the active listings counted, not settled deals; below ${CONFIDENT_LISTINGS_MIN} offers it never lights up`,
     ],
     [
-      `Kiosk total (${qtyLabel})`,
+      `Kiosk payout (${qtyLabel})`,
       kioskUnit !== null ? `${formatAuec(Math.round(quantity * kioskUnit))} aUEC` : '—',
     ],
     [
-      'Player total',
+      'UEX payout',
       uexUnit !== null ? `${formatAuec(Math.round(quantity * uexUnit))} aUEC` : '—',
       'what the owned amount would fetch IF the asking prices held',
     ],
