@@ -1,114 +1,115 @@
 /**
- * Market view (feature 008): everything owned, valued. One row per
- * subject, chips per quality bucket showing quantity × resolved unit
- * price; the fleet's assessed total leads the panel. Terminal-sourced
- * and low-evidence prices are visually distinguished from confident
- * marketplace brackets.
+ * Market view (feature 008, redesigned to the user's sketch): the SAME
+ * tier-table layout as Materials — rows per material with element
+ * tiles, columns T7→T0 — but each priced cell carries the trade line:
+ * kiosk bucket total (accent, left) vs UEX bracket total (right),
+ * bold green when it clears the user's worth-the-trip thresholds,
+ * muted otherwise. Deliberately its own view, NOT merged into
+ * Materials: trade-unique interactions (per-cell actions) land here.
  */
 import { useMemo } from 'react';
+import { ElementTile } from '@/components/ElementTile/ElementTile';
+import { TierTable } from '@/components/TierTable/TierTable';
 import { formatAuec } from '@/lib/auec';
-import { formatQty } from '@/lib/quantity';
-import { displayMaterialName } from '@/lib/elementCodes';
-import { assessHoldings, type PriceBook } from '@/lib/trade';
+import { displayMaterialName, elementCodeFor } from '@/lib/elementCodes';
+import { loadPreferences } from '@/lib/preferences';
+import { resolveScanSignature } from '@/lib/scanSignatures';
+import { assessHoldings, tradeSignal, type PriceBook } from '@/lib/trade';
+import type { CraftingMaterialRow } from '@/lib/api/materials';
 import type { HoldingRow } from '@/types/materials';
-import type { ItemRow, MaterialRow } from '@/types/crafting';
 import styles from './TradeMarketView.module.scss';
 
-const aUEC = (n: number) => `${formatAuec(n)} aUEC`;
-
 export function TradeMarketView({
+  rows,
   holdings,
-  materialsByUuid,
-  itemsByUuid,
   commodityByItem,
   book,
 }: {
+  /** the Materials aggregation — same universe, same tier buckets */
+  rows: CraftingMaterialRow[];
   holdings: HoldingRow[];
-  materialsByUuid: Map<string, MaterialRow>;
-  itemsByUuid: Map<string, ItemRow>;
   commodityByItem: Map<string, string>;
   book: PriceBook;
 }) {
-  const { rows, totalValue } = useMemo(
+  const prefs = loadPreferences();
+
+  const { rows: assessed, totalValue } = useMemo(
     () => assessHoldings(holdings, commodityByItem, book),
     [holdings, commodityByItem, book],
   );
-
-  const name = (row: (typeof rows)[number]): string =>
-    row.kind === 'material'
-      ? displayMaterialName(materialsByUuid.get(row.subjectUuid)?.name ?? '(unknown)')
-      : (itemsByUuid.get(row.subjectUuid)?.name ?? '(unknown)');
-
-  const sorted = useMemo(
-    () => [...rows].sort((a, b) => b.totalValue - a.totalValue),
-    [rows],
+  const valueBySubject = useMemo(
+    () => new Map(assessed.map((a) => [a.subjectUuid, a])),
+    [assessed],
   );
+
+  const held = rows.filter((r) => r.total > 0);
 
   return (
     <section className={styles.panel}>
       <div className={styles.head}>
         <h3 className={styles.title}>Stock evaluation</h3>
-        <span className={styles.grandTotal}>{aUEC(totalValue)}</span>
+        <span className={styles.grandTotal}>{formatAuec(totalValue)} aUEC</span>
       </div>
 
-      {sorted.length === 0 && (
-        <p className={styles.hint}>Nothing held — nothing to assess.</p>
+      {held.length === 0 && (
+        <p className={styles.hint}>Nothing held — nothing to evaluate.</p>
       )}
 
-      {sorted.map((row) => (
-        <div key={row.subjectUuid} className={styles.row}>
-          <div className={styles.rowHead}>
-            <span className={styles.name}>{name(row)}</span>
-            <span className={styles.rowQty}>
-              {row.unit === 'scu'
-                ? `${formatQty(row.totalQuantity)} SCU`
-                : `×${formatQty(row.totalQuantity)}`}
-            </span>
-            <span className={styles.rowTotal}>
-              {row.totalValue > 0 ? aUEC(row.totalValue) : '—'}
-              {row.hasUnpriced && (
-                <span className={styles.unpricedMark} title="some buckets have no known price">
-                  *
+      {held.length > 0 && (
+        <TierTable
+          headerLabel="Material"
+          headerLabelCompact="Mat."
+          rows={held.map((r) => {
+            const value = valueBySubject.get(r.material.uuid);
+            const code = elementCodeFor(r.material.name);
+            return {
+              key: r.material.uuid,
+              header: (
+                <span className={styles.matHead}>
+                  {code && (
+                    <ElementTile
+                      code={code}
+                      signature={resolveScanSignature(r.material)}
+                    />
+                  )}
+                  <span className={styles.matName}>
+                    {displayMaterialName(r.material.name)}
+                  </span>
                 </span>
-              )}
-            </span>
-          </div>
-          <div className={styles.buckets}>
-            {row.buckets.map((b) => (
-              <span
-                key={b.quality ?? 'na'}
-                className={
-                  b.value === null
-                    ? styles.bucketUnpriced
-                    : b.price.source === 'terminal' || b.price.lowEvidence
-                      ? styles.bucketWeak
-                      : styles.bucket
-                }
-                title={
-                  b.price.source === null
-                    ? 'no known price'
-                    : b.price.source === 'terminal'
-                      ? 'commodity terminal average (quality-blind)'
-                      : b.price.lowEvidence
-                        ? 'marketplace average on thin evidence'
-                        : 'UEX marketplace 30d average for this quality bracket'
-                }
-              >
-                {b.quality !== null && <span className={styles.q}>q{b.quality}</span>}
-                <span className={styles.qty}>
-                  {row.unit === 'scu' ? `${formatQty(b.quantity)} SCU` : `×${formatQty(b.quantity)}`}
+              ),
+              perTier: r.perTier.map((cell) =>
+                cell === null
+                  ? null
+                  : {
+                      ...cell,
+                      trade: tradeSignal(
+                        cell.quantity,
+                        cell.qualityValue,
+                        [r.material.uuid],
+                        book,
+                        prefs,
+                      ),
+                    },
+              ),
+              total: r.total,
+              unit: r.unit,
+              actions: (
+                <span
+                  className={styles.rowValue}
+                  title="stock value (best confident price per bucket)"
+                >
+                  {value && value.totalValue > 0 ? formatAuec(value.totalValue) : '—'}
+                  {value?.hasUnpriced && (
+                    <span className={styles.unpricedMark} title="some buckets have no known price">
+                      *
+                    </span>
+                  )}
                 </span>
-                {b.price.unitPrice !== null && (
-                  <span className={styles.unitPrice}>@{formatAuec(b.price.unitPrice)}</span>
-                )}
-                <span className={styles.value}>
-                  {b.value !== null ? formatAuec(b.value) : '·'}
-                </span>
-              </span>
-            ))}
-          </div>
-        </div>
-      ))}
+              ),
+            };
+          })}
+        />
+      )}
     </section>
   );
 }

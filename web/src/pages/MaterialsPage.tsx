@@ -9,8 +9,6 @@ import {
 } from '@/lib/api/materials';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
 import { useRefineryOrders } from '@/lib/api/refinery';
-import { useCommodityAverages, useMarketAverages } from '@/lib/api/prices';
-import { buildPriceBook } from '@/lib/trade';
 import { BulkAddDialog } from './BulkAddDialog';
 import { CraftingMaterialsView } from './CraftingMaterialsView';
 import { LogisticsView } from './LogisticsView';
@@ -36,12 +34,6 @@ export function MaterialsPage() {
   const { data: allTiers = [] } = useAllQualityTiers(versionId);
 
   const { data: refineryOrders = [] } = useRefineryOrders();
-  const { data: marketPrices = [] } = useMarketAverages();
-  const { data: commodityPrices = [] } = useCommodityAverages();
-  const book = useMemo(
-    () => buildPriceBook(marketPrices, commodityPrices),
-    [marketPrices, commodityPrices],
-  );
   const locationsByUuid = useMemo(() => new Map(locations.map((l) => [l.uuid, l])), [locations]);
   const materialsByUuid = useMemo(() => new Map(materials.map((m) => [m.uuid, m])), [materials]);
   // Only places with actual inventory storage (hangars/pads/freight
@@ -278,7 +270,6 @@ export function MaterialsPage() {
             locationsByUuid={locationsByUuid}
             materials={materials}
             allTiers={allTiers}
-            book={book}
           />
         )}
       </section>

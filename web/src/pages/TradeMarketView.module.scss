@@ -27,96 +27,28 @@
   color: var(--accent);
 }
 
-.row {
-  padding: var(--space-2) 0;
+.matHead {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 500;
+}
 
-  & + & {
-    border-top: 1px solid var(--border);
+.matName {
+  @media (max-width: mixins.$compact) {
+    display: none; // the element tile IS the identity (same as Materials)
   }
 }
 
-.rowHead {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-3);
-  margin-bottom: var(--space-1);
-}
-
-.name {
-  font-weight: 600;
-}
-
-.rowQty {
-  font-family: var(--font-mono);
-  font-size: 0.85rem;
-  color: var(--text-secondary);
-}
-
-.rowTotal {
-  margin-inline-start: auto;
+.rowValue {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .unpricedMark {
   color: var(--warning);
-}
-
-.buckets {
-  display: flex;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
-
-.bucket,
-.bucketWeak,
-.bucketUnpriced {
-  display: inline-flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-1);
-  padding: var(--space-1) var(--space-2);
-  font-size: 0.88rem;
-}
-
-// terminal-sourced / thin-evidence prices speak more quietly
-.bucketWeak {
-  border-style: dashed;
-
-  .unitPrice,
-  .value {
-    color: var(--text-secondary);
-  }
-}
-
-.bucketUnpriced {
-  opacity: 0.6;
-}
-
-.q {
-  color: var(--accent);
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-}
-
-.qty {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-}
-
-.unitPrice {
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  color: var(--text-secondary);
-}
-
-.value {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
 }
 
 .hint {

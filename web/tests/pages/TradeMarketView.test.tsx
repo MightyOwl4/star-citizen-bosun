@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { TradeMarketView } from '@/pages/TradeMarketView';
 import { buildPriceBook } from '@/lib/trade';
+import type { CraftingMaterialRow } from '@/lib/api/materials';
 import type { HoldingRow } from '@/types/materials';
 import type { MaterialRow } from '@/types/crafting';
 
@@ -25,28 +26,42 @@ const holding: HoldingRow = {
   recorded_build: 'b', updated_at: '',
 };
 
-it('renders valued buckets and the fleet total', () => {
+const row: CraftingMaterialRow = {
+  material,
+  group: 'mineral',
+  unit: 'scu',
+  perTier: [null, { quantity: 3, qualityValue: 517 }, null, null, null, null, null, null],
+  unspecified: 0,
+  total: 3,
+  entries: [],
+};
+
+it('renders the tier-table market with kiosk vs UEX trade lines', () => {
   const book = buildPriceBook(
     [{
       item_uuid: STILERON, quality_tier: 2, operation: 'sell',
       listings_count: 10, price_avg: 800_000, price_avg_week: null,
       price_avg_month: 790_000, fetched_at: '',
     }],
-    [],
+    [{
+      uex_commodity_id: 5, commodity_uuid: STILERON, commodity_name: 'Stileron',
+      price_buy_avg: null, price_sell_avg: 120_000, fetched_at: '',
+    }],
   );
   render(
     <TradeMarketView
+      rows={[row]}
       holdings={[holding]}
-      materialsByUuid={new Map([[STILERON, material]])}
-      itemsByUuid={new Map()}
       commodityByItem={new Map()}
       book={book}
     />,
   );
 
   expect(screen.getByText('Stileron')).toBeInTheDocument();
-  expect(screen.getByText('q517')).toBeInTheDocument();
-  // 3 × 790,000 = grand total AND the row total, trader-style compact
-  expect(screen.getAllByText('2.37M aUEC').length).toBeGreaterThan(0);
-  expect(screen.getByText('@790k')).toBeInTheDocument();
+  // grand total AND the row value both say 2.37M (3 × 790k)
+  expect(screen.getByText('2.37M aUEC')).toBeInTheDocument();
+  expect(screen.getAllByText('2.37M').length).toBeGreaterThan(0);
+  // the cell trade line: kiosk 360k (3 × 120k) vs UEX 2.37M, worth it
+  expect(screen.getByText('360k')).toBeInTheDocument();
+  expect(screen.getByTitle(/clears your worth-the-trip bar/)).toBeInTheDocument();
 });
