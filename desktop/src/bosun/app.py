@@ -12,6 +12,7 @@ def main() -> int:
     from PyQt6.QtWidgets import QApplication, QLabel, QMainWindow, QVBoxLayout, QWidget
 
     from bosun._version import __version__
+    from bosun.auth import LOGIN_HINT, get_valid_tokens
     from bosun.capture.hotkey import grab_primary_monitor, start_hotkey_listener
     from bosun.config import load_config
     from bosun.extract.base import make_extractor
@@ -44,7 +45,12 @@ def main() -> int:
         bridge.captured.emit(grab_primary_monitor())
 
     def push_and_notify(s) -> None:
-        counts = push_screen(s, config.supabase_url, config.supabase_key)
+        tokens = get_valid_tokens(config.supabase_url, config.supabase_key)
+        if tokens is None:
+            tray.notify("Bosun — sign in required", LOGIN_HINT)
+            return
+        counts = push_screen(s, config.supabase_url, config.supabase_key,
+                             tokens.access_token, tokens.user_id)
         tray.notify(
             "Bosun — pushed",
             f"{counts['orders']} orders, {counts['yields']} yield rows"
@@ -58,7 +64,7 @@ def main() -> int:
             extractor = make_extractor(config, vocab)
             screen = extractor.extract(img)
             validate_screen(screen, vocab)
-            show_confirm_dialog(screen, on_submit=push_and_notify)
+            show_confirm_dialog(screen, on_submit=push_and_notify, vocab=vocab)
         finally:
             tray.set_status("armed")
 
@@ -72,6 +78,10 @@ def main() -> int:
     layout = QVBoxLayout(central)
     layout.addWidget(QLabel(f"Refinery capture armed — press {config.hotkey}"))
     layout.addWidget(QLabel(f"extractor: {config.extractor}"))
+    session = get_valid_tokens(config.supabase_url, config.supabase_key)
+    layout.addWidget(QLabel(
+        f"signed in: {session.handle}" if session else LOGIN_HINT
+    ))
     window.setCentralWidget(central)
     window.resize(480, 160)
 
