@@ -79,6 +79,23 @@ export const itemDetailSchema = z.object({
     type: z.string().nullable().optional().default(null),
     sub_type: z.string().nullable().optional().default(null),
     rarity: z.string().nullable().optional().default(null),
+    // weapon identity (FPS: type "Sniper Rifle" / class "Ballistic";
+    // ship guns: type "Ballistic Cannon" — their `class` is junk "Gun")
+    personal_weapon: z
+      .object({
+        type: z.string().nullable().optional().default(null),
+        class: z.string().nullable().optional().default(null),
+      })
+      .nullable()
+      .optional()
+      .default(null),
+    vehicle_weapon: z
+      .object({
+        type: z.string().nullable().optional().default(null),
+      })
+      .nullable()
+      .optional()
+      .default(null),
     // Gem items (hand-minables) are resource containers whose default
     // composition lists constituent commodities with weights — the
     // dominant one is the item↔commodity link.

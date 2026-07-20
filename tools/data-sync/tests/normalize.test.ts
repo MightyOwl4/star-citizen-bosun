@@ -8,12 +8,15 @@ import {
 } from '../src/source.ts';
 import {
   applyCommodityCatalog,
+  classifyItems,
   enrich,
   extractMiningData,
   extractQualityTiers,
   materialCategory,
   normalize,
   normalizeLocations,
+  type ItemRow,
+  type Snapshot,
 } from '../src/normalize.ts';
 
 async function fixturePage() {
@@ -246,6 +249,8 @@ describe('normalize', () => {
             type: null,
             sub_type: null,
             rarity: 'Rare',
+            personal_weapon: null,
+            vehicle_weapon: null,
             resource_container: {
               default_composition: [
                 { weight: 1, commodity: { uuid: '3e5fdc37-cb59-4fd3-8168-e3c538ab9722' } },
@@ -265,5 +270,82 @@ describe('normalize', () => {
     expect(row.grade).toBe('A');
     expect(row.size).toBe(2);
     expect(row.type_label).toBe('Power Plant');
+  });
+
+  it('classifyItems re-derives the {type, subtype, class} taxonomy', () => {
+    const item = (uuid: string, over: Partial<ItemRow>): [string, ItemRow] => [
+      uuid,
+      {
+        uuid,
+        name: uuid,
+        class: null,
+        type: null,
+        sub_type: null,
+        grade: null,
+        rarity: null,
+        commodity_uuid: null,
+        size: null,
+        classifier: null,
+        type_label: null,
+        sub_type_label: null,
+        image_url: null,
+        ...over,
+      },
+    ];
+    const snap = {
+      items: new Map([
+        item('torso', { type: 'Char_Armor_Torso', sub_type: 'Heavy', type_label: 'Torso (Armor)', sub_type_label: 'Heavy', grade: '1' }),
+        item('pack', { type: 'Char_Armor_Backpack', sub_type: 'LightArmor' }),
+        item('helmet', { type: 'Char_Armor_Helmet', sub_type: 'Helmet' }),
+        item('shirt', { type: 'Char_Clothing_Torso_0', sub_type: 'UNDEFINED' }),
+        item('rifle', {
+          type: 'WeaponPersonal',
+          sub_type: 'Large',
+          weapon_type: 'Sniper Rifle',
+          weapon_class: 'Ballistic',
+        }),
+        item('pistol', { type: 'WeaponPersonal', sub_type: 'Small' }),
+        item('lasgun', {
+          type: 'WeaponPersonal',
+          weapon_type: 'SMG',
+          weapon_class: 'Energy (Laser)',
+        }),
+        item('mag', { type: 'WeaponAttachment', sub_type: 'Magazine' }),
+        item('shipgun', { type: 'WeaponGun', sub_type: 'Gun', weapon_type: 'Ballistic Cannon' }),
+        item('miner', { type: 'WeaponMining', sub_type: 'Gun', weapon_type: 'Mining Laser' }),
+        item('qdrive', { type: 'QuantumDrive', sub_type: 'UNDEFINED', classifier: 'Stealth', grade: 'B' }),
+        item('mystery', { type: 'HoverQuad', type_label: 'Hover Quad' }),
+      ]),
+    } as unknown as Snapshot;
+
+    const unmapped = classifyItems(snap);
+
+    const get = (uuid: string) => {
+      const r = snap.items.get(uuid)!;
+      return [r.type_label, r.sub_type_label, r.classifier];
+    };
+    expect(get('torso')).toEqual(['Armor', 'Torso', 'Heavy']);
+    expect(get('pack')).toEqual(['Armor', 'Backpack', 'Light']);
+    // "Helmet" as an armor sub_type is upstream noise, not a class
+    expect(get('helmet')).toEqual(['Armor', 'Helmet', null]);
+    expect(get('shirt')).toEqual(['Clothing', 'Shirt', null]);
+    // Weapon = FPS only, identified by the wiki's personal_weapon section
+    expect(get('rifle')).toEqual(['Weapon', 'Sniper Rifle', 'Ballistic']);
+    // no detail fetched → still a Weapon, identity honestly unknown
+    expect(get('pistol')).toEqual(['Weapon', null, null]);
+    // "Energy (Laser)" and bare "Laser" are the same upstream flavor
+    expect(get('lasgun')).toEqual(['Weapon', 'SMG', 'Laser']);
+    expect(get('mag')).toEqual(['Weapon', 'Magazine', null]);
+    // ship-mounted weapons live under Ship Component; "Ballistic Cannon"
+    // splits into class + kind
+    expect(get('shipgun')).toEqual(['Ship Component', 'Cannon', 'Ballistic']);
+    expect(get('miner')).toEqual(['Ship Component', 'Mining Laser', null]);
+    expect(get('qdrive')).toEqual(['Ship Component', 'Quantum Drive', 'Stealth']);
+    // numeric blueprint-stub grades are junk; letter grades survive
+    expect(snap.items.get('torso')!.grade).toBeNull();
+    expect(snap.items.get('qdrive')!.grade).toBe('B');
+    // unknown raw types keep their wiki labels and get reported
+    expect(get('mystery')).toEqual(['Hover Quad', null, null]);
+    expect([...unmapped]).toEqual([['HoverQuad', 1]]);
   });
 });

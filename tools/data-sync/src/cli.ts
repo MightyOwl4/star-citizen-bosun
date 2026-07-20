@@ -14,6 +14,7 @@ import {
 } from './fetch.ts';
 import {
   applyCommodityCatalog,
+  classifyItems,
   enrich,
   extractMiningData,
   extractQualityTiers,
@@ -126,6 +127,12 @@ if (args['no-enrich']) {
   }
 }
 console.log(`[sync] materials total: ${snapshot.materials.size}`);
+
+const unmappedTypes = classifyItems(snapshot);
+if (unmappedTypes.size) {
+  const list = [...unmappedTypes].map(([t, n]) => `${t}×${n}`).join(', ');
+  console.log(`[sync] taxonomy: unmapped item types kept as-is: ${list}`);
+}
 
 if (args['dry-run']) {
   console.log('[sync] dry run — not writing');

@@ -52,6 +52,10 @@ export interface ItemRow {
   type_label: string | null;
   sub_type_label: string | null;
   image_url: string | null;
+  /** weapon identity from the detail endpoint (enrich-only, not persisted):
+   * FPS "Sniper Rifle"/"Ballistic", ship guns "Ballistic Cannon" */
+  weapon_type?: string | null;
+  weapon_class?: string | null;
 }
 
 export interface BlueprintRow {
@@ -620,6 +624,117 @@ export function extractMiningData(
 // Map-key separator for composite keys (uuids/keys never contain it).
 const FIELD_SEP = '|';
 
+// ---- item taxonomy ETL ---------------------------------------------
+// The wiki's identity fields mix axes: "Torso (Armor)" as the type with
+// "Heavy" as the subtype pollutes the type filter with per-piece values.
+// Re-derive a uniform {type_label, sub_type_label, classifier} where
+// type_label is a broad bucket (Armor, Clothing, Weapon, Ship Component,
+// Misc), sub_type_label the piece within it, and classifier the class
+// axis (armor weight, FPS weapon size, component Civilian/Military/…).
+
+const ARMOR_PIECE: Record<string, string> = {
+  Char_Armor_Arms: 'Arms',
+  Char_Armor_Backpack: 'Backpack',
+  Char_Armor_Helmet: 'Helmet',
+  Char_Armor_Legs: 'Legs',
+  Char_Armor_Torso: 'Torso',
+  Char_Armor_Undersuit: 'Undersuit',
+};
+// armor weight from the raw sub_type; anything else there ("Personal",
+// "Helmet", "UNDEFINED") is upstream noise, not a class
+const ARMOR_CLASS: Record<string, string> = {
+  Heavy: 'Heavy',
+  Medium: 'Medium',
+  Light: 'Light',
+  LightArmor: 'Light',
+};
+const CLOTHING_PIECE: Record<string, string> = {
+  Char_Clothing_Feet: 'Shoes',
+  Char_Clothing_Legs: 'Legs',
+  Char_Clothing_Torso_0: 'Shirt',
+  Char_Clothing_Torso_1: 'Jacket',
+};
+// ship-gun wiki type "Ballistic Cannon" bundles both axes — split the
+// leading damage flavor into the class, the rest becomes the subtype
+const GUN_CLASS_PREFIX =
+  /^(Ballistic|Laser|Distortion|Neutron|Plasma|Tachyon|Electron|EMP)\s+(.+)$/;
+const SHIP_COMPONENT: Record<string, string> = {
+  Cargo: 'Cargo',
+  Cooler: 'Cooler',
+  DockingCollar: 'Docking Collar',
+  PowerPlant: 'Power Plant',
+  QuantumDrive: 'Quantum Drive',
+  Radar: 'Radar',
+  SalvageHead: 'Salvage Head',
+  SalvageModifier: 'Salvage Modifier',
+  Shield: 'Shield',
+  TractorBeam: 'Tractor Beam',
+};
+
+const clean = (v: string | null): string | null =>
+  v && v !== 'UNDEFINED' ? v : null;
+/** "MidRangeRadar" → "Mid Range Radar" for unmapped camel-case values */
+const unCamel = (v: string): string => v.replace(/(?<=[a-z])(?=[A-Z])/g, ' ');
+
+/**
+ * Rewrite each item's display taxonomy in place. Items whose raw type
+ * isn't recognized keep their wiki-provided labels; returns those types
+ * with counts so the sync log surfaces vocabulary drift.
+ */
+export function classifyItems(snapshot: Snapshot): Map<string, number> {
+  const unmapped = new Map<string, number>();
+  for (const row of snapshot.items.values()) {
+    // in-game grades are letters (A best); numeric values are blueprint
+    // stubs that survive when the detail endpoint has no grade
+    if (row.grade && !/^[A-Z]$/.test(row.grade)) row.grade = null;
+    const t = row.type;
+    if (!t) continue;
+    const subType = clean(row.sub_type);
+    if (t in ARMOR_PIECE) {
+      row.type_label = 'Armor';
+      row.sub_type_label = ARMOR_PIECE[t];
+      row.classifier = subType ? (ARMOR_CLASS[subType] ?? null) : null;
+    } else if (t in CLOTHING_PIECE) {
+      row.type_label = 'Clothing';
+      row.sub_type_label = CLOTHING_PIECE[t];
+      row.classifier = null;
+    } else if (t === 'WeaponPersonal') {
+      // the only Weapon bucket: FPS weapons, identified by the wiki's
+      // personal_weapon section ("Sniper Rifle" / "Ballistic")
+      row.type_label = 'Weapon';
+      row.sub_type_label = clean(row.weapon_type ?? null);
+      // upstream mixes "Laser" with "Energy (Laser)" — collapse to the flavor
+      row.classifier =
+        clean(row.weapon_class ?? null)?.replace(/^Energy \((.+)\)$/, '$1') ?? null;
+    } else if (t === 'WeaponAttachment') {
+      // FPS accessories; sub_type names the kind (all magazines today)
+      row.type_label = 'Weapon';
+      row.sub_type_label = subType ? unCamel(subType) : 'Attachment';
+      row.classifier = null;
+    } else if (t === 'WeaponGun') {
+      row.type_label = 'Ship Component';
+      const m = row.weapon_type?.match(GUN_CLASS_PREFIX);
+      row.sub_type_label = m ? m[2] : (clean(row.weapon_type ?? null) ?? 'Ship Gun');
+      row.classifier = m ? m[1] : null;
+    } else if (t === 'WeaponMining') {
+      row.type_label = 'Ship Component';
+      row.sub_type_label = clean(row.weapon_type ?? null) ?? 'Mining Laser';
+      row.classifier = null;
+    } else if (t in SHIP_COMPONENT) {
+      row.type_label = 'Ship Component';
+      row.sub_type_label = SHIP_COMPONENT[t];
+      row.classifier = clean(row.classifier); // Civilian/Military/… kept
+    } else if (t === 'Misc') {
+      row.type_label = 'Misc';
+      row.sub_type_label = subType ? unCamel(subType) : null;
+      row.classifier = clean(row.classifier);
+    } else {
+      unmapped.set(t, (unmapped.get(t) ?? 0) + 1);
+    }
+  }
+  return unmapped;
+}
+
 export function enrich(snapshot: Snapshot, itemDetails: Map<string, ItemDetail>): void {
   for (const [uuid, detail] of itemDetails) {
     const row = snapshot.items.get(uuid);
@@ -635,6 +750,8 @@ export function enrich(snapshot: Snapshot, itemDetails: Map<string, ItemDetail>)
     row.classifier = detail.class;
     row.type_label = detail.type_label;
     row.sub_type_label = detail.sub_type_label;
+    row.weapon_type = detail.personal_weapon?.type ?? detail.vehicle_weapon?.type ?? null;
+    row.weapon_class = detail.personal_weapon?.class ?? null;
     const composition = detail.resource_container?.default_composition ?? [];
     const dominant = [...composition]
       .filter((e) => e.commodity?.uuid)
