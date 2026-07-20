@@ -14,6 +14,10 @@ on:
         default: LIVE
         type: choice
         options: [LIVE, PTU, EPTU, TECH-PREVIEW]
+      force:
+        description: Replace an already-complete snapshot of the same build
+        default: false
+        type: boolean
 
 jobs:
   sync:
@@ -36,3 +40,4 @@ jobs:
           --channel ${{ inputs.channel || 'LIVE' }}
           --trigger ${{ github.event_name == 'schedule' && 'schedule' || 'manual' }}
           --apply-migrations
+          ${{ inputs.force && '--force' || '' }}

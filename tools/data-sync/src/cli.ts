@@ -57,6 +57,8 @@ console.log(
     `${snapshot.locations.length} locations`,
 );
 
+let scmdbUnavailable = false;
+
 if (args['no-enrich']) {
   // Fast path: base catalog only (no raw-variant expansion, no images)
   applyCommodityCatalog(snapshot, commodityList);
@@ -115,6 +117,7 @@ if (args['no-enrich']) {
 
   console.log(`[sync] pulling scmdb crafting dumps…`);
   const scmdb = await fetchScmdbCrafting();
+  if (!scmdb) scmdbUnavailable = true;
   if (scmdb) {
     const dropped = extractCrafting(snapshot, scmdb);
     console.log(
@@ -143,6 +146,29 @@ if (args['dry-run']) {
 const pool = makePool();
 if (args['apply-migrations']) {
   await applyMigrations(pool, new URL('../../../supabase/migrations', import.meta.url).pathname);
+}
+
+// Guard against silently gutting crafting data: if the scmdb dumps
+// were unreachable (they 403 GH-runner IPs sometimes) and the
+// previous complete version HAS crafting data, abort loudly — a
+// failed action e-mails the operator, a quiet skip would ship a new
+// build with an empty crafting library.
+if (scmdbUnavailable) {
+  const prev = await pool.query(
+    `select count(*) n from blueprint_slots
+      where game_version_id = (
+        select max(id) from game_versions
+         where channel = $1 and status = 'complete')`,
+    [channel],
+  );
+  if (Number(prev.rows[0].n) > 0) {
+    console.error(
+      '[sync] ABORT: scmdb crafting dumps unavailable but the previous ' +
+        'version has crafting data — refusing to write a snapshot without it',
+    );
+    await pool.end();
+    process.exit(1);
+  }
 }
 
 // image mime + dimensions: previous version's measurements are
