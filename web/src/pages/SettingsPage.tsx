@@ -6,6 +6,7 @@
 import { useState } from 'react';
 import { Navigate, NavLink, useNavigate, useParams } from 'react-router';
 import { formatAuec, parseAuec } from '@/lib/auec';
+import { useIntegration } from '@/lib/api/integrations';
 import { supabase } from '@/lib/supabase/client';
 import { displayHandle, useAuth } from '@/lib/auth';
 import {
@@ -23,8 +24,13 @@ const PROVIDER_LABEL: Record<string, string> = {
   email: 'E-mail',
 };
 
-const TABS = ['account', 'preferences'] as const;
+const TABS = ['account', 'preferences', 'integrations'] as const;
 type Tab = (typeof TABS)[number];
+const TAB_LABEL: Record<Tab, string> = {
+  account: 'Account',
+  preferences: 'Preferences',
+  integrations: 'Integrations',
+};
 
 export function SettingsPage() {
   const { session } = useAuth();
@@ -37,6 +43,7 @@ export function SettingsPage() {
   const [gainText, setGainText] = useState(() =>
     formatAuec(loadPreferences().uexMinGainAuec),
   );
+  const { data: scmdb } = useIntegration('scmdb');
   const [confirming, setConfirming] = useState(false);
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
@@ -81,9 +88,9 @@ export function SettingsPage() {
             key={t}
             to={`/settings/${t}`}
             className={({ isActive }) => (isActive ? styles.tabActive : styles.tab)}
-            data-label={t === 'account' ? 'Account' : 'Preferences'}
+            data-label={TAB_LABEL[t]}
           >
-            {t === 'account' ? 'Account' : 'Preferences'}
+            {TAB_LABEL[t]}
           </NavLink>
         ))}
       </nav>
@@ -196,6 +203,25 @@ export function SettingsPage() {
                 </button>
               ))}
             </span>
+          </div>
+        </section>
+      )}
+
+      {tab === 'integrations' && (
+        <section className={styles.card}>
+          <h2 className={styles.section}>Integrations</h2>
+          <p className={styles.prefHint}>
+            Connections to external tools you use. Each one explains itself on its
+            own page — with pictures.
+          </p>
+          <div className={styles.integRow}>
+            <span className={styles.integName}>SCMDB blueprint sync</span>
+            <span className={scmdb?.enabled ? styles.integOn : styles.integOff}>
+              {scmdb?.enabled ? 'enabled' : 'disabled'}
+            </span>
+            <NavLink to="/settings/integrations/scmdb" className={styles.integLink}>
+              {scmdb ? 'Manage ›' : 'Set up ›'}
+            </NavLink>
           </div>
         </section>
       )}

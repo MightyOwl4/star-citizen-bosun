@@ -22,6 +22,7 @@ import { CatalogPage } from '@/pages/CatalogPage';
 import { MaterialsPage } from '@/pages/MaterialsPage';
 import { CapturePage } from '@/pages/CapturePage';
 import { PrivacyPage } from '@/pages/PrivacyPage';
+import { IntegrationScmdbPage } from '@/pages/IntegrationScmdbPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { ThanksPage } from '@/pages/ThanksPage';
 import { TradePage } from '@/pages/TradePage';
@@ -67,6 +68,10 @@ export function App() {
         {/* second-tier navigation is router-based so it survives
             refresh/deep links */}
         <Route path="/settings" element={<Navigate to="/settings/account" replace />} />
+        <Route
+          path="/settings/integrations/scmdb"
+          element={<RequireAuth><IntegrationScmdbPage /></RequireAuth>}
+        />
         <Route
           path="/settings/:tab"
           element={<RequireAuth><SettingsPage /></RequireAuth>}

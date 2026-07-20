@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
 import { ElementTile } from '@/components/ElementTile/ElementTile';
 import {
@@ -13,6 +13,8 @@ import {
   useSlotModifiers,
   useSlotOptions,
 } from '@/lib/api/crafting';
+import { useBlueprintFlags, useSetBlueprintFlags } from '@/lib/api/blueprintFlags';
+import { useIntegration } from '@/lib/api/integrations';
 import { useAllQualityTiers } from '@/lib/api/materials';
 import {
   useCraftPresets,
@@ -34,6 +36,11 @@ import styles from './CraftingDetailPage.module.scss';
  */
 export function CraftingDetailPage() {
   const { blueprintUuid } = useParams<{ blueprintUuid: string }>();
+  const location = useLocation();
+  // favorite/owned chips (010); owned is read-only in scmdb replica mode
+  const { data: flags } = useBlueprintFlags();
+  const setFlags = useSetBlueprintFlags();
+  const { data: integ } = useIntegration('scmdb');
   const { selected: version } = useGameVersion();
   const versionId = version?.id ?? null;
 
@@ -247,9 +254,26 @@ export function CraftingDetailPage() {
   if (!version) return <p className={styles.hint}>No dataset synced yet.</p>;
   if (!bp || !output) return <p className={styles.hint}>Blueprint not found in this dataset.</p>;
 
+  // the library passes its filter/page query along so "Back" restores
+  // the exact view (deep links land on the bare library)
+  const librarySearch = (location.state as { librarySearch?: string } | null)?.librarySearch;
+
+  const myFlags = flags?.get(bp.uuid) ?? { favorite: false, owned: false };
+  const replicated = integ?.enabled === true;
+  const toggleFlag = (which: 'favorite' | 'owned') => {
+    if (replicated && which === 'owned') return;
+    setFlags.mutate({
+      blueprintUuid: bp.uuid,
+      flags: { ...myFlags, [which]: !myFlags[which] },
+    });
+  };
+
   return (
     <div className={styles.page}>
-      <Link to="/crafting" className={styles.back}>
+      <Link
+        to={`/crafting${librarySearch ? `?${librarySearch}` : ''}`}
+        className={styles.back}
+      >
         ← Back to library
       </Link>
 
@@ -281,6 +305,26 @@ export function CraftingDetailPage() {
               ? 'blueprint available by default'
               : `unlocked via ${bp.unlocking_missions_count} mission(s)`}
           </p>
+        </div>
+        <div className={styles.flagPills}>
+          <button
+            className={myFlags.favorite ? styles.pillFav : styles.pill}
+            onClick={() => toggleFlag('favorite')}
+          >
+            {myFlags.favorite ? '✓ ' : ''}★ Favorite
+          </button>
+          <button
+            className={myFlags.owned ? styles.pillOwned : styles.pill}
+            disabled={replicated}
+            title={
+              replicated
+                ? 'Governed by your selection on scmdb.net — we copy any changes you make there'
+                : undefined
+            }
+            onClick={() => toggleFlag('owned')}
+          >
+            {myFlags.owned ? '✓ ' : ''}Owned
+          </button>
         </div>
       </header>
 

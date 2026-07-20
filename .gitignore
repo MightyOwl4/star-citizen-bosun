@@ -5,3 +5,6 @@
 Thumbs.db
 Desktop.ini
 sec.env
+
+# Supabase CLI state (functions deploy)
+supabase/.temp/

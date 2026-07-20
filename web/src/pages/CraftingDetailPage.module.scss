@@ -48,6 +48,39 @@
   flex: 1;
 }
 
+.flagPills {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+}
+
+.pill,
+.pillFav,
+.pillOwned {
+  @include mixins.btn-ghost;
+
+  border-radius: 999px;
+  white-space: nowrap;
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+.pill {
+  opacity: 0.55;
+}
+
+.pillFav {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+}
+
+.pillOwned {
+  color: var(--success);
+  border-color: color-mix(in srgb, var(--success) 55%, var(--border));
+}
+
 .title {
   font-size: 1.35rem;
   margin-bottom: var(--space-1);

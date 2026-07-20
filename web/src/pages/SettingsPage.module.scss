@@ -59,6 +59,48 @@
   font-size: 0.82rem;
 }
 
+// ---- integrations ----
+.integRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+}
+
+.integName {
+  font-weight: 600;
+}
+
+.integOn,
+.integOff {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+}
+
+.integOn {
+  color: var(--success);
+  border-color: color-mix(in srgb, var(--success) 50%, transparent);
+}
+
+.integOff {
+  color: var(--text-secondary);
+}
+
+.integLink {
+  margin-inline-start: auto;
+  color: var(--accent);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
 .switchInput {
   position: absolute;
   opacity: 0;
