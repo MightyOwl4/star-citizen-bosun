@@ -109,6 +109,23 @@
   padding-bottom: var(--space-1);
 }
 
+// active-transit count on the Logistics tab
+.tabBadge {
+  display: inline-block;
+  margin-inline-start: 6px;
+  min-width: 1.4em;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--bg);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: center;
+  vertical-align: middle;
+}
+
 .clearBtn {
   @include mixins.btn-ghost;
 

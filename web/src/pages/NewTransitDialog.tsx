@@ -10,6 +10,7 @@ import { useCreateTransit } from '@/lib/api/logistics';
 import { pickValid, type TransitPick } from '@/lib/logistics';
 import { displayMaterialName } from '@/lib/elementCodes';
 import { fuzzyFilter, WORD_START_SCORE } from '@/lib/fuzzy';
+import { formatQty } from '@/lib/quantity';
 import type { HoldingRow } from '@/types/materials';
 import type { ItemRow, LocationRow, MaterialRow } from '@/types/crafting';
 import styles from './NewTransitDialog.module.scss';
@@ -74,6 +75,16 @@ export function NewTransitDialog({
 
   const canSubmit =
     origin !== null && dest !== null && picks.length > 0 && invalid === 0 && !busy;
+  // why the button is disabled — the form has no mandatory-field marks
+  const why = busy
+    ? null
+    : origin === null
+      ? 'pick an origin'
+      : dest === null
+        ? 'pick a destination'
+        : picks.length === 0
+          ? 'load at least one stack'
+          : null;
 
   const submit = async () => {
     if (!origin || !dest) return;
@@ -190,11 +201,24 @@ export function NewTransitDialog({
                     {subjectName(h)}
                     {h.quality !== null && <span className={styles.q}>q{h.quality}</span>}
                   </span>
-                  <span className={styles.avail}>
+                  <button
+                    type="button"
+                    className={styles.availBtn}
+                    title="load all of it"
+                    onClick={() =>
+                      setTakes((ts) => ({
+                        ...ts,
+                        [h.id]:
+                          h.unit === 'scu'
+                            ? formatQty(Number(h.quantity))
+                            : String(Number(h.quantity)),
+                      }))
+                    }
+                  >
                     {h.unit === 'scu'
                       ? `${Number(h.quantity).toFixed(2)} SCU`
                       : `×${Number(h.quantity)}`}
-                  </span>
+                  </button>
                   <input
                     className={bad ? styles.takeBad : styles.take}
                     placeholder="load…"
@@ -211,6 +235,10 @@ export function NewTransitDialog({
         )}
 
         <footer className={styles.foot}>
+          <span className={styles.footLeft}>
+            <span className={styles.tip}>tip: click a stock number to load all of it</span>
+            {why && <span className={styles.why}>{why}</span>}
+          </span>
           {error && <span className={styles.error}>{error}</span>}
           {invalid > 0 && (
             <span className={styles.warn}>

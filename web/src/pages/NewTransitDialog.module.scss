@@ -137,12 +137,22 @@
   margin-inline-start: var(--space-2);
 }
 
-.avail {
+// the stock number doubles as "load it all" for its row (mirrors the
+// trade sell dialog)
+.availBtn {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-size: 0.85rem;
   color: var(--text-secondary);
   text-align: right;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--accent);
+  }
 }
 
 .take,
@@ -162,6 +172,25 @@
   gap: var(--space-3);
   margin-top: var(--space-3);
   justify-content: flex-end;
+}
+
+// bottom-left cluster: affordance tip + why-is-submit-disabled guide
+.footLeft {
+  margin-inline-end: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tip {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  opacity: 0.75;
+}
+
+.why {
+  color: var(--warning);
+  font-size: 0.78rem;
 }
 
 .submit {
