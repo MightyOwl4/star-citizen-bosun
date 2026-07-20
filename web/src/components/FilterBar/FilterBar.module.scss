@@ -1,0 +1,72 @@
+@use '../../styles/mixins';
+
+.bar {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.label {
+  @include mixins.section-label;
+}
+
+.search {
+  @include mixins.control;
+
+  flex: 0 1 220px;
+}
+
+.select {
+  @include mixins.control;
+
+  flex: 0 0 auto;
+  width: auto;
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+.clearBtn {
+  @include mixins.btn-ghost;
+}
+
+.count,
+.countPlain {
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+
+.count {
+  margin-inline-start: auto;
+}
+
+.toggles {
+  margin-inline-start: auto;
+  display: flex;
+  gap: var(--space-2);
+}
+
+.pill,
+.pillOn {
+  @include mixins.btn-ghost;
+
+  border-radius: 999px;
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+.pill {
+  opacity: 0.55;
+}
+
+.pillOn {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  opacity: 1;
+}
