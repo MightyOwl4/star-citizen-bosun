@@ -1,0 +1,56 @@
+# 011 — Crafting presets, first-class
+
+## What & why
+
+Presets today are an afterthought: a chip bar under the sliders. They
+deserve to be the planning surface of the crafting page — named
+recipes you compare at a glance and refine over time. This is stage 1
+of a larger arc; stage 2 links presets into the wishlist and the
+pricing data (mat cost per preset), which together are the real prize.
+
+## Requirements
+
+### Layout
+
+- The crafting detail page splits into two columns: ~2/3 for the
+  configurator (everything that exists today), ~1/3 for preset cards.
+- The header (image, identity, flag pills) stays full width and gets
+  styling that visually claims ownership of both columns.
+- Compact screens stack: configurator first, preset cards below.
+
+### Configurator modes
+
+- A global switch: **precise** (today's behavior, one value per slot)
+  or **range** (each slot has min/max bounds on a dual-thumb slider).
+- Orthogonal to the existing snap/free switch, which is kept: snap
+  clicks values (or bounds) to the ore's tier constants, free moves
+  continuously. All four combinations work.
+
+### Preset cards
+
+- A card shows: the user-given name, the item's average quality, and
+  the list of ingredients with their quality value (precise) or range.
+- Average quality = plain mean of all slot qualities (user call
+  2026-07-20); in range mode, mean of mins → mean of maxes.
+- The default star lives on the card; the starred preset auto-loads
+  when the page opens — and arrives **linked**.
+- Cards can be loaded, starred/unstarred, and deleted.
+
+### Linked preset
+
+- Loading a preset links it to the configurator. Modifications mark
+  the link dirty (visible badge); nothing writes without a click.
+- **Save** overwrites the linked preset; **Save as new** forks under a
+  new name. Saving with no linked preset only offers save-as-new.
+- Loading another preset re-links; deleting the linked preset unlinks
+  (the configurator keeps its current values).
+
+### Persistence
+
+- A preset remembers its mode. Precise presets store one value per
+  slot; range presets store min and max. Loading restores the mode.
+
+## Out of scope (stage 2)
+
+- Wishlist linkage and per-preset material pricing/cost.
+- Sharing presets between users.

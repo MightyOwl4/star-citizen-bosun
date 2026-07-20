@@ -24,6 +24,7 @@ import {
   type CraftPreset,
 } from '@/lib/api/presets';
 import { evaluatePiecewise, formatCraftTime, snapToStops } from '@/lib/craftQuality';
+import { averageQuality, formatQualityRange, matchesPreset } from '@/lib/presetQuality';
 import { displayMaterialName, elementCodeFor } from '@/lib/elementCodes';
 import type { ItemStatRow, SlotModifierRow, SlotOptionRow } from '@/types/crafting';
 import styles from './CraftingDetailPage.module.scss';
@@ -153,25 +154,41 @@ export function CraftingDetailPage() {
       });
   }, [bp, slots, options, modifiers, allTiers, materialsByUuid, itemsByUuid, rawByRefined]);
 
-  // ---- slider state
+  // ---- slider state (011: precise/range is a global switch,
+  // orthogonal to snap/free; qualities holds the precise value or the
+  // range's lower bound, qualitiesMax the upper bound in range mode)
   const [mode, setMode] = useState<'snap' | 'free'>('snap');
+  const [rangeMode, setRangeMode] = useState(false);
   const [qualities, setQualities] = useState<Record<number, number>>({});
+  const [qualitiesMax, setQualitiesMax] = useState<Record<number, number>>({});
+  // the loaded preset the configurator is linked to (011)
+  const [linkedId, setLinkedId] = useState<number | null>(null);
   const initializedFor = useRef<string | null>(null);
-
-  const applyPreset = (p: CraftPreset) => {
-    const next: Record<number, number> = {};
-    for (const s of slotViews) {
-      const v = p.values.get(s.ordinal);
-      next[s.ordinal] = v !== undefined ? Math.max(v, s.minQuality) : defaultQuality(s);
-    }
-    setQualities(next);
-  };
 
   // Baseline = the T3 constant (bracket 700–799): reasonably accessible
   // in the 'verse, unlike q1000 — and truer than the flat 500 other
   // tools default to (user call 2026-07-19).
   const defaultQuality = (s: SlotView): number =>
     Math.max(s.minQuality, s.t3 ?? (s.stops.length > 0 ? snapToStops(750, s.stops) : 500));
+
+  const qOf = (s: SlotView): number => qualities[s.ordinal] ?? defaultQuality(s);
+  const qMaxOf = (s: SlotView): number =>
+    rangeMode ? Math.max(qOf(s), qualitiesMax[s.ordinal] ?? qOf(s)) : qOf(s);
+
+  const applyPreset = (p: CraftPreset) => {
+    const nextMin: Record<number, number> = {};
+    const nextMax: Record<number, number> = {};
+    for (const s of slotViews) {
+      const v = p.values.get(s.ordinal);
+      const lo = v !== undefined ? Math.max(v.min, s.minQuality) : defaultQuality(s);
+      nextMin[s.ordinal] = lo;
+      nextMax[s.ordinal] = Math.max(lo, v?.max ?? lo);
+    }
+    setRangeMode(p.mode === 'range');
+    setQualities(nextMin);
+    setQualitiesMax(nextMax);
+    setLinkedId(p.id);
+  };
 
   useEffect(() => {
     if (!bp || slotViews.length === 0) return;
@@ -181,33 +198,67 @@ export function CraftingDetailPage() {
     if (materialsPending || slotsPending || optionsPending || tiersPending || presetsPending)
       return;
     if (initializedFor.current === bp.uuid) return;
-    const def = presets.find((p) => p.is_default);
-    const next: Record<number, number> = {};
-    for (const s of slotViews) {
-      const v = def?.values.get(s.ordinal);
-      next[s.ordinal] = v !== undefined ? Math.max(v, s.minQuality) : defaultQuality(s);
-    }
-    setQualities(next);
     initializedFor.current = bp.uuid;
+    const def = presets.find((p) => p.is_default);
+    if (def) {
+      applyPreset(def); // the starred preset auto-loads AND arrives linked
+      return;
+    }
+    const next: Record<number, number> = {};
+    for (const s of slotViews) next[s.ordinal] = defaultQuality(s);
+    setQualities(next);
+    setQualitiesMax({ ...next });
+    setLinkedId(null);
   }, [bp, slotViews, presets]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const setQuality = (s: SlotView, raw: number) => {
+  const setQuality = (s: SlotView, raw: number, bound: 'min' | 'max' = 'min') => {
     const clamped = Math.min(1000, Math.max(s.minQuality, raw));
     const value = mode === 'snap' ? snapToStops(clamped, s.stops) : clamped;
-    setQualities((q) => ({ ...q, [s.ordinal]: value }));
+    if (bound === 'min') {
+      setQualities((q) => ({ ...q, [s.ordinal]: value }));
+      // dragging min past max pushes max along
+      setQualitiesMax((q) => ({ ...q, [s.ordinal]: Math.max(value, q[s.ordinal] ?? value) }));
+    } else {
+      setQualitiesMax((q) => ({ ...q, [s.ordinal]: value }));
+      setQualities((q) => ({ ...q, [s.ordinal]: Math.min(value, q[s.ordinal] ?? value) }));
+    }
   };
 
-  // ---- presets bar state
-  const [presetName, setPresetName] = useState('');
-  const canSave = presetName.trim() !== '' && slotViews.length > 0;
-  const save = () => {
-    if (!canSave || !output) return;
-    savePreset.mutate({
+  // ---- linked preset + save flows (011)
+  const presetMode = rangeMode ? ('range' as const) : ('precise' as const);
+  const currentValues = (): Array<[number, { min: number; max: number }]> =>
+    slotViews.map((s) => [s.ordinal, { min: qOf(s), max: qMaxOf(s) }]);
+  const linked = presets.find((p) => p.id === linkedId) ?? null;
+  const dirty = linked !== null && !matchesPreset(presetMode, currentValues(), linked);
+
+  const persist = async (presetId: number | undefined, name: string) => {
+    if (!output || slotViews.length === 0) return;
+    const id = await savePreset.mutateAsync({
       itemUuid: output.uuid,
-      name: presetName.trim(),
-      qualities: slotViews.map((s) => [s.ordinal, qualities[s.ordinal] ?? defaultQuality(s)]),
+      name,
+      mode: presetMode,
+      values: currentValues().map(([o, v]) => [
+        o,
+        { min: v.min, max: rangeMode ? v.max : null },
+      ]),
+      presetId,
     });
-    setPresetName('');
+    setLinkedId(id);
+  };
+
+  // hovering a preset-card ingredient pings its configurator slot
+  const [pingOrdinal, setPingOrdinal] = useState<number | null>(null);
+
+  // save-as-new naming flow (shared by the column footer and the
+  // linked card's "Save as new…")
+  const [naming, setNaming] = useState(false);
+  const [newName, setNewName] = useState('');
+  const saveAsNew = () => {
+    const name = newName.trim();
+    if (!name) return;
+    void persist(undefined, name);
+    setNaming(false);
+    setNewName('');
   };
 
   const blacklisted = useMemo(() => {
@@ -224,18 +275,19 @@ export function CraftingDetailPage() {
   const isWeapon = statMap.has('fire_modes|0.name');
 
   // slot modifier deltas targeting weapon damage combine ADDITIVELY
-  // across slots (scmdb-verified: two ×1.025 slots → +5.00% exactly)
-  const damageDelta = useMemo(
-    () =>
+  // across slots (scmdb-verified: two ×1.025 slots → +5.00% exactly).
+  // In range mode both bounds are evaluated (curves are monotonic in
+  // practice) so the crafted column can show a range.
+  const damageDelta = useMemo(() => {
+    const at = (pick: (s: SlotView) => number) =>
       slotViews.reduce((acc, s) => {
         const segs = s.mods.filter((m) => m.property_key === 'weapon_damage');
         if (segs.length === 0) return acc;
-        const q = qualities[s.ordinal] ?? defaultQuality(s);
-        const mult = evaluatePiecewise(segs, q);
+        const mult = evaluatePiecewise(segs, pick(s));
         return acc + (mult !== null ? mult - 1 : 0);
-      }, 0),
-    [slotViews, qualities], // eslint-disable-line react-hooks/exhaustive-deps
-  );
+      }, 0);
+    return { min: at(qOf), max: at(qMaxOf) };
+  }, [slotViews, qualities, qualitiesMax, rangeMode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const statGroups = useMemo(() => {
     const by = new Map<string, typeof stats>();
@@ -279,7 +331,25 @@ export function CraftingDetailPage() {
 
       <header className={styles.header}>
         {output.image_url ? (
-          <img className={styles.image} src={output.image_url} alt="" />
+          <img
+            className={styles.image}
+            // true-ratio layout: fixed height, width follows the image
+            // (portrait keeps its spot, landscape widens and shifts the
+            // title); unknown dims fall back to the square
+            style={
+              output.image_width && output.image_height
+                ? {
+                    width: `${Math.min(
+                      240,
+                      Math.max(54, Math.round((96 * output.image_width) / output.image_height)),
+                    )}px`,
+                    objectFit: 'contain',
+                  }
+                : undefined
+            }
+            src={output.image_url}
+            alt=""
+          />
         ) : (
           <div className={styles.imagePlaceholder} aria-hidden>
             ∅
@@ -335,6 +405,8 @@ export function CraftingDetailPage() {
         </p>
       )}
 
+      <div className={styles.body}>
+      <div className={styles.main}>
       <div className={styles.modeBar}>
         <span className={styles.sectionLabel}>slider mode</span>
         <div className={styles.toggle}>
@@ -351,53 +423,54 @@ export function CraftingDetailPage() {
             Free
           </button>
         </div>
-
-        <span className={styles.sectionLabel}>presets</span>
-        <div className={styles.presets}>
-          {presets.map((p) => (
-            <span key={p.id} className={styles.presetChip}>
-              <button className={styles.presetApply} onClick={() => applyPreset(p)}>
-                {p.name}
-              </button>
-              <button
-                className={p.is_default ? styles.presetDefaultOn : styles.presetDefault}
-                title={p.is_default ? 'default preset (click to unset)' : 'set as default'}
-                onClick={() =>
-                  setDefault.mutate({
-                    itemUuid: output.uuid,
-                    presetId: p.is_default ? null : p.id,
-                  })
+        <div className={styles.toggle}>
+          <button
+            className={!rangeMode ? styles.toggleActive : styles.toggleBtn}
+            onClick={() => setRangeMode(false)}
+          >
+            Precise
+          </button>
+          <button
+            className={rangeMode ? styles.toggleActive : styles.toggleBtn}
+            onClick={() => {
+              // opening a range: min stays put, max starts one tier up
+              // (a collapsed range reads as a stuck slider)
+              setQualitiesMax(() => {
+                const next: Record<number, number> = {};
+                for (const s of slotViews) {
+                  const lo = qOf(s);
+                  const nextStop = s.stops.find((v) => v > lo);
+                  next[s.ordinal] = nextStop ?? Math.min(1000, lo + 100);
                 }
-              >
-                ★
-              </button>
-              <button
-                className={styles.presetDelete}
-                title="delete preset"
-                onClick={() => deletePreset.mutate({ itemUuid: output.uuid, presetId: p.id })}
-              >
-                ✕
-              </button>
-            </span>
-          ))}
-          <input
-            className={styles.presetInput}
-            placeholder="preset name…"
-            value={presetName}
-            onChange={(e) => setPresetName(e.target.value)}
-          />
-          <button className={styles.presetSave} disabled={!canSave} onClick={save}>
-            Save
+                return next;
+              });
+              setRangeMode(true);
+            }}
+          >
+            Range
           </button>
         </div>
+        {linked && (
+          <span className={dirty ? styles.linkedDirty : styles.linkedBadge}>
+            {dirty ? '● ' : '✓ '}
+            {linked.name}
+          </span>
+        )}
       </div>
 
       <section className={styles.slots}>
         {slotViews.map((s) => {
-          const q = qualities[s.ordinal] ?? defaultQuality(s);
+          const q = qOf(s);
+          const qMax = qMaxOf(s);
           const unitLabel = s.option?.kind === 'item' ? '×' : 'SCU';
           return (
-            <div key={s.ordinal} className={styles.slot}>
+            <div
+              key={s.ordinal}
+              className={
+                pingOrdinal === s.ordinal ? `${styles.slot} ${styles.slotPing}` : styles.slot
+              }
+              onAnimationEnd={() => setPingOrdinal(null)}
+            >
               <div className={styles.slotHead}>
                 <h3 className={styles.slotName}>{s.name ?? `Slot ${s.ordinal + 1}`}</h3>
                 <span className={styles.slotSubject}>
@@ -417,56 +490,108 @@ export function CraftingDetailPage() {
               </div>
               <div className={styles.sliderRow}>
                 <span className={styles.sectionLabel}>quality</span>
-                <input
-                  type="range"
-                  className={styles.slider}
-                  min={0}
-                  max={1000}
-                  step={1}
-                  value={q}
-                  onChange={(e) => setQuality(s, Number(e.target.value))}
-                />
-                <input
-                  className={styles.qInput}
-                  inputMode="numeric"
-                  value={q}
-                  onChange={(e) => {
-                    const v = Number(e.target.value.replace(/\D/g, '') || '0');
-                    setQuality(s, v);
-                  }}
-                />
+                {rangeMode ? (
+                  <>
+                    <input
+                      className={styles.qInput}
+                      inputMode="numeric"
+                      value={q}
+                      onChange={(e) => {
+                        const v = Number(e.target.value.replace(/\D/g, '') || '0');
+                        setQuality(s, v, 'min');
+                      }}
+                    />
+                    <DualSlider
+                      lo={q}
+                      hi={qMax}
+                      onLo={(v) => setQuality(s, v, 'min')}
+                      onHi={(v) => setQuality(s, v, 'max')}
+                    />
+                    <input
+                      className={styles.qInput}
+                      inputMode="numeric"
+                      value={qMax}
+                      onChange={(e) => {
+                        const v = Number(e.target.value.replace(/\D/g, '') || '0');
+                        setQuality(s, v, 'max');
+                      }}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <input
+                      type="range"
+                      className={styles.slider}
+                      min={0}
+                      max={1000}
+                      step={1}
+                      value={q}
+                      onChange={(e) => setQuality(s, Number(e.target.value))}
+                    />
+                    <input
+                      className={styles.qInput}
+                      inputMode="numeric"
+                      value={q}
+                      onChange={(e) => {
+                        const v = Number(e.target.value.replace(/\D/g, '') || '0');
+                        setQuality(s, v);
+                      }}
+                    />
+                  </>
+                )}
               </div>
               {mode === 'snap' && s.stops.length > 0 && (
                 <div className={styles.stops}>
-                  {s.stops.map((v) => (
-                    <button
-                      key={v}
-                      className={v === q ? styles.stopActive : styles.stop}
-                      onClick={() => setQuality(s, v)}
-                    >
-                      q{v}
-                    </button>
-                  ))}
+                  {s.stops.map((v) => {
+                    const onBound = v === q || (rangeMode && v === qMax);
+                    const inside = rangeMode && v > q && v < qMax;
+                    return (
+                      <button
+                        key={v}
+                        className={
+                          onBound ? styles.stopActive : inside ? styles.stopIn : styles.stop
+                        }
+                        // range mode: a click moves the nearest bound
+                        onClick={() =>
+                          setQuality(
+                            s,
+                            v,
+                            rangeMode && Math.abs(v - qMax) < Math.abs(v - q) ? 'max' : 'min',
+                          )
+                        }
+                      >
+                        q{v}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
               {s.mods.length > 0 && (
                 <div className={styles.modRow}>
                   {[...new Set(s.mods.map((m) => m.property_key))].map((key) => {
-                    const mult = evaluatePiecewise(
-                      s.mods.filter((m) => m.property_key === key),
-                      q,
-                    );
-                    if (mult === null) return null;
-                    const pct = (mult - 1) * 100;
+                    const segs = s.mods.filter((m) => m.property_key === key);
+                    const mult = evaluatePiecewise(segs, q);
+                    const multHi = rangeMode ? evaluatePiecewise(segs, qMax) : mult;
+                    if (mult === null || multHi === null) return null;
+                    const pct = (m: number) =>
+                      signedPct((m - 1) * 100, 2);
+                    const ranged = rangeMode && multHi !== mult;
+                    // the % sign lies for inverted properties (less
+                    // recoil is good): color by the quality side of
+                    // the curve instead — above 500 is a good bet
+                    const mid = (q + qMax) / 2;
                     return (
-                      <span key={key} className={styles.mod}>
-                        {propName.get(key) ?? key}{' '}
-                        <span className={styles.modMult}>×{mult.toFixed(3)}</span>{' '}
-                        <span className={pct >= 0 ? styles.modUp : styles.modDown}>
-                          {pct >= 0 ? '+' : ''}
-                          {pct.toFixed(2)}%
+                      <div key={key} className={styles.mod}>
+                        <span className={styles.modName}>{propName.get(key) ?? key}</span>
+                        <span
+                          className={
+                            mid > 500 ? styles.modUp : mid < 500 ? styles.modDown : styles.modFlat
+                          }
+                        >
+                          {pct(mult)}
+                          {ranged && ` – ${pct(multHi)}`}
                         </span>
-                      </span>
+                      </div>
                     );
                   })}
                 </div>
@@ -500,6 +625,208 @@ export function CraftingDetailPage() {
           ))}
         </section>
       )}
+      </div>
+
+      <aside className={styles.presetCol}>
+        <h3 className={styles.presetColTitle}>Presets</h3>
+        {presets.length === 0 && (
+          <p className={styles.hint}>
+            No presets yet — dial in the sliders and save the first one below.
+          </p>
+        )}
+        {presets.map((p) => {
+          const isLinked = p.id === linkedId;
+          const avg = averageQuality([...p.values.values()]);
+          return (
+            <article
+              key={p.id}
+              className={isLinked ? styles.presetCardLinked : styles.presetCard}
+            >
+              <div className={styles.presetCardHead}>
+                <span className={styles.presetCardName}>{p.name}</span>
+                {p.mode === 'range' && <span className={styles.presetModeTag}>range</span>}
+                <button
+                  className={p.is_default ? styles.presetStarOn : styles.presetStar}
+                  title={p.is_default ? 'default preset (click to unset)' : 'set as default'}
+                  onClick={() =>
+                    setDefault.mutate({
+                      itemUuid: output.uuid,
+                      presetId: p.is_default ? null : p.id,
+                    })
+                  }
+                >
+                  ★
+                </button>
+              </div>
+              <div className={styles.presetAvg}>
+                <span className={styles.presetAvgValue}>
+                  {avg ? formatQualityRange(avg) : '—'}
+                </span>
+                <span className={styles.presetAvgLabel}>avg quality</span>
+              </div>
+              <ul className={styles.presetMats}>
+                {slotViews.map((s) => {
+                  const pv = p.values.get(s.ordinal);
+                  if (!pv) return null;
+                  // the slot's (first) property modifier as a %-only range
+                  const key = s.mods[0]?.property_key;
+                  const segs = key
+                    ? s.mods.filter((m) => m.property_key === key)
+                    : [];
+                  const lo = segs.length ? evaluatePiecewise(segs, pv.min) : null;
+                  const hi = segs.length
+                    ? evaluatePiecewise(segs, pv.max ?? pv.min)
+                    : null;
+                  const pct = (m: number) =>
+                    signedPct((m - 1) * 100, 1);
+                  return (
+                    <li
+                      key={s.ordinal}
+                      className={styles.presetMat}
+                      title={s.subjectName}
+                      onMouseEnter={() => setPingOrdinal(s.ordinal)}
+                    >
+                      {s.code ? (
+                        <ElementTile code={s.code} size="1.9em" fontSize="0.68rem" />
+                      ) : (
+                        <span className={styles.presetMatNoTile} aria-hidden />
+                      )}
+                      <span className={styles.presetMatQ}>
+                        {formatQualityRange({ min: pv.min, max: pv.max ?? pv.min })}
+                      </span>
+                      <span className={styles.presetMatPct}>
+                        {lo !== null && hi !== null
+                          ? lo === hi
+                            ? pct(lo)
+                            : `${pct(lo)} – ${pct(hi)}`
+                          : ''}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className={styles.presetActions}>
+                {isLinked ? (
+                  dirty ? (
+                    <>
+                      <span className={styles.linkedDirty}>● unsaved</span>
+                      <button
+                        className={styles.presetBtn}
+                        disabled={savePreset.isPending}
+                        onClick={() => void persist(p.id, p.name)}
+                      >
+                        Save
+                      </button>
+                      <button className={styles.presetBtn} onClick={() => setNaming(true)}>
+                        Save as new…
+                      </button>
+                    </>
+                  ) : (
+                    <span className={styles.linkedBadge}>✓ linked</span>
+                  )
+                ) : (
+                  <button className={styles.presetBtn} onClick={() => applyPreset(p)}>
+                    Load
+                  </button>
+                )}
+                <button
+                  className={styles.presetDelete}
+                  title="delete preset"
+                  onClick={() => {
+                    deletePreset.mutate({ itemUuid: output.uuid, presetId: p.id });
+                    if (isLinked) setLinkedId(null);
+                  }}
+                >
+                  ✕
+                </button>
+              </div>
+            </article>
+          );
+        })}
+        <div className={styles.presetNew}>
+          {naming ? (
+            <>
+              <input
+                className={styles.presetInput}
+                autoFocus
+                placeholder="preset name…"
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') saveAsNew();
+                  if (e.key === 'Escape') setNaming(false);
+                }}
+              />
+              <button
+                className={styles.presetBtn}
+                disabled={newName.trim() === '' || savePreset.isPending}
+                onClick={saveAsNew}
+              >
+                Save
+              </button>
+              <button className={styles.presetDelete} onClick={() => setNaming(false)}>
+                ✕
+              </button>
+            </>
+          ) : (
+            <button className={styles.presetNewBtn} onClick={() => setNaming(true)}>
+              + Save current as preset…
+            </button>
+          )}
+        </div>
+      </aside>
+      </div>
+    </div>
+  );
+}
+
+/** "+5.66%", "-10.32%" — but a value that rounds to zero is just
+ * "0.00%", no sign theater (and no "-0.00%"). */
+function signedPct(value: number, digits: number): string {
+  const s = value.toFixed(digits);
+  if (Number(s) === 0) return `${(0).toFixed(digits)}%`;
+  return `${value > 0 ? '+' : ''}${s}%`;
+}
+
+/** Dual-thumb range slider: two overlaid native inputs, thumbs stay
+ * interactive, a filled band marks the selected span. */
+function DualSlider({
+  lo,
+  hi,
+  onLo,
+  onHi,
+}: {
+  lo: number;
+  hi: number;
+  onLo: (v: number) => void;
+  onHi: (v: number) => void;
+}) {
+  const pct = (v: number) => (v / 1000) * 100;
+  return (
+    <div className={styles.dual}>
+      <div className={styles.dualTrack} />
+      <div
+        className={styles.dualFill}
+        style={{ left: `${pct(lo)}%`, width: `${pct(hi) - pct(lo)}%` }}
+      />
+      <input
+        type="range"
+        className={styles.dualInput}
+        min={0}
+        max={1000}
+        step={1}
+        value={lo}
+        onChange={(e) => onLo(Number(e.target.value))}
+      />
+      <input
+        type="range"
+        className={styles.dualInput}
+        min={0}
+        max={1000}
+        step={1}
+        value={hi}
+        onChange={(e) => onHi(Number(e.target.value))}
+      />
     </div>
   );
 }
@@ -514,7 +841,8 @@ function WeaponStats({
   damageDelta,
 }: {
   statMap: Map<string, ItemStatRow>;
-  damageDelta: number;
+  /** additive delta at the range bounds; min === max in precise mode */
+  damageDelta: { min: number; max: number };
 }) {
   const num = (grp: string, key: string): number | null =>
     statMap.get(`${grp}|${key}`)?.value_num ?? null;
@@ -537,8 +865,13 @@ function WeaponStats({
     label: string;
     base: string;
     crafted?: string;
-    delta?: number;
+    delta?: { min: number; max: number };
   }
+
+  const spread = (x: number): string =>
+    damageDelta.min === damageDelta.max
+      ? fmt(x * (1 + damageDelta.min))
+      : `${fmt(x * (1 + damageDelta.min))} – ${fmt(x * (1 + damageDelta.max))}`;
 
   const modeLines = (i: number): { title: string; lines: StatLine[] } => {
     // ship weapons wrap entries in sequenceEntries; FPS weapons are flat
@@ -554,20 +887,10 @@ function WeaponStats({
       if (base === null || base === 0) continue;
       const shot = base * pellets * dmgMult;
       const label = `${type[0].toUpperCase()}${type.slice(1)} Damage / Shot`;
-      lines.push({
-        label,
-        base: fmt(shot),
-        crafted: fmt(shot * (1 + damageDelta)),
-        delta: damageDelta,
-      });
+      lines.push({ label, base: fmt(shot), crafted: spread(shot), delta: damageDelta });
       if (rpm !== null) {
         const dps = (shot * rpm) / 60;
-        lines.push({
-          label: 'DPS',
-          base: fmt(dps),
-          crafted: fmt(dps * (1 + damageDelta)),
-          delta: damageDelta,
-        });
+        lines.push({ label: 'DPS', base: fmt(dps), crafted: spread(dps), delta: damageDelta });
       }
     }
     const recoil = (k: string) => e(`recoil.${k}`);
@@ -602,22 +925,33 @@ function WeaponStats({
         return (
           <div key={i} className={styles.wsMode}>
             <h4 className={styles.wsModeTitle}>{title}</h4>
-            {lines.map((l) => (
-              <div key={l.label} className={styles.wsLine}>
-                <span className={styles.wsLabel}>{l.label}</span>
-                <span className={styles.wsBase}>{l.base}</span>
-                <span className={styles.wsCrafted}>
-                  {l.crafted !== undefined && l.delta !== undefined && l.delta !== 0
-                    ? l.crafted
-                    : ''}
-                </span>
-                <span className={l.delta !== undefined && l.delta < 0 ? styles.wsDeltaDown : styles.wsDelta}>
-                  {l.delta !== undefined && l.delta !== 0
-                    ? `${l.delta > 0 ? '+' : ''}${(l.delta * 100).toFixed(2)}%`
-                    : '—'}
-                </span>
-              </div>
-            ))}
+            {lines.map((l) => {
+              const changed =
+                l.delta !== undefined && (l.delta.min !== 0 || l.delta.max !== 0);
+              const pct = (x: number) => signedPct(x * 100, 2);
+              return (
+                <div key={l.label} className={styles.wsLine}>
+                  <span className={styles.wsLabel}>{l.label}</span>
+                  <span className={styles.wsBase}>{l.base}</span>
+                  <span className={styles.wsCrafted}>
+                    {l.crafted !== undefined && changed ? l.crafted : ''}
+                  </span>
+                  <span
+                    className={
+                      l.delta !== undefined && l.delta.min < 0
+                        ? styles.wsDeltaDown
+                        : styles.wsDelta
+                    }
+                  >
+                    {l.delta !== undefined && changed
+                      ? l.delta.min === l.delta.max
+                        ? pct(l.delta.min)
+                        : `${pct(l.delta.min)} – ${pct(l.delta.max)}`
+                      : '—'}
+                  </span>
+                </div>
+              );
+            })}
           </div>
         );
       })}

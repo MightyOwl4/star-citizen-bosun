@@ -40,13 +40,18 @@ export interface CraftPresetRow {
   item_uuid: string;
   name: string;
   is_default: boolean;
+  /** 011: 'precise' = one value per slot, 'range' = min/max bounds */
+  mode: 'precise' | 'range';
 }
 
 export interface CraftPresetValueRow {
   preset_id: number;
   /** slot ordinal on the item's blueprint */
   ordinal: number;
+  /** the value (precise) or the lower bound (range) */
   quality: number;
+  /** upper bound; null on precise values */
+  quality_max: number | null;
 }
 
 // ---- refinery orders (00015): captured work orders, tied to their
