@@ -194,6 +194,25 @@
   justify-content: flex-end;
 }
 
+// bottom-left cluster: affordance tip + why-is-submit-disabled guide
+.footLeft {
+  margin-inline-end: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tip {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  opacity: 0.75;
+}
+
+.why {
+  color: var(--warning);
+  font-size: 0.78rem;
+}
+
 .dealTotal {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;

@@ -51,7 +51,7 @@ export function useItems(versionId: number | null) {
         supabase
           .from('items')
           .select(
-            'uuid, name, class, type, sub_type, grade, rarity, commodity_uuid, size, classifier, type_label, sub_type_label, image_url',
+            'uuid, name, class, type, sub_type, grade, rarity, commodity_uuid, size, classifier, type_label, sub_type_label, image_url, image_width, image_height',
           )
           .eq('game_version_id', versionId)
           .order('uuid')

@@ -47,6 +47,8 @@ const AUTH_WRITE = new Set([
   'transit_cargo',
   'trades',
   'trade_lines',
+  'blueprint_flags',
+  'integrations',
 ]);
 
 // reviewed SECURITY DEFINER functions in public

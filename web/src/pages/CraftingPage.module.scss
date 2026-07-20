@@ -8,41 +8,6 @@
   gap: var(--space-3);
 }
 
-.filterBar {
-  display: flex;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-  align-items: center;
-}
-
-.filterLabel {
-  @include mixins.section-label;
-}
-
-.nameInput {
-  @include mixins.control;
-
-  flex: 0 1 220px;
-}
-
-.select {
-  @include mixins.control;
-
-  flex: 0 0 auto;
-  width: auto;
-}
-
-.clearBtn {
-  @include mixins.btn-ghost;
-}
-
-.count {
-  margin-inline-start: auto;
-  color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-}
-
 .scroll {
   overflow-x: auto;
 }
@@ -77,16 +42,68 @@
   font-weight: 500;
 }
 
-.thumb,
-.thumbEmpty {
-  display: inline-block;
-  width: 28px;
-  height: 28px;
-  margin-right: var(--space-2);
-  vertical-align: middle;
-  border-radius: 4px;
-  object-fit: cover;
-  background: var(--bg);
+.flagCol {
+  width: 68px;
+  white-space: nowrap;
+}
+
+.flagBtn,
+.flagOn,
+.flagOwned {
+  background: none;
+  border: none;
+  border-radius: var(--radius-1);
+  cursor: pointer;
+  font-size: 1.05rem;
+  // generous hit area — misclicking the row title instead of the mark
+  // was too easy at glyph size
+  padding: var(--space-1) var(--space-2);
+  line-height: 1.2;
+  color: var(--text-secondary);
+  opacity: 0.35;
+
+  &:hover {
+    opacity: 1;
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+  }
+
+  // replica mode (010): marks mirror scmdb.net, read-only here
+  &:disabled {
+    cursor: default;
+
+    &:hover {
+      opacity: 0.35;
+      background: none;
+    }
+  }
+}
+
+.flagOn:disabled:hover,
+.flagOwned:disabled:hover {
+  opacity: 1;
+}
+
+.promo {
+  @include mixins.panel;
+
+  padding: var(--space-2) var(--space-3);
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+  border-inline-start: 3px solid var(--accent);
+
+  a {
+    color: var(--accent);
+  }
+}
+
+.flagOn {
+  color: var(--accent);
+  opacity: 1;
+}
+
+.flagOwned {
+  color: var(--success);
+  opacity: 1;
 }
 
 .narrowCol {
@@ -110,8 +127,10 @@
   white-space: nowrap;
 }
 
-.zero {
-  color: var(--border);
+.na {
+  color: var(--text-secondary);
+  opacity: 0.55;
+  font-size: 0.85em;
 }
 
 .timeCol {

@@ -55,4 +55,6 @@ export const queryKeys = {
     commodities: ['prices', 'commodities'] as const,
   },
   trades: (userId: string) => ['trades', userId] as const,
+  blueprintFlags: (userId: string) => ['blueprintFlags', userId] as const,
+  integrations: (userId: string) => ['integrations', userId] as const,
 } as const;

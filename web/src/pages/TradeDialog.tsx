@@ -189,6 +189,16 @@ export function TradeDialog({
     sellInvalid === 0 &&
     (source === 'location' ? location !== null : transit !== null) &&
     !busy;
+  // why the button is disabled — the form has no mandatory-field marks
+  const sellWhy = busy
+    ? null
+    : source === 'location' && location === null
+      ? 'pick a location to sell from'
+      : source === 'transit' && transit === null
+        ? 'pick a transit to sell from'
+        : sellPicks.length === 0
+          ? 'fill quantity + total on at least one row'
+          : null;
 
   const submitSell = async () => {
     setBusy(true);
@@ -333,6 +343,17 @@ export function TradeDialog({
         : buyOrigin !== null && buyNewDest !== null;
   const canBuy =
     buyDestOk && buyValidated.lines.length > 0 && buyValidated.incomplete === 0 && !busy;
+  const buyWhy = busy
+    ? null
+    : !buyDestOk
+      ? buyDest === 'location'
+        ? 'pick a destination location'
+        : buyDest === 'transit'
+          ? 'pick a transit to load into'
+          : 'pick origin and destination for the new transit'
+      : buyValidated.lines.length === 0
+        ? 'add at least one line'
+        : null;
 
   const submitBuy = async () => {
     if (!buyDestOk) return;
@@ -555,6 +576,10 @@ export function TradeDialog({
             </div>
 
             <footer className={styles.foot}>
+              <span className={styles.footLeft}>
+                <span className={styles.tip}>tip: click a stock number to sell all of it</span>
+                {sellWhy && <span className={styles.why}>{sellWhy}</span>}
+              </span>
               {error && <span className={styles.error}>{error}</span>}
               {sellInvalid > 0 && (
                 <span className={styles.warn}>
@@ -749,6 +774,9 @@ export function TradeDialog({
             </div>
 
             <footer className={styles.foot}>
+              <span className={styles.footLeft}>
+                {buyWhy && <span className={styles.why}>{buyWhy}</span>}
+              </span>
               {error && <span className={styles.error}>{error}</span>}
               {buyValidated.incomplete > 0 && (
                 <span className={styles.warn}>

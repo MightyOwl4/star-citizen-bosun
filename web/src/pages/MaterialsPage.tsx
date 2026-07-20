@@ -8,6 +8,7 @@ import {
   useHoldings,
 } from '@/lib/api/materials';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
+import { useTransits } from '@/lib/api/logistics';
 import { useRefineryOrders } from '@/lib/api/refinery';
 import { BulkAddDialog } from './BulkAddDialog';
 import { CraftingMaterialsView } from './CraftingMaterialsView';
@@ -288,8 +289,13 @@ export function MaterialsPage() {
   );
 }
 
-/** Tab bar with an optional context action pinned to its right end. */
+/** Tab bar with an optional context action pinned to its right end.
+ * The Logistics tab wears the active-transit count — cargo on the
+ * move is invisible in Holdings, so the badge is the passive signal
+ * that stock is riding somewhere. */
 function MaterialsTabs({ action }: { action: ReactNode }) {
+  const { data: transits = [] } = useTransits();
+  const active = transits.filter((t) => t.status === 'in_transit').length;
   return (
     <nav className={styles.tabs}>
       <NavLink
@@ -305,6 +311,7 @@ function MaterialsTabs({ action }: { action: ReactNode }) {
         data-label="Logistics"
       >
         Logistics
+        {active > 0 && <span className={styles.tabBadge}>{active}</span>}
       </NavLink>
       {action !== null && <span className={styles.tabAction}>{action}</span>}
     </nav>

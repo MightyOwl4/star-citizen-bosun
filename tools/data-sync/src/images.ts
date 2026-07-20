@@ -1,0 +1,156 @@
+/**
+ * Item image metadata (crafting polish): mime + pixel dimensions,
+ * sniffed from the first bytes of each image so the web can lay out
+ * by true aspect ratio (the wiki mixes portrait armor shots with 16:9+
+ * weapon cutouts). Best-effort: a failed measurement leaves nulls.
+ *
+ * Cost control: dimensions are immutable per URL, so the previous
+ * complete version's measurements are reused — only new URLs cost a
+ * (range-limited) request.
+ */
+import type pg from 'pg';
+import type { Snapshot } from './normalize.ts';
+
+const USER_AGENT = 'Bosun (github.com/MightyOwl4/star-citizen-bosun)';
+const RANGE_BYTES = 65535; // JPEG SOF can sit deep; WebP/PNG need ~30
+const CONCURRENCY = 8;
+
+export interface ImageDims {
+  width: number;
+  height: number;
+  mime: string;
+}
+
+export function parseImageDims(b: Uint8Array): ImageDims | null {
+  return parseWebp(b) ?? parsePng(b) ?? parseJpeg(b);
+}
+
+const le24 = (b: Uint8Array, o: number) => b[o] | (b[o + 1] << 8) | (b[o + 2] << 16);
+const le16 = (b: Uint8Array, o: number) => b[o] | (b[o + 1] << 8);
+const be32 = (b: Uint8Array, o: number) =>
+  ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0;
+const be16 = (b: Uint8Array, o: number) => (b[o] << 8) | b[o + 1];
+const ascii = (b: Uint8Array, o: number, n: number) =>
+  String.fromCharCode(...b.subarray(o, o + n));
+
+function parseWebp(b: Uint8Array): ImageDims | null {
+  if (b.length < 30 || ascii(b, 0, 4) !== 'RIFF' || ascii(b, 8, 4) !== 'WEBP') return null;
+  const fmt = ascii(b, 12, 4);
+  if (fmt === 'VP8X') {
+    return { width: le24(b, 24) + 1, height: le24(b, 27) + 1, mime: 'image/webp' };
+  }
+  if (fmt === 'VP8 ') {
+    // lossy: 3-byte frame tag, then start code 9d 01 2a, then dims
+    if (b[23] !== 0x9d || b[24] !== 0x01 || b[25] !== 0x2a) return null;
+    return { width: le16(b, 26) & 0x3fff, height: le16(b, 28) & 0x3fff, mime: 'image/webp' };
+  }
+  if (fmt === 'VP8L') {
+    if (b[20] !== 0x2f) return null;
+    const bits = b[21] | (b[22] << 8) | (b[23] << 16) | (b[24] << 24);
+    return {
+      width: (bits & 0x3fff) + 1,
+      height: ((bits >>> 14) & 0x3fff) + 1,
+      mime: 'image/webp',
+    };
+  }
+  return null;
+}
+
+function parsePng(b: Uint8Array): ImageDims | null {
+  const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  if (b.length < 24 || !sig.every((v, i) => b[i] === v)) return null;
+  return { width: be32(b, 16), height: be32(b, 20), mime: 'image/png' };
+}
+
+function parseJpeg(b: Uint8Array): ImageDims | null {
+  if (b.length < 4 || b[0] !== 0xff || b[1] !== 0xd8) return null;
+  let i = 2;
+  while (i + 9 < b.length) {
+    if (b[i] !== 0xff) {
+      i += 1;
+      continue;
+    }
+    const marker = b[i + 1];
+    if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+      i += 2;
+      continue;
+    }
+    const segLen = be16(b, i + 2);
+    // SOF0–SOF15 minus DHT/JPG/DAC carry the frame dimensions
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+      return { width: be16(b, i + 7), height: be16(b, i + 5), mime: 'image/jpeg' };
+    }
+    i += 2 + segLen;
+  }
+  return null;
+}
+
+async function fetchDims(url: string): Promise<ImageDims | null> {
+  try {
+    const res = await fetch(url, {
+      headers: { 'user-agent': USER_AGENT, range: `bytes=0-${RANGE_BYTES}` },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) return null;
+    const buf = new Uint8Array(await res.arrayBuffer());
+    return parseImageDims(buf);
+  } catch {
+    return null;
+  }
+}
+
+/** url → dims from the latest complete version of the channel. */
+export async function loadKnownImageDims(
+  pool: pg.Pool,
+  channel: string,
+): Promise<Map<string, ImageDims>> {
+  const r = await pool.query(
+    `select distinct image_url, image_width, image_height, image_mime
+       from items
+      where game_version_id = (
+              select max(id) from game_versions
+               where channel = $1 and status = 'complete')
+        and image_url is not null and image_width is not null`,
+    [channel],
+  );
+  return new Map(
+    r.rows.map((x) => [
+      x.image_url as string,
+      { width: x.image_width, height: x.image_height, mime: x.image_mime ?? '' },
+    ]),
+  );
+}
+
+/** Stamp dims onto every item with an image; fetch only unknown URLs. */
+export async function measureImages(
+  snapshot: Snapshot,
+  known: Map<string, ImageDims>,
+): Promise<{ fetched: number; reused: number; failed: number }> {
+  const urls = new Set<string>();
+  for (const i of snapshot.items.values()) if (i.image_url) urls.add(i.image_url);
+  const missing = [...urls].filter((u) => !known.has(u));
+
+  const dims = new Map(known);
+  let failed = 0;
+  const queue = [...missing];
+  const workers = Array.from({ length: CONCURRENCY }, async () => {
+    for (let u = queue.shift(); u !== undefined; u = queue.shift()) {
+      const d = await fetchDims(u);
+      if (d) dims.set(u, d);
+      else failed += 1;
+    }
+  });
+  await Promise.all(workers);
+
+  let reused = 0;
+  for (const i of snapshot.items.values()) {
+    if (!i.image_url) continue;
+    const d = dims.get(i.image_url);
+    if (!d) continue;
+    if (known.has(i.image_url)) reused += 1;
+    i.image_width = d.width;
+    i.image_height = d.height;
+    i.image_mime = d.mime;
+  }
+  return { fetched: missing.length - failed, reused, failed };
+}

@@ -14,6 +14,7 @@ import {
 } from './fetch.ts';
 import {
   applyCommodityCatalog,
+  classifyItems,
   enrich,
   extractMiningData,
   extractQualityTiers,
@@ -22,6 +23,7 @@ import {
   normalizeLocations,
 } from './normalize.ts';
 import { applyMigrations, makePool, type Channel, type Trigger } from './db.ts';
+import { loadKnownImageDims, measureImages } from './images.ts';
 import { writeSnapshot } from './db.ts';
 import { extractCrafting, fetchScmdbCrafting } from './scmdb.ts';
 
@@ -127,6 +129,12 @@ if (args['no-enrich']) {
 }
 console.log(`[sync] materials total: ${snapshot.materials.size}`);
 
+const unmappedTypes = classifyItems(snapshot);
+if (unmappedTypes.size) {
+  const list = [...unmappedTypes].map(([t, n]) => `${t}×${n}`).join(', ');
+  console.log(`[sync] taxonomy: unmapped item types kept as-is: ${list}`);
+}
+
 if (args['dry-run']) {
   console.log('[sync] dry run — not writing');
   process.exit(0);
@@ -136,6 +144,16 @@ const pool = makePool();
 if (args['apply-migrations']) {
   await applyMigrations(pool, new URL('../../../supabase/migrations', import.meta.url).pathname);
 }
+
+// image mime + dimensions: previous version's measurements are
+// reused, only new URLs cost a header-bytes request
+const knownDims = await loadKnownImageDims(pool, channel);
+const measured = await measureImages(snapshot, knownDims);
+console.log(
+  `[sync] image dims: ${measured.reused} reused, ${measured.fetched} fetched` +
+    (measured.failed > 0 ? `, ${measured.failed} failed (left null)` : ''),
+);
+
 const result = await writeSnapshot(pool, snapshot, channel, trigger, 'sc-wiki-api', args.force);
 await pool.end();
 
