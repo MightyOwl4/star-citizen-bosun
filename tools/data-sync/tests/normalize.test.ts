@@ -289,6 +289,9 @@ describe('normalize', () => {
         type_label: null,
         sub_type_label: null,
         image_url: null,
+        image_width: null,
+        image_height: null,
+        image_mime: null,
         ...over,
       },
     ];

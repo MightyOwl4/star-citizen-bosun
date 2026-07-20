@@ -52,6 +52,10 @@ export interface ItemRow {
   type_label: string | null;
   sub_type_label: string | null;
   image_url: string | null;
+  /** sniffed from image header bytes during sync (src/images.ts) */
+  image_width: number | null;
+  image_height: number | null;
+  image_mime: string | null;
   /** weapon identity from the detail endpoint (enrich-only, not persisted):
    * FPS "Sniper Rifle"/"Ballistic", ship guns "Ballistic Cannon" */
   weapon_type?: string | null;
@@ -264,6 +268,9 @@ export function normalize(build: string, records: SourceBlueprint[]): Snapshot {
         type_label: null,
         sub_type_label: null,
         image_url: null,
+        image_width: null,
+        image_height: null,
+        image_mime: null,
       });
     }
   };

@@ -138,7 +138,7 @@ function snapshotFingerprints(s: Snapshot): Fingerprints {
     item: new Map(
       [...s.items.values()].map((i) => [
         i.uuid,
-        [i.name, i.class, i.type, i.sub_type, i.grade, i.rarity, i.commodity_uuid, i.size, i.classifier, i.type_label, i.sub_type_label, i.image_url].join(FP_SEP),
+        [i.name, i.class, i.type, i.sub_type, i.grade, i.rarity, i.commodity_uuid, i.size, i.classifier, i.type_label, i.sub_type_label, i.image_url, i.image_width, i.image_height, i.image_mime].join(FP_SEP),
       ]),
     ),
     location: new Map(s.locations.map((l) => [l.uuid, locationFp(l)])),
@@ -167,7 +167,7 @@ async function dbFingerprints(client: pg.PoolClient, versionId: number): Promise
     [versionId],
   );
   const items = await client.query(
-    'select uuid, name, class, type, sub_type, grade, rarity, commodity_uuid, size, classifier, type_label, sub_type_label, image_url from items where game_version_id = $1',
+    'select uuid, name, class, type, sub_type, grade, rarity, commodity_uuid, size, classifier, type_label, sub_type_label, image_url, image_width, image_height, image_mime from items where game_version_id = $1',
     [versionId],
   );
   const bps = await client.query(
@@ -227,7 +227,7 @@ async function dbFingerprints(client: pg.PoolClient, versionId: number): Promise
     item: new Map(
       items.rows.map((i) => [
         i.uuid,
-        [i.name, i.class, i.type, i.sub_type, i.grade, i.rarity, i.commodity_uuid, i.size, i.classifier, i.type_label, i.sub_type_label, i.image_url].join(FP_SEP),
+        [i.name, i.class, i.type, i.sub_type, i.grade, i.rarity, i.commodity_uuid, i.size, i.classifier, i.type_label, i.sub_type_label, i.image_url, i.image_width, i.image_height, i.image_mime].join(FP_SEP),
       ]),
     ),
     location: new Map(
@@ -328,9 +328,9 @@ export async function writeSnapshot(
     await insertRows(
       client,
       'items',
-      ['game_version_id', 'uuid', 'name', 'class', 'type', 'sub_type', 'grade', 'rarity', 'commodity_uuid', 'size', 'classifier', 'type_label', 'sub_type_label', 'image_url', 'source', 'fetched_at'],
+      ['game_version_id', 'uuid', 'name', 'class', 'type', 'sub_type', 'grade', 'rarity', 'commodity_uuid', 'size', 'classifier', 'type_label', 'sub_type_label', 'image_url', 'image_width', 'image_height', 'image_mime', 'source', 'fetched_at'],
       [...snapshot.items.values()].map((i) => [
-        versionId, i.uuid, i.name, i.class, i.type, i.sub_type, i.grade, i.rarity, i.commodity_uuid, i.size, i.classifier, i.type_label, i.sub_type_label, i.image_url, source, fetchedAt,
+        versionId, i.uuid, i.name, i.class, i.type, i.sub_type, i.grade, i.rarity, i.commodity_uuid, i.size, i.classifier, i.type_label, i.sub_type_label, i.image_url, i.image_width, i.image_height, i.image_mime, source, fetchedAt,
       ]),
     );
     await insertRows(

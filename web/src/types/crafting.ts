@@ -49,6 +49,9 @@ export interface ItemRow {
   type_label: string | null;
   sub_type_label: string | null;
   image_url: string | null;
+  /** sniffed by the sync — lets layout follow the true aspect ratio */
+  image_width: number | null;
+  image_height: number | null;
 }
 
 export interface BlueprintRow {
