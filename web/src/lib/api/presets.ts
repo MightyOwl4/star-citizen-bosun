@@ -152,6 +152,25 @@ export function useSavePreset() {
   });
 }
 
+/** Rename only — never touches mode or values. */
+export function useRenamePreset() {
+  const userId = currentUserId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { itemUuid: string; presetId: number; name: string }) => {
+      unwrap(
+        await supabase
+          .from('craft_presets')
+          .update({ name: input.name })
+          .eq('id', input.presetId)
+          .select('id'),
+      );
+    },
+    onSuccess: (_d, input) =>
+      qc.invalidateQueries({ queryKey: queryKeys.presets(userId, input.itemUuid) }),
+  });
+}
+
 export function useSetDefaultPreset() {
   const userId = currentUserId();
   const qc = useQueryClient();

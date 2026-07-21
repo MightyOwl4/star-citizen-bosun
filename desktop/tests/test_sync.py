@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime, timedelta
 
 import httpx
 
@@ -14,6 +15,9 @@ from bosun.extract.models import (
     WorkOrderPanel,
 )
 from bosun.sync.refinery import push_screen
+
+RECENT = datetime.now(tz=UTC).isoformat()
+STALE = (datetime.now(tz=UTC) - timedelta(days=10)).isoformat()
 
 STATION = "1c585a2e-73c4-4bc5-8922-e0b434b8c8ea"  # Ruin Station
 TUNGSTEN = "60f116f4-0000-0000-0000-000000000000"
@@ -89,9 +93,11 @@ def push(rest: FakeRest, s: RefineryScreen) -> dict[str, int]:
 
 
 def test_transferred_content_is_skipped_on_recapture():
+    # exact identity: full row set, every yield present and equal
     rest = FakeRest(
-        orders=[{"id": 1, "order_number": 1, "status": "transferred"}],
-        yields=[{"order_id": 1, "material_uuid": TUNGSTEN, "quality": 858}],
+        orders=[{"id": 1, "order_number": 1, "status": "transferred", "updated_at": RECENT}],
+        yields=[{"order_id": 1, "material_uuid": TUNGSTEN, "quality": 858,
+                 "yield_cscu": 253}],
     )
     counts = push(rest, screen(
         panel(1, [row(TUNGSTEN, 858, 253)]),   # same content — banked already
@@ -100,6 +106,46 @@ def test_transferred_content_is_skipped_on_recapture():
     assert counts["skipped_transferred"] == 1
     assert counts["orders"] == 1
     assert [p["order_number"] for p in rest.order_posts] == [2]
+
+
+def test_transferred_skip_requires_exact_identity():
+    # user rule 2026-07-21: past orders must not prevent current ones.
+    # Same regional ore at the same quality code recurs constantly —
+    # partial overlap or a missing stored yield is NOT a recapture.
+    rest = FakeRest(
+        orders=[
+            {"id": 1, "order_number": 3, "status": "transferred", "updated_at": RECENT},
+            {"id": 2, "order_number": 4, "status": "transferred", "updated_at": RECENT},
+        ],
+        yields=[
+            # id 1: same bucket as the new order but different yield
+            {"order_id": 1, "material_uuid": TUNGSTEN, "quality": 858,
+             "yield_cscu": 1124},
+            # id 2: same bucket, yield unknown (None) — identity unprovable
+            {"order_id": 2, "material_uuid": TUNGSTEN, "quality": 902},
+        ],
+    )
+    counts = push(rest, screen(
+        panel(1, [row(TUNGSTEN, 858, 1650)]),  # new job, recurring ore code
+        panel(2, [row(TUNGSTEN, 902, 73)]),    # yield mismatch unprovable
+    ))
+    assert counts["skipped_transferred"] == 0
+    assert counts["orders"] == 2
+
+
+def test_stale_transferred_orders_cannot_block_new_captures():
+    # user rule 2026-07-21: a single-ore high-Q miner reproduces exact
+    # fingerprints eventually — transferred orders outside the 3-day
+    # window are history, not recapture candidates
+    rest = FakeRest(
+        orders=[{"id": 1, "order_number": 1, "status": "transferred",
+                 "updated_at": STALE}],
+        yields=[{"order_id": 1, "material_uuid": TUNGSTEN, "quality": 858,
+                 "yield_cscu": 253}],
+    )
+    counts = push(rest, screen(panel(1, [row(TUNGSTEN, 858, 253)])))
+    assert counts["skipped_transferred"] == 0
+    assert counts["orders"] == 1
 
 
 def test_renumbered_order_matches_by_content():
@@ -176,7 +222,7 @@ def test_scroll_capture_beats_transferred_key_collision():
     M = [f"00000000-0000-0000-0000-00000000000{i}" for i in range(1, 7)]
     rest = FakeRest(
         orders=[
-            {"id": 3, "order_number": 3, "status": "transferred"},
+            {"id": 3, "order_number": 3, "status": "transferred", "updated_at": RECENT},
             {"id": 9, "order_number": 4, "status": "processing"},
         ],
         yields=[

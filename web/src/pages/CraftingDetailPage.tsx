@@ -19,6 +19,7 @@ import { useAllQualityTiers } from '@/lib/api/materials';
 import {
   useCraftPresets,
   useDeletePreset,
+  useRenamePreset,
   useSavePreset,
   useSetDefaultPreset,
   type CraftPreset,
@@ -67,6 +68,7 @@ export function CraftingDetailPage() {
   const savePreset = useSavePreset();
   const setDefault = useSetDefaultPreset();
   const deletePreset = useDeletePreset();
+  const renamePreset = useRenamePreset();
 
   const propName = useMemo(
     () => new Map(properties.map((p) => [p.key, p.name ?? p.key])),
@@ -249,6 +251,27 @@ export function CraftingDetailPage() {
   // hovering a preset-card ingredient pings its configurator slot
   const [pingOrdinal, setPingOrdinal] = useState<number | null>(null);
 
+  // rename-in-place on a card (never touches values)
+  const [renamingId, setRenamingId] = useState<number | null>(null);
+  const [renameText, setRenameText] = useState('');
+  const commitRename = () => {
+    const name = renameText.trim();
+    if (name && output && renamingId !== null) {
+      renamePreset.mutate({ itemUuid: output.uuid, presetId: renamingId, name });
+    }
+    setRenamingId(null);
+  };
+
+  // back to square one: T3 baselines, precise mode, no linked preset
+  const resetConfigurator = () => {
+    const next: Record<number, number> = {};
+    for (const s of slotViews) next[s.ordinal] = defaultQuality(s);
+    setRangeMode(false);
+    setQualities(next);
+    setQualitiesMax({ ...next });
+    setLinkedId(null);
+  };
+
   // save-as-new naming flow (shared by the column footer and the
   // linked card's "Save as new…")
   const [naming, setNaming] = useState(false);
@@ -274,18 +297,26 @@ export function CraftingDetailPage() {
   );
   const isWeapon = statMap.has('fire_modes|0.name');
 
-  // slot modifier deltas targeting weapon damage combine ADDITIVELY
-  // across slots (scmdb-verified: two ×1.025 slots → +5.00% exactly).
-  // In range mode both bounds are evaluated (curves are monotonic in
-  // practice) so the crafted column can show a range.
-  const damageDelta = useMemo(() => {
-    const at = (pick: (s: SlotView) => number) =>
-      slotViews.reduce((acc, s) => {
-        const segs = s.mods.filter((m) => m.property_key === 'weapon_damage');
-        if (segs.length === 0) return acc;
-        const mult = evaluatePiecewise(segs, pick(s));
-        return acc + (mult !== null ? mult - 1 : 0);
-      }, 0);
+  // slot modifier deltas per property key, combined ADDITIVELY across
+  // slots (scmdb-verified: two ×1.025 slots → +5.00% exactly). In
+  // range mode both bounds are evaluated (curves are monotonic in
+  // practice) so the crafted columns can show ranges. The stats panel
+  // maps property keys to the stat lines they move — a curated map,
+  // since property keys and raw stat paths share no vocabulary.
+  const propertyDeltas = useMemo(() => {
+    const at = (pick: (s: SlotView) => number): Map<string, number> => {
+      const out = new Map<string, number>();
+      for (const s of slotViews) {
+        for (const key of new Set(s.mods.map((m) => m.property_key))) {
+          const mult = evaluatePiecewise(
+            s.mods.filter((m) => m.property_key === key),
+            pick(s),
+          );
+          if (mult !== null) out.set(key, (out.get(key) ?? 0) + (mult - 1));
+        }
+      }
+      return out;
+    };
     return { min: at(qOf), max: at(qMaxOf) };
   }, [slotViews, qualities, qualitiesMax, rangeMode]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -396,6 +427,14 @@ export function CraftingDetailPage() {
             {myFlags.owned ? '✓ ' : ''}Owned
           </button>
         </div>
+        {isWeapon && (
+          <span className={`${styles.headerLegend} ${styles.headerLegendLeft}`} aria-hidden>
+            product stats
+          </span>
+        )}
+        <span className={styles.headerLegend} aria-hidden>
+          presets
+        </span>
       </header>
 
       {blacklisted.length > 0 && (
@@ -407,6 +446,8 @@ export function CraftingDetailPage() {
 
       <div className={styles.body}>
       <div className={styles.main}>
+      {isWeapon && <WeaponStats statMap={statMap} deltas={propertyDeltas} />}
+
       <div className={styles.modeBar}>
         <span className={styles.sectionLabel}>slider mode</span>
         <div className={styles.toggle}>
@@ -456,7 +497,15 @@ export function CraftingDetailPage() {
             {linked.name}
           </span>
         )}
+        <button
+          className={styles.resetBtn}
+          title="back to defaults: T3 baselines, precise mode, unlinked"
+          onClick={resetConfigurator}
+        >
+          Reset
+        </button>
       </div>
+
 
       <section className={styles.slots}>
         {slotViews.map((s) => {
@@ -578,18 +627,26 @@ export function CraftingDetailPage() {
                     const ranged = rangeMode && multHi !== mult;
                     // the % sign lies for inverted properties (less
                     // recoil is good): color by the quality side of
-                    // the curve instead — above 500 is a good bet
-                    const mid = (q + qMax) / 2;
+                    // the curve instead — above 500 is a good bet.
+                    // Each bound wears its own side: a range straddling
+                    // q500 legitimately holds a red AND a green end.
+                    const colorFor = (quality: number) =>
+                      quality > 500
+                        ? styles.modUp
+                        : quality < 500
+                          ? styles.modDown
+                          : styles.modFlat;
                     return (
                       <div key={key} className={styles.mod}>
                         <span className={styles.modName}>{propName.get(key) ?? key}</span>
-                        <span
-                          className={
-                            mid > 500 ? styles.modUp : mid < 500 ? styles.modDown : styles.modFlat
-                          }
-                        >
-                          {pct(mult)}
-                          {ranged && ` – ${pct(multHi)}`}
+                        <span className={styles.modValue}>
+                          <span className={colorFor(q)}>{pct(mult)}</span>
+                          {ranged && (
+                            <>
+                              {' – '}
+                              <span className={colorFor(qMax)}>{pct(multHi)}</span>
+                            </>
+                          )}
                         </span>
                       </div>
                     );
@@ -600,8 +657,6 @@ export function CraftingDetailPage() {
           );
         })}
       </section>
-
-      {isWeapon && <WeaponStats statMap={statMap} damageDelta={damageDelta} />}
 
       {statGroups.length > 0 && (
         <section className={styles.statsPanel}>
@@ -628,7 +683,6 @@ export function CraftingDetailPage() {
       </div>
 
       <aside className={styles.presetCol}>
-        <h3 className={styles.presetColTitle}>Presets</h3>
         {presets.length === 0 && (
           <p className={styles.hint}>
             No presets yet — dial in the sliders and save the first one below.
@@ -643,7 +697,33 @@ export function CraftingDetailPage() {
               className={isLinked ? styles.presetCardLinked : styles.presetCard}
             >
               <div className={styles.presetCardHead}>
-                <span className={styles.presetCardName}>{p.name}</span>
+                {renamingId === p.id ? (
+                  <input
+                    className={styles.presetInput}
+                    autoFocus
+                    value={renameText}
+                    onChange={(e) => setRenameText(e.target.value)}
+                    onBlur={commitRename}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') commitRename();
+                      if (e.key === 'Escape') setRenamingId(null);
+                    }}
+                  />
+                ) : (
+                  <span className={styles.presetCardName}>{p.name}</span>
+                )}
+                {renamingId !== p.id && (
+                  <button
+                    className={styles.presetRename}
+                    title="rename"
+                    onClick={() => {
+                      setRenamingId(p.id);
+                      setRenameText(p.name);
+                    }}
+                  >
+                    ✎
+                  </button>
+                )}
                 {p.mode === 'range' && <span className={styles.presetModeTag}>range</span>}
                 <button
                   className={p.is_default ? styles.presetStarOn : styles.presetStar}
@@ -834,15 +914,19 @@ function DualSlider({
 /**
  * scmdb-style weapon stats: identity chips, then per fire mode the
  * numbers a gunner compares — with the crafted column reflecting the
- * current slider qualities via the weapon_damage modifiers.
+ * current slider qualities. Property keys and raw stat paths share no
+ * vocabulary, so the wiring is a curated map: weapon_damage → damage
+ * lines, weapon_firerate → Fire Rate (composing into DPS),
+ * weapon_recoil_kick/handling/smoothness → Recoil Pitch/Yaw/Smooth,
+ * weapon_spread → Spread.
  */
 function WeaponStats({
   statMap,
-  damageDelta,
+  deltas,
 }: {
   statMap: Map<string, ItemStatRow>;
-  /** additive delta at the range bounds; min === max in precise mode */
-  damageDelta: { min: number; max: number };
+  /** additive per-property deltas at the range bounds */
+  deltas: { min: Map<string, number>; max: Map<string, number> };
 }) {
   const num = (grp: string, key: string): number | null =>
     statMap.get(`${grp}|${key}`)?.value_num ?? null;
@@ -850,6 +934,11 @@ function WeaponStats({
     statMap.get(`${grp}|${key}`)?.value_text ?? null;
   const fmt = (x: number | null, digits = 1): string =>
     x === null ? '—' : x.toLocaleString('en-US', { maximumFractionDigits: digits });
+
+  const delta = (key: string): { min: number; max: number } => ({
+    min: deltas.min.get(key) ?? 0,
+    max: deltas.max.get(key) ?? 0,
+  });
 
   const speed = num('ammo', 'speed');
   const lifetime = num('ammo', 'lifetime');
@@ -866,12 +955,18 @@ function WeaponStats({
     base: string;
     crafted?: string;
     delta?: { min: number; max: number };
+    /** lower is better (recoil, spread): negative deltas paint green */
+    goodDown?: boolean;
   }
 
-  const spread = (x: number): string =>
-    damageDelta.min === damageDelta.max
-      ? fmt(x * (1 + damageDelta.min))
-      : `${fmt(x * (1 + damageDelta.min))} – ${fmt(x * (1 + damageDelta.max))}`;
+  const crafted = (
+    x: number,
+    d: { min: number; max: number },
+    f: (v: number) => string,
+  ): string =>
+    d.min === d.max
+      ? f(x * (1 + d.min))
+      : `${f(x * (1 + d.min))} – ${f(x * (1 + d.max))}`;
 
   const modeLines = (i: number): { title: string; lines: StatLine[] } => {
     // ship weapons wrap entries in sequenceEntries; FPS weapons are flat
@@ -880,30 +975,58 @@ function WeaponStats({
     const rpm = e('fireRate');
     const pellets = e('pelletCount') ?? 1;
     const dmgMult = e('damageMultiplier') ?? 1;
+    const dDamage = delta('weapon_damage');
+    const dRate = delta('weapon_firerate');
     const lines: StatLine[] = [];
-    lines.push({ label: 'Fire Rate', base: rpm !== null ? `${fmt(rpm, 0)} RPM` : '—' });
+    if (rpm !== null)
+      lines.push({
+        label: 'Fire Rate',
+        base: `${fmt(rpm, 0)} RPM`,
+        crafted: crafted(rpm, dRate, (v) => `${fmt(v, 0)} RPM`),
+        delta: dRate,
+      });
     for (const type of ['physical', 'energy', 'distortion', 'thermal', 'biochemical', 'stun']) {
       const base = num('ammo', `damage.${type}`);
       if (base === null || base === 0) continue;
       const shot = base * pellets * dmgMult;
       const label = `${type[0].toUpperCase()}${type.slice(1)} Damage / Shot`;
-      lines.push({ label, base: fmt(shot), crafted: spread(shot), delta: damageDelta });
+      lines.push({ label, base: fmt(shot), crafted: crafted(shot, dDamage, fmt), delta: dDamage });
       if (rpm !== null) {
         const dps = (shot * rpm) / 60;
-        lines.push({ label: 'DPS', base: fmt(dps), crafted: spread(dps), delta: damageDelta });
+        // damage and fire-rate deltas COMPOSE multiplicatively in dps
+        const dDps = {
+          min: (1 + dDamage.min) * (1 + dRate.min) - 1,
+          max: (1 + dDamage.max) * (1 + dRate.max) - 1,
+        };
+        lines.push({ label: 'DPS', base: fmt(dps), crafted: crafted(dps, dDps, fmt), delta: dDps });
       }
     }
     const recoil = (k: string) => e(`recoil.${k}`);
-    if (recoil('pitchMaxDeg') !== null)
-      lines.push({ label: 'Recoil Pitch', base: `${fmt(recoil('pitchMaxDeg'), 3)}°` });
-    if (recoil('yawMaxDeg') !== null)
-      lines.push({ label: 'Recoil Yaw', base: `${fmt(recoil('yawMaxDeg'), 3)}°` });
-    if (recoil('smoothTime') !== null)
-      lines.push({ label: 'Recoil Smooth', base: `${fmt(recoil('smoothTime'), 2)}s` });
+    const recoilLine = (label: string, value: number | null, key: string, f: (v: number) => string) => {
+      if (value === null) return;
+      const d = delta(key);
+      lines.push({ label, base: f(value), crafted: crafted(value, d, f), delta: d, goodDown: true });
+    };
+    recoilLine('Recoil Pitch', recoil('pitchMaxDeg'), 'weapon_recoil_kick', (v) => `${fmt(v, 3)}°`);
+    recoilLine('Recoil Yaw', recoil('yawMaxDeg'), 'weapon_recoil_handling', (v) => `${fmt(v, 3)}°`);
+    recoilLine('Recoil Smooth', recoil('smoothTime'), 'weapon_recoil_smoothness', (v) => `${fmt(v, 2)}s`);
     const spreadMin = e('spread.min');
     const spreadMax = e('spread.max');
-    if (spreadMin !== null && spreadMax !== null)
-      lines.push({ label: 'Spread', base: `${fmt(spreadMin, 2)}–${fmt(spreadMax, 2)}°` });
+    if (spreadMin !== null && spreadMax !== null) {
+      const dSpread = delta('weapon_spread');
+      lines.push({
+        label: 'Spread',
+        base: `${fmt(spreadMin, 2)}–${fmt(spreadMax, 2)}°`,
+        // a two-number stat can't render a two-bound range legibly —
+        // crafted shows only when the delta is a single value
+        crafted:
+          dSpread.min === dSpread.max
+            ? `${fmt(spreadMin * (1 + dSpread.min), 2)}–${fmt(spreadMax * (1 + dSpread.min), 2)}°`
+            : undefined,
+        delta: dSpread,
+        goodDown: true,
+      });
+    }
     if (speed !== null) lines.push({ label: 'Ammo Speed', base: `${fmt(speed, 0)} m/s` });
     return {
       title: `${text('fire_modes', `${i}.name`) ?? `Mode ${i + 1}`} (${text('fire_modes', `${i}.type`) ?? 'mode'})`,
@@ -913,7 +1036,7 @@ function WeaponStats({
 
   return (
     <section className={styles.statsPanel}>
-      <h3 className={styles.sectionLabel}>Product stats</h3>
+      {/* titled by the header-rule legend, fieldset-style */}
       <div className={styles.wsChips}>
         {manufacturer && <span className={styles.wsManufacturer}>{manufacturer}</span>}
         {mass !== null && <span className={styles.wsChip}>{fmt(mass, 0)} kg</span>}
@@ -938,7 +1061,8 @@ function WeaponStats({
                   </span>
                   <span
                     className={
-                      l.delta !== undefined && l.delta.min < 0
+                      l.delta !== undefined &&
+                      l.delta.min < 0 !== (l.goodDown ?? false)
                         ? styles.wsDeltaDown
                         : styles.wsDelta
                     }

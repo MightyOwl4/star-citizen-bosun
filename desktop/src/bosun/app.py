@@ -100,16 +100,25 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
             tray.notify("Bosun — sign in required", "use the Sign in button")
             record(source, "error", detail="push blocked: not signed in")
             return
+        debug: list[str] = []
         counts = push_screen(s, config.supabase_url, config.supabase_key,
-                             tokens.access_token, tokens.user_id)
+                             tokens.access_token, tokens.user_id, debug_log=debug)
         tray.notify(
             "Bosun — pushed",
             f"{counts['orders']} orders, {counts['yields']} yield rows"
             + (f", {counts['skipped_transferred']} already transferred"
                if counts["skipped_transferred"] else ""),
         )
+        # per-panel payload + match decision, each its own (persisted)
+        # log row; newest-first list, so reversed puts them under the
+        # pushed headline recorded last
+        for line in reversed(debug):
+            record(source, "payload", detail=line)
+        # "pushed 0/0" reads like success-with-content — spell out why
+        skipped = counts["skipped_transferred"]
         record(source, "pushed", station=s.station.raw,
-               orders=counts["orders"], yield_rows=counts["yields"])
+               orders=counts["orders"], yield_rows=counts["yields"],
+               detail=(f"{skipped} already transferred, skipped" if skipped else ""))
 
     def handle_capture(img, source: str) -> None:
         tray.set_status("parsing capture…")

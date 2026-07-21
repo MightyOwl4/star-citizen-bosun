@@ -67,10 +67,15 @@ def _accept_score(
       order sharing ONE tier bucket (Stileron q330) with a 2-row order
       hit 1/2 = 0.5 and swallowed it — small fingerprints need full
       overlap-2 evidence.
-    - transferred match: ratio >= 0.75 — a genuinely recaptured
-      transferred order shows its FULL final row set, so near-total
-      overlap; a shared tier constant between different orders won't
-      reach it.
+    - transferred match: EXACT identity only (user rule 2026-07-21:
+      "past orders should not prevent current ones"). The operator
+      re-refines the same regional ores at recurring quality codes, so
+      partial overlap against history is routine, not evidence. Skip
+      only when the full row sets coincide with every yield present
+      and equal on both sides — a rare false NEW order is a visible
+      duplicate the operator deletes; a false skip is silent data
+      loss. (Ratio >= 0.75 misfired live 2026-07-20: two new orders
+      were swallowed by the weekend's transferred ones.)
     """
     shared = rows.keys() & fp.keys()
     for k in shared:
@@ -86,8 +91,14 @@ def _accept_score(
     if same_no and overlap == 0 and rows and fp:
         return None  # the number was inherited by a different order
     if transferred:
-        ratio = overlap / min(len(rows), len(fp)) if rows and fp else 0.0
-        accept = ratio >= 0.75
+        accept = (
+            len(rows) > 0
+            and rows.keys() == fp.keys()
+            and all(
+                rows[k] is not None and fp[k] is not None and rows[k] == fp[k]
+                for k in rows
+            )
+        )
     else:
         accept = (
             overlap >= 2
@@ -128,6 +139,22 @@ def _assign(
     return assignment
 
 
+# transferred orders older than this can't block a new capture
+TRANSFERRED_MATCH_WINDOW = timedelta(days=3)
+
+
+def _panel_desc(panel: WorkOrderPanel) -> str:
+    """Human-readable payload line for the scan log (witch-hunting)."""
+    def fv(f) -> str:  # noqa: ANN001 — Field[T]
+        return str(f.value) if f.value is not None else f"?{f.raw!r}"
+
+    rows = ", ".join(
+        f"{r.material.raw or '?'} q{fv(r.quality)} y{fv(r.yield_cscu)}/d{fv(r.done_cscu)}"
+        for r in panel.rows
+    )
+    return f"WO{panel.order_no.value if panel.order_no.value is not None else '?'}: [{rows}]"
+
+
 def push_screen(
     screen: RefineryScreen,
     supabase_url: str,
@@ -136,6 +163,7 @@ def push_screen(
     user_id: str,
     captured_at: datetime | None = None,
     transport: httpx.BaseTransport | None = None,
+    debug_log: list[str] | None = None,
 ) -> dict[str, int]:
     if screen.station.value is None:
         raise ValueError("station unresolved — cannot push")
@@ -157,11 +185,25 @@ def push_screen(
             params={
                 "user_id": f"eq.{user_id}",
                 "location_uuid": f"eq.{screen.station.value}",
-                "select": "id,order_number,status",
+                "select": "id,order_number,status,updated_at",
             },
         )
         resp.raise_for_status()
-        existing = resp.json()
+        # Transferred orders are only relevant as recapture guards for
+        # a short while (user rule 2026-07-21): a single-ore high-Q
+        # miner WILL reproduce an exact fingerprint eventually, and
+        # comparing against months-old history is meaningless. Live
+        # orders (pending/processing/ready) always participate.
+        cutoff = captured_at - TRANSFERRED_MATCH_WINDOW
+        existing = [
+            o
+            for o in resp.json()
+            if o["status"] != "transferred"
+            or (
+                o.get("updated_at") is not None
+                and datetime.fromisoformat(o["updated_at"]) >= cutoff
+            )
+        ]
         fingerprints: dict[int, dict[Key, int | None]] = {o["id"]: {} for o in existing}
         positions: dict[int, dict[Key, int | None]] = {o["id"]: {} for o in existing}
         if existing:
@@ -177,11 +219,13 @@ def push_screen(
                 key = (row["material_uuid"], row["quality"])
                 fingerprints[row["order_id"]][key] = row.get("yield_cscu")
                 positions[row["order_id"]][key] = row.get("position")
+        log = debug_log if debug_log is not None else []
         resolved: list[tuple[WorkOrderPanel, dict[Key, dict]]] = []
         for panel in screen.panels:
             rows = _panel_keys(panel)
             counts["skipped_rows"] += len(panel.rows) - len(rows)
             if not rows:
+                log.append(f"{_panel_desc(panel)} → skipped, no resolvable rows")
                 continue  # nothing resolved — identity unknowable, skip
             resolved.append((panel, rows))
         assignment = _assign(
@@ -196,6 +240,10 @@ def push_screen(
             matched = assignment.get(i)
             if matched is not None and matched["status"] == "transferred":
                 counts["skipped_transferred"] += 1
+                log.append(
+                    f"{_panel_desc(panel)} → SKIPPED: matched transferred "
+                    f"order #{matched['order_number']} (id {matched['id']})"
+                )
                 continue
             eta = None
             if panel.completed:
@@ -218,6 +266,7 @@ def push_screen(
                 if panel.order_no.value is None:
                     # brand-new order needs at least its number
                     counts["skipped_rows"] += len(rows)
+                    log.append(f"{_panel_desc(panel)} → skipped, order number unreadable")
                     continue
                 pr = c.post(
                     "/refinery_orders",
@@ -251,4 +300,12 @@ def push_screen(
             )
             yp.raise_for_status()
             counts["yields"] += len(rows)
+            log.append(
+                f"{_panel_desc(panel)} → "
+                + (
+                    f"merged into order #{matched['order_number']} (id {order_id})"
+                    if matched is not None
+                    else f"new order (id {order_id})"
+                )
+            )
     return counts
