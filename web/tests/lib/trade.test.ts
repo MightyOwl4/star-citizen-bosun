@@ -74,6 +74,20 @@ describe('resolveSellPrice', () => {
     });
   });
 
+  it("prefer: 'terminal' leads with the kiosk economy even over a confident market bracket", () => {
+    const book = buildPriceBook([market({})], [commodityAvg]);
+    expect(resolveSellPrice(book, [STILERON], 517, 'terminal')).toMatchObject({
+      unitPrice: 120_000,
+      source: 'terminal',
+    });
+    // no terminal price → the market bracket still serves
+    const noTerminal = buildPriceBook([market({})], []);
+    expect(resolveSellPrice(noTerminal, [STILERON], 517, 'terminal')).toMatchObject({
+      unitPrice: 790_000,
+      source: 'market',
+    });
+  });
+
   it('uses weak market evidence (flagged) only when no terminal price exists', () => {
     const book = buildPriceBook(
       [market({ item_uuid: GEM_COMMODITY, quality_tier: 7, listings_count: 1, price_avg_month: 88_900 })],
@@ -131,6 +145,23 @@ describe('assessHoldings', () => {
     expect(r.buckets.find((b) => b.quality === 100)!.value).toBeNull();
     expect(r.hasUnpriced).toBe(true);
     expect(totalValue).toBe(12 * 88_900);
+  });
+
+  it('Items-context stock (non-gem item rows) stays out of the assessment', () => {
+    const book = buildPriceBook(
+      [market({ item_uuid: 'crafted-item', quality_tier: 7, price_avg_month: 5_000 })],
+      [],
+    );
+    const holdings = [
+      holding({ id: 1, quality: 517, quantity: 2 }),
+      // priced or not, a non-commodity item row has no materials-view
+      // row to show its value on — it must not skew the grand total
+      holding({ id: 2, material_uuid: null, item_uuid: 'crafted-item', unit: 'count', quality: 977, quantity: 10 }),
+    ];
+    const { rows, totalValue } = assessHoldings(holdings, new Map(), book);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].subjectUuid).toBe(STILERON);
+    expect(totalValue).toBe(rows[0].totalValue);
   });
 });
 

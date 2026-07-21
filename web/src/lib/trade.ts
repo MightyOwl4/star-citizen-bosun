@@ -52,12 +52,31 @@ export interface ResolvedPrice {
  * average (flagged) → nothing. `uuids` lists every uuid the subject is
  * known by (a gem holding: item uuid + its commodity uuid).
  */
+/**
+ * `prefer` picks the economy the estimate should lead with: kiosk
+ * (commodity-terminal) deals track terminal prices, while UEX/Discord
+ * deals land near the player-market bracket averages. Default keeps
+ * the historical market-first order.
+ */
 export function resolveSellPrice(
   book: PriceBook,
   uuids: string[],
   quality: number | null,
+  prefer: 'market' | 'terminal' = 'market',
 ): ResolvedPrice {
   const bracket = quality === null ? 0 : uexBracketFor(quality);
+  const fromTerminal = (): ResolvedPrice | null => {
+    for (const uuid of uuids) {
+      const t = book.terminalSell.get(uuid);
+      if (t !== undefined) return { unitPrice: t, source: 'terminal', lowEvidence: false };
+    }
+    return null;
+  };
+
+  if (prefer === 'terminal') {
+    const t = fromTerminal();
+    if (t) return t;
+  }
   let weak: MarketPriceRow | null = null;
   for (const uuid of uuids) {
     const m = book.marketSell.get(`${uuid}|${bracket}`);
@@ -69,9 +88,9 @@ export function resolveSellPrice(
     }
     weak ??= m;
   }
-  for (const uuid of uuids) {
-    const t = book.terminalSell.get(uuid);
-    if (t !== undefined) return { unitPrice: t, source: 'terminal', lowEvidence: false };
+  if (prefer === 'market') {
+    const t = fromTerminal();
+    if (t) return t;
   }
   if (weak) {
     return {
@@ -122,6 +141,10 @@ export function assessHoldings(
     const subjectUuid = h.material_uuid ?? h.item_uuid;
     if (!subjectUuid) continue;
     const kind = h.material_uuid !== null ? 'material' : 'item';
+    // Items-context stock (012, non-gem item rows) stays out: the
+    // materials-shaped view has no row to show its value on, and item
+    // valuation is the Items feature's stage-2 concern.
+    if (kind === 'item' && !commodityByItem.has(subjectUuid)) continue;
     const row = rows.get(subjectUuid) ?? {
       subjectUuid,
       kind,

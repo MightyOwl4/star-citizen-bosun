@@ -100,19 +100,33 @@ export function TradeDialog({
       ? [materialUuid]
       : [itemUuid!, ...(commodityByItem.has(itemUuid!) ? [commodityByItem.get(itemUuid!)!] : [])];
 
-  const prefillTotal = (
+  // Kiosk sells record a PER-SCU price: the kiosk's on-screen total is
+  // untrustworthy — it sums only one of the box-size stacks (game bug,
+  // confirmed 2026-07-21: a 250k riccite transaction displayed 12k).
+  // The per-SCU figure on screen IS correct, so line totals compute
+  // from it. UEX/Discord deals keep negotiated line totals.
+  const perScu = mode === 'sell' && facility === 'commodity';
+
+  const prefillPrice = (
     materialUuid: string | null,
     itemUuid: string | null,
     quality: number | null,
     take: number,
   ): string => {
-    const p = resolveSellPrice(book, priceUuids(materialUuid, itemUuid), quality);
+    // kiosk deals track the terminal economy; player deals land near
+    // the UEX player-market bracket averages
+    const p = resolveSellPrice(
+      book,
+      priceUuids(materialUuid, itemUuid),
+      quality,
+      facility === 'commodity' ? 'terminal' : 'market',
+    );
+    if (p.unitPrice === null) return '';
+    if (perScu) return String(Math.round(p.unitPrice));
     // compact prefill ("2.4M") — a market ESTIMATE of the line total;
     // the operator overwrites it with what the deal actually settled
-    // at (kiosk demand saturation makes big dumps pay under list)
-    return p.unitPrice !== null && take > 0
-      ? formatAuec(Math.round(p.unitPrice * take))
-      : '';
+    // at (player-market demand saturation makes big dumps pay under list)
+    return take > 0 ? formatAuec(Math.round(p.unitPrice * take)) : '';
   };
 
   const sellRows: Array<{
@@ -123,41 +137,59 @@ export function TradeDialog({
     available: number;
     unit: 'scu' | 'count';
   }> = useMemo(() => {
-    if (source === 'location') {
-      if (!location) return [];
-      return holdings
-        .filter((h) => h.location_uuid === location.uuid)
-        .map((h) => ({
-          id: h.id,
-          materialUuid: h.material_uuid,
-          itemUuid: h.item_uuid,
-          quality: h.quality,
-          available: Number(h.quantity),
-          unit: h.unit,
-        }));
-    }
-    if (!transit) return [];
-    return transit.cargo.map((c) => ({
-      id: c.id,
-      materialUuid: c.material_uuid,
-      itemUuid: c.item_uuid,
-      quality: c.quality,
-      available: Number(c.quantity),
-      unit: c.unit,
-    }));
-  }, [source, location, transit, holdings]);
+    const rows =
+      source === 'location'
+        ? location
+          ? holdings
+              .filter((h) => h.location_uuid === location.uuid)
+              .map((h) => ({
+                id: h.id,
+                materialUuid: h.material_uuid,
+                itemUuid: h.item_uuid,
+                quality: h.quality,
+                available: Number(h.quantity),
+                unit: h.unit,
+              }))
+          : []
+        : (transit?.cargo ?? []).map((c) => ({
+            id: c.id,
+            materialUuid: c.material_uuid,
+            itemUuid: c.item_uuid,
+            quality: c.quality,
+            available: Number(c.quantity),
+            unit: c.unit,
+          }));
+    // name A→Z, then quality ascending (unspecified first)
+    return rows.sort(
+      (a, b) =>
+        subjectName(a.materialUuid, a.itemUuid).localeCompare(
+          subjectName(b.materialUuid, b.itemUuid),
+        ) || (a.quality ?? -1) - (b.quality ?? -1),
+    );
+  }, [source, location, transit, holdings]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const sellPicks = useMemo(
     () =>
       sellRows
         .filter((r) => (takes[r.id]?.take ?? '') !== '')
-        .map((r) => ({
-          row: r,
-          take: Number(takes[r.id].take),
-          total: parseAuec(takes[r.id].price),
-          priceRaw: takes[r.id].price,
-        })),
-    [sellRows, takes],
+        .map((r) => {
+          const take = Number(takes[r.id].take);
+          const parsed = parseAuec(takes[r.id].price);
+          return {
+            row: r,
+            take,
+            // per-SCU entry: the parsed value is the unit price and the
+            // line total computes; otherwise it IS the line total
+            unit: perScu ? parsed : null,
+            total: perScu
+              ? parsed !== null && take > 0
+                ? Math.round(parsed * take)
+                : null
+              : parsed,
+            priceRaw: takes[r.id].price,
+          };
+        }),
+    [sellRows, takes, perScu],
   );
   const sellInvalid = sellPicks.filter(
     (p) => !(p.take > 0 && p.take <= p.row.available + 0.005) || p.total === null,
@@ -176,7 +208,7 @@ export function TradeDialog({
           price:
             prev.price !== ''
               ? prev.price
-              : prefillTotal(r.materialUuid, r.itemUuid, r.quality, r.available),
+              : prefillPrice(r.materialUuid, r.itemUuid, r.quality, r.available),
         },
       };
     });
@@ -197,7 +229,7 @@ export function TradeDialog({
       : source === 'transit' && transit === null
         ? 'pick a transit to sell from'
         : sellPicks.length === 0
-          ? 'fill quantity + total on at least one row'
+          ? `fill quantity + ${perScu ? 'price' : 'total'} on at least one row`
           : null;
 
   const submitSell = async () => {
@@ -208,7 +240,7 @@ export function TradeDialog({
         const picks: PricedHoldingPick[] = sellPicks.map((p) => ({
           holding: holdings.find((h) => h.id === p.row.id)!,
           take: p.take,
-          unitPrice: p.total! / p.take,
+          unitPrice: p.unit ?? p.total! / p.take,
         }));
         if (picks.some((p) => !pickValid(p))) throw new Error('invalid pick');
         await sell.mutateAsync({
@@ -219,7 +251,7 @@ export function TradeDialog({
         const picks: PricedCargoPick[] = sellPicks.map((p) => ({
           cargo: transit.cargo.find((c: TransitCargoRow) => c.id === p.row.id)!,
           take: p.take,
-          unitPrice: p.total! / p.take,
+          unitPrice: p.unit ?? p.total! / p.take,
         }));
         if (picks.some((p) => !cargoPickValid(p))) throw new Error('invalid pick');
         await sell.mutateAsync({
@@ -432,6 +464,16 @@ export function TradeDialog({
                 className={facility === f ? styles.segActive : styles.segBtn}
                 onClick={() => {
                   setFacility(f);
+                  // sell price semantics flip between per-SCU (kiosk)
+                  // and line total — typed values can't be
+                  // reinterpreted, so they reset
+                  if (mode === 'sell' && (f === 'commodity') !== (facility === 'commodity')) {
+                    setTakes((ts) =>
+                      Object.fromEntries(
+                        Object.entries(ts).map(([id, t]) => [id, { ...t, price: '' }]),
+                      ),
+                    );
+                  }
                   // kiosks sell q0 stock, always — lock picked rows in
                   if (mode === 'buy' && f === 'commodity') {
                     setBuyRows((rs) =>
@@ -552,7 +594,7 @@ export function TradeDialog({
                             price:
                               t.price !== '' || e.target.value === ''
                                 ? t.price
-                                : prefillTotal(
+                                : prefillPrice(
                                     r.materialUuid, r.itemUuid, r.quality,
                                     Number(e.target.value),
                                   ),
@@ -562,9 +604,15 @@ export function TradeDialog({
                     />
                     <input
                       className={badPrice ? styles.inputBad : styles.input}
-                      placeholder="total aUEC"
+                      placeholder={
+                        perScu ? (r.unit === 'scu' ? 'aUEC/SCU' : 'aUEC each') : 'total aUEC'
+                      }
                       inputMode="numeric"
-                      title="what the deal settled at, for this line"
+                      title={
+                        perScu
+                          ? "the kiosk's per-SCU price — its on-screen total can lie (it sums only one box stack)"
+                          : 'what the deal settled at, for this line'
+                      }
                       value={t.price}
                       onChange={(e) =>
                         setTakes((ts) => ({ ...ts, [r.id]: { ...t, price: e.target.value } }))
@@ -578,6 +626,11 @@ export function TradeDialog({
             <footer className={styles.foot}>
               <span className={styles.footLeft}>
                 <span className={styles.tip}>tip: click a stock number to sell all of it</span>
+                {perScu && (
+                  <span className={styles.tip}>
+                    kiosk screens can total only one box stack — enter ¤/SCU, the total computes
+                  </span>
+                )}
                 {sellWhy && <span className={styles.why}>{sellWhy}</span>}
               </span>
               {error && <span className={styles.error}>{error}</span>}
