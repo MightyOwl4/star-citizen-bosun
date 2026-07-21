@@ -21,6 +21,27 @@
   }
 }
 
+// fieldset/legend-style column label: "presets" breaks through the
+// header rule at its right end, hovering over the column it names
+.headerLegend {
+  @include mixins.section-label;
+
+  position: absolute;
+  right: var(--space-3);
+  bottom: -0.62em;
+  background: var(--bg);
+  padding-inline: var(--space-2);
+  line-height: 1.25;
+  // the ::after hairline is the header's last-painted box — lift the
+  // label above it so the punch-out actually punches
+  z-index: 1;
+}
+
+.headerLegendLeft {
+  right: auto;
+  left: var(--space-3);
+}
+
 // full-width header claims ownership of both columns below (011):
 // an accent hairline fading out across the whole span
 .header {
@@ -128,6 +149,9 @@
   align-items: center;
   gap: var(--space-2);
   flex-wrap: wrap;
+  // proximity trick: the controls belong to the sliders below, so the
+  // gap under them shrinks (~40%) while the one above stays full
+  margin-bottom: calc(var(--space-4) * -0.4);
 }
 
 .toggle {
@@ -196,10 +220,6 @@
   min-width: 0;
 }
 
-.presetColTitle {
-  @include mixins.section-label;
-}
-
 .presetCard,
 .presetCardLinked {
   @include mixins.panel;
@@ -237,6 +257,26 @@
   border: 1px solid var(--border);
   border-radius: 999px;
   padding: 1px 7px;
+}
+
+.resetBtn {
+  @include mixins.btn-ghost;
+
+  margin-inline-start: auto;
+  font-size: 0.8rem;
+}
+
+.presetRename {
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  padding: 2px 4px;
+  color: var(--text-secondary);
+  opacity: 0.45;
+
+  &:hover {
+    opacity: 1;
+  }
 }
 
 .presetStar,
@@ -542,25 +582,22 @@
   }
 }
 
-.modUp {
-  color: var(--success);
+.modValue {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   text-align: right;
+}
+
+.modUp {
+  color: var(--success);
 }
 
 .modDown {
   color: var(--danger);
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  text-align: right;
 }
 
 .modFlat {
   color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  text-align: right;
 }
 
 .statsPanel {
