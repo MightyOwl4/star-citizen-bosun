@@ -5,6 +5,7 @@ import {
   commodityDetailResponseSchema,
   commodityPageSchema,
   locationPageSchema,
+  vehiclePageSchema,
 } from '../src/source.ts';
 import {
   applyCommodityCatalog,
@@ -15,6 +16,7 @@ import {
   materialCategory,
   normalize,
   normalizeLocations,
+  normalizeVehicles,
   type ItemRow,
   type Snapshot,
 } from '../src/normalize.ts';
@@ -350,5 +352,64 @@ describe('normalize', () => {
     // unknown raw types keep their wiki labels and get reported
     expect(get('mystery')).toEqual(['Hover Quad', null, null]);
     expect([...unmapped]).toEqual([['HoverQuad', 1]]);
+  });
+});
+
+// ---- vehicles (013) -------------------------------------------------
+
+describe('normalizeVehicles', () => {
+  async function vehiclesFixture() {
+    const raw = JSON.parse(
+      await readFile(new URL('../fixtures/vehicles-page1.json', import.meta.url), 'utf8'),
+    );
+    return vehiclePageSchema.parse(raw);
+  }
+
+  it('parses the real vehicles fixture', async () => {
+    const page = await vehiclesFixture();
+    expect(page.data.length).toBeGreaterThan(0);
+    expect(page.meta.last_page).toBeGreaterThan(0);
+  });
+
+  it('normalizes identity, labels, insurance, and µSCU inventory', async () => {
+    const page = await vehiclesFixture();
+    const { vehicles } = normalizeVehicles(page.data);
+    const stalker = vehicles.find((v) => v.name === 'Avenger Stalker')!;
+    expect(stalker.manufacturer_code).toBe('AEGS');
+    expect(stalker.manufacturer_name).toBe('Aegis Dynamics');
+    // localized objects collapse to en_EN
+    expect(stalker.size_label).toBe('small');
+    expect(stalker.production_status).toBe('flight-ready');
+    // 710000 µSCU → 0.71 SCU
+    expect(stalker.personal_inventory_scu).toBeCloseTo(0.71);
+    expect(stalker.insurance_claim_time).toBeGreaterThan(0);
+    expect(stalker.speed_scm).toBeGreaterThan(0);
+    expect(stalker.image_url).toMatch(/^https?:/);
+  });
+
+  it('captures ports with default equipment and flattens stat blocks', async () => {
+    const page = await vehiclesFixture();
+    const { vehicles, ports, stats } = normalizeVehicles(page.data);
+    const uuid = vehicles[0].uuid;
+    const vPorts = ports.filter((p) => p.vehicle_uuid === uuid);
+    expect(vPorts.length).toBeGreaterThan(0);
+    expect(vPorts.some((p) => p.equipped_item_uuid !== null)).toBe(true);
+    // ordinals are unique per vehicle (the PK)
+    expect(new Set(vPorts.map((p) => p.ordinal)).size).toBe(vPorts.length);
+
+    const vStats = stats.filter((s) => s.vehicle_uuid === uuid);
+    expect(vStats.find((s) => s.grp === 'speed' && s.key === 'scm')?.num).toBeGreaterThan(0);
+    // nested paths join with dots; arrays are skipped
+    expect(vStats.some((s) => s.key.includes('.'))).toBe(true);
+    expect(vStats.every((s) => s.num !== null || s.text !== null)).toBe(true);
+    // stat keys are unique per (vehicle, grp) — the PK
+    const keys = vStats.map((s) => `${s.grp}|${s.key}`);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it('dedupes repeated uuids (paging overlap safety)', async () => {
+    const page = await vehiclesFixture();
+    const { vehicles } = normalizeVehicles([...page.data, ...page.data]);
+    expect(vehicles.length).toBe(page.data.length);
   });
 });

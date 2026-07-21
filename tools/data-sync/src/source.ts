@@ -271,3 +271,114 @@ export function pickImage(images: z.infer<typeof imageSchema>[]): string | null 
   const first = images[0];
   return first?.thumbnail_url ?? first?.original_url ?? null;
 }
+
+// ---- vehicles (013) -------------------------------------------------
+// The list payload is complete (identity + insurance + stats + ports);
+// there is no detail endpoint stage. Deep stat blocks are accepted as
+// unknown and flattened generically in normalize.
+
+const enLabelSchema = z
+  .object({ en_EN: z.string().nullable().optional().default(null) })
+  .nullable()
+  .optional()
+  .default(null);
+
+export const vehiclePortSchema = z.object({
+  name: z.string(),
+  editable: z
+    .boolean()
+    .nullish()
+    .transform((v) => v ?? false),
+  type: z.string().nullable().optional().default(null),
+  sub_type: z.string().nullable().optional().default(null),
+  sizes: z
+    .object({
+      min: z.number().nullable().optional().default(null),
+      max: z.number().nullable().optional().default(null),
+    })
+    .nullable()
+    .optional()
+    .default(null),
+  // CIG guids don't always respect RFC version nibbles — z.uuid() is
+  // too strict here; postgres's uuid type takes any 8-4-4-4-12 hex
+  equipped_item_uuid: z.guid().nullable().optional().default(null),
+  equipped_item: z
+    .object({ name: z.string().nullable().optional().default(null) })
+    .nullable()
+    .optional()
+    .default(null),
+});
+export type SourceVehiclePort = z.infer<typeof vehiclePortSchema>;
+
+export const vehicleSchema = z.object({
+  // same nibble laxity as ports — some vehicle guids are non-RFC
+  uuid: z.guid(),
+  name: z.string(),
+  slug: z.string().nullable().optional().default(null),
+  class_name: z.string().nullable().optional().default(null),
+  version: z.string().nullable().optional().default(null),
+  manufacturer: z
+    .object({
+      name: z.string().nullable().optional().default(null),
+      code: z.string().nullable().optional().default(null),
+    })
+    .nullable()
+    .optional()
+    .default(null),
+  role: z.string().nullable().optional().default(null),
+  career: z.string().nullable().optional().default(null),
+  size: enLabelSchema,
+  size_class: z.number().nullable().optional().default(null),
+  production_status: enLabelSchema,
+  is_spaceship: z
+    .boolean()
+    .nullish()
+    .transform((v) => v ?? true),
+  cargo_capacity: z.number().nullable().optional().default(null),
+  // microSCU in the source (1_010_000 ≈ 1.01 SCU)
+  vehicle_inventory: z.number().nullable().optional().default(null),
+  crew: z
+    .object({
+      min: z.number().nullable().optional().default(null),
+      max: z.number().nullable().optional().default(null),
+    })
+    .nullable()
+    .optional()
+    .default(null),
+  health: z.number().nullable().optional().default(null),
+  shield_hp: z.number().nullable().optional().default(null),
+  mass_total: z.number().nullable().optional().default(null),
+  insurance: z
+    .object({
+      claim_time: z.number().nullable().optional().default(null),
+      expedite_time: z.number().nullable().optional().default(null),
+      expedite_cost: z.number().nullable().optional().default(null),
+    })
+    .nullable()
+    .optional()
+    .default(null),
+  msrp: z.number().nullable().optional().default(null),
+  images: z.array(imageSchema).optional().default([]),
+  ports: z.array(vehiclePortSchema).optional().default([]),
+  // deep stat blocks, flattened generically (arrays are skipped there)
+  sizes: z.unknown().optional(),
+  emission: z.unknown().optional(),
+  speed: z.unknown().optional(),
+  agility: z.unknown().optional(),
+  afterburner: z.unknown().optional(),
+  shield: z.unknown().optional(),
+  fuel: z.unknown().optional(),
+  quantum: z.unknown().optional(),
+  weaponry: z.unknown().optional(),
+  seating: z.unknown().optional(),
+});
+export type SourceVehicle = z.infer<typeof vehicleSchema>;
+
+export const vehiclePageSchema = z.object({
+  data: z.array(vehicleSchema),
+  meta: z.object({
+    current_page: z.number().int(),
+    last_page: z.number().int(),
+    total: z.number().int(),
+  }),
+});

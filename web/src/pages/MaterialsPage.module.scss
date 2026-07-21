@@ -18,6 +18,9 @@
 .tab,
 .tabActive {
   @include mixins.tab;
+
+  // the badge anchors to the tab's top-right corner
+  position: relative;
 }
 
 .tabActive {
@@ -109,10 +112,12 @@
   padding-bottom: var(--space-1);
 }
 
-// active-transit count on the Logistics tab
+// active-transit count on the Logistics tab — superscript at the
+// label's right (the column-flex tab would otherwise stack it below)
 .tabBadge {
-  display: inline-block;
-  margin-inline-start: 6px;
+  position: absolute;
+  top: 1px;
+  right: -2px;
   min-width: 1.4em;
   padding: 0 5px;
   border-radius: 999px;
@@ -123,7 +128,6 @@
   font-weight: 700;
   line-height: 1.5;
   text-align: center;
-  vertical-align: middle;
 }
 
 .clearBtn {

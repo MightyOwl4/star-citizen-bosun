@@ -54,7 +54,12 @@ export function NewTransitDialog({
         ? []
         : holdings
             .filter((h) => h.location_uuid === origin.uuid)
-            .sort((a, b) => subjectName(a).localeCompare(subjectName(b))),
+            .sort(
+              (a, b) =>
+                // name A→Z, then quality ascending (unspecified first)
+                subjectName(a).localeCompare(subjectName(b)) ||
+                (a.quality ?? -1) - (b.quality ?? -1),
+            ),
     [holdings, origin],
   );
 

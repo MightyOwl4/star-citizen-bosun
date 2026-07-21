@@ -7,6 +7,7 @@ import {
   fetchAllBlueprints,
   fetchAllCommodities,
   fetchAllLocations,
+  fetchAllVehicles,
   fetchCommodityDetail,
   fetchDetails,
   fetchItemDetail,
@@ -21,6 +22,7 @@ import {
   isAmenityCandidate,
   normalize,
   normalizeLocations,
+  normalizeVehicles,
 } from './normalize.ts';
 import { applyMigrations, makePool, type Channel, type Trigger } from './db.ts';
 import { loadKnownImageDims, measureImages } from './images.ts';
@@ -49,6 +51,17 @@ const snapshot = normalize(build, records);
 console.log(`[sync] pulling locations…`);
 const locationRecords = await fetchAllLocations(build);
 snapshot.locations = normalizeLocations(locationRecords);
+// vehicles (013): list payload is complete — no enrich stage, so the
+// fleet catalog rides the --no-enrich fast path too
+console.log(`[sync] pulling vehicles…`);
+const vehicleRecords = await fetchAllVehicles(build);
+const veh = normalizeVehicles(vehicleRecords);
+snapshot.vehicles = veh.vehicles;
+snapshot.vehiclePorts = veh.ports;
+snapshot.vehicleStats = veh.stats;
+console.log(
+  `[sync] vehicles: ${veh.vehicles.length} (${veh.ports.length} ports, ${veh.stats.length} stat rows)`,
+);
 console.log(`[sync] pulling commodity catalog…`);
 const commodityList = await fetchAllCommodities();
 console.log(

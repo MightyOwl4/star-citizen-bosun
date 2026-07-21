@@ -10,6 +10,7 @@ import type {
   SourceBlueprint,
   SourceCommodity,
   SourceLocation,
+  SourceVehicle,
 } from './source.ts';
 import { pickImage } from './source.ts';
 
@@ -219,6 +220,9 @@ export interface Snapshot {
   craftingMeta: CraftingMetaRow | null;
   dismantleBlacklist: string[];
   itemStats: ItemStatRow[];
+  vehicles: VehicleRow[];
+  vehiclePorts: VehiclePortRow[];
+  vehicleStats: VehicleStatRow[];
 }
 
 export function normalize(build: string, records: SourceBlueprint[]): Snapshot {
@@ -370,6 +374,9 @@ export function normalize(build: string, records: SourceBlueprint[]): Snapshot {
     craftingMeta: null,
     dismantleBlacklist: [],
     itemStats: [],
+    vehicles: [],
+    vehiclePorts: [],
+    vehicleStats: [],
   };
 }
 
@@ -766,4 +773,163 @@ export function enrich(snapshot: Snapshot, itemDetails: Map<string, ItemDetail>)
     row.commodity_uuid = dominant?.commodity?.uuid ?? null;
     row.image_url = pickImage(detail.images);
   }
+}
+
+// ---- vehicles (013) -------------------------------------------------
+
+export interface VehicleRow {
+  uuid: string;
+  name: string;
+  slug: string | null;
+  class_name: string | null;
+  manufacturer_name: string | null;
+  manufacturer_code: string | null;
+  role: string | null;
+  career: string | null;
+  size_label: string | null;
+  size_class: number | null;
+  production_status: string | null;
+  is_spaceship: boolean;
+  cargo_capacity: number | null;
+  personal_inventory_scu: number | null;
+  crew_min: number | null;
+  crew_max: number | null;
+  health: number | null;
+  shield_hp: number | null;
+  speed_scm: number | null;
+  speed_max: number | null;
+  mass: number | null;
+  insurance_claim_time: number | null;
+  insurance_expedite_time: number | null;
+  insurance_expedite_cost: number | null;
+  msrp: number | null;
+  image_url: string | null;
+}
+
+export interface VehiclePortRow {
+  vehicle_uuid: string;
+  ordinal: number;
+  name: string;
+  port_type: string | null;
+  sub_type: string | null;
+  size_min: number | null;
+  size_max: number | null;
+  editable: boolean;
+  equipped_item_uuid: string | null;
+  equipped_item_name: string | null;
+}
+
+export interface VehicleStatRow {
+  vehicle_uuid: string;
+  grp: string;
+  key: string;
+  num: number | null;
+  text: string | null;
+}
+
+const num = (v: unknown): number | null =>
+  typeof v === 'number' && Number.isFinite(v) ? v : null;
+
+/**
+ * Flatten a stat block to (grp, dotted-key, value) leaves. Arrays are
+ * skipped (thruster/weapon lists are loadout-stage concerns); nested
+ * objects join their path with dots (shield → resistance.physical.minimum).
+ */
+function flattenStatBlock(
+  vehicleUuid: string,
+  grp: string,
+  value: unknown,
+  path: string[],
+  out: VehicleStatRow[],
+): void {
+  if (value === null || value === undefined || Array.isArray(value)) return;
+  if (typeof value === 'number') {
+    if (Number.isFinite(value)) {
+      out.push({ vehicle_uuid: vehicleUuid, grp, key: path.join('.'), num: value, text: null });
+    }
+    return;
+  }
+  if (typeof value === 'string') {
+    out.push({ vehicle_uuid: vehicleUuid, grp, key: path.join('.'), num: null, text: value });
+    return;
+  }
+  if (typeof value === 'boolean') {
+    out.push({ vehicle_uuid: vehicleUuid, grp, key: path.join('.'), num: value ? 1 : 0, text: null });
+    return;
+  }
+  if (typeof value === 'object') {
+    for (const [k, v] of Object.entries(value)) {
+      flattenStatBlock(vehicleUuid, grp, v, [...path, k], out);
+    }
+  }
+}
+
+const VEHICLE_STAT_GROUPS = [
+  'sizes', 'emission', 'speed', 'agility', 'afterburner',
+  'shield', 'fuel', 'quantum', 'weaponry', 'seating',
+] as const;
+
+export function normalizeVehicles(records: SourceVehicle[]): {
+  vehicles: VehicleRow[];
+  ports: VehiclePortRow[];
+  stats: VehicleStatRow[];
+} {
+  const byUuid = new Map<string, SourceVehicle>();
+  for (const rec of records) byUuid.set(rec.uuid, rec);
+
+  const vehicles: VehicleRow[] = [];
+  const ports: VehiclePortRow[] = [];
+  const stats: VehicleStatRow[] = [];
+  for (const rec of byUuid.values()) {
+    const speed = (rec.speed ?? {}) as Record<string, unknown>;
+    vehicles.push({
+      uuid: rec.uuid,
+      name: rec.name,
+      slug: rec.slug,
+      class_name: rec.class_name,
+      manufacturer_name: rec.manufacturer?.name ?? null,
+      manufacturer_code: rec.manufacturer?.code ?? null,
+      role: rec.role,
+      career: rec.career,
+      size_label: rec.size?.en_EN ?? null,
+      size_class: rec.size_class,
+      production_status: rec.production_status?.en_EN ?? null,
+      is_spaceship: rec.is_spaceship,
+      cargo_capacity: rec.cargo_capacity,
+      personal_inventory_scu:
+        rec.vehicle_inventory === null
+          ? null
+          : Math.round(rec.vehicle_inventory / 10_000) / 100,
+      crew_min: rec.crew?.min ?? null,
+      crew_max: rec.crew?.max ?? null,
+      health: rec.health,
+      shield_hp: rec.shield_hp,
+      speed_scm: num(speed.scm),
+      speed_max: num(speed.max),
+      mass: rec.mass_total,
+      insurance_claim_time: rec.insurance?.claim_time ?? null,
+      insurance_expedite_time: rec.insurance?.expedite_time ?? null,
+      insurance_expedite_cost: rec.insurance?.expedite_cost ?? null,
+      msrp: rec.msrp,
+      image_url: pickImage(rec.images),
+    });
+    rec.ports.forEach((p, i) => {
+      ports.push({
+        vehicle_uuid: rec.uuid,
+        ordinal: i,
+        name: p.name,
+        port_type: p.type,
+        sub_type: p.sub_type,
+        size_min: p.sizes?.min ?? null,
+        size_max: p.sizes?.max ?? null,
+        editable: p.editable,
+        equipped_item_uuid: p.equipped_item_uuid,
+        equipped_item_name: p.equipped_item?.name ?? null,
+      });
+    });
+    for (const grp of VEHICLE_STAT_GROUPS) {
+      flattenStatBlock(rec.uuid, grp, rec[grp], [], stats);
+    }
+  }
+  return { vehicles, ports, stats };
 }
