@@ -120,6 +120,32 @@ export interface LocationRow {
   has_storage: boolean;
 }
 
+/** Vehicle catalog slice the Fleet stage 1 consumes (00029). Ports and
+ * deep stats stay server-side until the loadout stage. */
+export interface VehicleRow {
+  uuid: string;
+  name: string;
+  manufacturer_name: string | null;
+  manufacturer_code: string | null;
+  role: string | null;
+  career: string | null;
+  size_label: string | null;
+  production_status: string | null;
+  cargo_capacity: number | null;
+  personal_inventory_scu: number | null;
+  crew_min: number | null;
+  crew_max: number | null;
+  health: number | null;
+  shield_hp: number | null;
+  speed_scm: number | null;
+  speed_max: number | null;
+  /** minutes / minutes / aUEC — the insurance nudge (013) */
+  insurance_claim_time: number | null;
+  insurance_expedite_time: number | null;
+  insurance_expedite_cost: number | null;
+  image_url: string | null;
+}
+
 export interface EdgeRow {
   blueprint_uuid: string;
   ordinal: number;

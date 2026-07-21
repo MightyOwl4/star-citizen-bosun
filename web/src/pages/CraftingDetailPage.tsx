@@ -28,6 +28,7 @@ import { evaluatePiecewise, formatCraftTime, snapToStops } from '@/lib/craftQual
 import { averageQuality, formatQualityRange, matchesPreset } from '@/lib/presetQuality';
 import { displayMaterialName, elementCodeFor } from '@/lib/elementCodes';
 import type { ItemStatRow, SlotModifierRow, SlotOptionRow } from '@/types/crafting';
+import { CraftDialog } from './CraftDialog';
 import styles from './CraftingDetailPage.module.scss';
 
 /**
@@ -165,6 +166,8 @@ export function CraftingDetailPage() {
   const [qualitiesMax, setQualitiesMax] = useState<Record<number, number>>({});
   // the loaded preset the configurator is linked to (011)
   const [linkedId, setLinkedId] = useState<number | null>(null);
+  // craft-run dialog (012) — precise mode only
+  const [craftOpen, setCraftOpen] = useState(false);
   const initializedFor = useRef<string | null>(null);
 
   // Baseline = the T3 constant (bracket 700–799): reasonably accessible
@@ -503,6 +506,18 @@ export function CraftingDetailPage() {
           onClick={resetConfigurator}
         >
           Reset
+        </button>
+        <button
+          className={styles.craftBtn}
+          disabled={rangeMode}
+          title={
+            rangeMode
+              ? 'switch to Precise quality to record a craft — a range is a plan, not a run'
+              : 'record a fabricator run with these input qualities'
+          }
+          onClick={() => setCraftOpen(true)}
+        >
+          Craft
         </button>
       </div>
 
@@ -856,6 +871,29 @@ export function CraftingDetailPage() {
         </div>
       </aside>
       </div>
+
+      {craftOpen && output && (
+        <CraftDialog
+          versionId={versionId}
+          outputName={output.name}
+          outputItemUuid={output.uuid}
+          ingredients={slotViews
+            .filter((s) => s.option !== null)
+            .map((s) => ({
+              material_uuid: s.option!.material_uuid,
+              item_uuid: s.option!.item_uuid,
+              name: s.subjectName,
+              qtyPerUnit: s.option!.quantity,
+              quality: qOf(s),
+              unit: s.option!.kind === 'item' ? ('count' as const) : ('scu' as const),
+            }))}
+          defaultQuality={
+            averageQuality(slotViews.map((s) => ({ min: qOf(s), max: null })))?.min ?? 500
+          }
+          recordedBuild={version.build}
+          onClose={() => setCraftOpen(false)}
+        />
+      )}
     </div>
   );
 }

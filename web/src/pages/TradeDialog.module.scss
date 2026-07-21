@@ -240,3 +240,26 @@
   font-size: 0.9rem;
   padding: var(--space-2) 0;
 }
+
+// ---- items lane (012) ----
+
+// section break in the sell stock list where items begin
+.stockSection {
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: 1px solid var(--border);
+  padding-block: var(--space-1) 2px;
+}
+
+.goodsHint {
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+}
+
+.hitMeta {
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  margin-inline-start: var(--space-2);
+}

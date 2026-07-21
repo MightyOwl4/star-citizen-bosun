@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet } from 'react-router';
 import { AuthMenu } from '@/components/AuthMenu/AuthMenu';
 import { useAuth } from '@/lib/auth';
-import { AnvilIcon, CrateIcon, GearIcon, PickaxeIcon, ScalesIcon } from '@/components/Icons/Icons';
+import { AnvilIcon, BackpackIcon, CrateIcon, GearIcon, PickaxeIcon, ScalesIcon, ShipIcon } from '@/components/Icons/Icons';
 import { Logo } from '@/components/Logo/Logo';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher/ThemeSwitcher';
 import { VersionSelector } from '@/components/VersionSelector/VersionSelector';
@@ -66,6 +66,14 @@ export function Layout() {
             <NavLink to="/crafting" className={link} onClick={close}>
               <AnvilIcon size={20} />
               Crafting
+            </NavLink>
+            <NavLink to="/items" className={link} onClick={close}>
+              <BackpackIcon size={20} />
+              Items
+            </NavLink>
+            <NavLink to="/fleet" className={link} onClick={close}>
+              <ShipIcon size={20} />
+              Fleet
             </NavLink>
             <NavLink to="/trade" className={link} onClick={close}>
               <ScalesIcon size={20} />

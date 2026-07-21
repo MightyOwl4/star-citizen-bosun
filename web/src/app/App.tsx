@@ -19,6 +19,8 @@ import { HomePage } from '@/pages/HomePage';
 import { CraftingPage } from '@/pages/CraftingPage';
 import { CraftingDetailPage } from '@/pages/CraftingDetailPage';
 import { CatalogPage } from '@/pages/CatalogPage';
+import { FleetPage } from '@/pages/FleetPage';
+import { ItemsPage } from '@/pages/ItemsPage';
 import { MaterialsPage } from '@/pages/MaterialsPage';
 import { CapturePage } from '@/pages/CapturePage';
 import { PrivacyPage } from '@/pages/PrivacyPage';
@@ -50,6 +52,18 @@ export function App() {
         <Route
           path="/crafting/:blueprintUuid"
           element={<RequireAuth><CraftingDetailPage /></RequireAuth>}
+        />
+        {/* "Items" = the player's owned-item inventory (012) — the
+            Catalog stays the game-data browser */}
+        <Route
+          path="/items"
+          element={<RequireAuth><ItemsPage /></RequireAuth>}
+        />
+        {/* "Fleet" = the player's ships (013); a ship's uuid doubles as
+            an equipment-storage key in holdings */}
+        <Route
+          path="/fleet"
+          element={<RequireAuth><FleetPage /></RequireAuth>}
         />
         {/* raw data browser — dev-only until it earns a public face */}
         {import.meta.env.DEV ? (

@@ -140,40 +140,45 @@ export interface UpsertHoldingInput {
  * otherwise a new row is created. Read-then-write is fine at
  * single-user scale; revisit with a DB function when auth arrives.
  */
+export async function upsertHoldingRow(
+  userId: string,
+  input: UpsertHoldingInput,
+): Promise<void> {
+  let query = supabase
+    .from('holdings')
+    .select('id, quantity')
+    .eq('user_id', userId)
+    .eq('location_uuid', input.location_uuid);
+  query =
+    input.material_uuid !== null
+      ? query.eq('material_uuid', input.material_uuid)
+      : query.eq('item_uuid', input.item_uuid);
+  query = input.quality === null ? query.is('quality', null) : query.eq('quality', input.quality);
+  const existing = unwrap<{ id: number; quantity: number }[]>(await query);
+
+  if (existing.length > 0) {
+    unwrap(
+      await supabase
+        .from('holdings')
+        .update({ quantity: Number(existing[0].quantity) + input.quantity })
+        .eq('id', existing[0].id)
+        .select('id'),
+    );
+  } else {
+    unwrap(
+      await supabase
+        .from('holdings')
+        .insert({ ...input, user_id: userId })
+        .select('id'),
+    );
+  }
+}
+
 export function useUpsertHolding() {
   const userId = currentUserId();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: UpsertHoldingInput) => {
-      let query = supabase
-        .from('holdings')
-        .select('id, quantity')
-        .eq('user_id', userId)
-        .eq('location_uuid', input.location_uuid);
-      query =
-        input.material_uuid !== null
-          ? query.eq('material_uuid', input.material_uuid)
-          : query.eq('item_uuid', input.item_uuid);
-      query = input.quality === null ? query.is('quality', null) : query.eq('quality', input.quality);
-      const existing = unwrap<{ id: number; quantity: number }[]>(await query);
-
-      if (existing.length > 0) {
-        unwrap(
-          await supabase
-            .from('holdings')
-            .update({ quantity: Number(existing[0].quantity) + input.quantity })
-            .eq('id', existing[0].id)
-            .select('id'),
-        );
-      } else {
-        unwrap(
-          await supabase
-            .from('holdings')
-            .insert({ ...input, user_id: userId })
-            .select('id'),
-        );
-      }
-    },
+    mutationFn: (input: UpsertHoldingInput) => upsertHoldingRow(userId, input),
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.materials.holdings(userId) }),
   });
 }

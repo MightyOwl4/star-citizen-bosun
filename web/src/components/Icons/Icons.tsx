@@ -55,6 +55,31 @@ export function CrateIcon({ size = 24, className }: IconProps) {
   );
 }
 
+/** Ship silhouette — the Fleet section. */
+export function ShipIcon({ size = 24, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden className={className}>
+      <g {...strokeProps}>
+        <path d="M50,22 L60,46 L84,62 L84,72 L56,64 L44,64 L16,72 L16,62 L40,46 Z" />
+        <path d="M44,64 L50,78 L56,64" />
+      </g>
+    </svg>
+  );
+}
+
+/** Backpack — the Items (owned inventory) section. */
+export function BackpackIcon({ size = 24, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden className={className}>
+      <g {...strokeProps}>
+        <path d="M28,40 Q50,28 72,40 L75,74 Q50,82 25,74 Z" />
+        <path d="M41,34 Q50,20 59,34" />
+        <path d="M34,62 Q50,68 66,62" />
+      </g>
+    </svg>
+  );
+}
+
 /** Balance scales — the Trade section. */
 export function ScalesIcon({ size = 24, className }: IconProps) {
   return (

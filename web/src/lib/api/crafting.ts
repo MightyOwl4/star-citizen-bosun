@@ -16,6 +16,7 @@ import type {
   ItemRow,
   ItemStatRow,
   LocationRow,
+  VehicleRow,
   MaterialRow,
   SlotModifierRow,
   SlotOptionRow,
@@ -106,6 +107,25 @@ export function useLocations(versionId: number | null) {
         supabase
           .from('locations')
           .select('uuid, name, classification, system, parent_name, has_storage')
+          .eq('game_version_id', versionId)
+          .order('name')
+          .order('uuid')
+          .range(from, to),
+      ),
+  });
+}
+
+export function useVehicles(versionId: number | null) {
+  return useQuery({
+    queryKey: queryKeys.crafting.vehicles(versionId ?? -1),
+    enabled: versionId !== null,
+    queryFn: (): Promise<VehicleRow[]> =>
+      fetchAllPages((from, to) =>
+        supabase
+          .from('vehicles')
+          .select(
+            'uuid, name, manufacturer_name, manufacturer_code, role, career, size_label, production_status, cargo_capacity, personal_inventory_scu, crew_min, crew_max, health, shield_hp, speed_scm, speed_max, insurance_claim_time, insurance_expedite_time, insurance_expedite_cost, image_url',
+          )
           .eq('game_version_id', versionId)
           .order('name')
           .order('uuid')
