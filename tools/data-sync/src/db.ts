@@ -8,13 +8,19 @@
 import pg from 'pg';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { EdgeRow, LocationRow, Snapshot } from './normalize.ts';
+import type {
+  EdgeRow,
+  LocationRow,
+  Snapshot,
+  VehiclePortRow,
+  VehicleStatRow,
+} from './normalize.ts';
 
 export type Channel = 'LIVE' | 'PTU' | 'EPTU' | 'TECH-PREVIEW';
 export type Trigger = 'manual' | 'schedule';
 
 export interface ChangeEntry {
-  record_type: 'material' | 'item' | 'blueprint' | 'location';
+  record_type: 'material' | 'item' | 'blueprint' | 'location' | 'vehicle';
   record_uuid: string;
   change: 'added' | 'changed' | 'removed';
 }
@@ -94,6 +100,7 @@ interface Fingerprints {
   item: Map<string, string>;
   blueprint: Map<string, string>;
   location: Map<string, string>;
+  vehicle: Map<string, string>;
 }
 
 function locationFp(l: LocationRow): string {
@@ -124,10 +131,61 @@ function tierSig(rows: { material_uuid: string; tier_index: number; quality_valu
   return new Map([...by].map(([k, v]) => [k, v.sort().join('|')]));
 }
 
+function portSig(rows: VehiclePortRow[]): Map<string, string> {
+  const by = new Map<string, string[]>();
+  for (const p of rows) {
+    const list = by.get(p.vehicle_uuid) ?? [];
+    list.push(
+      `${p.ordinal}:${p.name}:${p.port_type}:${p.sub_type}:${p.size_min}:${p.size_max}:${p.editable}:${p.equipped_item_uuid}:${p.equipped_item_name}`,
+    );
+    by.set(p.vehicle_uuid, list);
+  }
+  return new Map([...by].map(([k, v]) => [k, v.sort().join('|')]));
+}
+
+function vehicleStatSig(rows: VehicleStatRow[]): Map<string, string> {
+  const by = new Map<string, string[]>();
+  for (const r of rows) {
+    const list = by.get(r.vehicle_uuid) ?? [];
+    list.push(`${r.grp}.${r.key}:${r.num ?? r.text}`);
+    by.set(r.vehicle_uuid, list);
+  }
+  return new Map([...by].map(([k, v]) => [k, v.sort().join('|')]));
+}
+
+function vehicleFp(
+  v: {
+    uuid: string; name: string; slug: string | null; class_name: string | null;
+    manufacturer_name: string | null; manufacturer_code: string | null;
+    role: string | null; career: string | null; size_label: string | null;
+    size_class: number | null; production_status: string | null;
+    is_spaceship: boolean; cargo_capacity: number | null;
+    personal_inventory_scu: number | null; crew_min: number | null;
+    crew_max: number | null; health: number | null; shield_hp: number | null;
+    speed_scm: number | null; speed_max: number | null; mass: number | null;
+    insurance_claim_time: number | null; insurance_expedite_time: number | null;
+    insurance_expedite_cost: number | null; msrp: number | null;
+    image_url: string | null;
+  },
+  ports: string,
+  stats: string,
+): string {
+  return [
+    v.name, v.slug, v.class_name, v.manufacturer_name, v.manufacturer_code,
+    v.role, v.career, v.size_label, v.size_class, v.production_status,
+    v.is_spaceship, v.cargo_capacity, v.personal_inventory_scu,
+    v.crew_min, v.crew_max, v.health, v.shield_hp, v.speed_scm, v.speed_max,
+    v.mass, v.insurance_claim_time, v.insurance_expedite_time,
+    v.insurance_expedite_cost, v.msrp, v.image_url, ports, stats,
+  ].join(FP_SEP);
+}
+
 function snapshotFingerprints(s: Snapshot): Fingerprints {
   const ing = edgeSig(s.ingredients);
   const dis = edgeSig(s.dismantles);
   const tiers = tierSig(s.qualityTiers);
+  const vports = portSig(s.vehiclePorts);
+  const vstats = vehicleStatSig(s.vehicleStats);
   return {
     material: new Map(
       [...s.materials.values()].map((m) => [
@@ -142,6 +200,12 @@ function snapshotFingerprints(s: Snapshot): Fingerprints {
       ]),
     ),
     location: new Map(s.locations.map((l) => [l.uuid, locationFp(l)])),
+    vehicle: new Map(
+      s.vehicles.map((v) => [
+        v.uuid,
+        vehicleFp(v, vports.get(v.uuid) ?? '', vstats.get(v.uuid) ?? ''),
+      ]),
+    ),
     blueprint: new Map(
       s.blueprints.map((b) => [
         b.uuid,
@@ -217,6 +281,36 @@ async function dbFingerprints(client: pg.PoolClient, versionId: number): Promise
     [versionId],
   );
   const tiers = tierSig(tierRows.rows);
+  const vehicles = await client.query(
+    `select uuid, name, slug, class_name, manufacturer_name, manufacturer_code,
+            role, career, size_label, size_class, production_status, is_spaceship,
+            cargo_capacity, personal_inventory_scu, crew_min, crew_max, health,
+            shield_hp, speed_scm, speed_max, mass, insurance_claim_time,
+            insurance_expedite_time, insurance_expedite_cost, msrp, image_url
+       from vehicles where game_version_id = $1`,
+    [versionId],
+  );
+  const vportRows = await client.query(
+    `select vehicle_uuid, ordinal, name, port_type, sub_type, size_min, size_max,
+            editable, equipped_item_uuid, equipped_item_name
+       from vehicle_ports where game_version_id = $1`,
+    [versionId],
+  );
+  const vstatRows = await client.query(
+    `select vehicle_uuid, grp, key, value_num, value_text
+       from vehicle_stats where game_version_id = $1`,
+    [versionId],
+  );
+  const vports = portSig(vportRows.rows as VehiclePortRow[]);
+  const vstats = vehicleStatSig(
+    vstatRows.rows.map((r) => ({
+      vehicle_uuid: r.vehicle_uuid,
+      grp: r.grp,
+      key: r.key,
+      num: r.value_num,
+      text: r.value_text,
+    })),
+  );
   return {
     material: new Map(
       mats.rows.map((m) => [
@@ -237,6 +331,12 @@ async function dbFingerprints(client: pg.PoolClient, versionId: number): Promise
           ...l,
           amenities: (amenitiesByLoc.get(l.uuid) ?? []).sort(),
         } as LocationRow),
+      ]),
+    ),
+    vehicle: new Map(
+      vehicles.rows.map((v) => [
+        v.uuid,
+        vehicleFp(v, vports.get(v.uuid) ?? '', vstats.get(v.uuid) ?? ''),
       ]),
     ),
     blueprint: new Map(
@@ -260,7 +360,7 @@ async function dbFingerprints(client: pg.PoolClient, versionId: number): Promise
 
 function diff(prev: Fingerprints, next: Fingerprints): ChangeEntry[] {
   const out: ChangeEntry[] = [];
-  for (const type of ['material', 'item', 'blueprint', 'location'] as const) {
+  for (const type of ['material', 'item', 'blueprint', 'location', 'vehicle'] as const) {
     const a = prev[type];
     const b = next[type];
     for (const [uuid, fp] of b) {
@@ -374,6 +474,37 @@ export async function writeSnapshot(
       snapshot.locations.flatMap((l) =>
         l.amenities.map((name) => [versionId, l.uuid, name]),
       ),
+    );
+
+    // Vehicles (013) — catalog + banked ports + flattened stats
+    await insertRows(
+      client,
+      'vehicles',
+      ['game_version_id', 'uuid', 'name', 'slug', 'class_name', 'manufacturer_name', 'manufacturer_code', 'role', 'career', 'size_label', 'size_class', 'production_status', 'is_spaceship', 'cargo_capacity', 'personal_inventory_scu', 'crew_min', 'crew_max', 'health', 'shield_hp', 'speed_scm', 'speed_max', 'mass', 'insurance_claim_time', 'insurance_expedite_time', 'insurance_expedite_cost', 'msrp', 'image_url', 'source', 'fetched_at'],
+      snapshot.vehicles.map((v) => [
+        versionId, v.uuid, v.name, v.slug, v.class_name, v.manufacturer_name,
+        v.manufacturer_code, v.role, v.career, v.size_label, v.size_class,
+        v.production_status, v.is_spaceship, v.cargo_capacity,
+        v.personal_inventory_scu, v.crew_min, v.crew_max, v.health, v.shield_hp,
+        v.speed_scm, v.speed_max, v.mass, v.insurance_claim_time,
+        v.insurance_expedite_time, v.insurance_expedite_cost, v.msrp,
+        v.image_url, source, fetchedAt,
+      ]),
+    );
+    await insertRows(
+      client,
+      'vehicle_ports',
+      ['game_version_id', 'vehicle_uuid', 'ordinal', 'name', 'port_type', 'sub_type', 'size_min', 'size_max', 'editable', 'equipped_item_uuid', 'equipped_item_name'],
+      snapshot.vehiclePorts.map((p) => [
+        versionId, p.vehicle_uuid, p.ordinal, p.name, p.port_type, p.sub_type,
+        p.size_min, p.size_max, p.editable, p.equipped_item_uuid, p.equipped_item_name,
+      ]),
+    );
+    await insertRows(
+      client,
+      'vehicle_stats',
+      ['game_version_id', 'vehicle_uuid', 'grp', 'key', 'value_num', 'value_text'],
+      snapshot.vehicleStats.map((r) => [versionId, r.vehicle_uuid, r.grp, r.key, r.num, r.text]),
     );
 
     // Mining data (003) — after materials & locations (FK targets)

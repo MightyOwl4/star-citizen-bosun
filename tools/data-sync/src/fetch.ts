@@ -10,10 +10,12 @@ import {
   itemDetailSchema,
   locationDetailResponseSchema,
   locationPageSchema,
+  vehiclePageSchema,
   type ItemDetail,
   type SourceBlueprint,
   type SourceCommodity,
   type SourceLocation,
+  type SourceVehicle,
 } from './source.ts';
 
 const BASE = 'https://api.star-citizen.wiki/api';
@@ -92,6 +94,34 @@ export async function fetchAllLocations(
   do {
     const raw = await getJson(`${base}/locations?page=${page}`);
     const parsed = locationPageSchema.parse(raw);
+    lastPage = parsed.meta.last_page;
+    for (const rec of parsed.data) {
+      if (rec.version !== null && rec.version !== expectedBuild) {
+        throw new MixedBuildError(expectedBuild, rec.version);
+      }
+      records.push(rec);
+    }
+    page += 1;
+    if (page <= lastPage) await sleep(THROTTLE_MS);
+  } while (page <= lastPage);
+  return records;
+}
+
+/**
+ * Pull the full vehicle catalog (~295, 013). The list payload is
+ * complete — no detail stage. Vehicles stamp the same channel-qualified
+ * build as the other endpoints, so the mixed-build guard applies.
+ */
+export async function fetchAllVehicles(
+  expectedBuild: string,
+  base = BASE,
+): Promise<SourceVehicle[]> {
+  const records: SourceVehicle[] = [];
+  let page = 1;
+  let lastPage = 1;
+  do {
+    const raw = await getJson(`${base}/vehicles?page=${page}&limit=100`);
+    const parsed = vehiclePageSchema.parse(raw);
     lastPage = parsed.meta.last_page;
     for (const rec of parsed.data) {
       if (rec.version !== null && rec.version !== expectedBuild) {
