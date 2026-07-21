@@ -1,8 +1,13 @@
 # Tag-driven web releases: Vercel's production branch is `release`
 # (set in Vercel project settings), so pushing main only makes
-# previews. Tagging web-<version> fast-forwards `release` to the
-# tagged commit; Vercel's Git integration picks the push up and ships
-# production. Mirrors the desktop's tag-triggered release flow.
+# previews. Tagging web-<version> stamps that version into
+# package.json ON TOP of the tagged commit and pushes the result to
+# `release`; Vercel's Git integration picks the push up and ships
+# production. The tag is the single source of truth for the footer
+# version — no manual bump commit required (0.3.2/0.3.4 shipped with
+# stale footers when the hand-bump lost the race, 2026-07-22).
+# Because release carries these stamp commits, the push is forced:
+# the branch is a deploy pointer, not history anyone builds on.
 #
 # Pushes over SSH with the RELEASE_DEPLOY_KEY secret (a write deploy
 # key): GITHUB_TOKEN cannot be a ruleset bypass actor, but "Deploy
@@ -26,5 +31,14 @@ jobs:
         with:
           fetch-depth: 0
           ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
-      - name: Advance release branch to the tagged commit
-        run: git push origin "HEAD:refs/heads/release"
+      - name: Stamp the tag's version into the web build
+        run: |
+          VERSION="${GITHUB_REF_NAME#web-}"
+          git config user.name "bosun-release"
+          git config user.email "release@sc-bosun.space"
+          (cd web && npm version "$VERSION" --no-git-tag-version --allow-same-version)
+          # nothing to commit when the tagged commit already carries the
+          # right version — ship it as-is
+          git commit -am "release: web ${VERSION}" || echo "version already ${VERSION}"
+      - name: Advance release branch to the stamped commit
+        run: git push --force origin "HEAD:refs/heads/release"
