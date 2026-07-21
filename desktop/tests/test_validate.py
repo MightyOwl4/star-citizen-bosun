@@ -71,6 +71,11 @@ def test_repair_and_time_helpers():
     assert parse_time_s("11h 29m") == 41340
     assert parse_time_s("4h 42m") == 16920
     assert parse_time_s("nonsense") is None
+    # OCR noise: one bad glyph must not void the whole ETA (live case
+    # 2026-07-22: "31m 41s" read as "31m 415" — the s became a 5)
+    assert parse_time_s("31m 415") == 31 * 60
+    assert parse_time_s("est 31m 41s") == 31 * 60 + 41
+    assert parse_time_s("415") is None
 
 
 def test_quality_snaps_across_one_dropped_digit():

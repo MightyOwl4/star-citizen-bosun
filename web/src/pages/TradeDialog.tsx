@@ -443,7 +443,16 @@ export function TradeDialog({
         hits={fuzzyFilter(query, storageLocations, (l) => l.name, 8, WORD_START_SCORE)}
         keyOf={(l) => l.uuid}
         onPick={setPicked}
-        renderHit={(l) => l.name}
+        renderHit={(l) => (
+          <>
+            {l.name}
+            {/* same disambiguation as the transit dialog — two Stanton
+                Gateways look identical without it */}
+            <span className={styles.hitMeta}>
+              {[l.classification, l.parent_name].filter(Boolean).join(' · ')}
+            </span>
+          </>
+        )}
       />
     );
 

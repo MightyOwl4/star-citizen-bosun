@@ -53,11 +53,21 @@ def parse_float(raw: str) -> float | None:
 
 
 def parse_time_s(raw: str) -> int | None:
-    m = TIME_RE.fullmatch(raw.strip())
-    if not m or not any(m.groups()):
-        return None
-    h, mi, s = (int(g) if g else 0 for g in m.groups())
-    return h * 3600 + mi * 60 + s
+    text = raw.strip()
+    m = TIME_RE.fullmatch(text)
+    if m and any(m.groups()):
+        h, mi, s = (int(g) if g else 0 for g in m.groups())
+        return h * 3600 + mi * 60 + s
+    # OCR noise tolerance: the strict match rejects the whole string
+    # over one bad glyph ("31m 41s" read as "31m 415" — s→5 — lost a
+    # live order's ETA, 2026-07-22). Harvest the valid h/m/s tokens
+    # instead; a dropped unit only costs sub-minute ETA precision.
+    total = 0
+    seen = False
+    for tok in re.finditer(r"(\d+)\s*([hms])", text, re.IGNORECASE):
+        total += int(tok.group(1)) * {"h": 3600, "m": 60, "s": 1}[tok.group(2).lower()]
+        seen = True
+    return total if seen else None
 
 
 def match_material(field: Field[str], vocab: Vocab, quality_hint: int | None) -> Field[str]:
