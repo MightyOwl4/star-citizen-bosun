@@ -31,6 +31,22 @@ jobs:
         with:
           fetch-depth: 0
           ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # Pre-flight: the schema the tagged code expects must exist
+      # BEFORE the deploy goes out (web-0.3.6 shipped ahead of its
+      # migration and user_settings 404'd in prod). Migrations are
+      # additive-only, so migrate-then-deploy is always safe; a failed
+      # migration fails the release loudly and the branch never
+      # advances.
+      - name: Apply DB migrations to prime
+        working-directory: tools/data-sync
+        env:
+          DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          npm ci
+          npm run migrate
       - name: Stamp the tag's version into the web build
         run: |
           VERSION="${GITHUB_REF_NAME#web-}"
