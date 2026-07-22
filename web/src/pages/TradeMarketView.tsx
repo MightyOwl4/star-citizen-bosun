@@ -12,7 +12,7 @@ import { ElementTile } from '@/components/ElementTile/ElementTile';
 import { TierTable } from '@/components/TierTable/TierTable';
 import { formatAuec, formatAuecShort } from '@/lib/auec';
 import { displayMaterialName, elementCodeFor } from '@/lib/elementCodes';
-import { loadPreferences } from '@/lib/preferences';
+import { usePreferences } from '@/app/settings';
 import { resolveScanSignature } from '@/lib/scanSignatures';
 import { assessHoldings, tradeSignal, type PriceBook } from '@/lib/trade';
 import { TradeCellCard } from './TradeCellCard';
@@ -32,7 +32,7 @@ export function TradeMarketView({
   commodityByItem: Map<string, string>;
   book: PriceBook;
 }) {
-  const prefs = loadPreferences();
+  const prefs = usePreferences();
   const [cellCard, setCellCard] = useState<{
     row: CraftingMaterialRow;
     quality: number | null;

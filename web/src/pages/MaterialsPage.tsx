@@ -16,7 +16,7 @@ import { LogisticsView } from './LogisticsView';
 import { RefineryOrdersPanel } from './RefineryOrdersPanel';
 import { displayMaterialName } from '@/lib/elementCodes';
 import { fuzzyFilter, fuzzyScore, WORD_START_SCORE } from '@/lib/fuzzy';
-import { loadPreferences } from '@/lib/preferences';
+import { usePreferences } from '@/app/settings';
 import styles from './MaterialsPage.module.scss';
 
 const TABS = ['holdings', 'logistics'] as const;
@@ -62,9 +62,8 @@ export function MaterialsPage() {
   // with nothing held under the current filters — with a location
   // filter active this also hides everything stored only elsewhere.
   // Initial state comes from Settings → Preferences (off by default).
-  const [meaningfulOnly, setMeaningfulOnly] = useState(
-    () => loadPreferences().meaningfulRowsDefault,
-  );
+  const prefs = usePreferences();
+  const [meaningfulOnly, setMeaningfulOnly] = useState(() => prefs.meaningfulRowsDefault);
 
   const filteredHoldings = useMemo(() => {
     const min = qMin === '' ? null : Number(qMin);

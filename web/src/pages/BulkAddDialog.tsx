@@ -11,7 +11,7 @@ import { useUpsertHolding } from '@/lib/api/materials';
 import { buildBulkPayloads, type BulkEntry, type BulkUnitMode } from '@/lib/bulkAdd';
 import { displayMaterialName } from '@/lib/elementCodes';
 import { fuzzyFilter, WORD_START_SCORE } from '@/lib/fuzzy';
-import { loadPreferences } from '@/lib/preferences';
+import { usePreferences } from '@/app/settings';
 import { freeQualityValid } from '@/lib/quality';
 import { curatedQualityTiers } from '@/lib/qualityTiersVocab';
 import type { LocationRow, MaterialRow } from '@/types/crafting';
@@ -57,10 +57,11 @@ export function BulkAddDialog({
   onClose: () => void;
 }) {
   const upsert = useUpsertHolding();
+  const prefs = usePreferences();
   const [locationQuery, setLocationQuery] = useState('');
   const [location, setLocation] = useState<LocationRow | null>(null);
   const [unitMode, setUnitMode] = useState<BulkUnitMode>(
-    () => loadPreferences().preferredUnit,
+    () => prefs.preferredUnit,
   );
   const [rows, setRows] = useState<RowState[]>(() =>
     Array.from({ length: INITIAL_ROWS }, blankRow),

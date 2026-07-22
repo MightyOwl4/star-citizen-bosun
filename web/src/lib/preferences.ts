@@ -40,12 +40,11 @@ export const FONT_SCALE_PERCENT: Record<FontScale, string> = {
 
 const STORAGE_KEY = 'bosun.preferences';
 
-export function loadPreferences(): Preferences {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_PREFERENCES;
-    const parsed = JSON.parse(raw) as Partial<Preferences>;
-    return {
+/** Guard every field — a corrupt or partial source degrades to the
+ * default, never breaks the app. Shared by the localStorage path and
+ * the account-settings path (014). */
+export function sanitizePreferences(parsed: Partial<Preferences>): Preferences {
+  return {
       meaningfulRowsDefault:
         typeof parsed.meaningfulRowsDefault === 'boolean'
           ? parsed.meaningfulRowsDefault
@@ -67,8 +66,39 @@ export function loadPreferences(): Preferences {
           ? parsed.uexMinGainAuec
           : DEFAULT_PREFERENCES.uexMinGainAuec,
     };
+}
+
+export function loadPreferences(): Preferences {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return DEFAULT_PREFERENCES;
+    return sanitizePreferences(JSON.parse(raw) as Partial<Preferences>);
   } catch {
     return DEFAULT_PREFERENCES;
+  }
+}
+
+/** Any frontend preference data present? (handoff detection, 014) */
+export function localPreferencesPresent(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 014: while authenticated the account is the source of truth and
+ * localStorage keeps only a first-paint MIRROR — the fontScale the
+ * index.html boot script reads (the theme mirror is bosun.theme,
+ * refreshed by applyTheme). Always clobbered from the account on
+ * load; never read as truth while signed in.
+ */
+export function reduceToMirror(fontScale: FontScale): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ fontScale }));
+  } catch {
+    // storage unavailable — first paint just uses defaults
   }
 }
 
