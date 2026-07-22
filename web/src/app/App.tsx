@@ -27,6 +27,7 @@ import { IntegrationScmdbPage } from '@/pages/IntegrationScmdbPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { ThanksPage } from '@/pages/ThanksPage';
 import { TradePage } from '@/pages/TradePage';
+import { WishlistPage } from '@/pages/WishlistPage';
 
 export function App() {
   // Re-key the whole route tree on the acting user so every mounted
@@ -51,6 +52,11 @@ export function App() {
         <Route
           path="/crafting/:blueprintUuid"
           element={<RequireAuth><CraftingDetailPage /></RequireAuth>}
+        />
+        {/* "Wishlist" = crafting plans with allocation + pricing (015) */}
+        <Route
+          path="/wishlist"
+          element={<RequireAuth><WishlistPage /></RequireAuth>}
         />
         {/* raw data browser — dev-only until it earns a public face */}
         {import.meta.env.DEV ? (

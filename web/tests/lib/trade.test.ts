@@ -6,6 +6,7 @@ import {
   lineAmount,
   filterTradeLog,
   planCargoDecrements,
+  resolveBuyPrice,
   resolveSellPrice,
   tradeBalances,
   tradeSignal,
@@ -72,6 +73,27 @@ describe('resolveSellPrice', () => {
       unitPrice: 120_000,
       source: 'terminal',
     });
+  });
+
+  it('buy prices resolve from the buy side of the book (wishlist, 015)', () => {
+    const book = buildPriceBook(
+      [
+        market({}),
+        market({ operation: 'buy', price_avg_month: 850_000 }),
+      ],
+      [{ ...commodityAvg, price_buy_avg: 130_000 }],
+    );
+    expect(resolveBuyPrice(book, [STILERON], 517)).toMatchObject({
+      unitPrice: 850_000,
+      source: 'market',
+    });
+    // missing bracket falls back to the terminal BUY baseline
+    expect(resolveBuyPrice(book, [STILERON], 964)).toMatchObject({
+      unitPrice: 130_000,
+      source: 'terminal',
+    });
+    // the sell resolver is untouched by buy rows
+    expect(resolveSellPrice(book, [STILERON], 517).unitPrice).toBe(790_000);
   });
 
   it("prefer: 'terminal' leads with the kiosk economy even over a confident market bracket", () => {

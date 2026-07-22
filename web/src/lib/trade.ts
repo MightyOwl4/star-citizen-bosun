@@ -19,6 +19,10 @@ export interface PriceBook {
   marketSell: Map<string, MarketPriceRow>;
   /** terminal sell baseline keyed by commodity uuid */
   terminalSell: Map<string, number>;
+  /** buy averages keyed by `${uuid}|${uexBracket}` (wishlist, 015) */
+  marketBuy: Map<string, MarketPriceRow>;
+  /** terminal buy baseline keyed by commodity uuid */
+  terminalBuy: Map<string, number>;
 }
 
 export function buildPriceBook(
@@ -26,17 +30,25 @@ export function buildPriceBook(
   commodities: CommodityAvgRow[],
 ): PriceBook {
   const marketSell = new Map<string, MarketPriceRow>();
+  const marketBuy = new Map<string, MarketPriceRow>();
   for (const m of market) {
-    if (m.operation !== 'sell') continue;
-    marketSell.set(`${m.item_uuid}|${m.quality_tier}`, m);
+    (m.operation === 'sell' ? marketSell : marketBuy).set(
+      `${m.item_uuid}|${m.quality_tier}`,
+      m,
+    );
   }
   const terminalSell = new Map<string, number>();
+  const terminalBuy = new Map<string, number>();
   for (const c of commodities) {
-    if (c.commodity_uuid && c.price_sell_avg !== null && c.price_sell_avg > 0) {
+    if (!c.commodity_uuid) continue;
+    if (c.price_sell_avg !== null && c.price_sell_avg > 0) {
       terminalSell.set(c.commodity_uuid, Number(c.price_sell_avg));
     }
+    if (c.price_buy_avg !== null && c.price_buy_avg > 0) {
+      terminalBuy.set(c.commodity_uuid, Number(c.price_buy_avg));
+    }
   }
-  return { marketSell, terminalSell };
+  return { marketSell, terminalSell, marketBuy, terminalBuy };
 }
 
 export interface ResolvedPrice {
@@ -52,22 +64,17 @@ export interface ResolvedPrice {
  * average (flagged) → nothing. `uuids` lists every uuid the subject is
  * known by (a gem holding: item uuid + its commodity uuid).
  */
-/**
- * `prefer` picks the economy the estimate should lead with: kiosk
- * (commodity-terminal) deals track terminal prices, while UEX/Discord
- * deals land near the player-market bracket averages. Default keeps
- * the historical market-first order.
- */
-export function resolveSellPrice(
-  book: PriceBook,
+function resolvePrice(
+  marketMap: Map<string, MarketPriceRow>,
+  terminalMap: Map<string, number>,
   uuids: string[],
   quality: number | null,
-  prefer: 'market' | 'terminal' = 'market',
+  prefer: 'market' | 'terminal',
 ): ResolvedPrice {
   const bracket = quality === null ? 0 : uexBracketFor(quality);
   const fromTerminal = (): ResolvedPrice | null => {
     for (const uuid of uuids) {
-      const t = book.terminalSell.get(uuid);
+      const t = terminalMap.get(uuid);
       if (t !== undefined) return { unitPrice: t, source: 'terminal', lowEvidence: false };
     }
     return null;
@@ -79,7 +86,7 @@ export function resolveSellPrice(
   }
   let weak: MarketPriceRow | null = null;
   for (const uuid of uuids) {
-    const m = book.marketSell.get(`${uuid}|${bracket}`);
+    const m = marketMap.get(`${uuid}|${bracket}`);
     if (!m) continue;
     const price = m.price_avg_month ?? m.price_avg;
     if (price === null) continue;
@@ -100,6 +107,31 @@ export function resolveSellPrice(
     };
   }
   return { unitPrice: null, source: null, lowEvidence: false };
+}
+
+/**
+ * `prefer` picks the economy the estimate should lead with: kiosk
+ * (commodity-terminal) deals track terminal prices, while UEX/Discord
+ * deals land near the player-market bracket averages. Default keeps
+ * the historical market-first order.
+ */
+export function resolveSellPrice(
+  book: PriceBook,
+  uuids: string[],
+  quality: number | null,
+  prefer: 'market' | 'terminal' = 'market',
+): ResolvedPrice {
+  return resolvePrice(book.marketSell, book.terminalSell, uuids, quality, prefer);
+}
+
+/** What acquiring the missing stock costs (wishlist, 015). */
+export function resolveBuyPrice(
+  book: PriceBook,
+  uuids: string[],
+  quality: number | null,
+  prefer: 'market' | 'terminal' = 'market',
+): ResolvedPrice {
+  return resolvePrice(book.marketBuy, book.terminalBuy, uuids, quality, prefer);
 }
 
 // ---- assessment -----------------------------------------------------

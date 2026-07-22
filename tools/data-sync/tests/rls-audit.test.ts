@@ -51,6 +51,8 @@ const AUTH_WRITE = new Set([
   'integrations',
   'fleet',
   'user_settings',
+  'wishlist_entries',
+  'wishlist_material_offsets',
 ]);
 
 // reviewed SECURITY DEFINER functions in public
@@ -162,7 +164,7 @@ describe('RLS audit', () => {
       `insert into holdings (user_id, material_uuid, item_uuid, location_uuid,
                              quality, quantity, unit, recorded_build)
        values ($1, '44444444-4444-4444-8444-444444444444', null,
-               '22222222-2222-4222-8222-222222222222', null, 1, 'scu', 'test')`,
+               '22222222-2222-4222-8222-222222222222', 500, 1, 'scu', 'test')`,
       [someone],
     );
     const client = await pool.connect();

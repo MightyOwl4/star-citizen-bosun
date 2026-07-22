@@ -1,0 +1,180 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  allocateWishlist,
+  clickStops,
+  type AllocEntry,
+  type AllocSlot,
+  type StockRow,
+} from '../../src/lib/wishlistAllocation';
+
+const IRON = 'mat-iron';
+const HADANITE = 'mat-hadanite';
+const TIN = 'mat-tin';
+
+let stockId = 1;
+const row = (subjectUuid: string, quality: number | null, quantity: number): StockRow => ({
+  id: stockId++,
+  subjectUuid,
+  quality,
+  quantity,
+});
+
+const slot = (over: Partial<AllocSlot>): AllocSlot => ({
+  ordinal: 0,
+  subjectUuid: IRON,
+  name: 'Iron',
+  qtyPerUnit: 1,
+  unit: 'scu',
+  min: 907,
+  max: 907,
+  stops: [747, 907, 1000],
+  ...over,
+});
+
+const entry = (over: Partial<AllocEntry>): AllocEntry => ({
+  id: 1,
+  tier: 0,
+  position: 0,
+  count: 1,
+  slots: [slot({})],
+  offsets: {},
+  ...over,
+});
+
+describe('allocateWishlist — precise claims', () => {
+  it('consumes the exact quality only', () => {
+    const stock = [row(IRON, 907, 0.5), row(IRON, 1000, 5)];
+    const [a] = allocateWishlist([entry({})], stock);
+    expect(a.slots[0].reservedTotal).toBe(0.5);
+    expect(a.slots[0].missing).toBe(0.5);
+    // the q1000 stash is never silently substituted
+    expect(a.slots[0].reserved.map((r) => r.quality)).toEqual([907]);
+    expect(a.slots[0].blendedQuality).toBe(907);
+    expect(a.clicks).toBeNull();
+  });
+
+  it('null-quality stock counts at the target, after specified stock', () => {
+    const stock = [row(IRON, null, 1), row(IRON, 907, 0.6)];
+    const [a] = allocateWishlist([entry({})], stock);
+    expect(a.slots[0].missing).toBe(0);
+    expect(a.slots[0].reserved[0].quality).toBe(907); // specified first
+    expect(a.slots[0].reserved[1]).toMatchObject({ quality: 907, qty: 0.4 });
+  });
+});
+
+describe('allocateWishlist — range claims', () => {
+  it('fills best-first and blends the real mix (the 907–1000 iron example)', () => {
+    const stock = [row(IRON, 907, 1), row(IRON, 1000, 0.01)];
+    const [a] = allocateWishlist(
+      [entry({ slots: [slot({ min: 907, max: 1000 })] })],
+      stock,
+    );
+    const s = a.slots[0];
+    // q1000 reserved first, q907 fills the rest
+    expect(s.reserved[0]).toMatchObject({ quality: 1000, qty: 0.01 });
+    expect(s.reserved[1]).toMatchObject({ quality: 907, qty: 0.99 });
+    expect(s.missing).toBe(0);
+    // blend nudges just above 907: (0.01·1000 + 0.99·907) / 1
+    expect(s.blendedQuality).toBe(Math.round(0.01 * 1000 + 0.99 * 907));
+  });
+
+  it('ignores out-of-range and null-quality stock; missing counts at the goal', () => {
+    const stock = [row(IRON, 747, 10), row(IRON, null, 10), row(IRON, 907, 0.4)];
+    const [a] = allocateWishlist(
+      [entry({ slots: [slot({ min: 907, max: 1000 })] })],
+      stock,
+    );
+    const s = a.slots[0];
+    expect(s.reservedTotal).toBe(0.4);
+    expect(s.missing).toBe(0.6);
+    // 0.4·907 + 0.6·1000 (you would buy at the goal)
+    expect(s.blendedQuality).toBe(Math.round(0.4 * 907 + 0.6 * 1000));
+  });
+});
+
+describe('allocateWishlist — competition', () => {
+  it('tier then position order a shared pool; no double-spend', () => {
+    const stock = [row(IRON, 907, 1)];
+    const first = entry({ id: 1, tier: 0, position: 0 });
+    const second = entry({ id: 2, tier: 1, position: 0 });
+    const [a1, a2] = allocateWishlist([first, second], stock);
+    expect(a1.slots[0].missing).toBe(0);
+    expect(a2.slots[0].reservedTotal).toBe(0);
+    expect(a2.slots[0].missing).toBe(1);
+  });
+
+  it('a per-material offset jumps the queue for that material only', () => {
+    // prio-1 entry needs Hadanite and Tin; the tier-3 A03 sniper gets
+    // the Hadanite offset — top-quality Hadanite reserves for the A03,
+    // the Tin still follows normal order.
+    const stock = [row(HADANITE, 964, 20), row(TIN, 500, 5)];
+    const prio1 = entry({
+      id: 1,
+      tier: 0,
+      slots: [
+        slot({ ordinal: 0, subjectUuid: HADANITE, name: 'Hadanite', qtyPerUnit: 20, min: 964, max: 964 }),
+        slot({ ordinal: 1, subjectUuid: TIN, name: 'Tin', qtyPerUnit: 5, min: 500, max: 500 }),
+      ],
+    });
+    const a03 = entry({
+      id: 2,
+      tier: 2,
+      slots: [
+        slot({ ordinal: 0, subjectUuid: HADANITE, name: 'Hadanite', qtyPerUnit: 20, min: 964, max: 964 }),
+        slot({ ordinal: 1, subjectUuid: TIN, name: 'Tin', qtyPerUnit: 5, min: 500, max: 500 }),
+      ],
+      offsets: { [HADANITE]: 1 },
+    });
+    const [p1, p2] = allocateWishlist([prio1, a03], stock);
+    // Hadanite: the offset wins across tiers
+    expect(p2.slots[0].missing).toBe(0);
+    expect(p1.slots[0].missing).toBe(20);
+    // Tin: normal order — the prio-1 entry keeps its rights
+    expect(p1.slots[1].missing).toBe(0);
+    expect(p2.slots[1].missing).toBe(5);
+  });
+});
+
+describe('per-click projections', () => {
+  it('clickStops keeps in-range stops and synthesizes free-range endpoints', () => {
+    expect(clickStops(slot({ min: 907, max: 1000 }))).toEqual([907, 1000]);
+    expect(clickStops(slot({ min: 800, max: 1000 }))).toEqual([800, 907, 1000]);
+    expect(clickStops(slot({ min: 300, max: 400, stops: [] }))).toEqual([300, 400]);
+    expect(clickStops(slot({}))).toEqual([907]); // precise
+  });
+
+  it('one row per click: usable = quality ≥ target, missing priced at the click', () => {
+    const stock = [row(IRON, 907, 1), row(IRON, 1000, 0.01)];
+    const [a] = allocateWishlist(
+      [entry({ slots: [slot({ min: 907, max: 1000 })] })],
+      stock,
+    );
+    expect(a.clicks).toHaveLength(2);
+    const [c907, c1000] = a.clicks!;
+    // hitting 907: everything reserved is usable, nothing missing
+    expect(c907.slots[0]).toMatchObject({ quality: 907, usable: 1, missing: 0 });
+    expect(c907.productQuality).toBe(Math.round(0.01 * 1000 + 0.99 * 907));
+    // stretching to 1000: only the q1000 sliver counts, the rest is a purchase
+    expect(c1000.slots[0]).toMatchObject({ quality: 1000, usable: 0.01, missing: 0.99 });
+    expect(c1000.slots[0].blendedQuality).toBe(1000);
+  });
+
+  it('slots with fewer stops clamp to their max on later clicks', () => {
+    const stock: StockRow[] = [];
+    const e = entry({
+      slots: [
+        slot({ ordinal: 0, min: 747, max: 1000 }), // stops 747, 907, 1000
+        slot({ ordinal: 1, subjectUuid: TIN, name: 'Tin', min: 400, max: 500, stops: [400, 500] }),
+      ],
+    });
+    const [a] = allocateWishlist([e], stock);
+    expect(a.clicks).toHaveLength(3);
+    const targets = a.clicks!.map((c) => c.slots.map((s) => s.quality));
+    expect(targets).toEqual([
+      [747, 400],
+      [907, 500],
+      [1000, 500], // tin clamps to its max
+    ]);
+  });
+});

@@ -58,4 +58,5 @@ export const queryKeys = {
   blueprintFlags: (userId: string) => ['blueprintFlags', userId] as const,
   integrations: (userId: string) => ['integrations', userId] as const,
   settings: (userId: string) => ['settings', userId] as const,
+  wishlist: (userId: string) => ['wishlist', userId] as const,
 } as const;

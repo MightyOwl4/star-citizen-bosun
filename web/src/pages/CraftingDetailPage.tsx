@@ -14,6 +14,7 @@ import {
   useSlotOptions,
 } from '@/lib/api/crafting';
 import { useBlueprintFlags, useSetBlueprintFlags } from '@/lib/api/blueprintFlags';
+import { useAddWishlistEntry } from '@/lib/api/wishlist';
 import { useIntegration } from '@/lib/api/integrations';
 import { useAllQualityTiers } from '@/lib/api/materials';
 import {
@@ -165,6 +166,9 @@ export function CraftingDetailPage() {
   const [qualitiesMax, setQualitiesMax] = useState<Record<number, number>>({});
   // the loaded preset the configurator is linked to (011)
   const [linkedId, setLinkedId] = useState<number | null>(null);
+  // "+ Wishlist" (015) — flips to a checkmark after landing
+  const addToWishlist = useAddWishlistEntry();
+  const [wishlistAdded, setWishlistAdded] = useState(false);
   const initializedFor = useRef<string | null>(null);
 
   // Baseline = the T3 constant (bracket 700–799): reasonably accessible
@@ -503,6 +507,23 @@ export function CraftingDetailPage() {
           onClick={resetConfigurator}
         >
           Reset
+        </button>
+        <button
+          className={styles.wishlistBtn}
+          disabled={addToWishlist.isPending}
+          title={
+            linkedId !== null
+              ? 'plan this craft — the linked preset rides along, live'
+              : 'plan this craft — your default preset (or the T3 baseline) rides along'
+          }
+          onClick={() => {
+            addToWishlist.mutate(
+              { blueprintUuid: bp.uuid, presetId: linkedId },
+              { onSuccess: () => setWishlistAdded(true) },
+            );
+          }}
+        >
+          {wishlistAdded ? '✓ wishlisted' : '+ Wishlist'}
         </button>
       </div>
 

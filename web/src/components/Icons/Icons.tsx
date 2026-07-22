@@ -55,6 +55,18 @@ export function CrateIcon({ size = 24, className }: IconProps) {
   );
 }
 
+/** Star — the Wishlist section. */
+export function StarIcon({ size = 24, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden className={className}>
+      <path
+        {...strokeProps}
+        d="M50,18 L59.5,38.5 L82,41 L65.5,56.5 L70,79 L50,67.5 L30,79 L34.5,56.5 L18,41 L40.5,38.5 Z"
+      />
+    </svg>
+  );
+}
+
 /** Balance scales — the Trade section. */
 export function ScalesIcon({ size = 24, className }: IconProps) {
   return (
