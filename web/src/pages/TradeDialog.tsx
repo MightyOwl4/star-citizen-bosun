@@ -342,10 +342,11 @@ export function TradeDialog({
       // r.quality '' would coerce to 0 — q0 is legal, empty is not.
       // Materials without synced tier data (orphan harvestables like
       // Sadaryx) take a free 0-1000 value instead — the game has
-      // constants for them, our data source doesn't (yet).
+      // constants for them, our data source doesn't (yet). Blank is
+      // never valid: material quality is mandatory (2026-07-22).
       const qualityOk =
         tiers.length === 0
-          ? r.quality === '' || freeQualityValid(r.quality)
+          ? freeQualityValid(r.quality)
           : r.quality !== '' && tiers.includes(Number(r.quality));
       if (r.material === null || !qualityOk || !(qty > 0) || total === null) {
         incomplete += 1;
@@ -354,7 +355,7 @@ export function TradeDialog({
       lines.push({
         material_uuid: r.material.uuid,
         item_uuid: null,
-        quality: r.quality === '' ? null : Number(r.quality),
+        quality: Number(r.quality),
         quantity: qty,
         unit: 'scu',
         unitPrice: total / qty,

@@ -30,7 +30,7 @@ interface RowState {
   query: string;
   subject: Subject | null;
   /** '' until chosen; free 0-1000 text when the subject has no synced
-   * tiers (blank = quality-less) */
+   * tiers — always required, unknown quality is never recorded */
   quality: string;
   qty: string;
 }
@@ -140,10 +140,12 @@ export function BulkAddDialog({
       const tiers = r.subject ? tiersFor(r.subject) : [];
       // r.quality '' would coerce to 0 — q0 is legal, empty is not.
       // Subjects without synced tier constants (orphan harvestables
-      // like Sadaryx) take a free 0-1000 value; blank = quality-less.
+      // like Sadaryx) take a free 0-1000 value. Blank is never valid:
+      // unknown-quality stock poisons every downstream computation
+      // (user call 2026-07-22 — quality is mandatory for materials).
       const qualityOk =
         tiers.length === 0
-          ? r.quality === '' || freeQualityValid(r.quality)
+          ? freeQualityValid(r.quality)
           : r.quality !== '' && tiers.includes(Number(r.quality));
       if (r.subject === null || !qualityOk || !(qty > 0)) {
         incomplete += 1;
@@ -151,7 +153,7 @@ export function BulkAddDialog({
       }
       entries.push({
         subject: r.subject,
-        quality: r.quality === '' ? null : Number(r.quality),
+        quality: Number(r.quality),
         qty,
       });
     }
