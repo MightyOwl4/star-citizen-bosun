@@ -34,8 +34,12 @@ jobs:
       - name: Stamp the tag's version into the web build
         run: |
           VERSION="${GITHUB_REF_NAME#web-}"
-          git config user.name "bosun-release"
-          git config user.email "release@sc-bosun.space"
+          # commit as the repo owner: Vercel BLOCKS deployments whose
+          # commit author matches no project collaborator (web-0.3.5
+          # sat Blocked under an invented bot identity and prod shipped
+          # the unstamped parent instead)
+          git config user.name "MightyOwl4"
+          git config user.email "sc.bosun.space@gmail.com"
           (cd web && npm version "$VERSION" --no-git-tag-version --allow-same-version)
           # nothing to commit when the tagged commit already carries the
           # right version — ship it as-is
