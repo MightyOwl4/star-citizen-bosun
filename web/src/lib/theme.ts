@@ -25,6 +25,15 @@ export function storedTheme(): ThemeId {
   }
 }
 
+/** Any frontend theme choice present? (handoff detection, 014) */
+export function localThemePresent(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
 export function applyTheme(id: ThemeId): void {
   if (id === DEFAULT_THEME) delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = id;

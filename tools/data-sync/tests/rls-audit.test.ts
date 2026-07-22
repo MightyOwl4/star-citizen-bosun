@@ -50,6 +50,7 @@ const AUTH_WRITE = new Set([
   'blueprint_flags',
   'integrations',
   'fleet',
+  'user_settings',
 ]);
 
 // reviewed SECURITY DEFINER functions in public
