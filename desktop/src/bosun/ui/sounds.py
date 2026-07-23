@@ -24,7 +24,7 @@ from pathlib import Path
 
 RATE = 22050
 # bump when a recipe changes: stale cached files regenerate by name
-VERSION = 1
+VERSION = 2
 
 
 def _fade(i: int, n: int, edge: int) -> float:
@@ -41,15 +41,15 @@ def _scanning() -> list[float]:
     for i in range(n):
         t = i / RATE
         # two slightly detuned lows beat against each other
-        v = 0.16 * math.sin(2 * math.pi * 138 * t)
-        v += 0.12 * math.sin(2 * math.pi * 141 * t)
+        v = 0.10 * math.sin(2 * math.pi * 138 * t)
+        v += 0.07 * math.sin(2 * math.pi * 141 * t)
         # slow flutter reads as "machinery", not a flat drone
         v *= 0.75 + 0.25 * math.sin(2 * math.pi * 9 * t)
         # sparse high blips: the data stream
         for tick in ticks:
             dt = t - tick
             if 0 <= dt < 0.02:
-                v += 0.10 * math.sin(2 * math.pi * 2100 * dt) * (1 - dt / 0.02)
+                v += 0.06 * math.sin(2 * math.pi * 2100 * dt) * (1 - dt / 0.02)
         out.append(v * _fade(i, n, int(RATE * 0.25)))
     return out
 
@@ -65,16 +65,16 @@ def _ready() -> list[float]:
         phase = 0.0
         for i in range(length):
             t = i / RATE
-            # exponential downward sweep 1650 -> 950 Hz
-            f = 950 + 700 * math.exp(-t * 9)
+            # exponential downward sweep 1100 -> 650 Hz
+            f = 650 + 450 * math.exp(-t * 9)
             phase += 2 * math.pi * f / RATE
             env = math.exp(-t * 11)
             j = offset + i
             if j < n:
                 out[j] += gain * env * math.sin(phase)
 
-    ping(0.0, 0.85)
-    ping(0.28, 0.28)  # the echo sells "radar"
+    ping(0.0, 0.5)
+    ping(0.28, 0.17)  # the echo sells "radar"
     return [v * _fade(i, n, int(RATE * 0.004)) for i, v in enumerate(out)]
 
 
@@ -88,7 +88,7 @@ def _pushed() -> list[float]:
         for i in range(m):
             t = i / RATE
             env = math.exp(-t * 6) * _fade(i, m, int(RATE * 0.004))
-            out.append(0.6 * env * math.sin(2 * math.pi * freq * t))
+            out.append(0.38 * env * math.sin(2 * math.pi * freq * t))
         out.extend([0.0] * gap)
     return out
 
@@ -104,7 +104,7 @@ def _failed() -> list[float]:
         phase += 2 * math.pi * f / RATE
         # sine + third harmonic ~ soft square: reads "denied", not alarm
         v = math.sin(phase) + 0.33 * math.sin(3 * phase)
-        v *= 0.45 * (0.8 + 0.2 * math.sin(2 * math.pi * 30 * t))
+        v *= 0.28 * (0.8 + 0.2 * math.sin(2 * math.pi * 30 * t))
         out.append(v * _fade(i, n, int(RATE * 0.01)))
     return out
 
