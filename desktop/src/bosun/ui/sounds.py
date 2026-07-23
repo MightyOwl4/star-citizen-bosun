@@ -175,7 +175,9 @@ def play_sound(name: str, base: Path | None = None, volume: int = 100) -> bool:
 @dataclass(frozen=True)
 class AudioPrefs:
     muted: bool = False
-    volume: int = 100  # 0-100, the v2 render levels are 100
+    # 0-100 against the v2 render levels; 35 is the field-calibrated
+    # "not too loud, not quiet" (2026-07-24, over game audio)
+    volume: int = 35
 
 
 def audio_prefs_path() -> Path:
