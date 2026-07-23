@@ -96,9 +96,37 @@ def show_confirm_dialog(screen: RefineryScreen, on_submit, vocab: Vocab | None =
                 item.setBackground(highlight)
             table.setItem(r, c, item)
     layout.addWidget(table)
+
+    # an unnumbered order is SKIPPED on push — say so up front instead
+    # of leaving a quiet payload line in the scan log after the fact
+    spans, r0 = [], 0
+    for p in screen.panels:
+        spans.append((r0, len(p.rows)))
+        r0 += len(p.rows)
+
+    def _any_order_missing() -> bool:
+        def cell(i: int) -> str:
+            item = table.item(i, 0)
+            return (item.text() if item else "").strip()
+        return any(
+            n > 0 and not any(cell(s + i).isdigit() for i in range(n))
+            for s, n in spans
+        )
+
+    order_warn = QLabel(
+        "⚠ order number unreadable — type it in the Order column, "
+        "or that order is skipped on push"
+    )
+    order_warn.setVisible(_any_order_missing())
+    layout.addWidget(order_warn)
+
     # a user edit is authoritative — drop the uncertainty highlight
     # (connected AFTER filling so setup doesn't trigger it)
-    table.itemChanged.connect(lambda item: item.setBackground(QColor(0, 0, 0, 0)))
+    def _on_edit(item):
+        item.setBackground(QColor(0, 0, 0, 0))
+        order_warn.setVisible(_any_order_missing())
+
+    table.itemChanged.connect(_on_edit)
     # Enter on a selected cell OPENS the editor (Qt's default is F2);
     # WidgetShortcut scope keeps it away from an open editor's commit
     def _edit_current():
@@ -168,8 +196,13 @@ def _apply_edits(screen: RefineryScreen, table, vocab: Vocab | None = None,
 
     r = 0
     for panel in screen.panels:
-        # order number is per-panel: the panel's first table row wins
-        order_edited = val(r, 0)
+        # order number is per-panel: ANY of its rows counts — users type
+        # it wherever the cursor happens to be, not only on the first row
+        order_edited = next(
+            (v for v in (val(r + i, 0) for i in range(len(panel.rows)))
+             if v is not None),
+            None,
+        )
         if order_edited is not None and order_edited != panel.order_no.value:
             panel.order_no.value = order_edited
             panel.order_no.source = "user"

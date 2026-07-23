@@ -103,12 +103,24 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         debug: list[str] = []
         counts = push_screen(s, config.supabase_url, config.supabase_key,
                              tokens.access_token, tokens.user_id, debug_log=debug)
-        tray.notify(
-            "Bosun — pushed",
-            f"{counts['orders']} orders, {counts['yields']} yield rows"
-            + (f", {counts['skipped_transferred']} already transferred"
-               if counts["skipped_transferred"] else ""),
-        )
+        if counts["orders"] == 0 and counts["yields"] == 0:
+            # "pushed 0 orders" reads like success — spell out the why
+            reasons = []
+            if counts["skipped_rows"]:
+                reasons.append(f"{counts['skipped_rows']} rows skipped")
+            if counts["skipped_transferred"]:
+                reasons.append(f"{counts['skipped_transferred']} already transferred")
+            tray.notify(
+                "Bosun — nothing pushed",
+                (", ".join(reasons) or "nothing recognized") + " — see scan log",
+            )
+        else:
+            tray.notify(
+                "Bosun — pushed",
+                f"{counts['orders']} orders, {counts['yields']} yield rows"
+                + (f", {counts['skipped_transferred']} already transferred"
+                   if counts["skipped_transferred"] else ""),
+            )
         # per-panel payload + match decision, each its own (persisted)
         # log row; newest-first list, so reversed puts them under the
         # pushed headline recorded last

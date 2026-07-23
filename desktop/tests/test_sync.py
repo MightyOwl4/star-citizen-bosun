@@ -214,6 +214,21 @@ def test_dialog_edits_apply_material_and_order(vocab):
     assert r0.quality.value == 858
 
 
+def test_dialog_order_edit_on_any_row_applies(vocab):
+    # users type the order number wherever the cursor is — a value on
+    # the panel's SECOND row must still reach the push
+    from bosun.ui.confirm import _apply_edits
+
+    s = screen(panel(1, [row(TUNGSTEN, 858, 253), row(TUNGSTEN, 902, 73)]))
+    p = s.panels[0]
+    p.order_no = Field(None, "", 0.0, FieldStatus.MISSING)
+    _apply_edits(s, FakeTable([
+        ["", "TUNGSTEN", "858", "253", "249", "4"],
+        ["4", "TUNGSTEN", "902", "73", "73", "1"],
+    ]), vocab)
+    assert p.order_no.value == 4
+
+
 def test_scroll_capture_beats_transferred_key_collision():
     # live regression (2026-07-19): scroll-2 of the big processing
     # order shared ONE (material, quality) key with a small transferred
