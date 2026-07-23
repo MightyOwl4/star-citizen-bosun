@@ -1,6 +1,7 @@
 from bosun.extract.local_ocr.layout import reconstruct
 from bosun.extract.models import Field, FieldStatus
 from bosun.extract.validate import (
+    match_station,
     parse_time_s,
     repair_digits,
     snap_quality,
@@ -15,6 +16,30 @@ ICARUS = "54ab7b59-e808-43c4-9e5b-fbfaa03eb3d5"
 
 def low(raw: str) -> Field[int]:
     return Field(None, raw, 0.6, FieldStatus.LOW_CONF, "test")
+
+
+def raw_station(raw: str) -> Field[str]:
+    return Field(None, raw, 0.6, FieldStatus.LOW_CONF, "test")
+
+
+def test_station_fused_spaceless_title_snaps(vocab):
+    f = match_station(raw_station("MIC-L5MODERNICARUSSTATION"), vocab)
+    assert f.value == ICARUS
+    assert f.status is FieldStatus.SNAPPED
+
+
+def test_station_fused_title_with_banner_junk_snaps(vocab):
+    f = match_station(raw_station("MIC-L5MODERNICARUSSTATION MIGHTYOWL4"), vocab)
+    assert f.value == ICARUS
+
+
+def test_station_generic_fragment_never_snaps(vocab):
+    # token_set scores the subset "STATION" 100 against EVERY station —
+    # it must stay unresolved, not snap to an arbitrary one
+    for junk in ("STATION", "STATIONPROFILE"):
+        f = match_station(raw_station(junk), vocab)
+        assert f.value is None, junk
+        assert f.status is FieldStatus.UNMATCHED, junk
 
 
 def test_full_screen_validation(vocab):

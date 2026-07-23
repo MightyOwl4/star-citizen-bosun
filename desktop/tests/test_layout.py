@@ -1,4 +1,10 @@
-from bosun.extract.local_ocr.layout import find_panels, is_setup_panel, reconstruct
+from bosun.extract.local_ocr.layout import (
+    explode_words,
+    find_panels,
+    find_station,
+    is_setup_panel,
+    reconstruct,
+)
 from conftest import icarus_words, word
 
 
@@ -16,6 +22,26 @@ def test_reconstruct_single_panel():
     assert [r.done_cscu.raw for r in panel.rows] == ["4", "1"]
     assert "5.58" in panel.total_yield_cscu.raw
     assert panel.time_remaining_s.raw == "12m 57s"
+
+
+def test_station_fused_digit_title_beats_panel_header():
+    # OCR sometimes reads the letter-spaced title as one space-less blob;
+    # the digit in "MIC-L5" must not veto it, and the left panel's
+    # "STATION PROFILE" header must never masquerade as the station
+    words = [
+        word("// REFINERY SYSTEM C47.02", 40, 10, 200, 12),
+        word("MIC-L5MODERNICARUSSTATION", 40, 30, 340, 24),
+        word("REFINEMENT CENTER", 500, 20, 180, 14),
+        word("STATION PROFILE", 40, 90, 130, 16),
+    ]
+    field = find_station(explode_words(words), img_height=600)
+    assert field.raw.startswith("MIC-L5MODERNICARUSSTATION")
+
+
+def test_station_panel_header_words_are_banned():
+    words = [word("STATION PROFILE", 40, 90, 130, 16)]
+    field = find_station(explode_words(words), img_height=600)
+    assert "PROFILE" not in field.raw
 
 
 def test_missing_cell_padded():

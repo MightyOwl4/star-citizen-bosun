@@ -7,7 +7,7 @@ shared DB. GUI imports stay inside functions (headless-importable)."""
 from __future__ import annotations
 
 from bosun.extract.models import FieldStatus, RefineryScreen
-from bosun.extract.validate import match_material
+from bosun.extract.validate import match_material, match_station
 from bosun.vocab import Vocab
 
 UNCERTAIN = 0.9
@@ -19,8 +19,10 @@ def show_confirm_dialog(screen: RefineryScreen, on_submit, vocab: Vocab | None =
     from PyQt6.QtCore import Qt
     from PyQt6.QtGui import QColor, QKeySequence, QShortcut
     from PyQt6.QtWidgets import (
+        QComboBox,
         QDialog,
         QDialogButtonBox,
+        QHBoxLayout,
         QLabel,
         QTableWidget,
         QTableWidgetItem,
@@ -31,11 +33,29 @@ def show_confirm_dialog(screen: RefineryScreen, on_submit, vocab: Vocab | None =
     dialog.setWindowTitle(f"Bosun — refinery capture ({screen.extractor})")
     layout = QVBoxLayout(dialog)
 
-    station_label = QLabel(
-        f"Station: {screen.station.raw}"
-        + ("" if screen.station.value else "  ⚠ unresolved")
+    # the station is a push prerequisite, so an unresolved read must be
+    # correctable right here — editable combo over the known stations
+    station_names = sorted(vocab.stations) if vocab else []
+    resolved_name = next(
+        (n for n in station_names
+         if vocab is not None and vocab.stations[n] == screen.station.value),
+        None,
     )
-    layout.addWidget(station_label)
+    station_row = QHBoxLayout()
+    station_row.addWidget(QLabel("Station:"))
+    station_box = QComboBox()
+    station_box.setEditable(True)
+    station_box.addItems(station_names)
+    station_box.setCurrentText(resolved_name or screen.station.raw)
+    station_row.addWidget(station_box, 1)
+    station_warn = QLabel("⚠ unresolved — pick the station")
+    station_warn.setVisible(resolved_name is None)
+    station_row.addWidget(station_warn)
+    known_upper = {n.upper() for n in station_names}
+    station_box.currentTextChanged.connect(
+        lambda t: station_warn.setVisible(t.strip().upper() not in known_upper)
+    )
+    layout.addLayout(station_row)
 
     rows = [
         (panel, row)
@@ -93,8 +113,10 @@ def show_confirm_dialog(screen: RefineryScreen, on_submit, vocab: Vocab | None =
     buttons = QDialogButtonBox(
         QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
     )
-    buttons.accepted.connect(lambda: (_apply_edits(screen, table, vocab), on_submit(screen),
-                                      dialog.accept()))
+    buttons.accepted.connect(
+        lambda: (_apply_edits(screen, table, vocab,
+                              station_text=station_box.currentText()),
+                 on_submit(screen), dialog.accept()))
     buttons.rejected.connect(dialog.reject)
     # Enter belongs to the table's cell editor, NOT the OK button —
     # auto-default made a stray Return dispatch the push mid-edit.
@@ -108,7 +130,34 @@ def show_confirm_dialog(screen: RefineryScreen, on_submit, vocab: Vocab | None =
     return dialog.exec() == QDialog.DialogCode.Accepted
 
 
-def _apply_edits(screen: RefineryScreen, table, vocab: Vocab | None = None) -> None:
+def _apply_station(screen: RefineryScreen, text: str, vocab: Vocab | None) -> None:
+    """An exact pick from the combo is authoritative; free text gets one
+    more fuzzy pass — either way a correction must reach the push."""
+    t = text.strip()
+    if not t or vocab is None:
+        return
+    field = screen.station
+    canonical = {n.upper(): n for n in vocab.stations}
+    if t.upper() in canonical:
+        name = canonical[t.upper()]
+        if vocab.stations[name] != field.value:
+            field.source = "user"
+        field.raw = name
+        field.value = vocab.stations[name]
+        field.status = FieldStatus.OK
+        field.conf = 1.0
+    elif t != field.raw.strip():
+        field.raw = t
+        field.value = None
+        field.source = "user"
+        match_station(field, vocab)
+
+
+def _apply_edits(screen: RefineryScreen, table, vocab: Vocab | None = None,
+                 station_text: str | None = None) -> None:
+    if station_text is not None:
+        _apply_station(screen, station_text, vocab)
+
     def text(row_index: int, col: int) -> str:
         item = table.item(row_index, col)
         return (item.text() if item else "").strip()

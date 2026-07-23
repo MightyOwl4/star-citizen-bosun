@@ -25,10 +25,14 @@ from bosun.extract.models import (
 
 _NUMERIC = re.compile(r"^[0-9BOIlSZGAoQD|.,'’ ]+$")
 _HAS_DIGIT = re.compile(r"[0-9]")
+_LETTERS = re.compile(r"[A-Za-z]")
 
 BANNED_STATION_WORDS = (
     "REFINERY", "SYSTEM", "REFINEMENT", "CENTER", "MODULE",
     "USER", "FUNDS", "AUEC", "PROCESSING",
+    # left-panel headers that intrude into the top strip — without
+    # these, "STATION PROFILE" can masquerade as the station name
+    "PROFILE", "SPECIALIZATIONS", "MATERIAL",
 )
 
 
@@ -90,12 +94,18 @@ def find_station(words: list[WordBox], img_height: float) -> Field[str]:
     """The station name is the tall text line in the top strip that is
     not one of the fixed banner labels."""
     top = [w for w in words if w.cy < img_height * 0.2]
+    # digits alone don't disqualify: most refinery stations START with a
+    # digit-bearing token ("MIC-L5 …"), and OCR sometimes fuses the whole
+    # title into one box — vetoing on any digit handed the crown to the
+    # "STATION PROFILE" panel header. Require letter-dominance instead;
+    # funds/versions stay numeric-heavy and fail the letter count.
     candidates = [
         w
         for w in top
         if not looks_numeric(w.text)
         and len(w.text) >= 4
-        and not _HAS_DIGIT.search(w.text)  # MIGHTYOWL4, funds, versions
+        and len(_LETTERS.findall(w.text)) >= 3
+        and len(_LETTERS.findall(w.text)) >= len(_HAS_DIGIT.findall(w.text))
         and not any(_fuzzy(part, banned, 75) for banned in BANNED_STATION_WORDS
                     for part in w.text.upper().split())
     ]
