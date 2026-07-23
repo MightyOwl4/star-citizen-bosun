@@ -27,6 +27,7 @@ class Config:
     supabase_key: str = ""
     extractor: str = "local-ocr"
     hotkey: str = "<ctrl>+<alt>+r"
+    sounds: bool = True
     providers: tuple[Provider, ...] = field(default_factory=tuple)
 
 
@@ -54,5 +55,6 @@ def load_config(path: Path | None = None) -> Config:
         supabase_key=os.environ.get("BOSUN_SUPABASE_KEY", data.get("supabase_key", "")),
         extractor=os.environ.get("BOSUN_EXTRACTOR", data.get("extractor", "local-ocr")),
         hotkey=data.get("hotkey", "<ctrl>+<alt>+r"),
+        sounds=bool(data.get("sounds", True)),
         providers=providers,
     )

@@ -39,6 +39,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     from bosun.ledger.db import connect, default_ledger_path, log_scan, recent_scans
     from bosun.sync.refinery import push_screen
     from bosun.ui.confirm import show_confirm_dialog
+    from bosun.ui.sounds import play_sound
     from bosun.ui.tray import Tray, load_app_icon
     from bosun.vocab import default_cache_path, fetch_vocab, load_vocab, save_vocab
 
@@ -94,9 +95,16 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
 
     # ---- capture pipeline (hotkey and file share it) ------------------
 
+    # the app never takes focus, so audio is the channel that reaches a
+    # player who is in-game — scanner-style cues, config-muteable
+    def cue(name: str) -> None:
+        if config.sounds:
+            play_sound(name)
+
     def push_and_notify(s, source: str) -> None:
         tokens = get_valid_tokens(config.supabase_url, config.supabase_key)
         if tokens is None:
+            cue("failed")
             tray.notify("Bosun — sign in required", "use the Sign in button")
             record(source, "error", detail="push blocked: not signed in")
             return
@@ -105,6 +113,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
                              tokens.access_token, tokens.user_id, debug_log=debug)
         if counts["orders"] == 0 and counts["yields"] == 0:
             # "pushed 0 orders" reads like success — spell out the why
+            cue("failed")
             reasons = []
             if counts["skipped_rows"]:
                 reasons.append(f"{counts['skipped_rows']} rows skipped")
@@ -115,6 +124,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
                 (", ".join(reasons) or "nothing recognized") + " — see scan log",
             )
         else:
+            cue("pushed")
             tray.notify(
                 "Bosun — pushed",
                 f"{counts['orders']} orders, {counts['yields']} yield rows"
@@ -134,6 +144,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
 
     def handle_capture(img, source: str) -> None:
         tray.set_status("parsing capture…")
+        cue("scanning")  # working hum while OCR grinds
         try:
             extractor = make_extractor(config, vocab)
             screen = extractor.extract(img)
@@ -141,12 +152,14 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
             n_rows = sum(len(p.rows) for p in screen.panels)
             record(source, "parsed", station=screen.station.raw,
                    orders=len(screen.panels), yield_rows=n_rows)
+            cue("ready")  # the ping cuts the hum: dialog is up
             submitted = show_confirm_dialog(
                 screen, on_submit=lambda s: push_and_notify(s, source), vocab=vocab
             )
             if not submitted:
                 record(source, "dismissed", station=screen.station.raw)
         except Exception as e:  # log, never crash the tray app
+            cue("failed")
             record(source, "error", detail=str(e)[:200])
             tray.notify("Bosun — scan failed", str(e)[:120])
         finally:
