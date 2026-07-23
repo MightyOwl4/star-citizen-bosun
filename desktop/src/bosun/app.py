@@ -17,15 +17,17 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     import threading
     from pathlib import Path
 
-    from PyQt6.QtCore import QObject, pyqtSignal
+    from PyQt6.QtCore import QObject, Qt, pyqtSignal
     from PyQt6.QtWidgets import (
         QApplication,
+        QCheckBox,
         QFileDialog,
         QHBoxLayout,
         QLabel,
         QListWidget,
         QMainWindow,
         QPushButton,
+        QSlider,
         QVBoxLayout,
         QWidget,
     )
@@ -39,7 +41,12 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     from bosun.ledger.db import connect, default_ledger_path, log_scan, recent_scans
     from bosun.sync.refinery import push_screen
     from bosun.ui.confirm import show_confirm_dialog
-    from bosun.ui.sounds import play_sound
+    from bosun.ui.sounds import (
+        AudioPrefs,
+        load_audio_prefs,
+        play_sound,
+        save_audio_prefs,
+    )
     from bosun.ui.tray import Tray, load_app_icon
     from bosun.vocab import default_cache_path, fetch_vocab, load_vocab, save_vocab
 
@@ -96,10 +103,13 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     # ---- capture pipeline (hotkey and file share it) ------------------
 
     # the app never takes focus, so audio is the channel that reaches a
-    # player who is in-game — scanner-style cues, config-muteable
+    # player who is in-game — scanner-style cues; mute + volume live in
+    # ~/.bosun/audio.json and survive restarts
+    audio_prefs = load_audio_prefs()
+
     def cue(name: str) -> None:
-        if config.sounds:
-            play_sound(name)
+        if not audio_prefs.muted and audio_prefs.volume > 0:
+            play_sound(name, volume=audio_prefs.volume)
 
     def push_and_notify(s, source: str) -> None:
         tokens = get_valid_tokens(config.supabase_url, config.supabase_key)
@@ -285,6 +295,38 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     for e in recent_scans(ledger):
         log_list.addItem(event_line(e))
     layout.addWidget(log_list, 1)
+
+    # ---- audio row: mute + volume, persisted --------------------------
+
+    audio_row = QHBoxLayout()
+    mute_box = QCheckBox("mute sounds")
+    mute_box.setChecked(audio_prefs.muted)
+    volume_slider = QSlider(Qt.Orientation.Horizontal)
+    volume_slider.setRange(0, 100)
+    volume_slider.setValue(audio_prefs.volume)
+    volume_slider.setFixedWidth(140)
+    volume_slider.setToolTip(f"volume: {audio_prefs.volume}%")
+
+    def on_mute_toggled(checked: bool) -> None:
+        nonlocal audio_prefs
+        audio_prefs = AudioPrefs(muted=checked, volume=audio_prefs.volume)
+        save_audio_prefs(audio_prefs)
+        volume_slider.setEnabled(not checked)
+
+    def on_volume_released() -> None:
+        nonlocal audio_prefs
+        audio_prefs = AudioPrefs(muted=audio_prefs.muted, volume=volume_slider.value())
+        save_audio_prefs(audio_prefs)
+        volume_slider.setToolTip(f"volume: {audio_prefs.volume}%")
+        cue("ready")  # instant feedback at the new loudness
+
+    mute_box.toggled.connect(on_mute_toggled)
+    volume_slider.sliderReleased.connect(on_volume_released)
+    volume_slider.setEnabled(not audio_prefs.muted)
+    audio_row.addWidget(mute_box)
+    audio_row.addWidget(volume_slider)
+    audio_row.addStretch(1)
+    layout.addLayout(audio_row)
 
     refresh_auth_row()
     window.setCentralWidget(central)

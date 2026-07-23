@@ -16,10 +16,12 @@ must never break a capture.
 
 from __future__ import annotations
 
+import json
 import math
 import random
 import wave
 from array import array
+from dataclasses import dataclass
 from pathlib import Path
 
 RATE = 22050
@@ -123,24 +125,34 @@ def default_sound_dir() -> Path:
     return Path(os.path.expanduser("~")) / ".bosun" / "sounds"
 
 
-def ensure_wav(name: str, base: Path | None = None) -> Path:
-    """Render the named cue to a cached wav, once per VERSION."""
+def ensure_wav(name: str, base: Path | None = None, volume: int = 100) -> Path:
+    """Render the named cue to a cached wav, once per (VERSION, volume).
+    winsound has no volume API, so loudness is baked in at render time;
+    stale variants of the same cue are pruned best-effort."""
+    volume = max(0, min(100, int(volume)))
     base = base or default_sound_dir()
     base.mkdir(parents=True, exist_ok=True)
-    path = base / f"{name}.v{VERSION}.wav"
+    path = base / f"{name}.v{VERSION}.vol{volume:03d}.wav"
     if path.exists():
         return path
+    gain = volume / 100
     samples = RECIPES[name]()
-    frames = array("h", (int(max(-1.0, min(1.0, v)) * 32767) for v in samples))
+    frames = array("h", (int(max(-1.0, min(1.0, v * gain)) * 32767) for v in samples))
     with wave.open(str(path), "wb") as f:
         f.setnchannels(1)
         f.setsampwidth(2)
         f.setframerate(RATE)
         f.writeframes(frames.tobytes())
+    for stale in base.glob(f"{name}.*.wav"):
+        if stale != path:
+            try:
+                stale.unlink()  # may be mid-playback on Windows — skip
+            except OSError:
+                pass
     return path
 
 
-def play_sound(name: str, base: Path | None = None) -> bool:
+def play_sound(name: str, base: Path | None = None, volume: int = 100) -> bool:
     """Fire-and-forget playback; True when a sound was actually played.
     Any failure is swallowed — audio is garnish, never a dependency."""
     try:
@@ -148,7 +160,7 @@ def play_sound(name: str, base: Path | None = None) -> bool:
     except ImportError:
         return False
     try:
-        path = ensure_wav(name, base)
+        path = ensure_wav(name, base, volume)
         winsound.PlaySound(
             str(path),
             winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT,
@@ -156,3 +168,39 @@ def play_sound(name: str, base: Path | None = None) -> bool:
         return True
     except Exception:
         return False
+
+
+# ---- user prefs: mute + volume, persisted next to the wavs ------------
+
+@dataclass(frozen=True)
+class AudioPrefs:
+    muted: bool = False
+    volume: int = 100  # 0-100, the v2 render levels are 100
+
+
+def audio_prefs_path() -> Path:
+    import os
+
+    return Path(os.path.expanduser("~")) / ".bosun" / "audio.json"
+
+
+def load_audio_prefs(path: Path | None = None) -> AudioPrefs:
+    """Missing or corrupt prefs mean defaults — never a startup crash."""
+    path = path or audio_prefs_path()
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return AudioPrefs(
+            muted=bool(data.get("muted", False)),
+            volume=max(0, min(100, int(data.get("volume", 100)))),
+        )
+    except Exception:
+        return AudioPrefs()
+
+
+def save_audio_prefs(prefs: AudioPrefs, path: Path | None = None) -> None:
+    path = path or audio_prefs_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps({"muted": prefs.muted, "volume": prefs.volume}),
+        encoding="utf-8",
+    )
