@@ -132,7 +132,8 @@ def show_confirm_dialog(screen: RefineryScreen, on_submit, vocab: Vocab | None =
     # a user edit is authoritative — drop the uncertainty highlight
     # (connected AFTER filling so setup doesn't trigger it)
     def _on_edit(item):
-        item.setBackground(QColor(0, 0, 0, 0))
+        if item.text().strip():  # emptying a cell is not a confirmation
+            item.setBackground(QColor(0, 0, 0, 0))
         order_warn.setVisible(_any_order_missing())
 
     table.itemChanged.connect(_on_edit)
@@ -141,7 +142,11 @@ def show_confirm_dialog(screen: RefineryScreen, on_submit, vocab: Vocab | None =
     # editor teardown; Esc (RevertModelCache) keeps the highlight
     def _on_editor_closed(_editor, hint):
         item = table.currentItem()
-        if item is not None and hint != QAbstractItemDelegate.EndEditHint.RevertModelCache:
+        if (
+            item is not None
+            and item.text().strip()  # committing emptiness confirms nothing
+            and hint != QAbstractItemDelegate.EndEditHint.RevertModelCache
+        ):
             item.setBackground(QColor(0, 0, 0, 0))
 
     table.itemDelegate().closeEditor.connect(_on_editor_closed)
@@ -165,10 +170,12 @@ def show_confirm_dialog(screen: RefineryScreen, on_submit, vocab: Vocab | None =
     confirm_all.setToolTip("mark every highlighted cell as checked")
 
     def _confirm_all() -> None:
+        # empty cells stay flagged — there is nothing there to confirm,
+        # and a blank order number still skips the order on push
         for row_i in range(table.rowCount()):
             for col_i in range(table.columnCount()):
                 item = table.item(row_i, col_i)
-                if item is not None:
+                if item is not None and item.text().strip():
                     item.setBackground(QColor(0, 0, 0, 0))
 
     confirm_all.clicked.connect(_confirm_all)
