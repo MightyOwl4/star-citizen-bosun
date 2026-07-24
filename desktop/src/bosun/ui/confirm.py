@@ -159,6 +159,19 @@ def show_confirm_dialog(screen: RefineryScreen, on_submit, vocab: Vocab | None =
     buttons = QDialogButtonBox(
         QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
     )
+    # Enter-walking a wall of correct rows is busywork — one click says
+    # "I read them all, they're right" (values untouched, visual only)
+    confirm_all = buttons.addButton("Confirm all", QDialogButtonBox.ButtonRole.ActionRole)
+    confirm_all.setToolTip("mark every highlighted cell as checked")
+
+    def _confirm_all() -> None:
+        for row_i in range(table.rowCount()):
+            for col_i in range(table.columnCount()):
+                item = table.item(row_i, col_i)
+                if item is not None:
+                    item.setBackground(QColor(0, 0, 0, 0))
+
+    confirm_all.clicked.connect(_confirm_all)
     buttons.accepted.connect(
         lambda: (_apply_edits(screen, table, vocab,
                               station_text=station_box.currentText()),
