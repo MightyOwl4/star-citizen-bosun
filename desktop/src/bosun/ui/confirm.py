@@ -73,6 +73,7 @@ def show_confirm_dialog(screen: RefineryScreen, on_submit, vocab: Vocab | None =
         QDialogButtonBox,
         QHBoxLayout,
         QLabel,
+        QPushButton,
         QTableWidget,
         QTableWidgetItem,
         QVBoxLayout,
@@ -118,7 +119,11 @@ def show_confirm_dialog(screen: RefineryScreen, on_submit, vocab: Vocab | None =
     table.setHorizontalHeaderLabels(
         ["Order", "Material", "Quality", "Yield cSCU", "To do", "Done"]
     )
-    highlight = QColor(207, 106, 79, 90)
+    # design language: amber = low-confidence read (verify me),
+    # red = confirmed error (invalid value, or empty mandatory cell)
+    caution_bg = QColor(224, 186, 64, 85)
+    error_bg = QColor(214, 60, 46, 130)
+    clear_bg = QColor(0, 0, 0, 0)
     # confidently resolved materials show their canonical name, not the
     # raw OCR text ("TIN." reads as TIN once matched)
     name_of = {uuid: name for name, uuid in vocab.materials.items()} if vocab else {}
@@ -145,12 +150,12 @@ def show_confirm_dialog(screen: RefineryScreen, on_submit, vocab: Vocab | None =
             if field.conf < UNCERTAIN or field.status not in (
                 FieldStatus.OK, FieldStatus.SNAPPED, FieldStatus.REPAIRED
             ):
-                item.setBackground(highlight)
+                item.setBackground(caution_bg)
             table.setItem(r, c, item)
     layout.addWidget(table)
     hint = QLabel(
-        "highlighted = low-confidence read — correct it, or open the "
-        "cell and press Enter to confirm it as-is"
+        "amber = low-confidence read — correct it, or Enter/Confirm all "
+        "to accept as-is  ·  red = invalid or missing, fix before OK"
     )
     layout.addWidget(hint)
 
@@ -177,11 +182,37 @@ def show_confirm_dialog(screen: RefineryScreen, on_submit, vocab: Vocab | None =
     order_warn.setVisible(_any_order_missing())
     layout.addWidget(order_warn)
 
+    def _blocking_cells() -> set[tuple[int, int]]:
+        return {(r, c) for r, c, _ in _table_problems(table, vocab)}
+
+    def _paint_errors() -> None:
+        """Red on every invalid cell and every empty Order cell — errors
+        are marked the moment they exist, not first at the OK click."""
+        for r, c in _blocking_cells():
+            item = table.item(r, c)
+            if item is not None:
+                item.setBackground(error_bg)
+        for s, n in spans:
+            for i in range(n):
+                item = table.item(s + i, 0)
+                if item is not None and not item.text().strip():
+                    item.setBackground(error_bg)
+
+    _paint_errors()
+
     # a user edit is authoritative — drop the uncertainty highlight
     # (connected AFTER filling so setup doesn't trigger it)
     def _on_edit(item):
-        if item.text().strip():  # emptying a cell is not a confirmation
-            item.setBackground(QColor(0, 0, 0, 0))
+        blocked = _blocking_cells()
+        if (item.row(), item.column()) in blocked:
+            pass  # _paint_errors below turns it red
+        elif item.text().strip():
+            item.setBackground(clear_bg)
+        elif item.column() == 0:
+            item.setBackground(error_bg)  # emptied a mandatory cell
+        else:
+            item.setBackground(caution_bg)  # emptied: back to unconfirmed
+        _paint_errors()
         order_warn.setVisible(_any_order_missing())
 
     table.itemChanged.connect(_on_edit)
@@ -194,8 +225,9 @@ def show_confirm_dialog(screen: RefineryScreen, on_submit, vocab: Vocab | None =
             item is not None
             and item.text().strip()  # committing emptiness confirms nothing
             and hint != QAbstractItemDelegate.EndEditHint.RevertModelCache
+            and (item.row(), item.column()) not in _blocking_cells()
         ):
-            item.setBackground(QColor(0, 0, 0, 0))
+            item.setBackground(clear_bg)
 
     table.itemDelegate().closeEditor.connect(_on_editor_closed)
     # Enter on a selected cell OPENS the editor (Qt's default is F2);
@@ -213,18 +245,25 @@ def show_confirm_dialog(screen: RefineryScreen, on_submit, vocab: Vocab | None =
         QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
     )
     # Enter-walking a wall of correct rows is busywork — one click says
-    # "I read them all, they're right" (values untouched, visual only)
-    confirm_all = buttons.addButton("Confirm all", QDialogButtonBox.ButtonRole.ActionRole)
-    confirm_all.setToolTip("mark every highlighted cell as checked")
+    # "I read them all, they're right" (values untouched, visual only).
+    # Lives apart from OK/Cancel: it reviews, they decide.
+    confirm_all = QPushButton("Confirm all")
+    confirm_all.setToolTip("mark every amber cell as checked")
 
     def _confirm_all() -> None:
-        # empty cells stay flagged — there is nothing there to confirm,
-        # and a blank order number still skips the order on push
+        # empty cells and error cells stay flagged — there is nothing
+        # there to confirm, and blessing an invalid value is corruption
+        blocked = _blocking_cells()
         for row_i in range(table.rowCount()):
             for col_i in range(table.columnCount()):
                 item = table.item(row_i, col_i)
-                if item is not None and item.text().strip():
-                    item.setBackground(QColor(0, 0, 0, 0))
+                if (
+                    item is not None
+                    and item.text().strip()
+                    and (row_i, col_i) not in blocked
+                ):
+                    item.setBackground(clear_bg)
+        _paint_errors()
 
     confirm_all.clicked.connect(_confirm_all)
 
@@ -236,10 +275,7 @@ def show_confirm_dialog(screen: RefineryScreen, on_submit, vocab: Vocab | None =
         # OK refuses while any cell holds an impossible value
         problems = _table_problems(table, vocab)
         if problems:
-            for r, c, _msg in problems:
-                item = table.item(r, c)
-                if item is not None:
-                    item.setBackground(highlight)
+            _paint_errors()
             r, c, msg = problems[0]
             more = f" (+{len(problems) - 1} more)" if len(problems) > 1 else ""
             error_label.setText(f"⚠ row {r + 1}: {msg}{more} — fix or clear the cell")
@@ -254,12 +290,16 @@ def show_confirm_dialog(screen: RefineryScreen, on_submit, vocab: Vocab | None =
     # Enter belongs to the table's cell editor, NOT the OK button —
     # auto-default made a stray Return dispatch the push mid-edit.
     # Explicit click or Ctrl+Enter submits.
-    for b in buttons.buttons():
+    for b in (*buttons.buttons(), confirm_all):
         b.setAutoDefault(False)
         b.setDefault(False)
     QShortcut(QKeySequence("Ctrl+Return"), dialog, activated=buttons.accepted.emit)
     layout.addWidget(error_label)
-    layout.addWidget(buttons)
+    bottom = QHBoxLayout()
+    bottom.addWidget(confirm_all)
+    bottom.addStretch(1)
+    bottom.addWidget(buttons)
+    layout.addLayout(bottom)
     dialog.resize(720, 380)
     # best-effort focus grab: succeeds when the capture came in via a
     # REGISTERED hotkey (Windows grants foreground rights for those);
