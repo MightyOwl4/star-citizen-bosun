@@ -301,6 +301,10 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     log_label = QLabel("scan log")
     layout.addWidget(log_label)
     log_list = QListWidget()
+    # native list rows are padded for touch — single-line log entries
+    # read better dense; height tracks the font so the bump scales it
+    row_h = log_list.fontMetrics().height() + 4
+    log_list.setStyleSheet(f"QListWidget::item {{ height: {row_h}px; padding: 0 2px; }}")
     for e in recent_scans(ledger):
         log_list.addItem(event_line(e))
     layout.addWidget(log_list, 1)
