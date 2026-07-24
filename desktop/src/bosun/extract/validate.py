@@ -346,14 +346,15 @@ def validate_screen(screen: RefineryScreen, vocab: Vocab) -> RefineryScreen:
     match_station(screen.station, vocab)
     for panel in screen.panels:
         _validate_panel(panel, vocab)
-        # footer/banner text sometimes leaks in as rows: no vocabulary
-        # match AND (no usable number OR a section-header name) means
-        # it was never a material row
+        # footer/banner text sometimes leaks in as rows. The leak check
+        # vetoes UNCONDITIONALLY: a broad vocabulary happily fuzzes
+        # "ESULTS" onto some commodity (seen live: a spacesuit), so a
+        # low-confidence match must not launder panel furniture.
         panel.rows = [
             r
             for r in panel.rows
-            if r.material.value is not None
-            or (r.yield_cscu.value is not None and not _is_section_leak(r.material.raw))
+            if not _is_section_leak(r.material.raw)
+            and (r.material.value is not None or r.yield_cscu.value is not None)
         ]
     return screen
 
