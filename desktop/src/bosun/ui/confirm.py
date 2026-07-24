@@ -16,7 +16,7 @@ UNCERTAIN = 0.9
 def show_confirm_dialog(screen: RefineryScreen, on_submit, vocab: Vocab | None = None) -> bool:
     """Returns True when the user submitted, False when dismissed —
     the scan log (feature 009) records which."""
-    from PyQt6.QtCore import Qt
+    from PyQt6.QtCore import Qt, QTimer
     from PyQt6.QtGui import QColor, QKeySequence, QShortcut
     from PyQt6.QtWidgets import (
         QComboBox,
@@ -31,6 +31,9 @@ def show_confirm_dialog(screen: RefineryScreen, on_submit, vocab: Vocab | None =
 
     dialog = QDialog()
     dialog.setWindowTitle(f"Bosun — refinery capture ({screen.extractor})")
+    # topmost keeps the dialog visible over the borderless/fullscreen
+    # game even when Windows refuses to hand us keyboard focus
+    dialog.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
     layout = QVBoxLayout(dialog)
 
     # the station is a push prerequisite, so an unresolved read must be
@@ -155,6 +158,10 @@ def show_confirm_dialog(screen: RefineryScreen, on_submit, vocab: Vocab | None =
     QShortcut(QKeySequence("Ctrl+Return"), dialog, activated=buttons.accepted.emit)
     layout.addWidget(buttons)
     dialog.resize(720, 380)
+    # best-effort focus grab: succeeds when the capture came in via a
+    # REGISTERED hotkey (Windows grants foreground rights for those);
+    # otherwise it is quietly ignored and topmost still shows the dialog
+    QTimer.singleShot(0, lambda: (dialog.raise_(), dialog.activateWindow()))
     return dialog.exec() == QDialog.DialogCode.Accepted
 
 
