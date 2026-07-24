@@ -45,29 +45,31 @@ def reread_digits(img_bgr: np.ndarray, bbox: Quad, kind: str = "int") -> tuple[s
     y0, y1 = max(0, int(min(ys)) - pad), min(img_bgr.shape[0], int(max(ys)) + pad)
     if x1 - x0 < 3 or y1 - y0 < 3:
         return "", 0.0
-    crop = cv2.cvtColor(img_bgr[y0:y1, x0:x1], cv2.COLOR_BGR2GRAY)
-    crop = cv2.resize(crop, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
+    gray = cv2.cvtColor(img_bgr[y0:y1, x0:x1], cv2.COLOR_BGR2GRAY)
     whitelist = {"int": "0123456789", "decimal": "0123456789.", "time": "0123456789hms "}[kind]
     if _tesseract_available is not False:
         import pytesseract
 
+        crop = cv2.resize(gray, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
         _, binary = cv2.threshold(crop, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
         try:
             text = pytesseract.image_to_string(
                 binary, config=f"--psm 7 -c tessedit_char_whitelist={whitelist}"
             ).strip()
             _tesseract_available = True
-            return text, (0.9 if text else 0.0)
+            if text:
+                return text, 0.9
         except Exception:  # TesseractNotFoundError et al.
             _tesseract_available = False
-    # no tesseract binary on this machine — a rapidocr pass over the
-    # zoomed crop is a weaker second opinion (same engine, different
-    # scale), but it beats the layer silently sitting out
+    # tesseract absent OR blank (thin lone digits routinely defeat its
+    # binarized pass) — rapidocr over a 6x zoom is the second chance;
+    # measured on the MIC-L5 order digit: tesseract 0/4 PSMs, rapidocr
+    # reads it at conf 0.83
+    crop = cv2.resize(gray, None, fx=6, fy=6, interpolation=cv2.INTER_CUBIC)
     words = run_rapidocr(cv2.cvtColor(crop, cv2.COLOR_GRAY2BGR))
-    text = "".join(
-        ch
-        for w in sorted(words, key=lambda w: w.left)
-        for ch in w.text
-        if ch in whitelist
-    )
+    raw = "".join(w.text for w in sorted(words, key=lambda w: w.left))
+    if kind in ("int", "decimal"):
+        # lone thin glyphs come back as lookalike letters — repair them
+        raw = raw.translate(str.maketrans("OoIl|SZBGqA", "00111528694"))
+    text = "".join(ch for ch in raw if ch in whitelist)
     return text, (0.75 if text else 0.0)

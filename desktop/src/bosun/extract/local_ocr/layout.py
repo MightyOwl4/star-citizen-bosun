@@ -274,7 +274,9 @@ def parse_panel(words: list[WordBox]) -> WorkOrderPanel:
         ow = min(order_words, key=lambda w: w.cy)
         h = ow.height
         x0, x1 = ow.right + 2, ow.right + 2 + max(40.0, ow.right - ow.left)
-        y0, y1 = ow.cy - h, ow.cy + h
+        # tight vertical band: the COMPLETED hazard stripes sit right
+        # above the label and poison the re-read when included
+        y0, y1 = ow.cy - h * 0.7, ow.cy + h * 0.7
         order_no = Field(None, "", 0.0, FieldStatus.MISSING, "rapidocr",
                          ((x0, y0), (x1, y0), (x1, y1), (x0, y1)))
 
