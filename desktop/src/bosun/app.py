@@ -65,6 +65,15 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
 
     app = QApplication([])
 
+    # stock Qt text runs a notch small next to the RSI launcher — bump
+    # ~12% app-wide so Bosun reads at the same size as its neighbour
+    base_font = app.font()
+    if base_font.pointSizeF() > 0:
+        base_font.setPointSizeF(base_font.pointSizeF() * 1.12)
+    else:  # pixel-sized fonts (rare) scale the same way
+        base_font.setPixelSize(round(base_font.pixelSize() * 1.12))
+    app.setFont(base_font)
+
     IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".bmp", ".webp"}
 
     class Bridge(QObject):
