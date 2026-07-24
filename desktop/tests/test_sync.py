@@ -199,6 +199,12 @@ class FakeTable:
     def item(self, r, c):
         return FakeItem(self._grid[r][c])
 
+    def rowCount(self):  # noqa: N802 (Qt API)
+        return len(self._grid)
+
+    def columnCount(self):  # noqa: N802 (Qt API)
+        return 6
+
 
 def test_dialog_edits_apply_material_and_order(vocab):
     from bosun.ui.confirm import _apply_edits
@@ -227,6 +233,30 @@ def test_dialog_order_edit_on_any_row_applies(vocab):
         ["4", "TUNGSTEN", "902", "73", "73", "1"],
     ]), vocab)
     assert p.order_no.value == 4
+
+
+def test_dialog_blocks_garbage_before_the_push(vocab):
+    # the corruption gate: typed q1500, off-tier qualities, and leftover
+    # OCR digit-garbage must never reach the ledger
+    from bosun.ui.confirm import _table_problems
+
+    bad = FakeTable([
+        ["1", "TUNGSTEN", "1500", "253", "249", "4"],     # beyond any tier
+        ["1", "TUNGSTEN", "859", "73", "73", "1"],        # not a TUNGSTEN tier
+        ["0", "TUNGSTEN", "858", "2530249", "", ""],      # order 0 + fine yield
+        ["1", "MYSTERYORE", "999", "73", "73", "1"],      # unknown material: range only
+        ["1", "TUNGSTEN", "858", "302 73 73", "", ""],    # OCR junk in yield
+    ])
+    problems = {(r, c) for r, c, _ in _table_problems(bad, vocab)}
+    assert (0, 2) in problems
+    assert (1, 2) in problems
+    assert (2, 0) in problems
+    assert (2, 3) not in problems  # digits are digits, even big ones, for yield
+    assert (3, 2) not in problems  # 999 within range, material unknown
+    assert (4, 3) in problems
+
+    clean = FakeTable([["1", "TUNGSTEN", "858", "253", "249", "4"]])
+    assert _table_problems(clean, vocab) == []
 
 
 def test_scroll_capture_beats_transferred_key_collision():

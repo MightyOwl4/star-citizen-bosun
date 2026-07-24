@@ -13,6 +13,54 @@ from bosun.vocab import Vocab
 UNCERTAIN = 0.9
 
 
+def _quality_problem(mat_text: str, quality_text: str, vocab: Vocab | None) -> str | None:
+    """Refinery yields only ever carry tier-constant qualities — a typed
+    (or OCR-leftover) value off the material's tier table is garbage."""
+    t = quality_text.strip()
+    if not t:
+        return None
+    if not t.isdigit():
+        return "quality must be a number"
+    q = int(t)
+    if vocab is not None:
+        uuid = {n.upper(): u for n, u in vocab.materials.items()}.get(
+            mat_text.strip().upper()
+        )
+        tiers = vocab.tiers.get(uuid) if uuid else None
+        if tiers:
+            if q in tiers:
+                return None
+            nearest = min(tiers, key=lambda tier: abs(tier - q))
+            return f"{q} is not a {mat_text} tier (nearest: {nearest})"
+    if not 0 <= q <= 1000:
+        return "quality is 0-1000"
+    return None
+
+
+def _table_problems(table, vocab: Vocab | None) -> list[tuple[int, int, str]]:
+    """(row, col, message) for every cell that must not reach the push.
+    ALL cells are checked, not only edits: _apply_edits re-applies any
+    digit text as a value, so displayed OCR garbage would push too."""
+    problems: list[tuple[int, int, str]] = []
+
+    def text(r: int, c: int) -> str:
+        item = table.item(r, c)
+        return (item.text() if item else "").strip()
+
+    for r in range(table.rowCount()):
+        order = text(r, 0)
+        if order and (not order.isdigit() or int(order) < 1):
+            problems.append((r, 0, "order numbers start at 1"))
+        quality = _quality_problem(text(r, 1), text(r, 2), vocab)
+        if quality:
+            problems.append((r, 2, quality))
+        for c in (3, 4, 5):
+            t = text(r, c)
+            if t and not t.isdigit():
+                problems.append((r, c, "must be a whole number"))
+    return problems
+
+
 def show_confirm_dialog(screen: RefineryScreen, on_submit, vocab: Vocab | None = None) -> bool:
     """Returns True when the user submitted, False when dismissed —
     the scan log (feature 009) records which."""
@@ -179,10 +227,29 @@ def show_confirm_dialog(screen: RefineryScreen, on_submit, vocab: Vocab | None =
                     item.setBackground(QColor(0, 0, 0, 0))
 
     confirm_all.clicked.connect(_confirm_all)
-    buttons.accepted.connect(
-        lambda: (_apply_edits(screen, table, vocab,
-                              station_text=station_box.currentText()),
-                 on_submit(screen), dialog.accept()))
+
+    error_label = QLabel()
+    error_label.setVisible(False)
+
+    def _on_ok() -> None:
+        # the corruption gate: garbage values never leave this dialog —
+        # OK refuses while any cell holds an impossible value
+        problems = _table_problems(table, vocab)
+        if problems:
+            for r, c, _msg in problems:
+                item = table.item(r, c)
+                if item is not None:
+                    item.setBackground(highlight)
+            r, c, msg = problems[0]
+            more = f" (+{len(problems) - 1} more)" if len(problems) > 1 else ""
+            error_label.setText(f"⚠ row {r + 1}: {msg}{more} — fix or clear the cell")
+            error_label.setVisible(True)
+            return
+        _apply_edits(screen, table, vocab, station_text=station_box.currentText())
+        on_submit(screen)
+        dialog.accept()
+
+    buttons.accepted.connect(_on_ok)
     buttons.rejected.connect(dialog.reject)
     # Enter belongs to the table's cell editor, NOT the OK button —
     # auto-default made a stray Return dispatch the push mid-edit.
@@ -191,6 +258,7 @@ def show_confirm_dialog(screen: RefineryScreen, on_submit, vocab: Vocab | None =
         b.setAutoDefault(False)
         b.setDefault(False)
     QShortcut(QKeySequence("Ctrl+Return"), dialog, activated=buttons.accepted.emit)
+    layout.addWidget(error_label)
     layout.addWidget(buttons)
     dialog.resize(720, 380)
     # best-effort focus grab: succeeds when the capture came in via a
