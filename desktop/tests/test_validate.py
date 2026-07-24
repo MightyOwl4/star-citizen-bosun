@@ -22,6 +22,27 @@ def raw_station(raw: str) -> Field[str]:
     return Field(None, raw, 0.6, FieldStatus.LOW_CONF, "test")
 
 
+def test_section_header_leak_row_is_dropped(vocab):
+    # "// RESULTS 02" leaked through as row "ESULTS / 2" at MIC-L5 when
+    # the footer anchor misread — furniture with numbers is still not ore
+    from bosun.extract.models import MaterialRow, RefineryScreen, WorkOrderPanel
+
+    def f(v, raw):
+        return Field(v, raw, 0.6, FieldStatus.LOW_CONF, "test")
+
+    leak = MaterialRow(material=f(None, "ESULTS"), quality=f(2, "2"),
+                       yield_cscu=f(2, "2"), todo_cscu=f(0, "0"), done_cscu=f(2, "2"))
+    real = MaterialRow(material=f(None, "TUNGSTEN"), quality=f(858, "858"),
+                       yield_cscu=f(253, "253"), todo_cscu=f(249, "249"),
+                       done_cscu=f(4, "4"))
+    panel = WorkOrderPanel(order_no=f(1, "1"), rows=[leak, real],
+                           total_yield_cscu=f(None, ""), time_remaining_s=f(None, ""))
+    screen = RefineryScreen(station=f(None, "RUIN STATION"), panels=[panel],
+                            extractor="test")
+    validate_screen(screen, vocab)
+    assert [r.material.raw for r in screen.panels[0].rows] == ["TUNGSTEN"]
+
+
 def test_station_fused_spaceless_title_snaps(vocab):
     f = match_station(raw_station("MIC-L5MODERNICARUSSTATION"), vocab)
     assert f.value == ICARUS

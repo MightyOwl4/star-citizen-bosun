@@ -328,16 +328,32 @@ def match_station(field: Field[str], vocab: Vocab) -> Field[str]:
     return field
 
 
+# panel furniture that masquerades as material rows when the footer
+# anchor misreads and the table body runs long ("// RESULTS 02" came
+# through as row "ESULTS / 2" at MIC-L5)
+_SECTION_LEAKS = (
+    "RESULTS", "DETAILS", "PROCESSING", "MATERIALS", "YIELDED",
+    "YIELD", "SELECTED", "COMPLETE",
+)
+
+
+def _is_section_leak(raw: str) -> bool:
+    t = re.sub(r"[^A-Za-z]", "", raw).upper()
+    return bool(t) and any(fuzz.ratio(t, s) >= 80 for s in _SECTION_LEAKS)
+
+
 def validate_screen(screen: RefineryScreen, vocab: Vocab) -> RefineryScreen:
     match_station(screen.station, vocab)
     for panel in screen.panels:
         _validate_panel(panel, vocab)
         # footer/banner text sometimes leaks in as rows: no vocabulary
-        # match AND no usable number means it was never a material row
+        # match AND (no usable number OR a section-header name) means
+        # it was never a material row
         panel.rows = [
             r
             for r in panel.rows
-            if not (r.material.value is None and r.yield_cscu.value is None)
+            if r.material.value is not None
+            or (r.yield_cscu.value is not None and not _is_section_leak(r.material.raw))
         ]
     return screen
 

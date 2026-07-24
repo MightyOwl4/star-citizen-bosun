@@ -19,6 +19,7 @@ def show_confirm_dialog(screen: RefineryScreen, on_submit, vocab: Vocab | None =
     from PyQt6.QtCore import Qt, QTimer
     from PyQt6.QtGui import QColor, QKeySequence, QShortcut
     from PyQt6.QtWidgets import (
+        QAbstractItemDelegate,
         QComboBox,
         QDialog,
         QDialogButtonBox,
@@ -99,6 +100,11 @@ def show_confirm_dialog(screen: RefineryScreen, on_submit, vocab: Vocab | None =
                 item.setBackground(highlight)
             table.setItem(r, c, item)
     layout.addWidget(table)
+    hint = QLabel(
+        "highlighted = low-confidence read — correct it, or open the "
+        "cell and press Enter to confirm it as-is"
+    )
+    layout.addWidget(hint)
 
     # an unnumbered order is SKIPPED on push — say so up front instead
     # of leaving a quiet payload line in the scan log after the fact
@@ -130,6 +136,15 @@ def show_confirm_dialog(screen: RefineryScreen, on_submit, vocab: Vocab | None =
         order_warn.setVisible(_any_order_missing())
 
     table.itemChanged.connect(_on_edit)
+    # committing an editor WITHOUT changing the text is the human saying
+    # "checked, it's right" — itemChanged never fires then, so hook the
+    # editor teardown; Esc (RevertModelCache) keeps the highlight
+    def _on_editor_closed(_editor, hint):
+        item = table.currentItem()
+        if item is not None and hint != QAbstractItemDelegate.EndEditHint.RevertModelCache:
+            item.setBackground(QColor(0, 0, 0, 0))
+
+    table.itemDelegate().closeEditor.connect(_on_editor_closed)
     # Enter on a selected cell OPENS the editor (Qt's default is F2);
     # WidgetShortcut scope keeps it away from an open editor's commit
     def _edit_current():
