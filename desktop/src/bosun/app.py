@@ -339,6 +339,11 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     audio_row.addWidget(mute_box)
     audio_row.addWidget(volume_slider)
     audio_row.addStretch(1)
+    # closing the window only minimizes to the tray — give the window
+    # itself a real way out instead of a trip to the tray context menu
+    exit_btn = QPushButton("Exit")
+    exit_btn.clicked.connect(app.quit)
+    audio_row.addWidget(exit_btn)
     layout.addLayout(audio_row)
 
     refresh_auth_row()
