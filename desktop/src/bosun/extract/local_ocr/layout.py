@@ -267,6 +267,16 @@ def parse_panel(words: list[WordBox]) -> WorkOrderPanel:
                 order_no = Field(int(digits), neighbor.text, neighbor.conf,
                                  FieldStatus.OK, "rapidocr", neighbor.quad)
                 break
+    if order_no.value is None and order_words:
+        # the lone digit is often too small for the OCR pass (misses
+        # 100% at MIC-L5) — leave a hunting region right of the label
+        # so the targeted re-read can dig the number out of the pixels
+        ow = min(order_words, key=lambda w: w.cy)
+        h = ow.height
+        x0, x1 = ow.right + 2, ow.right + 2 + max(40.0, ow.right - ow.left)
+        y0, y1 = ow.cy - h, ow.cy + h
+        order_no = Field(None, "", 0.0, FieldStatus.MISSING, "rapidocr",
+                         ((x0, y0), (x1, y0), (x1, y1), (x0, y1)))
 
     rows: list[MaterialRow] = []
     rows_truncated = False

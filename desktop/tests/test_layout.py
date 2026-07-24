@@ -44,6 +44,17 @@ def test_station_panel_header_words_are_banned():
     assert "PROFILE" not in field.raw
 
 
+def test_missing_order_number_leaves_hunting_region():
+    # the lone digit vanished from OCR — the field stays MISSING but
+    # carries a bbox right of the label for the targeted re-read
+    words = [w for w in icarus_words() if not (w.text == "1" and w.cy < 110)]
+    screen = reconstruct(words, 1100, 600)
+    f = screen.panels[0].order_no
+    assert f.value is None
+    assert f.bbox is not None
+    assert min(p[0] for p in f.bbox) >= 700  # right of the ORDER label
+
+
 def test_missing_cell_padded():
     words = [w for w in icarus_words() if not (w.text == "4" and w.cy < 170)]
     screen = reconstruct(words, 1100, 600)

@@ -38,10 +38,6 @@ def reread_digits(img_bgr: np.ndarray, bbox: Quad, kind: str = "int") -> tuple[s
     OPTIONAL: the host may lack the tesseract binary (the dev container
     bundles it) — then this second opinion silently sits out."""
     global _tesseract_available
-    if _tesseract_available is False:
-        return "", 0.0
-    import pytesseract
-
     xs = [p[0] for p in bbox]
     ys = [p[1] for p in bbox]
     pad = 4
@@ -51,14 +47,27 @@ def reread_digits(img_bgr: np.ndarray, bbox: Quad, kind: str = "int") -> tuple[s
         return "", 0.0
     crop = cv2.cvtColor(img_bgr[y0:y1, x0:x1], cv2.COLOR_BGR2GRAY)
     crop = cv2.resize(crop, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
-    _, crop = cv2.threshold(crop, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
     whitelist = {"int": "0123456789", "decimal": "0123456789.", "time": "0123456789hms "}[kind]
-    try:
-        text = pytesseract.image_to_string(
-            crop, config=f"--psm 7 -c tessedit_char_whitelist={whitelist}"
-        ).strip()
-    except Exception:  # TesseractNotFoundError et al. — sit out
-        _tesseract_available = False
-        return "", 0.0
-    _tesseract_available = True
-    return text, (0.9 if text else 0.0)
+    if _tesseract_available is not False:
+        import pytesseract
+
+        _, binary = cv2.threshold(crop, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+        try:
+            text = pytesseract.image_to_string(
+                binary, config=f"--psm 7 -c tessedit_char_whitelist={whitelist}"
+            ).strip()
+            _tesseract_available = True
+            return text, (0.9 if text else 0.0)
+        except Exception:  # TesseractNotFoundError et al.
+            _tesseract_available = False
+    # no tesseract binary on this machine — a rapidocr pass over the
+    # zoomed crop is a weaker second opinion (same engine, different
+    # scale), but it beats the layer silently sitting out
+    words = run_rapidocr(cv2.cvtColor(crop, cv2.COLOR_GRAY2BGR))
+    text = "".join(
+        ch
+        for w in sorted(words, key=lambda w: w.left)
+        for ch in w.text
+        if ch in whitelist
+    )
+    return text, (0.75 if text else 0.0)

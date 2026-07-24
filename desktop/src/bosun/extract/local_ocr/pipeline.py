@@ -98,6 +98,21 @@ class LocalOcrExtractor:
 
     def _reread_uncertain(self, screen: RefineryScreen, img: np.ndarray) -> None:
         """Second opinion for numeric cells validation could not bless."""
+        # missing order numbers carry a hunting region (right of the
+        # WORK ORDER label) — the lone digit is routinely too small for
+        # the full pass, and without a number a new order can't push
+        for panel in screen.panels:
+            f = panel.order_no
+            if f.value is not None or f.bbox is None:
+                continue
+            text, conf = engine.reread_digits(img, f.bbox, "int")
+            value = parse_int(text) if text else None
+            # zero-padded hits are the "// DETAILS 01" tags, not orders
+            if value is not None and value >= 1 and not text.startswith("0"):
+                f.raw, f.value, f.conf = text, value, conf
+                f.source = "reread"
+                f.status = FieldStatus.LOW_CONF
+        infer_missing_order_numbers(screen.panels)
         for panel in screen.panels:
             for row in panel.rows:
                 for f in (row.quality, row.yield_cscu, row.todo_cscu, row.done_cscu):
