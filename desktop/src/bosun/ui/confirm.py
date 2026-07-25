@@ -282,7 +282,19 @@ def show_confirm_dialog(screen: RefineryScreen, on_submit, vocab: Vocab | None =
             error_label.setVisible(True)
             return
         _apply_edits(screen, table, vocab, station_text=station_box.currentText())
-        on_submit(screen)
+        # station is a push prerequisite: push_screen refuses without it,
+        # and an exception inside a Qt slot ABORTS the process — gate it
+        # here with the same error language as invalid cells
+        if vocab is not None and screen.station.value is None:
+            error_label.setText("⚠ station unresolved — pick it from the list")
+            error_label.setVisible(True)
+            return
+        try:
+            on_submit(screen)
+        except Exception as e:  # push failed: show it, keep the dialog
+            error_label.setText(f"⚠ push failed: {str(e)[:160]}")
+            error_label.setVisible(True)
+            return
         dialog.accept()
 
     buttons.accepted.connect(_on_ok)

@@ -128,8 +128,15 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
             record(source, "error", detail="push blocked: not signed in")
             return
         debug: list[str] = []
-        counts = push_screen(s, config.supabase_url, config.supabase_key,
-                             tokens.access_token, tokens.user_id, debug_log=debug)
+        try:
+            counts = push_screen(s, config.supabase_url, config.supabase_key,
+                                 tokens.access_token, tokens.user_id, debug_log=debug)
+        except Exception as e:
+            # scan log + sound here; the re-raise lets the confirm
+            # dialog display the failure and stay open for a retry
+            cue("failed")
+            record(source, "error", detail=f"push failed: {str(e)[:180]}")
+            raise
         if counts["orders"] == 0 and counts["yields"] == 0:
             # "pushed 0 orders" reads like success — spell out the why
             cue("failed")
