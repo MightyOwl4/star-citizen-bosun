@@ -267,12 +267,6 @@
 }
 
 // the planning hand-off (015)
-.wishlistBtn {
-  @include mixins.btn-primary;
-
-  font-size: 0.8rem;
-}
-
 .presetRename {
   background: transparent;
   border: 0;

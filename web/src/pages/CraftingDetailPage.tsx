@@ -166,9 +166,10 @@ export function CraftingDetailPage() {
   const [qualitiesMax, setQualitiesMax] = useState<Record<number, number>>({});
   // the loaded preset the configurator is linked to (011)
   const [linkedId, setLinkedId] = useState<number | null>(null);
-  // "+ Wishlist" (015) — flips to a checkmark after landing
+  // "+ Wishlist" (015) — per preset card; a card flips to a checkmark
+  // after its preset lands
   const addToWishlist = useAddWishlistEntry();
-  const [wishlistAdded, setWishlistAdded] = useState(false);
+  const [wishlistedIds, setWishlistedIds] = useState<ReadonlySet<number>>(new Set());
   const initializedFor = useRef<string | null>(null);
 
   // Baseline = the T3 constant (bracket 700–799): reasonably accessible
@@ -508,27 +509,6 @@ export function CraftingDetailPage() {
         >
           Reset
         </button>
-        {/* wishlist entries follow their preset LIVE — an entry without
-            one would surface baseline numbers the user never chose, so
-            the button demands a linked preset (save/load one first) */}
-        <button
-          className={styles.wishlistBtn}
-          disabled={addToWishlist.isPending || linkedId === null}
-          title={
-            linkedId !== null
-              ? 'plan this craft — the linked preset rides along, live'
-              : 'save or load a preset first — wishlist entries follow their preset live'
-          }
-          onClick={() => {
-            if (linkedId === null) return;
-            addToWishlist.mutate(
-              { blueprintUuid: bp.uuid, presetId: linkedId },
-              { onSuccess: () => setWishlistAdded(true) },
-            );
-          }}
-        >
-          {wishlistAdded ? '✓ wishlisted' : '+ Wishlist'}
-        </button>
       </div>
 
 
@@ -709,9 +689,12 @@ export function CraftingDetailPage() {
 
       <aside className={styles.presetCol}>
         {presets.length === 0 && (
-          <p className={styles.hint}>
-            No presets yet — dial in the sliders and save the first one below.
-          </p>
+          <>
+            <p className={styles.hint}>Only saved presets can be wishlisted.</p>
+            <p className={styles.hint}>
+              No presets yet — dial in the sliders and save the first one below.
+            </p>
+          </>
         )}
         {presets.map((p) => {
           const isLinked = p.id === linkedId;
@@ -834,6 +817,22 @@ export function CraftingDetailPage() {
                     Load
                   </button>
                 )}
+                <button
+                  className={styles.presetBtn}
+                  disabled={addToWishlist.isPending}
+                  title="plan this craft — this preset rides along, live"
+                  onClick={() =>
+                    addToWishlist.mutate(
+                      { blueprintUuid: bp.uuid, presetId: p.id },
+                      {
+                        onSuccess: () =>
+                          setWishlistedIds((s) => new Set(s).add(p.id)),
+                      },
+                    )
+                  }
+                >
+                  {wishlistedIds.has(p.id) ? '✓ wishlisted' : '+ Wishlist'}
+                </button>
                 <button
                   className={styles.presetDelete}
                   title="delete preset"
