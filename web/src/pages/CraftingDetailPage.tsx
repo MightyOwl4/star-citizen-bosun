@@ -508,15 +508,19 @@ export function CraftingDetailPage() {
         >
           Reset
         </button>
+        {/* wishlist entries follow their preset LIVE — an entry without
+            one would surface baseline numbers the user never chose, so
+            the button demands a linked preset (save/load one first) */}
         <button
           className={styles.wishlistBtn}
-          disabled={addToWishlist.isPending}
+          disabled={addToWishlist.isPending || linkedId === null}
           title={
             linkedId !== null
               ? 'plan this craft — the linked preset rides along, live'
-              : 'plan this craft — your default preset (or the T3 baseline) rides along'
+              : 'save or load a preset first — wishlist entries follow their preset live'
           }
           onClick={() => {
+            if (linkedId === null) return;
             addToWishlist.mutate(
               { blueprintUuid: bp.uuid, presetId: linkedId },
               { onSuccess: () => setWishlistAdded(true) },
