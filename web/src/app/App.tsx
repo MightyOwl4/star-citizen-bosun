@@ -16,6 +16,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 import { HomePage } from '@/pages/HomePage';
+import { ChangelogPage } from '@/pages/ChangelogPage';
 import { CraftingPage } from '@/pages/CraftingPage';
 import { CraftingDetailPage } from '@/pages/CraftingDetailPage';
 import { CatalogPage } from '@/pages/CatalogPage';
@@ -85,6 +86,9 @@ export function App() {
         />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/thanks" element={<ThanksPage />} />
+        {/* public: what changed, release by release — the footer
+            version deep-links its own entry */}
+        <Route path="/changelog" element={<ChangelogPage />} />
         {/* public teaser — propaganda may be consumed while signed out */}
         <Route path="/capture" element={<CapturePage />} />
         <Route path="/inventory" element={<Navigate to="/materials" replace />} />

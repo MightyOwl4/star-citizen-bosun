@@ -167,4 +167,11 @@
   font-size: 0.68rem;
   color: var(--text-secondary);
   white-space: nowrap;
+  // it links to /changelog now — quiet until hovered
+  text-decoration: none;
+
+  &:hover {
+    color: var(--text-primary);
+    text-decoration: underline;
+  }
 }
