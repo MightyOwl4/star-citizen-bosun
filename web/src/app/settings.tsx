@@ -75,7 +75,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
   const signedIn = session !== null;
 
-  const { data: record } = useQuery({
+  const { data: record, isError } = useQuery({
     queryKey: queryKeys.settings(userId ?? ''),
     enabled: signedIn,
     queryFn: () => fetchUserSettings(userId!),
@@ -90,12 +90,19 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   // the upsert runs — a fresh account never flashes defaults.
   const effective = useMemo(() => {
     if (!signedIn) return { prefs: anonPrefs, theme: anonTheme };
-    if (record === undefined) return null; // gated below, like RequireAuth
+    if (record === undefined) {
+      // account store unreachable (outage, missing migration — the
+      // user_settings 404s of web-0.3.6 blanked the whole app): run on
+      // the local copy, change nothing, migrate nothing. Settings are
+      // never worth blocking the app over.
+      if (isError) return { prefs: loadPreferences(), theme: storedTheme() };
+      return null; // still loading — gated below, like RequireAuth
+    }
     if (handoffAction(Object.keys(record).length === 0, frontendPresent()) === 'migrate') {
       return { prefs: loadPreferences(), theme: storedTheme() };
     }
     return { prefs: prefsFromRecord(record), theme: themeFromRecord(record) };
-  }, [signedIn, record, anonPrefs, anonTheme]);
+  }, [signedIn, record, isError, anonPrefs, anonTheme]);
 
   // ---- the authentication handoff, once per account -----------------
   const handedOff = useRef<string | null>(null);

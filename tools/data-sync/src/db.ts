@@ -382,6 +382,7 @@ export async function writeSnapshot(
   trigger: Trigger,
   source = 'sc-wiki-api',
   force = false,
+  carryForwardCraftingFrom: number | null = null,
 ): Promise<SyncResult> {
   const client = await pool.connect();
   const fetchedAt = new Date();
@@ -594,6 +595,39 @@ export async function writeSnapshot(
       ['game_version_id', 'item_uuid', 'grp', 'key', 'value_num', 'value_text'],
       snapshot.itemStats.map((s) => [versionId, s.item_uuid, s.grp, s.key, s.num, s.text]),
     );
+
+    // scmdb was unreachable: clone the previous version's crafting
+    // tables, filtered to blueprints/items/materials that still exist
+    // in THIS snapshot (the FKs are composite per-version). Stale
+    // beats gutted; crafting_meta keeps the old scmdb_version as
+    // provenance of what the carried data was built from.
+    if (carryForwardCraftingFrom !== null) {
+      const copies: Array<[table: string, cols: string, keep: string]> = [
+        ['crafting_properties', 'key, name, unit, category', 'true'],
+        ['blueprint_slots', 'blueprint_uuid, ordinal, name',
+         'exists (select 1 from blueprints b where b.game_version_id = $1 and b.uuid = t.blueprint_uuid)'],
+        ['blueprint_slot_options',
+         'blueprint_uuid, slot_ordinal, ordinal, kind, material_uuid, item_uuid, quantity, min_quality',
+         'exists (select 1 from blueprints b where b.game_version_id = $1 and b.uuid = t.blueprint_uuid)'],
+        ['blueprint_slot_modifiers',
+         'blueprint_uuid, slot_ordinal, ordinal, property_key, start_quality, end_quality, modifier_at_start, modifier_at_end',
+         'exists (select 1 from blueprints b where b.game_version_id = $1 and b.uuid = t.blueprint_uuid)'],
+        ['crafting_meta', 'scmdb_version, dismantle_efficiency, dismantle_time_seconds', 'true'],
+        ['dismantle_blacklist', 'material_uuid',
+         'exists (select 1 from materials m where m.game_version_id = $1 and m.uuid = t.material_uuid)'],
+        ['item_stats', 'item_uuid, grp, key, value_num, value_text',
+         'exists (select 1 from items i where i.game_version_id = $1 and i.uuid = t.item_uuid)'],
+      ];
+      for (const [table, cols, keep] of copies) {
+        const res = await client.query(
+          `insert into ${table} (game_version_id, ${cols})
+             select $1, ${cols} from ${table} t
+            where t.game_version_id = $2 and ${keep}`,
+          [versionId, carryForwardCraftingFrom],
+        );
+        console.log(`[sync] carried forward ${table}: ${res.rowCount} rows`);
+      }
+    }
 
     const prevVersion = await client.query(
       `select id from game_versions

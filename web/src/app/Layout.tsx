@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet } from 'react-router';
 import { AuthMenu } from '@/components/AuthMenu/AuthMenu';
 import { useAuth } from '@/lib/auth';
-import { AnvilIcon, CrateIcon, GearIcon, PickaxeIcon, ScalesIcon } from '@/components/Icons/Icons';
+import { AnvilIcon, CrateIcon, GearIcon, PickaxeIcon, ScalesIcon, StarIcon } from '@/components/Icons/Icons';
 import { Logo } from '@/components/Logo/Logo';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher/ThemeSwitcher';
 import { VersionSelector } from '@/components/VersionSelector/VersionSelector';
@@ -67,6 +67,10 @@ export function Layout() {
               <AnvilIcon size={20} />
               Crafting
             </NavLink>
+            <NavLink to="/wishlist" className={link} onClick={close}>
+              <StarIcon size={20} />
+              Wishlist
+            </NavLink>
             <NavLink to="/trade" className={link} onClick={close}>
               <ScalesIcon size={20} />
               Trade
@@ -114,12 +118,16 @@ export function Layout() {
         <NavLink to="/privacy" className={styles.footerLink}>
           Privacy
         </NavLink>
-        <span
+        <NavLink
+          to={`/changelog#v${__APP_VERSION__}`}
           className={styles.version}
-          title={__APP_COMMIT__ ? `deploy ${__APP_COMMIT__}` : 'local build'}
+          title={
+            (__APP_COMMIT__ ? `deploy ${__APP_COMMIT__}` : 'local build') +
+            ' — see what changed'
+          }
         >
           v{__APP_VERSION__}
-        </span>
+        </NavLink>
       </footer>
     </div>
   );

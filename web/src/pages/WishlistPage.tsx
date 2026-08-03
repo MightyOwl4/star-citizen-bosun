@@ -1,0 +1,514 @@
+/**
+ * Wishlist (feature 015): the crafting planning surface. Entries are
+ * blueprint × count × a LIVE preset link, ordered inside three
+ * importance tiers. Allocation is global — every entry competes for
+ * the same stock per material in (offset DESC, tier, position) order —
+ * and pricing answers both "what does the gap cost to buy" and "what
+ * is the product worth", per click for range presets.
+ */
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router';
+import { useGameVersion } from '@/app/gameVersion';
+import {
+  useBlueprints,
+  useBlueprintSlots,
+  useItems,
+  useMaterials,
+  useSlotOptions,
+} from '@/lib/api/crafting';
+import { useAllQualityTiers, useHoldings } from '@/lib/api/materials';
+import { useCommodityAverages, useMarketAverages } from '@/lib/api/prices';
+import {
+  useAllPresets,
+  useRemoveWishlistEntry,
+  useSetWishlistOffset,
+  useSwapWishlistPositions,
+  useUpdateWishlistEntry,
+  useWishlist,
+  type WishlistEntryRow,
+  type WishlistPreset,
+} from '@/lib/api/wishlist';
+import { formatAuec } from '@/lib/auec';
+import { displayMaterialName } from '@/lib/elementCodes';
+import { formatQty } from '@/lib/quantity';
+import {
+  buildPriceBook,
+  resolveBuyPrice,
+  resolveSellPrice,
+} from '@/lib/trade';
+import {
+  allocateWishlist,
+  type AllocEntry,
+  type AllocSlot,
+  type EntryAllocation,
+  type StockRow,
+} from '@/lib/wishlistAllocation';
+import styles from './WishlistPage.module.scss';
+
+const TIER_LABEL = ['must have', 'desired', 'nice to have'] as const;
+
+interface ResolvedEntry {
+  row: WishlistEntryRow;
+  alloc: AllocEntry;
+  outputItemUuid: string;
+  outputName: string;
+  preset: WishlistPreset | null;
+  /** the linked preset id points at a deleted preset */
+  presetGone: boolean;
+  mode: 'precise' | 'range';
+}
+
+export function WishlistPage() {
+  const { selected: version } = useGameVersion();
+  const versionId = version?.id ?? null;
+  const { data: blueprints = [] } = useBlueprints(versionId);
+  const { data: items = [] } = useItems(versionId);
+  const { data: materials = [] } = useMaterials(versionId);
+  const { data: slots = [] } = useBlueprintSlots(versionId);
+  const { data: options = [] } = useSlotOptions(versionId);
+  const { data: allTiers = [] } = useAllQualityTiers(versionId);
+  const { data: holdings = [] } = useHoldings();
+  const { data: wishlist, isPending } = useWishlist();
+  const { data: presets = [] } = useAllPresets();
+  const { data: marketPrices = [] } = useMarketAverages();
+  const { data: commodityPrices = [] } = useCommodityAverages();
+  const update = useUpdateWishlistEntry();
+  const swap = useSwapWishlistPositions();
+  const remove = useRemoveWishlistEntry();
+  const setOffset = useSetWishlistOffset();
+
+  const book = useMemo(
+    () => buildPriceBook(marketPrices, commodityPrices),
+    [marketPrices, commodityPrices],
+  );
+  const itemsByUuid = useMemo(() => new Map(items.map((i) => [i.uuid, i])), [items]);
+  const materialsByUuid = useMemo(
+    () => new Map(materials.map((m) => [m.uuid, m])),
+    [materials],
+  );
+  const commodityByItem = useMemo(
+    () =>
+      new Map(
+        items.filter((i) => i.commodity_uuid !== null).map((i) => [i.uuid, i.commodity_uuid!]),
+      ),
+    [items],
+  );
+
+  // tier stops keyed by the RAW ore (same linkage as the configurator)
+  const stopsFor = useMemo(() => {
+    const byMaterial = new Map<string, number[]>();
+    for (const t of allTiers) {
+      const list = byMaterial.get(t.material_uuid) ?? [];
+      list.push(t.quality_value);
+      byMaterial.set(t.material_uuid, list);
+    }
+    for (const list of byMaterial.values()) list.sort((a, b) => a - b);
+    const rawByRefined = new Map(
+      materials
+        .filter((m) => m.refines_to_uuid !== null)
+        .map((m) => [m.refines_to_uuid!, m.uuid]),
+    );
+    return (subjectUuid: string, isItem: boolean): number[] => {
+      const commodity = isItem ? commodityByItem.get(subjectUuid) : undefined;
+      const uuid = commodity ?? subjectUuid;
+      return byMaterial.get(rawByRefined.get(uuid) ?? uuid) ?? [];
+    };
+  }, [allTiers, materials, commodityByItem]);
+
+  const resolved = useMemo<ResolvedEntry[]>(() => {
+    if (!wishlist) return [];
+    const presetById = new Map(presets.map((p) => [p.id, p]));
+    const defaultByItem = new Map(
+      presets.filter((p) => p.is_default).map((p) => [p.item_uuid, p]),
+    );
+    const offsetsByEntry = new Map<number, Record<string, number>>();
+    for (const o of wishlist.offsets) {
+      const rec = offsetsByEntry.get(o.entry_id) ?? {};
+      rec[o.subject_uuid] = o.priority_offset;
+      offsetsByEntry.set(o.entry_id, rec);
+    }
+
+    return wishlist.entries.flatMap((row) => {
+      const bp = blueprints.find((b) => b.uuid === row.blueprint_uuid);
+      if (!bp) return [];
+      const output = itemsByUuid.get(bp.output_item_uuid);
+      const linked = row.preset_id !== null ? (presetById.get(row.preset_id) ?? null) : null;
+      const preset = linked ?? defaultByItem.get(bp.output_item_uuid) ?? null;
+      const presetGone = row.preset_id !== null && linked === null;
+      const mode: 'precise' | 'range' = preset?.mode ?? 'precise';
+
+      const allocSlots: AllocSlot[] = slots
+        .filter((s) => s.blueprint_uuid === bp.uuid)
+        .sort((a, b) => a.ordinal - b.ordinal)
+        .flatMap((s) => {
+          const option =
+            options.find(
+              (o) => o.blueprint_uuid === bp.uuid && o.slot_ordinal === s.ordinal,
+            ) ?? null;
+          if (!option) return [];
+          const subjectUuid = option.material_uuid ?? option.item_uuid!;
+          const isItem = option.material_uuid === null;
+          const stops = stopsFor(subjectUuid, isItem);
+          const minQuality = option.min_quality ?? 0;
+          // preset value → precise or [min,max]; fallback = the T3
+          // baseline (the configurator's default)
+          const v = preset?.values.get(s.ordinal);
+          const t3 = stops[3] ?? stops[stops.length - 1] ?? 500;
+          const lo = Math.max(minQuality, v?.min ?? t3);
+          const hi = mode === 'range' && v?.max != null ? Math.max(lo, v.max) : lo;
+          const name = isItem
+            ? (itemsByUuid.get(subjectUuid)?.name ?? '(unknown)')
+            : displayMaterialName(materialsByUuid.get(subjectUuid)?.name ?? '(unknown)');
+          return [
+            {
+              ordinal: s.ordinal,
+              subjectUuid,
+              name,
+              qtyPerUnit: option.quantity,
+              unit: option.kind === 'item' ? ('count' as const) : ('scu' as const),
+              min: lo,
+              max: hi,
+              stops,
+            },
+          ];
+        });
+
+      return [
+        {
+          row,
+          outputItemUuid: bp.output_item_uuid,
+          outputName: output?.name ?? '(unknown item)',
+          preset,
+          presetGone,
+          mode,
+          alloc: {
+            id: row.id,
+            tier: row.tier,
+            position: row.position,
+            count: row.count,
+            slots: allocSlots,
+            offsets: offsetsByEntry.get(row.id) ?? {},
+          },
+        },
+      ];
+    });
+  }, [wishlist, presets, blueprints, slots, options, itemsByUuid, materialsByUuid, stopsFor]);
+
+  const stock = useMemo<StockRow[]>(
+    () =>
+      holdings.map((h) => ({
+        id: h.id,
+        subjectUuid: h.material_uuid ?? h.item_uuid!,
+        quality: h.quality,
+        quantity: Number(h.quantity),
+      })),
+    [holdings],
+  );
+
+  const allocations = useMemo(() => {
+    const out = new Map<number, EntryAllocation>();
+    for (const a of allocateWishlist(resolved.map((r) => r.alloc), stock)) {
+      out.set(a.entryId, a);
+    }
+    return out;
+  }, [resolved, stock]);
+
+  const buyUuids = (subjectUuid: string): string[] => {
+    const commodity = commodityByItem.get(subjectUuid);
+    return commodity ? [subjectUuid, commodity] : [subjectUuid];
+  };
+  /** aUEC to buy the missing mats at their target qualities; null when
+   * any missing slot has no known price */
+  const missingCost = (
+    alloc: EntryAllocation,
+    at?: (ordinal: number) => { quality: number; missing: number },
+  ): { total: number; unknown: boolean } => {
+    let total = 0;
+    let unknown = false;
+    for (const s of alloc.slots) {
+      const c = at ? at(s.ordinal) : { quality: s.targetQuality, missing: s.missing };
+      if (c.missing <= 0) continue;
+      const p = resolveBuyPrice(book, buyUuids(s.subjectUuid), c.quality);
+      if (p.unitPrice === null) unknown = true;
+      else total += p.unitPrice * c.missing;
+    }
+    return { total: Math.round(total), unknown };
+  };
+  const productValue = (r: ResolvedEntry, quality: number): number | null => {
+    const p = resolveSellPrice(book, buyUuids(r.outputItemUuid), quality);
+    return p.unitPrice === null ? null : Math.round(p.unitPrice);
+  };
+
+  const byTier = useMemo(
+    () =>
+      [0, 1, 2].map((tier) =>
+        resolved
+          .filter((r) => r.row.tier === tier)
+          .sort((a, b) => a.row.position - b.row.position),
+      ),
+    [resolved],
+  );
+
+  const [expanded, setExpanded] = useState<Set<number>>(new Set());
+  const toggle = (id: number) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const move = (list: ResolvedEntry[], index: number, dir: -1 | 1) => {
+    const other = list[index + dir];
+    if (!other) return;
+    swap.mutate({
+      a: { id: list[index].row.id, position: list[index].row.position },
+      b: { id: other.row.id, position: other.row.position },
+    });
+  };
+  const moveTier = (r: ResolvedEntry, tier: number) => {
+    const positions = resolved
+      .filter((e) => e.row.tier === tier)
+      .map((e) => e.row.position);
+    update.mutate({ id: r.row.id, tier, position: Math.max(-1, ...positions) + 1 });
+  };
+
+  if (!version) return <p className={styles.hint}>No dataset synced yet.</p>;
+
+  return (
+    <div className={styles.page}>
+      {isPending && <p className={styles.hint}>loading wishlist…</p>}
+      {!isPending && resolved.length === 0 && (
+        <p className={styles.hint}>
+          Nothing planned yet. Open a blueprint in Crafting, dial in the
+          qualities, and hit “+ Wishlist” — entries land here with have/need
+          against your stock and the cost of what&apos;s missing.
+        </p>
+      )}
+      {byTier.map((list, tier) =>
+        list.length === 0 ? null : (
+          <section key={tier} className={styles.tierSection}>
+            <header className={styles.tierHead}>
+              <h2 className={styles.tierTitle}>{TIER_LABEL[tier]}</h2>
+              <span className={styles.tierTotal}>
+                {(() => {
+                  const t = list.reduce(
+                    (acc, r) => acc + missingCost(allocations.get(r.row.id)!).total,
+                    0,
+                  );
+                  return t > 0 ? `missing ≈ ${formatAuec(t)} aUEC` : 'fully stocked';
+                })()}
+              </span>
+            </header>
+            {list.map((r, i) => (
+              <EntryCard
+                key={r.row.id}
+                r={r}
+                alloc={allocations.get(r.row.id)!}
+                expanded={expanded.has(r.row.id)}
+                onToggle={() => toggle(r.row.id)}
+                onCount={(count) => update.mutate({ id: r.row.id, count })}
+                onMoveUp={i > 0 ? () => move(list, i, -1) : null}
+                onMoveDown={i < list.length - 1 ? () => move(list, i, 1) : null}
+                onTier={(t) => moveTier(r, t)}
+                onRemove={() => remove.mutate(r.row.id)}
+                onOffset={(subjectUuid, offset) =>
+                  setOffset.mutate({ entryId: r.row.id, subjectUuid, offset })
+                }
+                missingCost={missingCost}
+                productValue={productValue}
+              />
+            ))}
+          </section>
+        ),
+      )}
+    </div>
+  );
+}
+
+function EntryCard({
+  r,
+  alloc,
+  expanded,
+  onToggle,
+  onCount,
+  onMoveUp,
+  onMoveDown,
+  onTier,
+  onRemove,
+  onOffset,
+  missingCost,
+  productValue,
+}: {
+  r: ResolvedEntry;
+  alloc: EntryAllocation;
+  expanded: boolean;
+  onToggle: () => void;
+  onCount: (count: number) => void;
+  onMoveUp: (() => void) | null;
+  onMoveDown: (() => void) | null;
+  onTier: (tier: number) => void;
+  onRemove: () => void;
+  onOffset: (subjectUuid: string, offset: number) => void;
+  missingCost: (
+    alloc: EntryAllocation,
+    at?: (ordinal: number) => { quality: number; missing: number },
+  ) => { total: number; unknown: boolean };
+  productValue: (r: ResolvedEntry, quality: number) => number | null;
+}) {
+  const cost = missingCost(alloc);
+  const value = productValue(r, alloc.productQuality);
+  const totalValue = value === null ? null : value * r.row.count;
+  // per-unit craft gap vs buying the item outright
+  const buyBeats =
+    value !== null && cost.total > 0 && value * r.row.count < cost.total;
+
+  const fmt = (qty: number, unit: 'scu' | 'count') =>
+    unit === 'scu' ? `${formatQty(qty)} SCU` : `×${formatQty(qty)}`;
+
+  return (
+    <article className={styles.card}>
+      <header className={styles.cardHead}>
+        <Link className={styles.cardName} to={`/crafting/${r.row.blueprint_uuid}`}>
+          {r.outputName}
+        </Link>
+        <span className={styles.presetChip}>
+          {r.preset ? r.preset.name : 'T3 baseline'}
+          {r.presetGone && <span className={styles.presetGone}> · linked preset gone</span>}
+        </span>
+        <span className={styles.q}>
+          {r.mode === 'range' ? `~q${alloc.productQuality} (range)` : `~q${alloc.productQuality}`}
+        </span>
+        <span className={styles.counter}>
+          <button
+            className={styles.counterBtn}
+            disabled={r.row.count <= 1}
+            onClick={() => onCount(r.row.count - 1)}
+          >
+            −
+          </button>
+          ×{r.row.count}
+          <button className={styles.counterBtn} onClick={() => onCount(r.row.count + 1)}>
+            +
+          </button>
+        </span>
+        <span className={styles.headControls}>
+          <button className={styles.ctl} disabled={!onMoveUp} onClick={onMoveUp ?? undefined}>
+            ↑
+          </button>
+          <button
+            className={styles.ctl}
+            disabled={!onMoveDown}
+            onClick={onMoveDown ?? undefined}
+          >
+            ↓
+          </button>
+          <select
+            className={styles.tierSelect}
+            value={r.row.tier}
+            onChange={(e) => onTier(Number(e.target.value))}
+          >
+            {TIER_LABEL.map((label, t) => (
+              <option key={t} value={t}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <button className={styles.ctlDanger} title="remove from wishlist" onClick={onRemove}>
+            ✕
+          </button>
+        </span>
+      </header>
+
+      <div className={styles.slots}>
+        {alloc.slots.map((s) => (
+          <div key={s.ordinal} className={styles.slotRow}>
+            <span className={styles.slotName}>{s.name}</span>
+            <span className={styles.slotTarget}>
+              {r.mode === 'range' ? `→q${s.targetQuality}` : `q${s.targetQuality}`}
+            </span>
+            <span className={styles.slotHave}>
+              {fmt(s.reservedTotal, s.unit)} / {fmt(s.required, s.unit)}
+            </span>
+            <span className={s.missing > 0 ? styles.slotMissing : styles.slotOk}>
+              {s.missing > 0 ? `missing ${fmt(s.missing, s.unit)}` : 'stocked'}
+            </span>
+          </div>
+        ))}
+      </div>
+
+      <footer className={styles.cardFoot}>
+        <span className={cost.total > 0 ? styles.costWarn : styles.costOk}>
+          {cost.total > 0
+            ? `missing ≈ ${formatAuec(cost.total)} aUEC${cost.unknown ? ' (+unpriced)' : ''}`
+            : cost.unknown
+              ? 'missing mats unpriced'
+              : 'fully stocked'}
+        </span>
+        <span className={styles.value}>
+          {totalValue !== null
+            ? `product ≈ ${formatAuec(totalValue)} aUEC${r.row.count > 1 ? ` (×${r.row.count})` : ''}`
+            : 'no product price'}
+        </span>
+        {buyBeats && (
+          <span className={styles.buyBadge} title="the missing mats cost more than the product's market price — buying may beat crafting">
+            buying beats crafting
+          </span>
+        )}
+        <button className={styles.expandBtn} onClick={onToggle}>
+          {expanded ? 'less ▴' : r.mode === 'range' ? 'projections ▾' : 'priorities ▾'}
+        </button>
+      </footer>
+
+      {expanded && alloc.clicks !== null && (
+        <div className={styles.clicks}>
+          <div className={styles.clicksHead}>
+            <span>target</span>
+            <span>product q</span>
+            <span>missing cost</span>
+            <span>product value</span>
+          </div>
+          {alloc.clicks.map((c) => {
+            const cCost = missingCost(alloc, (ordinal) => {
+              const s = c.slots.find((x) => x.ordinal === ordinal)!;
+              return { quality: s.quality, missing: s.missing };
+            });
+            const v = productValue(r, c.productQuality);
+            return (
+              <div key={c.click} className={styles.clickRow}>
+                <span className={styles.clickTarget}>
+                  {c.slots.map((s) => `q${s.quality}`).join(' · ')}
+                </span>
+                <span>~q{c.productQuality}</span>
+                <span>{cCost.total > 0 ? `${formatAuec(cCost.total)}${cCost.unknown ? '+' : ''}` : '—'}</span>
+                <span>{v !== null ? formatAuec(v * r.row.count) : '—'}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {expanded && (
+        <div className={styles.offsets}>
+          <span className={styles.offsetsLabel}>
+            material priority offsets — higher jumps the queue for that material
+          </span>
+          {alloc.slots.map((s) => (
+            <label key={s.ordinal} className={styles.offsetRow}>
+              <span className={styles.offsetName}>{s.name}</span>
+              <input
+                className={styles.offsetInput}
+                type="number"
+                defaultValue={r.alloc.offsets[s.subjectUuid] ?? 0}
+                onBlur={(e) => {
+                  const n = Number(e.target.value);
+                  if (Number.isInteger(n)) onOffset(s.subjectUuid, n);
+                }}
+              />
+            </label>
+          ))}
+        </div>
+      )}
+    </article>
+  );
+}

@@ -1,0 +1,263 @@
+/**
+ * Wishlist allocation engine (feature 015) — pure and heavily tested.
+ *
+ * Allocation runs PER MATERIAL: every entry's claim on a subject is
+ * ordered by (offset DESC, tier ASC, position ASC) — a positive
+ * per-material offset jumps that one claim ahead of every
+ * default-offset claim regardless of tier. Stock is a shared pool:
+ * what one claim reserves, the next cannot touch.
+ *
+ * Precise claims consume the exact configured quality only (material
+ * stock always carries a quality since 00032; null-quality rows are
+ * item-kind loot and count as the target for precise claims — the
+ * craft-consumption rule — but can never push toward a range goal).
+ * Range claims consume quality within [min, max], BEST FIRST: holding
+ * 1 SCU q907 + 0.01 q1000 against 907–1000 reserves the q1000 and
+ * fills with q907. Slot outcomes use the real fabricator model — the
+ * quantity-weighted blend of the mix; missing units count at the goal
+ * quality (that is what you would buy).
+ */
+import { round2 } from '@/lib/quantity';
+
+export interface AllocSlot {
+  ordinal: number;
+  subjectUuid: string;
+  name: string;
+  /** recipe quantity for ONE craft */
+  qtyPerUnit: number;
+  unit: 'scu' | 'count';
+  /** precise: min === max */
+  min: number;
+  max: number;
+  /** snap stops ascending (tier constants); may be empty */
+  stops: number[];
+}
+
+export interface AllocEntry {
+  id: number;
+  /** 0 must-have · 1 desired · 2 nice-to-have */
+  tier: number;
+  /** order within the tier */
+  position: number;
+  /** craft ×N */
+  count: number;
+  slots: AllocSlot[];
+  /** subjectUuid → priority offset (default 0) */
+  offsets: Record<string, number>;
+}
+
+export interface StockRow {
+  id: number;
+  subjectUuid: string;
+  quality: number | null;
+  quantity: number;
+}
+
+export interface Reservation {
+  holdingId: number;
+  quality: number;
+  qty: number;
+}
+
+export interface SlotAllocation {
+  ordinal: number;
+  subjectUuid: string;
+  name: string;
+  unit: 'scu' | 'count';
+  required: number;
+  reserved: Reservation[];
+  reservedTotal: number;
+  missing: number;
+  /** the goal: precise q, or the range max */
+  targetQuality: number;
+  /** quantity-weighted blend of reserved + missing-at-goal */
+  blendedQuality: number;
+}
+
+export interface ClickSlot {
+  ordinal: number;
+  subjectUuid: string;
+  /** this slot's target quality at the click */
+  quality: number;
+  /** reserved units usable toward the click (quality ≥ click target) */
+  usable: number;
+  missing: number;
+  blendedQuality: number;
+}
+
+export interface ClickProjection {
+  click: number;
+  slots: ClickSlot[];
+  /** plain mean of slot blends (the craft model) */
+  productQuality: number;
+}
+
+export interface EntryAllocation {
+  entryId: number;
+  slots: SlotAllocation[];
+  productQuality: number;
+  /** one row per in-range snap stop; null for precise entries */
+  clicks: ClickProjection[] | null;
+}
+
+interface Claim {
+  entry: AllocEntry;
+  slot: AllocSlot;
+  offset: number;
+}
+
+const isRange = (s: AllocSlot) => s.max > s.min;
+
+function blend(reserved: Reservation[], missing: number, target: number, required: number): number {
+  if (required <= 0) return target;
+  const sum =
+    reserved.reduce((acc, r) => acc + r.quality * r.qty, 0) + missing * target;
+  return Math.round(sum / required);
+}
+
+/** The slot's snap stops inside [min, max]; synthesized endpoints when
+ * none are known (free-mode ranges). */
+export function clickStops(slot: AllocSlot): number[] {
+  if (!isRange(slot)) return [slot.min];
+  const inRange = slot.stops.filter((v) => v >= slot.min && v <= slot.max);
+  if (inRange.length === 0) return [slot.min, slot.max];
+  const stops = [...inRange];
+  if (stops[0] !== slot.min) stops.unshift(slot.min);
+  if (stops[stops.length - 1] !== slot.max) stops.push(slot.max);
+  return stops;
+}
+
+export function allocateWishlist(
+  entries: AllocEntry[],
+  stock: StockRow[],
+): EntryAllocation[] {
+  // shared pool — remaining quantity per stock row
+  const remaining = new Map<number, number>();
+  for (const s of stock) remaining.set(s.id, s.quantity);
+  const bySubject = new Map<string, StockRow[]>();
+  for (const s of stock) {
+    const list = bySubject.get(s.subjectUuid) ?? [];
+    list.push(s);
+    bySubject.set(s.subjectUuid, list);
+  }
+
+  // claims per subject, in allocation order
+  const claims = new Map<string, Claim[]>();
+  for (const entry of entries) {
+    for (const slot of entry.slots) {
+      const list = claims.get(slot.subjectUuid) ?? [];
+      list.push({ entry, slot, offset: entry.offsets[slot.subjectUuid] ?? 0 });
+      claims.set(slot.subjectUuid, list);
+    }
+  }
+  for (const list of claims.values()) {
+    list.sort(
+      (a, b) =>
+        b.offset - a.offset ||
+        a.entry.tier - b.entry.tier ||
+        a.entry.position - b.entry.position ||
+        a.slot.ordinal - b.slot.ordinal,
+    );
+  }
+
+  // allocate; results keyed by entry id + slot ordinal
+  const results = new Map<number, Map<number, SlotAllocation>>();
+  for (const [subject, list] of claims) {
+    const rows = bySubject.get(subject) ?? [];
+    for (const { entry, slot } of list) {
+      const required = round2(slot.qtyPerUnit * entry.count);
+      const eligible = isRange(slot)
+        ? rows
+            .filter((r) => r.quality !== null && r.quality >= slot.min && r.quality <= slot.max)
+            .sort((a, b) => b.quality! - a.quality!)
+        : // precise: exact quality; null-quality (item loot) counts as
+          // the target, consumed after specified stock
+          rows
+            .filter((r) => r.quality === slot.min || r.quality === null)
+            .sort((a, b) => Number(a.quality === null) - Number(b.quality === null));
+      const reserved: Reservation[] = [];
+      let need = required;
+      for (const r of eligible) {
+        if (need <= 0) break;
+        const avail = remaining.get(r.id) ?? 0;
+        if (avail <= 0) continue;
+        const take = round2(Math.min(avail, need));
+        remaining.set(r.id, round2(avail - take));
+        reserved.push({ holdingId: r.id, quality: r.quality ?? slot.min, qty: take });
+        need = round2(need - take);
+      }
+      const missing = Math.max(0, need);
+      const target = slot.max;
+      const entrySlots = results.get(entry.id) ?? new Map<number, SlotAllocation>();
+      entrySlots.set(slot.ordinal, {
+        ordinal: slot.ordinal,
+        subjectUuid: slot.subjectUuid,
+        name: slot.name,
+        unit: slot.unit,
+        required,
+        reserved,
+        reservedTotal: round2(required - missing),
+        missing,
+        targetQuality: target,
+        blendedQuality: blend(reserved, missing, target, required),
+      });
+      results.set(entry.id, entrySlots);
+    }
+  }
+
+  return entries.map((entry) => {
+    const slots = entry.slots
+      .map((s) => results.get(entry.id)!.get(s.ordinal)!)
+      .sort((a, b) => a.ordinal - b.ordinal);
+    const productQuality = slots.length
+      ? Math.round(slots.reduce((acc, s) => acc + s.blendedQuality, 0) / slots.length)
+      : 0;
+    const hasRange = entry.slots.some(isRange);
+    return {
+      entryId: entry.id,
+      slots,
+      productQuality,
+      clicks: hasRange ? projectClicks(entry, slots) : null,
+    };
+  });
+}
+
+/**
+ * One projection per click: slots align by stop index (shorter slots
+ * clamp to their max). Toward a click target T, only reserved units
+ * with quality ≥ T count — lower stock would drag the blend under the
+ * goal; what remains is missing, priced by the caller AT T.
+ */
+function projectClicks(entry: AllocEntry, slots: SlotAllocation[]): ClickProjection[] {
+  const stopsPerSlot = entry.slots.map(clickStops);
+  const clickCount = Math.max(...stopsPerSlot.map((s) => s.length));
+  const out: ClickProjection[] = [];
+  for (let k = 0; k < clickCount; k++) {
+    const clickSlots: ClickSlot[] = entry.slots.map((slot, i) => {
+      const alloc = slots.find((s) => s.ordinal === slot.ordinal)!;
+      const stops = stopsPerSlot[i];
+      const target = stops[Math.min(k, stops.length - 1)];
+      const usableRes = alloc.reserved.filter((r) => r.quality >= target);
+      const usable = round2(usableRes.reduce((acc, r) => acc + r.qty, 0));
+      const missing = round2(Math.max(0, alloc.required - usable));
+      return {
+        ordinal: slot.ordinal,
+        subjectUuid: slot.subjectUuid,
+        quality: target,
+        usable,
+        missing,
+        blendedQuality: blend(usableRes, missing, target, alloc.required),
+      };
+    });
+    out.push({
+      click: k,
+      slots: clickSlots,
+      productQuality: clickSlots.length
+        ? Math.round(
+            clickSlots.reduce((acc, s) => acc + s.blendedQuality, 0) / clickSlots.length,
+          )
+        : 0,
+    });
+  }
+  return out;
+}

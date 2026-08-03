@@ -273,20 +273,54 @@ def check_row_arithmetic(row: MaterialRow) -> MaterialRow:
     return row
 
 
+def _name_coverage(raw_tokens: list[str], name: str) -> float:
+    """Fraction of the station name (by characters) whose tokens appear —
+    fuzzily — somewhere in the raw line."""
+    parts = name.split()
+    total = sum(len(p) for p in parts)
+    covered = sum(
+        len(p) for p in parts
+        if any(fuzz.ratio(p, rt) >= 75 for rt in raw_tokens)
+    )
+    return covered / total if total else 0.0
+
+
 def match_station(field: Field[str], vocab: Vocab) -> Field[str]:
     if not field.raw.strip():
         field.status = FieldStatus.MISSING
         return field
+    raw_upper = field.raw.strip().upper()
     # token_set: the station line often carries joined banner junk
     # ("… REFINEMENTCENTER MIGHTYOWL4") — subset matching sees through it
     hit = process.extractOne(
-        field.raw.strip().upper(), list(vocab.stations.keys()),
+        raw_upper, list(vocab.stations.keys()),
         scorer=fuzz.token_set_ratio,
     )
-    if hit and hit[1] >= 85:
+    # token_set scores ANY subset 100 — a stray "STATION" header token
+    # would snap to whichever station the extractor lists first. Demand
+    # the raw actually carry most of the winning name's tokens.
+    if hit and hit[1] >= 85 and _name_coverage(raw_upper.split(), hit[0]) >= 0.7:
         field.value = vocab.stations[hit[0]]
         field.status = FieldStatus.OK if hit[1] >= 95 else FieldStatus.SNAPPED
         field.conf = max(field.conf, hit[1] / 100)
+        return field
+    # second chance: the letter-spaced title sometimes arrives with NO
+    # spaces ("MIC-L5MODERNICARUSSTATION"), which shares zero tokens with
+    # any name. Compare despaced — but only against names the raw mostly
+    # covers, so a stray "STATION" fragment can't ride partial_ratio in.
+    compact = re.sub(r"\s+", "", field.raw.strip().upper())
+    best_name, best_score = None, 0.0
+    for name in vocab.stations:
+        despaced = name.replace(" ", "")
+        if len(compact) < 0.8 * len(despaced):
+            continue
+        score = fuzz.partial_ratio(compact, despaced)
+        if score > best_score:
+            best_name, best_score = name, score
+    if best_name is not None and best_score >= 90:
+        field.value = vocab.stations[best_name]
+        field.status = FieldStatus.SNAPPED
+        field.conf = max(field.conf, best_score / 100)
     else:
         field.value = None
         field.status = FieldStatus.UNMATCHED
@@ -294,16 +328,33 @@ def match_station(field: Field[str], vocab: Vocab) -> Field[str]:
     return field
 
 
+# panel furniture that masquerades as material rows when the footer
+# anchor misreads and the table body runs long ("// RESULTS 02" came
+# through as row "ESULTS / 2" at MIC-L5)
+_SECTION_LEAKS = (
+    "RESULTS", "DETAILS", "PROCESSING", "MATERIALS", "YIELDED",
+    "YIELD", "SELECTED", "COMPLETE",
+)
+
+
+def _is_section_leak(raw: str) -> bool:
+    t = re.sub(r"[^A-Za-z]", "", raw).upper()
+    return bool(t) and any(fuzz.ratio(t, s) >= 80 for s in _SECTION_LEAKS)
+
+
 def validate_screen(screen: RefineryScreen, vocab: Vocab) -> RefineryScreen:
     match_station(screen.station, vocab)
     for panel in screen.panels:
         _validate_panel(panel, vocab)
-        # footer/banner text sometimes leaks in as rows: no vocabulary
-        # match AND no usable number means it was never a material row
+        # footer/banner text sometimes leaks in as rows. The leak check
+        # vetoes UNCONDITIONALLY: a broad vocabulary happily fuzzes
+        # "ESULTS" onto some commodity (seen live: a spacesuit), so a
+        # low-confidence match must not launder panel furniture.
         panel.rows = [
             r
             for r in panel.rows
-            if not (r.material.value is None and r.yield_cscu.value is None)
+            if not _is_section_leak(r.material.raw)
+            and (r.material.value is not None or r.yield_cscu.value is not None)
         ]
     return screen
 

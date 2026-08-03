@@ -16,16 +16,19 @@ function RequireAuth({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 import { HomePage } from '@/pages/HomePage';
+import { ChangelogPage } from '@/pages/ChangelogPage';
 import { CraftingPage } from '@/pages/CraftingPage';
 import { CraftingDetailPage } from '@/pages/CraftingDetailPage';
 import { CatalogPage } from '@/pages/CatalogPage';
 import { MaterialsPage } from '@/pages/MaterialsPage';
+import { NotFoundPage } from '@/pages/NotFoundPage';
 import { CapturePage } from '@/pages/CapturePage';
 import { PrivacyPage } from '@/pages/PrivacyPage';
 import { IntegrationScmdbPage } from '@/pages/IntegrationScmdbPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { ThanksPage } from '@/pages/ThanksPage';
 import { TradePage } from '@/pages/TradePage';
+import { WishlistPage } from '@/pages/WishlistPage';
 
 export function App() {
   // Re-key the whole route tree on the acting user so every mounted
@@ -50,6 +53,11 @@ export function App() {
         <Route
           path="/crafting/:blueprintUuid"
           element={<RequireAuth><CraftingDetailPage /></RequireAuth>}
+        />
+        {/* "Wishlist" = crafting plans with allocation + pricing (015) */}
+        <Route
+          path="/wishlist"
+          element={<RequireAuth><WishlistPage /></RequireAuth>}
         />
         {/* raw data browser — dev-only until it earns a public face */}
         {import.meta.env.DEV ? (
@@ -78,9 +86,15 @@ export function App() {
         />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/thanks" element={<ThanksPage />} />
+        {/* public: what changed, release by release — the footer
+            version deep-links its own entry */}
+        <Route path="/changelog" element={<ChangelogPage />} />
         {/* public teaser — propaganda may be consumed while signed out */}
         <Route path="/capture" element={<CapturePage />} />
         <Route path="/inventory" element={<Navigate to="/materials" replace />} />
+        {/* catch-all: a borked URL gets a themed dead end, not an
+            empty background */}
+        <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
   );
