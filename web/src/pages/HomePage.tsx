@@ -6,6 +6,7 @@ import {
   PickaxeIcon,
   ReticleIcon,
   ScalesIcon,
+  StarIcon,
 } from '@/components/Icons/Icons';
 import { useOptionalAuth } from '@/lib/auth';
 import styles from './HomePage.module.scss';
@@ -22,6 +23,12 @@ const SECTIONS = [
     title: 'Crafting',
     blurb: 'Every recipe in the game — ingredients, craft times, have vs. need.',
     Icon: AnvilIcon,
+  },
+  {
+    to: '/wishlist',
+    title: 'Wishlist',
+    blurb: 'Your own crafting quests — pin the builds you want and follow their progress.',
+    Icon: StarIcon,
   },
   {
     to: '/trade',
