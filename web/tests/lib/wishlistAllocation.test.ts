@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   allocateWishlist,
   clickStops,
+  slotSteps,
   type AllocEntry,
   type AllocSlot,
   type StockRow,
@@ -40,6 +41,30 @@ const entry = (over: Partial<AllocEntry>): AllocEntry => ({
   slots: [slot({})],
   offsets: {},
   ...over,
+});
+
+describe('slotSteps — the chevron ladder', () => {
+  it('walks stops ascending: covered, partial-with-remainder, empty', () => {
+    // iron 907–1000 needing 1.01: 1 SCU q907 + 0.01 q1000 in stock
+    const def = slot({ min: 907, max: 1000, qtyPerUnit: 1.01 });
+    const stock = [row(IRON, 907, 1), row(IRON, 1000, 0.01)];
+    const [a] = allocateWishlist([entry({ slots: [def] })], stock);
+    const steps = slotSteps(def, a.slots[0]);
+    expect(steps.map((s) => s.quality)).toEqual([907, 1000]);
+    // at q907 everything reserved counts — the stop is covered
+    expect(steps[0]).toMatchObject({ usable: 1.01, missing: 0 });
+    // at q1000 only the 0.01 counts; the rest must be bought AT q1000
+    expect(steps[1]).toMatchObject({ usable: 0.01, missing: 1 });
+  });
+
+  it('precise slots have a single trivial step', () => {
+    const def = slot({});
+    const stock = [row(IRON, 907, 2)];
+    const [a] = allocateWishlist([entry({ slots: [def] })], stock);
+    expect(slotSteps(def, a.slots[0])).toEqual([
+      { quality: 907, usable: 1, missing: 0 },
+    ]);
+  });
 });
 
 describe('allocateWishlist — precise claims', () => {

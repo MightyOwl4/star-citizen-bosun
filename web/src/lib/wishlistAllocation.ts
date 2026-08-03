@@ -127,6 +127,29 @@ export function clickStops(slot: AllocSlot): number[] {
   return stops;
 }
 
+export interface SlotStep {
+  quality: number;
+  /** reserved units usable toward this stop (quality ≥ stop) */
+  usable: number;
+  missing: number;
+}
+
+/**
+ * Per snap-stop coverage of ONE slot — the chevron ladder: toward a
+ * stop T only reserved units with quality ≥ T count; what remains is
+ * missing, priced by the caller AT T's bracket.
+ */
+export function slotSteps(def: AllocSlot, alloc: SlotAllocation): SlotStep[] {
+  return clickStops(def).map((quality) => {
+    const usable = round2(
+      alloc.reserved
+        .filter((r) => r.quality >= quality)
+        .reduce((acc, r) => acc + r.qty, 0),
+    );
+    return { quality, usable, missing: round2(Math.max(0, alloc.required - usable)) };
+  });
+}
+
 export function allocateWishlist(
   entries: AllocEntry[],
   stock: StockRow[],

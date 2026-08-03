@@ -159,6 +159,46 @@
   font-size: 0.8rem;
 }
 
+// ranged slots: name | chevron ladder | have — the ladder carries the
+// per-stop state, so no trailing status badge
+.slotRowRange {
+  display: grid;
+  grid-template-columns: minmax(0, 0.55fr) minmax(0, 2fr) 170px;
+  gap: var(--space-2);
+  align-items: center;
+  font-size: 0.85rem;
+}
+
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+
+.stepOk,
+.stepMiss {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  line-height: 1.7;
+  padding: 0 12px 0 16px;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 0 100%, 8px 50%);
+  white-space: nowrap;
+
+  &:not(:first-child) {
+    margin-inline-start: -6px;
+  }
+}
+
+.stepOk {
+  background: color-mix(in srgb, var(--success) 30%, transparent);
+  color: var(--success);
+}
+
+.stepMiss {
+  background: color-mix(in srgb, var(--text-secondary) 12%, transparent);
+  color: var(--text-secondary);
+}
+
 .slotHave {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;

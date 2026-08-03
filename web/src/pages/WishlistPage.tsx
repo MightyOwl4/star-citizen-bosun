@@ -38,6 +38,7 @@ import {
 } from '@/lib/trade';
 import {
   allocateWishlist,
+  slotSteps,
   type AllocEntry,
   type AllocSlot,
   type EntryAllocation,
@@ -238,6 +239,8 @@ export function WishlistPage() {
     const p = resolveSellPrice(book, buyUuids(r.outputItemUuid), quality);
     return p.unitPrice === null ? null : Math.round(p.unitPrice);
   };
+  const slotBuyPrice = (subjectUuid: string, quality: number): number | null =>
+    resolveBuyPrice(book, buyUuids(subjectUuid), quality).unitPrice;
 
   const byTier = useMemo(
     () =>
@@ -317,6 +320,7 @@ export function WishlistPage() {
                 }
                 missingCost={missingCost}
                 productValue={productValue}
+                slotBuyPrice={slotBuyPrice}
               />
             ))}
           </section>
@@ -339,6 +343,7 @@ function EntryCard({
   onOffset,
   missingCost,
   productValue,
+  slotBuyPrice,
 }: {
   r: ResolvedEntry;
   alloc: EntryAllocation;
@@ -355,6 +360,7 @@ function EntryCard({
     at?: (ordinal: number) => { quality: number; missing: number },
   ) => { total: number; unknown: boolean };
   productValue: (r: ResolvedEntry, quality: number) => number | null;
+  slotBuyPrice: (subjectUuid: string, quality: number) => number | null;
 }) {
   const cost = missingCost(alloc);
   const value = productValue(r, alloc.productQuality);
@@ -421,20 +427,63 @@ function EntryCard({
       </header>
 
       <div className={styles.slots}>
-        {alloc.slots.map((s) => (
-          <div key={s.ordinal} className={styles.slotRow}>
-            <span className={styles.slotName}>{s.name}</span>
-            <span className={styles.slotTarget}>
-              {r.mode === 'range' ? `→q${s.targetQuality}` : `q${s.targetQuality}`}
-            </span>
-            <span className={styles.slotHave}>
-              {fmt(s.reservedTotal, s.unit)} / {fmt(s.required, s.unit)}
-            </span>
-            <span className={s.missing > 0 ? styles.slotMissing : styles.slotOk}>
-              {s.missing > 0 ? `missing ${fmt(s.missing, s.unit)}` : 'stocked'}
-            </span>
-          </div>
-        ))}
+        {alloc.slots.map((s) => {
+          const def = r.alloc.slots.find((d) => d.ordinal === s.ordinal)!;
+          if (def.max <= def.min) {
+            return (
+              <div key={s.ordinal} className={styles.slotRow}>
+                <span className={styles.slotName}>{s.name}</span>
+                <span className={styles.slotTarget}>q{s.targetQuality}</span>
+                <span className={styles.slotHave}>
+                  {fmt(s.reservedTotal, s.unit)} / {fmt(s.required, s.unit)}
+                </span>
+                <span className={s.missing > 0 ? styles.slotMissing : styles.slotOk}>
+                  {s.missing > 0 ? `missing ${fmt(s.missing, s.unit)}` : 'stocked'}
+                </span>
+              </div>
+            );
+          }
+          // ranged slot: the chevron ladder — one step per snap stop,
+          // lowest quality first. Green check = the stock covers this
+          // stop; otherwise what IS usable plus the price of buying
+          // the remainder at this stop's bracket.
+          return (
+            <div key={s.ordinal} className={styles.slotRowRange}>
+              <span className={styles.slotName}>{s.name}</span>
+              <span className={styles.steps}>
+                {slotSteps(def, s).map((st) => {
+                  const covered = st.missing <= 0;
+                  const price = covered ? null : slotBuyPrice(s.subjectUuid, st.quality);
+                  const est =
+                    price === null ? 'unpriced' : `≈${formatAuec(price * st.missing)}`;
+                  return (
+                    <span
+                      key={st.quality}
+                      className={covered ? styles.stepOk : styles.stepMiss}
+                      title={
+                        covered
+                          ? `q${st.quality} — stock covers this stop (${fmt(st.usable, s.unit)} usable)`
+                          : `q${st.quality} — usable ${fmt(st.usable, s.unit)} of ${fmt(s.required, s.unit)}; ` +
+                            `buying the missing ${fmt(st.missing, s.unit)} ` +
+                            (price === null ? 'has no known price' : `≈ ${formatAuec(price * st.missing)} aUEC`)
+                      }
+                    >
+                      q{st.quality}
+                      {covered
+                        ? ' ✓'
+                        : st.usable > 0
+                          ? ` ${formatQty(st.usable)}/${formatQty(s.required)} ${est}`
+                          : ` ${est}`}
+                    </span>
+                  );
+                })}
+              </span>
+              <span className={styles.slotHave}>
+                {fmt(s.reservedTotal, s.unit)} / {fmt(s.required, s.unit)}
+              </span>
+            </div>
+          );
+        })}
       </div>
 
       <footer className={styles.cardFoot}>
