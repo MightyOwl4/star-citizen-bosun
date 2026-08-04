@@ -74,19 +74,39 @@ interface ResolvedEntry {
 export function WishlistPage() {
   const { selected: version } = useGameVersion();
   const versionId = version?.id ?? null;
-  const { data: blueprints = [] } = useBlueprints(versionId);
-  const { data: items = [] } = useItems(versionId);
-  const { data: materials = [] } = useMaterials(versionId);
-  const { data: slots = [] } = useBlueprintSlots(versionId);
-  const { data: options = [] } = useSlotOptions(versionId);
-  const { data: modifiers = [] } = useSlotModifiers(versionId);
-  const { data: properties = [] } = useCraftingProperties(versionId);
-  const { data: allTiers = [] } = useAllQualityTiers(versionId);
-  const { data: holdings = [] } = useHoldings();
-  const { data: wishlist, isPending } = useWishlist();
-  const { data: presets = [] } = useAllPresets();
-  const { data: marketPrices = [] } = useMarketAverages();
-  const { data: commodityPrices = [] } = useCommodityAverages();
+  const blueprintsQ = useBlueprints(versionId);
+  const itemsQ = useItems(versionId);
+  const materialsQ = useMaterials(versionId);
+  const slotsQ = useBlueprintSlots(versionId);
+  const optionsQ = useSlotOptions(versionId);
+  const modifiersQ = useSlotModifiers(versionId);
+  const propertiesQ = useCraftingProperties(versionId);
+  const tiersQ = useAllQualityTiers(versionId);
+  const holdingsQ = useHoldings();
+  const wishlistQ = useWishlist();
+  const presetsQ = useAllPresets();
+  const marketQ = useMarketAverages();
+  const commodityQ = useCommodityAverages();
+  const blueprints = blueprintsQ.data ?? [];
+  const items = itemsQ.data ?? [];
+  const materials = materialsQ.data ?? [];
+  const slots = slotsQ.data ?? [];
+  const options = optionsQ.data ?? [];
+  const modifiers = modifiersQ.data ?? [];
+  const properties = propertiesQ.data ?? [];
+  const allTiers = tiersQ.data ?? [];
+  const holdings = holdingsQ.data ?? [];
+  const wishlist = wishlistQ.data;
+  const presets = presetsQ.data ?? [];
+  const marketPrices = marketQ.data ?? [];
+  const commodityPrices = commodityQ.data ?? [];
+  // hard refresh paints in waves (cards → mats → chevrons) as each
+  // query lands — gate the whole page until the heavy lifting is done;
+  // warm-cache navigation never sees the spinner
+  const calculating = [
+    blueprintsQ, itemsQ, materialsQ, slotsQ, optionsQ, modifiersQ,
+    propertiesQ, tiersQ, holdingsQ, wishlistQ, presetsQ, marketQ, commodityQ,
+  ].some((q) => q.isPending);
   const update = useUpdateWishlistEntry();
   const swap = useSwapWishlistPositions();
   const remove = useRemoveWishlistEntry();
@@ -309,14 +329,24 @@ export function WishlistPage() {
 
   if (!version) return <p className={styles.hint}>No dataset synced yet.</p>;
 
+  if (calculating) {
+    return (
+      <div className={styles.page}>
+        <div className={styles.loading} role="status">
+          <span className={styles.spinner} aria-hidden />
+          <span className={styles.loadingLabel}>calculating …</span>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={styles.page}>
       <p className={styles.priceWarn}>
         <strong>Unreliable pricing</strong> — the UEX integration is in
         its early days. Read every aUEC figure as a rumour, not a quote.
       </p>
-      {isPending && <p className={styles.hint}>loading wishlist…</p>}
-      {!isPending && resolved.length === 0 && (
+      {resolved.length === 0 && (
         <p className={styles.hint}>
           Nothing planned yet. Open a blueprint in Crafting, dial in the
           qualities, and hit “+ Wishlist” — entries land here with have/need
