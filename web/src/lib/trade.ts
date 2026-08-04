@@ -124,14 +124,22 @@ export function resolveSellPrice(
   return resolvePrice(book.marketSell, book.terminalSell, uuids, quality, prefer);
 }
 
-/** What acquiring the missing stock costs (wishlist, 015). */
+const NO_TERMINAL = new Map<string, number>();
+
+/** What acquiring the missing stock costs (wishlist, 015).
+ *
+ * Commodity terminals accept ANY quality when selling to them, but the
+ * only stock you can ever buy FROM one is q500 — a terminal "buy
+ * price" for any other bracket would price a purchase the game does
+ * not offer. Every other quality is player-market or nothing. */
 export function resolveBuyPrice(
   book: PriceBook,
   uuids: string[],
   quality: number | null,
   prefer: 'market' | 'terminal' = 'market',
 ): ResolvedPrice {
-  return resolvePrice(book.marketBuy, book.terminalBuy, uuids, quality, prefer);
+  const terminal = quality === 500 ? book.terminalBuy : NO_TERMINAL;
+  return resolvePrice(book.marketBuy, terminal, uuids, quality, prefer);
 }
 
 // ---- assessment -----------------------------------------------------

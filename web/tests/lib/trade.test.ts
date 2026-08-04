@@ -87,10 +87,17 @@ describe('resolveSellPrice', () => {
       unitPrice: 850_000,
       source: 'market',
     });
-    // missing bracket falls back to the terminal BUY baseline
-    expect(resolveBuyPrice(book, [STILERON], 964)).toMatchObject({
+    // terminals only ever SELL q500 stock: the terminal BUY baseline
+    // serves that quality alone — any other bracket without market
+    // offers is honestly unpriced, never a fictional terminal quote
+    const kioskOnly = buildPriceBook([], [{ ...commodityAvg, price_buy_avg: 130_000 }]);
+    expect(resolveBuyPrice(kioskOnly, [STILERON], 500)).toMatchObject({
       unitPrice: 130_000,
       source: 'terminal',
+    });
+    expect(resolveBuyPrice(kioskOnly, [STILERON], 964)).toMatchObject({
+      unitPrice: null,
+      source: null,
     });
     // the sell resolver is untouched by buy rows
     expect(resolveSellPrice(book, [STILERON], 517).unitPrice).toBe(790_000);

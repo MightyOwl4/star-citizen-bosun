@@ -52,6 +52,10 @@
   align-items: center;
   gap: var(--space-3);
   flex-wrap: wrap;
+  // the footer's subtle line, mirrored — same offsets: space-2 between
+  // content and line, the card gap on the line's far side
+  border-bottom: 1px dashed var(--border);
+  padding-bottom: var(--space-2);
 }
 
 .cardName {
@@ -78,6 +82,8 @@
   color: var(--accent);
   font-family: var(--font-mono);
   font-size: 0.82rem;
+  // breathing room from the craft counter
+  margin-inline-start: 2.5em;
 }
 
 .counter {
@@ -159,6 +165,130 @@
   font-size: 0.8rem;
 }
 
+// ranged slots: name | chevron ladder | have — the ladder carries the
+// per-stop state, so no trailing status badge
+.slotRowRange {
+  display: grid;
+  grid-template-columns: minmax(0, 0.55fr) minmax(0, 2fr) 170px;
+  gap: var(--space-2);
+  align-items: center;
+  font-size: 0.85rem;
+}
+
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+
+// wrapper: NOT clipped, so the price popover can escape the chevron
+.step {
+  position: relative;
+  display: inline-flex;
+
+  &:not(:first-child) {
+    margin-inline-start: -6px;
+  }
+
+  &:hover .pricePop,
+  &:focus-within .pricePop {
+    display: flex;
+  }
+}
+
+.stepOk,
+.stepMiss,
+.stepNow,
+.stepPart {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  line-height: 1.7;
+  padding: 0 12px 0 16px;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 0 100%, 8px 50%);
+  white-space: nowrap;
+}
+
+.stepOk {
+  background: color-mix(in srgb, var(--success) 30%, transparent);
+  color: var(--success);
+}
+
+// the "craftable now" lead chevron: same shape, a firmer green
+.stepNow {
+  background: color-mix(in srgb, var(--success) 45%, transparent);
+  color: var(--success);
+  font-weight: 600;
+}
+
+.stepMiss {
+  background: color-mix(in srgb, var(--text-secondary) 12%, transparent);
+  color: var(--text-secondary);
+}
+
+// the tip: availability lives at the chevron's point, set apart from
+// the quality/property content; weight carries the emphasis (accent
+// color would clash with the state backgrounds across themes)
+.stepTip {
+  margin-inline-start: 2.2em;
+  font-weight: 600;
+}
+
+// in-progress: the traffic-light middle between grey and green
+.stepPart {
+  background: color-mix(in srgb, var(--warning) 28%, transparent);
+  color: var(--warning);
+}
+
+// product-quality ladder in a ranged card's header
+.productSteps {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 3px;
+  // breathing room from the craft counter
+  margin-inline-start: 2.5em;
+
+  .stepTip {
+    margin-inline-start: 1em; // header steps are terser
+  }
+}
+
+.pricePop {
+  display: none;
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 8px;
+  z-index: 20;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-1) var(--space-2);
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 35%);
+}
+
+.popRow,
+.popRowMain {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.popRowMain {
+  font-weight: 600;
+  border-bottom: 1px dashed var(--border);
+  padding-bottom: 2px;
+}
+
+.slotProp {
+  color: var(--text-secondary);
+  font-size: 0.8em;
+}
+
 .slotHave {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
@@ -222,48 +352,44 @@
   font-size: 0.78rem;
 }
 
-.clicks {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.clicksHead,
-.clickRow {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 90px 130px 130px;
-  gap: var(--space-2);
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-
-  > :not(:first-child) {
-    text-align: right;
-  }
-}
-
-.clicksHead {
-  color: var(--text-secondary);
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  font-family: inherit;
-}
-
-.clickTarget {
-  color: var(--accent);
-}
-
-.offsets {
+// expanding footer widgets: framed by a top border, titled, closeable
+.widget {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+  border-top: 1px dashed var(--border);
+  padding-top: var(--space-2);
 }
 
-.offsetsLabel {
-  color: var(--text-secondary);
+.widgetHead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.widgetTitle {
   font-size: 0.72rem;
+  font-weight: 500;
   text-transform: uppercase;
   letter-spacing: 0.05em;
+}
+
+.widgetHint {
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+}
+
+.widgetClose {
+  margin-inline-start: auto;
+  background: transparent;
+  border: 0;
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 0 4px;
+
+  &:hover {
+    color: var(--accent);
+  }
 }
 
 .offsetRow {
@@ -280,17 +406,74 @@
   text-overflow: ellipsis;
 }
 
-.offsetInput {
-  @include mixins.control;
+.offsetSlider {
+  width: 150px;
+  accent-color: var(--accent);
+}
 
-  width: 64px;
-  padding-block: 1px;
+.offsetValue {
   font-family: var(--font-mono);
+  font-size: 0.82rem;
+  min-width: 2ch;
   text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .hint {
   color: var(--text-secondary);
   font-size: 0.9rem;
   max-width: 64ch;
+}
+
+// full-page gate while the allocation inputs load — one paint, no waves
+.loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 18vh 0;
+}
+
+.spinner {
+  width: 48px;
+  height: 48px;
+  border: 3px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation-duration: 2.4s;
+  }
+}
+
+.loadingLabel {
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+// the home page's alpha-warning box, verbatim
+.priceWarn {
+  max-width: 34rem;
+  padding: var(--space-2) var(--space-4);
+  border: 1px dashed var(--warning);
+  border-radius: var(--radius-1);
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  line-height: 1.5;
+  align-self: center;
+
+  strong {
+    color: var(--warning);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-size: 0.8rem;
+  }
 }

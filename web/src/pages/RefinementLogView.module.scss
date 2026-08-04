@@ -1,0 +1,148 @@
+@use '../styles/mixins';
+
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.filterBar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.filterLabel {
+  @include mixins.section-label;
+
+  font-size: 0.72rem;
+}
+
+.filterField {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+
+.dateInput,
+.materialSelect {
+  @include mixins.control;
+
+  width: auto;
+  padding: 1px var(--space-1);
+  font-size: 0.8rem;
+}
+
+.pager {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+}
+
+.pagerBtn {
+  @include mixins.btn-ghost;
+
+  padding: 0 7px;
+}
+
+.total {
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  margin-inline-start: var(--space-2);
+}
+
+.order {
+  @include mixins.panel;
+
+  padding: var(--space-2) var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.orderHead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.orderDate {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.orderStation {
+  font-weight: 500;
+}
+
+.orderNo {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--accent);
+}
+
+.statusDone,
+.statusLive {
+  margin-inline-start: auto;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+.statusDone {
+  color: var(--text-secondary);
+  opacity: 0.7;
+}
+
+.statusLive {
+  color: var(--success);
+}
+
+.yields {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.yieldRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 70px 110px;
+  gap: var(--space-2);
+  font-size: 0.85rem;
+}
+
+.yieldName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.yieldQ {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+
+.yieldQty {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.82rem;
+  text-align: right;
+}
+
+.hint {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  max-width: 64ch;
+}

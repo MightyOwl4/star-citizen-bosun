@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   allocateWishlist,
   clickStops,
+  slotSteps,
   type AllocEntry,
   type AllocSlot,
   type StockRow,
@@ -40,6 +41,30 @@ const entry = (over: Partial<AllocEntry>): AllocEntry => ({
   slots: [slot({})],
   offsets: {},
   ...over,
+});
+
+describe('slotSteps — the chevron ladder', () => {
+  it('walks stops ascending: covered, partial-with-remainder, empty', () => {
+    // iron 907–1000 needing 1.01: 1 SCU q907 + 0.01 q1000 in stock
+    const def = slot({ min: 907, max: 1000, qtyPerUnit: 1.01 });
+    const stock = [row(IRON, 907, 1), row(IRON, 1000, 0.01)];
+    const [a] = allocateWishlist([entry({ slots: [def] })], stock);
+    const steps = slotSteps(def, a.slots[0]);
+    expect(steps.map((s) => s.quality)).toEqual([907, 1000]);
+    // at q907 everything reserved counts — the stop is covered
+    expect(steps[0]).toMatchObject({ usable: 1.01, missing: 0 });
+    // at q1000 only the 0.01 counts; the rest must be bought AT q1000
+    expect(steps[1]).toMatchObject({ usable: 0.01, missing: 1 });
+  });
+
+  it('precise slots have a single trivial step', () => {
+    const def = slot({});
+    const stock = [row(IRON, 907, 2)];
+    const [a] = allocateWishlist([entry({ slots: [def] })], stock);
+    expect(slotSteps(def, a.slots[0])).toEqual([
+      { quality: 907, usable: 1, missing: 0 },
+    ]);
+  });
 });
 
 describe('allocateWishlist — precise claims', () => {
@@ -104,33 +129,55 @@ describe('allocateWishlist — competition', () => {
     expect(a2.slots[0].missing).toBe(1);
   });
 
-  it('a per-material offset jumps the queue for that material only', () => {
-    // prio-1 entry needs Hadanite and Tin; the tier-3 A03 sniper gets
-    // the Hadanite offset — top-quality Hadanite reserves for the A03,
-    // the Tin still follows normal order.
-    const stock = [row(HADANITE, 964, 20), row(TIN, 500, 5)];
-    const prio1 = entry({
+  it('the tier is supreme: offsets never reach across tiers', () => {
+    // the desired-tier Coda carried a +3 Hephaestanite offset and STOLE
+    // the pool from the must-have A03 (seen live 2026-08-04) — never
+    // again: a lower tier cannot out-claim a higher one, offset or not
+    const stock = [row(HADANITE, 964, 20)];
+    const mustHave = entry({
       id: 1,
       tier: 0,
+      slots: [slot({ ordinal: 0, subjectUuid: HADANITE, name: 'Hadanite', qtyPerUnit: 20, min: 964, max: 964 })],
+    });
+    const desired = entry({
+      id: 2,
+      tier: 1,
+      slots: [slot({ ordinal: 0, subjectUuid: HADANITE, name: 'Hadanite', qtyPerUnit: 20, min: 964, max: 964 })],
+      offsets: { [HADANITE]: 5 },
+    });
+    const [p1, p2] = allocateWishlist([mustHave, desired], stock);
+    expect(p1.slots[0].missing).toBe(0);
+    expect(p2.slots[0].missing).toBe(20);
+  });
+
+  it('a per-material offset reorders claims WITHIN a tier only', () => {
+    // two must-have entries; the later one holds the Hadanite offset —
+    // it takes the Hadanite, while Tin still follows position order
+    const stock = [row(HADANITE, 964, 20), row(TIN, 500, 5)];
+    const first = entry({
+      id: 1,
+      tier: 0,
+      position: 0,
       slots: [
         slot({ ordinal: 0, subjectUuid: HADANITE, name: 'Hadanite', qtyPerUnit: 20, min: 964, max: 964 }),
         slot({ ordinal: 1, subjectUuid: TIN, name: 'Tin', qtyPerUnit: 5, min: 500, max: 500 }),
       ],
     });
-    const a03 = entry({
+    const second = entry({
       id: 2,
-      tier: 2,
+      tier: 0,
+      position: 1,
       slots: [
         slot({ ordinal: 0, subjectUuid: HADANITE, name: 'Hadanite', qtyPerUnit: 20, min: 964, max: 964 }),
         slot({ ordinal: 1, subjectUuid: TIN, name: 'Tin', qtyPerUnit: 5, min: 500, max: 500 }),
       ],
       offsets: { [HADANITE]: 1 },
     });
-    const [p1, p2] = allocateWishlist([prio1, a03], stock);
-    // Hadanite: the offset wins across tiers
+    const [p1, p2] = allocateWishlist([first, second], stock);
+    // Hadanite: the offset wins inside the tier
     expect(p2.slots[0].missing).toBe(0);
     expect(p1.slots[0].missing).toBe(20);
-    // Tin: normal order — the prio-1 entry keeps its rights
+    // Tin: normal position order — the first entry keeps its rights
     expect(p1.slots[1].missing).toBe(0);
     expect(p2.slots[1].missing).toBe(5);
   });

@@ -6,16 +6,20 @@
  * and pricing answers both "what does the gap cost to buy" and "what
  * is the product worth", per click for range presets.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
 import {
   useBlueprints,
   useBlueprintSlots,
+  useCraftingProperties,
   useItems,
   useMaterials,
+  useSlotModifiers,
   useSlotOptions,
 } from '@/lib/api/crafting';
+import { evaluatePiecewise, signedPct } from '@/lib/craftQuality';
+import type { SlotModifierRow } from '@/types/crafting';
 import { useAllQualityTiers, useHoldings } from '@/lib/api/materials';
 import { useCommodityAverages, useMarketAverages } from '@/lib/api/prices';
 import {
@@ -38,6 +42,7 @@ import {
 } from '@/lib/trade';
 import {
   allocateWishlist,
+  slotSteps,
   type AllocEntry,
   type AllocSlot,
   type EntryAllocation,
@@ -46,6 +51,13 @@ import {
 import styles from './WishlistPage.module.scss';
 
 const TIER_LABEL = ['must have', 'desired', 'nice to have'] as const;
+
+interface SlotMeta {
+  /** the slot's (first) affected property, for display */
+  propName: string | null;
+  /** that property's modifier segments — the value curve */
+  segs: SlotModifierRow[];
+}
 
 interface ResolvedEntry {
   row: WishlistEntryRow;
@@ -56,22 +68,45 @@ interface ResolvedEntry {
   /** the linked preset id points at a deleted preset */
   presetGone: boolean;
   mode: 'precise' | 'range';
+  slotMeta: Map<number, SlotMeta>;
 }
 
 export function WishlistPage() {
   const { selected: version } = useGameVersion();
   const versionId = version?.id ?? null;
-  const { data: blueprints = [] } = useBlueprints(versionId);
-  const { data: items = [] } = useItems(versionId);
-  const { data: materials = [] } = useMaterials(versionId);
-  const { data: slots = [] } = useBlueprintSlots(versionId);
-  const { data: options = [] } = useSlotOptions(versionId);
-  const { data: allTiers = [] } = useAllQualityTiers(versionId);
-  const { data: holdings = [] } = useHoldings();
-  const { data: wishlist, isPending } = useWishlist();
-  const { data: presets = [] } = useAllPresets();
-  const { data: marketPrices = [] } = useMarketAverages();
-  const { data: commodityPrices = [] } = useCommodityAverages();
+  const blueprintsQ = useBlueprints(versionId);
+  const itemsQ = useItems(versionId);
+  const materialsQ = useMaterials(versionId);
+  const slotsQ = useBlueprintSlots(versionId);
+  const optionsQ = useSlotOptions(versionId);
+  const modifiersQ = useSlotModifiers(versionId);
+  const propertiesQ = useCraftingProperties(versionId);
+  const tiersQ = useAllQualityTiers(versionId);
+  const holdingsQ = useHoldings();
+  const wishlistQ = useWishlist();
+  const presetsQ = useAllPresets();
+  const marketQ = useMarketAverages();
+  const commodityQ = useCommodityAverages();
+  const blueprints = blueprintsQ.data ?? [];
+  const items = itemsQ.data ?? [];
+  const materials = materialsQ.data ?? [];
+  const slots = slotsQ.data ?? [];
+  const options = optionsQ.data ?? [];
+  const modifiers = modifiersQ.data ?? [];
+  const properties = propertiesQ.data ?? [];
+  const allTiers = tiersQ.data ?? [];
+  const holdings = holdingsQ.data ?? [];
+  const wishlist = wishlistQ.data;
+  const presets = presetsQ.data ?? [];
+  const marketPrices = marketQ.data ?? [];
+  const commodityPrices = commodityQ.data ?? [];
+  // hard refresh paints in waves (cards → mats → chevrons) as each
+  // query lands — gate the whole page until the heavy lifting is done;
+  // warm-cache navigation never sees the spinner
+  const calculating = [
+    blueprintsQ, itemsQ, materialsQ, slotsQ, optionsQ, modifiersQ,
+    propertiesQ, tiersQ, holdingsQ, wishlistQ, presetsQ, marketQ, commodityQ,
+  ].some((q) => q.isPending);
   const update = useUpdateWishlistEntry();
   const swap = useSwapWishlistPositions();
   const remove = useRemoveWishlistEntry();
@@ -128,9 +163,23 @@ export function WishlistPage() {
       offsetsByEntry.set(o.entry_id, rec);
     }
 
+    const propNameByKey = new Map(properties.map((p) => [p.key, p.name ?? p.key]));
     return wishlist.entries.flatMap((row) => {
       const bp = blueprints.find((b) => b.uuid === row.blueprint_uuid);
       if (!bp) return [];
+      // the slot's (first) property + its curve — same convention as
+      // the configurator's preset cards
+      const slotMeta = new Map<number, SlotMeta>();
+      for (const s of slots.filter((x) => x.blueprint_uuid === bp.uuid)) {
+        const mods = modifiers.filter(
+          (m) => m.blueprint_uuid === bp.uuid && m.slot_ordinal === s.ordinal,
+        );
+        const key = mods[0]?.property_key ?? null;
+        slotMeta.set(s.ordinal, {
+          propName: key ? (propNameByKey.get(key) ?? key) : null,
+          segs: key ? mods.filter((m) => m.property_key === key) : [],
+        });
+      }
       const output = itemsByUuid.get(bp.output_item_uuid);
       const linked = row.preset_id !== null ? (presetById.get(row.preset_id) ?? null) : null;
       const preset = linked ?? defaultByItem.get(bp.output_item_uuid) ?? null;
@@ -181,6 +230,7 @@ export function WishlistPage() {
           preset,
           presetGone,
           mode,
+          slotMeta,
           alloc: {
             id: row.id,
             tier: row.tier,
@@ -192,7 +242,7 @@ export function WishlistPage() {
         },
       ];
     });
-  }, [wishlist, presets, blueprints, slots, options, itemsByUuid, materialsByUuid, stopsFor]);
+  }, [wishlist, presets, blueprints, slots, options, modifiers, properties, itemsByUuid, materialsByUuid, stopsFor]);
 
   const stock = useMemo<StockRow[]>(
     () =>
@@ -238,6 +288,8 @@ export function WishlistPage() {
     const p = resolveSellPrice(book, buyUuids(r.outputItemUuid), quality);
     return p.unitPrice === null ? null : Math.round(p.unitPrice);
   };
+  const slotBuyPrice = (subjectUuid: string, quality: number): number | null =>
+    resolveBuyPrice(book, buyUuids(subjectUuid), quality).unitPrice;
 
   const byTier = useMemo(
     () =>
@@ -249,12 +301,14 @@ export function WishlistPage() {
     [resolved],
   );
 
-  const [expanded, setExpanded] = useState<Set<number>>(new Set());
-  const toggle = (id: number) =>
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+  // one footer widget per card: opening another closes the current one
+  // (the Map holds the open widget's name per entry)
+  const [openWidgets, setOpenWidgets] = useState<Map<number, string>>(new Map());
+  const setWidget = (id: number, w: string | null) =>
+    setOpenWidgets((prev) => {
+      const next = new Map(prev);
+      if (w === null) next.delete(id);
+      else next.set(id, w);
       return next;
     });
 
@@ -275,10 +329,24 @@ export function WishlistPage() {
 
   if (!version) return <p className={styles.hint}>No dataset synced yet.</p>;
 
+  if (calculating) {
+    return (
+      <div className={styles.page}>
+        <div className={styles.loading} role="status">
+          <span className={styles.spinner} aria-hidden />
+          <span className={styles.loadingLabel}>calculating …</span>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={styles.page}>
-      {isPending && <p className={styles.hint}>loading wishlist…</p>}
-      {!isPending && resolved.length === 0 && (
+      <p className={styles.priceWarn}>
+        <strong>Unreliable pricing</strong> — the UEX integration is in
+        its early days. Read every aUEC figure as a rumour, not a quote.
+      </p>
+      {resolved.length === 0 && (
         <p className={styles.hint}>
           Nothing planned yet. Open a blueprint in Crafting, dial in the
           qualities, and hit “+ Wishlist” — entries land here with have/need
@@ -305,8 +373,8 @@ export function WishlistPage() {
                 key={r.row.id}
                 r={r}
                 alloc={allocations.get(r.row.id)!}
-                expanded={expanded.has(r.row.id)}
-                onToggle={() => toggle(r.row.id)}
+                openWidget={openWidgets.get(r.row.id) ?? null}
+                onWidget={(w) => setWidget(r.row.id, w)}
                 onCount={(count) => update.mutate({ id: r.row.id, count })}
                 onMoveUp={i > 0 ? () => move(list, i, -1) : null}
                 onMoveDown={i < list.length - 1 ? () => move(list, i, 1) : null}
@@ -317,6 +385,7 @@ export function WishlistPage() {
                 }
                 missingCost={missingCost}
                 productValue={productValue}
+                slotBuyPrice={slotBuyPrice}
               />
             ))}
           </section>
@@ -326,11 +395,45 @@ export function WishlistPage() {
   );
 }
 
+/** -5…+5 priority slider: live thumb + value, committed on release —
+ * spamming a mutation per drag tick would thrash the query cache. */
+function OffsetSlider({
+  value,
+  onCommit,
+}: {
+  value: number;
+  onCommit: (n: number) => void;
+}) {
+  const [v, setV] = useState(value);
+  // resync when the server value changes underneath
+  useEffect(() => setV(value), [value]);
+  const commit = () => {
+    if (v !== value) onCommit(v);
+  };
+  return (
+    <>
+      <input
+        className={styles.offsetSlider}
+        type="range"
+        min={-5}
+        max={5}
+        step={1}
+        value={v}
+        onChange={(e) => setV(Number(e.target.value))}
+        onPointerUp={commit}
+        onKeyUp={commit}
+        onBlur={commit}
+      />
+      <span className={styles.offsetValue}>{v > 0 ? `+${v}` : v}</span>
+    </>
+  );
+}
+
 function EntryCard({
   r,
   alloc,
-  expanded,
-  onToggle,
+  openWidget,
+  onWidget,
   onCount,
   onMoveUp,
   onMoveDown,
@@ -339,11 +442,13 @@ function EntryCard({
   onOffset,
   missingCost,
   productValue,
+  slotBuyPrice,
 }: {
   r: ResolvedEntry;
   alloc: EntryAllocation;
-  expanded: boolean;
-  onToggle: () => void;
+  /** name of the open footer widget, or null */
+  openWidget: string | null;
+  onWidget: (w: string | null) => void;
   onCount: (count: number) => void;
   onMoveUp: (() => void) | null;
   onMoveDown: (() => void) | null;
@@ -355,6 +460,7 @@ function EntryCard({
     at?: (ordinal: number) => { quality: number; missing: number },
   ) => { total: number; unknown: boolean };
   productValue: (r: ResolvedEntry, quality: number) => number | null;
+  slotBuyPrice: (subjectUuid: string, quality: number) => number | null;
 }) {
   const cost = missingCost(alloc);
   const value = productValue(r, alloc.productQuality);
@@ -366,6 +472,33 @@ function EntryCard({
   const fmt = (qty: number, unit: 'scu' | 'count') =>
     unit === 'scu' ? `${formatQty(qty)} SCU` : `×${formatQty(qty)}`;
 
+  // "what could I craft right now": the blend with missing units
+  // counted at their range MINIMUM (the honest floor), per slot, then
+  // the plain craft-model mean
+  const currentQuality = (() => {
+    if (alloc.slots.length === 0) return 0;
+    const perSlot = alloc.slots.map((s) => {
+      const def = r.alloc.slots.find((d) => d.ordinal === s.ordinal)!;
+      if (s.required <= 0) return def.min;
+      const sum =
+        s.reserved.reduce((acc, x) => acc + x.quality * x.qty, 0) + s.missing * def.min;
+      return Math.round(sum / s.required);
+    });
+    return Math.round(perSlot.reduce((a, b) => a + b, 0) / perSlot.length);
+  })();
+
+  // a click is as available as its scarcest slot
+  const requiredByOrdinal = new Map(alloc.slots.map((s) => [s.ordinal, s.required]));
+  const clickCoverage = (c: NonNullable<EntryAllocation['clicks']>[number]): number =>
+    c.slots.length === 0
+      ? 1
+      : Math.min(
+          ...c.slots.map((s) => {
+            const req = requiredByOrdinal.get(s.ordinal) ?? 0;
+            return req > 0 ? Math.min(1, s.usable / req) : 1;
+          }),
+        );
+
   return (
     <article className={styles.card}>
       <header className={styles.cardHead}>
@@ -375,9 +508,6 @@ function EntryCard({
         <span className={styles.presetChip}>
           {r.preset ? r.preset.name : 'T3 baseline'}
           {r.presetGone && <span className={styles.presetGone}> · linked preset gone</span>}
-        </span>
-        <span className={styles.q}>
-          {r.mode === 'range' ? `~q${alloc.productQuality} (range)` : `~q${alloc.productQuality}`}
         </span>
         <span className={styles.counter}>
           <button
@@ -392,6 +522,41 @@ function EntryCard({
             +
           </button>
         </span>
+        {r.mode === 'range' ? (
+          <span className={styles.productSteps}>
+            {/* the "now" chevron leads the ladder — same shape, green:
+                what the stock crafts today */}
+            <span className={styles.step}>
+              <span
+                className={styles.stepNow}
+                title="craftable right now — missing materials counted at their range minimum"
+              >
+                q{currentQuality}
+              </span>
+            </span>
+            {alloc.clicks?.map((c) => {
+                const ratio = clickCoverage(c);
+                const covered = ratio >= 1;
+                return (
+                  <span key={c.click} className={styles.step}>
+                    <span
+                      className={covered ? styles.stepOk : styles.stepMiss}
+                      title={c.slots.map((s) => `q${s.quality}`).join(' · ')}
+                    >
+                      q{c.productQuality}
+                      {(covered || ratio > 0) && (
+                        <span className={styles.stepTip}>
+                          {covered ? '✓' : `${Math.round(ratio * 100)}%`}
+                        </span>
+                      )}
+                    </span>
+                  </span>
+                );
+              })}
+          </span>
+        ) : (
+          <span className={styles.q}>q{alloc.productQuality}</span>
+        )}
         <span className={styles.headControls}>
           <button className={styles.ctl} disabled={!onMoveUp} onClick={onMoveUp ?? undefined}>
             ↑
@@ -421,20 +586,106 @@ function EntryCard({
       </header>
 
       <div className={styles.slots}>
-        {alloc.slots.map((s) => (
-          <div key={s.ordinal} className={styles.slotRow}>
-            <span className={styles.slotName}>{s.name}</span>
-            <span className={styles.slotTarget}>
-              {r.mode === 'range' ? `→q${s.targetQuality}` : `q${s.targetQuality}`}
+        {alloc.slots.map((s) => {
+          const def = r.alloc.slots.find((d) => d.ordinal === s.ordinal)!;
+          const meta = r.slotMeta.get(s.ordinal);
+          const nameCell = (
+            <span className={styles.slotName}>
+              {s.name}
+              {meta?.propName && (
+                <span className={styles.slotProp}> / {meta.propName}</span>
+              )}
             </span>
-            <span className={styles.slotHave}>
-              {fmt(s.reservedTotal, s.unit)} / {fmt(s.required, s.unit)}
-            </span>
-            <span className={s.missing > 0 ? styles.slotMissing : styles.slotOk}>
-              {s.missing > 0 ? `missing ${fmt(s.missing, s.unit)}` : 'stocked'}
-            </span>
-          </div>
-        ))}
+          );
+          // property value at a quality, as "+7.3%"
+          const pctAt = (quality: number): string | null => {
+            if (!meta || meta.segs.length === 0) return null;
+            const m = evaluatePiecewise(meta.segs, quality);
+            return m === null ? null : signedPct((m - 1) * 100, 1);
+          };
+          if (def.max <= def.min) {
+            return (
+              <div key={s.ordinal} className={styles.slotRow}>
+                {nameCell}
+                <span className={styles.slotTarget}>q{s.targetQuality}</span>
+                <span className={styles.slotHave}>
+                  {fmt(s.reservedTotal, s.unit)} / {fmt(s.required, s.unit)}
+                </span>
+                <span className={s.missing > 0 ? styles.slotMissing : styles.slotOk}>
+                  {s.missing > 0 ? `missing ${fmt(s.missing, s.unit)}` : 'stocked'}
+                </span>
+              </div>
+            );
+          }
+          // ranged slot: the chevron ladder — one step per snap stop,
+          // lowest quality first, with the property value AT the stop.
+          // Green check = the stock covers this stop; otherwise what IS
+          // usable plus a coin whose popover prices the remainder in
+          // buyable quantities (0.02 SCU is rarely a thing you can buy).
+          return (
+            <div key={s.ordinal} className={styles.slotRowRange}>
+              {nameCell}
+              <span className={styles.steps}>
+                {slotSteps(def, s).map((st) => {
+                  const covered = st.missing <= 0;
+                  const partial = !covered && st.usable > 0;
+                  const price = covered ? null : slotBuyPrice(s.subjectUuid, st.quality);
+                  const propPct = pctAt(st.quality);
+                  const availPct =
+                    s.required > 0
+                      ? Math.round(Math.min(1, st.usable / s.required) * 100)
+                      : 100;
+                  return (
+                    <span key={st.quality} className={styles.step}>
+                      <span
+                        className={
+                          covered
+                            ? styles.stepOk
+                            : partial
+                              ? styles.stepPart
+                              : styles.stepMiss
+                        }
+                        title={
+                          covered
+                            ? `q${st.quality} — stock covers this stop (${fmt(st.usable, s.unit)} usable)`
+                            : `q${st.quality} — usable ${fmt(st.usable, s.unit)} of ${fmt(s.required, s.unit)}` +
+                              (price === null
+                                ? '; no market price for this bracket'
+                                : '')
+                        }
+                      >
+                        q{st.quality}
+                        {propPct ? ` → ${propPct}` : ''}
+                        {(covered || partial) && (
+                          <span className={styles.stepTip}>
+                            {covered ? '✓' : `${availPct}%`}
+                          </span>
+                        )}
+                      </span>
+                      {!covered && price !== null && (
+                        <span className={styles.pricePop} role="tooltip">
+                          <span className={styles.popRowMain}>
+                            <span>{fmt(st.missing, s.unit)}</span>
+                            <span>{formatAuec(price * st.missing)}</span>
+                          </span>
+                          {(s.unit === 'scu' ? [0.1, 0.5, 1] : [1]).map((q) => (
+                            <span key={q} className={styles.popRow}>
+                              <span>{s.unit === 'scu' ? `${q} SCU` : `×${q}`}</span>
+                              <span>{formatAuec(price * q)}</span>
+                            </span>
+                          ))}
+                        </span>
+                      )}
+                    </span>
+                  );
+                })}
+              </span>
+              {/* the ladder carries per-tier availability — only the
+                  recipe's required amount is meaningful here */}
+              <span className={styles.slotHave}>{fmt(s.required, s.unit)}</span>
+            </div>
+          );
+        })}
       </div>
 
       <footer className={styles.cardFoot}>
@@ -455,55 +706,37 @@ function EntryCard({
             buying beats crafting
           </span>
         )}
-        <button className={styles.expandBtn} onClick={onToggle}>
-          {expanded ? 'less ▴' : r.mode === 'range' ? 'projections ▾' : 'priorities ▾'}
+        {/* actuator: fixed label, only the chevron breathes; a second
+            press (or the widget's ✕) closes */}
+        <button
+          className={styles.expandBtn}
+          onClick={() => onWidget(openWidget === 'priorities' ? null : 'priorities')}
+        >
+          material priorities {openWidget === 'priorities' ? '▴' : '▾'}
         </button>
       </footer>
 
-      {expanded && alloc.clicks !== null && (
-        <div className={styles.clicks}>
-          <div className={styles.clicksHead}>
-            <span>target</span>
-            <span>product q</span>
-            <span>missing cost</span>
-            <span>product value</span>
+      {openWidget === 'priorities' && (
+        <div className={styles.widget}>
+          <div className={styles.widgetHead}>
+            <span className={styles.widgetTitle}>material priorities</span>
+            <span className={styles.widgetHint}>
+              higher claims that material first — within this tier
+            </span>
+            <button
+              className={styles.widgetClose}
+              title="close"
+              onClick={() => onWidget(null)}
+            >
+              ✕
+            </button>
           </div>
-          {alloc.clicks.map((c) => {
-            const cCost = missingCost(alloc, (ordinal) => {
-              const s = c.slots.find((x) => x.ordinal === ordinal)!;
-              return { quality: s.quality, missing: s.missing };
-            });
-            const v = productValue(r, c.productQuality);
-            return (
-              <div key={c.click} className={styles.clickRow}>
-                <span className={styles.clickTarget}>
-                  {c.slots.map((s) => `q${s.quality}`).join(' · ')}
-                </span>
-                <span>~q{c.productQuality}</span>
-                <span>{cCost.total > 0 ? `${formatAuec(cCost.total)}${cCost.unknown ? '+' : ''}` : '—'}</span>
-                <span>{v !== null ? formatAuec(v * r.row.count) : '—'}</span>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {expanded && (
-        <div className={styles.offsets}>
-          <span className={styles.offsetsLabel}>
-            material priority offsets — higher jumps the queue for that material
-          </span>
           {alloc.slots.map((s) => (
             <label key={s.ordinal} className={styles.offsetRow}>
               <span className={styles.offsetName}>{s.name}</span>
-              <input
-                className={styles.offsetInput}
-                type="number"
-                defaultValue={r.alloc.offsets[s.subjectUuid] ?? 0}
-                onBlur={(e) => {
-                  const n = Number(e.target.value);
-                  if (Number.isInteger(n)) onOffset(s.subjectUuid, n);
-                }}
+              <OffsetSlider
+                value={Math.max(-5, Math.min(5, r.alloc.offsets[s.subjectUuid] ?? 0))}
+                onCommit={(n) => onOffset(s.subjectUuid, n)}
               />
             </label>
           ))}

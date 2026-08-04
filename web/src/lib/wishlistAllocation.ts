@@ -2,10 +2,11 @@
  * Wishlist allocation engine (feature 015) — pure and heavily tested.
  *
  * Allocation runs PER MATERIAL: every entry's claim on a subject is
- * ordered by (offset DESC, tier ASC, position ASC) — a positive
- * per-material offset jumps that one claim ahead of every
- * default-offset claim regardless of tier. Stock is a shared pool:
- * what one claim reserves, the next cannot touch.
+ * ordered by (tier ASC, offset DESC, position ASC) — the TIER is the
+ * supreme designation (user call 2026-08-04: "tier beats all"); a
+ * per-material offset reorders claims only WITHIN a tier, never
+ * across. Stock is a shared pool: what one claim reserves, the next
+ * cannot touch.
  *
  * Precise claims consume the exact configured quality only (material
  * stock always carries a quality since 00032; null-quality rows are
@@ -127,6 +128,29 @@ export function clickStops(slot: AllocSlot): number[] {
   return stops;
 }
 
+export interface SlotStep {
+  quality: number;
+  /** reserved units usable toward this stop (quality ≥ stop) */
+  usable: number;
+  missing: number;
+}
+
+/**
+ * Per snap-stop coverage of ONE slot — the chevron ladder: toward a
+ * stop T only reserved units with quality ≥ T count; what remains is
+ * missing, priced by the caller AT T's bracket.
+ */
+export function slotSteps(def: AllocSlot, alloc: SlotAllocation): SlotStep[] {
+  return clickStops(def).map((quality) => {
+    const usable = round2(
+      alloc.reserved
+        .filter((r) => r.quality >= quality)
+        .reduce((acc, r) => acc + r.qty, 0),
+    );
+    return { quality, usable, missing: round2(Math.max(0, alloc.required - usable)) };
+  });
+}
+
 export function allocateWishlist(
   entries: AllocEntry[],
   stock: StockRow[],
@@ -153,8 +177,8 @@ export function allocateWishlist(
   for (const list of claims.values()) {
     list.sort(
       (a, b) =>
-        b.offset - a.offset ||
         a.entry.tier - b.entry.tier ||
+        b.offset - a.offset ||
         a.entry.position - b.entry.position ||
         a.slot.ordinal - b.slot.ordinal,
     );
