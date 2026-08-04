@@ -89,8 +89,8 @@ export function TradePage() {
       </nav>
 
       <p className={styles.priceWarn}>
-        Early days for the UEX integration — pricing here is unreliable.
-        Read every aUEC figure as a rumour, not a quote.
+        <strong>Unreliable pricing</strong> — the UEX integration is in
+        its early days. Read every aUEC figure as a rumour, not a quote.
       </p>
 
       {!pricesSynced && (

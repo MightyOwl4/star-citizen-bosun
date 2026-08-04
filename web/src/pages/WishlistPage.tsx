@@ -312,8 +312,8 @@ export function WishlistPage() {
   return (
     <div className={styles.page}>
       <p className={styles.priceWarn}>
-        Early days for the UEX integration — pricing here is unreliable.
-        Read every aUEC figure as a rumour, not a quote.
+        <strong>Unreliable pricing</strong> — the UEX integration is in
+        its early days. Read every aUEC figure as a rumour, not a quote.
       </p>
       {isPending && <p className={styles.hint}>loading wishlist…</p>}
       {!isPending && resolved.length === 0 && (
