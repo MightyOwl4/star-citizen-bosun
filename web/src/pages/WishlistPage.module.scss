@@ -52,11 +52,10 @@
   align-items: center;
   gap: var(--space-3);
   flex-wrap: wrap;
-  // the footer's subtle line, mirrored: detaches the product-quality
-  // ladder from the material chevrons below
+  // the footer's subtle line, mirrored — same offsets: space-2 between
+  // content and line, the card gap on the line's far side
   border-bottom: 1px dashed var(--border);
-  padding-bottom: 2px;
-  margin-bottom: 1px;
+  padding-bottom: var(--space-2);
 }
 
 .cardName {
