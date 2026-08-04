@@ -309,6 +309,10 @@ export function WishlistPage() {
 
   return (
     <div className={styles.page}>
+      <p className={styles.priceWarn}>
+        Early days for the UEX integration — pricing here is unreliable.
+        Read every aUEC figure as a rumour, not a quote.
+      </p>
       {isPending && <p className={styles.hint}>loading wishlist…</p>}
       {!isPending && resolved.length === 0 && (
         <p className={styles.hint}>
@@ -670,37 +674,9 @@ function EntryCard({
           </span>
         )}
         <button className={styles.expandBtn} onClick={onToggle}>
-          {expanded ? 'less ▴' : 'details ▾'}
+          {expanded ? 'less ▴' : 'material priorities ▾'}
         </button>
       </footer>
-
-      {expanded && alloc.clicks !== null && (
-        <div className={styles.clicks}>
-          <div className={styles.clicksHead}>
-            <span>target</span>
-            <span>product q</span>
-            <span>missing cost</span>
-            <span>product value</span>
-          </div>
-          {alloc.clicks.map((c) => {
-            const cCost = missingCost(alloc, (ordinal) => {
-              const s = c.slots.find((x) => x.ordinal === ordinal)!;
-              return { quality: s.quality, missing: s.missing };
-            });
-            const v = productValue(r, c.productQuality);
-            return (
-              <div key={c.click} className={styles.clickRow}>
-                <span className={styles.clickTarget}>
-                  {c.slots.map((s) => `q${s.quality}`).join(' · ')}
-                </span>
-                <span>~q{c.productQuality}</span>
-                <span>{cCost.total > 0 ? `${formatAuec(cCost.total)}${cCost.unknown ? '+' : ''}` : '—'}</span>
-                <span>{v !== null ? formatAuec(v * r.row.count) : '—'}</span>
-              </div>
-            );
-          })}
-        </div>
-      )}
 
       {expanded && (
         <div className={styles.offsets}>
