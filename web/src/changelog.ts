@@ -24,6 +24,39 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.3.8',
+    date: '2026-08-04',
+    title: 'The Chevron Ladder',
+    sections: [
+      {
+        heading: 'Wishlist — ranged plans grew a language',
+        items: [
+          'Ranged materials render as a chevron ladder: one step per quality stop, lowest first — green when your stock covers it, amber with a bold percent while in progress, grey untouched.',
+          'Every step names its price: hover opens a mini market table (your exact missing amount, then 0.1 / 0.5 / 1 SCU) — because nobody sells you 0.02 SCU.',
+          'Slots name their affected property ("Iron / Impact Force") and every step shows the property value at that stop ("q907 → +9.4%").',
+          'Ranged headers lead with the quality you can craft RIGHT NOW (missing mats counted at their range minimum), then a product-quality ladder of the possible climbs — each gated by your scarcest material.',
+          'The tier is supreme: per-material priority offsets reorder claims only WITHIN an importance tier, never across — a nice-to-have can no longer out-claim a must-have.',
+          'Priority offsets became −5…+5 sliders that commit on release, replacing the type-anything number boxes.',
+          'Footer widgets got a frame, a title, and a close button — groundwork for more expanding panels.',
+        ],
+      },
+      {
+        heading: 'Materials',
+        items: [
+          'New Refinement tab: every captured refinery order, newest first, paginated, with date-range and material filters.',
+        ],
+      },
+      {
+        heading: 'Honesty patrol',
+        items: [
+          'Commodity-terminal buy prices apply to q500 alone — the only quality a terminal actually sells. Every other bracket is player-market or honestly unpriced.',
+          'Both Wishlist and Trade now lead with it plainly: the UEX integration is young — read every aUEC figure as a rumour, not a quote.',
+          'The wishlist paints once: a "calculating …" gate holds the page until all inputs are in, instead of rendering in waves.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.3.7',
     date: '2026-07-26',
     title: 'The Wishlist',
