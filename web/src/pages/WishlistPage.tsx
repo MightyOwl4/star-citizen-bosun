@@ -6,7 +6,7 @@
  * and pricing answers both "what does the gap cost to buy" and "what
  * is the product worth", per click for range presets.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
 import {
@@ -359,6 +359,40 @@ export function WishlistPage() {
   );
 }
 
+/** -5…+5 priority slider: live thumb + value, committed on release —
+ * spamming a mutation per drag tick would thrash the query cache. */
+function OffsetSlider({
+  value,
+  onCommit,
+}: {
+  value: number;
+  onCommit: (n: number) => void;
+}) {
+  const [v, setV] = useState(value);
+  // resync when the server value changes underneath
+  useEffect(() => setV(value), [value]);
+  const commit = () => {
+    if (v !== value) onCommit(v);
+  };
+  return (
+    <>
+      <input
+        className={styles.offsetSlider}
+        type="range"
+        min={-5}
+        max={5}
+        step={1}
+        value={v}
+        onChange={(e) => setV(Number(e.target.value))}
+        onPointerUp={commit}
+        onKeyUp={commit}
+        onBlur={commit}
+      />
+      <span className={styles.offsetValue}>{v > 0 ? `+${v}` : v}</span>
+    </>
+  );
+}
+
 function EntryCard({
   r,
   alloc,
@@ -676,14 +710,9 @@ function EntryCard({
           {alloc.slots.map((s) => (
             <label key={s.ordinal} className={styles.offsetRow}>
               <span className={styles.offsetName}>{s.name}</span>
-              <input
-                className={styles.offsetInput}
-                type="number"
-                defaultValue={r.alloc.offsets[s.subjectUuid] ?? 0}
-                onBlur={(e) => {
-                  const n = Number(e.target.value);
-                  if (Number.isInteger(n)) onOffset(s.subjectUuid, n);
-                }}
+              <OffsetSlider
+                value={Math.max(-5, Math.min(5, r.alloc.offsets[s.subjectUuid] ?? 0))}
+                onCommit={(n) => onOffset(s.subjectUuid, n)}
               />
             </label>
           ))}
