@@ -118,16 +118,15 @@ export function Layout() {
         <NavLink to="/privacy" className={styles.footerLink}>
           Privacy
         </NavLink>
-        <NavLink
-          to={`/changelog#v${__APP_VERSION__}`}
+        <NavLink to="/changelog" className={styles.footerLink}>
+          Changelog
+        </NavLink>
+        <span
           className={styles.version}
-          title={
-            (__APP_COMMIT__ ? `deploy ${__APP_COMMIT__}` : 'local build') +
-            ' — see what changed'
-          }
+          title={__APP_COMMIT__ ? `deploy ${__APP_COMMIT__}` : 'local build'}
         >
           v{__APP_VERSION__}
-        </NavLink>
+        </span>
       </footer>
     </div>
   );
