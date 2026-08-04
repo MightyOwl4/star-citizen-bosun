@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { useRefineryLog } from '@/lib/api/refinery';
 import { displayMaterialName } from '@/lib/elementCodes';
 import { formatQty } from '@/lib/quantity';
-import type { LocationRow, MaterialRow } from '@/types/catalog';
+import type { LocationRow, MaterialRow } from '@/types/crafting';
 import styles from './RefinementLogView.module.scss';
 
 const PAGE_SIZE = 20;

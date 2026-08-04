@@ -331,9 +331,9 @@ function MaterialsTabs({ action }: { action: ReactNode }) {
       <NavLink
         to="/materials/refinement"
         className={({ isActive }) => (isActive ? styles.tabActive : styles.tab)}
-        data-label="Refinement"
+        data-label="Refinement log"
       >
-        Refinement
+        Refinement log
       </NavLink>
       {action !== null && <span className={styles.tabAction}>{action}</span>}
     </nav>
