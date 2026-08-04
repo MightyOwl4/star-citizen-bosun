@@ -210,6 +210,23 @@
   color: var(--text-secondary);
 }
 
+// the tip: availability lives at the chevron's point, set apart from
+// the quality/property content
+.stepTip {
+  margin-inline-start: 2.2em;
+}
+
+// product-quality ladder in a ranged card's header
+.productSteps {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 3px;
+
+  .stepTip {
+    margin-inline-start: 1em; // header steps are terser
+  }
+}
+
 .coin {
   cursor: default;
 }

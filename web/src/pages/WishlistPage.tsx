@@ -401,6 +401,33 @@ function EntryCard({
   const fmt = (qty: number, unit: 'scu' | 'count') =>
     unit === 'scu' ? `${formatQty(qty)} SCU` : `×${formatQty(qty)}`;
 
+  // "what could I craft right now": the blend with missing units
+  // counted at their range MINIMUM (the honest floor), per slot, then
+  // the plain craft-model mean
+  const currentQuality = (() => {
+    if (alloc.slots.length === 0) return 0;
+    const perSlot = alloc.slots.map((s) => {
+      const def = r.alloc.slots.find((d) => d.ordinal === s.ordinal)!;
+      if (s.required <= 0) return def.min;
+      const sum =
+        s.reserved.reduce((acc, x) => acc + x.quality * x.qty, 0) + s.missing * def.min;
+      return Math.round(sum / s.required);
+    });
+    return Math.round(perSlot.reduce((a, b) => a + b, 0) / perSlot.length);
+  })();
+
+  // a click is as available as its scarcest slot
+  const requiredByOrdinal = new Map(alloc.slots.map((s) => [s.ordinal, s.required]));
+  const clickCoverage = (c: NonNullable<EntryAllocation['clicks']>[number]): number =>
+    c.slots.length === 0
+      ? 1
+      : Math.min(
+          ...c.slots.map((s) => {
+            const req = requiredByOrdinal.get(s.ordinal) ?? 0;
+            return req > 0 ? Math.min(1, s.usable / req) : 1;
+          }),
+        );
+
   return (
     <article className={styles.card}>
       <header className={styles.cardHead}>
@@ -410,9 +437,6 @@ function EntryCard({
         <span className={styles.presetChip}>
           {r.preset ? r.preset.name : 'T3 baseline'}
           {r.presetGone && <span className={styles.presetGone}> · linked preset gone</span>}
-        </span>
-        <span className={styles.q}>
-          {r.mode === 'range' ? `~q${alloc.productQuality} (range)` : `~q${alloc.productQuality}`}
         </span>
         <span className={styles.counter}>
           <button
@@ -427,6 +451,37 @@ function EntryCard({
             +
           </button>
         </span>
+        {r.mode === 'range' ? (
+          <>
+            <span
+              className={styles.q}
+              title="craftable right now — missing materials counted at their range minimum"
+            >
+              q{currentQuality}
+            </span>
+            <span className={styles.productSteps}>
+              {alloc.clicks?.map((c) => {
+                const ratio = clickCoverage(c);
+                const covered = ratio >= 1;
+                return (
+                  <span key={c.click} className={styles.step}>
+                    <span
+                      className={covered ? styles.stepOk : styles.stepMiss}
+                      title={c.slots.map((s) => `q${s.quality}`).join(' · ')}
+                    >
+                      q{c.productQuality}
+                      <span className={styles.stepTip}>
+                        {covered ? '✓' : `${Math.round(ratio * 100)}%`}
+                      </span>
+                    </span>
+                  </span>
+                );
+              })}
+            </span>
+          </>
+        ) : (
+          <span className={styles.q}>q{alloc.productQuality}</span>
+        )}
         <span className={styles.headControls}>
           <button className={styles.ctl} disabled={!onMoveUp} onClick={onMoveUp ?? undefined}>
             ↑
@@ -499,7 +554,11 @@ function EntryCard({
                 {slotSteps(def, s).map((st) => {
                   const covered = st.missing <= 0;
                   const price = covered ? null : slotBuyPrice(s.subjectUuid, st.quality);
-                  const pct = pctAt(st.quality);
+                  const propPct = pctAt(st.quality);
+                  const availPct =
+                    s.required > 0
+                      ? Math.round(Math.min(1, st.usable / s.required) * 100)
+                      : 100;
                   return (
                     <span key={st.quality} className={styles.step}>
                       <span
@@ -511,14 +570,10 @@ function EntryCard({
                         }
                       >
                         q{st.quality}
-                        {pct ? ` →${pct}` : ''}
-                        {covered ? (
-                          ' ✓'
-                        ) : (
-                          <>
-                            {st.usable > 0
-                              ? ` ${formatQty(st.usable)}/${formatQty(s.required)}`
-                              : ''}
+                        {propPct ? ` → ${propPct}` : ''}
+                        <span className={styles.stepTip}>
+                          {covered ? '✓' : `${availPct}%`}
+                          {!covered && (
                             <span
                               className={price === null ? styles.coinOff : styles.coin}
                               title={
@@ -529,8 +584,8 @@ function EntryCard({
                             >
                               {' $'}
                             </span>
-                          </>
-                        )}
+                          )}
+                        </span>
                       </span>
                       {!covered && price !== null && (
                         <span className={styles.pricePop} role="tooltip">
@@ -550,9 +605,9 @@ function EntryCard({
                   );
                 })}
               </span>
-              <span className={styles.slotHave}>
-                {fmt(s.reservedTotal, s.unit)} / {fmt(s.required, s.unit)}
-              </span>
+              {/* the ladder carries per-tier availability — only the
+                  recipe's required amount is meaningful here */}
+              <span className={styles.slotHave}>{fmt(s.required, s.unit)}</span>
             </div>
           );
         })}
