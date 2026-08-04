@@ -691,7 +691,7 @@ function EntryCard({
           <div className={styles.widgetHead}>
             <span className={styles.widgetTitle}>material priorities</span>
             <span className={styles.widgetHint}>
-              higher jumps the queue for that material
+              higher claims that material first — within this tier
             </span>
             <button
               className={styles.widgetClose}

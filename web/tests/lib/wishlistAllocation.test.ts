@@ -129,33 +129,55 @@ describe('allocateWishlist — competition', () => {
     expect(a2.slots[0].missing).toBe(1);
   });
 
-  it('a per-material offset jumps the queue for that material only', () => {
-    // prio-1 entry needs Hadanite and Tin; the tier-3 A03 sniper gets
-    // the Hadanite offset — top-quality Hadanite reserves for the A03,
-    // the Tin still follows normal order.
-    const stock = [row(HADANITE, 964, 20), row(TIN, 500, 5)];
-    const prio1 = entry({
+  it('the tier is supreme: offsets never reach across tiers', () => {
+    // the desired-tier Coda carried a +3 Hephaestanite offset and STOLE
+    // the pool from the must-have A03 (seen live 2026-08-04) — never
+    // again: a lower tier cannot out-claim a higher one, offset or not
+    const stock = [row(HADANITE, 964, 20)];
+    const mustHave = entry({
       id: 1,
       tier: 0,
+      slots: [slot({ ordinal: 0, subjectUuid: HADANITE, name: 'Hadanite', qtyPerUnit: 20, min: 964, max: 964 })],
+    });
+    const desired = entry({
+      id: 2,
+      tier: 1,
+      slots: [slot({ ordinal: 0, subjectUuid: HADANITE, name: 'Hadanite', qtyPerUnit: 20, min: 964, max: 964 })],
+      offsets: { [HADANITE]: 5 },
+    });
+    const [p1, p2] = allocateWishlist([mustHave, desired], stock);
+    expect(p1.slots[0].missing).toBe(0);
+    expect(p2.slots[0].missing).toBe(20);
+  });
+
+  it('a per-material offset reorders claims WITHIN a tier only', () => {
+    // two must-have entries; the later one holds the Hadanite offset —
+    // it takes the Hadanite, while Tin still follows position order
+    const stock = [row(HADANITE, 964, 20), row(TIN, 500, 5)];
+    const first = entry({
+      id: 1,
+      tier: 0,
+      position: 0,
       slots: [
         slot({ ordinal: 0, subjectUuid: HADANITE, name: 'Hadanite', qtyPerUnit: 20, min: 964, max: 964 }),
         slot({ ordinal: 1, subjectUuid: TIN, name: 'Tin', qtyPerUnit: 5, min: 500, max: 500 }),
       ],
     });
-    const a03 = entry({
+    const second = entry({
       id: 2,
-      tier: 2,
+      tier: 0,
+      position: 1,
       slots: [
         slot({ ordinal: 0, subjectUuid: HADANITE, name: 'Hadanite', qtyPerUnit: 20, min: 964, max: 964 }),
         slot({ ordinal: 1, subjectUuid: TIN, name: 'Tin', qtyPerUnit: 5, min: 500, max: 500 }),
       ],
       offsets: { [HADANITE]: 1 },
     });
-    const [p1, p2] = allocateWishlist([prio1, a03], stock);
-    // Hadanite: the offset wins across tiers
+    const [p1, p2] = allocateWishlist([first, second], stock);
+    // Hadanite: the offset wins inside the tier
     expect(p2.slots[0].missing).toBe(0);
     expect(p1.slots[0].missing).toBe(20);
-    // Tin: normal order — the prio-1 entry keeps its rights
+    // Tin: normal position order — the first entry keeps its rights
     expect(p1.slots[1].missing).toBe(0);
     expect(p2.slots[1].missing).toBe(5);
   });
