@@ -78,6 +78,8 @@
   color: var(--accent);
   font-family: var(--font-mono);
   font-size: 0.82rem;
+  // breathing room from the craft counter
+  margin-inline-start: 2.5em;
 }
 
 .counter {
@@ -191,7 +193,8 @@
 }
 
 .stepOk,
-.stepMiss {
+.stepMiss,
+.stepNow {
   font-family: var(--font-mono);
   font-size: 0.72rem;
   line-height: 1.7;
@@ -203,6 +206,13 @@
 .stepOk {
   background: color-mix(in srgb, var(--success) 30%, transparent);
   color: var(--success);
+}
+
+// the "craftable now" lead chevron: same shape, a firmer green
+.stepNow {
+  background: color-mix(in srgb, var(--success) 45%, transparent);
+  color: var(--success);
+  font-weight: 600;
 }
 
 .stepMiss {
@@ -221,6 +231,8 @@
   display: flex;
   flex-wrap: wrap;
   row-gap: 3px;
+  // breathing room from the craft counter
+  margin-inline-start: 2.5em;
 
   .stepTip {
     margin-inline-start: 1em; // header steps are terser

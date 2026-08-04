@@ -452,15 +452,18 @@ function EntryCard({
           </button>
         </span>
         {r.mode === 'range' ? (
-          <>
-            <span
-              className={styles.q}
-              title="craftable right now — missing materials counted at their range minimum"
-            >
-              q{currentQuality}
+          <span className={styles.productSteps}>
+            {/* the "now" chevron leads the ladder — same shape, green:
+                what the stock crafts today */}
+            <span className={styles.step}>
+              <span
+                className={styles.stepNow}
+                title="craftable right now — missing materials counted at their range minimum"
+              >
+                q{currentQuality}
+              </span>
             </span>
-            <span className={styles.productSteps}>
-              {alloc.clicks?.map((c) => {
+            {alloc.clicks?.map((c) => {
                 const ratio = clickCoverage(c);
                 const covered = ratio >= 1;
                 return (
@@ -477,8 +480,7 @@ function EntryCard({
                   </span>
                 );
               })}
-            </span>
-          </>
+          </span>
         ) : (
           <span className={styles.q}>q{alloc.productQuality}</span>
         )}
@@ -632,7 +634,7 @@ function EntryCard({
           </span>
         )}
         <button className={styles.expandBtn} onClick={onToggle}>
-          {expanded ? 'less ▴' : r.mode === 'range' ? 'projections ▾' : 'priorities ▾'}
+          {expanded ? 'less ▴' : 'details ▾'}
         </button>
       </footer>
 
