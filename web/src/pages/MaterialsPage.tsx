@@ -13,13 +13,14 @@ import { useRefineryOrders } from '@/lib/api/refinery';
 import { BulkAddDialog } from './BulkAddDialog';
 import { CraftingMaterialsView } from './CraftingMaterialsView';
 import { LogisticsView } from './LogisticsView';
+import { RefinementLogView } from './RefinementLogView';
 import { RefineryOrdersPanel } from './RefineryOrdersPanel';
 import { displayMaterialName } from '@/lib/elementCodes';
 import { fuzzyFilter, fuzzyScore, WORD_START_SCORE } from '@/lib/fuzzy';
 import { usePreferences } from '@/app/settings';
 import styles from './MaterialsPage.module.scss';
 
-const TABS = ['holdings', 'logistics'] as const;
+const TABS = ['holdings', 'logistics', 'refinement'] as const;
 type Tab = (typeof TABS)[number];
 
 export function MaterialsPage() {
@@ -142,6 +143,21 @@ export function MaterialsPage() {
           storageLocations={storageLocations}
           materialsByUuid={materialsByUuid}
           items={items}
+        />
+      </div>
+    );
+  }
+
+  if (tab === 'refinement') {
+    return (
+      <div className={styles.page}>
+        <MaterialsTabs action={null} />
+        <RefinementLogView
+          locationsByUuid={locationsByUuid}
+          materialsByUuid={materialsByUuid}
+          materialOptions={aggregateCraftingMaterials(holdings, materials, items, allTiers)
+            .filter((r) => r.group === 'mineral')
+            .map((r) => r.material)}
         />
       </div>
     );
@@ -311,6 +327,13 @@ function MaterialsTabs({ action }: { action: ReactNode }) {
       >
         Logistics
         {active > 0 && <span className={styles.tabBadge}>{active}</span>}
+      </NavLink>
+      <NavLink
+        to="/materials/refinement"
+        className={({ isActive }) => (isActive ? styles.tabActive : styles.tab)}
+        data-label="Refinement"
+      >
+        Refinement
       </NavLink>
       {action !== null && <span className={styles.tabAction}>{action}</span>}
     </nav>

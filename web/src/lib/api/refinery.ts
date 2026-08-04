@@ -58,6 +58,85 @@ export function useRefineryOrders() {
   });
 }
 
+export interface RefineryLogFilters {
+  /** 0-based */
+  page: number;
+  pageSize: number;
+  /** yyyy-mm-dd, inclusive */
+  from: string | null;
+  /** yyyy-mm-dd, inclusive */
+  to: string | null;
+  materialUuid: string | null;
+}
+
+export interface RefineryLogPage {
+  orders: RefineryOrder[];
+  total: number;
+}
+
+/** The refinement log: ALL captured orders (any status), newest first,
+ * paginated server-side with date-range and material filters. */
+export function useRefineryLog(f: RefineryLogFilters) {
+  const userId = currentUserId();
+  return useQuery({
+    queryKey: [
+      ...queryKeys.refinery(userId),
+      'log',
+      f.page,
+      f.pageSize,
+      f.from,
+      f.to,
+      f.materialUuid,
+    ],
+    // keep the previous page on screen while the next one loads
+    placeholderData: (prev) => prev,
+    queryFn: async (): Promise<RefineryLogPage> => {
+      // the material filter rides a PostgREST inner join: only orders
+      // with a matching yield row survive, parents never duplicate
+      let q = supabase
+        .from('refinery_orders')
+        .select(
+          f.materialUuid
+            ? 'id, user_id, location_uuid, order_number, status, captured_at, eta, updated_at, refinery_order_yields!inner(material_uuid)'
+            : 'id, user_id, location_uuid, order_number, status, captured_at, eta, updated_at',
+          { count: 'exact' },
+        )
+        .eq('user_id', userId)
+        .order('captured_at', { ascending: false })
+        .order('id', { ascending: false });
+      if (f.from) q = q.gte('captured_at', `${f.from}T00:00:00Z`);
+      if (f.to) q = q.lte('captured_at', `${f.to}T23:59:59.999Z`);
+      if (f.materialUuid) {
+        q = q.eq('refinery_order_yields.material_uuid', f.materialUuid);
+      }
+      const { data, error, count } = await q.range(
+        f.page * f.pageSize,
+        (f.page + 1) * f.pageSize - 1,
+      );
+      if (error) throw new Error(error.message);
+      const orders = (data ?? []) as unknown as RefineryOrderRow[];
+      if (orders.length === 0) return { orders: [], total: count ?? 0 };
+      // full yield sets for the page's orders (the filtered embed above
+      // carries only the matching material)
+      const yields = unwrap<RefineryYieldRow[]>(
+        await supabase
+          .from('refinery_order_yields')
+          .select('order_id, material_uuid, quality, yield_cscu, done_cscu, position')
+          .in('order_id', orders.map((o) => o.id))
+          .order('position', { nullsFirst: false })
+          .order('quality'),
+      );
+      return {
+        orders: orders.map((o) => ({
+          ...o,
+          yields: yields.filter((y) => y.order_id === o.id),
+        })),
+        total: count ?? 0,
+      };
+    },
+  });
+}
+
 /**
  * The explicit "transfer to <storage location>": each yield row merges
  * into holdings at the destination ((material, quality, location) key,
