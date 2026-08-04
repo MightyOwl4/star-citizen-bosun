@@ -281,12 +281,14 @@ export function WishlistPage() {
     [resolved],
   );
 
-  const [expanded, setExpanded] = useState<Set<number>>(new Set());
-  const toggle = (id: number) =>
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+  // one footer widget per card: opening another closes the current one
+  // (the Map holds the open widget's name per entry)
+  const [openWidgets, setOpenWidgets] = useState<Map<number, string>>(new Map());
+  const setWidget = (id: number, w: string | null) =>
+    setOpenWidgets((prev) => {
+      const next = new Map(prev);
+      if (w === null) next.delete(id);
+      else next.set(id, w);
       return next;
     });
 
@@ -341,8 +343,8 @@ export function WishlistPage() {
                 key={r.row.id}
                 r={r}
                 alloc={allocations.get(r.row.id)!}
-                expanded={expanded.has(r.row.id)}
-                onToggle={() => toggle(r.row.id)}
+                openWidget={openWidgets.get(r.row.id) ?? null}
+                onWidget={(w) => setWidget(r.row.id, w)}
                 onCount={(count) => update.mutate({ id: r.row.id, count })}
                 onMoveUp={i > 0 ? () => move(list, i, -1) : null}
                 onMoveDown={i < list.length - 1 ? () => move(list, i, 1) : null}
@@ -400,8 +402,8 @@ function OffsetSlider({
 function EntryCard({
   r,
   alloc,
-  expanded,
-  onToggle,
+  openWidget,
+  onWidget,
   onCount,
   onMoveUp,
   onMoveDown,
@@ -414,8 +416,9 @@ function EntryCard({
 }: {
   r: ResolvedEntry;
   alloc: EntryAllocation;
-  expanded: boolean;
-  onToggle: () => void;
+  /** name of the open footer widget, or null */
+  openWidget: string | null;
+  onWidget: (w: string | null) => void;
   onCount: (count: number) => void;
   onMoveUp: (() => void) | null;
   onMoveDown: (() => void) | null;
@@ -673,16 +676,31 @@ function EntryCard({
             buying beats crafting
           </span>
         )}
-        <button className={styles.expandBtn} onClick={onToggle}>
-          {expanded ? 'less ▴' : 'material priorities ▾'}
+        {/* actuator: fixed label, only the chevron breathes; a second
+            press (or the widget's ✕) closes */}
+        <button
+          className={styles.expandBtn}
+          onClick={() => onWidget(openWidget === 'priorities' ? null : 'priorities')}
+        >
+          material priorities {openWidget === 'priorities' ? '▴' : '▾'}
         </button>
       </footer>
 
-      {expanded && (
-        <div className={styles.offsets}>
-          <span className={styles.offsetsLabel}>
-            material priority offsets — higher jumps the queue for that material
-          </span>
+      {openWidget === 'priorities' && (
+        <div className={styles.widget}>
+          <div className={styles.widgetHead}>
+            <span className={styles.widgetTitle}>material priorities</span>
+            <span className={styles.widgetHint}>
+              higher jumps the queue for that material
+            </span>
+            <button
+              className={styles.widgetClose}
+              title="close"
+              onClick={() => onWidget(null)}
+            >
+              ✕
+            </button>
+          </div>
           {alloc.slots.map((s) => (
             <label key={s.ordinal} className={styles.offsetRow}>
               <span className={styles.offsetName}>{s.name}</span>

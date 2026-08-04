@@ -352,17 +352,44 @@
   font-size: 0.78rem;
 }
 
-.offsets {
+// expanding footer widgets: framed by a top border, titled, closeable
+.widget {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+  border-top: 1px dashed var(--border);
+  padding-top: var(--space-2);
 }
 
-.offsetsLabel {
-  color: var(--text-secondary);
+.widgetHead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.widgetTitle {
   font-size: 0.72rem;
+  font-weight: 500;
   text-transform: uppercase;
   letter-spacing: 0.05em;
+}
+
+.widgetHint {
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+}
+
+.widgetClose {
+  margin-inline-start: auto;
+  background: transparent;
+  border: 0;
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 0 4px;
+
+  &:hover {
+    color: var(--accent);
+  }
 }
 
 .offsetRow {
