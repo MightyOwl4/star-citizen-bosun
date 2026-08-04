@@ -12,10 +12,14 @@ import { useGameVersion } from '@/app/gameVersion';
 import {
   useBlueprints,
   useBlueprintSlots,
+  useCraftingProperties,
   useItems,
   useMaterials,
+  useSlotModifiers,
   useSlotOptions,
 } from '@/lib/api/crafting';
+import { evaluatePiecewise, signedPct } from '@/lib/craftQuality';
+import type { SlotModifierRow } from '@/types/crafting';
 import { useAllQualityTiers, useHoldings } from '@/lib/api/materials';
 import { useCommodityAverages, useMarketAverages } from '@/lib/api/prices';
 import {
@@ -48,6 +52,13 @@ import styles from './WishlistPage.module.scss';
 
 const TIER_LABEL = ['must have', 'desired', 'nice to have'] as const;
 
+interface SlotMeta {
+  /** the slot's (first) affected property, for display */
+  propName: string | null;
+  /** that property's modifier segments — the value curve */
+  segs: SlotModifierRow[];
+}
+
 interface ResolvedEntry {
   row: WishlistEntryRow;
   alloc: AllocEntry;
@@ -57,6 +68,7 @@ interface ResolvedEntry {
   /** the linked preset id points at a deleted preset */
   presetGone: boolean;
   mode: 'precise' | 'range';
+  slotMeta: Map<number, SlotMeta>;
 }
 
 export function WishlistPage() {
@@ -67,6 +79,8 @@ export function WishlistPage() {
   const { data: materials = [] } = useMaterials(versionId);
   const { data: slots = [] } = useBlueprintSlots(versionId);
   const { data: options = [] } = useSlotOptions(versionId);
+  const { data: modifiers = [] } = useSlotModifiers(versionId);
+  const { data: properties = [] } = useCraftingProperties(versionId);
   const { data: allTiers = [] } = useAllQualityTiers(versionId);
   const { data: holdings = [] } = useHoldings();
   const { data: wishlist, isPending } = useWishlist();
@@ -129,9 +143,23 @@ export function WishlistPage() {
       offsetsByEntry.set(o.entry_id, rec);
     }
 
+    const propNameByKey = new Map(properties.map((p) => [p.key, p.name ?? p.key]));
     return wishlist.entries.flatMap((row) => {
       const bp = blueprints.find((b) => b.uuid === row.blueprint_uuid);
       if (!bp) return [];
+      // the slot's (first) property + its curve — same convention as
+      // the configurator's preset cards
+      const slotMeta = new Map<number, SlotMeta>();
+      for (const s of slots.filter((x) => x.blueprint_uuid === bp.uuid)) {
+        const mods = modifiers.filter(
+          (m) => m.blueprint_uuid === bp.uuid && m.slot_ordinal === s.ordinal,
+        );
+        const key = mods[0]?.property_key ?? null;
+        slotMeta.set(s.ordinal, {
+          propName: key ? (propNameByKey.get(key) ?? key) : null,
+          segs: key ? mods.filter((m) => m.property_key === key) : [],
+        });
+      }
       const output = itemsByUuid.get(bp.output_item_uuid);
       const linked = row.preset_id !== null ? (presetById.get(row.preset_id) ?? null) : null;
       const preset = linked ?? defaultByItem.get(bp.output_item_uuid) ?? null;
@@ -182,6 +210,7 @@ export function WishlistPage() {
           preset,
           presetGone,
           mode,
+          slotMeta,
           alloc: {
             id: row.id,
             tier: row.tier,
@@ -193,7 +222,7 @@ export function WishlistPage() {
         },
       ];
     });
-  }, [wishlist, presets, blueprints, slots, options, itemsByUuid, materialsByUuid, stopsFor]);
+  }, [wishlist, presets, blueprints, slots, options, modifiers, properties, itemsByUuid, materialsByUuid, stopsFor]);
 
   const stock = useMemo<StockRow[]>(
     () =>
@@ -429,10 +458,25 @@ function EntryCard({
       <div className={styles.slots}>
         {alloc.slots.map((s) => {
           const def = r.alloc.slots.find((d) => d.ordinal === s.ordinal)!;
+          const meta = r.slotMeta.get(s.ordinal);
+          const nameCell = (
+            <span className={styles.slotName}>
+              {s.name}
+              {meta?.propName && (
+                <span className={styles.slotProp}> / {meta.propName}</span>
+              )}
+            </span>
+          );
+          // property value at a quality, as "+7.3%"
+          const pctAt = (quality: number): string | null => {
+            if (!meta || meta.segs.length === 0) return null;
+            const m = evaluatePiecewise(meta.segs, quality);
+            return m === null ? null : signedPct((m - 1) * 100, 1);
+          };
           if (def.max <= def.min) {
             return (
               <div key={s.ordinal} className={styles.slotRow}>
-                <span className={styles.slotName}>{s.name}</span>
+                {nameCell}
                 <span className={styles.slotTarget}>q{s.targetQuality}</span>
                 <span className={styles.slotHave}>
                   {fmt(s.reservedTotal, s.unit)} / {fmt(s.required, s.unit)}
@@ -444,36 +488,64 @@ function EntryCard({
             );
           }
           // ranged slot: the chevron ladder — one step per snap stop,
-          // lowest quality first. Green check = the stock covers this
-          // stop; otherwise what IS usable plus the price of buying
-          // the remainder at this stop's bracket.
+          // lowest quality first, with the property value AT the stop.
+          // Green check = the stock covers this stop; otherwise what IS
+          // usable plus a coin whose popover prices the remainder in
+          // buyable quantities (0.02 SCU is rarely a thing you can buy).
           return (
             <div key={s.ordinal} className={styles.slotRowRange}>
-              <span className={styles.slotName}>{s.name}</span>
+              {nameCell}
               <span className={styles.steps}>
                 {slotSteps(def, s).map((st) => {
                   const covered = st.missing <= 0;
                   const price = covered ? null : slotBuyPrice(s.subjectUuid, st.quality);
-                  const est =
-                    price === null ? 'unpriced' : `≈${formatAuec(price * st.missing)}`;
+                  const pct = pctAt(st.quality);
                   return (
-                    <span
-                      key={st.quality}
-                      className={covered ? styles.stepOk : styles.stepMiss}
-                      title={
-                        covered
-                          ? `q${st.quality} — stock covers this stop (${fmt(st.usable, s.unit)} usable)`
-                          : `q${st.quality} — usable ${fmt(st.usable, s.unit)} of ${fmt(s.required, s.unit)}; ` +
-                            `buying the missing ${fmt(st.missing, s.unit)} ` +
-                            (price === null ? 'has no known price' : `≈ ${formatAuec(price * st.missing)} aUEC`)
-                      }
-                    >
-                      q{st.quality}
-                      {covered
-                        ? ' ✓'
-                        : st.usable > 0
-                          ? ` ${formatQty(st.usable)}/${formatQty(s.required)} ${est}`
-                          : ` ${est}`}
+                    <span key={st.quality} className={styles.step}>
+                      <span
+                        className={covered ? styles.stepOk : styles.stepMiss}
+                        title={
+                          covered
+                            ? `q${st.quality} — stock covers this stop (${fmt(st.usable, s.unit)} usable)`
+                            : `q${st.quality} — usable ${fmt(st.usable, s.unit)} of ${fmt(s.required, s.unit)}`
+                        }
+                      >
+                        q{st.quality}
+                        {pct ? ` →${pct}` : ''}
+                        {covered ? (
+                          ' ✓'
+                        ) : (
+                          <>
+                            {st.usable > 0
+                              ? ` ${formatQty(st.usable)}/${formatQty(s.required)}`
+                              : ''}
+                            <span
+                              className={price === null ? styles.coinOff : styles.coin}
+                              title={
+                                price === null
+                                  ? 'no market price for this quality bracket'
+                                  : undefined
+                              }
+                            >
+                              {' $'}
+                            </span>
+                          </>
+                        )}
+                      </span>
+                      {!covered && price !== null && (
+                        <span className={styles.pricePop} role="tooltip">
+                          <span className={styles.popRowMain}>
+                            <span>{fmt(st.missing, s.unit)}</span>
+                            <span>{formatAuec(price * st.missing)}</span>
+                          </span>
+                          {(s.unit === 'scu' ? [0.1, 0.5, 1] : [1]).map((q) => (
+                            <span key={q} className={styles.popRow}>
+                              <span>{s.unit === 'scu' ? `${q} SCU` : `×${q}`}</span>
+                              <span>{formatAuec(price * q)}</span>
+                            </span>
+                          ))}
+                        </span>
+                      )}
                     </span>
                   );
                 })}

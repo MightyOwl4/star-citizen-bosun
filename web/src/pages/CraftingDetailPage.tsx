@@ -25,7 +25,7 @@ import {
   useSetDefaultPreset,
   type CraftPreset,
 } from '@/lib/api/presets';
-import { evaluatePiecewise, formatCraftTime, snapToStops } from '@/lib/craftQuality';
+import { evaluatePiecewise, formatCraftTime, signedPct, snapToStops } from '@/lib/craftQuality';
 import { averageQuality, formatQualityRange, matchesPreset } from '@/lib/presetQuality';
 import { displayMaterialName, elementCodeFor } from '@/lib/elementCodes';
 import type { ItemStatRow, SlotModifierRow, SlotOptionRow } from '@/types/crafting';
@@ -882,14 +882,6 @@ export function CraftingDetailPage() {
       </div>
     </div>
   );
-}
-
-/** "+5.66%", "-10.32%" — but a value that rounds to zero is just
- * "0.00%", no sign theater (and no "-0.00%"). */
-function signedPct(value: number, digits: number): string {
-  const s = value.toFixed(digits);
-  if (Number(s) === 0) return `${(0).toFixed(digits)}%`;
-  return `${value > 0 ? '+' : ''}${s}%`;
 }
 
 /** Dual-thumb range slider: two overlaid native inputs, thumbs stay

@@ -175,6 +175,21 @@
   row-gap: 3px;
 }
 
+// wrapper: NOT clipped, so the price popover can escape the chevron
+.step {
+  position: relative;
+  display: inline-flex;
+
+  &:not(:first-child) {
+    margin-inline-start: -6px;
+  }
+
+  &:hover .pricePop,
+  &:focus-within .pricePop {
+    display: flex;
+  }
+}
+
 .stepOk,
 .stepMiss {
   font-family: var(--font-mono);
@@ -183,10 +198,6 @@
   padding: 0 12px 0 16px;
   clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 0 100%, 8px 50%);
   white-space: nowrap;
-
-  &:not(:first-child) {
-    margin-inline-start: -6px;
-  }
 }
 
 .stepOk {
@@ -197,6 +208,52 @@
 .stepMiss {
   background: color-mix(in srgb, var(--text-secondary) 12%, transparent);
   color: var(--text-secondary);
+}
+
+.coin {
+  cursor: default;
+}
+
+.coinOff {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.pricePop {
+  display: none;
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 8px;
+  z-index: 20;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-1) var(--space-2);
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 35%);
+}
+
+.popRow,
+.popRowMain {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.popRowMain {
+  font-weight: 600;
+  border-bottom: 1px dashed var(--border);
+  padding-bottom: 2px;
+}
+
+.slotProp {
+  color: var(--text-secondary);
+  font-size: 0.8em;
 }
 
 .slotHave {

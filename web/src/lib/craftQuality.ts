@@ -52,3 +52,11 @@ export function formatCraftTime(seconds: number): string {
   const m = Math.round((seconds % 3600) / 60);
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
+
+/** "+5.66%", "-10.32%" — but a value that rounds to zero is just
+ * "0.00%", no sign theater (and no "-0.00%"). */
+export function signedPct(value: number, digits: number): string {
+  const s = value.toFixed(digits);
+  if (Number(s) === 0) return `${(0).toFixed(digits)}%`;
+  return `${value > 0 ? '+' : ''}${s}%`;
+}
