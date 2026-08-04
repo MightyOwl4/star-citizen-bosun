@@ -194,7 +194,8 @@
 
 .stepOk,
 .stepMiss,
-.stepNow {
+.stepNow,
+.stepPart {
   font-family: var(--font-mono);
   font-size: 0.72rem;
   line-height: 1.7;
@@ -221,9 +222,17 @@
 }
 
 // the tip: availability lives at the chevron's point, set apart from
-// the quality/property content
+// the quality/property content; weight carries the emphasis (accent
+// color would clash with the state backgrounds across themes)
 .stepTip {
   margin-inline-start: 2.2em;
+  font-weight: 600;
+}
+
+// in-progress: the traffic-light middle between grey and green
+.stepPart {
+  background: color-mix(in srgb, var(--warning) 28%, transparent);
+  color: var(--warning);
 }
 
 // product-quality ladder in a ranged card's header
@@ -237,15 +246,6 @@
   .stepTip {
     margin-inline-start: 1em; // header steps are terser
   }
-}
-
-.coin {
-  cursor: default;
-}
-
-.coinOff {
-  opacity: 0.35;
-  cursor: default;
 }
 
 .pricePop {

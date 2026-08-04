@@ -473,9 +473,11 @@ function EntryCard({
                       title={c.slots.map((s) => `q${s.quality}`).join(' · ')}
                     >
                       q{c.productQuality}
-                      <span className={styles.stepTip}>
-                        {covered ? '✓' : `${Math.round(ratio * 100)}%`}
-                      </span>
+                      {(covered || ratio > 0) && (
+                        <span className={styles.stepTip}>
+                          {covered ? '✓' : `${Math.round(ratio * 100)}%`}
+                        </span>
+                      )}
                     </span>
                   </span>
                 );
@@ -555,6 +557,7 @@ function EntryCard({
               <span className={styles.steps}>
                 {slotSteps(def, s).map((st) => {
                   const covered = st.missing <= 0;
+                  const partial = !covered && st.usable > 0;
                   const price = covered ? null : slotBuyPrice(s.subjectUuid, st.quality);
                   const propPct = pctAt(st.quality);
                   const availPct =
@@ -564,30 +567,29 @@ function EntryCard({
                   return (
                     <span key={st.quality} className={styles.step}>
                       <span
-                        className={covered ? styles.stepOk : styles.stepMiss}
+                        className={
+                          covered
+                            ? styles.stepOk
+                            : partial
+                              ? styles.stepPart
+                              : styles.stepMiss
+                        }
                         title={
                           covered
                             ? `q${st.quality} — stock covers this stop (${fmt(st.usable, s.unit)} usable)`
-                            : `q${st.quality} — usable ${fmt(st.usable, s.unit)} of ${fmt(s.required, s.unit)}`
+                            : `q${st.quality} — usable ${fmt(st.usable, s.unit)} of ${fmt(s.required, s.unit)}` +
+                              (price === null
+                                ? '; no market price for this bracket'
+                                : '')
                         }
                       >
                         q{st.quality}
                         {propPct ? ` → ${propPct}` : ''}
-                        <span className={styles.stepTip}>
-                          {covered ? '✓' : `${availPct}%`}
-                          {!covered && (
-                            <span
-                              className={price === null ? styles.coinOff : styles.coin}
-                              title={
-                                price === null
-                                  ? 'no market price for this quality bracket'
-                                  : undefined
-                              }
-                            >
-                              {' $'}
-                            </span>
-                          )}
-                        </span>
+                        {(covered || partial) && (
+                          <span className={styles.stepTip}>
+                            {covered ? '✓' : `${availPct}%`}
+                          </span>
+                        )}
                       </span>
                       {!covered && price !== null && (
                         <span className={styles.pricePop} role="tooltip">
