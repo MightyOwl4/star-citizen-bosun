@@ -4,6 +4,7 @@ import {
   allocateWishlist,
   clickStops,
   slotSteps,
+  uniqueItemByCommodity,
   type AllocEntry,
   type AllocSlot,
   type StockRow,
@@ -222,6 +223,45 @@ describe('per-click projections', () => {
       [747, 400],
       [907, 500],
       [1000, 500], // tin clamps to its max
+    ]);
+  });
+});
+
+describe('uniqueItemByCommodity — the gem bridge', () => {
+  it('inverts 1:1 item→commodity links and drops ambiguous ones', () => {
+    const map = uniqueItemByCommodity([
+      { uuid: 'item-hadanite', commodity_uuid: 'mat-hadanite-mineral' },
+      { uuid: 'item-suit-a', commodity_uuid: 'mat-eva-fuel' },
+      { uuid: 'item-suit-b', commodity_uuid: 'mat-eva-fuel' },
+      { uuid: 'item-rifle', commodity_uuid: null },
+    ]);
+    expect(map.get('mat-hadanite-mineral')).toBe('item-hadanite');
+    // many suits share one commodity — no winner is picked
+    expect(map.has('mat-eva-fuel')).toBe(false);
+    expect(map.size).toBe(1);
+  });
+
+  it('re-keyed gem stock satisfies an item-kind slot (the q959 Hadanite case)', () => {
+    // holdings arrive under the MINERAL uuid; the slot claims the ITEM
+    const bridge = uniqueItemByCommodity([
+      { uuid: 'item-hadanite', commodity_uuid: 'mat-hadanite-mineral' },
+    ]);
+    const stock = [row('mat-hadanite-mineral', 959, 5)].map((r) => ({
+      ...r,
+      subjectUuid: bridge.get(r.subjectUuid) ?? r.subjectUuid,
+    }));
+    const [a] = allocateWishlist(
+      [entry({
+        slots: [slot({
+          subjectUuid: 'item-hadanite', name: 'Hadanite', unit: 'count',
+          min: 959, max: 1000, stops: [959, 1000],
+        })],
+      })],
+      stock,
+    );
+    expect(a.slots[0].missing).toBe(0);
+    expect(a.slots[0].reserved).toEqual([
+      { holdingId: expect.any(Number), quality: 959, qty: 1 },
     ]);
   });
 });

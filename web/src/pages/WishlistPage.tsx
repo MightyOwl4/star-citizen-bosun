@@ -43,6 +43,7 @@ import {
 import {
   allocateWishlist,
   slotSteps,
+  uniqueItemByCommodity,
   type AllocEntry,
   type AllocSlot,
   type EntryAllocation,
@@ -244,15 +245,22 @@ export function WishlistPage() {
     });
   }, [wishlist, presets, blueprints, slots, options, modifiers, properties, itemsByUuid, materialsByUuid, stopsFor]);
 
+  // gem holdings live under the commodity material's uuid while the
+  // blueprint slot claims the gem ITEM — re-key them into the slots'
+  // subject space or the allocator never sees them
+  const itemByCommodity = useMemo(() => uniqueItemByCommodity(items), [items]);
   const stock = useMemo<StockRow[]>(
     () =>
       holdings.map((h) => ({
         id: h.id,
-        subjectUuid: h.material_uuid ?? h.item_uuid!,
+        subjectUuid:
+          h.material_uuid !== null
+            ? (itemByCommodity.get(h.material_uuid) ?? h.material_uuid)
+            : h.item_uuid!,
         quality: h.quality,
         quantity: Number(h.quantity),
       })),
-    [holdings],
+    [holdings, itemByCommodity],
   );
 
   const allocations = useMemo(() => {
