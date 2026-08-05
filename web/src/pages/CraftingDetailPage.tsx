@@ -28,6 +28,7 @@ import {
 import { evaluatePiecewise, formatCraftTime, signedPct, snapToStops } from '@/lib/craftQuality';
 import { averageQuality, formatQualityRange, matchesPreset } from '@/lib/presetQuality';
 import { displayMaterialName, elementCodeFor } from '@/lib/elementCodes';
+import { curatedQualityTiers } from '@/lib/qualityTiersVocab';
 import type { ItemStatRow, SlotModifierRow, SlotOptionRow } from '@/types/crafting';
 import styles from './CraftingDetailPage.module.scss';
 
@@ -121,8 +122,15 @@ export function CraftingDetailPage() {
         let subjectName = '—';
         let code: string | null = null;
         let tiers: Array<{ index: number; value: number }> = [];
-        const tiersFor = (uuid: string) =>
-          tiersByMaterial.get(rawByRefined.get(uuid) ?? uuid) ?? [];
+        // synced tiers win; the curated vocab polyfills materials the
+        // wiki carries no deposit data for (orphan harvestables)
+        const tiersFor = (uuid: string) => {
+          const synced = tiersByMaterial.get(rawByRefined.get(uuid) ?? uuid);
+          if (synced && synced.length > 0) return synced;
+          const name = materialsByUuid.get(uuid)?.name;
+          const curated = name ? curatedQualityTiers(name) : null;
+          return curated ? curated.map((value, index) => ({ index, value })) : [];
+        };
         if (option?.material_uuid) {
           const mat = materialsByUuid.get(option.material_uuid);
           if (mat) {

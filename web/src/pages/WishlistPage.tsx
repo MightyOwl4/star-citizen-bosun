@@ -49,6 +49,7 @@ import {
   type EntryAllocation,
   type StockRow,
 } from '@/lib/wishlistAllocation';
+import { curatedQualityTiers } from '@/lib/qualityTiersVocab';
 import styles from './WishlistPage.module.scss';
 
 const TIER_LABEL = ['must have', 'desired', 'nice to have'] as const;
@@ -147,9 +148,13 @@ export function WishlistPage() {
     return (subjectUuid: string, isItem: boolean): number[] => {
       const commodity = isItem ? commodityByItem.get(subjectUuid) : undefined;
       const uuid = commodity ?? subjectUuid;
-      return byMaterial.get(rawByRefined.get(uuid) ?? uuid) ?? [];
+      const synced = byMaterial.get(rawByRefined.get(uuid) ?? uuid);
+      if (synced && synced.length > 0) return synced;
+      // curated vocab polyfills materials the wiki has no tier data for
+      const name = materialsByUuid.get(uuid)?.name;
+      return (name ? curatedQualityTiers(name) : null) ?? [];
     };
-  }, [allTiers, materials, commodityByItem]);
+  }, [allTiers, materials, commodityByItem, materialsByUuid]);
 
   const resolved = useMemo<ResolvedEntry[]>(() => {
     if (!wishlist) return [];
