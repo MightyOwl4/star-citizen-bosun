@@ -151,6 +151,30 @@ export function slotSteps(def: AllocSlot, alloc: SlotAllocation): SlotStep[] {
   });
 }
 
+/**
+ * Gem bridge: blueprints claim gems as ITEMS while holdings store them
+ * under the commodity material's identity (items.commodity_uuid, same
+ * linkage the Materials aggregation uses). Inverts the link so stock
+ * can be re-keyed into the slots' subject space — only where the
+ * reverse is unique (gems are 1:1; the many suits sharing one EVA-fuel
+ * commodity stay unmapped rather than picking a winner).
+ */
+export function uniqueItemByCommodity(
+  items: { uuid: string; commodity_uuid: string | null }[],
+): Map<string, string> {
+  const count = new Map<string, number>();
+  for (const i of items) {
+    if (i.commodity_uuid !== null) {
+      count.set(i.commodity_uuid, (count.get(i.commodity_uuid) ?? 0) + 1);
+    }
+  }
+  return new Map(
+    items
+      .filter((i) => i.commodity_uuid !== null && count.get(i.commodity_uuid!) === 1)
+      .map((i) => [i.commodity_uuid!, i.uuid]),
+  );
+}
+
 export function allocateWishlist(
   entries: AllocEntry[],
   stock: StockRow[],
