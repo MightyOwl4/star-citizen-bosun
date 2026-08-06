@@ -676,11 +676,10 @@ function EntryCard({
                         >
                           Σq{d.quality}
                           {propPct ? ` → ${propPct}` : ''}
-                          {!full && (
-                            <span className={styles.stepTip}>
-                              {Math.round(d.coverage * 100)}%
-                            </span>
-                          )}
+                          {/* a Σ is always backed by real stock — never ✗ */}
+                          <span className={styles.stepTip}>
+                            {full ? '✓' : `${Math.round(d.coverage * 100)}%`}
+                          </span>
                         </span>
                       </span>
                     );
