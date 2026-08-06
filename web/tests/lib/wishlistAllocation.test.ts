@@ -31,6 +31,7 @@ const slot = (over: Partial<AllocSlot>): AllocSlot => ({
   min: 907,
   max: 907,
   stops: [747, 907, 1000],
+  offset: 0,
   ...over,
 });
 
@@ -40,7 +41,6 @@ const entry = (over: Partial<AllocEntry>): AllocEntry => ({
   position: 0,
   count: 1,
   slots: [slot({})],
-  offsets: {},
   ...over,
 });
 
@@ -143,8 +143,7 @@ describe('allocateWishlist — competition', () => {
     const desired = entry({
       id: 2,
       tier: 1,
-      slots: [slot({ ordinal: 0, subjectUuid: HADANITE, name: 'Hadanite', qtyPerUnit: 20, min: 964, max: 964 })],
-      offsets: { [HADANITE]: 5 },
+      slots: [slot({ ordinal: 0, subjectUuid: HADANITE, name: 'Hadanite', qtyPerUnit: 20, min: 964, max: 964, offset: 5 })],
     });
     const [p1, p2] = allocateWishlist([mustHave, desired], stock);
     expect(p1.slots[0].missing).toBe(0);
@@ -169,10 +168,9 @@ describe('allocateWishlist — competition', () => {
       tier: 0,
       position: 1,
       slots: [
-        slot({ ordinal: 0, subjectUuid: HADANITE, name: 'Hadanite', qtyPerUnit: 20, min: 964, max: 964 }),
+        slot({ ordinal: 0, subjectUuid: HADANITE, name: 'Hadanite', qtyPerUnit: 20, min: 964, max: 964, offset: 1 }),
         slot({ ordinal: 1, subjectUuid: TIN, name: 'Tin', qtyPerUnit: 5, min: 500, max: 500 }),
       ],
-      offsets: { [HADANITE]: 1 },
     });
     const [p1, p2] = allocateWishlist([first, second], stock);
     // Hadanite: the offset wins inside the tier
@@ -181,6 +179,22 @@ describe('allocateWishlist — competition', () => {
     // Tin: normal position order — the first entry keeps its rights
     expect(p1.slots[1].missing).toBe(0);
     expect(p2.slots[1].missing).toBe(5);
+  });
+
+  it('twin slots of ONE entry rank independently (FR-76 Stileron × 2)', () => {
+    // one entry, two slots drinking the same pool; only slot 1 covers.
+    // Default ordinal order feeds slot 0 — the offset must flip that.
+    const twin = (offsets: [number, number]) =>
+      entry({
+        slots: [
+          slot({ ordinal: 0, qtyPerUnit: 1, min: 907, max: 907, offset: offsets[0] }),
+          slot({ ordinal: 1, qtyPerUnit: 1, min: 907, max: 907, offset: offsets[1] }),
+        ],
+      });
+    const [plain] = allocateWishlist([twin([0, 0])], [row(IRON, 907, 1)]);
+    expect(plain.slots.map((s) => s.missing)).toEqual([0, 1]);
+    const [flipped] = allocateWishlist([twin([0, 2])], [row(IRON, 907, 1)]);
+    expect(flipped.slots.map((s) => s.missing)).toEqual([1, 0]);
   });
 });
 

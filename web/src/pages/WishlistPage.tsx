@@ -163,10 +163,11 @@ export function WishlistPage() {
     const defaultByItem = new Map(
       presets.filter((p) => p.is_default).map((p) => [p.item_uuid, p]),
     );
-    const offsetsByEntry = new Map<number, Record<string, number>>();
+    // per-SLOT offsets (00034) — ordinal-keyed within the entry
+    const offsetsByEntry = new Map<number, Map<number, number>>();
     for (const o of wishlist.offsets) {
-      const rec = offsetsByEntry.get(o.entry_id) ?? {};
-      rec[o.subject_uuid] = o.priority_offset;
+      const rec = offsetsByEntry.get(o.entry_id) ?? new Map<number, number>();
+      rec.set(o.slot_ordinal, o.priority_offset);
       offsetsByEntry.set(o.entry_id, rec);
     }
 
@@ -225,6 +226,7 @@ export function WishlistPage() {
               min: lo,
               max: hi,
               stops,
+              offset: offsetsByEntry.get(row.id)?.get(s.ordinal) ?? 0,
             },
           ];
         });
@@ -244,7 +246,6 @@ export function WishlistPage() {
             position: row.position,
             count: row.count,
             slots: allocSlots,
-            offsets: offsetsByEntry.get(row.id) ?? {},
           },
         },
       ];
@@ -394,8 +395,8 @@ export function WishlistPage() {
                 onMoveDown={i < list.length - 1 ? () => move(list, i, 1) : null}
                 onTier={(t) => moveTier(r, t)}
                 onRemove={() => remove.mutate(r.row.id)}
-                onOffset={(subjectUuid, offset) =>
-                  setOffset.mutate({ entryId: r.row.id, subjectUuid, offset })
+                onOffset={(slotOrdinal, subjectUuid, offset) =>
+                  setOffset.mutate({ entryId: r.row.id, slotOrdinal, subjectUuid, offset })
                 }
                 missingCost={missingCost}
                 productValue={productValue}
@@ -468,7 +469,7 @@ function EntryCard({
   onMoveDown: (() => void) | null;
   onTier: (tier: number) => void;
   onRemove: () => void;
-  onOffset: (subjectUuid: string, offset: number) => void;
+  onOffset: (slotOrdinal: number, subjectUuid: string, offset: number) => void;
   missingCost: (
     alloc: EntryAllocation,
     at?: (ordinal: number) => { quality: number; missing: number },
@@ -735,7 +736,7 @@ function EntryCard({
           <div className={styles.widgetHead}>
             <span className={styles.widgetTitle}>material priorities</span>
             <span className={styles.widgetHint}>
-              higher claims that material first — within this tier
+              higher claims its material first — within this tier
             </span>
             <button
               className={styles.widgetClose}
@@ -745,15 +746,23 @@ function EntryCard({
               ✕
             </button>
           </div>
-          {alloc.slots.map((s) => (
-            <label key={s.ordinal} className={styles.offsetRow}>
-              <span className={styles.offsetName}>{s.name}</span>
-              <OffsetSlider
-                value={Math.max(-5, Math.min(5, r.alloc.offsets[s.subjectUuid] ?? 0))}
-                onCommit={(n) => onOffset(s.subjectUuid, n)}
-              />
-            </label>
-          ))}
+          {r.alloc.slots.map((s) => {
+            // per-slot sliders (00034): the prop name tells twin
+            // material slots apart (FR-76's Stileron × 2)
+            const prop = r.slotMeta.get(s.ordinal)?.propName;
+            return (
+              <label key={s.ordinal} className={styles.offsetRow}>
+                <span className={styles.offsetName}>
+                  {s.name}
+                  {prop && <span className={styles.slotProp}> / {prop}</span>}
+                </span>
+                <OffsetSlider
+                  value={Math.max(-5, Math.min(5, s.offset))}
+                  onCommit={(n) => onOffset(s.ordinal, s.subjectUuid, n)}
+                />
+              </label>
+            );
+          })}
         </div>
       )}
     </article>

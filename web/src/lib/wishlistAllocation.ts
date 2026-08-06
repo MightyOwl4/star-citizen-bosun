@@ -3,10 +3,12 @@
  *
  * Allocation runs PER MATERIAL: every entry's claim on a subject is
  * ordered by (tier ASC, offset DESC, position ASC) — the TIER is the
- * supreme designation (user call 2026-08-04: "tier beats all"); a
- * per-material offset reorders claims only WITHIN a tier, never
- * across. Stock is a shared pool: what one claim reserves, the next
- * cannot touch.
+ * supreme designation (user call 2026-08-04: "tier beats all"); an
+ * offset reorders claims only WITHIN a tier, never across. Offsets
+ * are PER SLOT (00034): one entry can consume the same material in
+ * two slots of different importance (FR-76's twin Stileron slots).
+ * Stock is a shared pool: what one claim reserves, the next cannot
+ * touch.
  *
  * Precise claims consume the exact configured quality only (material
  * stock always carries a quality since 00032; null-quality rows are
@@ -32,6 +34,8 @@ export interface AllocSlot {
   max: number;
   /** snap stops ascending (tier constants); may be empty */
   stops: number[];
+  /** priority offset — reorders this slot's claim within its tier */
+  offset: number;
 }
 
 export interface AllocEntry {
@@ -43,8 +47,6 @@ export interface AllocEntry {
   /** craft ×N */
   count: number;
   slots: AllocSlot[];
-  /** subjectUuid → priority offset (default 0) */
-  offsets: Record<string, number>;
 }
 
 export interface StockRow {
@@ -104,7 +106,6 @@ export interface EntryAllocation {
 interface Claim {
   entry: AllocEntry;
   slot: AllocSlot;
-  offset: number;
 }
 
 const isRange = (s: AllocSlot) => s.max > s.min;
@@ -194,7 +195,7 @@ export function allocateWishlist(
   for (const entry of entries) {
     for (const slot of entry.slots) {
       const list = claims.get(slot.subjectUuid) ?? [];
-      list.push({ entry, slot, offset: entry.offsets[slot.subjectUuid] ?? 0 });
+      list.push({ entry, slot });
       claims.set(slot.subjectUuid, list);
     }
   }
@@ -202,7 +203,7 @@ export function allocateWishlist(
     list.sort(
       (a, b) =>
         a.entry.tier - b.entry.tier ||
-        b.offset - a.offset ||
+        b.slot.offset - a.slot.offset ||
         a.entry.position - b.entry.position ||
         a.slot.ordinal - b.slot.ordinal,
     );
