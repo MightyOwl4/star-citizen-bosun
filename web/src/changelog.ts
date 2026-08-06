@@ -24,6 +24,29 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.3.9',
+    date: '2026-08-06',
+    title: 'The Fabricator’s Mix',
+    sections: [
+      {
+        heading: 'Wishlist — the ladder learns to blend',
+        items: [
+          'The Σ chevron: the fabricator averages mixed-quality input (field-verified — 20× q1000 + 38× q965 crafted a q977 slot), and the ladder now shows that calculated blend as a rung of its own. Green with a ✓ when your pile fully covers the requirement, amber with a percent while it’s short; the tooltip spells out the exact mix.',
+          'Checkmarks turned honest: a ✓ now demands stock exactly AT the stop. A stop covered only by higher-quality stock jumping down keeps its green but wears a subdued ✗ — you never held that tier.',
+          'Priority sliders are per-slot: an item consuming the same material in two slots (the FR-76 feeds Stileron to both Integrity and Max. Shield Strength) can now rank them apart instead of moving as one.',
+          'Gem holdings finally reach the allocation engine — five q959 Hadanite no longer sit invisible next to a sniper that wants exactly one.',
+        ],
+      },
+      {
+        heading: 'Crafting',
+        items: [
+          'Sadaryx and Carinite grew their quality ladders: the curated tier vocabulary now reaches the configurator’s snap stops and the wishlist alike. Carinite’s T1–T6 come from live market observation; its T0 is absent because no sub-500 Carinite exists — the ladder honestly starts where the material does.',
+          'Quality sliders floor at the material’s lowest tier — no more dragging through qualities that don’t exist — and switching Free back to Snap pulls stray values onto the nearest stop.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.3.8',
     date: '2026-08-04',
     title: 'The Chevron Ladder',
