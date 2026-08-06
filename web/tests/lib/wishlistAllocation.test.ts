@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   allocateWishlist,
   clickStops,
+  dynamicStep,
   slotSteps,
   uniqueItemByCommodity,
   type AllocEntry,
@@ -63,8 +64,69 @@ describe('slotSteps — the chevron ladder', () => {
     const stock = [row(IRON, 907, 2)];
     const [a] = allocateWishlist([entry({ slots: [def] })], stock);
     expect(slotSteps(def, a.slots[0])).toEqual([
-      { quality: 907, usable: 1, missing: 0 },
+      { quality: 907, usable: 1, missing: 0, anchored: true },
     ]);
+  });
+
+  it('a ✓ needs stock exactly AT the stop; jumped-over stops are unanchored', () => {
+    const def = slot({ min: 747, max: 907, stops: [747, 874, 907] });
+    // all stock q890 (off-ladder): 747 and 874 are covered by the jump,
+    // anchored nowhere
+    const [a] = allocateWishlist([entry({ slots: [def] })], [row(IRON, 890, 1)]);
+    expect(slotSteps(def, a.slots[0]).map((s) => [s.quality, s.missing <= 0, s.anchored]))
+      .toEqual([[747, true, false], [874, true, false], [907, false, false]]);
+    // stock exactly at q874 anchors its own stop only
+    const [b] = allocateWishlist([entry({ slots: [def] })], [row(IRON, 874, 1)]);
+    expect(slotSteps(def, b.slots[0]).map((s) => [s.quality, s.missing <= 0, s.anchored]))
+      .toEqual([[747, true, false], [874, true, true], [907, false, false]]);
+  });
+});
+
+describe('dynamicStep — the fabricator-mix Σ chevron', () => {
+  it('a full mixed reservation blends best-first (the q977 FR-76 craft)', () => {
+    // ×58 needed; 20 q1000 + 41 q965 held → reserve 20@1000 + 38@965
+    const def = slot({ subjectUuid: 'item-feyn', name: 'Feynmaline', unit: 'count', qtyPerUnit: 58, min: 965, max: 1000, stops: [965, 1000] });
+    const stock = [row('item-feyn', 965, 41), row('item-feyn', 1000, 20)];
+    const [a] = allocateWishlist([entry({ slots: [def] })], stock);
+    expect(dynamicStep(def, a.slots[0])).toEqual({
+      quality: 977, // (20·1000 + 38·965) / 58 = 977.07
+      mix: [{ quality: 1000, qty: 20 }, { quality: 965, qty: 38 }],
+      coverage: 1,
+    });
+  });
+
+  it('a partial mix reports the blend of the pile and its coverage', () => {
+    // 1 SCU needed, 0.5 q896 + 0.25 q975 held → Σq922 at 75%
+    const def = slot({ min: 896, max: 975, stops: [896, 916, 975] });
+    const stock = [row(IRON, 896, 0.5), row(IRON, 975, 0.25)];
+    const [a] = allocateWishlist([entry({ slots: [def] })], stock);
+    expect(dynamicStep(def, a.slots[0])).toEqual({
+      quality: 922, // (0.25·975 + 0.5·896) / 0.75 = 922.33
+      mix: [{ quality: 975, qty: 0.25 }, { quality: 896, qty: 0.5 }],
+      coverage: 0.75,
+    });
+  });
+
+  it('a single-quality pile ON a stop is that stop’s business — no Σ', () => {
+    const def = slot({ min: 874, max: 907, stops: [874, 907] });
+    const [a] = allocateWishlist([entry({ slots: [def] })], [row(IRON, 874, 2)]);
+    expect(dynamicStep(def, a.slots[0])).toBeNull();
+  });
+
+  it('a single-quality pile OFF the ladder still earns its Σ', () => {
+    const def = slot({ min: 874, max: 907, stops: [874, 907] });
+    const [a] = allocateWishlist([entry({ slots: [def] })], [row(IRON, 890, 1)]);
+    expect(dynamicStep(def, a.slots[0])).toEqual({
+      quality: 890,
+      mix: [{ quality: 890, qty: 1 }],
+      coverage: 1,
+    });
+  });
+
+  it('nothing reserved → nothing to average', () => {
+    const def = slot({ min: 874, max: 907, stops: [874, 907] });
+    const [a] = allocateWishlist([entry({ slots: [def] })], []);
+    expect(dynamicStep(def, a.slots[0])).toBeNull();
   });
 });
 

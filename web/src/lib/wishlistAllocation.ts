@@ -134,6 +134,9 @@ export interface SlotStep {
   /** reserved units usable toward this stop (quality ≥ stop) */
   usable: number;
   missing: number;
+  /** some reserved stock sits exactly AT this stop — a covered but
+   * unanchored stop is jumped over by higher-quality stock */
+  anchored: boolean;
 }
 
 /**
@@ -148,8 +151,51 @@ export function slotSteps(def: AllocSlot, alloc: SlotAllocation): SlotStep[] {
         .filter((r) => r.quality >= quality)
         .reduce((acc, r) => acc + r.qty, 0),
     );
-    return { quality, usable, missing: round2(Math.max(0, alloc.required - usable)) };
+    return {
+      quality,
+      usable,
+      missing: round2(Math.max(0, alloc.required - usable)),
+      anchored: alloc.reserved.some((r) => r.quality === quality),
+    };
   });
+}
+
+export interface DynamicStep {
+  /** quantity-weighted mean of the RESERVED units (what the pile is
+   * worth so far) — NOT padded with missing units */
+  quality: number;
+  /** reserved stock aggregated by quality, best first */
+  mix: { quality: number; qty: number }[];
+  /** reservedTotal / required, 0..1 */
+  coverage: number;
+}
+
+/**
+ * The fabricator mixes qualities and averages them (field-verified:
+ * 20 × q1000 + 38 × q965 crafted a slot at q977). When the reserved
+ * stock forms a blend no tier stop can claim — a multi-quality mix, or
+ * single-quality stock off the ladder — this is the calculated "Σ"
+ * chevron: the blend quality of the pile, plus how much of the
+ * requirement that pile is. Null when nothing is reserved, or when a
+ * single-quality pile sits exactly on a stop (that stop's own state
+ * already says it all).
+ */
+export function dynamicStep(def: AllocSlot, alloc: SlotAllocation): DynamicStep | null {
+  if (alloc.reserved.length === 0 || alloc.required <= 0) return null;
+  const byQuality = new Map<number, number>();
+  for (const r of alloc.reserved) {
+    byQuality.set(r.quality, round2((byQuality.get(r.quality) ?? 0) + r.qty));
+  }
+  const mix = [...byQuality.entries()]
+    .map(([quality, qty]) => ({ quality, qty }))
+    .sort((a, b) => b.quality - a.quality);
+  if (mix.length === 1 && clickStops(def).includes(mix[0].quality)) return null;
+  const total = mix.reduce((acc, m) => acc + m.qty, 0);
+  return {
+    quality: Math.round(mix.reduce((acc, m) => acc + m.quality * m.qty, 0) / total),
+    mix,
+    coverage: Math.min(1, total / alloc.required),
+  };
 }
 
 /**

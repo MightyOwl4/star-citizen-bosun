@@ -233,6 +233,13 @@
   font-weight: 600;
 }
 
+// the jumped-over tip: covered by higher-quality stock, but nothing
+// held at exactly this tier — subdued ✗ on the still-green chevron
+.stepTipX {
+  margin-inline-start: 2.2em;
+  color: var(--text-secondary);
+}
+
 // in-progress: the traffic-light middle between grey and green
 .stepPart {
   background: color-mix(in srgb, var(--warning) 28%, transparent);

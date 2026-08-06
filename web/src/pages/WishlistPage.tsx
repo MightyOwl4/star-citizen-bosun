@@ -42,11 +42,14 @@ import {
 } from '@/lib/trade';
 import {
   allocateWishlist,
+  dynamicStep,
   slotSteps,
   uniqueItemByCommodity,
   type AllocEntry,
   type AllocSlot,
+  type DynamicStep,
   type EntryAllocation,
+  type SlotStep,
   type StockRow,
 } from '@/lib/wishlistAllocation';
 import { curatedQualityTiers } from '@/lib/qualityTiersVocab';
@@ -634,14 +637,55 @@ function EntryCard({
           }
           // ranged slot: the chevron ladder — one step per snap stop,
           // lowest quality first, with the property value AT the stop.
-          // Green check = the stock covers this stop; otherwise what IS
-          // usable plus a coin whose popover prices the remainder in
-          // buyable quantities (0.02 SCU is rarely a thing you can buy).
+          // ✓ = stock exactly at this tier covers it; gray ✗ = covered
+          // only by higher-quality stock jumping down; partial stops
+          // carry a coin whose popover prices the remainder in buyable
+          // quantities (0.02 SCU is rarely a thing you can buy). A "Σ"
+          // chevron is the fabricator's calculated mix — the blend
+          // quality of the reserved pile, sorted into place.
+          const dyn = dynamicStep(def, s);
+          const ladder: Array<
+            | { kind: 'stop'; quality: number; st: SlotStep }
+            | { kind: 'calc'; quality: number; dyn: DynamicStep }
+          > = [
+            ...slotSteps(def, s).map((st) => ({ kind: 'stop' as const, quality: st.quality, st })),
+            ...(dyn ? [{ kind: 'calc' as const, quality: dyn.quality, dyn }] : []),
+          ].sort((a, b) => a.quality - b.quality || (a.kind === 'calc' ? 1 : -1));
           return (
             <div key={s.ordinal} className={styles.slotRowRange}>
               {nameCell}
               <span className={styles.steps}>
-                {slotSteps(def, s).map((st) => {
+                {ladder.map((step) => {
+                  if (step.kind === 'calc') {
+                    const { dyn: d } = step;
+                    const full = d.coverage >= 1;
+                    const propPct = pctAt(d.quality);
+                    const mixText = d.mix
+                      .map((m) => `${fmt(m.qty, s.unit)} q${m.quality}`)
+                      .join(' + ');
+                    return (
+                      <span key="calc" className={styles.step}>
+                        <span
+                          className={full ? styles.stepNow : styles.stepPart}
+                          title={
+                            `calculated — the fabricator averages the reserved mix: ${mixText} → q${d.quality}` +
+                            (full
+                              ? ''
+                              : ` — ${fmt(s.reservedTotal, s.unit)} of ${fmt(s.required, s.unit)} reserved`)
+                          }
+                        >
+                          Σq{d.quality}
+                          {propPct ? ` → ${propPct}` : ''}
+                          {!full && (
+                            <span className={styles.stepTip}>
+                              {Math.round(d.coverage * 100)}%
+                            </span>
+                          )}
+                        </span>
+                      </span>
+                    );
+                  }
+                  const { st } = step;
                   const covered = st.missing <= 0;
                   const partial = !covered && st.usable > 0;
                   const price = covered ? null : slotBuyPrice(s.subjectUuid, st.quality);
@@ -662,7 +706,9 @@ function EntryCard({
                         }
                         title={
                           covered
-                            ? `q${st.quality} — stock covers this stop (${fmt(st.usable, s.unit)} usable)`
+                            ? st.anchored
+                              ? `q${st.quality} — stock covers this stop (${fmt(st.usable, s.unit)} usable)`
+                              : `q${st.quality} — covered by higher-quality stock; nothing held at exactly q${st.quality}`
                             : `q${st.quality} — usable ${fmt(st.usable, s.unit)} of ${fmt(s.required, s.unit)}` +
                               (price === null
                                 ? '; no market price for this bracket'
@@ -671,10 +717,16 @@ function EntryCard({
                       >
                         q{st.quality}
                         {propPct ? ` → ${propPct}` : ''}
-                        {(covered || partial) && (
-                          <span className={styles.stepTip}>
-                            {covered ? '✓' : `${availPct}%`}
-                          </span>
+                        {covered ? (
+                          st.anchored ? (
+                            <span className={styles.stepTip}>✓</span>
+                          ) : (
+                            <span className={styles.stepTipX}>✗</span>
+                          )
+                        ) : (
+                          partial && (
+                            <span className={styles.stepTip}>{availPct}%</span>
+                          )
                         )}
                       </span>
                       {!covered && price !== null && (
