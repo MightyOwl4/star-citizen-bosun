@@ -1,0 +1,173 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Bosun — tier-grid ladder mock</title>
+<style>
+  :root {
+    --bg: #0c3236; --raised: #10393d; --border: #1d4b4f;
+    --text: #cde4e0; --text2: #8fb0ac;
+    --success: #7fce84; --warning: #e0a63f; --accent: #b48ce0;
+    --mono: "JetBrains Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { background: var(--bg); color: var(--text); font-family: "Segoe UI", system-ui, sans-serif; padding: 24px; margin: 0; }
+  h2 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text2); margin: 34px 0 10px; }
+  .note { color: var(--text2); font-size: 0.8rem; max-width: 72ch; line-height: 1.5; }
+  .card { background: var(--raised); border: 1px solid var(--border); border-radius: 6px; padding: 10px 14px; max-width: 1200px; }
+  .cardName { color: var(--accent); font-weight: 600; }
+  .chip { color: var(--text2); font-size: 0.8rem; border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px; margin-left: 10px; }
+  .head { border-bottom: 1px dashed var(--border); padding-bottom: 8px; margin-bottom: 8px; }
+  .row { display: grid; grid-template-columns: 200px 1fr 90px; gap: 10px; align-items: center; font-size: 0.85rem; padding: 2px 0; }
+  .prop { color: var(--text2); font-size: 0.8em; }
+  .amt { font-family: var(--mono); color: var(--text2); font-size: 0.82rem; text-align: right; }
+
+  .steps { display: flex; flex-wrap: wrap; row-gap: 3px; }
+  .steps > * + * { margin-left: -6px; }
+
+  .chev {
+    font-family: var(--mono); font-size: 0.72rem; line-height: 1.7;
+    padding: 0 12px 0 16px; white-space: nowrap;
+    clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 0 100%, 8px 50%);
+  }
+  .ok   { background: rgba(127,206,132,0.22); color: var(--success); }
+  .now  { background: rgba(127,206,132,0.36); color: var(--success); font-weight: 600; }
+  .part { background: rgba(224,166,63,0.22); color: var(--warning); }
+  .miss { background: rgba(143,176,172,0.10); color: var(--text2); }
+  .tip  { margin-left: 2.2em; font-weight: 600; }
+  .tipx { margin-left: 2.2em; color: var(--text2); font-weight: 400; }
+
+  /* ---- tier grid ---- */
+  /* columns: T3 g T4 g T5 g T6 g T7 — gap columns widen only when occupied */
+  .grid { display: grid; grid-template-columns: 200px auto 90px; gap: 10px; align-items: center; font-size: 0.85rem; padding: 2px 0; }
+  .ladder {
+    display: grid;
+    /* T3 gap34 T4 gap45 T5 gap56 T6 gap67 T7 */
+    grid-template-columns: 9.5em 9.5em 9.5em 0.9em 9.5em 0.9em 9.5em 0.9em 9.5em;
+    align-items: center;
+  }
+  .ladder .chev { width: 100%; }
+  .ghost {
+    font-family: var(--mono); font-size: 0.72rem; line-height: 1.7; padding: 0 12px 0 16px;
+    clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 0 100%, 8px 50%);
+    background: rgba(143,176,172,0.05); color: rgba(143,176,172,0.35);
+    width: 100%; white-space: nowrap;
+  }
+  .tierHead { font-family: var(--mono); font-size: 0.65rem; color: var(--text2); opacity: 0.6; text-align: center; }
+  /* option C ghost: current chevron geometry, just faded — rides the ribbon */
+  .chev.gh { background: rgba(143,176,172,0.06); color: rgba(143,176,172,0.38); }
+  /* option C: uniform tips — 1em gap, and every chevron carries one (empty when stateless) */
+  .cC .tip, .cC .tipx { margin-left: 1em; }
+  .cC .tip0 { margin-left: 1em; display: inline-block; width: 1ch; }
+  /* the wide gap variant (col 2 here) — used when a between-tier chevron exists anywhere in the card */
+  .c1 { grid-column: 1; } .c2 { grid-column: 2; } .c3 { grid-column: 3; }
+  .c4 { grid-column: 4; } .c5 { grid-column: 5; } .c6 { grid-column: 6; }
+  .c7 { grid-column: 7; } .c8 { grid-column: 8; } .c9 { grid-column: 9; }
+</style>
+</head>
+<body>
+
+<h2>A — today: rows pack left, position means nothing across rows</h2>
+<div class="card">
+  <div class="head"><span class="cardName">Coda Pistol</span><span class="chip">Sub-1000 Coda</span></div>
+  <div class="row">
+    <span>Aluminum <span class="prop">/ Recoil Smoothness</span></span>
+    <span class="steps">
+      <span class="chev ok">q783 → -11.3%<span class="tipx">✗</span></span>
+      <span class="chev ok">q896 → -15.8%<span class="tip">✓</span></span>
+      <span class="chev miss">q919 → -16.8%</span>
+      <span class="chev miss">q953 → -18.1%</span>
+    </span>
+    <span class="amt">0.02 SCU</span>
+  </div>
+  <div class="row">
+    <span>Hephaestanite <span class="prop">/ Recoil Smoothness</span></span>
+    <span class="steps">
+      <span class="chev miss">q758 → -10.3%</span>
+      <span class="chev miss">q896 → -15.8%</span>
+      <span class="chev miss">q916 → -16.6%</span>
+      <span class="chev miss">q975 → -19.0%</span>
+    </span>
+    <span class="amt">0.01 SCU</span>
+  </div>
+  <div class="row">
+    <span>Iron <span class="prop">/ Impact Force</span></span>
+    <span class="steps">
+      <span class="chev miss">q970 → +7.1%</span>
+      <span class="chev miss">q1000 → +7.5%</span>
+    </span>
+    <span class="amt">0.01 SCU</span>
+  </div>
+  <div class="row">
+    <span>Stileron <span class="prop">/ Max. Shield Str. (borrowed from FR-66)</span></span>
+    <span class="steps">
+      <span class="chev ok">q947 → +8.9%<span class="tip">✓</span></span>
+      <span class="chev now">Σq968 → +9.4%</span>
+      <span class="chev part">q972 → +9.4%<span class="tip">83%</span></span>
+      <span class="chev miss">q1000 → +10.0%</span>
+    </span>
+    <span class="amt">0.24 SCU</span>
+  </div>
+</div>
+<p class="note">Iron (q970–1000, the loftiest ask) hugs the left edge and reads as the least
+impressive row. Aluminum's ✓ sits far right purely because its range starts low.</p>
+
+<h2>C — the current ribbon, ghost chevrons fill the card-union tiers</h2>
+<div class="card cC">
+  <div class="head"><span class="cardName">Coda Pistol</span><span class="chip">Sub-1000 Coda</span></div>
+  <div class="row">
+    <span>Aluminum <span class="prop">/ Recoil Smoothness</span></span>
+    <span class="steps">
+      <span class="chev gh">q712 → -9.5%<span class="tip0">&nbsp;</span></span>
+      <span class="chev ok">q783 → -11.3%<span class="tipx">✗</span></span>
+      <span class="chev ok">q896 → -15.8%<span class="tip">✓</span></span>
+      <span class="chev miss">q919 → -16.8%<span class="tip0">&nbsp;</span></span>
+      <span class="chev miss">q953 → -18.1%<span class="tip0">&nbsp;</span></span>
+    </span>
+    <span class="amt">0.02 SCU</span>
+  </div>
+  <div class="row">
+    <span>Hephaestanite <span class="prop">/ Recoil Smoothness</span></span>
+    <span class="steps">
+      <span class="chev miss">q758 → -10.3%<span class="tip0">&nbsp;</span></span>
+      <span class="chev miss">q896 → -15.8%<span class="tip0">&nbsp;</span></span>
+      <span class="chev miss">q916 → -16.6%<span class="tip0">&nbsp;</span></span>
+      <span class="chev miss">q975 → -19.0%<span class="tip0">&nbsp;</span></span>
+    </span>
+    <span class="amt">0.01 SCU</span>
+  </div>
+  <div class="row">
+    <span>Iron <span class="prop">/ Impact Force</span></span>
+    <span class="steps">
+      <span class="chev gh">q710 → +5.2%<span class="tip0">&nbsp;</span></span>
+      <span class="chev gh">q874 → +6.3%<span class="tip0">&nbsp;</span></span>
+      <span class="chev gh">q907 → +6.6%<span class="tip0">&nbsp;</span></span>
+      <span class="chev miss">q970 → +7.1%<span class="tip0">&nbsp;</span></span>
+      <span class="chev miss">q1000 → +7.5%<span class="tip0">&nbsp;</span></span>
+    </span>
+    <span class="amt">0.01 SCU</span>
+  </div>
+  <div class="row">
+    <span>Stileron <span class="prop">/ Max. Shield Str. (borrowed)</span></span>
+    <span class="steps">
+      <span class="chev gh">q747 → +7.0%<span class="tip0">&nbsp;</span></span>
+      <span class="chev gh">q874 → +8.2%<span class="tip0">&nbsp;</span></span>
+      <span class="chev ok">q947 → +8.9%<span class="tip">✓</span></span>
+      <span class="chev now">Σq968 → +9.4%<span class="tip0">&nbsp;</span></span>
+      <span class="chev part">q972 → +9.4%<span class="tip">83%</span></span>
+      <span class="chev miss">q1000 → +10.0%<span class="tip0">&nbsp;</span></span>
+    </span>
+    <span class="amt">0.24 SCU</span>
+  </div>
+</div>
+<p class="note"><b>How C aligns without a grid.</b> Every row carries one chevron per tier in
+the card's union (T3…T7 here) — live where the range covers it, ghost where it
+doesn't. Ghosts keep the exact chevron geometry and show the tier's quality plus its
+property value on the curve, faded: the mono font makes "q710 → +5.2%" and
+"q896 → -15.8%" near-equal in width, so tiers line up approximately with zero
+table machinery, and the ribbon stays interlocked. Σ chevrons and preset endpoints
+(Alu's q783) simply ride the ribbon in sequence — they push only their own row a
+step right past that point, which is the honest cost of being "between rungs".</p>
+
+</body>
+</html>
