@@ -28,6 +28,9 @@ export interface WishlistEntryRow {
 
 export interface WishlistOffsetRow {
   entry_id: number;
+  /** offsets are per-SLOT (00034): the same material can feed two
+   * slots with different importance (FR-76's twin Stileron slots) */
+  slot_ordinal: number;
   subject_uuid: string;
   priority_offset: number;
 }
@@ -54,7 +57,7 @@ export function useWishlist() {
       const offsets = unwrap<WishlistOffsetRow[]>(
         await supabase
           .from('wishlist_material_offsets')
-          .select('entry_id, subject_uuid, priority_offset')
+          .select('entry_id, slot_ordinal, subject_uuid, priority_offset')
           .in('entry_id', entries.map((e) => e.id)),
       );
       return { entries, offsets };
@@ -205,23 +208,29 @@ export function useSetWishlistOffset() {
   const userId = currentUserId();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { entryId: number; subjectUuid: string; offset: number }) => {
+    mutationFn: async (input: {
+      entryId: number;
+      slotOrdinal: number;
+      subjectUuid: string;
+      offset: number;
+    }) => {
       if (input.offset === 0) {
         const { error } = await supabase
           .from('wishlist_material_offsets')
           .delete()
           .eq('entry_id', input.entryId)
-          .eq('subject_uuid', input.subjectUuid);
+          .eq('slot_ordinal', input.slotOrdinal);
         if (error) throw new Error(error.message);
         return;
       }
       const { error } = await supabase.from('wishlist_material_offsets').upsert(
         {
           entry_id: input.entryId,
+          slot_ordinal: input.slotOrdinal,
           subject_uuid: input.subjectUuid,
           priority_offset: input.offset,
         },
-        { onConflict: 'entry_id,subject_uuid' },
+        { onConflict: 'entry_id,slot_ordinal' },
       );
       if (error) throw new Error(error.message);
     },

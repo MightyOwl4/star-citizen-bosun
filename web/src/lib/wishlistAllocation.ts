@@ -3,10 +3,12 @@
  *
  * Allocation runs PER MATERIAL: every entry's claim on a subject is
  * ordered by (tier ASC, offset DESC, position ASC) — the TIER is the
- * supreme designation (user call 2026-08-04: "tier beats all"); a
- * per-material offset reorders claims only WITHIN a tier, never
- * across. Stock is a shared pool: what one claim reserves, the next
- * cannot touch.
+ * supreme designation (user call 2026-08-04: "tier beats all"); an
+ * offset reorders claims only WITHIN a tier, never across. Offsets
+ * are PER SLOT (00034): one entry can consume the same material in
+ * two slots of different importance (FR-76's twin Stileron slots).
+ * Stock is a shared pool: what one claim reserves, the next cannot
+ * touch.
  *
  * Precise claims consume the exact configured quality only (material
  * stock always carries a quality since 00032; null-quality rows are
@@ -32,6 +34,8 @@ export interface AllocSlot {
   max: number;
   /** snap stops ascending (tier constants); may be empty */
   stops: number[];
+  /** priority offset — reorders this slot's claim within its tier */
+  offset: number;
 }
 
 export interface AllocEntry {
@@ -43,8 +47,6 @@ export interface AllocEntry {
   /** craft ×N */
   count: number;
   slots: AllocSlot[];
-  /** subjectUuid → priority offset (default 0) */
-  offsets: Record<string, number>;
 }
 
 export interface StockRow {
@@ -104,7 +106,6 @@ export interface EntryAllocation {
 interface Claim {
   entry: AllocEntry;
   slot: AllocSlot;
-  offset: number;
 }
 
 const isRange = (s: AllocSlot) => s.max > s.min;
@@ -133,6 +134,9 @@ export interface SlotStep {
   /** reserved units usable toward this stop (quality ≥ stop) */
   usable: number;
   missing: number;
+  /** some reserved stock sits exactly AT this stop — a covered but
+   * unanchored stop is jumped over by higher-quality stock */
+  anchored: boolean;
 }
 
 /**
@@ -147,8 +151,51 @@ export function slotSteps(def: AllocSlot, alloc: SlotAllocation): SlotStep[] {
         .filter((r) => r.quality >= quality)
         .reduce((acc, r) => acc + r.qty, 0),
     );
-    return { quality, usable, missing: round2(Math.max(0, alloc.required - usable)) };
+    return {
+      quality,
+      usable,
+      missing: round2(Math.max(0, alloc.required - usable)),
+      anchored: alloc.reserved.some((r) => r.quality === quality),
+    };
   });
+}
+
+export interface DynamicStep {
+  /** quantity-weighted mean of the RESERVED units (what the pile is
+   * worth so far) — NOT padded with missing units */
+  quality: number;
+  /** reserved stock aggregated by quality, best first */
+  mix: { quality: number; qty: number }[];
+  /** reservedTotal / required, 0..1 */
+  coverage: number;
+}
+
+/**
+ * The fabricator mixes qualities and averages them (field-verified:
+ * 20 × q1000 + 38 × q965 crafted a slot at q977). When the reserved
+ * stock forms a blend no tier stop can claim — a multi-quality mix, or
+ * single-quality stock off the ladder — this is the calculated "Σ"
+ * chevron: the blend quality of the pile, plus how much of the
+ * requirement that pile is. Null when nothing is reserved, or when a
+ * single-quality pile sits exactly on a stop (that stop's own state
+ * already says it all).
+ */
+export function dynamicStep(def: AllocSlot, alloc: SlotAllocation): DynamicStep | null {
+  if (alloc.reserved.length === 0 || alloc.required <= 0) return null;
+  const byQuality = new Map<number, number>();
+  for (const r of alloc.reserved) {
+    byQuality.set(r.quality, round2((byQuality.get(r.quality) ?? 0) + r.qty));
+  }
+  const mix = [...byQuality.entries()]
+    .map(([quality, qty]) => ({ quality, qty }))
+    .sort((a, b) => b.quality - a.quality);
+  if (mix.length === 1 && clickStops(def).includes(mix[0].quality)) return null;
+  const total = mix.reduce((acc, m) => acc + m.qty, 0);
+  return {
+    quality: Math.round(mix.reduce((acc, m) => acc + m.quality * m.qty, 0) / total),
+    mix,
+    coverage: Math.min(1, total / alloc.required),
+  };
 }
 
 /**
@@ -194,7 +241,7 @@ export function allocateWishlist(
   for (const entry of entries) {
     for (const slot of entry.slots) {
       const list = claims.get(slot.subjectUuid) ?? [];
-      list.push({ entry, slot, offset: entry.offsets[slot.subjectUuid] ?? 0 });
+      list.push({ entry, slot });
       claims.set(slot.subjectUuid, list);
     }
   }
@@ -202,7 +249,7 @@ export function allocateWishlist(
     list.sort(
       (a, b) =>
         a.entry.tier - b.entry.tier ||
-        b.offset - a.offset ||
+        b.slot.offset - a.slot.offset ||
         a.entry.position - b.entry.position ||
         a.slot.ordinal - b.slot.ordinal,
     );

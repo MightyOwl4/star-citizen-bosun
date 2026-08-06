@@ -28,6 +28,7 @@ import {
 import { evaluatePiecewise, formatCraftTime, signedPct, snapToStops } from '@/lib/craftQuality';
 import { averageQuality, formatQualityRange, matchesPreset } from '@/lib/presetQuality';
 import { displayMaterialName, elementCodeFor } from '@/lib/elementCodes';
+import { curatedQualityTiers } from '@/lib/qualityTiersVocab';
 import type { ItemStatRow, SlotModifierRow, SlotOptionRow } from '@/types/crafting';
 import styles from './CraftingDetailPage.module.scss';
 
@@ -121,8 +122,14 @@ export function CraftingDetailPage() {
         let subjectName = '—';
         let code: string | null = null;
         let tiers: Array<{ index: number; value: number }> = [];
-        const tiersFor = (uuid: string) =>
-          tiersByMaterial.get(rawByRefined.get(uuid) ?? uuid) ?? [];
+        // synced tiers win; the curated vocab polyfills materials the
+        // wiki carries no deposit data for (orphan harvestables)
+        const tiersFor = (uuid: string) => {
+          const synced = tiersByMaterial.get(rawByRefined.get(uuid) ?? uuid);
+          if (synced && synced.length > 0) return synced;
+          const name = materialsByUuid.get(uuid)?.name;
+          return (name ? curatedQualityTiers(name) : null) ?? [];
+        };
         if (option?.material_uuid) {
           const mat = materialsByUuid.get(option.material_uuid);
           if (mat) {
@@ -178,6 +185,11 @@ export function CraftingDetailPage() {
   const defaultQuality = (s: SlotView): number =>
     Math.max(s.minQuality, s.t3 ?? (s.stops.length > 0 ? snapToStops(750, s.stops) : 500));
 
+  // no material exists below the lowest tier constant — the real floor
+  // of every quality control, snap AND free mode; the text inputs
+  // apply it on blur so typing intermediate digits stays possible
+  const floorOf = (s: SlotView): number => Math.max(s.minQuality, s.stops[0] ?? 0);
+
   const qOf = (s: SlotView): number => qualities[s.ordinal] ?? defaultQuality(s);
   const qMaxOf = (s: SlotView): number =>
     rangeMode ? Math.max(qOf(s), qualitiesMax[s.ordinal] ?? qOf(s)) : qOf(s);
@@ -229,6 +241,24 @@ export function CraftingDetailPage() {
       setQualitiesMax((q) => ({ ...q, [s.ordinal]: value }));
       setQualities((q) => ({ ...q, [s.ordinal]: Math.min(value, q[s.ordinal] ?? value) }));
     }
+  };
+
+  // returning to snap mode pulls free-set values onto the ladder —
+  // an arbitrary q left hanging between stops would silently persist
+  const switchMode = (m: 'snap' | 'free') => {
+    setMode(m);
+    if (m !== 'snap') return;
+    const resnap = (vals: Record<number, number>): Record<number, number> => {
+      const out = { ...vals };
+      for (const s of slotViews) {
+        if (out[s.ordinal] !== undefined && s.stops.length > 0) {
+          out[s.ordinal] = snapToStops(out[s.ordinal], s.stops);
+        }
+      }
+      return out;
+    };
+    setQualities(resnap);
+    setQualitiesMax(resnap);
   };
 
   // ---- linked preset + save flows (011)
@@ -458,13 +488,13 @@ export function CraftingDetailPage() {
         <div className={styles.toggle}>
           <button
             className={mode === 'snap' ? styles.toggleActive : styles.toggleBtn}
-            onClick={() => setMode('snap')}
+            onClick={() => switchMode('snap')}
           >
             Snap
           </button>
           <button
             className={mode === 'free' ? styles.toggleActive : styles.toggleBtn}
-            onClick={() => setMode('free')}
+            onClick={() => switchMode('free')}
           >
             Free
           </button>
@@ -554,8 +584,10 @@ export function CraftingDetailPage() {
                         const v = Number(e.target.value.replace(/\D/g, '') || '0');
                         setQuality(s, v, 'min');
                       }}
+                      onBlur={() => setQuality(s, Math.max(floorOf(s), q), 'min')}
                     />
                     <DualSlider
+                      min={floorOf(s)}
                       lo={q}
                       hi={qMax}
                       onLo={(v) => setQuality(s, v, 'min')}
@@ -569,6 +601,7 @@ export function CraftingDetailPage() {
                         const v = Number(e.target.value.replace(/\D/g, '') || '0');
                         setQuality(s, v, 'max');
                       }}
+                      onBlur={() => setQuality(s, Math.max(floorOf(s), qMax), 'max')}
                     />
                   </>
                 ) : (
@@ -576,7 +609,7 @@ export function CraftingDetailPage() {
                     <input
                       type="range"
                       className={styles.slider}
-                      min={0}
+                      min={floorOf(s)}
                       max={1000}
                       step={1}
                       value={q}
@@ -590,6 +623,7 @@ export function CraftingDetailPage() {
                         const v = Number(e.target.value.replace(/\D/g, '') || '0');
                         setQuality(s, v);
                       }}
+                      onBlur={() => setQuality(s, Math.max(floorOf(s), q))}
                     />
                   </>
                 )}
@@ -885,19 +919,24 @@ export function CraftingDetailPage() {
 }
 
 /** Dual-thumb range slider: two overlaid native inputs, thumbs stay
- * interactive, a filled band marks the selected span. */
+ * interactive, a filled band marks the selected span. `min` is the
+ * material's real floor (its lowest tier constant) so the track spans
+ * only reachable qualities. */
 function DualSlider({
+  min,
   lo,
   hi,
   onLo,
   onHi,
 }: {
+  min: number;
   lo: number;
   hi: number;
   onLo: (v: number) => void;
   onHi: (v: number) => void;
 }) {
-  const pct = (v: number) => (v / 1000) * 100;
+  const span = Math.max(1, 1000 - min);
+  const pct = (v: number) => ((Math.max(min, v) - min) / span) * 100;
   return (
     <div className={styles.dual}>
       <div className={styles.dualTrack} />
@@ -908,7 +947,7 @@ function DualSlider({
       <input
         type="range"
         className={styles.dualInput}
-        min={0}
+        min={min}
         max={1000}
         step={1}
         value={lo}
@@ -917,7 +956,7 @@ function DualSlider({
       <input
         type="range"
         className={styles.dualInput}
-        min={0}
+        min={min}
         max={1000}
         step={1}
         value={hi}

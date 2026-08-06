@@ -42,13 +42,17 @@ import {
 } from '@/lib/trade';
 import {
   allocateWishlist,
+  dynamicStep,
   slotSteps,
   uniqueItemByCommodity,
   type AllocEntry,
   type AllocSlot,
+  type DynamicStep,
   type EntryAllocation,
+  type SlotStep,
   type StockRow,
 } from '@/lib/wishlistAllocation';
+import { curatedQualityTiers } from '@/lib/qualityTiersVocab';
 import styles from './WishlistPage.module.scss';
 
 const TIER_LABEL = ['must have', 'desired', 'nice to have'] as const;
@@ -147,9 +151,14 @@ export function WishlistPage() {
     return (subjectUuid: string, isItem: boolean): number[] => {
       const commodity = isItem ? commodityByItem.get(subjectUuid) : undefined;
       const uuid = commodity ?? subjectUuid;
-      return byMaterial.get(rawByRefined.get(uuid) ?? uuid) ?? [];
+      const synced = byMaterial.get(rawByRefined.get(uuid) ?? uuid);
+      if (synced && synced.length > 0) return synced;
+      // curated vocab polyfills materials the wiki has no tier data for
+      const name = materialsByUuid.get(uuid)?.name;
+      const curated = name ? curatedQualityTiers(name) : null;
+      return curated?.map((t) => t.value) ?? [];
     };
-  }, [allTiers, materials, commodityByItem]);
+  }, [allTiers, materials, commodityByItem, materialsByUuid]);
 
   const resolved = useMemo<ResolvedEntry[]>(() => {
     if (!wishlist) return [];
@@ -157,10 +166,11 @@ export function WishlistPage() {
     const defaultByItem = new Map(
       presets.filter((p) => p.is_default).map((p) => [p.item_uuid, p]),
     );
-    const offsetsByEntry = new Map<number, Record<string, number>>();
+    // per-SLOT offsets (00034) — ordinal-keyed within the entry
+    const offsetsByEntry = new Map<number, Map<number, number>>();
     for (const o of wishlist.offsets) {
-      const rec = offsetsByEntry.get(o.entry_id) ?? {};
-      rec[o.subject_uuid] = o.priority_offset;
+      const rec = offsetsByEntry.get(o.entry_id) ?? new Map<number, number>();
+      rec.set(o.slot_ordinal, o.priority_offset);
       offsetsByEntry.set(o.entry_id, rec);
     }
 
@@ -219,6 +229,7 @@ export function WishlistPage() {
               min: lo,
               max: hi,
               stops,
+              offset: offsetsByEntry.get(row.id)?.get(s.ordinal) ?? 0,
             },
           ];
         });
@@ -238,7 +249,6 @@ export function WishlistPage() {
             position: row.position,
             count: row.count,
             slots: allocSlots,
-            offsets: offsetsByEntry.get(row.id) ?? {},
           },
         },
       ];
@@ -388,8 +398,8 @@ export function WishlistPage() {
                 onMoveDown={i < list.length - 1 ? () => move(list, i, 1) : null}
                 onTier={(t) => moveTier(r, t)}
                 onRemove={() => remove.mutate(r.row.id)}
-                onOffset={(subjectUuid, offset) =>
-                  setOffset.mutate({ entryId: r.row.id, subjectUuid, offset })
+                onOffset={(slotOrdinal, subjectUuid, offset) =>
+                  setOffset.mutate({ entryId: r.row.id, slotOrdinal, subjectUuid, offset })
                 }
                 missingCost={missingCost}
                 productValue={productValue}
@@ -462,7 +472,7 @@ function EntryCard({
   onMoveDown: (() => void) | null;
   onTier: (tier: number) => void;
   onRemove: () => void;
-  onOffset: (subjectUuid: string, offset: number) => void;
+  onOffset: (slotOrdinal: number, subjectUuid: string, offset: number) => void;
   missingCost: (
     alloc: EntryAllocation,
     at?: (ordinal: number) => { quality: number; missing: number },
@@ -627,14 +637,54 @@ function EntryCard({
           }
           // ranged slot: the chevron ladder — one step per snap stop,
           // lowest quality first, with the property value AT the stop.
-          // Green check = the stock covers this stop; otherwise what IS
-          // usable plus a coin whose popover prices the remainder in
-          // buyable quantities (0.02 SCU is rarely a thing you can buy).
+          // ✓ = stock exactly at this tier covers it; gray ✗ = covered
+          // only by higher-quality stock jumping down; partial stops
+          // carry a coin whose popover prices the remainder in buyable
+          // quantities (0.02 SCU is rarely a thing you can buy). A "Σ"
+          // chevron is the fabricator's calculated mix — the blend
+          // quality of the reserved pile, sorted into place.
+          const dyn = dynamicStep(def, s);
+          const ladder: Array<
+            | { kind: 'stop'; quality: number; st: SlotStep }
+            | { kind: 'calc'; quality: number; dyn: DynamicStep }
+          > = [
+            ...slotSteps(def, s).map((st) => ({ kind: 'stop' as const, quality: st.quality, st })),
+            ...(dyn ? [{ kind: 'calc' as const, quality: dyn.quality, dyn }] : []),
+          ].sort((a, b) => a.quality - b.quality || (a.kind === 'calc' ? 1 : -1));
           return (
             <div key={s.ordinal} className={styles.slotRowRange}>
               {nameCell}
               <span className={styles.steps}>
-                {slotSteps(def, s).map((st) => {
+                {ladder.map((step) => {
+                  if (step.kind === 'calc') {
+                    const { dyn: d } = step;
+                    const full = d.coverage >= 1;
+                    const propPct = pctAt(d.quality);
+                    const mixText = d.mix
+                      .map((m) => `${fmt(m.qty, s.unit)} q${m.quality}`)
+                      .join(' + ');
+                    return (
+                      <span key="calc" className={styles.step}>
+                        <span
+                          className={full ? styles.stepNow : styles.stepPart}
+                          title={
+                            `calculated — the fabricator averages the reserved mix: ${mixText} → q${d.quality}` +
+                            (full
+                              ? ''
+                              : ` — ${fmt(s.reservedTotal, s.unit)} of ${fmt(s.required, s.unit)} reserved`)
+                          }
+                        >
+                          Σq{d.quality}
+                          {propPct ? ` → ${propPct}` : ''}
+                          {/* a Σ is always backed by real stock — never ✗ */}
+                          <span className={styles.stepTip}>
+                            {full ? '✓' : `${Math.round(d.coverage * 100)}%`}
+                          </span>
+                        </span>
+                      </span>
+                    );
+                  }
+                  const { st } = step;
                   const covered = st.missing <= 0;
                   const partial = !covered && st.usable > 0;
                   const price = covered ? null : slotBuyPrice(s.subjectUuid, st.quality);
@@ -655,7 +705,9 @@ function EntryCard({
                         }
                         title={
                           covered
-                            ? `q${st.quality} — stock covers this stop (${fmt(st.usable, s.unit)} usable)`
+                            ? st.anchored
+                              ? `q${st.quality} — stock covers this stop (${fmt(st.usable, s.unit)} usable)`
+                              : `q${st.quality} — covered by higher-quality stock; nothing held at exactly q${st.quality}`
                             : `q${st.quality} — usable ${fmt(st.usable, s.unit)} of ${fmt(s.required, s.unit)}` +
                               (price === null
                                 ? '; no market price for this bracket'
@@ -664,10 +716,16 @@ function EntryCard({
                       >
                         q{st.quality}
                         {propPct ? ` → ${propPct}` : ''}
-                        {(covered || partial) && (
-                          <span className={styles.stepTip}>
-                            {covered ? '✓' : `${availPct}%`}
-                          </span>
+                        {covered ? (
+                          st.anchored ? (
+                            <span className={styles.stepTip}>✓</span>
+                          ) : (
+                            <span className={styles.stepTipX}>✗</span>
+                          )
+                        ) : (
+                          partial && (
+                            <span className={styles.stepTip}>{availPct}%</span>
+                          )
                         )}
                       </span>
                       {!covered && price !== null && (
@@ -729,7 +787,7 @@ function EntryCard({
           <div className={styles.widgetHead}>
             <span className={styles.widgetTitle}>material priorities</span>
             <span className={styles.widgetHint}>
-              higher claims that material first — within this tier
+              higher claims its material first — within this tier
             </span>
             <button
               className={styles.widgetClose}
@@ -739,15 +797,23 @@ function EntryCard({
               ✕
             </button>
           </div>
-          {alloc.slots.map((s) => (
-            <label key={s.ordinal} className={styles.offsetRow}>
-              <span className={styles.offsetName}>{s.name}</span>
-              <OffsetSlider
-                value={Math.max(-5, Math.min(5, r.alloc.offsets[s.subjectUuid] ?? 0))}
-                onCommit={(n) => onOffset(s.subjectUuid, n)}
-              />
-            </label>
-          ))}
+          {r.alloc.slots.map((s) => {
+            // per-slot sliders (00034): the prop name tells twin
+            // material slots apart (FR-76's Stileron × 2)
+            const prop = r.slotMeta.get(s.ordinal)?.propName;
+            return (
+              <label key={s.ordinal} className={styles.offsetRow}>
+                <span className={styles.offsetName}>
+                  {s.name}
+                  {prop && <span className={styles.slotProp}> / {prop}</span>}
+                </span>
+                <OffsetSlider
+                  value={Math.max(-5, Math.min(5, s.offset))}
+                  onCommit={(n) => onOffset(s.ordinal, s.subjectUuid, n)}
+                />
+              </label>
+            );
+          })}
         </div>
       )}
     </article>
