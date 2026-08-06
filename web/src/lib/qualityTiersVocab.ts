@@ -8,9 +8,21 @@
 import vocab from '../../../shared/vocab/quality-tiers.json';
 import { baseMaterialName } from '@/lib/elementCodes';
 
-const TIERS: Record<string, number[]> = vocab.tiers;
+const TIERS: Record<string, (number | null)[]> = vocab.tiers;
 
-/** T0→T7 constants for a material name, or null when uncurated. */
-export function curatedQualityTiers(name: string): number[] | null {
-  return TIERS[baseMaterialName(name)] ?? null;
+export interface CuratedTier {
+  /** tier index T0–T7 — holds even when earlier tiers are unobserved */
+  index: number;
+  value: number;
+}
+
+/**
+ * Known tier constants for a material name, or null when uncurated.
+ * A null vocab slot is an unobserved tier (Carinite's T0) — dropped
+ * here so consumers only ever see real values, at honest indices.
+ */
+export function curatedQualityTiers(name: string): CuratedTier[] | null {
+  const ladder = TIERS[baseMaterialName(name)];
+  if (!ladder) return null;
+  return ladder.flatMap((value, index) => (value === null ? [] : [{ index, value }]));
 }

@@ -60,7 +60,7 @@ export function ElementCard({
   // polyfill: curated constants IFF the sync carries nothing (orphan
   // harvestables like Sadaryx have in-game tiers the wiki lacks)
   const curated = byIndex.size === 0 ? curatedQualityTiers(material.name) : null;
-  if (curated) curated.forEach((q, i) => byIndex.set(i, q));
+  if (curated) curated.forEach((t) => byIndex.set(t.index, t.value));
 
   const props: Array<[string, string]> = [
     ['Scan signature', fmt(signature)],

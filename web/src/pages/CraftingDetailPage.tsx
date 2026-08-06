@@ -128,8 +128,7 @@ export function CraftingDetailPage() {
           const synced = tiersByMaterial.get(rawByRefined.get(uuid) ?? uuid);
           if (synced && synced.length > 0) return synced;
           const name = materialsByUuid.get(uuid)?.name;
-          const curated = name ? curatedQualityTiers(name) : null;
-          return curated ? curated.map((value, index) => ({ index, value })) : [];
+          return (name ? curatedQualityTiers(name) : null) ?? [];
         };
         if (option?.material_uuid) {
           const mat = materialsByUuid.get(option.material_uuid);

@@ -108,7 +108,7 @@ export function BulkAddDialog({
       // polyfill: curated constants IFF the sync carries nothing
       if (tiers.length === 0) {
         const curated = curatedQualityTiers(s.name);
-        if (curated) tiers = [...curated].sort((a, b) => b - a);
+        if (curated) tiers = curated.map((t) => t.value).sort((a, b) => b - a);
       }
       return tiers.length > 0 ? [...tiers, 0] : tiers;
     };

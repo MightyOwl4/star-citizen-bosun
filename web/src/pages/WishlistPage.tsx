@@ -152,7 +152,8 @@ export function WishlistPage() {
       if (synced && synced.length > 0) return synced;
       // curated vocab polyfills materials the wiki has no tier data for
       const name = materialsByUuid.get(uuid)?.name;
-      return (name ? curatedQualityTiers(name) : null) ?? [];
+      const curated = name ? curatedQualityTiers(name) : null;
+      return curated?.map((t) => t.value) ?? [];
     };
   }, [allTiers, materials, commodityByItem, materialsByUuid]);
 
