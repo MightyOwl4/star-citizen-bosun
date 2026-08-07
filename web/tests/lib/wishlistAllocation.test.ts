@@ -64,8 +64,28 @@ describe('slotSteps — the chevron ladder', () => {
     const stock = [row(IRON, 907, 2)];
     const [a] = allocateWishlist([entry({ slots: [def] })], stock);
     expect(slotSteps(def, a.slots[0])).toEqual([
-      { quality: 907, usable: 1, missing: 0, anchored: true },
+      { quality: 907, usable: 1, missing: 0, anchored: true, reservedAt: 1 },
     ]);
+  });
+
+  it('percents decompose the mix: reservedAt slices per bracket (the Feyn case)', () => {
+    // ×58 needed at 906–1000; 20 q1000 + 21 q965 + 40 q880 held →
+    // reserve 20@1000 + 21@965 + 17@880 (dredged below range)
+    const def = slot({ subjectUuid: 'item-feyn', name: 'Feynmaline', unit: 'count', qtyPerUnit: 58, min: 906, max: 1000, stops: [906, 965, 1000] });
+    const stock = [row('item-feyn', 880, 40), row('item-feyn', 965, 21), row('item-feyn', 1000, 20)];
+    const [a] = allocateWishlist([entry({ slots: [def] })], stock);
+    expect(a.slots[0].missing).toBe(0);
+    expect(slotSteps(def, a.slots[0])).toEqual([
+      // 906's bracket is empty — the q880 dredge lives in the Σ, not here
+      { quality: 906, usable: 41, missing: 17, anchored: false, reservedAt: 0 },
+      { quality: 965, usable: 41, missing: 17, anchored: true, reservedAt: 21 },
+      { quality: 1000, usable: 20, missing: 38, anchored: true, reservedAt: 20 },
+    ]);
+    expect(dynamicStep(def, a.slots[0])).toEqual({
+      quality: 952, // (20000 + 20265 + 17·880) / 58 = 952.2
+      mix: [{ quality: 1000, qty: 20 }, { quality: 965, qty: 21 }, { quality: 880, qty: 17 }],
+      coverage: 1,
+    });
   });
 
   it('a ✓ needs stock exactly AT the stop; jumped-over stops are unanchored', () => {
@@ -167,17 +187,33 @@ describe('allocateWishlist — range claims', () => {
     expect(s.blendedQuality).toBe(Math.round(0.01 * 1000 + 0.99 * 907));
   });
 
-  it('ignores out-of-range and null-quality stock; missing counts at the goal', () => {
+  it('the range is a goal, not a filter: below-range stock fills the mix', () => {
+    // the fabricator goes the extra mile (user call 2026-08-07) —
+    // null-quality loot still never pushes toward a range
     const stock = [row(IRON, 747, 10), row(IRON, null, 10), row(IRON, 907, 0.4)];
     const [a] = allocateWishlist(
       [entry({ slots: [slot({ min: 907, max: 1000 })] })],
       stock,
     );
     const s = a.slots[0];
-    expect(s.reservedTotal).toBe(0.4);
-    expect(s.missing).toBe(0.6);
-    // 0.4·907 + 0.6·1000 (you would buy at the goal)
-    expect(s.blendedQuality).toBe(Math.round(0.4 * 907 + 0.6 * 1000));
+    expect(s.reserved).toEqual([
+      { holdingId: expect.any(Number), quality: 907, qty: 0.4 },
+      { holdingId: expect.any(Number), quality: 747, qty: 0.6 },
+    ]);
+    expect(s.missing).toBe(0);
+    expect(s.blendedQuality).toBe(Math.round(0.4 * 907 + 0.6 * 747));
+  });
+
+  it('50 q1000 + 8 q561 toward ×58 at 965–1000 crafts at Σq939', () => {
+    const def = slot({ subjectUuid: 'item-feyn', name: 'Feynmaline', unit: 'count', qtyPerUnit: 58, min: 965, max: 1000, stops: [965, 1000] });
+    const stock = [row('item-feyn', 1000, 50), row('item-feyn', 561, 8)];
+    const [a] = allocateWishlist([entry({ slots: [def] })], stock);
+    expect(a.slots[0].missing).toBe(0);
+    expect(dynamicStep(def, a.slots[0])).toEqual({
+      quality: 939, // (50·1000 + 8·561) / 58 = 939.4
+      mix: [{ quality: 1000, qty: 50 }, { quality: 561, qty: 8 }],
+      coverage: 1,
+    });
   });
 });
 

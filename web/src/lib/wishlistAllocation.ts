@@ -14,11 +14,12 @@
  * stock always carries a quality since 00032; null-quality rows are
  * item-kind loot and count as the target for precise claims — the
  * craft-consumption rule — but can never push toward a range goal).
- * Range claims consume quality within [min, max], BEST FIRST: holding
- * 1 SCU q907 + 0.01 q1000 against 907–1000 reserves the q1000 and
- * fills with q907. Slot outcomes use the real fabricator model — the
- * quantity-weighted blend of the mix; missing units count at the goal
- * quality (that is what you would buy).
+ * Range claims consume ANY specified quality, BEST FIRST — the range
+ * is the goal, not a filter: the fabricator goes the extra mile and
+ * dredges below-range stock to fulfill (user call 2026-08-07: 50 q1000
+ * + 8 q561 must craft, averaging q939). Slot outcomes use the real
+ * fabricator model — the quantity-weighted blend of the mix; missing
+ * units count at the goal quality (that is what you would buy).
  */
 import { round2 } from '@/lib/quantity';
 
@@ -137,15 +138,22 @@ export interface SlotStep {
   /** some reserved stock sits exactly AT this stop — a covered but
    * unanchored stop is jumped over by higher-quality stock */
   anchored: boolean;
+  /** reserved units in THIS stop's bracket [stop, next stop) — the
+   * stop's own contribution to the mix, what its percent shows */
+  reservedAt: number;
 }
 
 /**
  * Per snap-stop coverage of ONE slot — the chevron ladder: toward a
  * stop T only reserved units with quality ≥ T count; what remains is
- * missing, priced by the caller AT T's bracket.
+ * missing, priced by the caller AT T's bracket. `reservedAt` slices
+ * the reserved mix per bracket so percents decompose the pile instead
+ * of restating cumulative coverage on every rung.
  */
 export function slotSteps(def: AllocSlot, alloc: SlotAllocation): SlotStep[] {
-  return clickStops(def).map((quality) => {
+  const stops = clickStops(def);
+  return stops.map((quality, i) => {
+    const next = stops[i + 1] ?? Infinity;
     const usable = round2(
       alloc.reserved
         .filter((r) => r.quality >= quality)
@@ -156,6 +164,11 @@ export function slotSteps(def: AllocSlot, alloc: SlotAllocation): SlotStep[] {
       usable,
       missing: round2(Math.max(0, alloc.required - usable)),
       anchored: alloc.reserved.some((r) => r.quality === quality),
+      reservedAt: round2(
+        alloc.reserved
+          .filter((r) => r.quality >= quality && r.quality < next)
+          .reduce((acc, r) => acc + r.qty, 0),
+      ),
     };
   });
 }
@@ -262,8 +275,10 @@ export function allocateWishlist(
     for (const { entry, slot } of list) {
       const required = round2(slot.qtyPerUnit * entry.count);
       const eligible = isRange(slot)
-        ? rows
-            .filter((r) => r.quality !== null && r.quality >= slot.min && r.quality <= slot.max)
+        ? // the range is the GOAL, not a filter — best-first over all
+          // specified stock; the blend reports what the mix yields
+          rows
+            .filter((r) => r.quality !== null)
             .sort((a, b) => b.quality! - a.quality!)
         : // precise: exact quality; null-quality (item loot) counts as
           // the target, consumed after specified stock
