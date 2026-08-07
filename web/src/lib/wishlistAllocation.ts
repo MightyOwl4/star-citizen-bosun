@@ -203,7 +203,9 @@ export function dynamicStep(def: AllocSlot, alloc: SlotAllocation): DynamicStep 
     .map(([quality, qty]) => ({ quality, qty }))
     .sort((a, b) => b.quality - a.quality);
   if (mix.length === 1 && clickStops(def).includes(mix[0].quality)) return null;
-  const total = mix.reduce((acc, m) => acc + m.qty, 0);
+  // round2 the sum — 0.58 + 0.1 is 0.6799999… in floats, and a full
+  // reservation must read coverage 1, not 0.99999 (amber "100%" bug)
+  const total = round2(mix.reduce((acc, m) => acc + m.qty, 0));
   return {
     quality: Math.round(mix.reduce((acc, m) => acc + m.quality * m.qty, 0) / total),
     mix,

@@ -240,6 +240,14 @@
   color: var(--text-secondary);
 }
 
+// a percent on a green (surpassed) chevron keeps the incomplete-step
+// amber: the green says the mix moved past, the color says "not whole"
+.stepTipWarn {
+  margin-inline-start: 2.2em;
+  font-weight: 600;
+  color: var(--warning);
+}
+
 // in-progress: the traffic-light middle between grey and green
 .stepPart {
   background: color-mix(in srgb, var(--warning) 28%, transparent);

@@ -143,6 +143,17 @@ describe('dynamicStep — the fabricator-mix Σ chevron', () => {
     });
   });
 
+  it('a full reservation reads coverage 1 despite float crumbs', () => {
+    // 0.58 + 0.1 = 0.6799999… in floats; the field bug showed an amber
+    // Σ wearing "100%" (Stileron 0.68 SCU, 2026-08-07)
+    const def = slot({ min: 972, max: 1000, qtyPerUnit: 0.68, stops: [972, 1000] });
+    const stock = [row(IRON, 947, 0.58), row(IRON, 874, 0.1)];
+    const [a] = allocateWishlist([entry({ slots: [def] })], stock);
+    const d = dynamicStep(def, a.slots[0])!;
+    expect(d.coverage).toBe(1);
+    expect(d.quality).toBe(936); // (0.58·947 + 0.1·874) / 0.68
+  });
+
   it('nothing reserved → nothing to average', () => {
     const def = slot({ min: 874, max: 907, stops: [874, 907] });
     const [a] = allocateWishlist([entry({ slots: [def] })], []);

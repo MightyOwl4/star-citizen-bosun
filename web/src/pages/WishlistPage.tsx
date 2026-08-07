@@ -686,11 +686,16 @@ function EntryCard({
                   }
                   const { st } = step;
                   const covered = st.missing <= 0;
+                  // the fully-reservable mix climbs PAST lower stops —
+                  // they're green (progress made), even when their own
+                  // bracket is thin or empty
+                  const surpassed =
+                    !covered && dyn !== null && dyn.coverage >= 1 && st.quality <= dyn.quality;
                   // in-progress = this stop's OWN bracket holds reserved
                   // stock; its percent is the contribution to the mix,
                   // not cumulative coverage (that's the Σ's business)
                   const partial = !covered && st.reservedAt > 0;
-                  const price = covered ? null : slotBuyPrice(s.subjectUuid, st.quality);
+                  const price = covered || surpassed ? null : slotBuyPrice(s.subjectUuid, st.quality);
                   const propPct = pctAt(st.quality);
                   const sharePct =
                     s.required > 0
@@ -700,7 +705,7 @@ function EntryCard({
                     <span key={st.quality} className={styles.step}>
                       <span
                         className={
-                          covered
+                          covered || surpassed
                             ? styles.stepOk
                             : partial
                               ? styles.stepPart
@@ -711,18 +716,27 @@ function EntryCard({
                             ? st.anchored
                               ? `q${st.quality} — stock covers this stop (${fmt(st.usable, s.unit)} usable)`
                               : `q${st.quality} — covered by higher-quality stock; nothing held at exactly q${st.quality}`
-                            : `q${st.quality} — ${fmt(st.reservedAt, s.unit)} reserved at this tier; ` +
-                              `${fmt(st.usable, s.unit)} of ${fmt(s.required, s.unit)} usable toward the stop` +
-                              (price === null
-                                ? '; no market price for this bracket'
-                                : '')
+                            : surpassed
+                              ? `q${st.quality} — the mix crafts past this stop (Σq${dyn.quality}); ` +
+                                (st.reservedAt > 0
+                                  ? `${fmt(st.reservedAt, s.unit)} of it reserved at this tier`
+                                  : 'nothing reserved at this tier')
+                              : `q${st.quality} — ${fmt(st.reservedAt, s.unit)} reserved at this tier; ` +
+                                `${fmt(st.usable, s.unit)} of ${fmt(s.required, s.unit)} usable toward the stop` +
+                                (price === null
+                                  ? '; no market price for this bracket'
+                                  : '')
                         }
                       >
                         q{st.quality}
                         {propPct ? ` → ${propPct}` : ''}
-                        {covered ? (
-                          st.anchored ? (
+                        {covered || surpassed ? (
+                          st.anchored && covered ? (
                             <span className={styles.stepTip}>✓</span>
+                          ) : st.reservedAt > 0 ? (
+                            // percent keeps the incomplete-step amber, the
+                            // chevron's green says the mix moved past it
+                            <span className={styles.stepTipWarn}>{sharePct}%</span>
                           ) : (
                             <span className={styles.stepTipX}>✗</span>
                           )
