@@ -60,6 +60,9 @@
 
 .cardName {
   font-weight: 600;
+  // without an explicit color the browser's link/visited palette leaks
+  // through (blue → purple after a visit) — pin it to the theme
+  color: var(--text-primary);
 
   &:hover {
     color: var(--accent);
