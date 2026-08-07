@@ -715,7 +715,7 @@ function EntryCard({
                           covered
                             ? st.anchored
                               ? `q${st.quality} — stock covers this stop (${fmt(st.usable, s.unit)} usable)`
-                              : `q${st.quality} — covered by higher-quality stock; nothing held at exactly q${st.quality}`
+                              : `q${st.quality} — covered by higher-quality stock; none of the reserve sits exactly at q${st.quality}`
                             : surpassed
                               ? `q${st.quality} — the mix crafts past this stop (Σq${dyn.quality}); ` +
                                 (st.reservedAt > 0
@@ -730,10 +730,16 @@ function EntryCard({
                       >
                         q{st.quality}
                         {propPct ? ` → ${propPct}` : ''}
-                        {covered || surpassed ? (
-                          st.anchored && covered ? (
+                        {covered ? (
+                          // covered is binary territory: ✓/✗, never a
+                          // percent — a covered stop needs no progress bar
+                          st.anchored ? (
                             <span className={styles.stepTip}>✓</span>
-                          ) : st.reservedAt > 0 ? (
+                          ) : (
+                            <span className={styles.stepTipX}>✗</span>
+                          )
+                        ) : surpassed ? (
+                          st.reservedAt > 0 ? (
                             // percent keeps the incomplete-step amber, the
                             // chevron's green says the mix moved past it
                             <span className={styles.stepTipWarn}>{sharePct}%</span>
