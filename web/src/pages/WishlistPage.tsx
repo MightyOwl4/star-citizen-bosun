@@ -659,6 +659,9 @@ function EntryCard({
                   if (step.kind === 'calc') {
                     const { dyn: d } = step;
                     const full = d.coverage >= 1;
+                    // Σ means AVERAGED — a single-quality pile that merely
+                    // sits off the ladder is literal stock, not a calc
+                    const mixed = d.mix.length > 1;
                     const propPct = pctAt(d.quality);
                     const mixText = d.mix
                       .map((m) => `${fmt(m.qty, s.unit)} q${m.quality}`)
@@ -668,13 +671,15 @@ function EntryCard({
                         <span
                           className={full ? styles.stepNow : styles.stepPart}
                           title={
-                            `calculated — the fabricator averages the reserved mix: ${mixText} → q${d.quality}` +
+                            (mixed
+                              ? `calculated — the fabricator averages the reserved mix: ${mixText} → q${d.quality}`
+                              : `the reserve sits entirely at q${d.quality}, off the preset's ladder`) +
                             (full
                               ? ''
                               : ` — ${fmt(s.reservedTotal, s.unit)} of ${fmt(s.required, s.unit)} reserved`)
                           }
                         >
-                          Σq{d.quality}
+                          {mixed ? 'Σ' : ''}q{d.quality}
                           {propPct ? ` → ${propPct}` : ''}
                           {/* a Σ is always backed by real stock — never ✗ */}
                           <span className={styles.stepTip}>
