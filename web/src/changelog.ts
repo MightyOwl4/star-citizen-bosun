@@ -24,6 +24,30 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.3.10',
+    date: '2026-08-08',
+    title: 'The Extra Mile',
+    sections: [
+      {
+        heading: 'Wishlist — the blend grows up',
+        items: [
+          'The range is a goal, not a filter: the fabricator goes the extra mile and dredges ANY quality-specified stock to fill a ranged slot, best-first — 50× q1000 plus 8× q561 still averages a proud Σq939 instead of leaving the slot short.',
+          'Stop percents now decompose the mix: each stop shows its own bracket’s contribution to the blend, so 20 units riding at q1000 no longer inflate the q965 stop’s number.',
+          'Stops the blend has already surpassed go green — you progressed past that quality — but keep their percent in amber, the honest “this rung itself isn’t whole” color.',
+          'Covered stops are binary ✓/✗ again, and the ✗ tells the truth about the reserve: “none of the reserve sits exactly at q907” — the stock may exist, but best-first spent it elsewhere.',
+          'Σ only appears when something was actually averaged: a pure single-quality pile off the preset’s ladder renders as plain q1000, not a fake blend.',
+          'Float crumbs (0.58 + 0.1 SCU) can no longer fake an amber chevron into claiming 100%.',
+        ],
+      },
+      {
+        heading: 'Cosmetics',
+        items: [
+          'Wishlist card names are links, but they now wear the theme — no more browser visited-purple.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.3.9',
     date: '2026-08-06',
     title: 'The Fabricator’s Mix',
