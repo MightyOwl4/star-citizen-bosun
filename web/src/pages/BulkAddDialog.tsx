@@ -14,7 +14,7 @@ import { fuzzyFilter, WORD_START_SCORE } from '@/lib/fuzzy';
 import { usePreferences } from '@/app/settings';
 import { freeQualityValid } from '@/lib/quality';
 import { curatedQualityTiers } from '@/lib/qualityTiersVocab';
-import type { LocationRow, MaterialRow } from '@/types/crafting';
+import type { ItemRow, LocationRow, MaterialRow } from '@/types/crafting';
 import type { QualityTierRow } from '@/types/materials';
 import styles from './BulkAddDialog.module.scss';
 
@@ -42,18 +42,23 @@ const blankRow = (): RowState => ({ id: nextId++, query: '', subject: null, qual
 export function BulkAddDialog({
   resources,
   materials,
+  items = [],
   storageLocations,
   allTiers,
   recordedBuild,
+  title = 'Add materials',
   onClose,
 }: {
   /** The subject pool — exactly the materials the tier table displays. */
   resources: MaterialRow[];
   /** Full material catalog — used to follow refined→raw tier links. */
   materials: MaterialRow[];
+  /** Item subjects (the Stash's pool) — free 0–1000 quality, counted in pieces. */
+  items?: ItemRow[];
   storageLocations: LocationRow[];
   allTiers: QualityTierRow[];
   recordedBuild: string;
+  title?: string;
   onClose: () => void;
 }) {
   const upsert = useUpsertHolding();
@@ -78,14 +83,21 @@ export function BulkAddDialog({
   }, [onClose]);
 
   const subjects = useMemo<Subject[]>(
-    () =>
-      resources.map((m) => ({
+    () => [
+      ...resources.map((m) => ({
         kind: 'material' as const,
         uuid: m.uuid,
         name: displayMaterialName(m.name),
         meta: m.kind.replace('_', ' '),
       })),
-    [resources],
+      ...items.map((i) => ({
+        kind: 'item' as const,
+        uuid: i.uuid,
+        name: i.name,
+        meta: i.type_label ?? 'item',
+      })),
+    ],
+    [resources, items],
   );
 
   // legal tier constants per subject, plus q0 — shop/mission-bought
@@ -100,6 +112,8 @@ export function BulkAddDialog({
         .map((m) => [m.refines_to_uuid!, m.uuid]),
     );
     return (s: Subject): number[] => {
+      // items have no tier constants — free 0–1000 entry
+      if (s.kind === 'item') return [];
       const uuids = new Set([s.uuid, rawByRefined.get(s.uuid)].filter(Boolean));
       let tiers = allTiers
         .filter((t) => uuids.has(t.material_uuid))
@@ -188,7 +202,7 @@ export function BulkAddDialog({
         onClick={(e) => e.stopPropagation()}
       >
         <header className={styles.head}>
-          <h3 className={styles.title}>Add materials</h3>
+          <h3 className={styles.title}>{title}</h3>
           <label className={styles.unitSwitch} title="Quantity unit for all material rows">
             <span className={unitMode === 'scu' ? styles.unitActive : styles.unit}>SCU</span>
             <input

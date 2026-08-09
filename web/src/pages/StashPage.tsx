@@ -1,0 +1,340 @@
+/**
+ * The Stash (DDD term: the player's ITEM holdings — crafted or looted
+ * gear, counted in pieces; materials stay under Materials). One row
+ * per item × quality, the Crafting library's filters without its
+ * classification columns, and per-slot ingredient properties valued
+ * at the quality actually crafted in.
+ */
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router';
+import { useGameVersion } from '@/app/gameVersion';
+import { FilterBar } from '@/components/FilterBar/FilterBar';
+import {
+  useBlueprints,
+  useBlueprintSlots,
+  useCraftingProperties,
+  useItems,
+  useLocations,
+  useMaterials,
+  useSlotModifiers,
+} from '@/lib/api/crafting';
+import { useAllQualityTiers, useHoldings } from '@/lib/api/materials';
+import { useHoldingSlotQualities } from '@/lib/api/stash';
+import { facetMatches, facetOptions, type FacetDef } from '@/lib/facets';
+import { fuzzyScore, WORD_START_SCORE } from '@/lib/fuzzy';
+import { formatQty } from '@/lib/quantity';
+import { tierIndexFor, tierTitle } from '@/lib/quality';
+import { aggregateStash, type StashRow } from '@/lib/stash';
+import { uniqueItemByCommodity } from '@/lib/wishlistAllocation';
+import { PAGE_SIZE, useUrlTableState } from '@/lib/urlTableState';
+import type { LocationRow } from '@/types/crafting';
+import { BulkAddDialog } from './BulkAddDialog';
+import styles from './StashPage.module.scss';
+
+// same ceiling as the Crafting library (nothing has 5+ slots)
+const INGREDIENT_COLUMNS = 4;
+
+const na = <span className={styles.na}>n/a</span>;
+
+// classification is filter-only here — the columns stay lean
+const FACETS: Array<FacetDef<StashRow>> = [
+  { key: 'type', all: 'all types', get: (r) => r.type },
+  { key: 'sub', all: 'all subtypes', get: (r) => r.subtype },
+  { key: 'class', all: 'all classes', get: (r) => r.classifier },
+  { key: 'grade', all: 'all grades', get: (r) => r.grade },
+  { key: 'size', all: 'all sizes', get: (r) => r.size, sort: (a, b) => Number(a) - Number(b) },
+];
+
+function PinIcon() {
+  return (
+    <svg width={16} height={16} viewBox="0 0 100 100" aria-hidden>
+      <g fill="none" stroke="currentColor" strokeWidth={9} strokeLinecap="round">
+        <path d="M50,14 C66,14 77,26 77,40 C77,56 50,74 50,74 C50,74 23,56 23,40 C23,26 34,14 50,14 Z" />
+        <circle cx="50" cy="39" r="9" />
+        <path d="M26,88 H74" />
+      </g>
+    </svg>
+  );
+}
+
+function LocationsDialog({
+  row,
+  locationsByUuid,
+  onClose,
+}: {
+  row: StashRow;
+  locationsByUuid: Map<string, LocationRow>;
+  onClose: () => void;
+}) {
+  const name = (uuid: string) => locationsByUuid.get(uuid)?.name ?? '(unknown location)';
+  const byLocation = new Map<string, number>();
+  for (const e of row.entries) {
+    byLocation.set(e.locationUuid, (byLocation.get(e.locationUuid) ?? 0) + e.quantity);
+  }
+  return (
+    <div className={styles.overlay} onClick={onClose}>
+      <div
+        className={styles.dialog}
+        role="dialog"
+        aria-modal="true"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <header className={styles.dialogHeader}>
+          <h4 className={styles.dialogTitle}>
+            {row.name}
+            <span className={styles.dialogMeta}> · by location</span>
+          </h4>
+          <button className={styles.close} title="close" onClick={onClose}>
+            ✕
+          </button>
+        </header>
+        {[...byLocation.entries()]
+          .sort(([a], [b]) => name(a).localeCompare(name(b)))
+          .map(([uuid, qty]) => (
+            <div key={uuid} className={styles.locRow}>
+              <span className={styles.locName}>{name(uuid)}</span>
+              <span className={styles.locCount}>× {formatQty(qty)}</span>
+            </div>
+          ))}
+      </div>
+    </div>
+  );
+}
+
+export function StashPage() {
+  const { selected: version } = useGameVersion();
+  const versionId = version?.id ?? null;
+  const { data: items = [], isPending: itemsPending } = useItems(versionId);
+  const { data: materials = [], isPending: matsPending } = useMaterials(versionId);
+  const { data: blueprints = [], isPending: bpsPending } = useBlueprints(versionId);
+  const { data: slots = [], isPending: slotsPending } = useBlueprintSlots(versionId);
+  const { data: modifiers = [], isPending: modsPending } = useSlotModifiers(versionId);
+  const { data: properties = [], isPending: propsPending } = useCraftingProperties(versionId);
+  const { data: locations = [], isPending: locsPending } = useLocations(versionId);
+  const { data: allTiers = [], isPending: tiersPending } = useAllQualityTiers(versionId);
+  const { data: holdings = [], isPending: holdingsPending } = useHoldings();
+  const { data: slotQualities = [], isPending: slotQPending } = useHoldingSlotQualities();
+  // one paint: hold the page until every input is in (the wishlist's
+  // convention — rendering in waves reads as flicker)
+  const isPending =
+    itemsPending || matsPending || bpsPending || slotsPending || modsPending ||
+    propsPending || locsPending || tiersPending || holdingsPending || slotQPending;
+
+  const navigate = useNavigate();
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [dialogRow, setDialogRow] = useState<StashRow | null>(null);
+
+  const rows = useMemo(
+    () => aggregateStash(holdings, items, blueprints, slots, modifiers, properties, slotQualities),
+    [holdings, items, blueprints, slots, modifiers, properties, slotQualities],
+  );
+
+  const locationsByUuid = useMemo(
+    () => new Map(locations.map((l) => [l.uuid, l])),
+    [locations],
+  );
+  const storageLocations = useMemo(
+    () => locations.filter((l) => l.has_storage && !l.name.includes('PLACEHOLDER')),
+    [locations],
+  );
+  // the add dialog's item pool: no upstream dev artifacts, no gems
+  const addableItems = useMemo(() => {
+    const gems = new Set(uniqueItemByCommodity(items).values());
+    return items.filter(
+      (i) => i.name !== '(unnamed)' && !i.name.includes('PLACEHOLDER') && !gems.has(i.uuid),
+    );
+  }, [items]);
+
+  const {
+    searchParams, nameFilter, facetValues,
+    setFilter, setPage, clearAll, pageFor,
+  } = useUrlTableState(FACETS.map((f) => f.key));
+
+  const facetOpts = useMemo(
+    () => facetOptions(rows, FACETS, facetValues),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- facetValues is rebuilt each render; searchParams is its identity
+    [rows, searchParams],
+  );
+
+  const visible = useMemo(
+    () =>
+      rows.filter((r) => {
+        if (nameFilter.trim() && fuzzyScore(nameFilter, r.name) < WORD_START_SCORE)
+          return false;
+        return facetMatches(r, FACETS, facetValues);
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- facetValues is rebuilt each render; searchParams is its identity
+    [rows, nameFilter, searchParams],
+  );
+
+  const anyFilter = nameFilter !== '' || Object.values(facetValues).some(Boolean);
+  const { page, pageCount } = pageFor(visible.length);
+  const paged = useMemo(
+    () => visible.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    [visible, page],
+  );
+
+  if (!version) {
+    return <p className={styles.hint}>No dataset synced yet — run the data sync first.</p>;
+  }
+
+  if (isPending) {
+    return (
+      <div className={styles.page}>
+        <div className={styles.loading}>
+          <div className={styles.spinner} />
+          <span className={styles.loadingLabel}>loading stash …</span>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={styles.page}>
+      <div className={styles.head}>
+        <FilterBar
+          search={{ value: nameFilter, placeholder: 'Item name…', onChange: setFilter('q') }}
+          selects={FACETS.map((f) => ({
+            key: f.key,
+            all: f.all,
+            options: facetOpts.get(f.key) ?? [],
+            value: facetValues[f.key],
+            onChange: setFilter(f.key),
+          }))}
+          anyActive={anyFilter}
+          onClear={clearAll}
+          count={{ visible: visible.length, total: rows.length }}
+        />
+        <button className={styles.addBtn} onClick={() => setBulkOpen(true)}>
+          + Add
+        </button>
+      </div>
+
+      {rows.length === 0 && (
+        <p className={styles.hint}>
+          Nothing stashed yet — add items you own, or craft something.
+        </p>
+      )}
+
+      {rows.length > 0 && (
+        <div className={styles.scroll}>
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th className={styles.nameCol}>Name</th>
+                <th className={styles.qualityCol}>Quality</th>
+                {Array.from({ length: INGREDIENT_COLUMNS }, (_, i) => (
+                  <th key={i} className={styles.ingCol}>
+                    Ingredient {i + 1}
+                  </th>
+                ))}
+                <th className={styles.countCol}>Count</th>
+                <th className={styles.actionsCol} aria-label="actions" />
+              </tr>
+            </thead>
+            <tbody>
+              {paged.map((r) => (
+                <tr
+                  key={r.key}
+                  className={styles.row}
+                  onClick={() => {
+                    if (r.bpUuid) navigate(`/crafting/${r.bpUuid}`);
+                  }}
+                >
+                  <td className={styles.nameCol}>{r.name}</td>
+                  <td
+                    className={styles.qualityCol}
+                    title={r.quality !== null ? tierTitle(tierIndexFor(r.quality)) : undefined}
+                  >
+                    {r.quality !== null ? `q${r.quality}` : na}
+                  </td>
+                  {Array.from({ length: INGREDIENT_COLUMNS }, (_, i) => {
+                    const ing = r.ingredients[i];
+                    return (
+                      <td key={i} className={styles.ingCol}>
+                        {ing && ing.propName ? (
+                          <>
+                            <span className={styles.ingLabel}>{ing.propName}</span>
+                            <span
+                              className={styles.ingProperty}
+                              title={
+                                ing.quality !== null
+                                  ? tierTitle(tierIndexFor(ing.quality))
+                                  : undefined
+                              }
+                            >
+                              {ing.valuePct ?? '—'}
+                              {ing.quality !== null && ` @ q${ing.quality}`}
+                            </span>
+                          </>
+                        ) : (
+                          na
+                        )}
+                      </td>
+                    );
+                  })}
+                  <td className={styles.countCol}>× {formatQty(r.count)}</td>
+                  <td className={styles.actionsCol}>
+                    <button
+                      className={styles.listBtn}
+                      title="stash per location"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setDialogRow(r);
+                      }}
+                    >
+                      <PinIcon />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {pageCount > 1 && (
+        <nav className={styles.pager}>
+          <button
+            className={styles.pageBtn}
+            disabled={page <= 1}
+            onClick={() => setPage(page - 1)}
+          >
+            ‹ prev
+          </button>
+          <span className={styles.pageInfo}>
+            page {page} / {pageCount}
+          </span>
+          <button
+            className={styles.pageBtn}
+            disabled={page >= pageCount}
+            onClick={() => setPage(page + 1)}
+          >
+            next ›
+          </button>
+        </nav>
+      )}
+
+      {dialogRow && (
+        <LocationsDialog
+          row={dialogRow}
+          locationsByUuid={locationsByUuid}
+          onClose={() => setDialogRow(null)}
+        />
+      )}
+
+      {bulkOpen && (
+        <BulkAddDialog
+          resources={[]}
+          materials={materials}
+          items={addableItems}
+          storageLocations={storageLocations}
+          allTiers={allTiers}
+          recordedBuild={version.build}
+          title="Add items"
+          onClose={() => setBulkOpen(false)}
+        />
+      )}
+    </div>
+  );
+}

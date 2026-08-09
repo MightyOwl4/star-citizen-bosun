@@ -30,6 +30,20 @@ export function PickaxeIcon({ size = 24, className }: IconProps) {
   );
 }
 
+/** Treasure chest — the Stash (item holdings) section. */
+export function ChestIcon({ size = 24, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden className={className}>
+      {/* domed lid over a body, hasp at the seam — the RPG stash */}
+      <g {...strokeProps}>
+        <path d="M18,46 L18,30 Q18,18 32,18 L68,18 Q82,18 82,30 L82,46 Z" />
+        <path d="M18,46 L18,78 L82,78 L82,46" />
+        <path d="M43,46 H57 V58 H43 Z" />
+      </g>
+    </svg>
+  );
+}
+
 /** Smithing — the Crafting section. */
 export function AnvilIcon({ size = 24, className }: IconProps) {
   return (

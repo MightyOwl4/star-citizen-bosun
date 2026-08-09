@@ -1,0 +1,151 @@
+/**
+ * Stash aggregation (pure): item holdings → table rows. One row per
+ * (item, quality) across locations; gems stay out (they display under
+ * Materials via the commodity bridge). Ingredients come from the
+ * item's blueprint: each slot's headline property valued at the slot's
+ * stored quality — or, absent stored rows, uniformly at the row's own
+ * quality (manual adds record no slot mix).
+ */
+import { evaluatePiecewise, signedPct } from '@/lib/craftQuality';
+import { buildSlotMeta } from '@/lib/slotMeta';
+import { round2 } from '@/lib/quantity';
+import { uniqueItemByCommodity } from '@/lib/wishlistAllocation';
+import type {
+  BlueprintRow,
+  CraftingPropertyRow,
+  ItemRow,
+  SlotModifierRow,
+  SlotRow,
+} from '@/types/crafting';
+import type { HoldingRow, HoldingSlotQualityRow } from '@/types/materials';
+
+export interface StashEntry {
+  holdingId: number;
+  locationUuid: string;
+  quantity: number;
+}
+
+export interface StashIngredient {
+  slotOrdinal: number;
+  propName: string | null;
+  /** the slot's quality — stored mix, else the row's own; null unknown */
+  quality: number | null;
+  /** the property's value at that quality, as "+5.66%" */
+  valuePct: string | null;
+}
+
+export interface StashRow {
+  key: string;
+  itemUuid: string;
+  /** the blueprint that crafts this item; null = not craftable */
+  bpUuid: string | null;
+  name: string;
+  quality: number | null;
+  type: string;
+  subtype: string;
+  classifier: string;
+  grade: string;
+  size: string;
+  ingredients: StashIngredient[];
+  count: number;
+  entries: StashEntry[];
+}
+
+export function aggregateStash(
+  holdings: HoldingRow[],
+  items: ItemRow[],
+  blueprints: BlueprintRow[],
+  slots: SlotRow[],
+  modifiers: SlotModifierRow[],
+  properties: CraftingPropertyRow[],
+  slotQualities: HoldingSlotQualityRow[],
+): StashRow[] {
+  const itemsByUuid = new Map(items.map((i) => [i.uuid, i]));
+  const bpByOutput = new Map(blueprints.map((b) => [b.output_item_uuid, b]));
+  const propNameByKey = new Map(properties.map((p) => [p.key, p.name ?? p.key]));
+  // gem items live under Materials — keep them out of the stash
+  const gemUuids = new Set(uniqueItemByCommodity(items).values());
+
+  const slotQ = new Map<number, Map<number, number>>();
+  for (const r of slotQualities) {
+    const rec = slotQ.get(r.holding_id) ?? new Map<number, number>();
+    rec.set(r.slot_ordinal, r.quality);
+    slotQ.set(r.holding_id, rec);
+  }
+
+  interface Group {
+    itemUuid: string;
+    quality: number | null;
+    count: number;
+    entries: StashEntry[];
+  }
+  const groups = new Map<string, Group>();
+  for (const h of holdings) {
+    if (h.item_uuid === null || gemUuids.has(h.item_uuid)) continue;
+    const key = `${h.item_uuid}|${h.quality ?? ''}`;
+    const g = groups.get(key) ?? {
+      itemUuid: h.item_uuid,
+      quality: h.quality,
+      count: 0,
+      entries: [],
+    };
+    g.count = round2(g.count + Number(h.quantity));
+    g.entries.push({
+      holdingId: h.id,
+      locationUuid: h.location_uuid,
+      quantity: Number(h.quantity),
+    });
+    groups.set(key, g);
+  }
+
+  return [...groups.entries()]
+    .map(([key, g]) => {
+      const item = itemsByUuid.get(g.itemUuid);
+      const bp = bpByOutput.get(g.itemUuid) ?? null;
+      let ingredients: StashIngredient[] = [];
+      if (bp) {
+        const meta = buildSlotMeta(bp.uuid, slots, modifiers, propNameByKey);
+        // stored slot mix, from the first holding that recorded one
+        // (rows in a group share the same average quality; when the
+        // craft flow lands, merges will keep these consistent)
+        const stored = g.entries
+          .map((e) => slotQ.get(e.holdingId))
+          .find((m) => m !== undefined);
+        ingredients = [...meta.entries()]
+          .sort(([a], [b]) => a - b)
+          .map(([ordinal, m]) => {
+            const quality = stored?.get(ordinal) ?? g.quality;
+            const mult =
+              quality !== null && m.segs.length > 0
+                ? evaluatePiecewise(m.segs, quality)
+                : null;
+            return {
+              slotOrdinal: ordinal,
+              propName: m.propName,
+              quality,
+              valuePct: mult === null ? null : signedPct((mult - 1) * 100, 1),
+            };
+          });
+      }
+      return {
+        key,
+        itemUuid: g.itemUuid,
+        bpUuid: bp?.uuid ?? null,
+        name: item?.name ?? '(unknown item)',
+        quality: g.quality,
+        type: item?.type_label ?? bp?.fab_type ?? '—',
+        subtype: item?.sub_type_label ?? bp?.fab_subtype ?? '—',
+        classifier: item?.classifier ?? '—',
+        grade: item?.grade ?? '—',
+        size: item?.size !== null && item?.size !== undefined ? String(item.size) : '—',
+        ingredients,
+        count: g.count,
+        entries: g.entries,
+      };
+    })
+    .sort(
+      (a, b) =>
+        a.name.localeCompare(b.name) ||
+        (b.quality ?? -1) - (a.quality ?? -1),
+    );
+}

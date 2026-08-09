@@ -1,0 +1,248 @@
+@use '../styles/mixins';
+
+.page {
+  --accent: var(--accent-ledger);
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.addBtn {
+  @include mixins.btn-ghost;
+
+  margin-inline-start: auto;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+.table {
+  @include mixins.data-table;
+
+  font-size: 0.92rem;
+
+  th {
+    text-align: left;
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: var(--space-1) var(--space-2);
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+}
+
+.row {
+  cursor: pointer;
+
+  &:hover {
+    background: color-mix(in srgb, var(--accent) 9%, transparent);
+  }
+}
+
+.nameCol {
+  min-width: 220px;
+  font-weight: 500;
+}
+
+.qualityCol {
+  width: 72px;
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.ingCol {
+  min-width: 150px;
+}
+
+.ingLabel {
+  display: block;
+  white-space: nowrap;
+}
+
+.ingProperty {
+  display: block;
+  color: var(--accent);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.na {
+  color: var(--text-secondary);
+  opacity: 0.55;
+  font-size: 0.85em;
+}
+
+.countCol {
+  width: 70px;
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.actionsCol {
+  width: 44px;
+  text-align: center !important;
+}
+
+.listBtn {
+  background: transparent;
+  border: 0;
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 2px 5px;
+
+  &:hover {
+    color: var(--accent);
+  }
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--space-3) 0;
+}
+
+.pageBtn {
+  @include mixins.btn-ghost;
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+}
+
+.pageInfo {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.hint {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  padding: var(--space-2);
+}
+
+// per-location dialog — the Materials dialog pattern, but items have
+// no tier grid: a plain location → count list
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgb(0 0 0 / 45%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+}
+
+.dialog {
+  @include mixins.panel;
+
+  min-width: 320px;
+  max-width: 480px;
+  max-height: 80vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.dialogHeader {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.dialogTitle {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.dialogMeta {
+  color: var(--text-secondary);
+  font-weight: 400;
+  font-size: 0.85rem;
+}
+
+.close {
+  margin-inline-start: auto;
+  background: transparent;
+  border: 0;
+  color: var(--text-secondary);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--accent);
+  }
+}
+
+.locRow {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: 0.9rem;
+
+  &:not(:last-child) {
+    border-bottom: 1px dashed var(--border);
+    padding-bottom: var(--space-1);
+  }
+}
+
+.locName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.locCount {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+// full-page gate while the inputs load — one paint, no waves
+.loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 18vh 0;
+}
+
+.spinner {
+  width: 48px;
+  height: 48px;
+  border: 3px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation-duration: 2.4s;
+  }
+}
+
+.loadingLabel {
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
