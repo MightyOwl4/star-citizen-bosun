@@ -12,12 +12,6 @@ import { currentUserId } from '@/lib/session';
 import type { DeductionTake } from '@/lib/stash';
 import type { HoldingSlotQualityRow } from '@/types/materials';
 
-function unwrap<T>(result: { data: T | null; error: { message: string } | null }): T {
-  if (result.error) throw new Error(result.error.message);
-  if (result.data === null) throw new Error('empty response');
-  return result.data;
-}
-
 export interface CraftItemInput {
   itemUuid: string;
   /** the product's averaged quality, rounded */
@@ -31,93 +25,33 @@ export interface CraftItemInput {
 }
 
 /**
- * Perform a craft: merge the product into the stash (the Materials
- * merge-on-entry idiom), record its slot mix, and drain the consumed
- * holdings. Sequential client-side writes at single-user scale — same
- * trade-off as useUpsertHolding; revisit with a DB function if it
- * ever bites.
+ * Perform a craft via the craft_item() DB function (00036): deduct,
+ * merge the product, and record its slot mix in ONE transaction. A
+ * deduction whose holding no longer covers the take raises and rolls
+ * the whole craft back — no negatives, no partial crafts (user call
+ * 2026-08-09). The UI's availability check is a courtesy; the
+ * function is the enforcement.
  */
 export function useCraftItem() {
   const userId = currentUserId();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: CraftItemInput) => {
-      const existing = unwrap<{ id: number; quantity: number }[]>(
-        await supabase
-          .from('holdings')
-          .select('id, quantity')
-          .eq('user_id', userId)
-          .eq('item_uuid', input.itemUuid)
-          .eq('location_uuid', input.locationUuid)
-          .eq('quality', input.quality),
-      );
-      let holdingId: number;
-      if (existing.length > 0) {
-        holdingId = existing[0].id;
-        unwrap(
-          await supabase
-            .from('holdings')
-            .update({ quantity: Number(existing[0].quantity) + 1 })
-            .eq('id', holdingId)
-            .select('id'),
-        );
-      } else {
-        const inserted = unwrap<{ id: number }[]>(
-          await supabase
-            .from('holdings')
-            .insert({
-              user_id: userId,
-              material_uuid: null,
-              item_uuid: input.itemUuid,
-              location_uuid: input.locationUuid,
-              quality: input.quality,
-              quantity: 1,
-              unit: 'count',
-              recorded_build: input.recordedBuild,
-            })
-            .select('id'),
-        );
-        holdingId = inserted[0].id;
-      }
-
-      // slot mix describes the holding as last written (00035)
-      unwrap(
-        await supabase
-          .from('holding_slot_qualities')
-          .delete()
-          .eq('holding_id', holdingId)
-          .select('holding_id'),
-      );
-      if (input.slotQualities.length > 0) {
-        unwrap(
-          await supabase
-            .from('holding_slot_qualities')
-            .insert(
-              input.slotQualities.map((s) => ({
-                holding_id: holdingId,
-                slot_ordinal: s.slotOrdinal,
-                quality: s.quality,
-              })),
-            )
-            .select('holding_id'),
-        );
-      }
-
-      for (const d of input.deductions) {
-        if (d.remaining > 0) {
-          unwrap(
-            await supabase
-              .from('holdings')
-              .update({ quantity: d.remaining })
-              .eq('id', d.holdingId)
-              .select('id'),
-          );
-        } else {
-          unwrap(
-            await supabase.from('holdings').delete().eq('id', d.holdingId).select('id'),
-          );
-        }
-      }
+      const { error } = await supabase.rpc('craft_item', {
+        p_item_uuid: input.itemUuid,
+        p_quality: input.quality,
+        p_location_uuid: input.locationUuid,
+        p_recorded_build: input.recordedBuild,
+        p_slot_qualities: input.slotQualities.map((s) => ({
+          ordinal: s.slotOrdinal,
+          quality: s.quality,
+        })),
+        p_deductions: input.deductions.map((d) => ({
+          holding_id: d.holdingId,
+          take: d.take,
+        })),
+      });
+      if (error) throw new Error(error.message);
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.materials.holdings(userId) });
