@@ -19,7 +19,7 @@ import {
   useSlotOptions,
 } from '@/lib/api/crafting';
 import { evaluatePiecewise, signedPct } from '@/lib/craftQuality';
-import type { SlotModifierRow } from '@/types/crafting';
+import { buildSlotMeta, type SlotMeta } from '@/lib/slotMeta';
 import { useAllQualityTiers, useHoldings } from '@/lib/api/materials';
 import { useCommodityAverages, useMarketAverages } from '@/lib/api/prices';
 import {
@@ -56,13 +56,6 @@ import { curatedQualityTiers } from '@/lib/qualityTiersVocab';
 import styles from './WishlistPage.module.scss';
 
 const TIER_LABEL = ['must have', 'desired', 'nice to have'] as const;
-
-interface SlotMeta {
-  /** the slot's (first) affected property, for display */
-  propName: string | null;
-  /** that property's modifier segments — the value curve */
-  segs: SlotModifierRow[];
-}
 
 interface ResolvedEntry {
   row: WishlistEntryRow;
@@ -178,19 +171,7 @@ export function WishlistPage() {
     return wishlist.entries.flatMap((row) => {
       const bp = blueprints.find((b) => b.uuid === row.blueprint_uuid);
       if (!bp) return [];
-      // the slot's (first) property + its curve — same convention as
-      // the configurator's preset cards
-      const slotMeta = new Map<number, SlotMeta>();
-      for (const s of slots.filter((x) => x.blueprint_uuid === bp.uuid)) {
-        const mods = modifiers.filter(
-          (m) => m.blueprint_uuid === bp.uuid && m.slot_ordinal === s.ordinal,
-        );
-        const key = mods[0]?.property_key ?? null;
-        slotMeta.set(s.ordinal, {
-          propName: key ? (propNameByKey.get(key) ?? key) : null,
-          segs: key ? mods.filter((m) => m.property_key === key) : [],
-        });
-      }
+      const slotMeta = buildSlotMeta(bp.uuid, slots, modifiers, propNameByKey);
       const output = itemsByUuid.get(bp.output_item_uuid);
       const linked = row.preset_id !== null ? (presetById.get(row.preset_id) ?? null) : null;
       const preset = linked ?? defaultByItem.get(bp.output_item_uuid) ?? null;

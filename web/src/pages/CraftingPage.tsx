@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
 import { FilterBar } from '@/components/FilterBar/FilterBar';
 import { useOptionalAuth } from '@/lib/auth';
@@ -18,15 +18,12 @@ import {
 import { formatCraftTime } from '@/lib/craftQuality';
 import { displayMaterialName } from '@/lib/elementCodes';
 import { fuzzyScore, WORD_START_SCORE } from '@/lib/fuzzy';
+import { PAGE_SIZE, useUrlTableState } from '@/lib/urlTableState';
 import type { SlotModifierRow, SlotOptionRow, SlotRow } from '@/types/crafting';
 import styles from './CraftingPage.module.scss';
 
 // the data tops out at 4 slots (31 sniper-rifle recipes; nothing has 5+)
 const INGREDIENT_COLUMNS = 4;
-// rendering the whole library (1000+ rows × 10 cells) lags the page —
-// paginate; the page number lives in the URL (?page=N) so refresh and
-// Back-from-detail land where you were
-const PAGE_SIZE = 50;
 
 interface LibraryRow {
   bpUuid: string;
@@ -151,33 +148,13 @@ export function CraftingPage() {
   }, [blueprints, items, materials, slots, options, modifiers, properties]);
 
   // ---- filters + page, all URL-backed (?q=&type=&class=&grade=&size=
-  // &page=): refresh, share, and Back-from-detail all restore the view.
-  // Filter edits replace history (no entry per keystroke); page moves
-  // push. Any filter change resets to page 1.
-  const [searchParams, setSearchParams] = useSearchParams();
-  const nameFilter = searchParams.get('q') ?? '';
-  const ownedOnly = searchParams.get('owned') === '1';
-  const favoritesOnly = searchParams.get('fav') === '1';
-  const facetValues = Object.fromEntries(
-    FACETS.map((f) => [f.key, searchParams.get(f.key) ?? '']),
-  );
-
-  const update = (mutate: (p: URLSearchParams) => void, replace: boolean) => {
-    const p = new URLSearchParams(searchParams);
-    mutate(p);
-    setSearchParams(p, { replace });
-  };
-  const setFilter = (key: string) => (v: string) =>
-    update((p) => {
-      if (v) p.set(key, v);
-      else p.delete(key);
-      p.delete('page');
-    }, true);
-  const setPage = (n: number) =>
-    update((p) => {
-      if (n <= 1) p.delete('page');
-      else p.set('page', String(n));
-    }, false);
+  // &page=) — see lib/urlTableState
+  const {
+    searchParams, nameFilter, facetValues,
+    setFilter, setPage, toggleParam, clearAll, flag, pageFor,
+  } = useUrlTableState(FACETS.map((f) => f.key));
+  const ownedOnly = flag('owned');
+  const favoritesOnly = flag('fav');
 
   const facetOpts = useMemo(
     () => facetOptions(rows, FACETS, facetValues),
@@ -203,11 +180,7 @@ export function CraftingPage() {
     nameFilter !== '' || ownedOnly || favoritesOnly ||
     Object.values(facetValues).some(Boolean);
 
-  const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
-  const page = Math.min(
-    Math.max(1, Number(searchParams.get('page')) || 1),
-    pageCount,
-  );
+  const { page, pageCount } = pageFor(visible.length);
   const paged = useMemo(
     () => visible.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
     [visible, page],
@@ -216,13 +189,6 @@ export function CraftingPage() {
   if (!version) {
     return <p className={styles.hint}>No dataset synced yet — run the data sync first.</p>;
   }
-
-  const toggleParam = (key: string) => () =>
-    update((p) => {
-      if (p.get(key) === '1') p.delete(key);
-      else p.set(key, '1');
-      p.delete('page');
-    }, true);
 
   return (
     <div className={styles.page}>
@@ -258,7 +224,7 @@ export function CraftingPage() {
             : []
         }
         anyActive={anyFilter}
-        onClear={() => setSearchParams({}, { replace: true })}
+        onClear={clearAll}
         count={{ visible: visible.length, total: rows.length }}
       />
 
