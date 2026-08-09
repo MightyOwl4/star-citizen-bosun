@@ -373,3 +373,78 @@ function projectClicks(entry: AllocEntry, slots: SlotAllocation[]): ClickProject
   }
   return out;
 }
+
+export interface CraftUnitSlot {
+  ordinal: number;
+  name: string;
+  unit: 'scu' | 'count';
+  /** the exact quality this unit's slot is filled at */
+  quality: number;
+  takes: { holdingId: number; take: number }[];
+}
+
+export interface CraftUnit {
+  /** plain mean of the unit's slot qualities, rounded */
+  productQuality: number;
+  slots: CraftUnitSlot[];
+}
+
+/**
+ * Crafting is precise where the wishlist is a running target (user
+ * call 2026-08-09): each crafted unit consumes every slot WHOLLY at
+ * one exact quality — no cross-bracket blending, so the stash records
+ * an honest mix. Per slot, whole units are cut per quality bracket of
+ * the RESERVED stock (floor(bracketQty / perUnit), best quality
+ * first); crumbs that would force a blend stay behind. The craftable
+ * count is the scarcest slot's cut, and unit k wears the k-th best
+ * qualities across slots.
+ */
+export function planEntryCrafts(entry: AllocEntry, alloc: EntryAllocation): CraftUnit[] {
+  const perSlot = entry.slots.map((def) => {
+    const sa = alloc.slots.find((s) => s.ordinal === def.ordinal);
+    if (!sa || def.qtyPerUnit <= 0) return [];
+    // bracket the reservations by quality, best first, keeping the
+    // per-holding rows for the takes
+    const brackets = new Map<number, Reservation[]>();
+    for (const r of sa.reserved) {
+      const list = brackets.get(r.quality) ?? [];
+      list.push(r);
+      brackets.set(r.quality, list);
+    }
+    const units: CraftUnitSlot[] = [];
+    for (const [quality, rows] of [...brackets.entries()].sort(([a], [b]) => b - a)) {
+      const total = round2(rows.reduce((acc, r) => acc + r.qty, 0));
+      const cut = Math.floor(total / def.qtyPerUnit + 1e-9);
+      // drain smallest reservations first — crafting eats the crumbs
+      const pool = rows
+        .map((r) => ({ holdingId: r.holdingId, left: r.qty }))
+        .sort((a, b) => a.left - b.left);
+      for (let k = 0; k < cut; k++) {
+        const takes: CraftUnitSlot['takes'] = [];
+        let need = def.qtyPerUnit;
+        for (const p of pool) {
+          if (need <= 0) break;
+          if (p.left <= 0) continue;
+          const take = Math.min(p.left, need);
+          p.left = round2(p.left - take);
+          need = round2(need - take);
+          takes.push({ holdingId: p.holdingId, take });
+        }
+        units.push({ ordinal: def.ordinal, name: def.name, unit: def.unit, quality, takes });
+      }
+    }
+    return units;
+  });
+  const craftable = perSlot.length ? Math.min(...perSlot.map((u) => u.length)) : 0;
+  const out: CraftUnit[] = [];
+  for (let k = 0; k < craftable; k++) {
+    const slots = perSlot.map((u) => u[k]);
+    out.push({
+      productQuality: Math.round(
+        slots.reduce((acc, s) => acc + s.quality, 0) / slots.length,
+      ),
+      slots,
+    });
+  }
+  return out;
+}

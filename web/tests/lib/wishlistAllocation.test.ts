@@ -4,6 +4,7 @@ import {
   allocateWishlist,
   clickStops,
   dynamicStep,
+  planEntryCrafts,
   slotSteps,
   uniqueItemByCommodity,
   type AllocEntry,
@@ -386,5 +387,60 @@ describe('uniqueItemByCommodity — the gem bridge', () => {
     expect(a.slots[0].reserved).toEqual([
       { holdingId: expect.any(Number), quality: 959, qty: 1 },
     ]);
+  });
+});
+
+describe('planEntryCrafts — precise craft units from a snapshot', () => {
+  it('cuts whole units per quality bracket, best first; crumbs stay behind', () => {
+    // A03-shaped corner: ×6 wished, 0.06/unit — 0.27 @ q957 cuts 4
+    // whole units (0.03 crumb), 0.09 @ q925 cuts 1 (0.03 crumb): only
+    // 5 craftable even though the blend covers all 6
+    const taranite = slot({
+      subjectUuid: TIN, min: 925, max: 1000, qtyPerUnit: 0.06, stops: [853, 925, 957, 1000],
+    });
+    const gem = slot({
+      ordinal: 1, subjectUuid: HADANITE, unit: 'count', qtyPerUnit: 1, min: 910, max: 1000, stops: [910, 959, 1000],
+    });
+    const e = entry({ count: 6, slots: [taranite, gem] });
+    const stock = [row(TIN, 957, 0.27), row(TIN, 925, 0.09), row(HADANITE, 959, 6)];
+    const [a] = allocateWishlist([e], stock);
+    const units = planEntryCrafts(e, a);
+    expect(units).toHaveLength(5);
+    expect(units.map((u) => u.slots[0].quality)).toEqual([957, 957, 957, 957, 925]);
+    expect(units.every((u) => u.slots[1].quality === 959)).toBe(true);
+  });
+
+  it('unit takes may span rows of the SAME bracket, smallest first', () => {
+    const def = slot({ min: 907, max: 1000, qtyPerUnit: 0.06 });
+    const e = entry({ count: 2, slots: [def] });
+    const a5 = row(IRON, 907, 0.05);
+    const a7 = row(IRON, 907, 0.07);
+    const [a] = allocateWishlist([e], [a7, a5]);
+    const units = planEntryCrafts(e, a);
+    expect(units).toHaveLength(2);
+    expect(units[0].slots[0].takes).toEqual([
+      { holdingId: a5.id, take: 0.05 },
+      { holdingId: a7.id, take: 0.01 },
+    ]);
+    expect(units[1].slots[0].takes).toEqual([{ holdingId: a7.id, take: 0.06 }]);
+  });
+
+  it('averages each unit product quality over its slot qualities', () => {
+    const iron = slot({ min: 907, max: 1000, qtyPerUnit: 1 });
+    const tin = slot({ ordinal: 1, subjectUuid: TIN, min: 700, max: 1000, qtyPerUnit: 1, stops: [700, 800, 1000] });
+    const e = entry({ count: 2, slots: [iron, tin] });
+    const [a] = allocateWishlist(
+      [e],
+      [row(IRON, 1000, 1), row(IRON, 907, 1), row(TIN, 800, 2)],
+    );
+    const units = planEntryCrafts(e, a);
+    expect(units.map((u) => u.productQuality)).toEqual([900, 854]); // (1000+800)/2, (907+800)/2 rounded
+  });
+
+  it('yields nothing when a slot has no whole-unit bracket', () => {
+    const def = slot({ min: 907, max: 1000, qtyPerUnit: 0.1 });
+    const e = entry({ count: 1, slots: [def] });
+    const [a] = allocateWishlist([e], [row(IRON, 1000, 0.05), row(IRON, 907, 0.05)]);
+    expect(planEntryCrafts(e, a)).toHaveLength(0);
   });
 });

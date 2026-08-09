@@ -14,6 +14,7 @@ import {
   useBlueprintSlots,
   useCraftingProperties,
   useItems,
+  useLocations,
   useMaterials,
   useSlotModifiers,
   useSlotOptions,
@@ -43,6 +44,7 @@ import {
 import {
   allocateWishlist,
   dynamicStep,
+  planEntryCrafts,
   slotSteps,
   uniqueItemByCommodity,
   type AllocEntry,
@@ -52,6 +54,7 @@ import {
   type SlotStep,
   type StockRow,
 } from '@/lib/wishlistAllocation';
+import { WishlistCraftDialog } from './WishlistCraftDialog';
 import { curatedQualityTiers } from '@/lib/qualityTiersVocab';
 import styles from './WishlistPage.module.scss';
 
@@ -85,6 +88,7 @@ export function WishlistPage() {
   const presetsQ = useAllPresets();
   const marketQ = useMarketAverages();
   const commodityQ = useCommodityAverages();
+  const locationsQ = useLocations(versionId);
   const blueprints = blueprintsQ.data ?? [];
   const items = itemsQ.data ?? [];
   const materials = materialsQ.data ?? [];
@@ -104,6 +108,7 @@ export function WishlistPage() {
   const calculating = [
     blueprintsQ, itemsQ, materialsQ, slotsQ, optionsQ, modifiersQ,
     propertiesQ, tiersQ, holdingsQ, wishlistQ, presetsQ, marketQ, commodityQ,
+    locationsQ,
   ].some((q) => q.isPending);
   const update = useUpdateWishlistEntry();
   const swap = useSwapWishlistPositions();
@@ -303,6 +308,15 @@ export function WishlistPage() {
   // one footer widget per card: opening another closes the current one
   // (the Map holds the open widget's name per entry)
   const [openWidgets, setOpenWidgets] = useState<Map<number, string>>(new Map());
+  // the craft flow (Stash intake): which entry's craft dialog is open
+  const [craftFor, setCraftFor] = useState<number | null>(null);
+  const storageLocations = useMemo(
+    () =>
+      (locationsQ.data ?? []).filter(
+        (l) => l.has_storage && !l.name.includes('PLACEHOLDER'),
+      ),
+    [locationsQ.data],
+  );
   const setWidget = (id: number, w: string | null) =>
     setOpenWidgets((prev) => {
       const next = new Map(prev);
@@ -385,11 +399,29 @@ export function WishlistPage() {
                 missingCost={missingCost}
                 productValue={productValue}
                 slotBuyPrice={slotBuyPrice}
+                craftable={planEntryCrafts(r.alloc, allocations.get(r.row.id)!).length}
+                onCraft={() => setCraftFor(r.row.id)}
               />
             ))}
           </section>
         ),
       )}
+
+      {craftFor !== null &&
+        (() => {
+          const r = resolved.find((x) => x.row.id === craftFor);
+          if (!r) return null;
+          return (
+            <WishlistCraftDialog
+              itemName={itemsByUuid.get(r.outputItemUuid)?.name ?? '(unknown item)'}
+              itemUuid={r.outputItemUuid}
+              units={planEntryCrafts(r.alloc, allocations.get(r.row.id)!)}
+              storageLocations={storageLocations}
+              recordedBuild={version?.build ?? ''}
+              onClose={() => setCraftFor(null)}
+            />
+          );
+        })()}
     </div>
   );
 }
@@ -442,6 +474,8 @@ function EntryCard({
   missingCost,
   productValue,
   slotBuyPrice,
+  craftable,
+  onCraft,
 }: {
   r: ResolvedEntry;
   alloc: EntryAllocation;
@@ -460,6 +494,9 @@ function EntryCard({
   ) => { total: number; unknown: boolean };
   productValue: (r: ResolvedEntry, quality: number) => number | null;
   slotBuyPrice: (subjectUuid: string, quality: number) => number | null;
+  /** units craftable at exact pinned qualities from current stock */
+  craftable: number;
+  onCraft: () => void;
 }) {
   const cost = missingCost(alloc);
   const value = productValue(r, alloc.productQuality);
@@ -578,6 +615,18 @@ function EntryCard({
               </option>
             ))}
           </select>
+          <button
+            className={styles.ctl}
+            disabled={craftable === 0}
+            title={
+              craftable > 0
+                ? `craft up to ×${craftable} at exact pinned qualities`
+                : 'nothing craftable at exact qualities from current stock'
+            }
+            onClick={onCraft}
+          >
+            ⚒
+          </button>
           <button className={styles.ctlDanger} title="remove from wishlist" onClick={onRemove}>
             ✕
           </button>

@@ -9,7 +9,6 @@ import { supabase } from '@/lib/supabase/client';
 import { fetchAllPages } from '@/lib/api/paging';
 import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
-import type { DeductionTake } from '@/lib/stash';
 import type { HoldingSlotQualityRow } from '@/types/materials';
 
 export interface CraftItemInput {
@@ -21,7 +20,7 @@ export interface CraftItemInput {
   /** the true per-slot mix the item was crafted with */
   slotQualities: { slotOrdinal: number; quality: number }[];
   /** holdings to drain (empty when the deduct switch is off) */
-  deductions: DeductionTake[];
+  deductions: { holdingId: number; take: number }[];
 }
 
 /**
