@@ -206,7 +206,7 @@ export function StashPage() {
           count={{ visible: visible.length, total: rows.length }}
         />
         <button className={styles.addBtn} onClick={() => setBulkOpen(true)}>
-          + Add
+          + Add loot
         </button>
       </div>
 
@@ -324,6 +324,9 @@ export function StashPage() {
       )}
 
       {bulkOpen && (
+        // loot flow: unknown provenance counts as q500 (012) — no
+        // quality asked, everything in pieces; crafted items arrive
+        // with their true mix via the craft flow instead
         <BulkAddDialog
           resources={[]}
           materials={materials}
@@ -331,7 +334,8 @@ export function StashPage() {
           storageLocations={storageLocations}
           allTiers={allTiers}
           recordedBuild={version.build}
-          title="Add items"
+          title="Add loot"
+          fixedItemQuality={500}
           onClose={() => setBulkOpen(false)}
         />
       )}
