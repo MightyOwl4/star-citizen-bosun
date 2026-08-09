@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { aggregateStash } from '../../src/lib/stash';
+import { aggregateStash, planCraftDeductions } from '../../src/lib/stash';
 import type {
   BlueprintRow,
   CraftingPropertyRow,
@@ -162,5 +162,52 @@ describe('aggregateStash', () => {
     const helmet = rows.find((r) => r.itemUuid === HELMET)!;
     expect(helmet.bpUuid).toBeNull();
     expect(helmet.ingredients).toEqual([]);
+  });
+});
+
+describe('planCraftDeductions', () => {
+  const matHolding = (
+    materialUuid: string,
+    quality: number,
+    quantity: number,
+  ): HoldingRow =>
+    ({ ...holding(null, quality, quantity), material_uuid: materialUuid }) as HoldingRow;
+
+  it('matches exact quality only and drains smallest holdings first', () => {
+    const a = matHolding('mat-iron', 907, 0.5);
+    const b = matHolding('mat-iron', 907, 2);
+    const wrongQ = matHolding('mat-iron', 874, 10);
+    const [plan] = planCraftDeductions(
+      [{ ordinal: 0, subjectUuid: 'mat-iron', quality: 907, required: 1 }],
+      [b, a, wrongQ],
+      new Map(),
+    );
+    expect(plan).toMatchObject({ available: 2.5, enough: true });
+    expect(plan.takes).toEqual([
+      { holdingId: a.id, take: 0.5, remaining: 0 },
+      { holdingId: b.id, take: 0.5, remaining: 1.5 },
+    ]);
+  });
+
+  it('reports shortfalls without inventing stock', () => {
+    const a = matHolding('mat-iron', 907, 0.25);
+    const [plan] = planCraftDeductions(
+      [{ ordinal: 0, subjectUuid: 'mat-iron', quality: 907, required: 1 }],
+      [a],
+      new Map(),
+    );
+    expect(plan).toMatchObject({ available: 0.25, enough: false });
+    expect(plan.takes).toEqual([{ holdingId: a.id, take: 0.25, remaining: 0 }]);
+  });
+
+  it('bridges gem holdings stored under the commodity uuid', () => {
+    const gem = matHolding('commodity-hadanite', 959, 5);
+    const [plan] = planCraftDeductions(
+      [{ ordinal: 0, subjectUuid: GEM, quality: 959, required: 1 }],
+      [gem],
+      new Map([['commodity-hadanite', GEM]]),
+    );
+    expect(plan).toMatchObject({ available: 5, enough: true });
+    expect(plan.takes).toEqual([{ holdingId: gem.id, take: 1, remaining: 4 }]);
   });
 });

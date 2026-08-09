@@ -51,6 +51,64 @@ export interface StashRow {
   entries: StashEntry[];
 }
 
+export interface CraftIngredient {
+  ordinal: number;
+  /** material or item uuid, as the slot option names it */
+  subjectUuid: string;
+  /** the configured (precise) quality — deduction matches it exactly */
+  quality: number;
+  required: number;
+}
+
+export interface DeductionTake {
+  holdingId: number;
+  take: number;
+  /** what the holding drops to; 0 = the row goes away */
+  remaining: number;
+}
+
+export interface DeductionPlan {
+  ordinal: number;
+  available: number;
+  enough: boolean;
+  takes: DeductionTake[];
+}
+
+/**
+ * Plan the craft's material deductions (pure): per ingredient, which
+ * holdings to drain and by how much. Stock matches on EXACT quality —
+ * the configurator's precise value is what went into the fabricator.
+ * Gem holdings live under the commodity material's uuid while slots
+ * claim the gem ITEM (the wishlist's bridge, applied identically).
+ * Smallest holdings drain first: crafting consolidates the crumbs.
+ */
+export function planCraftDeductions(
+  ingredients: CraftIngredient[],
+  holdings: HoldingRow[],
+  itemByCommodity: Map<string, string>,
+): DeductionPlan[] {
+  const subjectOf = (h: HoldingRow): string =>
+    h.material_uuid !== null
+      ? (itemByCommodity.get(h.material_uuid) ?? h.material_uuid)
+      : h.item_uuid!;
+  return ingredients.map((ing) => {
+    const rows = holdings
+      .filter((h) => h.quality === ing.quality && subjectOf(h) === ing.subjectUuid)
+      .sort((a, b) => Number(a.quantity) - Number(b.quantity) || a.id - b.id);
+    const available = round2(rows.reduce((acc, h) => acc + Number(h.quantity), 0));
+    const takes: DeductionTake[] = [];
+    let left = ing.required;
+    for (const h of rows) {
+      if (left <= 0) break;
+      const qty = Number(h.quantity);
+      const take = Math.min(qty, left);
+      left = round2(left - take);
+      takes.push({ holdingId: h.id, take, remaining: round2(qty - take) });
+    }
+    return { ordinal: ing.ordinal, available, enough: left <= 0, takes };
+  });
+}
+
 export function aggregateStash(
   holdings: HoldingRow[],
   items: ItemRow[],

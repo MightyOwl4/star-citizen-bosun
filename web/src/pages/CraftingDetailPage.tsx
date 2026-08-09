@@ -9,6 +9,7 @@ import {
   useDismantleBlacklist,
   useItems,
   useItemStats,
+  useLocations,
   useMaterials,
   useSlotModifiers,
   useSlotOptions,
@@ -16,7 +17,9 @@ import {
 import { useBlueprintFlags, useSetBlueprintFlags } from '@/lib/api/blueprintFlags';
 import { useAddWishlistEntry } from '@/lib/api/wishlist';
 import { useIntegration } from '@/lib/api/integrations';
-import { useAllQualityTiers } from '@/lib/api/materials';
+import { useAllQualityTiers, useHoldings } from '@/lib/api/materials';
+import { uniqueItemByCommodity } from '@/lib/wishlistAllocation';
+import { CraftItemDialog, type CraftSlotLine } from './CraftItemDialog';
 import {
   useCraftPresets,
   useDeletePreset,
@@ -57,10 +60,20 @@ export function CraftingDetailPage() {
   const { data: properties = [] } = useCraftingProperties(versionId);
   const { data: blacklist = [] } = useDismantleBlacklist(versionId);
   const { data: allTiers = [], isPending: tiersPending } = useAllQualityTiers(versionId);
+  // the craft flow (Stash intake): stock to deduct, places to stash to
+  const { data: holdings = [] } = useHoldings();
+  const { data: catalogLocations = [] } = useLocations(versionId);
 
   const bp = blueprints.find((b) => b.uuid === blueprintUuid) ?? null;
   const itemsByUuid = useMemo(() => new Map(items.map((i) => [i.uuid, i])), [items]);
   const materialsByUuid = useMemo(() => new Map(materials.map((m) => [m.uuid, m])), [materials]);
+  // gem holdings live under the commodity material's uuid while slots
+  // claim the gem ITEM — the wishlist's bridge, reused for deduction
+  const itemByCommodity = useMemo(() => uniqueItemByCommodity(items), [items]);
+  const storageLocations = useMemo(
+    () => catalogLocations.filter((l) => l.has_storage && !l.name.includes('PLACEHOLDER')),
+    [catalogLocations],
+  );
   const output = bp ? (itemsByUuid.get(bp.output_item_uuid) ?? null) : null;
 
   const { data: stats = [] } = useItemStats(versionId, output?.uuid ?? null);
@@ -285,6 +298,8 @@ export function CraftingDetailPage() {
 
   // hovering a preset-card ingredient pings its configurator slot
   const [pingOrdinal, setPingOrdinal] = useState<number | null>(null);
+  // the craft flow (Stash intake) — precise configs only
+  const [craftOpen, setCraftOpen] = useState(false);
 
   // rename-in-place on a card (never touches values)
   const [renamingId, setRenamingId] = useState<number | null>(null);
@@ -386,6 +401,20 @@ export function CraftingDetailPage() {
     });
   };
 
+  // the craft dialog confirms exactly what the sliders say
+  const craftSlots: CraftSlotLine[] = slotViews
+    .filter((s) => s.option !== null)
+    .map((s) => ({
+      ordinal: s.ordinal,
+      subjectUuid: s.option!.material_uuid ?? s.option!.item_uuid!,
+      subjectName: s.subjectName,
+      quality: qOf(s),
+      required: s.option!.quantity,
+      unit: s.option!.kind === 'item' ? ('count' as const) : ('scu' as const),
+    }));
+  const craftQuality =
+    averageQuality(craftSlots.map((l) => ({ min: l.quality, max: null })))?.min ?? 500;
+
   return (
     <div className={styles.page}>
       <Link
@@ -460,6 +489,18 @@ export function CraftingDetailPage() {
             onClick={() => toggleFlag('owned')}
           >
             {myFlags.owned ? '✓ ' : ''}Owned
+          </button>
+          <button
+            className={styles.pill}
+            disabled={rangeMode || craftSlots.length === 0}
+            title={
+              rangeMode
+                ? 'range values cannot craft a specific item — switch to precise'
+                : 'craft this item with the configured qualities'
+            }
+            onClick={() => setCraftOpen(true)}
+          >
+            ⚒ Craft
           </button>
         </div>
         {isWeapon && (
@@ -914,6 +955,20 @@ export function CraftingDetailPage() {
         </div>
       </aside>
       </div>
+
+      {craftOpen && (
+        <CraftItemDialog
+          itemName={output.name}
+          itemUuid={output.uuid}
+          productQuality={craftQuality}
+          slots={craftSlots}
+          holdings={holdings}
+          itemByCommodity={itemByCommodity}
+          storageLocations={storageLocations}
+          recordedBuild={version?.build ?? ''}
+          onClose={() => setCraftOpen(false)}
+        />
+      )}
     </div>
   );
 }
