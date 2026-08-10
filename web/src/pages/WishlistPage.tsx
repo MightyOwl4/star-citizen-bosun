@@ -569,18 +569,6 @@ function EntryCard({
               </option>
             ))}
           </select>
-          <button
-            className={styles.ctl}
-            disabled={craftable === 0}
-            title={
-              craftable > 0
-                ? `craft up to ×${craftable} at exact pinned qualities`
-                : 'nothing craftable at exact qualities from current stock'
-            }
-            onClick={onCraft}
-          >
-            ⚒
-          </button>
           <button className={styles.ctlDanger} title="remove from wishlist" onClick={onRemove}>
             ✕
           </button>
@@ -792,6 +780,18 @@ function EntryCard({
           onClick={() => onWidget(openWidget === 'priorities' ? null : 'priorities')}
         >
           material priorities {openWidget === 'priorities' ? '▴' : '▾'}
+        </button>
+        <button
+          className={styles.craftBtn}
+          disabled={craftable === 0}
+          title={
+            craftable > 0
+              ? `craft up to ×${craftable} at exact pinned qualities`
+              : 'nothing craftable at exact qualities from current stock'
+          }
+          onClick={onCraft}
+        >
+          ⚒ Craft
         </button>
       </footer>
 

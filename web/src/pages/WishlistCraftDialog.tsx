@@ -221,7 +221,7 @@ export function WishlistCraftDialog({
               disabled={location === null || busy}
               onClick={submit}
             >
-              {busy ? 'Crafting…' : '⚒ Craft'}
+              {busy ? 'Crafting…' : `Craft ×${count}`}
             </button>
           )}
         </footer>

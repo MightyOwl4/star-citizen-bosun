@@ -396,6 +396,19 @@
   font-size: 0.78rem;
 }
 
+// the card's main act, footer-rightmost — the head's controls are for
+// bookkeeping, crafting deserves the accent
+.craftBtn {
+  @include mixins.btn-primary;
+
+  font-weight: 600;
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+}
+
 // expanding footer widgets: framed by a top border, titled, closeable
 .widget {
   display: flex;

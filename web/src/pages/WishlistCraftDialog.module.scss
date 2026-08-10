@@ -158,14 +158,10 @@
   font-size: 0.82rem;
 }
 
-// the widget's uber-button: the whole dialog exists for this click
 .craftBtn {
   @include mixins.btn-primary;
 
   margin-inline-start: auto;
-  font-size: 1rem;
-  font-weight: 600;
-  padding: var(--space-2) var(--space-5);
 
   &:disabled {
     opacity: 0.4;
