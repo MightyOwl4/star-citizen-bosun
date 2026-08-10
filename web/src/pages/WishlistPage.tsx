@@ -307,12 +307,61 @@ export function WishlistPage() {
         ),
       )}
 
+      {(() => {
+        // fulfilled wishes: closed entries reserve nothing and rest here
+        const closed = (wishlist?.entries ?? []).filter(
+          (e) => e.count - e.crafted_count <= 0,
+        );
+        if (closed.length === 0) return null;
+        const nameOf = (bpUuid: string) =>
+          itemsByUuid.get(
+            blueprints.find((b) => b.uuid === bpUuid)?.output_item_uuid ?? '',
+          )?.name ?? '(unknown item)';
+        return (
+          <section className={styles.tierSection}>
+            <header className={styles.tierHead}>
+              <h2 className={styles.tierTitle}>Crafted</h2>
+              <span className={styles.tierTotal}>{closed.length} fulfilled</span>
+            </header>
+            {closed.map((e) => (
+              <div key={e.id} className={styles.closedRow}>
+                <Link className={styles.cardName} to={`/crafting/${e.blueprint_uuid}`}>
+                  {nameOf(e.blueprint_uuid)}
+                </Link>
+                <span className={styles.closedMeta}>
+                  ×{e.count} crafted
+                  {e.last_crafted_at &&
+                    ` · ${new Date(e.last_crafted_at).toLocaleDateString()}`}
+                </span>
+                <span className={styles.headControls}>
+                  <button
+                    className={styles.ctl}
+                    title="wish one more — reopens the entry"
+                    onClick={() => update.mutate({ id: e.id, count: e.count + 1 })}
+                  >
+                    +1
+                  </button>
+                  <button
+                    className={styles.ctlDanger}
+                    title="remove from the log"
+                    onClick={() => remove.mutate(e.id)}
+                  >
+                    ✕
+                  </button>
+                </span>
+              </div>
+            ))}
+          </section>
+        );
+      })()}
+
       {craftFor !== null &&
         (() => {
           const r = resolved.find((x) => x.row.id === craftFor);
           if (!r) return null;
           return (
             <WishlistCraftDialog
+              entryId={r.row.id}
               itemName={itemsByUuid.get(r.outputItemUuid)?.name ?? '(unknown item)'}
               itemUuid={r.outputItemUuid}
               units={planEntryCrafts(r.alloc, allocations.get(r.row.id)!)}
@@ -458,6 +507,11 @@ function EntryCard({
             +
           </button>
         </span>
+        {r.row.crafted_count > 0 && (
+          <span className={styles.craftedChip} title="crafted so far — the rest still allocates">
+            ⚒ {r.row.crafted_count}/{r.row.count}
+          </span>
+        )}
         {r.mode === 'range' ? (
           <span className={styles.productSteps}>
             {/* the "now" chevron leads the ladder — same shape, green:

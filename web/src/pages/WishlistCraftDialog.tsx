@@ -17,6 +17,7 @@ import type { LocationRow } from '@/types/crafting';
 import styles from './WishlistCraftDialog.module.scss';
 
 export function WishlistCraftDialog({
+  entryId,
   itemName,
   itemUuid,
   units,
@@ -24,6 +25,8 @@ export function WishlistCraftDialog({
   recordedBuild,
   onClose,
 }: {
+  /** the wishlist entry being fulfilled — each craft +1s its progress */
+  entryId: number;
   itemName: string;
   itemUuid: string;
   /** precise-craftable units, best qualities first */
@@ -76,6 +79,7 @@ export function WishlistCraftDialog({
           recordedBuild,
           slotQualities: u.slots.map((s) => ({ slotOrdinal: s.ordinal, quality: s.quality })),
           deductions: u.slots.flatMap((s) => s.takes),
+          wishlistEntryId: entryId,
         });
         setDone(i + 1);
       } catch (e) {

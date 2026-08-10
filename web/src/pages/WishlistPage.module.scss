@@ -77,6 +77,32 @@
   padding: 1px 8px;
 }
 
+// crafting progress on an open card: ⚒ 2/6
+.craftedChip {
+  color: var(--success);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  border: 1px solid color-mix(in srgb, var(--success) 45%, transparent);
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+
+// the crafted log: fulfilled wishes, one subdued line each
+.closedRow {
+  @include mixins.panel;
+
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-3);
+  color: var(--text-secondary);
+}
+
+.closedMeta {
+  font-size: 0.82rem;
+  font-family: var(--font-mono);
+}
+
 .presetGone {
   color: var(--warning);
 }

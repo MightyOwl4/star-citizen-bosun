@@ -98,6 +98,11 @@ export function buildAllocEntries(
   return wishlist.entries.flatMap((row) => {
     const bp = blueprints.find((b) => b.uuid === row.blueprint_uuid);
     if (!bp) return [];
+    // fulfilment (00037): only the remaining wish allocates; a closed
+    // entry (nothing remaining) reserves nothing and drops out here —
+    // the wishlist renders it from the raw rows as the crafted log
+    const remaining = row.count - row.crafted_count;
+    if (remaining <= 0) return [];
     const linked = row.preset_id !== null ? (presetById.get(row.preset_id) ?? null) : null;
     const preset = linked ?? defaultByItem.get(bp.output_item_uuid) ?? null;
     const presetGone = row.preset_id !== null && linked === null;
@@ -146,7 +151,7 @@ export function buildAllocEntries(
           id: row.id,
           tier: row.tier,
           position: row.position,
-          count: row.count,
+          count: remaining,
           slots: allocSlots,
         },
         outputItemUuid: bp.output_item_uuid,

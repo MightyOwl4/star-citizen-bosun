@@ -21,6 +21,8 @@ export interface CraftItemInput {
   slotQualities: { slotOrdinal: number; quality: number }[];
   /** holdings to drain (empty when the deduct switch is off) */
   deductions: { holdingId: number; take: number }[];
+  /** wishlist entry to fulfil (+1 crafted, same transaction) */
+  wishlistEntryId?: number;
 }
 
 /**
@@ -49,12 +51,14 @@ export function useCraftItem() {
           holding_id: d.holdingId,
           take: d.take,
         })),
+        p_wishlist_entry_id: input.wishlistEntryId ?? null,
       });
       if (error) throw new Error(error.message);
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.materials.holdings(userId) });
       void qc.invalidateQueries({ queryKey: queryKeys.stash.slotQualities(userId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.wishlist(userId) });
     },
   });
 }
