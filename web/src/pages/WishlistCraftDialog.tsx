@@ -7,7 +7,7 @@
  * items acquired outside the pipeline enter via the Stash's Add loot
  * or the configurator's craft dialog with its deduct switch.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
 import { useCraftItem } from '@/lib/api/stash';
 import { fuzzyFilter, WORD_START_SCORE } from '@/lib/fuzzy';
@@ -58,9 +58,6 @@ export function WishlistCraftDialog({
   const locationHits = location
     ? []
     : fuzzyFilter(locationQuery, storageLocations, (l) => l.name, 8, WORD_START_SCORE);
-
-  const fmt = (n: number, unit: 'scu' | 'count') =>
-    unit === 'scu' ? `${formatQty(n)} SCU` : `${formatQty(n)} pcs`;
 
   // the batch is uniform more often than not — aggregate the selected
   // units per ingredient, one row per quality tier drawn from
@@ -162,18 +159,22 @@ export function WishlistCraftDialog({
           {[...productMix.entries()].map(([q, n]) => `q${q} ×${n}`).join(' · ')}
         </p>
 
-        {ingredients.map((ing) =>
-          ing.tiers.map((t, i) => (
-            <div key={`${ing.ordinal}|${t.quality}`} className={styles.slotRow}>
-              <span className={styles.slotName}>{i === 0 ? ing.name : ''}</span>
-              <span className={styles.slotQ}>q{t.quality}</span>
-              <span className={styles.slotQty}>{fmt(t.qty, ing.unit)}</span>
-              <span className={styles.slotUnits} title="units drawing this tier">
-                ×{t.units}
-              </span>
-            </div>
-          )),
-        )}
+        <div className={styles.slotGrid}>
+          {ingredients.flatMap((ing, gi) =>
+            ing.tiers.map((t, i) => (
+              <Fragment key={`${ing.ordinal}|${t.quality}`}>
+                {(gi > 0 || i > 0) && <span className={styles.rule} />}
+                <span className={styles.slotName}>{i === 0 ? ing.name : ''}</span>
+                <span className={styles.slotQ}>q{t.quality}</span>
+                <span className={styles.slotQtyNum}>{formatQty(t.qty)}</span>
+                <span className={styles.slotUnit}>{ing.unit === 'scu' ? 'SCU' : 'pcs'}</span>
+                <span className={styles.slotUnits} title="units drawing this tier">
+                  ×{t.units}
+                </span>
+              </Fragment>
+            )),
+          )}
+        </div>
 
         <div className={styles.locationRow}>
           <span className={styles.label}>Stash to</span>

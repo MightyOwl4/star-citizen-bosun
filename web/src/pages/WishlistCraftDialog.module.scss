@@ -75,19 +75,22 @@
   font-size: 0.82rem;
 }
 
-// one row per (ingredient, quality tier); the name shows once per
-// ingredient — repeated tier rows leave the cell empty
-.slotRow {
+// one shared grid = pseudo-table: columns size across ALL rows, so
+// qualities, numbers, and units land in tidy columns. One row per
+// (ingredient, quality tier); the name shows once per ingredient
+.slotGrid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto auto;
-  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr) auto auto auto auto;
+  column-gap: var(--space-3);
+  row-gap: var(--space-1);
   align-items: baseline;
   font-size: 0.88rem;
+}
 
-  &:not(:last-child) {
-    border-bottom: 1px dashed var(--border);
-    padding-bottom: var(--space-1);
-  }
+// the dashed separator, spanning the full row
+.rule {
+  grid-column: 1 / -1;
+  border-top: 1px dashed var(--border);
 }
 
 .slotName {
@@ -101,20 +104,27 @@
   font-family: var(--font-mono);
   font-size: 0.85rem;
   color: var(--accent);
+  justify-self: end;
 }
 
-.slotQty {
+.slotQtyNum {
   font-family: var(--font-mono);
   font-size: 0.82rem;
-  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  justify-self: end;
+}
+
+.slotUnit {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  color: var(--text-secondary);
 }
 
 .slotUnits {
   font-family: var(--font-mono);
   font-size: 0.82rem;
   color: var(--text-secondary);
-  min-width: 3ch;
-  text-align: right;
+  justify-self: end;
 }
 
 .locationRow {
