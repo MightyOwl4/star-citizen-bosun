@@ -1,9 +1,11 @@
 /**
  * Perform a craft (feature: the Stash's intake). Confirms the
- * configured slot qualities, asks where the product lands, and — by
- * default — drains the consumed materials from holdings. The deduct
- * switch exists because items traded for or crafted BEFORE Bosun
- * tracked them must be addable without touching stock.
+ * configured slot qualities, asks WHERE the craft happens — crafting
+ * is location-specific (the game's rule): only materials deposited at
+ * that location exist for the fabricator, and the product lands
+ * there too. The deduct switch exists because items traded for or
+ * crafted BEFORE Bosun tracked them must be addable without touching
+ * stock.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
@@ -55,9 +57,11 @@ export function CraftItemDialog({
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
+  // no location yet = the cross-location preview; the craft itself
+  // only ever counts LOCAL stock
   const plans = useMemo(
-    () => planCraftDeductions(slots, holdings, itemByCommodity),
-    [slots, holdings, itemByCommodity],
+    () => planCraftDeductions(slots, holdings, itemByCommodity, location?.uuid ?? null),
+    [slots, holdings, itemByCommodity, location],
   );
   const planByOrdinal = new Map(plans.map((p) => [p.ordinal, p]));
   const allStocked = plans.every((p) => p.enough);
@@ -112,7 +116,14 @@ export function CraftItemDialog({
               <span className={styles.slotName}>{s.subjectName}</span>
               <span className={styles.slotQty}>{fmt(s.required, s.unit)}</span>
               <span className={styles.slotQ}>q{s.quality}</span>
-              <span className={plan.enough ? styles.haveOk : styles.haveShort}>
+              <span
+                className={plan.enough ? styles.haveOk : styles.haveShort}
+                title={
+                  location
+                    ? `at ${location.name}`
+                    : 'across all locations — pick where you craft'
+                }
+              >
                 {plan.enough
                   ? `have ${fmt(plan.available, s.unit)}`
                   : `have ${fmt(plan.available, s.unit)} of ${fmt(s.required, s.unit)}`}
@@ -122,7 +133,7 @@ export function CraftItemDialog({
         })}
 
         <div className={styles.locationRow}>
-          <span className={styles.label}>Stash to</span>
+          <span className={styles.label}>Craft at</span>
           {location ? (
             <button
               className={styles.picked}
@@ -168,10 +179,10 @@ export function CraftItemDialog({
 
         <footer className={styles.foot}>
           {error && <span className={styles.error}>{error}</span>}
-          {!error && deduct && !allStocked && (
+          {!error && location && deduct && !allStocked && (
             <span className={styles.warn}>
-              missing materials at the configured qualities — restock, or flip
-              the switch to add the item without deducting
+              missing materials here at the configured qualities — haul them
+              in, craft elsewhere, or flip the switch to add without deducting
             </span>
           )}
           <button className={styles.craftBtn} disabled={!canCraft} onClick={submit}>

@@ -200,6 +200,19 @@ describe('planCraftDeductions', () => {
     expect(plan.takes).toEqual([{ holdingId: a.id, take: 0.25, remaining: 0 }]);
   });
 
+  it('crafting is location-specific: mats elsewhere count as non-existent', () => {
+    const here = matHolding('mat-iron', 907, 0.5);
+    const away = { ...matHolding('mat-iron', 907, 5), location_uuid: 'loc-b' } as HoldingRow;
+    const [plan] = planCraftDeductions(
+      [{ ordinal: 0, subjectUuid: 'mat-iron', quality: 907, required: 1 }],
+      [here, away],
+      new Map(),
+      'loc-a',
+    );
+    expect(plan).toMatchObject({ available: 0.5, enough: false });
+    expect(plan.takes).toEqual([{ holdingId: here.id, take: 0.5, remaining: 0 }]);
+  });
+
   it('bridges gem holdings stored under the commodity uuid', () => {
     const gem = matHolding('commodity-hadanite', 959, 5);
     const [plan] = planCraftDeductions(

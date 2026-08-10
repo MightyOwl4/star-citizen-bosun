@@ -43,8 +43,8 @@ import {
 } from '@/lib/trade';
 import {
   allocateWishlist,
+  bestCraftLocation,
   dynamicStep,
-  planEntryCrafts,
   slotSteps,
   type AllocEntry,
   type DynamicStep,
@@ -160,6 +160,15 @@ export function WishlistPage() {
   const stock = useMemo<StockRow[]>(
     () => holdingsToStock(holdings, items),
     [holdings, items],
+  );
+  // crafting is location-specific: which holding sits where
+  const locationOf = useMemo(
+    () => new Map(holdings.map((h) => [h.id, h.location_uuid])),
+    [holdings],
+  );
+  const locationsByUuid = useMemo(
+    () => new Map((locationsQ.data ?? []).map((l) => [l.uuid, l])),
+    [locationsQ.data],
   );
 
   const allocations = useMemo(() => {
@@ -302,7 +311,10 @@ export function WishlistPage() {
                 missingCost={missingCost}
                 productValue={productValue}
                 slotBuyPrice={slotBuyPrice}
-                craftable={planEntryCrafts(r.alloc, allocations.get(r.row.id)!).length}
+                craftable={
+                  bestCraftLocation(r.alloc, allocations.get(r.row.id)!, locationOf)
+                    .units.length
+                }
                 onCraft={() => setCraftFor(r.row.id)}
                 bpMissing={bpFlags !== undefined && bpFlags.get(r.row.blueprint_uuid)?.owned !== true}
               />
@@ -363,12 +375,21 @@ export function WishlistPage() {
         (() => {
           const r = resolved.find((x) => x.row.id === craftFor);
           if (!r) return null;
+          const alloc = allocations.get(r.row.id)!;
+          const best = bestCraftLocation(r.alloc, alloc, locationOf);
           return (
             <WishlistCraftDialog
               entryId={r.row.id}
               itemName={itemsByUuid.get(r.outputItemUuid)?.name ?? '(unknown item)'}
               itemUuid={r.outputItemUuid}
-              units={planEntryCrafts(r.alloc, allocations.get(r.row.id)!)}
+              entry={r.alloc}
+              alloc={alloc}
+              holdings={holdings}
+              defaultLocation={
+                best.locationUuid !== null
+                  ? (locationsByUuid.get(best.locationUuid) ?? null)
+                  : null
+              }
               storageLocations={storageLocations}
               recordedBuild={version?.build ?? ''}
               onClose={() => setCraftFor(null)}

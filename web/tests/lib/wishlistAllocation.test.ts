@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   allocateWishlist,
+  bestCraftLocation,
   clickStops,
   dynamicStep,
   planEntryCrafts,
@@ -450,6 +451,34 @@ describe('planEntryCrafts — precise craft units from a snapshot', () => {
     // under, so the half rounds down; both rows drained
     expect(units[0].slots[0].quality).toBe(953);
     expect(units[0].slots[0].takes).toHaveLength(2);
+  });
+
+  it('respects location eligibility — mats elsewhere count as non-existent', () => {
+    const def = slot({ min: 907, max: 1000, qtyPerUnit: 1 });
+    const e = entry({ count: 2, slots: [def] });
+    const hangar = row(IRON, 1000, 1);
+    const elsewhere = row(IRON, 907, 1);
+    const [a] = allocateWishlist([e], [hangar, elsewhere]);
+    expect(planEntryCrafts(e, a)).toHaveLength(2);
+    expect(planEntryCrafts(e, a, new Set([hangar.id]))).toHaveLength(1);
+    expect(planEntryCrafts(e, a, new Set())).toHaveLength(0);
+  });
+
+  it('bestCraftLocation picks the richest candidate deterministically', () => {
+    const def = slot({ min: 907, max: 1000, qtyPerUnit: 1 });
+    const e = entry({ count: 3, slots: [def] });
+    const a1 = row(IRON, 1000, 1);
+    const b1 = row(IRON, 907, 1);
+    const b2 = row(IRON, 970, 1);
+    const [a] = allocateWishlist([e], [a1, b1, b2]);
+    const locationOf = new Map([
+      [a1.id, 'loc-a'],
+      [b1.id, 'loc-b'],
+      [b2.id, 'loc-b'],
+    ]);
+    const best = bestCraftLocation(e, a, locationOf);
+    expect(best.locationUuid).toBe('loc-b');
+    expect(best.units).toHaveLength(2);
   });
 
   it('never blends a bonus unit when exact cuts exist (the A03 rule)', () => {

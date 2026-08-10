@@ -1,26 +1,35 @@
 /**
  * Craft from a wishlist entry (the Stash intake, batch form). The
- * wishlist is a running target, but crafting is precise: only units
- * whose every slot fills WHOLLY at one exact quality are offered
- * (planEntryCrafts), best qualities first — regardless of the wished
- * count. Materials are ALWAYS deducted here (user call 2026-08-09);
- * items acquired outside the pipeline enter via the Stash's Add loot
- * or the configurator's craft dialog with its deduct switch.
+ * wishlist is a running target, but crafting is precise AND
+ * location-specific (the game's rule): the plan draws only from
+ * materials deposited at the chosen location — mats elsewhere count
+ * as non-existent — with the richest location preselected. Materials
+ * are ALWAYS deducted here (user call 2026-08-09); items acquired
+ * outside the pipeline enter via the Stash's Add loot or the
+ * configurator's craft dialog with its deduct switch.
  */
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
 import { useCraftItem } from '@/lib/api/stash';
 import { fuzzyFilter, WORD_START_SCORE } from '@/lib/fuzzy';
 import { formatQty, round2 } from '@/lib/quantity';
-import type { CraftUnit } from '@/lib/wishlistAllocation';
+import {
+  planEntryCrafts,
+  type AllocEntry,
+  type EntryAllocation,
+} from '@/lib/wishlistAllocation';
 import type { LocationRow } from '@/types/crafting';
+import type { HoldingRow } from '@/types/materials';
 import styles from './WishlistCraftDialog.module.scss';
 
 export function WishlistCraftDialog({
   entryId,
   itemName,
   itemUuid,
-  units,
+  entry,
+  alloc,
+  holdings,
+  defaultLocation,
   storageLocations,
   recordedBuild,
   onClose,
@@ -29,20 +38,33 @@ export function WishlistCraftDialog({
   entryId: number;
   itemName: string;
   itemUuid: string;
-  /** precise-craftable units, best qualities first */
-  units: CraftUnit[];
+  entry: AllocEntry;
+  alloc: EntryAllocation;
+  holdings: HoldingRow[];
+  /** the richest crafting location, preselected */
+  defaultLocation: LocationRow | null;
   storageLocations: LocationRow[];
   recordedBuild: string;
   onClose: () => void;
 }) {
   const craft = useCraftItem();
-  // freeze the plan at mount: each successful craft invalidates
-  // holdings, which would replan the live prop mid-batch under the
+  // freeze the inputs at mount: each successful craft invalidates
+  // holdings, which would replan the live props mid-batch under the
   // running loop — the snapshot is what the user confirmed
-  const [plan] = useState(units);
-  const [count, setCount] = useState(plan.length);
+  const [frozen] = useState({ entry, alloc, holdings });
   const [locationQuery, setLocationQuery] = useState('');
-  const [location, setLocation] = useState<LocationRow | null>(null);
+  const [location, setLocation] = useState<LocationRow | null>(defaultLocation);
+  // mats elsewhere count as non-existent — the plan is per location
+  const plan = useMemo(() => {
+    if (!location) return [];
+    const eligible = new Set(
+      frozen.holdings
+        .filter((h) => h.location_uuid === location.uuid)
+        .map((h) => h.id),
+    );
+    return planEntryCrafts(frozen.entry, frozen.alloc, eligible);
+  }, [frozen, location]);
+  const [count, setCount] = useState(plan.length);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -59,13 +81,17 @@ export function WishlistCraftDialog({
     ? []
     : fuzzyFilter(locationQuery, storageLocations, (l) => l.name, 8, WORD_START_SCORE);
 
+  // count follows the selected location's plan (the -1 sentinel from
+  // a location pick, or a shrunken plan, both clamp here)
+  const effectiveCount = count < 0 || count > plan.length ? plan.length : count;
+
   // the batch is uniform more often than not — aggregate the selected
   // units per ingredient, one row per quality tier drawn from
   const { ingredients, productMix } = useMemo(() => {
     interface Tier { quality: number; qty: number; units: number }
     const byOrdinal = new Map<number, { ordinal: number; name: string; unit: 'scu' | 'count'; tiers: Tier[] }>();
     const productMix = new Map<number, number>();
-    for (const u of plan.slice(0, count)) {
+    for (const u of plan.slice(0, effectiveCount)) {
       productMix.set(u.productQuality, (productMix.get(u.productQuality) ?? 0) + 1);
       for (const s of u.slots) {
         const rec = byOrdinal.get(s.ordinal) ??
@@ -86,16 +112,16 @@ export function WishlistCraftDialog({
       ingredients: [...byOrdinal.values()].sort((a, b) => a.ordinal - b.ordinal),
       productMix,
     };
-  }, [plan, count]);
+  }, [plan, effectiveCount]);
 
   const submit = async () => {
-    if (!location) return;
+    if (!location || effectiveCount === 0) return;
     setBusy(true);
     setError(null);
     // sequential: each unit is one atomic craft_item() transaction —
     // a mid-batch failure keeps the units already crafted and reports
     // where it stopped
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < effectiveCount; i++) {
       const u = plan[i];
       try {
         await craft.mutateAsync({
@@ -111,7 +137,7 @@ export function WishlistCraftDialog({
       } catch (e) {
         // the remaining plan is stale after a partial batch — report
         // and close-only; reopening replans against fresh stock
-        setError(`crafted ${i} of ${count} — ${(e as Error).message}`);
+        setError(`crafted ${i} of ${effectiveCount} — ${(e as Error).message}`);
         setBusy(false);
         return;
       }
@@ -132,22 +158,24 @@ export function WishlistCraftDialog({
           <span className={styles.counter}>
             <button
               className={styles.counterBtn}
-              disabled={busy || count <= 1}
-              onClick={() => setCount(count - 1)}
+              disabled={busy || effectiveCount <= 1}
+              onClick={() => setCount(effectiveCount - 1)}
             >
               −
             </button>
-            ×{count}
+            ×{effectiveCount}
             <button
               className={styles.counterBtn}
-              disabled={busy || count >= plan.length}
-              onClick={() => setCount(count + 1)}
+              disabled={busy || effectiveCount >= plan.length}
+              onClick={() => setCount(effectiveCount + 1)}
             >
               +
             </button>
           </span>
           <span className={styles.max}>
-            {plan.length} craftable at exact qualities
+            {location
+              ? `${plan.length} craftable at ${location.name}`
+              : 'pick where you craft'}
           </span>
           <button className={styles.close} title="close" disabled={busy} onClick={onClose}>
             ✕
@@ -193,7 +221,10 @@ export function WishlistCraftDialog({
               onQuery={setLocationQuery}
               hits={locationHits}
               keyOf={(l) => l.uuid}
-              onPick={setLocation}
+              onPick={(l) => {
+                setLocation(l);
+                setCount(-1); // resync to the new location's plan below
+              }}
               renderHit={(l) => (
                 <>
                   {l.name}
@@ -212,16 +243,16 @@ export function WishlistCraftDialog({
           ) : (
             <span className={styles.note}>
               materials are deducted from inventory
-              {busy && ` — crafting ${done + 1} of ${count}…`}
+              {busy && ` — crafting ${done + 1} of ${effectiveCount}…`}
             </span>
           )}
           {error === null && (
             <button
               className={styles.craftBtn}
-              disabled={location === null || busy}
+              disabled={location === null || effectiveCount === 0 || busy}
               onClick={submit}
             >
-              {busy ? 'Crafting…' : `Craft ×${count}`}
+              {busy ? 'Crafting…' : `Craft ×${effectiveCount}`}
             </button>
           )}
         </footer>

@@ -78,14 +78,18 @@ export interface DeductionPlan {
  * Plan the craft's material deductions (pure): per ingredient, which
  * holdings to drain and by how much. Stock matches on EXACT quality —
  * the configurator's precise value is what went into the fabricator.
- * Gem holdings live under the commodity material's uuid while slots
- * claim the gem ITEM (the wishlist's bridge, applied identically).
- * Smallest holdings drain first: crafting consolidates the crumbs.
+ * Crafting is location-specific (2026-08-10, the game's rule): pass a
+ * location and mats elsewhere count as non-existent; null plans over
+ * everything (the "where could I craft" preview). Gem holdings live
+ * under the commodity material's uuid while slots claim the gem ITEM
+ * (the wishlist's bridge, applied identically). Smallest holdings
+ * drain first: crafting consolidates the crumbs.
  */
 export function planCraftDeductions(
   ingredients: CraftIngredient[],
   holdings: HoldingRow[],
   itemByCommodity: Map<string, string>,
+  locationUuid: string | null = null,
 ): DeductionPlan[] {
   const subjectOf = (h: HoldingRow): string =>
     h.material_uuid !== null
@@ -93,7 +97,12 @@ export function planCraftDeductions(
       : h.item_uuid!;
   return ingredients.map((ing) => {
     const rows = holdings
-      .filter((h) => h.quality === ing.quality && subjectOf(h) === ing.subjectUuid)
+      .filter(
+        (h) =>
+          h.quality === ing.quality &&
+          subjectOf(h) === ing.subjectUuid &&
+          (locationUuid === null || h.location_uuid === locationUuid),
+      )
       .sort((a, b) => Number(a.quantity) - Number(b.quantity) || a.id - b.id);
     const available = round2(rows.reduce((acc, h) => acc + Number(h.quantity), 0));
     const takes: DeductionTake[] = [];

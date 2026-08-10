@@ -403,14 +403,23 @@ export interface CraftUnit {
  * the blend. The craftable count is the scarcest slot's cut, and
  * unit k wears the k-th best qualities across slots.
  */
-export function planEntryCrafts(entry: AllocEntry, alloc: EntryAllocation): CraftUnit[] {
+export function planEntryCrafts(
+  entry: AllocEntry,
+  alloc: EntryAllocation,
+  /** crafting is location-specific (2026-08-10): only these holding
+   * ids may feed the craft — mats elsewhere count as non-existent */
+  eligible?: ReadonlySet<number>,
+): CraftUnit[] {
   const perSlot = entry.slots.map((def) => {
     const sa = alloc.slots.find((s) => s.ordinal === def.ordinal);
     if (!sa || def.qtyPerUnit <= 0) return [];
+    const reserved = eligible
+      ? sa.reserved.filter((r) => eligible.has(r.holdingId))
+      : sa.reserved;
     // bracket the reservations by quality, best first, keeping the
     // per-holding rows for the takes
     const brackets = new Map<number, Reservation[]>();
-    for (const r of sa.reserved) {
+    for (const r of reserved) {
       const list = brackets.get(r.quality) ?? [];
       list.push(r);
       brackets.set(r.quality, list);
@@ -442,9 +451,9 @@ export function planEntryCrafts(entry: AllocEntry, alloc: EntryAllocation): Craf
     // Helix's mixed iron reserve) — but when exact units exist, crumbs
     // stay behind rather than blending a bonus unit (the A03 rule)
     if (units.length === 0) {
-      const totalReserved = round2(sa.reserved.reduce((acc, r) => acc + r.qty, 0));
+      const totalReserved = round2(reserved.reduce((acc, r) => acc + r.qty, 0));
       const cut = Math.floor(totalReserved / def.qtyPerUnit + 1e-9);
-      const pool = [...sa.reserved]
+      const pool = [...reserved]
         .sort((a, b) => b.quality - a.quality || a.qty - b.qty)
         .map((r) => ({ holdingId: r.holdingId, quality: r.quality, left: r.qty }));
       for (let k = 0; k < cut; k++) {
@@ -483,4 +492,36 @@ export function planEntryCrafts(entry: AllocEntry, alloc: EntryAllocation): Craf
     });
   }
   return out;
+}
+
+/**
+ * The best crafting location for an entry: candidates are the
+ * locations its reservations touch; each is planned in isolation
+ * (mats elsewhere count as non-existent — the game's rule) and the
+ * richest wins. Deterministic tie-break by location uuid.
+ */
+export function bestCraftLocation(
+  entry: AllocEntry,
+  alloc: EntryAllocation,
+  locationOf: ReadonlyMap<number, string>,
+): { locationUuid: string | null; units: CraftUnit[] } {
+  const candidates = new Set<string>();
+  for (const s of alloc.slots) {
+    for (const r of s.reserved) {
+      const loc = locationOf.get(r.holdingId);
+      if (loc) candidates.add(loc);
+    }
+  }
+  let best: { locationUuid: string | null; units: CraftUnit[] } = {
+    locationUuid: null,
+    units: [],
+  };
+  for (const loc of [...candidates].sort()) {
+    const eligible = new Set(
+      [...locationOf].filter(([, l]) => l === loc).map(([id]) => id),
+    );
+    const units = planEntryCrafts(entry, alloc, eligible);
+    if (units.length > best.units.length) best = { locationUuid: loc, units };
+  }
+  return best;
 }
