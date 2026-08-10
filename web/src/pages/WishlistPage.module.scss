@@ -77,6 +77,13 @@
   padding: 1px 8px;
 }
 
+// the wish outruns the unlocks: blueprint not owned
+.bpWarn {
+  color: var(--warning);
+  font-size: 0.9rem;
+  cursor: help;
+}
+
 // crafting progress on an open card: ⚒ 2/6
 .craftedChip {
   color: var(--success);

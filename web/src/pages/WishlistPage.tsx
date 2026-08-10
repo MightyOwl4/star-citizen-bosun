@@ -22,6 +22,7 @@ import {
 import { evaluatePiecewise, signedPct } from '@/lib/craftQuality';
 import { buildSlotMeta, type SlotMeta } from '@/lib/slotMeta';
 import { useAllQualityTiers, useHoldings } from '@/lib/api/materials';
+import { useBlueprintFlags } from '@/lib/api/blueprintFlags';
 import { useCommodityAverages, useMarketAverages } from '@/lib/api/prices';
 import {
   useAllPresets,
@@ -107,6 +108,8 @@ export function WishlistPage() {
     propertiesQ, tiersQ, holdingsQ, wishlistQ, presetsQ, marketQ, commodityQ,
     locationsQ,
   ].some((q) => q.isPending);
+  // owned marks: a wish whose blueprint you don't hold gets a warning
+  const { data: bpFlags } = useBlueprintFlags();
   const update = useUpdateWishlistEntry();
   const swap = useSwapWishlistPositions();
   const remove = useRemoveWishlistEntry();
@@ -301,6 +304,7 @@ export function WishlistPage() {
                 slotBuyPrice={slotBuyPrice}
                 craftable={planEntryCrafts(r.alloc, allocations.get(r.row.id)!).length}
                 onCraft={() => setCraftFor(r.row.id)}
+                bpMissing={bpFlags !== undefined && bpFlags.get(r.row.blueprint_uuid)?.owned !== true}
               />
             ))}
           </section>
@@ -425,6 +429,7 @@ function EntryCard({
   slotBuyPrice,
   craftable,
   onCraft,
+  bpMissing,
 }: {
   r: ResolvedEntry;
   alloc: EntryAllocation;
@@ -446,6 +451,8 @@ function EntryCard({
   /** units craftable at exact pinned qualities from current stock */
   craftable: number;
   onCraft: () => void;
+  /** the blueprint is not marked Owned — you cannot start this craft */
+  bpMissing: boolean;
 }) {
   const cost = missingCost(alloc);
   const value = productValue(r, alloc.productQuality);
@@ -475,6 +482,14 @@ function EntryCard({
         <Link className={styles.cardName} to={`/crafting/${r.row.blueprint_uuid}`}>
           {r.outputName}
         </Link>
+        {bpMissing && (
+          <span
+            className={styles.bpWarn}
+            title="blueprint not owned — unlock it in game (and mark it Owned on Crafting) before this can be crafted"
+          >
+            ⚠
+          </span>
+        )}
         <span className={styles.presetChip}>
           {r.preset ? r.preset.name : 'T3 baseline'}
           {r.presetGone && <span className={styles.presetGone}> · linked preset gone</span>}
