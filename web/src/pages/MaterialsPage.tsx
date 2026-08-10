@@ -1,12 +1,27 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Navigate, NavLink, useParams } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
-import { useItems, useLocations, useMaterials } from '@/lib/api/crafting';
+import {
+  useBlueprints,
+  useBlueprintSlots,
+  useItems,
+  useLocations,
+  useMaterials,
+  useSlotOptions,
+} from '@/lib/api/crafting';
 import {
   aggregateCraftingMaterials,
   useAllQualityTiers,
   useHoldings,
 } from '@/lib/api/materials';
+import { useAllPresets, useWishlist } from '@/lib/api/wishlist';
+import { allocateWishlist } from '@/lib/wishlistAllocation';
+import {
+  buildAllocEntries,
+  holdingsToStock,
+  makeStopsFor,
+  reservedByHolding,
+} from '@/lib/wishlistResolve';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
 import { useTransits } from '@/lib/api/logistics';
 import { useRefineryOrders } from '@/lib/api/refinery';
@@ -17,6 +32,7 @@ import { RefinementLogView } from './RefinementLogView';
 import { RefineryOrdersPanel } from './RefineryOrdersPanel';
 import { displayMaterialName } from '@/lib/elementCodes';
 import { fuzzyFilter, fuzzyScore, WORD_START_SCORE } from '@/lib/fuzzy';
+import { round2 } from '@/lib/quantity';
 import { usePreferences } from '@/app/settings';
 import styles from './MaterialsPage.module.scss';
 
@@ -36,6 +52,25 @@ export function MaterialsPage() {
   const { data: allTiers = [] } = useAllQualityTiers(versionId);
 
   const { data: refineryOrders = [] } = useRefineryOrders();
+  // wishlist reservations (global — the allocator sees ALL holdings,
+  // never the filtered view): what the plans have spoken for
+  const { data: wishlistData } = useWishlist();
+  const { data: allPresets = [] } = useAllPresets();
+  const { data: blueprints = [] } = useBlueprints(versionId);
+  const { data: bpSlots = [] } = useBlueprintSlots(versionId);
+  const { data: slotOptions = [] } = useSlotOptions(versionId);
+  const reserved = useMemo(() => {
+    if (!wishlistData) return new Map<number, number>();
+    const entries = buildAllocEntries(
+      wishlistData, allPresets, blueprints, bpSlots, slotOptions, items, materials,
+      makeStopsFor(allTiers, materials, items),
+    );
+    const allocations = allocateWishlist(
+      entries.map((e) => e.alloc),
+      holdingsToStock(holdings, items),
+    );
+    return reservedByHolding(allocations);
+  }, [wishlistData, allPresets, blueprints, bpSlots, slotOptions, items, materials, allTiers, holdings]);
   const locationsByUuid = useMemo(() => new Map(locations.map((l) => [l.uuid, l])), [locations]);
   const materialsByUuid = useMemo(() => new Map(materials.map((m) => [m.uuid, m])), [materials]);
   // Only places with actual inventory storage (hangars/pads/freight
@@ -65,6 +100,9 @@ export function MaterialsPage() {
   // Initial state comes from Settings → Preferences (off by default).
   const prefs = usePreferences();
   const [meaningfulOnly, setMeaningfulOnly] = useState(() => prefs.meaningfulRowsDefault);
+  // off (default): reserved amounts ride along as locked second lines;
+  // on: the table shows free stock only (inventory − reservations)
+  const [excludeReserved, setExcludeReserved] = useState(false);
 
   const filteredHoldings = useMemo(() => {
     const min = qMin === '' ? null : Number(qMin);
@@ -81,10 +119,16 @@ export function MaterialsPage() {
     });
   }, [holdings, filterLocUuid, qMin, qMax]);
 
-  const craftingRows = useMemo(
-    () => aggregateCraftingMaterials(filteredHoldings, materials, items, allTiers),
-    [filteredHoldings, materials, items, allTiers],
-  );
+  const craftingRows = useMemo(() => {
+    if (!excludeReserved) {
+      return aggregateCraftingMaterials(filteredHoldings, materials, items, allTiers, reserved);
+    }
+    const net = filteredHoldings.flatMap((h) => {
+      const left = round2(Number(h.quantity) - (reserved.get(h.id) ?? 0));
+      return left > 0 ? [{ ...h, quantity: left }] : [];
+    });
+    return aggregateCraftingMaterials(net, materials, items, allTiers);
+  }, [filteredHoldings, materials, items, allTiers, reserved, excludeReserved]);
   // Word-start strictness: a FILTER for "iron" must match Iron, not
   // Stileron — unlike the typo-tolerant search boxes.
   const visibleRows = useMemo(() => {
@@ -276,6 +320,21 @@ export function MaterialsPage() {
               <span className={styles.switchKnob} />
             </span>
             meaningful rows only
+          </label>
+          <label
+            className={styles.switchWrap}
+            title="Subtract wishlist reservations — show only what is free to spend"
+          >
+            <input
+              type="checkbox"
+              className={styles.switchInput}
+              checked={excludeReserved}
+              onChange={(e) => setExcludeReserved(e.target.checked)}
+            />
+            <span className={styles.switchTrack}>
+              <span className={styles.switchKnob} />
+            </span>
+            free stock only
           </label>
         </div>
 
