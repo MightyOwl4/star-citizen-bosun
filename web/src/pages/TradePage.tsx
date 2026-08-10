@@ -13,6 +13,7 @@ import {
   useHoldings,
 } from '@/lib/api/materials';
 import { useTransits } from '@/lib/api/logistics';
+import { useWishlistReservations } from '@/lib/api/reservations';
 import { useCommodityAverages, useMarketAverages } from '@/lib/api/prices';
 import { buildPriceBook } from '@/lib/trade';
 import { TradeDialog } from './TradeDialog';
@@ -35,6 +36,8 @@ export function TradePage() {
   const { data: transits = [] } = useTransits();
   const { data: marketPrices = [] } = useMarketAverages();
   const { data: commodityPrices = [] } = useCommodityAverages();
+  // wishlist reservations: locked lines / free-stock view on the table
+  const reserved = useWishlistReservations(versionId);
 
   const [dialog, setDialog] = useState<'sell' | 'buy' | null>(null);
 
@@ -102,8 +105,11 @@ export function TradePage() {
 
       {tab === 'market' && (
         <TradeMarketView
-          rows={aggregateCraftingMaterials(holdings, materials, items, allTiers)}
           holdings={holdings}
+          materials={materials}
+          items={items}
+          allTiers={allTiers}
+          reserved={reserved}
           commodityByItem={commodityByItem}
           book={book}
         />
