@@ -1,27 +1,13 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Navigate, NavLink, useParams } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
-import {
-  useBlueprints,
-  useBlueprintSlots,
-  useItems,
-  useLocations,
-  useMaterials,
-  useSlotOptions,
-} from '@/lib/api/crafting';
+import { useItems, useLocations, useMaterials } from '@/lib/api/crafting';
 import {
   aggregateCraftingMaterials,
   useAllQualityTiers,
   useHoldings,
 } from '@/lib/api/materials';
-import { useAllPresets, useWishlist } from '@/lib/api/wishlist';
-import { allocateWishlist } from '@/lib/wishlistAllocation';
-import {
-  buildAllocEntries,
-  holdingsToStock,
-  makeStopsFor,
-  reservedByHolding,
-} from '@/lib/wishlistResolve';
+import { useWishlistReservations } from '@/lib/api/reservations';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
 import { useTransits } from '@/lib/api/logistics';
 import { useRefineryOrders } from '@/lib/api/refinery';
@@ -52,25 +38,8 @@ export function MaterialsPage() {
   const { data: allTiers = [] } = useAllQualityTiers(versionId);
 
   const { data: refineryOrders = [] } = useRefineryOrders();
-  // wishlist reservations (global — the allocator sees ALL holdings,
-  // never the filtered view): what the plans have spoken for
-  const { data: wishlistData } = useWishlist();
-  const { data: allPresets = [] } = useAllPresets();
-  const { data: blueprints = [] } = useBlueprints(versionId);
-  const { data: bpSlots = [] } = useBlueprintSlots(versionId);
-  const { data: slotOptions = [] } = useSlotOptions(versionId);
-  const reserved = useMemo(() => {
-    if (!wishlistData) return new Map<number, number>();
-    const entries = buildAllocEntries(
-      wishlistData, allPresets, blueprints, bpSlots, slotOptions, items, materials,
-      makeStopsFor(allTiers, materials, items),
-    );
-    const allocations = allocateWishlist(
-      entries.map((e) => e.alloc),
-      holdingsToStock(holdings, items),
-    );
-    return reservedByHolding(allocations);
-  }, [wishlistData, allPresets, blueprints, bpSlots, slotOptions, items, materials, allTiers, holdings]);
+  // wishlist reservations: what the plans have spoken for
+  const reserved = useWishlistReservations(versionId);
   const locationsByUuid = useMemo(() => new Map(locations.map((l) => [l.uuid, l])), [locations]);
   const materialsByUuid = useMemo(() => new Map(materials.map((m) => [m.uuid, m])), [materials]);
   // Only places with actual inventory storage (hangars/pads/freight
