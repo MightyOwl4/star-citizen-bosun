@@ -168,9 +168,6 @@ export function WishlistCraftDialog({
                 <span className={styles.slotQ}>q{t.quality}</span>
                 <span className={styles.slotQtyNum}>{formatQty(t.qty)}</span>
                 <span className={styles.slotUnit}>{ing.unit === 'scu' ? 'SCU' : 'pcs'}</span>
-                <span className={styles.slotUnits} title="units drawing this tier">
-                  ×{t.units}
-                </span>
               </Fragment>
             )),
           )}
@@ -224,7 +221,7 @@ export function WishlistCraftDialog({
               disabled={location === null || busy}
               onClick={submit}
             >
-              {busy ? 'Crafting…' : `Craft ×${count}`}
+              {busy ? 'Crafting…' : '⚒ Craft'}
             </button>
           )}
         </footer>
