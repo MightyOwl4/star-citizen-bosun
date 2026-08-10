@@ -24,6 +24,46 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.4.0',
+    date: '2026-08-10',
+    title: 'Full Circle',
+    sections: [
+      {
+        heading: 'Stash — the loop closes',
+        items: [
+          'New section: the Stash, home of your crafted and looted gear. One row per item × quality with the Crafting library’s filters, per-slot ingredient properties valued at the quality actually crafted in, counts, and a per-location dialog.',
+          '“Add loot” registers finds and trades: pick items, count pieces — quality is stamped q500, the unknown-provenance default.',
+          'A Stash card joins the home page, and the Materials blurb stops claiming everything you hold.',
+        ],
+      },
+      {
+        heading: 'Crafting — the ⚒ button',
+        items: [
+          'The configurator crafts for real: a dialog confirms the configured qualities, shows per-ingredient availability at those exact tiers, asks where the product lands, and deducts consumed holdings — with a switch off for items acquired before Bosun tracked them.',
+          'Every craft is ONE database transaction: deduct, merge into the stash, record the slot mix. A holding that no longer covers its take rolls the whole craft back — no negatives, no partial crafts.',
+          'The wishlist crafts in batches at pinned qualities, best first — crumbs that would force a blend cap the count below the wish. But blends are the fallback: a slot with no exact-tier unit offers the fabricator’s average of its reserve instead.',
+          'Crafting fulfils the wish: entries track progress (⚒ 2/6), the remainder stops overbooking materials, and fully-crafted wishes close into a Crafted log — +1 reopens them.',
+          'A ⚠ after the name warns when the wish outruns the unlocks — blueprint not owned.',
+        ],
+      },
+      {
+        heading: 'Materials & Trade — reservations everywhere',
+        items: [
+          'Both tier tables show what the wishlist has spoken for: a red-lock second line per claimed cell and total — or flip “free stock only” to see inventory minus reservations.',
+          'The trade market splits into Minerals and Harvestables (the Materials layout, mirrored) and gains a quality window (q≥/q≤); the evaluation total follows the view.',
+          'The WTS… button composes a Discord sell post from the visible stock — best quality first, optional bold markdown, copy-ready. Reserved and unspecified-quality stock never advertise.',
+        ],
+      },
+      {
+        heading: 'Honesty patrol',
+        items: [
+          'The header product ladder dropped its lead chevron — it priced missing materials at the range minimum, which is a projection, not a craft. Rungs now light up from real stock only.',
+          'A range minimum that isn’t a tier stop no longer fabricates a rung (the Helix’s blueprint demanded q481 Sadaryx — no such thing exists).',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.3.10',
     date: '2026-08-08',
     title: 'The Extra Mile',
