@@ -132,3 +132,16 @@
     background: var(--on-accent);
   }
 }
+
+// the Materials page's two-section split, mirrored
+.group {
+  margin-bottom: var(--space-4);
+}
+
+.groupTitle {
+  @include mixins.section-label;
+
+  font-size: 0.85rem;
+  margin-bottom: var(--space-2);
+  color: var(--text-secondary);
+}

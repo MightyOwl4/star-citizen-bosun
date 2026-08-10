@@ -97,8 +97,8 @@ export function TradeMarketView({
     [assessed],
   );
 
-  // one flat table -> plain alphabetical (Materials sorts within its
-  // two group sections; here the groups merge)
+  // the Materials split, mirrored: minerals lead, harvestables follow,
+  // alphabetical within each — and the WTS post keeps that order
   const held = rows
     .filter((r) => r.total > 0)
     .sort((a, b) =>
@@ -106,6 +106,62 @@ export function TradeMarketView({
         displayMaterialName(b.material.name),
       ),
     );
+  const groups: Array<{ key: 'mineral' | 'hand'; title: string }> = [
+    { key: 'mineral', title: 'Minerals (refined ship-mining output)' },
+    { key: 'hand', title: 'Harvestables (hand & ROC)' },
+  ];
+  const ordered = groups.flatMap((g) => held.filter((r) => r.group === g.key));
+
+  const toTableRow = (r: CraftingMaterialRow) => {
+    const value = valueBySubject.get(r.material.uuid);
+    const code = elementCodeFor(r.material.name);
+    return {
+      key: r.material.uuid,
+      header: (
+        <span className={styles.matHead}>
+          {code && (
+            <ElementTile
+              code={code}
+              signature={resolveScanSignature(r.material)}
+            />
+          )}
+          <span className={styles.matName}>
+            {displayMaterialName(r.material.name)}
+          </span>
+        </span>
+      ),
+      perTier: r.perTier.map((cell) =>
+        cell === null
+          ? null
+          : {
+              ...cell,
+              trade: tradeSignal(
+                cell.quantity,
+                cell.qualityValue,
+                [r.material.uuid],
+                book,
+                prefs,
+              ),
+            },
+      ),
+      total: r.total,
+      reservedTotal: r.reservedTotal,
+      unit: r.unit,
+      actions: (
+        <span
+          className={styles.rowValue}
+          title="stock value (best confident price per bucket)"
+        >
+          {value && value.totalValue > 0 ? formatAuecShort(value.totalValue) : '—'}
+          {value?.hasUnpriced && (
+            <span className={styles.unpricedMark} title="some buckets have no known price">
+              *
+            </span>
+          )}
+        </span>
+      ),
+    };
+  };
 
   return (
     <section className={styles.panel}>
@@ -155,69 +211,27 @@ export function TradeMarketView({
         <p className={styles.hint}>Nothing held — nothing to evaluate.</p>
       )}
 
-      {held.length > 0 && (
-        <TierTable
-          headerLabel="Material"
-          headerLabelCompact="Mat."
-          onCellClick={(tableRow, tier) => {
-            const r = held.find((h) => h.material.uuid === tableRow.key);
-            const cell = r?.perTier[tier];
-            if (r && cell) {
-              setCellCard({ row: r, quality: cell.qualityValue, quantity: cell.quantity });
-            }
-          }}
-          rows={held.map((r) => {
-            const value = valueBySubject.get(r.material.uuid);
-            const code = elementCodeFor(r.material.name);
-            return {
-              key: r.material.uuid,
-              header: (
-                <span className={styles.matHead}>
-                  {code && (
-                    <ElementTile
-                      code={code}
-                      signature={resolveScanSignature(r.material)}
-                    />
-                  )}
-                  <span className={styles.matName}>
-                    {displayMaterialName(r.material.name)}
-                  </span>
-                </span>
-              ),
-              perTier: r.perTier.map((cell) =>
-                cell === null
-                  ? null
-                  : {
-                      ...cell,
-                      trade: tradeSignal(
-                        cell.quantity,
-                        cell.qualityValue,
-                        [r.material.uuid],
-                        book,
-                        prefs,
-                      ),
-                    },
-              ),
-              total: r.total,
-              reservedTotal: r.reservedTotal,
-              unit: r.unit,
-              actions: (
-                <span
-                  className={styles.rowValue}
-                  title="stock value (best confident price per bucket)"
-                >
-                  {value && value.totalValue > 0 ? formatAuecShort(value.totalValue) : '—'}
-                  {value?.hasUnpriced && (
-                    <span className={styles.unpricedMark} title="some buckets have no known price">
-                      *
-                    </span>
-                  )}
-                </span>
-              ),
-            };
-          })}
-        />
-      )}
+      {groups.map((g) => {
+        const groupRows = held.filter((r) => r.group === g.key);
+        if (groupRows.length === 0) return null;
+        return (
+          <section key={g.key} className={styles.group}>
+            <h4 className={styles.groupTitle}>{g.title}</h4>
+            <TierTable
+              headerLabel="Material"
+              headerLabelCompact="Mat."
+              onCellClick={(tableRow, tier) => {
+                const r = held.find((h) => h.material.uuid === tableRow.key);
+                const cell = r?.perTier[tier];
+                if (r && cell) {
+                  setCellCard({ row: r, quality: cell.qualityValue, quantity: cell.quantity });
+                }
+              }}
+              rows={groupRows.map(toTableRow)}
+            />
+          </section>
+        );
+      })}
       {cellCard && (
         <TradeCellCard
           material={cellCard.row.material}
@@ -230,7 +244,7 @@ export function TradeMarketView({
       )}
       {wtsOpen && (
         <WtsDialog
-          rows={held.map((r) => ({
+          rows={ordered.map((r) => ({
             name: r.material.name,
             unit: r.unit,
             perTier: r.perTier,
