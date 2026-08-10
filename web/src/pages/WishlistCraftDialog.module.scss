@@ -67,11 +67,22 @@
   }
 }
 
-.unitRow {
-  display: flex;
+// what the batch yields, compact: "products: q972 ×4 · q968 ×1"
+.products {
+  margin: 0;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+}
+
+// one row per (ingredient, quality tier); the name shows once per
+// ingredient — repeated tier rows leave the cell empty
+.slotRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  gap: var(--space-3);
   align-items: baseline;
-  gap: var(--space-2);
-  font-size: 0.85rem;
+  font-size: 0.88rem;
 
   &:not(:last-child) {
     border-bottom: 1px dashed var(--border);
@@ -79,16 +90,31 @@
   }
 }
 
-.unitQ {
-  font-family: var(--font-mono);
-  color: var(--accent);
-  min-width: 4.5ch;
+.slotName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.unitMix {
+.slotQ {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: var(--accent);
+}
+
+.slotQty {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.slotUnits {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
   color: var(--text-secondary);
-  font-size: 0.8rem;
-  min-width: 0;
+  min-width: 3ch;
+  text-align: right;
 }
 
 .locationRow {
