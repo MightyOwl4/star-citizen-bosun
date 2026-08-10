@@ -119,13 +119,16 @@ function blend(reserved: Reservation[], missing: number, target: number, require
 }
 
 /** The slot's snap stops inside [min, max]; synthesized endpoints when
- * none are known (free-mode ranges). */
+ * none are known (free-mode ranges). The range MAX earns a rung even
+ * off the ladder — it is the goal ("dream target") — but a non-stop
+ * MIN does not: no material exists between tier constants, so a click
+ * there prices fiction (the Helix's Sadaryx slot carries blueprint
+ * min_quality 481 and fabricated a weird q481 rung). */
 export function clickStops(slot: AllocSlot): number[] {
   if (!isRange(slot)) return [slot.min];
   const inRange = slot.stops.filter((v) => v >= slot.min && v <= slot.max);
   if (inRange.length === 0) return [slot.min, slot.max];
   const stops = [...inRange];
-  if (stops[0] !== slot.min) stops.unshift(slot.min);
   if (stops[stops.length - 1] !== slot.max) stops.push(slot.max);
   return stops;
 }

@@ -311,7 +311,10 @@ describe('allocateWishlist — competition', () => {
 describe('per-click projections', () => {
   it('clickStops keeps in-range stops and synthesizes free-range endpoints', () => {
     expect(clickStops(slot({ min: 907, max: 1000 }))).toEqual([907, 1000]);
-    expect(clickStops(slot({ min: 800, max: 1000 }))).toEqual([800, 907, 1000]);
+    // a non-stop MIN earns no rung — nothing exists between tier
+    // constants (the Helix q481 case); the MAX is the goal and does
+    expect(clickStops(slot({ min: 800, max: 1000 }))).toEqual([907, 1000]);
+    expect(clickStops(slot({ min: 800, max: 975 }))).toEqual([907, 975]);
     expect(clickStops(slot({ min: 300, max: 400, stops: [] }))).toEqual([300, 400]);
     expect(clickStops(slot({}))).toEqual([907]); // precise
   });
