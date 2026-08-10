@@ -394,13 +394,14 @@ export interface CraftUnit {
 
 /**
  * Crafting is precise where the wishlist is a running target (user
- * call 2026-08-09): each crafted unit consumes every slot WHOLLY at
- * one exact quality — no cross-bracket blending, so the stash records
- * an honest mix. Per slot, whole units are cut per quality bracket of
- * the RESERVED stock (floor(bracketQty / perUnit), best quality
- * first); crumbs that would force a blend stay behind. The craftable
- * count is the scarcest slot's cut, and unit k wears the k-th best
- * qualities across slots.
+ * call 2026-08-09): per slot, whole units are cut per quality bracket
+ * of the RESERVED stock (floor(bracketQty / perUnit), best quality
+ * first) — crumbs that would force a blend stay behind. But blends
+ * are the FALLBACK (2026-08-10): a slot with no exact-tier unit at
+ * all offers the fabricator's average of its reserve instead — the
+ * mixed pile is genuinely craftable, and the recorded slot quality is
+ * the blend. The craftable count is the scarcest slot's cut, and
+ * unit k wears the k-th best qualities across slots.
  */
 export function planEntryCrafts(entry: AllocEntry, alloc: EntryAllocation): CraftUnit[] {
   const perSlot = entry.slots.map((def) => {
@@ -434,6 +435,38 @@ export function planEntryCrafts(entry: AllocEntry, alloc: EntryAllocation): Craf
           takes.push({ holdingId: p.holdingId, take });
         }
         units.push({ ordinal: def.ordinal, name: def.name, unit: def.unit, quality, takes });
+      }
+    }
+    // blend as FALLBACK, never as extension: when no single bracket
+    // covers even one unit, the fabricator's average IS the offer (the
+    // Helix's mixed iron reserve) — but when exact units exist, crumbs
+    // stay behind rather than blending a bonus unit (the A03 rule)
+    if (units.length === 0) {
+      const totalReserved = round2(sa.reserved.reduce((acc, r) => acc + r.qty, 0));
+      const cut = Math.floor(totalReserved / def.qtyPerUnit + 1e-9);
+      const pool = [...sa.reserved]
+        .sort((a, b) => b.quality - a.quality || a.qty - b.qty)
+        .map((r) => ({ holdingId: r.holdingId, quality: r.quality, left: r.qty }));
+      for (let k = 0; k < cut; k++) {
+        const takes: CraftUnitSlot['takes'] = [];
+        let need = def.qtyPerUnit;
+        let weighted = 0;
+        for (const p of pool) {
+          if (need <= 0) break;
+          if (p.left <= 0) continue;
+          const take = Math.min(p.left, need);
+          p.left = round2(p.left - take);
+          need = round2(need - take);
+          weighted += p.quality * take;
+          takes.push({ holdingId: p.holdingId, take });
+        }
+        units.push({
+          ordinal: def.ordinal,
+          name: def.name,
+          unit: def.unit,
+          quality: Math.round(weighted / def.qtyPerUnit),
+          takes,
+        });
       }
     }
     return units;

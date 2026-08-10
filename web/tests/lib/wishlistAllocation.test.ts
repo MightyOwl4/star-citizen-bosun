@@ -440,10 +440,29 @@ describe('planEntryCrafts — precise craft units from a snapshot', () => {
     expect(units.map((u) => u.productQuality)).toEqual([900, 854]); // (1000+800)/2, (907+800)/2 rounded
   });
 
-  it('yields nothing when a slot has no whole-unit bracket', () => {
+  it('falls back to the blend when NO bracket cuts a whole unit (the Helix rule)', () => {
     const def = slot({ min: 907, max: 1000, qtyPerUnit: 0.1 });
     const e = entry({ count: 1, slots: [def] });
     const [a] = allocateWishlist([e], [row(IRON, 1000, 0.05), row(IRON, 907, 0.05)]);
-    expect(planEntryCrafts(e, a)).toHaveLength(0);
+    const units = planEntryCrafts(e, a);
+    expect(units).toHaveLength(1);
+    // (0.05·1000 + 0.05·907) / 0.1 = 953.5 — floats land it a hair
+    // under, so the half rounds down; both rows drained
+    expect(units[0].slots[0].quality).toBe(953);
+    expect(units[0].slots[0].takes).toHaveLength(2);
+  });
+
+  it('never blends a bonus unit when exact cuts exist (the A03 rule)', () => {
+    // 0.12 @ q907 cuts 2 exact units; the 0.03+0.03 crumbs at 1000/874
+    // could blend a third — they must stay behind
+    const def = slot({ min: 874, max: 1000, qtyPerUnit: 0.06, stops: [874, 907, 1000] });
+    const e = entry({ count: 3, slots: [def] });
+    const [a] = allocateWishlist(
+      [e],
+      [row(IRON, 907, 0.12), row(IRON, 1000, 0.03), row(IRON, 874, 0.03)],
+    );
+    const units = planEntryCrafts(e, a);
+    expect(units).toHaveLength(2);
+    expect(units.every((u) => u.slots[0].quality === 907)).toBe(true);
   });
 });

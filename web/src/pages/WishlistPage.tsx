@@ -457,21 +457,6 @@ function EntryCard({
   const fmt = (qty: number, unit: 'scu' | 'count') =>
     unit === 'scu' ? `${formatQty(qty)} SCU` : `×${formatQty(qty)}`;
 
-  // "what could I craft right now": the blend with missing units
-  // counted at their range MINIMUM (the honest floor), per slot, then
-  // the plain craft-model mean
-  const currentQuality = (() => {
-    if (alloc.slots.length === 0) return 0;
-    const perSlot = alloc.slots.map((s) => {
-      const def = r.alloc.slots.find((d) => d.ordinal === s.ordinal)!;
-      if (s.required <= 0) return def.min;
-      const sum =
-        s.reserved.reduce((acc, x) => acc + x.quality * x.qty, 0) + s.missing * def.min;
-      return Math.round(sum / s.required);
-    });
-    return Math.round(perSlot.reduce((a, b) => a + b, 0) / perSlot.length);
-  })();
-
   // a click is as available as its scarcest slot
   const requiredByOrdinal = new Map(alloc.slots.map((s) => [s.ordinal, s.required]));
   const clickCoverage = (c: NonNullable<EntryAllocation['clicks']>[number]): number =>
@@ -514,16 +499,9 @@ function EntryCard({
         )}
         {r.mode === 'range' ? (
           <span className={styles.productSteps}>
-            {/* the "now" chevron leads the ladder — same shape, green:
-                what the stock crafts today */}
-            <span className={styles.step}>
-              <span
-                className={styles.stepNow}
-                title="craftable right now — missing materials counted at their range minimum"
-              >
-                q{currentQuality}
-              </span>
-            </span>
+            {/* the possible climbs only — a rung lights up when real
+                stock covers it (no missing-mats projections; the old
+                lead chevron padded gaps at the range minimum and lied) */}
             {alloc.clicks?.map((c) => {
                 const ratio = clickCoverage(c);
                 const covered = ratio >= 1;
