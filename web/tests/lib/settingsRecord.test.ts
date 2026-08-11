@@ -17,14 +17,14 @@ describe('settings record conversions', () => {
       uexMinPremiumPct: 35,
       uexMinGainAuec: 2_500_000,
     };
-    const rec = recordFromPrefs(prefs, 'nightshade');
+    const rec = recordFromPrefs(prefs, 'dune');
     expect(prefsFromRecord(rec)).toEqual(prefs);
-    expect(themeFromRecord(rec)).toBe('nightshade');
+    expect(themeFromRecord(rec)).toBe('dune');
   });
 
   it('missing keys fall back to defaults (a fresh account)', () => {
     expect(prefsFromRecord({})).toEqual(DEFAULT_PREFERENCES);
-    expect(themeFromRecord({})).toBe('onyx');
+    expect(themeFromRecord({})).toBe('nightshade');
   });
 
   it('corrupt rows degrade to defaults, never break', () => {
@@ -43,7 +43,7 @@ describe('settings record conversions', () => {
     expect(typeof prefs.meaningfulRowsDefault).toBe('boolean');
     expect(prefs.uexMinPremiumPct).toBe(DEFAULT_PREFERENCES.uexMinPremiumPct);
     expect(prefs.uexMinGainAuec).toBe(DEFAULT_PREFERENCES.uexMinGainAuec);
-    expect(themeFromRecord(rec)).toBe('onyx');
+    expect(themeFromRecord(rec)).toBe('nightshade');
   });
 
   it('handoff: migrate only when the backend is empty and FE has data', () => {

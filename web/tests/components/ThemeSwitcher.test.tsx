@@ -15,6 +15,6 @@ it('lists the four themes and applies a pick to <html>', () => {
     'Dune',
     'Sand',
   ]);
-  fireEvent.change(select, { target: { value: 'nightshade' } });
-  expect(document.documentElement.dataset.theme).toBe('nightshade');
+  fireEvent.change(select, { target: { value: 'dune' } });
+  expect(document.documentElement.dataset.theme).toBe('dune');
 });
