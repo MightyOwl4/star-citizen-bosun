@@ -24,6 +24,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.4.1',
+    date: '2026-08-10',
+    title: 'Craft Where You Stand',
+    sections: [
+      {
+        heading: 'Crafting — the game’s rule, end to end',
+        items: [
+          'Crafting is location-specific: the fabricator sees only materials deposited at the crafting location — mats elsewhere count as non-existent. This also ends nondeterministic cross-hangar deductions when the same material and quality sits in several places.',
+          'The configurator’s dialog plans per “Craft at” location (cross-location numbers remain as the unpicked preview); the wishlist’s dialog reallocates against the chosen location’s own stock and reports what’s craftable there.',
+          'The database enforces it: a deduction whose holding isn’t at the crafting location rolls the whole craft back.',
+          'The card’s ⚒ button opens freely — craftability is judged where it belongs, at the location pick, not by a pre-scan that went dark whenever stock was scattered.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.4.0',
     date: '2026-08-10',
     title: 'Full Circle',
