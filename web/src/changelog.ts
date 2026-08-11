@@ -24,6 +24,28 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.4.2',
+    date: '2026-08-12',
+    title: 'Blend Like the Fab',
+    sections: [
+      {
+        heading: 'Crafting — the fabricator’s real math',
+        items: [
+          'A field session at the kiosk rewrote the craft model: the fabricator fills every slot best-first across the whole batch and averages — all products of a batch come out identical, and leftover crumbs top the blend up instead of staying behind. The wishlist dialog now reproduces the kiosk’s Avg. Q to the digit.',
+          'The blend depends on the batch size, so the dialog replans as you change the count instead of slicing a fixed plan — ×1 rides the crumb high, ×3 spreads it thin.',
+          'Craftable counts rise where the old “crumbs stay behind” rule undercounted: piles too small to cut a whole unit at one quality now blend one.',
+          'Batches cap at ×6 — the fab runs 2 work orders and queues 4 more; the dialog says so when the cap is what binds.',
+        ],
+      },
+      {
+        heading: 'Looks',
+        items: [
+          'Nightshade is the default theme — petrol walls, sand accents. An explicit theme choice, local or synced, is honored exactly as before; fresh eyes just land in the branded look.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.4.1',
     date: '2026-08-10',
     title: 'Craft Where You Stand',
