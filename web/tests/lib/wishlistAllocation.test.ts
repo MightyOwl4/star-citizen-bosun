@@ -5,7 +5,8 @@ import {
   clickStops,
   craftAtLocation,
   dynamicStep,
-  planEntryCrafts,
+  maxCraftable,
+  planCraftBatch,
   slotSteps,
   uniqueItemByCommodity,
   type AllocEntry,
@@ -394,63 +395,98 @@ describe('uniqueItemByCommodity — the gem bridge', () => {
   });
 });
 
-describe('planEntryCrafts — precise craft units from a snapshot', () => {
-  it('cuts whole units per quality bracket, best first; crumbs stay behind', () => {
-    // A03-shaped corner: ×6 wished, 0.06/unit — 0.27 @ q957 cuts 4
-    // whole units (0.03 crumb), 0.09 @ q925 cuts 1 (0.03 crumb): only
-    // 5 craftable even though the blend covers all 6
+describe('planCraftBatch — the fabricator batch model', () => {
+  it('fills best-first across the batch and blends — crumbs top up the mix', () => {
+    // the A03 kiosk, field data 2026-08-11: a 0.04 SCU q957 crumb over
+    // q925 stock, 0.06/unit — a ×2 batch takes 0.04 + 0.08 and the
+    // kiosk showed exactly 936 Avg. Q ((0.04·957 + 0.08·925) / 0.12)
     const taranite = slot({
       subjectUuid: TIN, min: 925, max: 1000, qtyPerUnit: 0.06, stops: [853, 925, 957, 1000],
     });
     const gem = slot({
       ordinal: 1, subjectUuid: HADANITE, unit: 'count', qtyPerUnit: 1, min: 910, max: 1000, stops: [910, 959, 1000],
     });
-    const e = entry({ count: 6, slots: [taranite, gem] });
-    const stock = [row(TIN, 957, 0.27), row(TIN, 925, 0.09), row(HADANITE, 959, 6)];
-    const [a] = allocateWishlist([e], stock);
-    const units = planEntryCrafts(e, a);
-    expect(units).toHaveLength(5);
-    expect(units.map((u) => u.slots[0].quality)).toEqual([957, 957, 957, 957, 925]);
+    const e = entry({ count: 3, slots: [taranite, gem] });
+    const stock = [row(TIN, 957, 0.04), row(TIN, 925, 0.14), row(HADANITE, 959, 3)];
+    const units = planCraftBatch(e, stock, 2);
+    expect(units).toHaveLength(2);
+    expect(units.every((u) => u.slots[0].quality === 936)).toBe(true);
     expect(units.every((u) => u.slots[1].quality === 959)).toBe(true);
   });
 
-  it('unit takes may span rows of the SAME bracket, smallest first', () => {
-    const def = slot({ min: 907, max: 1000, qtyPerUnit: 0.06 });
-    const e = entry({ count: 2, slots: [def] });
-    const a5 = row(IRON, 907, 0.05);
-    const a7 = row(IRON, 907, 0.07);
-    const [a] = allocateWishlist([e], [a7, a5]);
-    const units = planEntryCrafts(e, a);
-    expect(units).toHaveLength(2);
-    expect(units[0].slots[0].takes).toEqual([
-      { holdingId: a5.id, take: 0.05 },
-      { holdingId: a7.id, take: 0.01 },
-    ]);
-    expect(units[1].slots[0].takes).toEqual([{ holdingId: a7.id, take: 0.06 }]);
+  it('the blend depends on the batch size — replanned, never sliced', () => {
+    const taranite = slot({
+      subjectUuid: TIN, min: 925, max: 1000, qtyPerUnit: 0.06, stops: [853, 925, 957, 1000],
+    });
+    const e = entry({ count: 3, slots: [taranite] });
+    const stock = [row(TIN, 957, 0.04), row(TIN, 925, 0.14)];
+    // ×1 takes the whole crumb, ×3 dilutes it across the pile
+    expect(planCraftBatch(e, stock, 1)[0].slots[0].quality).toBe(946);
+    expect(planCraftBatch(e, stock, 3)[0].slots[0].quality).toBe(932);
   });
 
-  it('averages each unit product quality over its slot qualities', () => {
+  it('every product of the batch is identical — averaging is batch-wide', () => {
     const iron = slot({ min: 907, max: 1000, qtyPerUnit: 1 });
     const tin = slot({ ordinal: 1, subjectUuid: TIN, min: 700, max: 1000, qtyPerUnit: 1, stops: [700, 800, 1000] });
     const e = entry({ count: 2, slots: [iron, tin] });
-    const [a] = allocateWishlist(
-      [e],
+    const units = planCraftBatch(
+      e,
       [row(IRON, 1000, 1), row(IRON, 907, 1), row(TIN, 800, 2)],
+      2,
     );
-    const units = planEntryCrafts(e, a);
-    expect(units.map((u) => u.productQuality)).toEqual([900, 854]); // (1000+800)/2, (907+800)/2 rounded
+    // iron blends (1000+907)/2 → q954, tin sits at q800; both products
+    // record the same (954+800)/2 → q877 — no better-first unit
+    expect(units.map((u) => u.productQuality)).toEqual([877, 877]);
+    expect(units.every((u) => u.slots[0].quality === 954)).toBe(true);
   });
 
-  it('falls back to the blend when NO bracket cuts a whole unit (the Helix rule)', () => {
+  it('unit takes chunk the batch fill sequentially across rows', () => {
+    const def = slot({ min: 907, max: 1000, qtyPerUnit: 0.06 });
+    const e = entry({ count: 2, slots: [def] });
+    const a7 = row(IRON, 907, 0.07);
+    const a5 = row(IRON, 907, 0.05);
+    const units = planCraftBatch(e, [a7, a5], 2);
+    expect(units).toHaveLength(2);
+    expect(units[0].slots[0].takes).toEqual([{ holdingId: a7.id, take: 0.06 }]);
+    expect(units[1].slots[0].takes).toEqual([
+      { holdingId: a7.id, take: 0.01 },
+      { holdingId: a5.id, take: 0.05 },
+    ]);
+  });
+
+  it('a mixed pile covering a unit only as a blend still crafts (the Helix rule)', () => {
     const def = slot({ min: 907, max: 1000, qtyPerUnit: 0.1 });
     const e = entry({ count: 1, slots: [def] });
-    const [a] = allocateWishlist([e], [row(IRON, 1000, 0.05), row(IRON, 907, 0.05)]);
-    const units = planEntryCrafts(e, a);
+    const units = planCraftBatch(e, [row(IRON, 1000, 0.05), row(IRON, 907, 0.05)], 1);
     expect(units).toHaveLength(1);
     // (0.05·1000 + 0.05·907) / 0.1 = 953.5 — floats land it a hair
     // under, so the half rounds down; both rows drained
     expect(units[0].slots[0].quality).toBe(953);
     expect(units[0].slots[0].takes).toHaveLength(2);
+  });
+
+  it('maxCraftable blends crumbs into extra units and caps at the wish', () => {
+    // 0.12 @ q907 cuts 2 exact units; the 0.03+0.03 crumbs at 1000/874
+    // blend the third — the fab's Max quality autofill does (this
+    // field-falsified the old "crumbs stay behind" rule, 2026-08-11)
+    const def = slot({ min: 874, max: 1000, qtyPerUnit: 0.06, stops: [874, 907, 1000] });
+    const stock = [row(IRON, 907, 0.12), row(IRON, 1000, 0.03), row(IRON, 874, 0.03)];
+    const e = entry({ count: 3, slots: [def] });
+    expect(maxCraftable(e, stock)).toBe(3);
+    const units = planCraftBatch(e, stock, 3);
+    // (0.03·1000 + 0.12·907 + 0.03·874) / 0.18 → q917 across the batch
+    expect(units.every((u) => u.slots[0].quality === 917)).toBe(true);
+    // the wish caps the batch even when the stock could craft more
+    expect(maxCraftable(entry({ count: 1, slots: [def] }), stock)).toBe(1);
+  });
+
+  it('the fab queue caps the batch at 6 — 2 in progress + 4 queued', () => {
+    const def = slot({ min: 907, max: 1000, qtyPerUnit: 1 });
+    const e = entry({ count: 10, slots: [def] });
+    const stock = [row(IRON, 907, 10)];
+    expect(maxCraftable(e, stock)).toBe(6);
+    expect(planCraftBatch(e, stock, 7)).toEqual([]);
+    expect(planCraftBatch(e, stock, 6)).toHaveLength(6);
   });
 
   it('craftAtLocation reallocates against ONE location — not the global reservation', () => {
@@ -463,19 +499,5 @@ describe('planEntryCrafts — precise craft units from a snapshot', () => {
     expect(craftAtLocation(e, here)).toHaveLength(2);
     expect(craftAtLocation(e, there)).toHaveLength(1);
     expect(craftAtLocation(e, [])).toHaveLength(0);
-  });
-
-  it('never blends a bonus unit when exact cuts exist (the A03 rule)', () => {
-    // 0.12 @ q907 cuts 2 exact units; the 0.03+0.03 crumbs at 1000/874
-    // could blend a third — they must stay behind
-    const def = slot({ min: 874, max: 1000, qtyPerUnit: 0.06, stops: [874, 907, 1000] });
-    const e = entry({ count: 3, slots: [def] });
-    const [a] = allocateWishlist(
-      [e],
-      [row(IRON, 907, 0.12), row(IRON, 1000, 0.03), row(IRON, 874, 0.03)],
-    );
-    const units = planEntryCrafts(e, a);
-    expect(units).toHaveLength(2);
-    expect(units.every((u) => u.slots[0].quality === 907)).toBe(true);
   });
 });

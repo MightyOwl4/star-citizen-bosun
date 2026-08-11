@@ -377,11 +377,18 @@ function projectClicks(entry: AllocEntry, slots: SlotAllocation[]): ClickProject
   return out;
 }
 
+/**
+ * The kiosk runs 2 work orders and queues 4 (field-observed
+ * 2026-08-11) — a batch of ×N splits into N orders, so ×6 is the
+ * largest single fab job and the largest batch one blend can cover.
+ */
+export const FAB_BATCH_LIMIT = 6;
+
 export interface CraftUnitSlot {
   ordinal: number;
   name: string;
   unit: 'scu' | 'count';
-  /** the exact quality this unit's slot is filled at */
+  /** the batch-wide blend this unit's slot is filled at */
   quality: number;
   takes: { holdingId: number; take: number }[];
 }
@@ -393,114 +400,87 @@ export interface CraftUnit {
 }
 
 /**
- * Crafting is precise where the wishlist is a running target (user
- * call 2026-08-09): per slot, whole units are cut per quality bracket
- * of the RESERVED stock (floor(bracketQty / perUnit), best quality
- * first) — crumbs that would force a blend stay behind. But blends
- * are the FALLBACK (2026-08-10): a slot with no exact-tier unit at
- * all offers the fabricator's average of its reserve instead — the
- * mixed pile is genuinely craftable, and the recorded slot quality is
- * the blend. The craftable count is the scarcest slot's cut, and
- * unit k wears the k-th best qualities across slots.
+ * Crafting mimics the fabricator's batch model (field-verified
+ * 2026-08-11, the A03 kiosk): a batch of N fills each slot BEST-FIRST
+ * over the whole batch quantity (the "Max quality" autofill), and the
+ * slot's Avg. Q is the quantity-weighted blend of that fill — every
+ * product of the batch comes out identical. Averaging is batch-wide,
+ * never per unit: crumbs top the batch up (0.04 SCU of q957 lifted a
+ * q925 pair to q936) instead of staying behind — which also means the
+ * blend depends on the batch SIZE, so callers replan per size rather
+ * than slicing a fixed plan. The per-unit takes just chunk the batch
+ * fill for deduction bookkeeping (one craft_item() per unit).
+ *
+ * Returns [] when the stock cannot fully fill a batch of `size`, or
+ * when `size` exceeds what the fab can take as one job.
  */
-export function planEntryCrafts(entry: AllocEntry, alloc: EntryAllocation): CraftUnit[] {
+export function planCraftBatch(
+  entry: AllocEntry,
+  stock: StockRow[],
+  size: number,
+): CraftUnit[] {
+  if (size <= 0 || size > FAB_BATCH_LIMIT) return [];
+  const [alloc] = allocateWishlist([{ ...entry, count: size }], stock);
+  if (alloc.slots.some((s) => s.missing > 0)) return [];
   const perSlot = entry.slots.map((def) => {
-    const sa = alloc.slots.find((s) => s.ordinal === def.ordinal);
-    if (!sa || def.qtyPerUnit <= 0) return [];
-    const reserved = sa.reserved;
-    // bracket the reservations by quality, best first, keeping the
-    // per-holding rows for the takes
-    const brackets = new Map<number, Reservation[]>();
-    for (const r of reserved) {
-      const list = brackets.get(r.quality) ?? [];
-      list.push(r);
-      brackets.set(r.quality, list);
-    }
+    const sa = alloc.slots.find((s) => s.ordinal === def.ordinal)!;
+    // missing is 0, so the blend is the reserve's own average — the
+    // batch-wide Avg. Q every unit of this slot records
+    const quality = sa.blendedQuality;
+    const pool = sa.reserved.map((r) => ({ holdingId: r.holdingId, left: r.qty }));
     const units: CraftUnitSlot[] = [];
-    for (const [quality, rows] of [...brackets.entries()].sort(([a], [b]) => b - a)) {
-      const total = round2(rows.reduce((acc, r) => acc + r.qty, 0));
-      const cut = Math.floor(total / def.qtyPerUnit + 1e-9);
-      // drain smallest reservations first — crafting eats the crumbs
-      const pool = rows
-        .map((r) => ({ holdingId: r.holdingId, left: r.qty }))
-        .sort((a, b) => a.left - b.left);
-      for (let k = 0; k < cut; k++) {
-        const takes: CraftUnitSlot['takes'] = [];
-        let need = def.qtyPerUnit;
-        for (const p of pool) {
-          if (need <= 0) break;
-          if (p.left <= 0) continue;
-          const take = Math.min(p.left, need);
-          p.left = round2(p.left - take);
-          need = round2(need - take);
-          takes.push({ holdingId: p.holdingId, take });
-        }
-        units.push({ ordinal: def.ordinal, name: def.name, unit: def.unit, quality, takes });
+    for (let k = 0; k < size; k++) {
+      const takes: CraftUnitSlot['takes'] = [];
+      let need = def.qtyPerUnit;
+      for (const p of pool) {
+        if (need <= 0) break;
+        if (p.left <= 0) continue;
+        const take = round2(Math.min(p.left, need));
+        p.left = round2(p.left - take);
+        need = round2(need - take);
+        takes.push({ holdingId: p.holdingId, take });
       }
-    }
-    // blend as FALLBACK, never as extension: when no single bracket
-    // covers even one unit, the fabricator's average IS the offer (the
-    // Helix's mixed iron reserve) — but when exact units exist, crumbs
-    // stay behind rather than blending a bonus unit (the A03 rule)
-    if (units.length === 0) {
-      const totalReserved = round2(reserved.reduce((acc, r) => acc + r.qty, 0));
-      const cut = Math.floor(totalReserved / def.qtyPerUnit + 1e-9);
-      const pool = [...reserved]
-        .sort((a, b) => b.quality - a.quality || a.qty - b.qty)
-        .map((r) => ({ holdingId: r.holdingId, quality: r.quality, left: r.qty }));
-      for (let k = 0; k < cut; k++) {
-        const takes: CraftUnitSlot['takes'] = [];
-        let need = def.qtyPerUnit;
-        let weighted = 0;
-        for (const p of pool) {
-          if (need <= 0) break;
-          if (p.left <= 0) continue;
-          const take = Math.min(p.left, need);
-          p.left = round2(p.left - take);
-          need = round2(need - take);
-          weighted += p.quality * take;
-          takes.push({ holdingId: p.holdingId, take });
-        }
-        units.push({
-          ordinal: def.ordinal,
-          name: def.name,
-          unit: def.unit,
-          quality: Math.round(weighted / def.qtyPerUnit),
-          takes,
-        });
-      }
+      units.push({ ordinal: def.ordinal, name: def.name, unit: def.unit, quality, takes });
     }
     return units;
   });
-  const craftable = perSlot.length ? Math.min(...perSlot.map((u) => u.length)) : 0;
   const out: CraftUnit[] = [];
-  for (let k = 0; k < craftable; k++) {
-    const slots = perSlot.map((u) => u[k]);
+  for (let k = 0; k < size; k++) {
     out.push({
-      productQuality: Math.round(
-        slots.reduce((acc, s) => acc + s.quality, 0) / slots.length,
-      ),
-      slots,
+      productQuality: alloc.productQuality,
+      slots: perSlot.map((u) => u[k]),
     });
   }
   return out;
 }
 
 /**
- * The best crafting location for an entry: candidates are the
- * locations its reservations touch; each is planned in isolation
- * (mats elsewhere count as non-existent — the game's rule) and the
- * richest wins. Deterministic tie-break by location uuid.
+ * The largest batch this stock fully fills, capped by the remaining
+ * wish and by the fab's queue. Linear scan down — feasibility is
+ * monotone in the batch size and the cap keeps it ≤ 6 anyway.
  */
+export function maxCraftable(entry: AllocEntry, stock: StockRow[]): number {
+  for (let n = Math.min(entry.count, FAB_BATCH_LIMIT); n >= 1; n--) {
+    const [alloc] = allocateWishlist([{ ...entry, count: n }], stock);
+    if (alloc.slots.every((s) => s.missing === 0)) return n;
+  }
+  return 0;
+}
+
 /**
  * What this entry crafts at ONE location: reallocate against only that
  * location's stock (mats elsewhere count as non-existent — the game's
- * rule), then plan the units. Independent of the wishlist's global,
- * location-blind reservation, which may have parked a slot's best
- * stock in a different hangar. The dialog calls this once a location
- * is chosen; the DB's craft_item() guard is the final enforcement.
+ * rule), then plan the batch (the full craftable size unless a smaller
+ * one is asked). Independent of the wishlist's global, location-blind
+ * reservation, which may have parked a slot's best stock in a
+ * different hangar. The DB's craft_item() guard is the final
+ * enforcement.
  */
-export function craftAtLocation(entry: AllocEntry, locationStock: StockRow[]): CraftUnit[] {
-  const [alloc] = allocateWishlist([entry], locationStock);
-  return planEntryCrafts(entry, alloc);
+export function craftAtLocation(
+  entry: AllocEntry,
+  locationStock: StockRow[],
+  size?: number,
+): CraftUnit[] {
+  const max = maxCraftable(entry, locationStock);
+  return planCraftBatch(entry, locationStock, Math.min(size ?? max, max));
 }

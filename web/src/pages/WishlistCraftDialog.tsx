@@ -1,10 +1,12 @@
 /**
  * Craft from a wishlist entry (the Stash intake, batch form). The
- * wishlist is a running target, but crafting is precise AND
+ * wishlist is a running target, but crafting is a concrete batch AND
  * location-specific (the game's rule): pick a location and the plan
  * reallocates against only the materials deposited there — mats
- * elsewhere count as non-existent. The craft_item() DB guard is the
- * final enforcement, so the dialog opens freely. Materials
+ * elsewhere count as non-existent. Each slot blends batch-wide, so
+ * changing the count replans the whole batch (the fabricator's
+ * model). The craft_item() DB guard is the final enforcement, so
+ * the dialog opens freely. Materials
  * are ALWAYS deducted here (user call 2026-08-09); items acquired
  * outside the pipeline enter via the Stash's Add loot or the
  * configurator's craft dialog with its deduct switch.
@@ -15,7 +17,9 @@ import { useCraftItem } from '@/lib/api/stash';
 import { fuzzyFilter, WORD_START_SCORE } from '@/lib/fuzzy';
 import { formatQty, round2 } from '@/lib/quantity';
 import {
-  craftAtLocation,
+  FAB_BATCH_LIMIT,
+  maxCraftable,
+  planCraftBatch,
   type AllocEntry,
   type StockRow,
 } from '@/lib/wishlistAllocation';
@@ -52,15 +56,29 @@ export function WishlistCraftDialog({
   const [locationQuery, setLocationQuery] = useState('');
   const [location, setLocation] = useState<LocationRow | null>(null);
   // mats elsewhere count as non-existent — reallocate per location
+  const craftable = useMemo(
+    () =>
+      location
+        ? maxCraftable(frozen.entry, frozen.stockByLocation.get(location.uuid) ?? [])
+        : 0,
+    [frozen, location],
+  );
+  // -1 = "full" (follow the location's craftable); clamps below
+  const [count, setCount] = useState(-1);
+  const effectiveCount = count < 0 || count > craftable ? craftable : count;
+  // averaging is batch-wide (the fabricator's model): the blend depends
+  // on the batch size, so the plan replans per count — never slices
   const plan = useMemo(
     () =>
       location
-        ? craftAtLocation(frozen.entry, frozen.stockByLocation.get(location.uuid) ?? [])
+        ? planCraftBatch(
+            frozen.entry,
+            frozen.stockByLocation.get(location.uuid) ?? [],
+            effectiveCount,
+          )
         : [],
-    [frozen, location],
+    [frozen, location, effectiveCount],
   );
-  // -1 = "full" (follow the plan length); clamps in effectiveCount
-  const [count, setCount] = useState(-1);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -77,17 +95,13 @@ export function WishlistCraftDialog({
     ? []
     : fuzzyFilter(locationQuery, storageLocations, (l) => l.name, 8, WORD_START_SCORE);
 
-  // count follows the selected location's plan (the -1 sentinel from
-  // a location pick, or a shrunken plan, both clamp here)
-  const effectiveCount = count < 0 || count > plan.length ? plan.length : count;
-
-  // the batch is uniform more often than not — aggregate the selected
-  // units per ingredient, one row per quality tier drawn from
+  // the batch is uniform (batch-wide averaging) — aggregate the units
+  // per ingredient; the tier rows collapse to one blend per slot
   const { ingredients, productMix } = useMemo(() => {
     interface Tier { quality: number; qty: number; units: number }
     const byOrdinal = new Map<number, { ordinal: number; name: string; unit: 'scu' | 'count'; tiers: Tier[] }>();
     const productMix = new Map<number, number>();
-    for (const u of plan.slice(0, effectiveCount)) {
+    for (const u of plan) {
       productMix.set(u.productQuality, (productMix.get(u.productQuality) ?? 0) + 1);
       for (const s of u.slots) {
         const rec = byOrdinal.get(s.ordinal) ??
@@ -108,7 +122,7 @@ export function WishlistCraftDialog({
       ingredients: [...byOrdinal.values()].sort((a, b) => a.ordinal - b.ordinal),
       productMix,
     };
-  }, [plan, effectiveCount]);
+  }, [plan]);
 
   const submit = async () => {
     if (!location || effectiveCount === 0) return;
@@ -162,7 +176,7 @@ export function WishlistCraftDialog({
             ×{effectiveCount}
             <button
               className={styles.counterBtn}
-              disabled={busy || effectiveCount >= plan.length}
+              disabled={busy || effectiveCount >= craftable}
               onClick={() => setCount(effectiveCount + 1)}
             >
               +
@@ -170,7 +184,10 @@ export function WishlistCraftDialog({
           </span>
           <span className={styles.max}>
             {location
-              ? `${plan.length} craftable at ${location.name}`
+              ? `${craftable} craftable at ${location.name}` +
+                (craftable === FAB_BATCH_LIMIT && frozen.entry.count > FAB_BATCH_LIMIT
+                  ? ' (fab queue cap)'
+                  : '')
               : 'pick where you craft'}
           </span>
           <button className={styles.close} title="close" disabled={busy} onClick={onClose}>
