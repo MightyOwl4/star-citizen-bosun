@@ -1,9 +1,10 @@
 /**
  * Craft from a wishlist entry (the Stash intake, batch form). The
  * wishlist is a running target, but crafting is precise AND
- * location-specific (the game's rule): the plan draws only from
- * materials deposited at the chosen location — mats elsewhere count
- * as non-existent — with the richest location preselected. Materials
+ * location-specific (the game's rule): pick a location and the plan
+ * reallocates against only the materials deposited there — mats
+ * elsewhere count as non-existent. The craft_item() DB guard is the
+ * final enforcement, so the dialog opens freely. Materials
  * are ALWAYS deducted here (user call 2026-08-09); items acquired
  * outside the pipeline enter via the Stash's Add loot or the
  * configurator's craft dialog with its deduct switch.
@@ -14,12 +15,11 @@ import { useCraftItem } from '@/lib/api/stash';
 import { fuzzyFilter, WORD_START_SCORE } from '@/lib/fuzzy';
 import { formatQty, round2 } from '@/lib/quantity';
 import {
-  planEntryCrafts,
+  craftAtLocation,
   type AllocEntry,
-  type EntryAllocation,
+  type StockRow,
 } from '@/lib/wishlistAllocation';
 import type { LocationRow } from '@/types/crafting';
-import type { HoldingRow } from '@/types/materials';
 import styles from './WishlistCraftDialog.module.scss';
 
 export function WishlistCraftDialog({
@@ -27,9 +27,7 @@ export function WishlistCraftDialog({
   itemName,
   itemUuid,
   entry,
-  alloc,
-  holdings,
-  defaultLocation,
+  stockByLocation,
   storageLocations,
   recordedBuild,
   onClose,
@@ -39,10 +37,9 @@ export function WishlistCraftDialog({
   itemName: string;
   itemUuid: string;
   entry: AllocEntry;
-  alloc: EntryAllocation;
-  holdings: HoldingRow[];
-  /** the richest crafting location, preselected */
-  defaultLocation: LocationRow | null;
+  /** holdings-as-stock grouped by location; the plan reallocates
+   * against ONE location's stock when it's picked */
+  stockByLocation: ReadonlyMap<string, StockRow[]>;
   storageLocations: LocationRow[];
   recordedBuild: string;
   onClose: () => void;
@@ -51,20 +48,19 @@ export function WishlistCraftDialog({
   // freeze the inputs at mount: each successful craft invalidates
   // holdings, which would replan the live props mid-batch under the
   // running loop — the snapshot is what the user confirmed
-  const [frozen] = useState({ entry, alloc, holdings });
+  const [frozen] = useState({ entry, stockByLocation });
   const [locationQuery, setLocationQuery] = useState('');
-  const [location, setLocation] = useState<LocationRow | null>(defaultLocation);
-  // mats elsewhere count as non-existent — the plan is per location
-  const plan = useMemo(() => {
-    if (!location) return [];
-    const eligible = new Set(
-      frozen.holdings
-        .filter((h) => h.location_uuid === location.uuid)
-        .map((h) => h.id),
-    );
-    return planEntryCrafts(frozen.entry, frozen.alloc, eligible);
-  }, [frozen, location]);
-  const [count, setCount] = useState(plan.length);
+  const [location, setLocation] = useState<LocationRow | null>(null);
+  // mats elsewhere count as non-existent — reallocate per location
+  const plan = useMemo(
+    () =>
+      location
+        ? craftAtLocation(frozen.entry, frozen.stockByLocation.get(location.uuid) ?? [])
+        : [],
+    [frozen, location],
+  );
+  // -1 = "full" (follow the plan length); clamps in effectiveCount
+  const [count, setCount] = useState(-1);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(0);
   const [error, setError] = useState<string | null>(null);

@@ -403,19 +403,11 @@ export interface CraftUnit {
  * the blend. The craftable count is the scarcest slot's cut, and
  * unit k wears the k-th best qualities across slots.
  */
-export function planEntryCrafts(
-  entry: AllocEntry,
-  alloc: EntryAllocation,
-  /** crafting is location-specific (2026-08-10): only these holding
-   * ids may feed the craft — mats elsewhere count as non-existent */
-  eligible?: ReadonlySet<number>,
-): CraftUnit[] {
+export function planEntryCrafts(entry: AllocEntry, alloc: EntryAllocation): CraftUnit[] {
   const perSlot = entry.slots.map((def) => {
     const sa = alloc.slots.find((s) => s.ordinal === def.ordinal);
     if (!sa || def.qtyPerUnit <= 0) return [];
-    const reserved = eligible
-      ? sa.reserved.filter((r) => eligible.has(r.holdingId))
-      : sa.reserved;
+    const reserved = sa.reserved;
     // bracket the reservations by quality, best first, keeping the
     // per-holding rows for the takes
     const brackets = new Map<number, Reservation[]>();
@@ -500,28 +492,15 @@ export function planEntryCrafts(
  * (mats elsewhere count as non-existent — the game's rule) and the
  * richest wins. Deterministic tie-break by location uuid.
  */
-export function bestCraftLocation(
-  entry: AllocEntry,
-  alloc: EntryAllocation,
-  locationOf: ReadonlyMap<number, string>,
-): { locationUuid: string | null; units: CraftUnit[] } {
-  const candidates = new Set<string>();
-  for (const s of alloc.slots) {
-    for (const r of s.reserved) {
-      const loc = locationOf.get(r.holdingId);
-      if (loc) candidates.add(loc);
-    }
-  }
-  let best: { locationUuid: string | null; units: CraftUnit[] } = {
-    locationUuid: null,
-    units: [],
-  };
-  for (const loc of [...candidates].sort()) {
-    const eligible = new Set(
-      [...locationOf].filter(([, l]) => l === loc).map(([id]) => id),
-    );
-    const units = planEntryCrafts(entry, alloc, eligible);
-    if (units.length > best.units.length) best = { locationUuid: loc, units };
-  }
-  return best;
+/**
+ * What this entry crafts at ONE location: reallocate against only that
+ * location's stock (mats elsewhere count as non-existent — the game's
+ * rule), then plan the units. Independent of the wishlist's global,
+ * location-blind reservation, which may have parked a slot's best
+ * stock in a different hangar. The dialog calls this once a location
+ * is chosen; the DB's craft_item() guard is the final enforcement.
+ */
+export function craftAtLocation(entry: AllocEntry, locationStock: StockRow[]): CraftUnit[] {
+  const [alloc] = allocateWishlist([entry], locationStock);
+  return planEntryCrafts(entry, alloc);
 }

@@ -43,7 +43,6 @@ import {
 } from '@/lib/trade';
 import {
   allocateWishlist,
-  bestCraftLocation,
   dynamicStep,
   slotSteps,
   type AllocEntry,
@@ -161,15 +160,18 @@ export function WishlistPage() {
     () => holdingsToStock(holdings, items),
     [holdings, items],
   );
-  // crafting is location-specific: which holding sits where
-  const locationOf = useMemo(
-    () => new Map(holdings.map((h) => [h.id, h.location_uuid])),
-    [holdings],
-  );
-  const locationsByUuid = useMemo(
-    () => new Map((locationsQ.data ?? []).map((l) => [l.uuid, l])),
-    [locationsQ.data],
-  );
+  // crafting is location-specific: the craft dialog reallocates
+  // against ONE location's stock, so pre-group it by location
+  const stockByLocation = useMemo(() => {
+    const by = new Map<string, typeof stock>();
+    for (const h of holdings) {
+      const row = holdingsToStock([h], items)[0];
+      const list = by.get(h.location_uuid) ?? [];
+      list.push(row);
+      by.set(h.location_uuid, list);
+    }
+    return by;
+  }, [holdings, items]);
 
   const allocations = useMemo(() => {
     const out = new Map<number, EntryAllocation>();
@@ -311,10 +313,6 @@ export function WishlistPage() {
                 missingCost={missingCost}
                 productValue={productValue}
                 slotBuyPrice={slotBuyPrice}
-                craftable={
-                  bestCraftLocation(r.alloc, allocations.get(r.row.id)!, locationOf)
-                    .units.length
-                }
                 onCraft={() => setCraftFor(r.row.id)}
                 bpMissing={bpFlags !== undefined && bpFlags.get(r.row.blueprint_uuid)?.owned !== true}
               />
@@ -375,21 +373,13 @@ export function WishlistPage() {
         (() => {
           const r = resolved.find((x) => x.row.id === craftFor);
           if (!r) return null;
-          const alloc = allocations.get(r.row.id)!;
-          const best = bestCraftLocation(r.alloc, alloc, locationOf);
           return (
             <WishlistCraftDialog
               entryId={r.row.id}
               itemName={itemsByUuid.get(r.outputItemUuid)?.name ?? '(unknown item)'}
               itemUuid={r.outputItemUuid}
               entry={r.alloc}
-              alloc={alloc}
-              holdings={holdings}
-              defaultLocation={
-                best.locationUuid !== null
-                  ? (locationsByUuid.get(best.locationUuid) ?? null)
-                  : null
-              }
+              stockByLocation={stockByLocation}
               storageLocations={storageLocations}
               recordedBuild={version?.build ?? ''}
               onClose={() => setCraftFor(null)}
@@ -448,7 +438,6 @@ function EntryCard({
   missingCost,
   productValue,
   slotBuyPrice,
-  craftable,
   onCraft,
   bpMissing,
 }: {
@@ -469,8 +458,6 @@ function EntryCard({
   ) => { total: number; unknown: boolean };
   productValue: (r: ResolvedEntry, quality: number) => number | null;
   slotBuyPrice: (subjectUuid: string, quality: number) => number | null;
-  /** units craftable at exact pinned qualities from current stock */
-  craftable: number;
   onCraft: () => void;
   /** the blueprint is not marked Owned — you cannot start this craft */
   bpMissing: boolean;
@@ -797,12 +784,7 @@ function EntryCard({
         </button>
         <button
           className={styles.craftBtn}
-          disabled={craftable === 0}
-          title={
-            craftable > 0
-              ? `craft up to ×${craftable} at exact pinned qualities`
-              : 'nothing craftable at exact qualities from current stock'
-          }
+          title="craft this entry — pick a location in the dialog"
           onClick={onCraft}
         >
           ⚒ Craft

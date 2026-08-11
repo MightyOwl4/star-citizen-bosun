@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   allocateWishlist,
-  bestCraftLocation,
   clickStops,
+  craftAtLocation,
   dynamicStep,
   planEntryCrafts,
   slotSteps,
@@ -453,32 +453,16 @@ describe('planEntryCrafts — precise craft units from a snapshot', () => {
     expect(units[0].slots[0].takes).toHaveLength(2);
   });
 
-  it('respects location eligibility — mats elsewhere count as non-existent', () => {
-    const def = slot({ min: 907, max: 1000, qtyPerUnit: 1 });
-    const e = entry({ count: 2, slots: [def] });
-    const hangar = row(IRON, 1000, 1);
-    const elsewhere = row(IRON, 907, 1);
-    const [a] = allocateWishlist([e], [hangar, elsewhere]);
-    expect(planEntryCrafts(e, a)).toHaveLength(2);
-    expect(planEntryCrafts(e, a, new Set([hangar.id]))).toHaveLength(1);
-    expect(planEntryCrafts(e, a, new Set())).toHaveLength(0);
-  });
-
-  it('bestCraftLocation picks the richest candidate deterministically', () => {
+  it('craftAtLocation reallocates against ONE location — not the global reservation', () => {
+    // the global allocation would reserve the q1000 across hangars; a
+    // craft only sees what is physically at the chosen location
     const def = slot({ min: 907, max: 1000, qtyPerUnit: 1 });
     const e = entry({ count: 3, slots: [def] });
-    const a1 = row(IRON, 1000, 1);
-    const b1 = row(IRON, 907, 1);
-    const b2 = row(IRON, 970, 1);
-    const [a] = allocateWishlist([e], [a1, b1, b2]);
-    const locationOf = new Map([
-      [a1.id, 'loc-a'],
-      [b1.id, 'loc-b'],
-      [b2.id, 'loc-b'],
-    ]);
-    const best = bestCraftLocation(e, a, locationOf);
-    expect(best.locationUuid).toBe('loc-b');
-    expect(best.units).toHaveLength(2);
+    const here = [row(IRON, 1000, 1), row(IRON, 970, 1)]; // loc-a stock
+    const there = [row(IRON, 907, 1)]; // loc-b stock, invisible here
+    expect(craftAtLocation(e, here)).toHaveLength(2);
+    expect(craftAtLocation(e, there)).toHaveLength(1);
+    expect(craftAtLocation(e, [])).toHaveLength(0);
   });
 
   it('never blends a bonus unit when exact cuts exist (the A03 rule)', () => {
