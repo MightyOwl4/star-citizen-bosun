@@ -39,6 +39,7 @@ const RLS_EXEMPT = new Set<string>([]);
 const AUTH_WRITE = new Set([
   'holdings',
   'holding_compositions',
+  'holding_slot_qualities', // per-slot gem qualities, own-rows via parent holding (00035)
   'craft_presets',
   'craft_preset_values',
   'refinery_orders',
