@@ -54,10 +54,10 @@ const res = await fetch(webhook, {
         url: changelogUrl,
         description,
         color: 0xd97706, // Bosun amber
+        // no embed timestamp: it renders in the viewer's timezone
+        // ("Today at 03:00" for a midnight-UTC date) and the message
+        // header already carries the real post time
         footer: { text: 'sc-bosun.space' },
-        timestamp: entry?.date
-          ? new Date(`${entry.date}T00:00:00Z`).toISOString()
-          : new Date().toISOString(),
       },
     ],
   }),
