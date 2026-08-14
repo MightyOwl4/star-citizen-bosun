@@ -46,7 +46,9 @@
 }
 
 .why {
-  max-width: 38rem;
+  // match the cards grid: 3 columns at their 260px max + 2 gaps
+  width: 100%;
+  max-width: calc(3 * 260px + 2 * var(--space-3));
   color: var(--text-secondary);
   font-size: 0.95rem;
   line-height: 1.6;
