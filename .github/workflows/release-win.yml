@@ -29,7 +29,7 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.0.1
       - name: Build Windows executable
         run: ./bin/build-win.sh "$GITHUB_REF_NAME"
       - name: Rename exe with version
