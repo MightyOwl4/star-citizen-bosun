@@ -51,7 +51,8 @@
   max-width: calc(3 * 260px + 2 * var(--space-3));
   color: var(--text-secondary);
   font-size: 0.95rem;
-  line-height: 1.6;
+  // lines run long at grid width — extra leading keeps them readable
+  line-height: 1.75;
 
   h2 {
     margin-bottom: var(--space-2);
@@ -60,7 +61,7 @@
   }
 
   p + p {
-    margin-top: var(--space-2);
+    margin-top: var(--space-3);
   }
 }
 
