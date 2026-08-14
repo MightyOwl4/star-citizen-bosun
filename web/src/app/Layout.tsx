@@ -134,6 +134,9 @@ export function Layout() {
         <NavLink to="/privacy" className={styles.footerLink}>
           Privacy
         </NavLink>
+        <NavLink to="/terms" className={styles.footerLink}>
+          Terms
+        </NavLink>
         <NavLink to="/changelog" className={styles.footerLink}>
           Changelog
         </NavLink>

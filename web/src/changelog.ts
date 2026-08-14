@@ -31,6 +31,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       {
         items: [
           'The Capture page now explains how capture actually works — screenshot, anchor matching, on-device RapidOCR, then a vocabulary reality check — plus a note on Tesseract as an optional second opinion for stubborn digits. Both engines join the credits on the Thanks page.',
+          'Bosun has Terms of Service now — the same honest register as the privacy page: free hobby project, your data is yours, no warranty, fair use. Linked in the footer.',
         ],
       },
     ],
