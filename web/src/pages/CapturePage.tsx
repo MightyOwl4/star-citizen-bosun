@@ -2,8 +2,8 @@ import { ReticleIcon } from '@/components/Icons/Icons';
 import styles from './CapturePage.module.scss';
 
 /**
- * Public teaser for the desktop companion (feature 005's capture
- * pipeline) — unabashed propaganda until public builds ship.
+ * Public page for the desktop companion (feature 005's capture
+ * pipeline) — pitch on top, download at the bottom.
  */
 export function CapturePage() {
   return (
@@ -11,7 +11,7 @@ export function CapturePage() {
       <div className={styles.hero}>
         <ReticleIcon size={64} className={styles.heroIcon} />
         <h1>Bosun Capture</h1>
-        <span className={styles.soon}>coming soon</span>
+        <span className={styles.live}>early build</span>
       </div>
 
       <p className={styles.pitch}>
@@ -54,12 +54,41 @@ export function CapturePage() {
         EULA-friendly.
       </p>
 
-      <h2>When?</h2>
+      <h2>Get it</h2>
       <p>
-        It exists and it works — it&rsquo;s ferrying real work orders
-        from Ruin Station every day. Public builds come once it survives
-        more resolutions, more terminals, and more of the &rsquo;verse&rsquo;s
-        creative lighting. Watch this page.
+        <a
+          className={styles.download}
+          href="https://github.com/MightyOwl4/bosun-releases/releases/latest"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Download for Windows
+        </a>
+      </p>
+      <p>
+        Early build, and unsigned — Windows SmartScreen will raise an
+        eyebrow the first time (&ldquo;More info&rdquo; →
+        &ldquo;Run anyway&rdquo;). Every release publishes its SHA-256
+        so you can verify exactly what you got. It&rsquo;s been ferrying
+        real work orders from Ruin Station every day, but expect rough
+        edges under the &rsquo;verse&rsquo;s creative lighting — bring
+        them to the{' '}
+        <a
+          href="https://discord.gg/T8fceZxsze"
+          target="_blank"
+          rel="noreferrer"
+        >
+          support Discord
+        </a>{' '}
+        or the{' '}
+        <a
+          href="https://github.com/MightyOwl4/bosun-releases/issues"
+          target="_blank"
+          rel="noreferrer"
+        >
+          issue tracker
+        </a>
+        .
       </p>
     </article>
   );

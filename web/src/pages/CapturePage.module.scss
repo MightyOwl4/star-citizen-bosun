@@ -15,15 +15,22 @@
   color: var(--accent);
 }
 
-.soon {
+.live {
   font-family: var(--font-mono);
   font-size: 0.72rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--warning);
-  border: 1px dashed var(--warning);
+  color: var(--accent);
+  border: 1px solid var(--accent);
   border-radius: 99px;
   padding: 2px var(--space-2);
+}
+
+.download {
+  @include mixins.btn-primary;
+  display: inline-block;
+  text-decoration: none;
+  font-size: 1rem;
 }
 
 .pitch {
