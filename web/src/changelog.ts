@@ -24,6 +24,37 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.4.3',
+    date: '2026-08-13',
+    title: 'Roll With the Patches',
+    sections: [
+      {
+        heading: 'The patch roll — game reality, mirrored',
+        items: [
+          'A minor SC version wipes consumables and ores and piles every survivor into the home location you pick at first login. Bosun now rolls with it: one wizard (Settings, or the patch-day banner) deletes the non-survivors, consolidates the rest at your home location, and optionally reopens wishlist craft progress — all in one transaction, every change in the audit log.',
+          'The defaults follow game reality — materials lost, gems and items survive per LTP — but every group is a checkbox, because the game’s edges are buggy and Bosun records what actually happened. Gems keep their recorded qualities with a reminder to spot-check: re-rolls happen.',
+          'Bosun learns a patch went live from an hourly poll of the public UEX version feed — server-side, so your browser still talks to nothing but our own backend. The rollout history is kept: every LIVE version and when it landed.',
+          'Your profile’s patch is assigned, not chosen: new profiles adopt the current LIVE version automatically, and only the roll moves it — the site-wide warning stays up until you’ve rolled (it doubles as “yes, I logged in and picked my home location”). On patch day new records stamp “4.10” immediately instead of waiting days for the synced snapshot to catch up.',
+        ],
+      },
+      {
+        heading: 'Patch awareness everywhere',
+        items: [
+          'The trade log splits at patch boundaries: a separator carries each patch’s subtotal, right in the flow — patch economies are incomparable and now they don’t visually blend. A location filter joins the filter bar.',
+          'Stash rows wear their provenance: stock recorded under an earlier patch gets a “from 4.9” badge, and a patch filter answers “what here predates the wipe”.',
+          'The configurator’s craft dialog takes an optional patch override — for items crafted before Bosun knew about the new version.',
+        ],
+      },
+      {
+        heading: 'Housekeeping',
+        items: [
+          'Long-lived tabs no longer white-page after a deploy: a failed chunk load reloads once automatically, and a tab that outlives its deployment gets a “Bosun has been updated — Reload” banner instead of surprise 404s.',
+          'Cache headers are now explicit end to end: hashed assets immutable for a year, the app shell always revalidated.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.4.2',
     date: '2026-08-12',
     title: 'Blend Like the Fab',
