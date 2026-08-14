@@ -16,6 +16,7 @@ describe('settings record conversions', () => {
       fontScale: 'large' as const,
       uexMinPremiumPct: 35,
       uexMinGainAuec: 2_500_000,
+      currentPatch: '4.10',
     };
     const rec = recordFromPrefs(prefs, 'dune');
     expect(prefsFromRecord(rec)).toEqual(prefs);
@@ -43,6 +44,8 @@ describe('settings record conversions', () => {
     expect(typeof prefs.meaningfulRowsDefault).toBe('boolean');
     expect(prefs.uexMinPremiumPct).toBe(DEFAULT_PREFERENCES.uexMinPremiumPct);
     expect(prefs.uexMinGainAuec).toBe(DEFAULT_PREFERENCES.uexMinGainAuec);
+    // any string is a legal patch stamp, but it is trimmed
+    expect(prefsFromRecord({ currentPatch: ' 4.10 ' }).currentPatch).toBe('4.10');
     expect(themeFromRecord(rec)).toBe('nightshade');
   });
 

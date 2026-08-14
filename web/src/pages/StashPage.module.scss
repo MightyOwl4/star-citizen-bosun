@@ -54,6 +54,19 @@
   font-weight: 500;
 }
 
+// 016: stock recorded under an earlier patch than the current one
+.patchBadge {
+  margin-inline-start: var(--space-2);
+  padding: 0 var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-1);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 400;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
 .qualityCol {
   width: 72px;
   font-family: var(--font-mono);

@@ -1,0 +1,30 @@
+@use '../../styles/mixins';
+
+.banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  background: var(--bg-raised);
+  border-bottom: 1px solid var(--border);
+}
+
+.warnIcon {
+  flex-shrink: 0;
+  color: var(--warning);
+}
+
+.text {
+  font-size: 0.88rem;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  color: var(--accent);
+}
+
+.rollBtn {
+  @include mixins.btn-primary;
+
+  margin-inline-start: auto;
+}

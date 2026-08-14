@@ -60,6 +60,8 @@ export const queryKeys = {
     commodities: ['prices', 'commodities'] as const,
   },
   trades: (userId: string) => ['trades', userId] as const,
+  // hourly cron-written, global like prices
+  puVersions: ['puVersions'] as const,
   blueprintFlags: (userId: string) => ['blueprintFlags', userId] as const,
   integrations: (userId: string) => ['integrations', userId] as const,
   settings: (userId: string) => ['settings', userId] as const,

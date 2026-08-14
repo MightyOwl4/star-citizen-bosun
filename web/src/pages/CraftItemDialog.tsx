@@ -9,8 +9,10 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
+import { useGameVersions } from '@/lib/api/crafting';
 import { useCraftItem } from '@/lib/api/stash';
 import { fuzzyFilter, WORD_START_SCORE } from '@/lib/fuzzy';
+import { patchNewer, patchOf } from '@/lib/patch';
 import { formatQty } from '@/lib/quantity';
 import { planCraftDeductions, type CraftIngredient } from '@/lib/stash';
 import type { HoldingRow } from '@/types/materials';
@@ -44,7 +46,21 @@ export function CraftItemDialog({
   onClose: () => void;
 }) {
   const craft = useCraftItem();
+  const { data: gameVersions = [] } = useGameVersions();
   const [deduct, setDeduct] = useState(true);
+  // 016: optional patch override — pairs with the deduct switch's use
+  // case (items crafted before Bosun tracked them, or under a patch
+  // the app doesn't stamp by default)
+  const [patchInput, setPatchInput] = useState('');
+  const effectiveBuild = patchInput.trim() || recordedBuild;
+  const knownPatches = useMemo(() => {
+    const seen = new Set<string>([patchOf(recordedBuild)]);
+    for (const v of gameVersions) seen.add(patchOf(v.build));
+    // numeric-aware, newest first ("4.10" before "4.9")
+    return [...seen]
+      .filter(Boolean)
+      .sort((a, b) => (patchNewer(a, b) ? -1 : patchNewer(b, a) ? 1 : a.localeCompare(b)));
+  }, [gameVersions, recordedBuild]);
   const [locationQuery, setLocationQuery] = useState('');
   const [location, setLocation] = useState<LocationRow | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -84,7 +100,7 @@ export function CraftItemDialog({
         itemUuid,
         quality: productQuality,
         locationUuid: location.uuid,
-        recordedBuild,
+        recordedBuild: effectiveBuild,
         slotQualities: slots.map((s) => ({ slotOrdinal: s.ordinal, quality: s.quality })),
         deductions: deduct ? plans.flatMap((p) => p.takes) : [],
       },
@@ -176,6 +192,23 @@ export function CraftItemDialog({
           </span>
           Deduct materials from inventory
         </label>
+
+        <div className={styles.patchRow}>
+          <span className={styles.label}>Patch</span>
+          <input
+            className={styles.patchInput}
+            list="craft-patch-options"
+            value={patchInput}
+            placeholder={patchOf(recordedBuild) || 'current'}
+            title="which patch this item was crafted under — leave empty for the current one"
+            onChange={(e) => setPatchInput(e.target.value)}
+          />
+          <datalist id="craft-patch-options">
+            {knownPatches.map((p) => (
+              <option key={p} value={p} />
+            ))}
+          </datalist>
+        </div>
 
         <footer className={styles.foot}>
           {error && <span className={styles.error}>{error}</span>}

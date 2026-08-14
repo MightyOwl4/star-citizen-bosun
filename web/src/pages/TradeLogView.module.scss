@@ -84,27 +84,24 @@
   @include mixins.btn-ghost;
 }
 
-.perBuild {
+// 016: the patch boundary in the time-ordered flow — patch name +
+// that patch's subtotal over the filtered slice
+.patchSep {
   display: flex;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-  margin-bottom: var(--space-2);
-}
-
-.buildChip {
-  display: inline-flex;
   align-items: baseline;
-  gap: var(--space-2);
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+  padding: var(--space-1) var(--space-2);
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: var(--radius-1);
-  padding: var(--space-1) var(--space-2);
   font-size: 0.82rem;
 }
 
-.buildName {
+.patchName {
   font-family: var(--font-mono);
-  color: var(--text-secondary);
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .trade {

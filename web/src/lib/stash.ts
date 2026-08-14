@@ -7,6 +7,7 @@
  * quality (manual adds record no slot mix).
  */
 import { evaluatePiecewise, signedPct } from '@/lib/craftQuality';
+import { patchOf } from '@/lib/patch';
 import { buildSlotMeta } from '@/lib/slotMeta';
 import { round2 } from '@/lib/quantity';
 import { uniqueItemByCommodity } from '@/lib/wishlistAllocation';
@@ -49,6 +50,9 @@ export interface StashRow {
   ingredients: StashIngredient[];
   count: number;
   entries: StashEntry[];
+  /** patch identities of the aggregated holdings (016) — usually one;
+   * merged stock recorded across patches shows them all */
+  patches: string[];
 }
 
 export interface CraftIngredient {
@@ -145,6 +149,7 @@ export function aggregateStash(
     quality: number | null;
     count: number;
     entries: StashEntry[];
+    patches: Set<string>;
   }
   const groups = new Map<string, Group>();
   for (const h of holdings) {
@@ -155,6 +160,7 @@ export function aggregateStash(
       quality: h.quality,
       count: 0,
       entries: [],
+      patches: new Set<string>(),
     };
     g.count = round2(g.count + Number(h.quantity));
     g.entries.push({
@@ -162,6 +168,7 @@ export function aggregateStash(
       locationUuid: h.location_uuid,
       quantity: Number(h.quantity),
     });
+    if (h.recorded_build) g.patches.add(patchOf(h.recorded_build));
     groups.set(key, g);
   }
 
@@ -208,6 +215,7 @@ export function aggregateStash(
         ingredients,
         count: g.count,
         entries: g.entries,
+        patches: [...g.patches].sort(),
       };
     })
     .sort(

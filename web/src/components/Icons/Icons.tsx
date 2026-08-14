@@ -121,3 +121,16 @@ export function GearIcon({ size = 24, className }: IconProps) {
     </svg>
   );
 }
+
+/** Warning — the patch banner's attention lead. */
+export function WarnTriangleIcon({ size = 24, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden className={className}>
+      <g {...strokeProps}>
+        <path d="M50,20 L86,80 L14,80 Z" />
+        <path d="M50,42 L50,60" />
+        <path d="M50,70 L50,70.5" />
+      </g>
+    </svg>
+  );
+}

@@ -15,6 +15,7 @@ describe('preferences', () => {
       fontScale: 'normal',
       uexMinPremiumPct: 50,
       uexMinGainAuec: 1_000_000,
+      currentPatch: '',
     });
   });
 
@@ -25,6 +26,7 @@ describe('preferences', () => {
       fontScale: 'large',
       uexMinPremiumPct: 30,
       uexMinGainAuec: 2_500_000,
+      currentPatch: '4.10',
     });
     expect(loadPreferences()).toEqual({
       meaningfulRowsDefault: true,
@@ -32,6 +34,7 @@ describe('preferences', () => {
       fontScale: 'large',
       uexMinPremiumPct: 30,
       uexMinGainAuec: 2_500_000,
+      currentPatch: '4.10',
     });
   });
 

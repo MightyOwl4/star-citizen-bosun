@@ -6,6 +6,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Navigate, NavLink, useParams } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
+import { useCurrentBuild } from '@/lib/currentBuild';
 import { useItems, useLocations, useMaterials } from '@/lib/api/crafting';
 import {
   aggregateCraftingMaterials,
@@ -27,6 +28,7 @@ type Tab = (typeof TABS)[number];
 export function TradePage() {
   const { tab: tabParam } = useParams();
   const { selected: version } = useGameVersion();
+  const currentBuild = useCurrentBuild(version?.build);
   const versionId = version?.id ?? null;
   const { data: materials = [] } = useMaterials(versionId);
   const { data: items = [] } = useItems(versionId);
@@ -136,7 +138,7 @@ export function TradePage() {
           commodityByItem={commodityByItem}
           allTiers={allTiers}
           book={book}
-          recordedBuild={version.build}
+          recordedBuild={currentBuild}
           onClose={() => setDialog(null)}
         />
       )}

@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
+import { useCurrentBuild } from '@/lib/currentBuild';
 import {
   useBlueprints,
   useBlueprintSlots,
@@ -71,6 +72,7 @@ interface ResolvedEntry {
 
 export function WishlistPage() {
   const { selected: version } = useGameVersion();
+  const currentBuild = useCurrentBuild(version?.build);
   const versionId = version?.id ?? null;
   const blueprintsQ = useBlueprints(versionId);
   const itemsQ = useItems(versionId);
@@ -381,7 +383,7 @@ export function WishlistPage() {
               entry={r.alloc}
               stockByLocation={stockByLocation}
               storageLocations={storageLocations}
-              recordedBuild={version?.build ?? ''}
+              recordedBuild={currentBuild}
               onClose={() => setCraftFor(null)}
             />
           );

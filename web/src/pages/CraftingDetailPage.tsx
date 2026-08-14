@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
+import { useCurrentBuild } from '@/lib/currentBuild';
 import { ElementTile } from '@/components/ElementTile/ElementTile';
 import {
   useBlueprints,
@@ -49,6 +50,7 @@ export function CraftingDetailPage() {
   const setFlags = useSetBlueprintFlags();
   const { data: integ } = useIntegration('scmdb');
   const { selected: version } = useGameVersion();
+  const currentBuild = useCurrentBuild(version?.build);
   const versionId = version?.id ?? null;
 
   const { data: blueprints = [] } = useBlueprints(versionId);
@@ -965,7 +967,7 @@ export function CraftingDetailPage() {
           holdings={holdings}
           itemByCommodity={itemByCommodity}
           storageLocations={storageLocations}
-          recordedBuild={version?.build ?? ''}
+          recordedBuild={currentBuild}
           onClose={() => setCraftOpen(false)}
         />
       )}

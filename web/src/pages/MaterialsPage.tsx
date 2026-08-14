@@ -20,6 +20,7 @@ import { displayMaterialName } from '@/lib/elementCodes';
 import { fuzzyFilter, fuzzyScore, WORD_START_SCORE } from '@/lib/fuzzy';
 import { round2 } from '@/lib/quantity';
 import { usePreferences } from '@/app/settings';
+import { useCurrentBuild } from '@/lib/currentBuild';
 import styles from './MaterialsPage.module.scss';
 
 const TABS = ['holdings', 'logistics', 'refinement'] as const;
@@ -31,6 +32,7 @@ export function MaterialsPage() {
   const { tab: tabParam } = useParams();
   const { selected: version } = useGameVersion();
   const versionId = version?.id ?? null;
+  const currentBuild = useCurrentBuild(version?.build);
   const { data: materials = [] } = useMaterials(versionId);
   const { data: items = [] } = useItems(versionId);
   const { data: locations = [] } = useLocations(versionId);
@@ -194,7 +196,7 @@ export function MaterialsPage() {
         locationsByUuid={locationsByUuid}
         storageLocations={storageLocations}
         materialsByUuid={materialsByUuid}
-        recordedBuild={version.build}
+        recordedBuild={currentBuild}
       />
 
       <section>
@@ -324,7 +326,7 @@ export function MaterialsPage() {
           materials={materials}
           storageLocations={storageLocations}
           allTiers={allTiers}
-          recordedBuild={version.build}
+          recordedBuild={currentBuild}
           onClose={() => setBulkOpen(false)}
         />
       )}

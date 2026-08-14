@@ -8,6 +8,9 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
+import { usePreferences } from '@/app/settings';
+import { effectiveCurrentPatch, useCurrentBuild } from '@/lib/currentBuild';
+import { patchNewer } from '@/lib/patch';
 import { FilterBar } from '@/components/FilterBar/FilterBar';
 import {
   useBlueprints,
@@ -43,6 +46,13 @@ const FACETS: Array<FacetDef<StashRow>> = [
   { key: 'class', all: 'all classes', get: (r) => r.classifier },
   { key: 'grade', all: 'all grades', get: (r) => r.grade },
   { key: 'size', all: 'all sizes', get: (r) => r.size, sort: (a, b) => Number(a) - Number(b) },
+  // 016: which patch the stock was recorded under; merged rows
+  // spanning patches show as "mixed"
+  {
+    key: 'patch',
+    all: 'all patches',
+    get: (r) => (r.patches.length > 1 ? 'mixed' : (r.patches[0] ?? '—')),
+  },
 ];
 
 function PinIcon() {
@@ -103,6 +113,13 @@ function LocationsDialog({
 
 export function StashPage() {
   const { selected: version } = useGameVersion();
+  const currentBuild = useCurrentBuild(version?.build);
+  const prefs = usePreferences();
+  // the stale badge: stock recorded under an older patch than the one
+  // Bosun currently tracks
+  const currentPatch = effectiveCurrentPatch(prefs.currentPatch, version?.build ?? '');
+  const stalePatches = (r: StashRow) =>
+    r.patches.filter((p) => patchNewer(currentPatch, p));
   const versionId = version?.id ?? null;
   const { data: items = [], isPending: itemsPending } = useItems(versionId);
   const { data: materials = [], isPending: matsPending } = useMaterials(versionId);
@@ -241,7 +258,17 @@ export function StashPage() {
                     if (r.bpUuid) navigate(`/crafting/${r.bpUuid}`);
                   }}
                 >
-                  <td className={styles.nameCol}>{r.name}</td>
+                  <td className={styles.nameCol}>
+                    {r.name}
+                    {stalePatches(r).length > 0 && (
+                      <span
+                        className={styles.patchBadge}
+                        title="recorded under an earlier patch — quality may have re-rolled"
+                      >
+                        from {stalePatches(r).join(', ')}
+                      </span>
+                    )}
+                  </td>
                   <td
                     className={styles.qualityCol}
                     title={r.quality !== null ? tierTitle(tierIndexFor(r.quality)) : undefined}
@@ -333,7 +360,7 @@ export function StashPage() {
           items={addableItems}
           storageLocations={storageLocations}
           allTiers={allTiers}
-          recordedBuild={version.build}
+          recordedBuild={currentBuild}
           title="Add loot"
           fixedItemQuality={500}
           onClose={() => setBulkOpen(false)}

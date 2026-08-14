@@ -4,12 +4,12 @@
  * record + stock rollback (refused when the stock has since moved —
  * the inverse is exact or not at all).
  */
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
 import { formatAuec } from '@/lib/auec';
 import { useDeleteTrade, useTrades, type Trade } from '@/lib/api/trade';
-import { filterTradeLog, tradeBalances } from '@/lib/trade';
+import { filterTradeLog, tradeBalances, tradePatch } from '@/lib/trade';
 import { displayMaterialName } from '@/lib/elementCodes';
 import { fuzzyFilter } from '@/lib/fuzzy';
 import type { ItemRow, LocationRow, MaterialRow } from '@/types/crafting';
@@ -56,13 +56,15 @@ export function TradeLogView({
     ? (chParam as (typeof FACILITIES)[number])
     : null;
   const subjects = (searchParams.get('res') ?? '').split(',').filter(Boolean);
+  const loc = searchParams.get('loc');
   const setParam = (key: string, value: string | null) => {
     const p = new URLSearchParams(searchParams);
     if (value) p.set(key, value);
     else p.delete(key);
     setSearchParams(p, { replace: true });
   };
-  const anyFilter = from !== null || to !== null || facility !== null || subjects.length > 0;
+  const anyFilter =
+    from !== null || to !== null || facility !== null || subjects.length > 0 || loc !== null;
 
   const [resQuery, setResQuery] = useState('');
   // offer only subjects that actually appear in the ledger
@@ -88,12 +90,33 @@ export function TradeLogView({
       )
     : [];
 
+  // only locations that actually appear in the ledger are offered
+  const ledgerLocations = useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const t of trades) {
+      if (t.location_uuid && !seen.has(t.location_uuid)) {
+        seen.set(t.location_uuid, locationsByUuid.get(t.location_uuid)?.name ?? '(unknown)');
+      }
+    }
+    return [...seen.entries()]
+      .map(([uuid, name]) => ({ uuid, name }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [trades, locationsByUuid]);
+
   const filtered = useMemo(
-    () => filterTradeLog(trades, { from, to, facility, subjects }),
-    [trades, from, to, facility, subjects],
+    () => filterTradeLog(trades, { from, to, facility, subjects, location: loc }),
+    [trades, from, to, facility, subjects, loc],
   );
   const total = (t: Trade) => t.lines.reduce((acc, l) => acc + Number(l.amount), 0);
   const balances = useMemo(() => tradeBalances(filtered), [filtered]);
+  // patch demarcation: separators render at every patch boundary in
+  // the time-ordered flow, each carrying that patch's subtotal over
+  // the filtered slice — but only when the log spans several patches
+  const patchTotals = useMemo(
+    () => new Map(balances.perPatch.map((p) => [p.patch, p.balance])),
+    [balances],
+  );
+  const multiPatch = balances.perPatch.length > 1;
   const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${formatAuec(Math.abs(n))}`;
 
   return (
@@ -140,6 +163,18 @@ export function TradeLogView({
             </option>
           ))}
         </select>
+        <select
+          className={styles.channelSelect}
+          value={loc ?? ''}
+          onChange={(e) => setParam('loc', e.target.value || null)}
+        >
+          <option value="">all locations</option>
+          {ledgerLocations.map((l) => (
+            <option key={l.uuid} value={l.uuid}>
+              {l.name}
+            </option>
+          ))}
+        </select>
         {subjects.map((uuid) => (
           <button
             key={uuid}
@@ -176,18 +211,6 @@ export function TradeLogView({
         )}
       </div>
 
-      {balances.perBuild.length > 1 && (
-        <div className={styles.perBuild}>
-          {balances.perBuild.map((b) => (
-            <span key={b.build} className={styles.buildChip}>
-              <span className={styles.buildName}>{b.build}</span>
-              <span className={b.balance >= 0 ? styles.balancePlus : styles.balanceMinus}>
-                {signed(b.balance)}
-              </span>
-            </span>
-          ))}
-        </div>
-      )}
       {deleteError && <p className={styles.deleteErrorLine}>{deleteError}</p>}
       {isPending && <p className={styles.hint}>loading trades…</p>}
       {!isPending && trades.length === 0 && (
@@ -196,8 +219,25 @@ export function TradeLogView({
       {!isPending && trades.length > 0 && filtered.length === 0 && (
         <p className={styles.hint}>nothing matches the filter</p>
       )}
-      {filtered.map((t) => (
-        <div key={t.id} className={styles.trade}>
+      {filtered.map((t, i) => {
+        const patch = tradePatch(t.recorded_build);
+        const boundary =
+          multiPatch && (i === 0 || patch !== tradePatch(filtered[i - 1].recorded_build));
+        return (
+        <Fragment key={t.id}>
+        {boundary && (
+          <div className={styles.patchSep}>
+            <span className={styles.patchName}>{patch}</span>
+            <span
+              className={
+                (patchTotals.get(patch) ?? 0) >= 0 ? styles.balancePlus : styles.balanceMinus
+              }
+            >
+              {signed(patchTotals.get(patch) ?? 0)} aUEC
+            </span>
+          </div>
+        )}
+        <div className={styles.trade}>
           <div className={styles.tradeHead}>
             <span className={styles.date} title={new Date(t.traded_at).toLocaleString()}>
               {new Date(t.traded_at).toLocaleDateString()}
@@ -263,7 +303,9 @@ export function TradeLogView({
             ))}
           </div>
         </div>
-      ))}
+        </Fragment>
+        );
+      })}
     </section>
   );
 }
