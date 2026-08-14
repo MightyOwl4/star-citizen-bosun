@@ -48,6 +48,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       {
         heading: 'Housekeeping',
         items: [
+          'Bosun has a support Discord now — announcements, a bug/feature-request forum, and a place to just talk shop. The invite lives in the footer; release notes post there automatically from here on.',
           'Long-lived tabs no longer white-page after a deploy: a failed chunk load reloads once automatically, and a tab that outlives its deployment gets a “Bosun has been updated — Reload” banner instead of surprise 404s.',
           'Cache headers are now explicit end to end: hashed assets immutable for a year, the app shell always revalidated.',
         ],
