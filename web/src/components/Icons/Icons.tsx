@@ -30,6 +30,20 @@ export function PickaxeIcon({ size = 24, className }: IconProps) {
   );
 }
 
+/** Treasure chest — the Stash (item holdings) section. */
+export function ChestIcon({ size = 24, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden className={className}>
+      {/* domed lid over a body, hasp at the seam — the RPG stash */}
+      <g {...strokeProps}>
+        <path d="M18,46 L18,30 Q18,18 32,18 L68,18 Q82,18 82,30 L82,46 Z" />
+        <path d="M18,46 L18,78 L82,78 L82,46" />
+        <path d="M43,46 H57 V58 H43 Z" />
+      </g>
+    </svg>
+  );
+}
+
 /** Smithing — the Crafting section. */
 export function AnvilIcon({ size = 24, className }: IconProps) {
   return (
@@ -103,6 +117,19 @@ export function GearIcon({ size = 24, className }: IconProps) {
         <circle cx="50" cy="50" r="14" />
         <path d="M50,22 L50,32 M50,68 L50,78 M78,50 L68,50 M32,50 L22,50" />
         <path d="M70,30 L63,37 M37,63 L30,70 M70,70 L63,63 M37,37 L30,30" />
+      </g>
+    </svg>
+  );
+}
+
+/** Warning — the patch banner's attention lead. */
+export function WarnTriangleIcon({ size = 24, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden className={className}>
+      <g {...strokeProps}>
+        <path d="M50,20 L86,80 L14,80 Z" />
+        <path d="M50,42 L50,60" />
+        <path d="M50,70 L50,70.5" />
       </g>
     </svg>
   );

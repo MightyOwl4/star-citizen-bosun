@@ -20,6 +20,11 @@ export interface Preferences {
    * premium, still millions on the table). Either criterion lights
    * the UEX price up in the tier table. */
   uexMinGainAuec: number;
+  /** The LIVE patch the profile tracks (016). ASSIGNED, never chosen:
+   * a new profile silently adopts the current LIVE version, and only
+   * the patch-roll wizard moves it. '' = not yet assigned (stamping
+   * falls back to the latest snapshot). Not shown in Settings. */
+  currentPatch: string;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -28,6 +33,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   fontScale: 'normal',
   uexMinPremiumPct: 50,
   uexMinGainAuec: 1_000_000,
+  currentPatch: '',
 };
 
 // -20% / normal / +20% on the root font size; index.html's boot
@@ -65,6 +71,10 @@ export function sanitizePreferences(parsed: Partial<Preferences>): Preferences {
         typeof parsed.uexMinGainAuec === 'number' && parsed.uexMinGainAuec >= 0
           ? parsed.uexMinGainAuec
           : DEFAULT_PREFERENCES.uexMinGainAuec,
+      currentPatch:
+        typeof parsed.currentPatch === 'string'
+          ? parsed.currentPatch.trim()
+          : DEFAULT_PREFERENCES.currentPatch,
     };
 }
 

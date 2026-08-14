@@ -24,6 +24,139 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.4.3',
+    date: '2026-08-13',
+    title: 'Roll With the Patches',
+    sections: [
+      {
+        heading: 'The patch roll — game reality, mirrored',
+        items: [
+          'A minor SC version wipes consumables and ores and piles every survivor into the home location you pick at first login. Bosun now rolls with it: one wizard (Settings, or the patch-day banner) deletes the non-survivors, consolidates the rest at your home location, and optionally reopens wishlist craft progress — all in one transaction, every change in the audit log.',
+          'The defaults follow game reality — materials lost, gems and items survive per LTP — but every group is a checkbox, because the game’s edges are buggy and Bosun records what actually happened. Gems keep their recorded qualities with a reminder to spot-check: re-rolls happen.',
+          'Bosun learns a patch went live from an hourly poll of the public UEX version feed — server-side, so your browser still talks to nothing but our own backend. The rollout history is kept: every LIVE version and when it landed.',
+          'Your profile’s patch is assigned, not chosen: new profiles adopt the current LIVE version automatically, and only the roll moves it — the site-wide warning stays up until you’ve rolled (it doubles as “yes, I logged in and picked my home location”). On patch day new records stamp “4.10” immediately instead of waiting days for the synced snapshot to catch up.',
+        ],
+      },
+      {
+        heading: 'Patch awareness everywhere',
+        items: [
+          'The trade log splits at patch boundaries: a separator carries each patch’s subtotal, right in the flow — patch economies are incomparable and now they don’t visually blend. A location filter joins the filter bar.',
+          'Stash rows wear their provenance: stock recorded under an earlier patch gets a “from 4.9” badge, and a patch filter answers “what here predates the wipe”.',
+          'The configurator’s craft dialog takes an optional patch override — for items crafted before Bosun knew about the new version.',
+        ],
+      },
+      {
+        heading: 'Housekeeping',
+        items: [
+          'Long-lived tabs no longer white-page after a deploy: a failed chunk load reloads once automatically, and a tab that outlives its deployment gets a “Bosun has been updated — Reload” banner instead of surprise 404s.',
+          'Cache headers are now explicit end to end: hashed assets immutable for a year, the app shell always revalidated.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '0.4.2',
+    date: '2026-08-12',
+    title: 'Blend Like the Fab',
+    sections: [
+      {
+        heading: 'Crafting — the fabricator’s real math',
+        items: [
+          'A field session at the kiosk rewrote the craft model: the fabricator fills every slot best-first across the whole batch and averages — all products of a batch come out identical, and leftover crumbs top the blend up instead of staying behind. The wishlist dialog now reproduces the kiosk’s Avg. Q to the digit.',
+          'The blend depends on the batch size, so the dialog replans as you change the count instead of slicing a fixed plan — ×1 rides the crumb high, ×3 spreads it thin.',
+          'Craftable counts rise where the old “crumbs stay behind” rule undercounted: piles too small to cut a whole unit at one quality now blend one.',
+          'Batches cap at ×6 — the fab runs 2 work orders and queues 4 more; the dialog says so when the cap is what binds.',
+        ],
+      },
+      {
+        heading: 'Looks',
+        items: [
+          'Nightshade is the default theme — petrol walls, sand accents. An explicit theme choice, local or synced, is honored exactly as before; fresh eyes just land in the branded look.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '0.4.1',
+    date: '2026-08-10',
+    title: 'Craft Where You Stand',
+    sections: [
+      {
+        heading: 'Crafting — the game’s rule, end to end',
+        items: [
+          'Crafting is location-specific: the fabricator sees only materials deposited at the crafting location — mats elsewhere count as non-existent. This also ends nondeterministic cross-hangar deductions when the same material and quality sits in several places.',
+          'The configurator’s dialog plans per “Craft at” location (cross-location numbers remain as the unpicked preview); the wishlist’s dialog reallocates against the chosen location’s own stock and reports what’s craftable there.',
+          'The database enforces it: a deduction whose holding isn’t at the crafting location rolls the whole craft back.',
+          'The card’s ⚒ button opens freely — craftability is judged where it belongs, at the location pick, not by a pre-scan that went dark whenever stock was scattered.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '0.4.0',
+    date: '2026-08-10',
+    title: 'Full Circle',
+    sections: [
+      {
+        heading: 'Stash — the loop closes',
+        items: [
+          'New section: the Stash, home of your crafted and looted gear. One row per item × quality with the Crafting library’s filters, per-slot ingredient properties valued at the quality actually crafted in, counts, and a per-location dialog.',
+          '“Add loot” registers finds and trades: pick items, count pieces — quality is stamped q500, the unknown-provenance default.',
+          'A Stash card joins the home page, and the Materials blurb stops claiming everything you hold.',
+        ],
+      },
+      {
+        heading: 'Crafting — the ⚒ button',
+        items: [
+          'The configurator crafts for real: a dialog confirms the configured qualities, shows per-ingredient availability at those exact tiers, asks where the product lands, and deducts consumed holdings — with a switch off for items acquired before Bosun tracked them.',
+          'Every craft is ONE database transaction: deduct, merge into the stash, record the slot mix. A holding that no longer covers its take rolls the whole craft back — no negatives, no partial crafts.',
+          'The wishlist crafts in batches at pinned qualities, best first — crumbs that would force a blend cap the count below the wish. But blends are the fallback: a slot with no exact-tier unit offers the fabricator’s average of its reserve instead.',
+          'Crafting fulfils the wish: entries track progress (⚒ 2/6), the remainder stops overbooking materials, and fully-crafted wishes close into a Crafted log — +1 reopens them.',
+          'A ⚠ after the name warns when the wish outruns the unlocks — blueprint not owned.',
+        ],
+      },
+      {
+        heading: 'Materials & Trade — reservations everywhere',
+        items: [
+          'Both tier tables show what the wishlist has spoken for: a red-lock second line per claimed cell and total — or flip “free stock only” to see inventory minus reservations.',
+          'The trade market splits into Minerals and Harvestables (the Materials layout, mirrored) and gains a quality window (q≥/q≤); the evaluation total follows the view.',
+          'The WTS… button composes a Discord sell post from the visible stock — best quality first, optional bold markdown, copy-ready. Reserved and unspecified-quality stock never advertise.',
+        ],
+      },
+      {
+        heading: 'Honesty patrol',
+        items: [
+          'The header product ladder dropped its lead chevron — it priced missing materials at the range minimum, which is a projection, not a craft. Rungs now light up from real stock only.',
+          'A range minimum that isn’t a tier stop no longer fabricates a rung (the Helix’s blueprint demanded q481 Sadaryx — no such thing exists).',
+        ],
+      },
+    ],
+  },
+  {
+    version: '0.3.10',
+    date: '2026-08-08',
+    title: 'The Extra Mile',
+    sections: [
+      {
+        heading: 'Wishlist — the blend grows up',
+        items: [
+          'The range is a goal, not a filter: the fabricator goes the extra mile and dredges ANY quality-specified stock to fill a ranged slot, best-first — 50× q1000 plus 8× q561 still averages a proud Σq939 instead of leaving the slot short.',
+          'Stop percents now decompose the mix: each stop shows its own bracket’s contribution to the blend, so 20 units riding at q1000 no longer inflate the q965 stop’s number.',
+          'Stops the blend has already surpassed go green — you progressed past that quality — but keep their percent in amber, the honest “this rung itself isn’t whole” color.',
+          'Covered stops are binary ✓/✗ again, and the ✗ tells the truth about the reserve: “none of the reserve sits exactly at q907” — the stock may exist, but best-first spent it elsewhere.',
+          'Σ only appears when something was actually averaged: a pure single-quality pile off the preset’s ladder renders as plain q1000, not a fake blend.',
+          'Float crumbs (0.58 + 0.1 SCU) can no longer fake an amber chevron into claiming 100%.',
+        ],
+      },
+      {
+        heading: 'Cosmetics',
+        items: [
+          'Wishlist card names are links, but they now wear the theme — no more browser visited-purple.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.3.9',
     date: '2026-08-06',
     title: 'The Fabricator’s Mix',

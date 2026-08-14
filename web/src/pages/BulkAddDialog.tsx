@@ -14,7 +14,7 @@ import { fuzzyFilter, WORD_START_SCORE } from '@/lib/fuzzy';
 import { usePreferences } from '@/app/settings';
 import { freeQualityValid } from '@/lib/quality';
 import { curatedQualityTiers } from '@/lib/qualityTiersVocab';
-import type { LocationRow, MaterialRow } from '@/types/crafting';
+import type { ItemRow, LocationRow, MaterialRow } from '@/types/crafting';
 import type { QualityTierRow } from '@/types/materials';
 import styles from './BulkAddDialog.module.scss';
 
@@ -42,18 +42,30 @@ const blankRow = (): RowState => ({ id: nextId++, query: '', subject: null, qual
 export function BulkAddDialog({
   resources,
   materials,
+  items = [],
   storageLocations,
   allTiers,
   recordedBuild,
+  title = 'Add materials',
+  fixedItemQuality,
   onClose,
 }: {
   /** The subject pool — exactly the materials the tier table displays. */
   resources: MaterialRow[];
   /** Full material catalog — used to follow refined→raw tier links. */
   materials: MaterialRow[];
+  /** Item subjects (the Stash's pool) — counted in pieces. */
+  items?: ItemRow[];
   storageLocations: LocationRow[];
   allTiers: QualityTierRow[];
   recordedBuild: string;
+  title?: string;
+  /**
+   * Stamp every ITEM row with this quality instead of asking (the
+   * Stash's loot flow: unknown provenance counts as the q500 default
+   * by design, feature 012). Material rows keep their tier pickers.
+   */
+  fixedItemQuality?: number;
   onClose: () => void;
 }) {
   const upsert = useUpsertHolding();
@@ -78,14 +90,21 @@ export function BulkAddDialog({
   }, [onClose]);
 
   const subjects = useMemo<Subject[]>(
-    () =>
-      resources.map((m) => ({
+    () => [
+      ...resources.map((m) => ({
         kind: 'material' as const,
         uuid: m.uuid,
         name: displayMaterialName(m.name),
         meta: m.kind.replace('_', ' '),
       })),
-    [resources],
+      ...items.map((i) => ({
+        kind: 'item' as const,
+        uuid: i.uuid,
+        name: i.name,
+        meta: i.type_label ?? 'item',
+      })),
+    ],
+    [resources, items],
   );
 
   // legal tier constants per subject, plus q0 — shop/mission-bought
@@ -100,6 +119,8 @@ export function BulkAddDialog({
         .map((m) => [m.refines_to_uuid!, m.uuid]),
     );
     return (s: Subject): number[] => {
+      // items have no tier constants — free 0–1000 entry
+      if (s.kind === 'item') return [];
       const uuids = new Set([s.uuid, rawByRefined.get(s.uuid)].filter(Boolean));
       let tiers = allTiers
         .filter((t) => uuids.has(t.material_uuid))
@@ -137,6 +158,8 @@ export function BulkAddDialog({
       const touched = r.subject !== null || r.query !== '' || r.qty !== '' || r.quality !== '';
       if (!touched) continue;
       const qty = Number(r.qty);
+      const stamped =
+        r.subject?.kind === 'item' && fixedItemQuality !== undefined;
       const tiers = r.subject ? tiersFor(r.subject) : [];
       // r.quality '' would coerce to 0 — q0 is legal, empty is not.
       // Subjects without synced tier constants (orphan harvestables
@@ -144,21 +167,22 @@ export function BulkAddDialog({
       // unknown-quality stock poisons every downstream computation
       // (user call 2026-07-22 — quality is mandatory for materials).
       const qualityOk =
-        tiers.length === 0
+        stamped ||
+        (tiers.length === 0
           ? freeQualityValid(r.quality)
-          : r.quality !== '' && tiers.includes(Number(r.quality));
+          : r.quality !== '' && tiers.includes(Number(r.quality)));
       if (r.subject === null || !qualityOk || !(qty > 0)) {
         incomplete += 1;
         continue;
       }
       entries.push({
         subject: r.subject,
-        quality: Number(r.quality),
+        quality: stamped ? fixedItemQuality : Number(r.quality),
         qty,
       });
     }
     return { entries, incomplete };
-  }, [rows, tiersFor]);
+  }, [rows, tiersFor, fixedItemQuality]);
 
   const canSubmit =
     location !== null && validated.entries.length > 0 && validated.incomplete === 0 && !busy;
@@ -188,7 +212,8 @@ export function BulkAddDialog({
         onClick={(e) => e.stopPropagation()}
       >
         <header className={styles.head}>
-          <h3 className={styles.title}>Add materials</h3>
+          <h3 className={styles.title}>{title}</h3>
+          {resources.length > 0 && (
           <label className={styles.unitSwitch} title="Quantity unit for all material rows">
             <span className={unitMode === 'scu' ? styles.unitActive : styles.unit}>SCU</span>
             <input
@@ -202,6 +227,7 @@ export function BulkAddDialog({
             </span>
             <span className={unitMode === 'cscu' ? styles.unitActive : styles.unit}>cSCU</span>
           </label>
+          )}
           <button className={styles.close} title="close" onClick={onClose}>
             ✕
           </button>
@@ -260,7 +286,7 @@ export function BulkAddDialog({
                   </button>
                 ) : (
                   <Autocomplete
-                    placeholder="Resource…"
+                    placeholder={resources.length === 0 ? 'Item…' : 'Resource…'}
                     query={r.query}
                     onQuery={(q) => patch(r.id, { query: q })}
                     hits={r.query ? fuzzyFilter(r.query, subjects, (s) => s.name, 6) : []}
@@ -269,11 +295,13 @@ export function BulkAddDialog({
                       patch(r.id, { subject: s, query: '', quality: '' });
                       // the input turns into the picked chip — advance
                       // focus so Tab flow continues instead of landing
-                      // back on the chip
+                      // back on the chip (stamped loot rows have no
+                      // quality control — jump straight to quantity)
                       requestAnimationFrame(() => {
-                        document
-                          .querySelector<HTMLElement>(`[data-quality="${r.id}"]`)
-                          ?.focus();
+                        (
+                          document.querySelector<HTMLElement>(`[data-quality="${r.id}"]`) ??
+                          document.querySelector<HTMLElement>(`[data-qty="${r.id}"]`)
+                        )?.focus();
                       });
                     }}
                     renderHit={(s) => (
@@ -284,7 +312,17 @@ export function BulkAddDialog({
                     )}
                   />
                 )}
-                {r.subject !== null && tiers.length === 0 ? (
+                {r.subject !== null &&
+                r.subject.kind === 'item' &&
+                fixedItemQuality !== undefined ? (
+                  // loot flow: unknown provenance = the q500 default
+                  <span
+                    className={styles.quality}
+                    title="loot of unknown provenance counts as q500"
+                  >
+                    q{fixedItemQuality}
+                  </span>
+                ) : r.subject !== null && tiers.length === 0 ? (
                   // no synced tier constants (orphan harvestables have
                   // in-game tiers our source lacks) — free 0-1000
                   // entry, blank = quality-less
@@ -320,7 +358,11 @@ export function BulkAddDialog({
                 <input
                   className={styles.qty}
                   data-qty={r.id}
-                  placeholder={unitMode === 'scu' ? 'SCU' : 'cSCU'}
+                  placeholder={
+                    r.subject?.kind === 'item'
+                      ? 'pcs'
+                      : unitMode === 'scu' ? 'SCU' : 'cSCU'
+                  }
                   inputMode="decimal"
                   value={r.qty}
                   onChange={(e) => patch(r.id, { qty: e.target.value })}

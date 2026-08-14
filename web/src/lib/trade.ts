@@ -3,6 +3,7 @@
  * synced UEX data, holdings assessment, and the sell-side stock
  * arithmetic (locations and transits both allow partial subtraction).
  */
+import { patchOf } from '@/lib/patch';
 import { uexBracketFor } from '@/lib/quality';
 import { round2 } from '@/lib/quantity';
 import type { HoldingRow, TransitCargoRow } from '@/types/materials';
@@ -323,18 +324,22 @@ export interface LogFilter {
   facility: 'commodity' | 'uex' | 'discord' | null;
   /** material/item uuids; empty = all */
   subjects: string[];
+  /** location uuid; transit-drawn sells carry no location and never
+   * match a location filter */
+  location?: string | null;
 }
 
 /**
- * Narrow the ledger: date range, channel, and resources. With a
- * resource filter active, matching trades keep ONLY their matching
- * lines — so the balance answers "how did I do on THESE goods", not
- * polluted by whatever else rode in the same deal.
+ * Narrow the ledger: date range, channel, location, and resources.
+ * With a resource filter active, matching trades keep ONLY their
+ * matching lines — so the balance answers "how did I do on THESE
+ * goods", not polluted by whatever else rode in the same deal.
  */
 export function filterTradeLog<
   T extends {
     facility: string;
     traded_at: string;
+    location_uuid: string | null;
     lines: Array<{ material_uuid: string | null; item_uuid: string | null }>;
   },
 >(trades: T[], f: LogFilter): T[] {
@@ -347,6 +352,7 @@ export function filterTradeLog<
     if (fromMs !== null && ts < fromMs) continue;
     if (toMs !== null && ts > toMs) continue;
     if (f.facility !== null && t.facility !== f.facility) continue;
+    if (f.location != null && t.location_uuid !== f.location) continue;
     if (subjects.size > 0) {
       const lines = t.lines.filter(
         (l) => subjects.has(l.material_uuid ?? '') || subjects.has(l.item_uuid ?? ''),
@@ -368,27 +374,32 @@ export interface BalanceTrade {
   lines: Array<{ amount: number }>;
 }
 
+/** The patch a trade belongs to — mixed stamps ("4.10" typed on patch
+ * day, the full build string once the snapshot syncs) group together. */
+export function tradePatch(recordedBuild: string): string {
+  return patchOf(recordedBuild) || '(unknown)';
+}
+
 /**
  * The Bosun-tracked trading balance: sells earn, buys spend. Broken
- * down per game build because patch economies are incomparable.
+ * down per patch (016 — the log's demarcation subtotals) because
+ * patch economies are incomparable.
  */
 export function tradeBalances(trades: BalanceTrade[]): {
   total: number;
-  perBuild: Array<{ build: string; balance: number }>;
+  perPatch: Array<{ patch: string; balance: number }>;
 } {
-  const perBuild = new Map<string, number>();
+  const perPatch = new Map<string, number>();
   let total = 0;
   for (const t of trades) {
     const sum = t.lines.reduce((acc, l) => acc + Number(l.amount), 0);
     const signed = t.direction === 'sell' ? sum : -sum;
     total += signed;
-    const build = t.recorded_build || '(unknown)';
-    perBuild.set(build, (perBuild.get(build) ?? 0) + signed);
+    const patch = tradePatch(t.recorded_build);
+    perPatch.set(patch, (perPatch.get(patch) ?? 0) + signed);
   }
   return {
     total,
-    perBuild: [...perBuild.entries()]
-      .map(([build, balance]) => ({ build, balance }))
-      .sort((a, b) => b.build.localeCompare(a.build)),
+    perPatch: [...perPatch.entries()].map(([patch, balance]) => ({ patch, balance })),
   };
 }

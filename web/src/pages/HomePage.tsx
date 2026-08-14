@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import { Logo } from '@/components/Logo/Logo';
 import {
   AnvilIcon,
+  ChestIcon,
   CrateIcon,
   PickaxeIcon,
   ReticleIcon,
@@ -15,8 +16,14 @@ const SECTIONS = [
   {
     to: '/materials',
     title: 'Materials',
-    blurb: 'What you hold, where it sits, and at which quality tier.',
+    blurb: 'Your ores, gems and refined stock — where they sit, and at which quality tier.',
     Icon: PickaxeIcon,
+  },
+  {
+    to: '/stash',
+    title: 'Stash',
+    blurb: 'Your crafted and looted gear — every piece, its quality, and what went into it.',
+    Icon: ChestIcon,
   },
   {
     to: '/crafting',

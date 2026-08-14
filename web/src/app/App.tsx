@@ -26,6 +26,7 @@ import { CapturePage } from '@/pages/CapturePage';
 import { PrivacyPage } from '@/pages/PrivacyPage';
 import { IntegrationScmdbPage } from '@/pages/IntegrationScmdbPage';
 import { SettingsPage } from '@/pages/SettingsPage';
+import { StashPage } from '@/pages/StashPage';
 import { ThanksPage } from '@/pages/ThanksPage';
 import { TradePage } from '@/pages/TradePage';
 import { WishlistPage } from '@/pages/WishlistPage';
@@ -45,6 +46,12 @@ export function App() {
         <Route
           path="/materials/:tab"
           element={<RequireAuth><MaterialsPage /></RequireAuth>}
+        />
+        {/* "Stash" = the player's item holdings (crafted/looted gear);
+            materials stay under /materials */}
+        <Route
+          path="/stash"
+          element={<RequireAuth><StashPage /></RequireAuth>}
         />
         <Route
           path="/crafting"

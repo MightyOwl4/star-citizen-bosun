@@ -20,7 +20,12 @@ export interface WishlistEntryRow {
   id: number;
   blueprint_uuid: string;
   preset_id: number | null;
+  /** the WISH — crafting never lowers it */
   count: number;
+  /** fulfilment (00037): remaining = count - crafted_count; nothing
+   * remaining = the entry is closed (the crafted log) */
+  crafted_count: number;
+  last_crafted_at: string | null;
   /** 0 must-have · 1 desired · 2 nice-to-have */
   tier: number;
   position: number;
@@ -48,7 +53,7 @@ export function useWishlist() {
       const entries = unwrap<WishlistEntryRow[]>(
         await supabase
           .from('wishlist_entries')
-          .select('id, blueprint_uuid, preset_id, count, tier, position')
+          .select('id, blueprint_uuid, preset_id, count, crafted_count, last_crafted_at, tier, position')
           .eq('user_id', userId)
           .order('tier')
           .order('position'),

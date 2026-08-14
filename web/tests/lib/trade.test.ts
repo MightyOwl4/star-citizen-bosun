@@ -230,6 +230,7 @@ describe('filterTradeLog', () => {
   const t = (partial: Record<string, unknown>) => ({
     facility: 'uex',
     traded_at: '2026-07-19T12:00:00Z',
+    location_uuid: 'loc-lorville' as string | null,
     lines: [
       { material_uuid: STILERON, item_uuid: null },
       { material_uuid: null, item_uuid: GEM_ITEM },
@@ -261,22 +262,47 @@ describe('filterTradeLog', () => {
     expect(got).toHaveLength(1);
     expect(got[0].lines).toEqual([{ material_uuid: STILERON, item_uuid: null }]);
   });
+
+  it('location filter: exact match only; transit sells (null) never match', () => {
+    const trades = [
+      t({}),
+      t({ location_uuid: 'loc-area18' }),
+      t({ location_uuid: null }), // drawn from a transit
+    ];
+    const got = filterTradeLog(trades, {
+      from: null, to: null, facility: null, subjects: [], location: 'loc-lorville',
+    });
+    expect(got).toHaveLength(1);
+    expect(got[0].location_uuid).toBe('loc-lorville');
+    // absent/undefined location = no filtering
+    expect(
+      filterTradeLog(trades, { from: null, to: null, facility: null, subjects: [] }),
+    ).toHaveLength(3);
+  });
 });
 
 describe('tradeBalances', () => {
-  it('sells earn, buys spend, split per build (newest first)', () => {
-    const { total, perBuild } = tradeBalances([
-      { direction: 'sell', recorded_build: '4.9.0', lines: [{ amount: 2_000_000 }, { amount: 500_000 }] },
-      { direction: 'buy', recorded_build: '4.9.0', lines: [{ amount: 300_000 }] },
+  it('sells earn, buys spend, split per patch (encounter order)', () => {
+    const { total, perPatch } = tradeBalances([
+      { direction: 'sell', recorded_build: '4.9.0-LIVE.12232306', lines: [{ amount: 2_000_000 }, { amount: 500_000 }] },
+      { direction: 'buy', recorded_build: '4.9.0-LIVE.12232306', lines: [{ amount: 300_000 }] },
       { direction: 'buy', recorded_build: '4.8.0', lines: [{ amount: 1_000_000 }] },
       { direction: 'sell', recorded_build: '', lines: [{ amount: 50_000 }] },
     ]);
     expect(total).toBe(1_250_000);
-    expect(perBuild).toEqual([
-      { build: '4.9.0', balance: 2_200_000 },
-      { build: '4.8.0', balance: -1_000_000 },
-      { build: '(unknown)', balance: 50_000 },
+    expect(perPatch).toEqual([
+      { patch: '4.9', balance: 2_200_000 },
+      { patch: '4.8', balance: -1_000_000 },
+      { patch: '(unknown)', balance: 50_000 },
     ]);
+  });
+
+  it('short wizard stamps and full build strings pool in one patch', () => {
+    const { perPatch } = tradeBalances([
+      { direction: 'sell', recorded_build: '4.10', lines: [{ amount: 100 }] },
+      { direction: 'sell', recorded_build: '4.10.0-LIVE.99999999', lines: [{ amount: 200 }] },
+    ]);
+    expect(perPatch).toEqual([{ patch: '4.10', balance: 300 }]);
   });
 });
 

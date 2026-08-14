@@ -209,6 +209,8 @@ export interface TierCell {
   /** the per-material constant for this tier (from synced tiers, or the
    * observed holding value when no tier table covers the material) */
   qualityValue: number | null;
+  /** wishlist-reserved amount inside this cell's quantity */
+  reserved?: number;
 }
 
 export interface CraftingMaterialEntry {
@@ -227,6 +229,8 @@ export interface CraftingMaterialRow {
   /** holdings recorded without a quality */
   unspecified: number;
   total: number;
+  /** wishlist-reserved amount inside `total` (any quality) */
+  reservedTotal?: number;
   entries: CraftingMaterialEntry[];
 }
 
@@ -244,6 +248,8 @@ export function aggregateCraftingMaterials(
   materials: MaterialRow[],
   items: ItemRow[],
   tiers: QualityTierRow[],
+  /** wishlist reservations per holding id — annotates cells and totals */
+  reserved?: Map<number, number>,
 ): CraftingMaterialRow[] {
   const itemToCommodity = new Map(
     items.filter((i) => i.commodity_uuid).map((i) => [i.uuid, i.commodity_uuid!]),
@@ -312,7 +318,9 @@ export function aggregateCraftingMaterials(
     const row = uuid ? rows.get(uuid) : undefined;
     if (!row) continue;
     const qty = Number(h.quantity);
+    const lockedQty = reserved?.get(h.id) ?? 0;
     row.total += qty;
+    if (lockedQty > 0) row.reservedTotal = (row.reservedTotal ?? 0) + lockedQty;
     row.entries.push({
       holdingId: h.id,
       locationUuid: h.location_uuid,
@@ -334,6 +342,7 @@ export function aggregateCraftingMaterials(
       qualityValue: tierValueByMaterial.get(tierSource)?.get(idx) ?? h.quality,
     };
     cell.quantity += qty;
+    if (lockedQty > 0) cell.reserved = (cell.reserved ?? 0) + lockedQty;
     row.perTier[idx] = cell;
   }
 

@@ -60,6 +60,9 @@
 
 .cardName {
   font-weight: 600;
+  // without an explicit color the browser's link/visited palette leaks
+  // through (blue → purple after a visit) — pin it to the theme
+  color: var(--text-primary);
 
   &:hover {
     color: var(--accent);
@@ -72,6 +75,41 @@
   border: 1px solid var(--border);
   border-radius: 999px;
   padding: 1px 8px;
+}
+
+// the wish outruns the unlocks: blueprint not owned. It belongs TO
+// the name — pull it back through the head row's gap to ~0.4em
+.bpWarn {
+  color: var(--warning);
+  font-size: 0.9rem;
+  cursor: help;
+  margin-inline-start: calc(0.4em - var(--space-3));
+}
+
+// crafting progress on an open card: ⚒ 2/6
+.craftedChip {
+  color: var(--success);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  border: 1px solid color-mix(in srgb, var(--success) 45%, transparent);
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+
+// the crafted log: fulfilled wishes, one subdued line each
+.closedRow {
+  @include mixins.panel;
+
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-3);
+  color: var(--text-secondary);
+}
+
+.closedMeta {
+  font-size: 0.82rem;
+  font-family: var(--font-mono);
 }
 
 .presetGone {
@@ -240,6 +278,14 @@
   color: var(--text-secondary);
 }
 
+// a percent on a green (surpassed) chevron keeps the incomplete-step
+// amber: the green says the mix moved past, the color says "not whole"
+.stepTipWarn {
+  margin-inline-start: 2.2em;
+  font-weight: 600;
+  color: var(--warning);
+}
+
 // in-progress: the traffic-light middle between grey and green
 .stepPart {
   background: color-mix(in srgb, var(--warning) 28%, transparent);
@@ -357,6 +403,19 @@
 
   margin-inline-start: auto;
   font-size: 0.78rem;
+}
+
+// the card's main act, footer-rightmost — the head's controls are for
+// bookkeeping, crafting deserves the accent
+.craftBtn {
+  @include mixins.btn-primary;
+
+  font-weight: 600;
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
 }
 
 // expanding footer widgets: framed by a top border, titled, closeable

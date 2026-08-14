@@ -9,18 +9,21 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
+import { useCurrentBuild } from '@/lib/currentBuild';
 import {
   useBlueprints,
   useBlueprintSlots,
   useCraftingProperties,
   useItems,
+  useLocations,
   useMaterials,
   useSlotModifiers,
   useSlotOptions,
 } from '@/lib/api/crafting';
 import { evaluatePiecewise, signedPct } from '@/lib/craftQuality';
-import type { SlotModifierRow } from '@/types/crafting';
+import { buildSlotMeta, type SlotMeta } from '@/lib/slotMeta';
 import { useAllQualityTiers, useHoldings } from '@/lib/api/materials';
+import { useBlueprintFlags } from '@/lib/api/blueprintFlags';
 import { useCommodityAverages, useMarketAverages } from '@/lib/api/prices';
 import {
   useAllPresets,
@@ -33,7 +36,6 @@ import {
   type WishlistPreset,
 } from '@/lib/api/wishlist';
 import { formatAuec } from '@/lib/auec';
-import { displayMaterialName } from '@/lib/elementCodes';
 import { formatQty } from '@/lib/quantity';
 import {
   buildPriceBook,
@@ -44,25 +46,17 @@ import {
   allocateWishlist,
   dynamicStep,
   slotSteps,
-  uniqueItemByCommodity,
   type AllocEntry,
-  type AllocSlot,
   type DynamicStep,
   type EntryAllocation,
   type SlotStep,
   type StockRow,
 } from '@/lib/wishlistAllocation';
-import { curatedQualityTiers } from '@/lib/qualityTiersVocab';
+import { buildAllocEntries, holdingsToStock, makeStopsFor } from '@/lib/wishlistResolve';
+import { WishlistCraftDialog } from './WishlistCraftDialog';
 import styles from './WishlistPage.module.scss';
 
 const TIER_LABEL = ['must have', 'desired', 'nice to have'] as const;
-
-interface SlotMeta {
-  /** the slot's (first) affected property, for display */
-  propName: string | null;
-  /** that property's modifier segments — the value curve */
-  segs: SlotModifierRow[];
-}
 
 interface ResolvedEntry {
   row: WishlistEntryRow;
@@ -78,6 +72,7 @@ interface ResolvedEntry {
 
 export function WishlistPage() {
   const { selected: version } = useGameVersion();
+  const currentBuild = useCurrentBuild(version?.build);
   const versionId = version?.id ?? null;
   const blueprintsQ = useBlueprints(versionId);
   const itemsQ = useItems(versionId);
@@ -92,6 +87,7 @@ export function WishlistPage() {
   const presetsQ = useAllPresets();
   const marketQ = useMarketAverages();
   const commodityQ = useCommodityAverages();
+  const locationsQ = useLocations(versionId);
   const blueprints = blueprintsQ.data ?? [];
   const items = itemsQ.data ?? [];
   const materials = materialsQ.data ?? [];
@@ -111,7 +107,10 @@ export function WishlistPage() {
   const calculating = [
     blueprintsQ, itemsQ, materialsQ, slotsQ, optionsQ, modifiersQ,
     propertiesQ, tiersQ, holdingsQ, wishlistQ, presetsQ, marketQ, commodityQ,
+    locationsQ,
   ].some((q) => q.isPending);
+  // owned marks: a wish whose blueprint you don't hold gets a warning
+  const { data: bpFlags } = useBlueprintFlags();
   const update = useUpdateWishlistEntry();
   const swap = useSwapWishlistPositions();
   const remove = useRemoveWishlistEntry();
@@ -122,10 +121,6 @@ export function WishlistPage() {
     [marketPrices, commodityPrices],
   );
   const itemsByUuid = useMemo(() => new Map(items.map((i) => [i.uuid, i])), [items]);
-  const materialsByUuid = useMemo(
-    () => new Map(materials.map((m) => [m.uuid, m])),
-    [materials],
-  );
   const commodityByItem = useMemo(
     () =>
       new Map(
@@ -135,143 +130,50 @@ export function WishlistPage() {
   );
 
   // tier stops keyed by the RAW ore (same linkage as the configurator)
-  const stopsFor = useMemo(() => {
-    const byMaterial = new Map<string, number[]>();
-    for (const t of allTiers) {
-      const list = byMaterial.get(t.material_uuid) ?? [];
-      list.push(t.quality_value);
-      byMaterial.set(t.material_uuid, list);
-    }
-    for (const list of byMaterial.values()) list.sort((a, b) => a - b);
-    const rawByRefined = new Map(
-      materials
-        .filter((m) => m.refines_to_uuid !== null)
-        .map((m) => [m.refines_to_uuid!, m.uuid]),
-    );
-    return (subjectUuid: string, isItem: boolean): number[] => {
-      const commodity = isItem ? commodityByItem.get(subjectUuid) : undefined;
-      const uuid = commodity ?? subjectUuid;
-      const synced = byMaterial.get(rawByRefined.get(uuid) ?? uuid);
-      if (synced && synced.length > 0) return synced;
-      // curated vocab polyfills materials the wiki has no tier data for
-      const name = materialsByUuid.get(uuid)?.name;
-      const curated = name ? curatedQualityTiers(name) : null;
-      return curated?.map((t) => t.value) ?? [];
-    };
-  }, [allTiers, materials, commodityByItem, materialsByUuid]);
+  const stopsFor = useMemo(
+    () => makeStopsFor(allTiers, materials, items),
+    [allTiers, materials, items],
+  );
 
   const resolved = useMemo<ResolvedEntry[]>(() => {
     if (!wishlist) return [];
-    const presetById = new Map(presets.map((p) => [p.id, p]));
-    const defaultByItem = new Map(
-      presets.filter((p) => p.is_default).map((p) => [p.item_uuid, p]),
-    );
-    // per-SLOT offsets (00034) — ordinal-keyed within the entry
-    const offsetsByEntry = new Map<number, Map<number, number>>();
-    for (const o of wishlist.offsets) {
-      const rec = offsetsByEntry.get(o.entry_id) ?? new Map<number, number>();
-      rec.set(o.slot_ordinal, o.priority_offset);
-      offsetsByEntry.set(o.entry_id, rec);
-    }
-
     const propNameByKey = new Map(properties.map((p) => [p.key, p.name ?? p.key]));
-    return wishlist.entries.flatMap((row) => {
-      const bp = blueprints.find((b) => b.uuid === row.blueprint_uuid);
-      if (!bp) return [];
-      // the slot's (first) property + its curve — same convention as
-      // the configurator's preset cards
-      const slotMeta = new Map<number, SlotMeta>();
-      for (const s of slots.filter((x) => x.blueprint_uuid === bp.uuid)) {
-        const mods = modifiers.filter(
-          (m) => m.blueprint_uuid === bp.uuid && m.slot_ordinal === s.ordinal,
-        );
-        const key = mods[0]?.property_key ?? null;
-        slotMeta.set(s.ordinal, {
-          propName: key ? (propNameByKey.get(key) ?? key) : null,
-          segs: key ? mods.filter((m) => m.property_key === key) : [],
-        });
-      }
-      const output = itemsByUuid.get(bp.output_item_uuid);
-      const linked = row.preset_id !== null ? (presetById.get(row.preset_id) ?? null) : null;
-      const preset = linked ?? defaultByItem.get(bp.output_item_uuid) ?? null;
-      const presetGone = row.preset_id !== null && linked === null;
-      const mode: 'precise' | 'range' = preset?.mode ?? 'precise';
-
-      const allocSlots: AllocSlot[] = slots
-        .filter((s) => s.blueprint_uuid === bp.uuid)
-        .sort((a, b) => a.ordinal - b.ordinal)
-        .flatMap((s) => {
-          const option =
-            options.find(
-              (o) => o.blueprint_uuid === bp.uuid && o.slot_ordinal === s.ordinal,
-            ) ?? null;
-          if (!option) return [];
-          const subjectUuid = option.material_uuid ?? option.item_uuid!;
-          const isItem = option.material_uuid === null;
-          const stops = stopsFor(subjectUuid, isItem);
-          const minQuality = option.min_quality ?? 0;
-          // preset value → precise or [min,max]; fallback = the T3
-          // baseline (the configurator's default)
-          const v = preset?.values.get(s.ordinal);
-          const t3 = stops[3] ?? stops[stops.length - 1] ?? 500;
-          const lo = Math.max(minQuality, v?.min ?? t3);
-          const hi = mode === 'range' && v?.max != null ? Math.max(lo, v.max) : lo;
-          const name = isItem
-            ? (itemsByUuid.get(subjectUuid)?.name ?? '(unknown)')
-            : displayMaterialName(materialsByUuid.get(subjectUuid)?.name ?? '(unknown)');
-          return [
-            {
-              ordinal: s.ordinal,
-              subjectUuid,
-              name,
-              qtyPerUnit: option.quantity,
-              unit: option.kind === 'item' ? ('count' as const) : ('scu' as const),
-              min: lo,
-              max: hi,
-              stops,
-              offset: offsetsByEntry.get(row.id)?.get(s.ordinal) ?? 0,
-            },
-          ];
-        });
-
-      return [
-        {
-          row,
-          outputItemUuid: bp.output_item_uuid,
-          outputName: output?.name ?? '(unknown item)',
-          preset,
-          presetGone,
-          mode,
-          slotMeta,
-          alloc: {
-            id: row.id,
-            tier: row.tier,
-            position: row.position,
-            count: row.count,
-            slots: allocSlots,
-          },
-        },
-      ];
+    const rowById = new Map(wishlist.entries.map((e) => [e.id, e]));
+    // the allocation entries come from the shared resolver (also the
+    // Materials page's reservation source); UI extras ride on top
+    return buildAllocEntries(
+      wishlist, presets, blueprints, slots, options, items, materials, stopsFor,
+    ).map((a) => {
+      const row = rowById.get(a.alloc.id)!;
+      return {
+        row,
+        alloc: a.alloc,
+        outputItemUuid: a.outputItemUuid,
+        outputName: itemsByUuid.get(a.outputItemUuid)?.name ?? '(unknown item)',
+        preset: a.preset,
+        presetGone: a.presetGone,
+        mode: a.mode,
+        slotMeta: buildSlotMeta(row.blueprint_uuid, slots, modifiers, propNameByKey),
+      };
     });
-  }, [wishlist, presets, blueprints, slots, options, modifiers, properties, itemsByUuid, materialsByUuid, stopsFor]);
+  }, [wishlist, presets, blueprints, slots, options, modifiers, properties, itemsByUuid, items, materials, stopsFor]);
 
-  // gem holdings live under the commodity material's uuid while the
-  // blueprint slot claims the gem ITEM — re-key them into the slots'
-  // subject space or the allocator never sees them
-  const itemByCommodity = useMemo(() => uniqueItemByCommodity(items), [items]);
   const stock = useMemo<StockRow[]>(
-    () =>
-      holdings.map((h) => ({
-        id: h.id,
-        subjectUuid:
-          h.material_uuid !== null
-            ? (itemByCommodity.get(h.material_uuid) ?? h.material_uuid)
-            : h.item_uuid!,
-        quality: h.quality,
-        quantity: Number(h.quantity),
-      })),
-    [holdings, itemByCommodity],
+    () => holdingsToStock(holdings, items),
+    [holdings, items],
   );
+  // crafting is location-specific: the craft dialog reallocates
+  // against ONE location's stock, so pre-group it by location
+  const stockByLocation = useMemo(() => {
+    const by = new Map<string, typeof stock>();
+    for (const h of holdings) {
+      const row = holdingsToStock([h], items)[0];
+      const list = by.get(h.location_uuid) ?? [];
+      list.push(row);
+      by.set(h.location_uuid, list);
+    }
+    return by;
+  }, [holdings, items]);
 
   const allocations = useMemo(() => {
     const out = new Map<number, EntryAllocation>();
@@ -322,6 +224,15 @@ export function WishlistPage() {
   // one footer widget per card: opening another closes the current one
   // (the Map holds the open widget's name per entry)
   const [openWidgets, setOpenWidgets] = useState<Map<number, string>>(new Map());
+  // the craft flow (Stash intake): which entry's craft dialog is open
+  const [craftFor, setCraftFor] = useState<number | null>(null);
+  const storageLocations = useMemo(
+    () =>
+      (locationsQ.data ?? []).filter(
+        (l) => l.has_storage && !l.name.includes('PLACEHOLDER'),
+      ),
+    [locationsQ.data],
+  );
   const setWidget = (id: number, w: string | null) =>
     setOpenWidgets((prev) => {
       const next = new Map(prev);
@@ -404,11 +315,79 @@ export function WishlistPage() {
                 missingCost={missingCost}
                 productValue={productValue}
                 slotBuyPrice={slotBuyPrice}
+                onCraft={() => setCraftFor(r.row.id)}
+                bpMissing={bpFlags !== undefined && bpFlags.get(r.row.blueprint_uuid)?.owned !== true}
               />
             ))}
           </section>
         ),
       )}
+
+      {(() => {
+        // fulfilled wishes: closed entries reserve nothing and rest here
+        const closed = (wishlist?.entries ?? []).filter(
+          (e) => e.count - e.crafted_count <= 0,
+        );
+        if (closed.length === 0) return null;
+        const nameOf = (bpUuid: string) =>
+          itemsByUuid.get(
+            blueprints.find((b) => b.uuid === bpUuid)?.output_item_uuid ?? '',
+          )?.name ?? '(unknown item)';
+        return (
+          <section className={styles.tierSection}>
+            <header className={styles.tierHead}>
+              <h2 className={styles.tierTitle}>Crafted</h2>
+              <span className={styles.tierTotal}>{closed.length} fulfilled</span>
+            </header>
+            {closed.map((e) => (
+              <div key={e.id} className={styles.closedRow}>
+                <Link className={styles.cardName} to={`/crafting/${e.blueprint_uuid}`}>
+                  {nameOf(e.blueprint_uuid)}
+                </Link>
+                <span className={styles.closedMeta}>
+                  ×{e.count} crafted
+                  {e.last_crafted_at &&
+                    ` · ${new Date(e.last_crafted_at).toLocaleDateString()}`}
+                </span>
+                <span className={styles.headControls}>
+                  <button
+                    className={styles.ctl}
+                    title="wish one more — reopens the entry"
+                    onClick={() => update.mutate({ id: e.id, count: e.count + 1 })}
+                  >
+                    +1
+                  </button>
+                  <button
+                    className={styles.ctlDanger}
+                    title="remove from the log"
+                    onClick={() => remove.mutate(e.id)}
+                  >
+                    ✕
+                  </button>
+                </span>
+              </div>
+            ))}
+          </section>
+        );
+      })()}
+
+      {craftFor !== null &&
+        (() => {
+          const r = resolved.find((x) => x.row.id === craftFor);
+          if (!r) return null;
+          return (
+            <WishlistCraftDialog
+              entryId={r.row.id}
+              itemName={itemsByUuid.get(r.outputItemUuid)?.name ?? '(unknown item)'}
+              itemUuid={r.outputItemUuid}
+              entry={r.alloc}
+              stockByLocation={stockByLocation}
+              storageLocations={storageLocations}
+              recordedBuild={currentBuild}
+              onClose={() => setCraftFor(null)}
+            />
+          );
+        })()}
     </div>
   );
 }
@@ -461,6 +440,8 @@ function EntryCard({
   missingCost,
   productValue,
   slotBuyPrice,
+  onCraft,
+  bpMissing,
 }: {
   r: ResolvedEntry;
   alloc: EntryAllocation;
@@ -479,6 +460,9 @@ function EntryCard({
   ) => { total: number; unknown: boolean };
   productValue: (r: ResolvedEntry, quality: number) => number | null;
   slotBuyPrice: (subjectUuid: string, quality: number) => number | null;
+  onCraft: () => void;
+  /** the blueprint is not marked Owned — you cannot start this craft */
+  bpMissing: boolean;
 }) {
   const cost = missingCost(alloc);
   const value = productValue(r, alloc.productQuality);
@@ -489,21 +473,6 @@ function EntryCard({
 
   const fmt = (qty: number, unit: 'scu' | 'count') =>
     unit === 'scu' ? `${formatQty(qty)} SCU` : `×${formatQty(qty)}`;
-
-  // "what could I craft right now": the blend with missing units
-  // counted at their range MINIMUM (the honest floor), per slot, then
-  // the plain craft-model mean
-  const currentQuality = (() => {
-    if (alloc.slots.length === 0) return 0;
-    const perSlot = alloc.slots.map((s) => {
-      const def = r.alloc.slots.find((d) => d.ordinal === s.ordinal)!;
-      if (s.required <= 0) return def.min;
-      const sum =
-        s.reserved.reduce((acc, x) => acc + x.quality * x.qty, 0) + s.missing * def.min;
-      return Math.round(sum / s.required);
-    });
-    return Math.round(perSlot.reduce((a, b) => a + b, 0) / perSlot.length);
-  })();
 
   // a click is as available as its scarcest slot
   const requiredByOrdinal = new Map(alloc.slots.map((s) => [s.ordinal, s.required]));
@@ -523,6 +492,14 @@ function EntryCard({
         <Link className={styles.cardName} to={`/crafting/${r.row.blueprint_uuid}`}>
           {r.outputName}
         </Link>
+        {bpMissing && (
+          <span
+            className={styles.bpWarn}
+            title="blueprint not owned — unlock it in game (and mark it Owned on Crafting) before this can be crafted"
+          >
+            ⚠
+          </span>
+        )}
         <span className={styles.presetChip}>
           {r.preset ? r.preset.name : 'T3 baseline'}
           {r.presetGone && <span className={styles.presetGone}> · linked preset gone</span>}
@@ -540,18 +517,16 @@ function EntryCard({
             +
           </button>
         </span>
+        {r.row.crafted_count > 0 && (
+          <span className={styles.craftedChip} title="crafted so far — the rest still allocates">
+            ⚒ {r.row.crafted_count}/{r.row.count}
+          </span>
+        )}
         {r.mode === 'range' ? (
           <span className={styles.productSteps}>
-            {/* the "now" chevron leads the ladder — same shape, green:
-                what the stock crafts today */}
-            <span className={styles.step}>
-              <span
-                className={styles.stepNow}
-                title="craftable right now — missing materials counted at their range minimum"
-              >
-                q{currentQuality}
-              </span>
-            </span>
+            {/* the possible climbs only — a rung lights up when real
+                stock covers it (no missing-mats projections; the old
+                lead chevron padded gaps at the range minimum and lied) */}
             {alloc.clicks?.map((c) => {
                 const ratio = clickCoverage(c);
                 const covered = ratio >= 1;
@@ -659,6 +634,9 @@ function EntryCard({
                   if (step.kind === 'calc') {
                     const { dyn: d } = step;
                     const full = d.coverage >= 1;
+                    // Σ means AVERAGED — a single-quality pile that merely
+                    // sits off the ladder is literal stock, not a calc
+                    const mixed = d.mix.length > 1;
                     const propPct = pctAt(d.quality);
                     const mixText = d.mix
                       .map((m) => `${fmt(m.qty, s.unit)} q${m.quality}`)
@@ -668,13 +646,15 @@ function EntryCard({
                         <span
                           className={full ? styles.stepNow : styles.stepPart}
                           title={
-                            `calculated — the fabricator averages the reserved mix: ${mixText} → q${d.quality}` +
+                            (mixed
+                              ? `calculated — the fabricator averages the reserved mix: ${mixText} → q${d.quality}`
+                              : `the reserve sits entirely at q${d.quality}, off the preset's ladder`) +
                             (full
                               ? ''
                               : ` — ${fmt(s.reservedTotal, s.unit)} of ${fmt(s.required, s.unit)} reserved`)
                           }
                         >
-                          Σq{d.quality}
+                          {mixed ? 'Σ' : ''}q{d.quality}
                           {propPct ? ` → ${propPct}` : ''}
                           {/* a Σ is always backed by real stock — never ✗ */}
                           <span className={styles.stepTip}>
@@ -686,18 +666,26 @@ function EntryCard({
                   }
                   const { st } = step;
                   const covered = st.missing <= 0;
-                  const partial = !covered && st.usable > 0;
-                  const price = covered ? null : slotBuyPrice(s.subjectUuid, st.quality);
+                  // the fully-reservable mix climbs PAST lower stops —
+                  // they're green (progress made), even when their own
+                  // bracket is thin or empty
+                  const surpassed =
+                    !covered && dyn !== null && dyn.coverage >= 1 && st.quality <= dyn.quality;
+                  // in-progress = this stop's OWN bracket holds reserved
+                  // stock; its percent is the contribution to the mix,
+                  // not cumulative coverage (that's the Σ's business)
+                  const partial = !covered && st.reservedAt > 0;
+                  const price = covered || surpassed ? null : slotBuyPrice(s.subjectUuid, st.quality);
                   const propPct = pctAt(st.quality);
-                  const availPct =
+                  const sharePct =
                     s.required > 0
-                      ? Math.round(Math.min(1, st.usable / s.required) * 100)
+                      ? Math.round(Math.min(1, st.reservedAt / s.required) * 100)
                       : 100;
                   return (
                     <span key={st.quality} className={styles.step}>
                       <span
                         className={
-                          covered
+                          covered || surpassed
                             ? styles.stepOk
                             : partial
                               ? styles.stepPart
@@ -707,24 +695,40 @@ function EntryCard({
                           covered
                             ? st.anchored
                               ? `q${st.quality} — stock covers this stop (${fmt(st.usable, s.unit)} usable)`
-                              : `q${st.quality} — covered by higher-quality stock; nothing held at exactly q${st.quality}`
-                            : `q${st.quality} — usable ${fmt(st.usable, s.unit)} of ${fmt(s.required, s.unit)}` +
-                              (price === null
-                                ? '; no market price for this bracket'
-                                : '')
+                              : `q${st.quality} — covered by higher-quality stock; none of the reserve sits exactly at q${st.quality}`
+                            : surpassed
+                              ? `q${st.quality} — the mix crafts past this stop (Σq${dyn.quality}); ` +
+                                (st.reservedAt > 0
+                                  ? `${fmt(st.reservedAt, s.unit)} of it reserved at this tier`
+                                  : 'nothing reserved at this tier')
+                              : `q${st.quality} — ${fmt(st.reservedAt, s.unit)} reserved at this tier; ` +
+                                `${fmt(st.usable, s.unit)} of ${fmt(s.required, s.unit)} usable toward the stop` +
+                                (price === null
+                                  ? '; no market price for this bracket'
+                                  : '')
                         }
                       >
                         q{st.quality}
                         {propPct ? ` → ${propPct}` : ''}
                         {covered ? (
+                          // covered is binary territory: ✓/✗, never a
+                          // percent — a covered stop needs no progress bar
                           st.anchored ? (
                             <span className={styles.stepTip}>✓</span>
                           ) : (
                             <span className={styles.stepTipX}>✗</span>
                           )
+                        ) : surpassed ? (
+                          st.reservedAt > 0 ? (
+                            // percent keeps the incomplete-step amber, the
+                            // chevron's green says the mix moved past it
+                            <span className={styles.stepTipWarn}>{sharePct}%</span>
+                          ) : (
+                            <span className={styles.stepTipX}>✗</span>
+                          )
                         ) : (
                           partial && (
-                            <span className={styles.stepTip}>{availPct}%</span>
+                            <span className={styles.stepTip}>{sharePct}%</span>
                           )
                         )}
                       </span>
@@ -779,6 +783,13 @@ function EntryCard({
           onClick={() => onWidget(openWidget === 'priorities' ? null : 'priorities')}
         >
           material priorities {openWidget === 'priorities' ? '▴' : '▾'}
+        </button>
+        <button
+          className={styles.craftBtn}
+          title="craft this entry — pick a location in the dialog"
+          onClick={onCraft}
+        >
+          ⚒ Craft
         </button>
       </footer>
 

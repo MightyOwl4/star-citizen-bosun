@@ -2,8 +2,8 @@
 // Components consume these as CSS variables: color: var(--text-primary).
 //
 // Four official themes, finalized 2026-07-18 (docs/palette.html shows all):
-//   Onyx       (:root, dark default) — onyx/silver structure, palette blues
-//   Nightshade (data-theme)          — petrol surfaces, sand accents
+//   Nightshade (:root, dark default) — petrol surfaces, sand accents
+//   Onyx       (data-theme)          — onyx/silver structure, palette blues
 //   Dune       (data-theme)          — onyx surfaces, sand accents
 //   Sand       (data-theme, light default) — warm ink; no blue in it
 // Brand constants: Sand Tan #e1b382 · Sand Shadow #c89666 · Night Blue
@@ -29,30 +29,29 @@
   --onyx: #49494b;
   --silver: #8e8e90;
 
-  // Surfaces (dark default — onyx family)
-  --bg: #2a2a2c; // onyx deepened
-  --bg-raised: #38383a; // onyx step between bg and border
-  --bg-hover: var(--onyx);
-  --border: #545457; // onyx lightened
-  --border-strong: #545457; // slot for higher-contrast outlines if needed
+  // Surfaces (dark default — petrol family; color lives in the walls)
+  --bg: var(--night-shadow);
+  --bg-raised: #1a444f; // night-shadow → night midpoint
+  --bg-hover: var(--night);
+  --border: #33606c; // night lightened
+  --border-strong: #33606c; // slot for higher-contrast outlines if needed
 
   // Text
-  --text-primary: #e8e6e3; // warm off-white
-  --text-secondary: var(--silver);
+  --text-primary: #ece1c8;
+  --text-secondary: #b7ab90;
 
-  // Accent — default voice of the app: the palette blues
-  --accent: #7fb0bd; // night blue lightened (accent-as-text)
-  --accent-bg: var(--night); // accent-as-fill (primary buttons)
-  --accent-pressed: var(--night-shadow);
-  --on-accent: #e8e6e3;
+  // Accent — default voice of the app: sand
+  --accent: var(--sand); // accent-as-text
+  --accent-bg: var(--sand); // accent-as-fill (primary buttons)
+  --accent-pressed: var(--sand-shadow);
+  --on-accent: var(--night-shadow);
 
   // Per-page accents — a page/layout wrapper overrides `--accent`;
-  // components only ever read var(--accent). Onyx speaks blues only
-  // (user 2026-07-18: no sand accents outside the header on Onyx);
-  // the sand-voiced themes re-point these at their own accent below.
-  --accent-ledger: #7fb0bd;
+  // components only ever read var(--accent). The themes re-point
+  // these at their own accents below.
+  --accent-ledger: var(--sand);
   --accent-pipeline: #7fb0bd;
-  --accent-wishlist: #a8c6ce; // night blue lightened further (secondary voice)
+  --accent-wishlist: #cf9542;
 
   // Status
   --danger: #cf6a4f;
@@ -80,25 +79,26 @@
   --font-mono: 'IBM Plex Mono', 'Cascadia Mono', ui-monospace, monospace;
 }
 
-// Nightshade — petrol surfaces, sand accents; color lives in the walls.
-[data-theme='nightshade'] {
-  --bg: var(--night-shadow);
-  --bg-raised: #1a444f; // night-shadow → night midpoint
-  --bg-hover: var(--night);
-  --border: #33606c; // night lightened
-  --border-strong: #33606c;
+// Onyx — onyx/silver structure, palette blues. Onyx speaks blues only
+// (user 2026-07-18: no sand accents outside the header on Onyx).
+[data-theme='onyx'] {
+  --bg: #2a2a2c; // onyx deepened
+  --bg-raised: #38383a; // onyx step between bg and border
+  --bg-hover: var(--onyx);
+  --border: #545457; // onyx lightened
+  --border-strong: #545457;
 
-  --text-primary: #ece1c8;
-  --text-secondary: #b7ab90;
+  --text-primary: #e8e6e3; // warm off-white
+  --text-secondary: var(--silver);
 
-  --accent: var(--sand);
-  --accent-bg: var(--sand);
-  --accent-pressed: var(--sand-shadow);
-  --on-accent: var(--night-shadow);
+  --accent: #7fb0bd; // night blue lightened
+  --accent-bg: var(--night);
+  --accent-pressed: var(--night-shadow);
+  --on-accent: #e8e6e3;
 
-  --accent-ledger: var(--sand);
+  --accent-ledger: #7fb0bd;
   --accent-pipeline: #7fb0bd;
-  --accent-wishlist: #cf9542;
+  --accent-wishlist: #a8c6ce; // night blue lightened further (secondary voice)
 }
 
 // Dune — onyx surfaces, sand accents; dunes at night.

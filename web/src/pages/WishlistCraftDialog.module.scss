@@ -1,0 +1,170 @@
+@use '../styles/mixins';
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgb(0 0 0 / 45%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+}
+
+.dialog {
+  @include mixins.panel;
+
+  min-width: 420px;
+  max-width: 600px;
+  max-height: 85vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.counter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+}
+
+.counterBtn {
+  @include mixins.btn-ghost;
+
+  padding: 0 7px;
+  font-size: 0.9rem;
+}
+
+.max {
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+}
+
+.close {
+  margin-inline-start: auto;
+  background: transparent;
+  border: 0;
+  color: var(--text-secondary);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--accent);
+  }
+}
+
+// what the batch yields, compact: "products: q972 ×4 · q968 ×1"
+.products {
+  margin: 0;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+}
+
+// one shared grid = pseudo-table: columns size across ALL rows, so
+// qualities, numbers, and units land in tidy columns. One row per
+// (ingredient, quality tier); the name shows once per ingredient
+.slotGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  column-gap: var(--space-3);
+  row-gap: var(--space-1);
+  align-items: baseline;
+  font-size: 0.88rem;
+}
+
+// the dashed separator, spanning the full row
+.rule {
+  grid-column: 1 / -1;
+  border-top: 1px dashed var(--border);
+}
+
+.slotName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.slotQ {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: var(--accent);
+  justify-self: end;
+}
+
+.slotQtyNum {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  justify-self: end;
+}
+
+.slotUnit {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.locationRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.label {
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+}
+
+.picked {
+  @include mixins.btn-ghost;
+}
+
+.meta {
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  margin-inline-start: var(--space-2);
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-top: var(--space-1);
+}
+
+.note {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+
+.error {
+  color: var(--danger);
+  font-size: 0.82rem;
+}
+
+.craftBtn {
+  @include mixins.btn-primary;
+
+  margin-inline-start: auto;
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+}

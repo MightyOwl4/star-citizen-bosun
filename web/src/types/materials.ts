@@ -17,6 +17,17 @@ export interface HoldingRow {
   updated_at: string;
 }
 
+/**
+ * A stashed item's per-slot ingredient qualities (00035). Absence =
+ * uniform: no rows means every slot is assumed at the holding's
+ * overall quality.
+ */
+export interface HoldingSlotQualityRow {
+  holding_id: number;
+  slot_ordinal: number;
+  quality: number;
+}
+
 export interface CompositionRow {
   holding_id: number;
   material_uuid: string;

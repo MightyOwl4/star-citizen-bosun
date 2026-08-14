@@ -28,6 +28,7 @@ export function prefsFromRecord(rec: SettingsRecord): Preferences {
     fontScale: rec.fontScale as FontScale | undefined,
     uexMinPremiumPct: num(rec.uexMinPremiumPct),
     uexMinGainAuec: num(rec.uexMinGainAuec),
+    currentPatch: rec.currentPatch,
   });
 }
 
@@ -43,6 +44,7 @@ export function recordFromPrefs(prefs: Preferences, theme: ThemeId): SettingsRec
     meaningfulRowsDefault: String(prefs.meaningfulRowsDefault),
     uexMinPremiumPct: String(prefs.uexMinPremiumPct),
     uexMinGainAuec: String(prefs.uexMinGainAuec),
+    currentPatch: prefs.currentPatch,
   };
 }
 

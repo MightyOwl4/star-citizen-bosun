@@ -14,11 +14,12 @@
  * stock always carries a quality since 00032; null-quality rows are
  * item-kind loot and count as the target for precise claims — the
  * craft-consumption rule — but can never push toward a range goal).
- * Range claims consume quality within [min, max], BEST FIRST: holding
- * 1 SCU q907 + 0.01 q1000 against 907–1000 reserves the q1000 and
- * fills with q907. Slot outcomes use the real fabricator model — the
- * quantity-weighted blend of the mix; missing units count at the goal
- * quality (that is what you would buy).
+ * Range claims consume ANY specified quality, BEST FIRST — the range
+ * is the goal, not a filter: the fabricator goes the extra mile and
+ * dredges below-range stock to fulfill (user call 2026-08-07: 50 q1000
+ * + 8 q561 must craft, averaging q939). Slot outcomes use the real
+ * fabricator model — the quantity-weighted blend of the mix; missing
+ * units count at the goal quality (that is what you would buy).
  */
 import { round2 } from '@/lib/quantity';
 
@@ -118,13 +119,16 @@ function blend(reserved: Reservation[], missing: number, target: number, require
 }
 
 /** The slot's snap stops inside [min, max]; synthesized endpoints when
- * none are known (free-mode ranges). */
+ * none are known (free-mode ranges). The range MAX earns a rung even
+ * off the ladder — it is the goal ("dream target") — but a non-stop
+ * MIN does not: no material exists between tier constants, so a click
+ * there prices fiction (the Helix's Sadaryx slot carries blueprint
+ * min_quality 481 and fabricated a weird q481 rung). */
 export function clickStops(slot: AllocSlot): number[] {
   if (!isRange(slot)) return [slot.min];
   const inRange = slot.stops.filter((v) => v >= slot.min && v <= slot.max);
   if (inRange.length === 0) return [slot.min, slot.max];
   const stops = [...inRange];
-  if (stops[0] !== slot.min) stops.unshift(slot.min);
   if (stops[stops.length - 1] !== slot.max) stops.push(slot.max);
   return stops;
 }
@@ -137,15 +141,22 @@ export interface SlotStep {
   /** some reserved stock sits exactly AT this stop — a covered but
    * unanchored stop is jumped over by higher-quality stock */
   anchored: boolean;
+  /** reserved units in THIS stop's bracket [stop, next stop) — the
+   * stop's own contribution to the mix, what its percent shows */
+  reservedAt: number;
 }
 
 /**
  * Per snap-stop coverage of ONE slot — the chevron ladder: toward a
  * stop T only reserved units with quality ≥ T count; what remains is
- * missing, priced by the caller AT T's bracket.
+ * missing, priced by the caller AT T's bracket. `reservedAt` slices
+ * the reserved mix per bracket so percents decompose the pile instead
+ * of restating cumulative coverage on every rung.
  */
 export function slotSteps(def: AllocSlot, alloc: SlotAllocation): SlotStep[] {
-  return clickStops(def).map((quality) => {
+  const stops = clickStops(def);
+  return stops.map((quality, i) => {
+    const next = stops[i + 1] ?? Infinity;
     const usable = round2(
       alloc.reserved
         .filter((r) => r.quality >= quality)
@@ -156,6 +167,11 @@ export function slotSteps(def: AllocSlot, alloc: SlotAllocation): SlotStep[] {
       usable,
       missing: round2(Math.max(0, alloc.required - usable)),
       anchored: alloc.reserved.some((r) => r.quality === quality),
+      reservedAt: round2(
+        alloc.reserved
+          .filter((r) => r.quality >= quality && r.quality < next)
+          .reduce((acc, r) => acc + r.qty, 0),
+      ),
     };
   });
 }
@@ -190,7 +206,9 @@ export function dynamicStep(def: AllocSlot, alloc: SlotAllocation): DynamicStep 
     .map(([quality, qty]) => ({ quality, qty }))
     .sort((a, b) => b.quality - a.quality);
   if (mix.length === 1 && clickStops(def).includes(mix[0].quality)) return null;
-  const total = mix.reduce((acc, m) => acc + m.qty, 0);
+  // round2 the sum — 0.58 + 0.1 is 0.6799999… in floats, and a full
+  // reservation must read coverage 1, not 0.99999 (amber "100%" bug)
+  const total = round2(mix.reduce((acc, m) => acc + m.qty, 0));
   return {
     quality: Math.round(mix.reduce((acc, m) => acc + m.quality * m.qty, 0) / total),
     mix,
@@ -262,8 +280,10 @@ export function allocateWishlist(
     for (const { entry, slot } of list) {
       const required = round2(slot.qtyPerUnit * entry.count);
       const eligible = isRange(slot)
-        ? rows
-            .filter((r) => r.quality !== null && r.quality >= slot.min && r.quality <= slot.max)
+        ? // the range is the GOAL, not a filter — best-first over all
+          // specified stock; the blend reports what the mix yields
+          rows
+            .filter((r) => r.quality !== null)
             .sort((a, b) => b.quality! - a.quality!)
         : // precise: exact quality; null-quality (item loot) counts as
           // the target, consumed after specified stock
@@ -355,4 +375,112 @@ function projectClicks(entry: AllocEntry, slots: SlotAllocation[]): ClickProject
     });
   }
   return out;
+}
+
+/**
+ * The kiosk runs 2 work orders and queues 4 (field-observed
+ * 2026-08-11) — a batch of ×N splits into N orders, so ×6 is the
+ * largest single fab job and the largest batch one blend can cover.
+ */
+export const FAB_BATCH_LIMIT = 6;
+
+export interface CraftUnitSlot {
+  ordinal: number;
+  name: string;
+  unit: 'scu' | 'count';
+  /** the batch-wide blend this unit's slot is filled at */
+  quality: number;
+  takes: { holdingId: number; take: number }[];
+}
+
+export interface CraftUnit {
+  /** plain mean of the unit's slot qualities, rounded */
+  productQuality: number;
+  slots: CraftUnitSlot[];
+}
+
+/**
+ * Crafting mimics the fabricator's batch model (field-verified
+ * 2026-08-11, the A03 kiosk): a batch of N fills each slot BEST-FIRST
+ * over the whole batch quantity (the "Max quality" autofill), and the
+ * slot's Avg. Q is the quantity-weighted blend of that fill — every
+ * product of the batch comes out identical. Averaging is batch-wide,
+ * never per unit: crumbs top the batch up (0.04 SCU of q957 lifted a
+ * q925 pair to q936) instead of staying behind — which also means the
+ * blend depends on the batch SIZE, so callers replan per size rather
+ * than slicing a fixed plan. The per-unit takes just chunk the batch
+ * fill for deduction bookkeeping (one craft_item() per unit).
+ *
+ * Returns [] when the stock cannot fully fill a batch of `size`, or
+ * when `size` exceeds what the fab can take as one job.
+ */
+export function planCraftBatch(
+  entry: AllocEntry,
+  stock: StockRow[],
+  size: number,
+): CraftUnit[] {
+  if (size <= 0 || size > FAB_BATCH_LIMIT) return [];
+  const [alloc] = allocateWishlist([{ ...entry, count: size }], stock);
+  if (alloc.slots.some((s) => s.missing > 0)) return [];
+  const perSlot = entry.slots.map((def) => {
+    const sa = alloc.slots.find((s) => s.ordinal === def.ordinal)!;
+    // missing is 0, so the blend is the reserve's own average — the
+    // batch-wide Avg. Q every unit of this slot records
+    const quality = sa.blendedQuality;
+    const pool = sa.reserved.map((r) => ({ holdingId: r.holdingId, left: r.qty }));
+    const units: CraftUnitSlot[] = [];
+    for (let k = 0; k < size; k++) {
+      const takes: CraftUnitSlot['takes'] = [];
+      let need = def.qtyPerUnit;
+      for (const p of pool) {
+        if (need <= 0) break;
+        if (p.left <= 0) continue;
+        const take = round2(Math.min(p.left, need));
+        p.left = round2(p.left - take);
+        need = round2(need - take);
+        takes.push({ holdingId: p.holdingId, take });
+      }
+      units.push({ ordinal: def.ordinal, name: def.name, unit: def.unit, quality, takes });
+    }
+    return units;
+  });
+  const out: CraftUnit[] = [];
+  for (let k = 0; k < size; k++) {
+    out.push({
+      productQuality: alloc.productQuality,
+      slots: perSlot.map((u) => u[k]),
+    });
+  }
+  return out;
+}
+
+/**
+ * The largest batch this stock fully fills, capped by the remaining
+ * wish and by the fab's queue. Linear scan down — feasibility is
+ * monotone in the batch size and the cap keeps it ≤ 6 anyway.
+ */
+export function maxCraftable(entry: AllocEntry, stock: StockRow[]): number {
+  for (let n = Math.min(entry.count, FAB_BATCH_LIMIT); n >= 1; n--) {
+    const [alloc] = allocateWishlist([{ ...entry, count: n }], stock);
+    if (alloc.slots.every((s) => s.missing === 0)) return n;
+  }
+  return 0;
+}
+
+/**
+ * What this entry crafts at ONE location: reallocate against only that
+ * location's stock (mats elsewhere count as non-existent — the game's
+ * rule), then plan the batch (the full craftable size unless a smaller
+ * one is asked). Independent of the wishlist's global, location-blind
+ * reservation, which may have parked a slot's best stock in a
+ * different hangar. The DB's craft_item() guard is the final
+ * enforcement.
+ */
+export function craftAtLocation(
+  entry: AllocEntry,
+  locationStock: StockRow[],
+  size?: number,
+): CraftUnit[] {
+  const max = maxCraftable(entry, locationStock);
+  return planCraftBatch(entry, locationStock, Math.min(size ?? max, max));
 }

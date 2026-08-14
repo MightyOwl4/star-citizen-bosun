@@ -1,0 +1,226 @@
+/**
+ * Stash aggregation (pure): item holdings → table rows. One row per
+ * (item, quality) across locations; gems stay out (they display under
+ * Materials via the commodity bridge). Ingredients come from the
+ * item's blueprint: each slot's headline property valued at the slot's
+ * stored quality — or, absent stored rows, uniformly at the row's own
+ * quality (manual adds record no slot mix).
+ */
+import { evaluatePiecewise, signedPct } from '@/lib/craftQuality';
+import { patchOf } from '@/lib/patch';
+import { buildSlotMeta } from '@/lib/slotMeta';
+import { round2 } from '@/lib/quantity';
+import { uniqueItemByCommodity } from '@/lib/wishlistAllocation';
+import type {
+  BlueprintRow,
+  CraftingPropertyRow,
+  ItemRow,
+  SlotModifierRow,
+  SlotRow,
+} from '@/types/crafting';
+import type { HoldingRow, HoldingSlotQualityRow } from '@/types/materials';
+
+export interface StashEntry {
+  holdingId: number;
+  locationUuid: string;
+  quantity: number;
+}
+
+export interface StashIngredient {
+  slotOrdinal: number;
+  propName: string | null;
+  /** the slot's quality — stored mix, else the row's own; null unknown */
+  quality: number | null;
+  /** the property's value at that quality, as "+5.66%" */
+  valuePct: string | null;
+}
+
+export interface StashRow {
+  key: string;
+  itemUuid: string;
+  /** the blueprint that crafts this item; null = not craftable */
+  bpUuid: string | null;
+  name: string;
+  quality: number | null;
+  type: string;
+  subtype: string;
+  classifier: string;
+  grade: string;
+  size: string;
+  ingredients: StashIngredient[];
+  count: number;
+  entries: StashEntry[];
+  /** patch identities of the aggregated holdings (016) — usually one;
+   * merged stock recorded across patches shows them all */
+  patches: string[];
+}
+
+export interface CraftIngredient {
+  ordinal: number;
+  /** material or item uuid, as the slot option names it */
+  subjectUuid: string;
+  /** the configured (precise) quality — deduction matches it exactly */
+  quality: number;
+  required: number;
+}
+
+export interface DeductionTake {
+  holdingId: number;
+  take: number;
+  /** what the holding drops to; 0 = the row goes away */
+  remaining: number;
+}
+
+export interface DeductionPlan {
+  ordinal: number;
+  available: number;
+  enough: boolean;
+  takes: DeductionTake[];
+}
+
+/**
+ * Plan the craft's material deductions (pure): per ingredient, which
+ * holdings to drain and by how much. Stock matches on EXACT quality —
+ * the configurator's precise value is what went into the fabricator.
+ * Crafting is location-specific (2026-08-10, the game's rule): pass a
+ * location and mats elsewhere count as non-existent; null plans over
+ * everything (the "where could I craft" preview). Gem holdings live
+ * under the commodity material's uuid while slots claim the gem ITEM
+ * (the wishlist's bridge, applied identically). Smallest holdings
+ * drain first: crafting consolidates the crumbs.
+ */
+export function planCraftDeductions(
+  ingredients: CraftIngredient[],
+  holdings: HoldingRow[],
+  itemByCommodity: Map<string, string>,
+  locationUuid: string | null = null,
+): DeductionPlan[] {
+  const subjectOf = (h: HoldingRow): string =>
+    h.material_uuid !== null
+      ? (itemByCommodity.get(h.material_uuid) ?? h.material_uuid)
+      : h.item_uuid!;
+  return ingredients.map((ing) => {
+    const rows = holdings
+      .filter(
+        (h) =>
+          h.quality === ing.quality &&
+          subjectOf(h) === ing.subjectUuid &&
+          (locationUuid === null || h.location_uuid === locationUuid),
+      )
+      .sort((a, b) => Number(a.quantity) - Number(b.quantity) || a.id - b.id);
+    const available = round2(rows.reduce((acc, h) => acc + Number(h.quantity), 0));
+    const takes: DeductionTake[] = [];
+    let left = ing.required;
+    for (const h of rows) {
+      if (left <= 0) break;
+      const qty = Number(h.quantity);
+      const take = Math.min(qty, left);
+      left = round2(left - take);
+      takes.push({ holdingId: h.id, take, remaining: round2(qty - take) });
+    }
+    return { ordinal: ing.ordinal, available, enough: left <= 0, takes };
+  });
+}
+
+export function aggregateStash(
+  holdings: HoldingRow[],
+  items: ItemRow[],
+  blueprints: BlueprintRow[],
+  slots: SlotRow[],
+  modifiers: SlotModifierRow[],
+  properties: CraftingPropertyRow[],
+  slotQualities: HoldingSlotQualityRow[],
+): StashRow[] {
+  const itemsByUuid = new Map(items.map((i) => [i.uuid, i]));
+  const bpByOutput = new Map(blueprints.map((b) => [b.output_item_uuid, b]));
+  const propNameByKey = new Map(properties.map((p) => [p.key, p.name ?? p.key]));
+  // gem items live under Materials — keep them out of the stash
+  const gemUuids = new Set(uniqueItemByCommodity(items).values());
+
+  const slotQ = new Map<number, Map<number, number>>();
+  for (const r of slotQualities) {
+    const rec = slotQ.get(r.holding_id) ?? new Map<number, number>();
+    rec.set(r.slot_ordinal, r.quality);
+    slotQ.set(r.holding_id, rec);
+  }
+
+  interface Group {
+    itemUuid: string;
+    quality: number | null;
+    count: number;
+    entries: StashEntry[];
+    patches: Set<string>;
+  }
+  const groups = new Map<string, Group>();
+  for (const h of holdings) {
+    if (h.item_uuid === null || gemUuids.has(h.item_uuid)) continue;
+    const key = `${h.item_uuid}|${h.quality ?? ''}`;
+    const g = groups.get(key) ?? {
+      itemUuid: h.item_uuid,
+      quality: h.quality,
+      count: 0,
+      entries: [],
+      patches: new Set<string>(),
+    };
+    g.count = round2(g.count + Number(h.quantity));
+    g.entries.push({
+      holdingId: h.id,
+      locationUuid: h.location_uuid,
+      quantity: Number(h.quantity),
+    });
+    if (h.recorded_build) g.patches.add(patchOf(h.recorded_build));
+    groups.set(key, g);
+  }
+
+  return [...groups.entries()]
+    .map(([key, g]) => {
+      const item = itemsByUuid.get(g.itemUuid);
+      const bp = bpByOutput.get(g.itemUuid) ?? null;
+      let ingredients: StashIngredient[] = [];
+      if (bp) {
+        const meta = buildSlotMeta(bp.uuid, slots, modifiers, propNameByKey);
+        // stored slot mix, from the first holding that recorded one
+        // (rows in a group share the same average quality; when the
+        // craft flow lands, merges will keep these consistent)
+        const stored = g.entries
+          .map((e) => slotQ.get(e.holdingId))
+          .find((m) => m !== undefined);
+        ingredients = [...meta.entries()]
+          .sort(([a], [b]) => a - b)
+          .map(([ordinal, m]) => {
+            const quality = stored?.get(ordinal) ?? g.quality;
+            const mult =
+              quality !== null && m.segs.length > 0
+                ? evaluatePiecewise(m.segs, quality)
+                : null;
+            return {
+              slotOrdinal: ordinal,
+              propName: m.propName,
+              quality,
+              valuePct: mult === null ? null : signedPct((mult - 1) * 100, 1),
+            };
+          });
+      }
+      return {
+        key,
+        itemUuid: g.itemUuid,
+        bpUuid: bp?.uuid ?? null,
+        name: item?.name ?? '(unknown item)',
+        quality: g.quality,
+        type: item?.type_label ?? bp?.fab_type ?? '—',
+        subtype: item?.sub_type_label ?? bp?.fab_subtype ?? '—',
+        classifier: item?.classifier ?? '—',
+        grade: item?.grade ?? '—',
+        size: item?.size !== null && item?.size !== undefined ? String(item.size) : '—',
+        ingredients,
+        count: g.count,
+        entries: g.entries,
+        patches: [...g.patches].sort(),
+      };
+    })
+    .sort(
+      (a, b) =>
+        a.name.localeCompare(b.name) ||
+        (b.quality ?? -1) - (a.quality ?? -1),
+    );
+}

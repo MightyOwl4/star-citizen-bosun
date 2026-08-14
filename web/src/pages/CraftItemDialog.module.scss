@@ -1,0 +1,207 @@
+@use '../styles/mixins';
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgb(0 0 0 / 45%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+}
+
+.dialog {
+  @include mixins.panel;
+
+  min-width: 380px;
+  max-width: 540px;
+  max-height: 85vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.product {
+  font-family: var(--font-mono);
+  color: var(--accent);
+}
+
+.close {
+  margin-inline-start: auto;
+  background: transparent;
+  border: 0;
+  color: var(--text-secondary);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--accent);
+  }
+}
+
+.slotRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  gap: var(--space-2);
+  align-items: baseline;
+  font-size: 0.88rem;
+
+  &:not(:last-child) {
+    border-bottom: 1px dashed var(--border);
+    padding-bottom: var(--space-1);
+  }
+}
+
+.slotName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.slotQty,
+.slotQ {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.slotQ {
+  color: var(--accent);
+}
+
+.haveOk,
+.haveShort {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.haveOk {
+  color: var(--text-secondary);
+}
+
+.haveShort {
+  color: var(--warning);
+}
+
+.locationRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+// 016: optional patch override (datalist input)
+.patchRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.patchInput {
+  @include mixins.control;
+
+  width: 8.5rem;
+  font-family: var(--font-mono);
+}
+
+.label {
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+}
+
+.picked {
+  @include mixins.btn-ghost;
+}
+
+.meta {
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  margin-inline-start: var(--space-2);
+}
+
+.deductRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 0.88rem;
+  cursor: pointer;
+  user-select: none;
+}
+
+.switchInput {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.switchTrack {
+  width: 34px;
+  height: 18px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-raised);
+  display: inline-flex;
+  align-items: center;
+  padding: 1px;
+  transition: background 0.15s ease;
+}
+
+.switchInput:checked + .switchTrack {
+  background: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.switchKnob {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--text-secondary);
+  transition: transform 0.15s ease;
+}
+
+.switchInput:checked + .switchTrack .switchKnob {
+  transform: translateX(15px);
+  background: var(--accent);
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-top: var(--space-1);
+}
+
+.warn {
+  color: var(--warning);
+  font-size: 0.82rem;
+}
+
+.error {
+  color: var(--danger);
+  font-size: 0.82rem;
+}
+
+.craftBtn {
+  @include mixins.btn-primary;
+
+  margin-inline-start: auto;
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+}

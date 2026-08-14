@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { formatAuecShort } from '@/lib/auec';
 import { QUALITY_BRACKETS, tierTitle } from '@/lib/quality';
-import { formatQty } from '@/lib/quantity';
+import { formatQty, round2 } from '@/lib/quantity';
 import styles from './TierTable.module.scss';
 
 // Highest quality first — the tiers players chase lead the table.
@@ -10,6 +10,9 @@ const TIERS_DESC = Array.from({ length: 8 }, (_, i) => 7 - i);
 export interface TierCell {
   quantity: number;
   qualityValue: number | null;
+  /** wishlist-reserved amount inside `quantity` — renders as a locked
+   * second line under the primary quantity */
+  reserved?: number;
   /** kiosk vs UEX bucket totals + the user's worth-the-trip verdict */
   trade?: { kioskTotal: number | null; uexTotal: number | null; worth: boolean };
 }
@@ -21,9 +24,22 @@ export interface TierTableRow {
   /** indexed by tier 0–7 (the table renders them descending) */
   perTier: ReadonlyArray<TierCell | null>;
   total: number;
+  /** wishlist-reserved amount inside `total` */
+  reservedTotal?: number;
   unit: 'scu' | 'count';
   /** optional trailing actions cell; column appears if any row has one */
   actions?: ReactNode;
+}
+
+function LockIcon() {
+  return (
+    <svg width={9} height={9} viewBox="0 0 100 100" aria-hidden>
+      <g fill="none" stroke="currentColor" strokeWidth={12} strokeLinejoin="round">
+        <rect x="20" y="45" width="60" height="42" rx="8" />
+        <path d="M33,45 V32 C33,20 40,12 50,12 C60,12 67,20 67,32 V45" />
+      </g>
+    </svg>
+  );
 }
 
 /**
@@ -89,6 +105,14 @@ export function TierTable({
                           {cell.qualityValue !== null && (
                             <span className={styles.q}>q{cell.qualityValue}</span>
                           )}
+                          {cell.reserved !== undefined && cell.reserved > 0 && (
+                            <span
+                              className={styles.reservedLine}
+                              title="reserved by wishlist plans"
+                            >
+                              <LockIcon /> {formatQty(cell.reserved)}
+                            </span>
+                          )}
                           {cell.trade &&
                             (cell.trade.kioskTotal !== null || cell.trade.uexTotal !== null) && (
                               <span className={styles.tradeLine}>
@@ -125,6 +149,14 @@ export function TierTable({
                 })}
                 <td className={styles.total}>
                   {row.total > 0 ? `${formatQty(row.total)} ${unitLabel}` : '—'}
+                  {row.reservedTotal !== undefined && row.reservedTotal > 0 && (
+                    <span
+                      className={styles.reservedLine}
+                      title="reserved by wishlist plans"
+                    >
+                      <LockIcon /> {formatQty(round2(row.reservedTotal))}
+                    </span>
+                  )}
                 </td>
                 {hasActions && <td className={styles.actions}>{row.actions}</td>}
               </tr>

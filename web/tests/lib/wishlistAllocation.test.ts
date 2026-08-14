@@ -3,7 +3,10 @@ import { describe, expect, it } from 'vitest';
 import {
   allocateWishlist,
   clickStops,
+  craftAtLocation,
   dynamicStep,
+  maxCraftable,
+  planCraftBatch,
   slotSteps,
   uniqueItemByCommodity,
   type AllocEntry,
@@ -64,8 +67,28 @@ describe('slotSteps — the chevron ladder', () => {
     const stock = [row(IRON, 907, 2)];
     const [a] = allocateWishlist([entry({ slots: [def] })], stock);
     expect(slotSteps(def, a.slots[0])).toEqual([
-      { quality: 907, usable: 1, missing: 0, anchored: true },
+      { quality: 907, usable: 1, missing: 0, anchored: true, reservedAt: 1 },
     ]);
+  });
+
+  it('percents decompose the mix: reservedAt slices per bracket (the Feyn case)', () => {
+    // ×58 needed at 906–1000; 20 q1000 + 21 q965 + 40 q880 held →
+    // reserve 20@1000 + 21@965 + 17@880 (dredged below range)
+    const def = slot({ subjectUuid: 'item-feyn', name: 'Feynmaline', unit: 'count', qtyPerUnit: 58, min: 906, max: 1000, stops: [906, 965, 1000] });
+    const stock = [row('item-feyn', 880, 40), row('item-feyn', 965, 21), row('item-feyn', 1000, 20)];
+    const [a] = allocateWishlist([entry({ slots: [def] })], stock);
+    expect(a.slots[0].missing).toBe(0);
+    expect(slotSteps(def, a.slots[0])).toEqual([
+      // 906's bracket is empty — the q880 dredge lives in the Σ, not here
+      { quality: 906, usable: 41, missing: 17, anchored: false, reservedAt: 0 },
+      { quality: 965, usable: 41, missing: 17, anchored: true, reservedAt: 21 },
+      { quality: 1000, usable: 20, missing: 38, anchored: true, reservedAt: 20 },
+    ]);
+    expect(dynamicStep(def, a.slots[0])).toEqual({
+      quality: 952, // (20000 + 20265 + 17·880) / 58 = 952.2
+      mix: [{ quality: 1000, qty: 20 }, { quality: 965, qty: 21 }, { quality: 880, qty: 17 }],
+      coverage: 1,
+    });
   });
 
   it('a ✓ needs stock exactly AT the stop; jumped-over stops are unanchored', () => {
@@ -123,6 +146,17 @@ describe('dynamicStep — the fabricator-mix Σ chevron', () => {
     });
   });
 
+  it('a full reservation reads coverage 1 despite float crumbs', () => {
+    // 0.58 + 0.1 = 0.6799999… in floats; the field bug showed an amber
+    // Σ wearing "100%" (Stileron 0.68 SCU, 2026-08-07)
+    const def = slot({ min: 972, max: 1000, qtyPerUnit: 0.68, stops: [972, 1000] });
+    const stock = [row(IRON, 947, 0.58), row(IRON, 874, 0.1)];
+    const [a] = allocateWishlist([entry({ slots: [def] })], stock);
+    const d = dynamicStep(def, a.slots[0])!;
+    expect(d.coverage).toBe(1);
+    expect(d.quality).toBe(936); // (0.58·947 + 0.1·874) / 0.68
+  });
+
   it('nothing reserved → nothing to average', () => {
     const def = slot({ min: 874, max: 907, stops: [874, 907] });
     const [a] = allocateWishlist([entry({ slots: [def] })], []);
@@ -167,17 +201,33 @@ describe('allocateWishlist — range claims', () => {
     expect(s.blendedQuality).toBe(Math.round(0.01 * 1000 + 0.99 * 907));
   });
 
-  it('ignores out-of-range and null-quality stock; missing counts at the goal', () => {
+  it('the range is a goal, not a filter: below-range stock fills the mix', () => {
+    // the fabricator goes the extra mile (user call 2026-08-07) —
+    // null-quality loot still never pushes toward a range
     const stock = [row(IRON, 747, 10), row(IRON, null, 10), row(IRON, 907, 0.4)];
     const [a] = allocateWishlist(
       [entry({ slots: [slot({ min: 907, max: 1000 })] })],
       stock,
     );
     const s = a.slots[0];
-    expect(s.reservedTotal).toBe(0.4);
-    expect(s.missing).toBe(0.6);
-    // 0.4·907 + 0.6·1000 (you would buy at the goal)
-    expect(s.blendedQuality).toBe(Math.round(0.4 * 907 + 0.6 * 1000));
+    expect(s.reserved).toEqual([
+      { holdingId: expect.any(Number), quality: 907, qty: 0.4 },
+      { holdingId: expect.any(Number), quality: 747, qty: 0.6 },
+    ]);
+    expect(s.missing).toBe(0);
+    expect(s.blendedQuality).toBe(Math.round(0.4 * 907 + 0.6 * 747));
+  });
+
+  it('50 q1000 + 8 q561 toward ×58 at 965–1000 crafts at Σq939', () => {
+    const def = slot({ subjectUuid: 'item-feyn', name: 'Feynmaline', unit: 'count', qtyPerUnit: 58, min: 965, max: 1000, stops: [965, 1000] });
+    const stock = [row('item-feyn', 1000, 50), row('item-feyn', 561, 8)];
+    const [a] = allocateWishlist([entry({ slots: [def] })], stock);
+    expect(a.slots[0].missing).toBe(0);
+    expect(dynamicStep(def, a.slots[0])).toEqual({
+      quality: 939, // (50·1000 + 8·561) / 58 = 939.4
+      mix: [{ quality: 1000, qty: 50 }, { quality: 561, qty: 8 }],
+      coverage: 1,
+    });
   });
 });
 
@@ -263,7 +313,10 @@ describe('allocateWishlist — competition', () => {
 describe('per-click projections', () => {
   it('clickStops keeps in-range stops and synthesizes free-range endpoints', () => {
     expect(clickStops(slot({ min: 907, max: 1000 }))).toEqual([907, 1000]);
-    expect(clickStops(slot({ min: 800, max: 1000 }))).toEqual([800, 907, 1000]);
+    // a non-stop MIN earns no rung — nothing exists between tier
+    // constants (the Helix q481 case); the MAX is the goal and does
+    expect(clickStops(slot({ min: 800, max: 1000 }))).toEqual([907, 1000]);
+    expect(clickStops(slot({ min: 800, max: 975 }))).toEqual([907, 975]);
     expect(clickStops(slot({ min: 300, max: 400, stops: [] }))).toEqual([300, 400]);
     expect(clickStops(slot({}))).toEqual([907]); // precise
   });
@@ -339,5 +392,112 @@ describe('uniqueItemByCommodity — the gem bridge', () => {
     expect(a.slots[0].reserved).toEqual([
       { holdingId: expect.any(Number), quality: 959, qty: 1 },
     ]);
+  });
+});
+
+describe('planCraftBatch — the fabricator batch model', () => {
+  it('fills best-first across the batch and blends — crumbs top up the mix', () => {
+    // the A03 kiosk, field data 2026-08-11: a 0.04 SCU q957 crumb over
+    // q925 stock, 0.06/unit — a ×2 batch takes 0.04 + 0.08 and the
+    // kiosk showed exactly 936 Avg. Q ((0.04·957 + 0.08·925) / 0.12)
+    const taranite = slot({
+      subjectUuid: TIN, min: 925, max: 1000, qtyPerUnit: 0.06, stops: [853, 925, 957, 1000],
+    });
+    const gem = slot({
+      ordinal: 1, subjectUuid: HADANITE, unit: 'count', qtyPerUnit: 1, min: 910, max: 1000, stops: [910, 959, 1000],
+    });
+    const e = entry({ count: 3, slots: [taranite, gem] });
+    const stock = [row(TIN, 957, 0.04), row(TIN, 925, 0.14), row(HADANITE, 959, 3)];
+    const units = planCraftBatch(e, stock, 2);
+    expect(units).toHaveLength(2);
+    expect(units.every((u) => u.slots[0].quality === 936)).toBe(true);
+    expect(units.every((u) => u.slots[1].quality === 959)).toBe(true);
+  });
+
+  it('the blend depends on the batch size — replanned, never sliced', () => {
+    const taranite = slot({
+      subjectUuid: TIN, min: 925, max: 1000, qtyPerUnit: 0.06, stops: [853, 925, 957, 1000],
+    });
+    const e = entry({ count: 3, slots: [taranite] });
+    const stock = [row(TIN, 957, 0.04), row(TIN, 925, 0.14)];
+    // ×1 takes the whole crumb, ×3 dilutes it across the pile
+    expect(planCraftBatch(e, stock, 1)[0].slots[0].quality).toBe(946);
+    expect(planCraftBatch(e, stock, 3)[0].slots[0].quality).toBe(932);
+  });
+
+  it('every product of the batch is identical — averaging is batch-wide', () => {
+    const iron = slot({ min: 907, max: 1000, qtyPerUnit: 1 });
+    const tin = slot({ ordinal: 1, subjectUuid: TIN, min: 700, max: 1000, qtyPerUnit: 1, stops: [700, 800, 1000] });
+    const e = entry({ count: 2, slots: [iron, tin] });
+    const units = planCraftBatch(
+      e,
+      [row(IRON, 1000, 1), row(IRON, 907, 1), row(TIN, 800, 2)],
+      2,
+    );
+    // iron blends (1000+907)/2 → q954, tin sits at q800; both products
+    // record the same (954+800)/2 → q877 — no better-first unit
+    expect(units.map((u) => u.productQuality)).toEqual([877, 877]);
+    expect(units.every((u) => u.slots[0].quality === 954)).toBe(true);
+  });
+
+  it('unit takes chunk the batch fill sequentially across rows', () => {
+    const def = slot({ min: 907, max: 1000, qtyPerUnit: 0.06 });
+    const e = entry({ count: 2, slots: [def] });
+    const a7 = row(IRON, 907, 0.07);
+    const a5 = row(IRON, 907, 0.05);
+    const units = planCraftBatch(e, [a7, a5], 2);
+    expect(units).toHaveLength(2);
+    expect(units[0].slots[0].takes).toEqual([{ holdingId: a7.id, take: 0.06 }]);
+    expect(units[1].slots[0].takes).toEqual([
+      { holdingId: a7.id, take: 0.01 },
+      { holdingId: a5.id, take: 0.05 },
+    ]);
+  });
+
+  it('a mixed pile covering a unit only as a blend still crafts (the Helix rule)', () => {
+    const def = slot({ min: 907, max: 1000, qtyPerUnit: 0.1 });
+    const e = entry({ count: 1, slots: [def] });
+    const units = planCraftBatch(e, [row(IRON, 1000, 0.05), row(IRON, 907, 0.05)], 1);
+    expect(units).toHaveLength(1);
+    // (0.05·1000 + 0.05·907) / 0.1 = 953.5 — floats land it a hair
+    // under, so the half rounds down; both rows drained
+    expect(units[0].slots[0].quality).toBe(953);
+    expect(units[0].slots[0].takes).toHaveLength(2);
+  });
+
+  it('maxCraftable blends crumbs into extra units and caps at the wish', () => {
+    // 0.12 @ q907 cuts 2 exact units; the 0.03+0.03 crumbs at 1000/874
+    // blend the third — the fab's Max quality autofill does (this
+    // field-falsified the old "crumbs stay behind" rule, 2026-08-11)
+    const def = slot({ min: 874, max: 1000, qtyPerUnit: 0.06, stops: [874, 907, 1000] });
+    const stock = [row(IRON, 907, 0.12), row(IRON, 1000, 0.03), row(IRON, 874, 0.03)];
+    const e = entry({ count: 3, slots: [def] });
+    expect(maxCraftable(e, stock)).toBe(3);
+    const units = planCraftBatch(e, stock, 3);
+    // (0.03·1000 + 0.12·907 + 0.03·874) / 0.18 → q917 across the batch
+    expect(units.every((u) => u.slots[0].quality === 917)).toBe(true);
+    // the wish caps the batch even when the stock could craft more
+    expect(maxCraftable(entry({ count: 1, slots: [def] }), stock)).toBe(1);
+  });
+
+  it('the fab queue caps the batch at 6 — 2 in progress + 4 queued', () => {
+    const def = slot({ min: 907, max: 1000, qtyPerUnit: 1 });
+    const e = entry({ count: 10, slots: [def] });
+    const stock = [row(IRON, 907, 10)];
+    expect(maxCraftable(e, stock)).toBe(6);
+    expect(planCraftBatch(e, stock, 7)).toEqual([]);
+    expect(planCraftBatch(e, stock, 6)).toHaveLength(6);
+  });
+
+  it('craftAtLocation reallocates against ONE location — not the global reservation', () => {
+    // the global allocation would reserve the q1000 across hangars; a
+    // craft only sees what is physically at the chosen location
+    const def = slot({ min: 907, max: 1000, qtyPerUnit: 1 });
+    const e = entry({ count: 3, slots: [def] });
+    const here = [row(IRON, 1000, 1), row(IRON, 970, 1)]; // loc-a stock
+    const there = [row(IRON, 907, 1)]; // loc-b stock, invisible here
+    expect(craftAtLocation(e, here)).toHaveLength(2);
+    expect(craftAtLocation(e, there)).toHaveLength(1);
+    expect(craftAtLocation(e, [])).toHaveLength(0);
   });
 });
