@@ -24,6 +24,7 @@ import { MaterialsPage } from '@/pages/MaterialsPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { CapturePage } from '@/pages/CapturePage';
 import { PrivacyPage } from '@/pages/PrivacyPage';
+import { TermsPage } from '@/pages/TermsPage';
 import { IntegrationScmdbPage } from '@/pages/IntegrationScmdbPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { StashPage } from '@/pages/StashPage';
@@ -92,6 +93,7 @@ export function App() {
           element={<RequireAuth><SettingsPage /></RequireAuth>}
         />
         <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/terms" element={<TermsPage />} />
         <Route path="/thanks" element={<ThanksPage />} />
         {/* public: what changed, release by release — the footer
             version deep-links its own entry */}

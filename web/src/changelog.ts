@@ -24,6 +24,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.4.5',
+    date: '2026-08-15',
+    title: 'Under the Hood',
+    sections: [
+      {
+        items: [
+          'The Capture page now explains how capture actually works: one hotkey, everything local — screenshot, anchor matching to recognize the screen, on-device RapidOCR to read it, then a reality check against the game’s actual vocabulary before anything reaches the confirm dialog. Plus an honest note on Tesseract as an optional second opinion for stubborn digits (may or may not help; never nagged about).',
+          'Both OCR engines join the credits on the Thanks page — attribution lives where it always has.',
+          'Bosun has Terms of Service now, in the same register as the privacy page: free hobby project, your data is yours, fair use, no warranty, and a promise of notice if the lights ever go out. Linked in the footer.',
+          'Release announcements in the Discord lost their confusing footer timestamp (“Today at 03:00” was midnight UTC dressed up in your timezone) — the post’s own clock is the only one now.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.4.4',
     date: '2026-08-14',
     title: 'Now Boarding',
