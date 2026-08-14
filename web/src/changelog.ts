@@ -24,6 +24,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.4.4',
+    date: '2026-08-14',
+    title: 'Now Boarding',
+    sections: [
+      {
+        items: [
+          'Bosun Capture is downloadable: the Capture page now carries a Windows download instead of a “coming soon” badge. Early build, unsigned (SmartScreen will grumble — every release publishes its SHA-256 so you can verify), and it announces new versions in the Discord automatically.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.4.3',
     date: '2026-08-13',
     title: 'Roll With the Patches',
