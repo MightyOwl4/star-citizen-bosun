@@ -45,6 +45,44 @@ export function CapturePage() {
         </li>
       </ul>
 
+      <h2>How it works</h2>
+      <p>
+        One hotkey, everything local. Bosun grabs a screenshot,
+        recognizes which game screen it&rsquo;s looking at by matching
+        visual anchors, and reads it with on-device OCR —{' '}
+        <a
+          href="https://github.com/RapidAI/RapidOCR"
+          target="_blank"
+          rel="noreferrer"
+        >
+          RapidOCR
+        </a>
+        , an open-source engine running PaddleOCR&rsquo;s recognition
+        models on your CPU. Nothing leaves your machine until you
+        approve the result.
+      </p>
+      <p>
+        Raw OCR alone would misread the &rsquo;verse&rsquo;s fonts
+        daily, so every value has to survive a reality check: names are
+        fuzzy-matched against the game&rsquo;s actual vocabulary (ores,
+        refineries, methods) and numbers are validated against the real
+        tier constants before the confirm dialog will vouch for them.
+      </p>
+      <p>
+        Optional extra: if{' '}
+        <a
+          href="https://github.com/UB-Mannheim/tesseract/wiki"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Tesseract OCR
+        </a>{' '}
+        is installed on your machine, Bosun quietly consults it as a
+        second opinion on stubborn digits. Depending on your resolution
+        and lighting it may or may not improve accuracy — the app is
+        complete without it and will never nag you to install it.
+      </p>
+
       <h2>What it will never do</h2>
       <p>
         No memory reading, no injection, no hooks, no input automation —
