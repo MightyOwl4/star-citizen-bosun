@@ -45,6 +45,26 @@
   font-size: 0.95rem;
 }
 
+.why {
+  // match the cards grid: 3 columns at their 260px max + 2 gaps
+  width: 100%;
+  max-width: calc(3 * 260px + 2 * var(--space-3));
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+  // lines run long at grid width — extra leading keeps them readable
+  line-height: 1.75;
+
+  h2 {
+    margin-bottom: var(--space-2);
+    color: var(--text-primary);
+    font-size: 1.1rem;
+  }
+
+  p + p {
+    margin-top: var(--space-3);
+  }
+}
+
 .alphaWarning {
   max-width: 34rem;
   margin-top: var(--space-2);

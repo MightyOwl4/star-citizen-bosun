@@ -4,7 +4,10 @@ import { HomePage } from '@/pages/HomePage';
 
 it('renders the app title and section links', () => {
   render(<HomePage />, { wrapper: MemoryRouter });
-  expect(screen.getByRole('heading', { name: /bosun/i })).toBeInTheDocument();
+  // level-anchored: the why-section's h2 also says "Bosun"
+  expect(
+    screen.getByRole('heading', { level: 1, name: /bosun/i }),
+  ).toBeInTheDocument();
   expect(screen.getByRole('link', { name: /materials/i })).toHaveAttribute(
     'href',
     '/materials',

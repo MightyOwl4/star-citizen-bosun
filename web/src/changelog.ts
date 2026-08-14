@@ -24,6 +24,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.4.6',
+    date: '2026-08-15',
+    title: 'Why Bosun?',
+    sections: [
+      {
+        items: [
+          'The home page now answers the question every visitor silently asks: why this, next to the community’s excellent specialized tools? We don’t compete with them — in their areas of expertise, they’re better. Bosun covers the generalist’s daily loop of hauling, refining, crafting, stashing, and trading instead, keeping the books so you can fly.',
+          'The page also introduces itself to search engines properly now (a meta description — overdue hygiene).',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.4.5',
     date: '2026-08-15',
     title: 'Under the Hood',
