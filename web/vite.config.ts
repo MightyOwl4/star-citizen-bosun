@@ -1,17 +1,32 @@
-import { defineConfig } from 'vitest/config';
+import { defineConfig, type Plugin } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath, URL } from 'node:url';
 import { version } from './package.json';
 
+const commit = (process.env.VERCEL_GIT_COMMIT_SHA ?? '').slice(0, 7);
+
+// The deployed identity, fetchable at runtime: long-lived tabs poll
+// /version.json and offer a reload when the deploy moved on — hashed
+// chunks of the OLD deployment stop existing, so a stale session
+// white-pages on its next lazy route without this.
+const emitVersionJson = (): Plugin => ({
+  name: 'bosun:emit-version-json',
+  generateBundle() {
+    this.emitFile({
+      type: 'asset',
+      fileName: 'version.json',
+      source: JSON.stringify({ version, commit }),
+    });
+  },
+});
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), emitVersionJson()],
   define: {
     // release version (package.json, bumped per web-* release) and the
     // deploying commit (Vercel build env; empty locally)
     __APP_VERSION__: JSON.stringify(version),
-    __APP_COMMIT__: JSON.stringify(
-      (process.env.VERCEL_GIT_COMMIT_SHA ?? '').slice(0, 7),
-    ),
+    __APP_COMMIT__: JSON.stringify(commit),
   },
   resolve: {
     alias: {

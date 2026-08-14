@@ -4,7 +4,9 @@ import { AuthMenu } from '@/components/AuthMenu/AuthMenu';
 import { useAuth } from '@/lib/auth';
 import { AnvilIcon, ChestIcon, CrateIcon, GearIcon, PickaxeIcon, ScalesIcon, StarIcon } from '@/components/Icons/Icons';
 import { Logo } from '@/components/Logo/Logo';
+import { PatchBanner } from '@/components/PatchBanner/PatchBanner';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher/ThemeSwitcher';
+import { UpdateBanner } from '@/components/UpdateBanner/UpdateBanner';
 import { VersionSelector } from '@/components/VersionSelector/VersionSelector';
 import styles from './Layout.module.scss';
 
@@ -101,6 +103,8 @@ export function Layout() {
           <AuthMenu />
         </div>
       </header>
+      <UpdateBanner />
+      <PatchBanner />
       <main className={styles.main}>
         <Outlet />
       </main>
