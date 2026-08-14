@@ -117,6 +117,8 @@
 
 .cardBadge {
   margin-inline-start: auto;
+  // clear the corner arrow (.cardGo sits absolute at space-3)
+  margin-inline-end: var(--space-4);
   align-self: flex-start;
   font-family: var(--font-mono);
   font-size: 0.68rem;

@@ -57,7 +57,7 @@ const SECTIONS = [
     title: 'Capture',
     blurb: 'The Windows companion: hotkey your refinery screens straight into the ledger.',
     Icon: ReticleIcon,
-    badge: 'soon',
+    badge: 'alpha :D',
   },
 ];
 
