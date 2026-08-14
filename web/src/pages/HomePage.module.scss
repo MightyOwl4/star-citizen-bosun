@@ -45,6 +45,24 @@
   font-size: 0.95rem;
 }
 
+.why {
+  max-width: 38rem;
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+  line-height: 1.6;
+
+  h2 {
+    margin-bottom: var(--space-2);
+    color: var(--text-primary);
+    font-size: 1.1rem;
+    text-align: center;
+  }
+
+  p + p {
+    margin-top: var(--space-2);
+  }
+}
+
 .alphaWarning {
   max-width: 34rem;
   margin-top: var(--space-2);
