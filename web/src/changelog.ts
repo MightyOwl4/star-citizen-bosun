@@ -30,7 +30,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     sections: [
       {
         items: [
-          'The home page answers the question every visitor silently asks: why this, next to the ’verse’s excellent specialized tools? We don’t compete with them — Bosun covers the generalist’s daily loop of hauling, refining, crafting, stashing, and trading, keeping the books so you can fly.',
+          'The home page now answers the question every visitor silently asks: why this, next to the community’s excellent specialized tools? We don’t compete with them — in their areas of expertise, they’re better. Bosun covers the generalist’s daily loop of hauling, refining, crafting, stashing, and trading instead, keeping the books so you can fly.',
           'The page also introduces itself to search engines properly now (a meta description — overdue hygiene).',
         ],
       },
