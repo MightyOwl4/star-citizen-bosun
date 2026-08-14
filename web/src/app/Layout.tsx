@@ -120,6 +120,14 @@ export function Layout() {
           </a>{' '}
           — any project is welcome to take inspiration, as we did.
         </span>
+        <a
+          href="https://discord.gg/T8fceZxsze"
+          target="_blank"
+          rel="noreferrer"
+          className={styles.footerLink}
+        >
+          Discord
+        </a>
         <NavLink to="/thanks" className={styles.footerLink}>
           Thanks
         </NavLink>

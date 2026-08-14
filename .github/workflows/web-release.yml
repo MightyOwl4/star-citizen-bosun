@@ -62,3 +62,20 @@ jobs:
           git commit -am "release: web ${VERSION}" || echo "version already ${VERSION}"
       - name: Advance release branch to the stamped commit
         run: git push --force origin "HEAD:refs/heads/release"
+
+  # Tell the Discord #announcements channel what shipped. Best-effort:
+  # a Discord hiccup must never fail (or roll back) a release, hence
+  # continue-on-error on the whole job.
+  announce:
+    needs: promote
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Post release to Discord
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_ANNOUNCE_WEBHOOK }}
+        run: node .github/scripts/discord-release-post.mjs "${GITHUB_REF_NAME#web-}"
