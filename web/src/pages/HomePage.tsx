@@ -106,16 +106,20 @@ export function HomePage() {
         ))}
       </div>
       <section className={styles.why}>
-        <h2>Why Bosun?</h2>
+        <h2>Why was Bosun created?</h2>
         <p>
-          The &rsquo;verse has excellent specialized tools — mining
-          calculators, loadout planners, trade databases — and we
-          don&rsquo;t intend to compete with them; in their areas of
-          expertise, they&rsquo;re better. Bosun covers the
-          generalist&rsquo;s daily life instead: the ordinary loop of
-          hauling, refining, crafting, stashing, and trading, tied into
-          one place that remembers what you have, where it is, and what
-          it&rsquo;s for.
+          The Star Citizen community has built a wide range of
+          excellent specialized tools — mining calculators, loadout
+          planners, trade platforms, mission and crafting databases —
+          and many of them go the extra mile to be as precise as their
+          domain allows. We don&rsquo;t intend to compete with them; in
+          their areas of expertise, they&rsquo;re better.
+        </p>
+        <p>
+          Bosun covers the generalist&rsquo;s daily life instead: the
+          ordinary loop of hauling, refining, crafting, stashing, and
+          trading — all connected, in one place that remembers what you
+          have, where it is, and what it&rsquo;s for.
         </p>
         <p>
           Think of it less as another calculator and more as the
