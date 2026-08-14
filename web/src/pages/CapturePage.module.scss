@@ -31,6 +31,16 @@
   display: inline-block;
   text-decoration: none;
   font-size: 1rem;
+
+  // the text-page mixin paints descendant links accent-colored
+  // (.page a beats .download) — reassert the on-accent label across
+  // every anchor state or the text vanishes into the fill
+  &:link,
+  &:visited,
+  &:hover,
+  &:active {
+    color: var(--on-accent, var(--bg));
+  }
 }
 
 .pitch {
