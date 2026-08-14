@@ -57,7 +57,8 @@ const SECTIONS = [
     title: 'Capture',
     blurb: 'The Windows companion: hotkey your refinery screens straight into the ledger.',
     Icon: ReticleIcon,
-    badge: 'alpha :D',
+    badge: 'alpha',
+    badgeTitle: 'rofl',
   },
 ];
 
@@ -86,12 +87,16 @@ export function HomePage() {
         </p>
       </section>
       <div className={styles.cards}>
-        {SECTIONS.map(({ to, title, blurb, Icon, badge }) => (
+        {SECTIONS.map(({ to, title, blurb, Icon, badge, badgeTitle }) => (
           <Link key={to} to={to} className={styles.card}>
             <hgroup className={styles.cardHeader}>
               <Icon size={38} className={styles.cardIcon} />
               <h2 className={styles.cardTitle}>{title}</h2>
-              {badge && <span className={styles.cardBadge}>{badge}</span>}
+              {badge && (
+                <span className={styles.cardBadge} title={badgeTitle}>
+                  {badge}
+                </span>
+              )}
             </hgroup>
             <p className={styles.cardBlurb}>{blurb}</p>
             <span className={styles.cardGo} aria-hidden>
