@@ -108,6 +108,8 @@ export interface QualityTierRow {
   quality_value: number;
   bracket_min: number;
   bracket_max: number;
+  /** 'gradation' = the T0–T7 ladder; specials sit outside it (018) */
+  kind: 'gradation' | 'dismantle' | 'shop';
 }
 
 export interface MaterialLocationOddsRow {
@@ -431,12 +433,85 @@ export function extractQualityTiers(catalog: SourceCommodity[]): QualityTierRow[
     }
     for (const [tier_index, quality_value] of perBracket) {
       const [bracket_min, bracket_max] = QUALITY_BRACKETS[tier_index];
-      rows.push({ material_uuid: uuid, tier_index, quality_value, bracket_min, bracket_max });
+      rows.push({
+        material_uuid: uuid,
+        tier_index,
+        quality_value,
+        bracket_min,
+        bracket_max,
+        kind: 'gradation',
+      });
     }
   }
   return rows.sort(
     (a, b) => a.material_uuid.localeCompare(b.material_uuid) || a.tier_index - b.tier_index,
   );
+}
+
+// Special quality tiers (018) — sentinel indices beside the gradation.
+export const DISMANTLE_TIER_INDEX = -1;
+export const DISMANTLE_QUALITY = 500;
+export const SHOP_TIER_INDEX = -2;
+export const SHOP_QUALITY = 0;
+
+/**
+ * Special quality tiers (018): q500 — materials returned by
+ * dismantling SHOP/LOOT items (crafted items return their input
+ * qualities, field-verified 2026-08-16) — and q0 — shop/hauling/quest
+ * commodity stock. The wiki's dismantle_returns already subtract
+ * CIG's dismantle blacklist, so the q500-capable set is simply the
+ * union of resource-kind returns; the scmdb blacklist cross-check
+ * only surfaces feed contradictions (warn, keep the row — the wiki is
+ * the authority). q0 goes to every catalog commodity, deliberately
+ * including untiered gatherables, which then exist only at q0.
+ */
+export function extractSpecialQualityTiers(
+  snapshot: Snapshot,
+  catalogUuids: Iterable<string>,
+): { dismantle: number; shop: number; blacklistOverlap: number } {
+  const blacklist = new Set(snapshot.dismantleBlacklist);
+  let blacklistOverlap = 0;
+
+  const dismantleUuids = [
+    ...new Set(
+      snapshot.dismantles
+        .filter((e) => e.kind === 'resource' && e.material_uuid !== null)
+        .map((e) => e.material_uuid!),
+    ),
+  ].sort();
+  for (const uuid of dismantleUuids) {
+    if (blacklist.has(uuid)) {
+      const name = snapshot.materials.get(uuid)?.name ?? uuid;
+      console.warn(
+        `[normalize] "${name}" is in dismantle returns AND on the dismantle blacklist — keeping the q500 tier (wiki is the authority)`,
+      );
+      blacklistOverlap += 1;
+    }
+    snapshot.qualityTiers.push({
+      material_uuid: uuid,
+      tier_index: DISMANTLE_TIER_INDEX,
+      quality_value: DISMANTLE_QUALITY,
+      bracket_min: DISMANTLE_QUALITY,
+      bracket_max: DISMANTLE_QUALITY,
+      kind: 'dismantle',
+    });
+  }
+
+  const shopUuids = [...new Set(catalogUuids)]
+    .filter((uuid) => snapshot.materials.has(uuid))
+    .sort();
+  for (const uuid of shopUuids) {
+    snapshot.qualityTiers.push({
+      material_uuid: uuid,
+      tier_index: SHOP_TIER_INDEX,
+      quality_value: SHOP_QUALITY,
+      bracket_min: SHOP_QUALITY,
+      bracket_max: SHOP_QUALITY,
+      kind: 'shop',
+    });
+  }
+
+  return { dismantle: dismantleUuids.length, shop: shopUuids.length, blacklistOverlap };
 }
 
 // Detail fetches are pointless for these — they never carry amenities.

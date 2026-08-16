@@ -45,7 +45,7 @@ export function useQualityTiers(versionId: number | null, materialUuid: string |
       unwrap(
         await supabase
           .from('material_quality_tiers')
-          .select('material_uuid, tier_index, quality_value, bracket_min, bracket_max')
+          .select('material_uuid, tier_index, quality_value, bracket_min, bracket_max, kind')
           .eq('game_version_id', versionId)
           .eq('material_uuid', materialUuid)
           .order('tier_index'),
@@ -61,7 +61,7 @@ export function useAllQualityTiers(versionId: number | null) {
       fetchAllPages((from, to) =>
         supabase
           .from('material_quality_tiers')
-          .select('material_uuid, tier_index, quality_value, bracket_min, bracket_max')
+          .select('material_uuid, tier_index, quality_value, bracket_min, bracket_max, kind')
           .eq('game_version_id', versionId)
           .order('material_uuid')
           .order('tier_index')
@@ -256,6 +256,9 @@ export function aggregateCraftingMaterials(
   );
   const tierValueByMaterial = new Map<string, Map<number, number>>();
   for (const t of tiers) {
+    // special tiers (018) live at sentinel indices outside the 0–7
+    // bracket columns — keep them out of the per-tier constants
+    if (t.kind !== 'gradation') continue;
     const m = tierValueByMaterial.get(t.material_uuid) ?? new Map<number, number>();
     m.set(t.tier_index, t.quality_value);
     tierValueByMaterial.set(t.material_uuid, m);

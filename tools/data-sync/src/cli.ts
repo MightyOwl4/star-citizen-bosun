@@ -19,6 +19,7 @@ import {
   enrich,
   extractMiningData,
   extractQualityTiers,
+  extractSpecialQualityTiers,
   isAmenityCandidate,
   normalize,
   normalizeLocations,
@@ -71,10 +72,12 @@ console.log(
 );
 
 let scmdbUnavailable = false;
+let catalogUuids: string[] = [];
 
 if (args['no-enrich']) {
   // Fast path: base catalog only (no raw-variant expansion, no images)
   applyCommodityCatalog(snapshot, commodityList);
+  catalogUuids = commodityList.map((c) => c.uuid);
 } else {
   console.log(`[sync] expanding commodity details (raw ore variants, links)…`);
   const details = await fetchDetails(
@@ -91,6 +94,7 @@ if (args['no-enrich']) {
   const rawDetails = await fetchDetails(rawUuids, fetchCommodityDetail);
   const fullCatalog = [...details.values(), ...rawDetails.values()];
   applyCommodityCatalog(snapshot, fullCatalog);
+  catalogUuids = fullCatalog.map((c) => c.uuid);
   snapshot.qualityTiers = extractQualityTiers(fullCatalog);
   console.log(
     `[sync] commodity catalog: ${details.size} base + ${rawDetails.size} raw variants; ` +
@@ -143,6 +147,17 @@ if (args['no-enrich']) {
     );
   }
 }
+// Special tiers (018) ride both paths: dismantle returns come from the
+// blueprint list payload, q0 from whichever catalog shape was pulled.
+// Runs after extractCrafting so the blacklist cross-check sees data.
+const specials = extractSpecialQualityTiers(snapshot, catalogUuids);
+console.log(
+  `[sync] special quality tiers: ${specials.dismantle} dismantle (q500), ` +
+    `${specials.shop} shop (q0)` +
+    (specials.blacklistOverlap > 0
+      ? `, ${specials.blacklistOverlap} blacklist overlaps (kept)`
+      : ''),
+);
 console.log(`[sync] materials total: ${snapshot.materials.size}`);
 
 const unmappedTypes = classifyItems(snapshot);

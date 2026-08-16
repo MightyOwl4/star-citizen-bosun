@@ -33,6 +33,7 @@ import { evaluatePiecewise, formatCraftTime, signedPct, snapToStops } from '@/li
 import { averageQuality, formatQualityRange, matchesPreset } from '@/lib/presetQuality';
 import { displayMaterialName, elementCodeFor } from '@/lib/elementCodes';
 import { curatedQualityTiers } from '@/lib/qualityTiersVocab';
+import { DISMANTLE_QUALITY, specialsByMaterial } from '@/lib/specialTiers';
 import type { ItemStatRow, SlotModifierRow, SlotOptionRow } from '@/types/crafting';
 import styles from './CraftingDetailPage.module.scss';
 
@@ -120,10 +121,15 @@ export function CraftingDetailPage() {
     if (!bp) return [];
     const tiersByMaterial = new Map<string, Array<{ index: number; value: number }>>();
     for (const t of allTiers) {
+      // gradation only — special tiers (018) never join the ladder, so
+      // t3 stays the index-3 constant and the polyfill trigger below
+      // still means "no gradation rows"
+      if (t.kind !== 'gradation') continue;
       const list = tiersByMaterial.get(t.material_uuid) ?? [];
       list.push({ index: t.tier_index, value: t.quality_value });
       tiersByMaterial.set(t.material_uuid, list);
     }
+    const specials = specialsByMaterial(allTiers);
     return slots
       .filter((s) => s.blueprint_uuid === bp.uuid)
       .sort((a, b) => a.ordinal - b.ordinal)
@@ -137,6 +143,7 @@ export function CraftingDetailPage() {
         let subjectName = '—';
         let code: string | null = null;
         let tiers: Array<{ index: number; value: number }> = [];
+        let subjectUuid: string | null = null;
         // synced tiers win; the curated vocab polyfills materials the
         // wiki carries no deposit data for (orphan harvestables)
         const tiersFor = (uuid: string) => {
@@ -151,6 +158,7 @@ export function CraftingDetailPage() {
             subjectName = displayMaterialName(mat.name);
             code = elementCodeFor(mat.name);
             tiers = tiersFor(mat.uuid);
+            subjectUuid = mat.uuid;
           }
         } else if (option?.item_uuid) {
           const it = itemsByUuid.get(option.item_uuid);
@@ -163,14 +171,28 @@ export function CraftingDetailPage() {
           if (commodity) {
             code = elementCodeFor(commodity.name);
             tiers = tiersFor(commodity.uuid);
+            subjectUuid = commodity.uuid;
           }
         }
+        // q500 joins the stops when the material comes back from
+        // shop/loot dismantles (018) — that stock genuinely exists
+        const linked = subjectUuid
+          ? [subjectUuid, rawByRefined.get(subjectUuid)].filter(
+              (u): u is string => u !== undefined,
+            )
+          : [];
+        const dismantleCapable = linked.some((u) => specials.get(u)?.dismantle);
         return {
           ordinal: s.ordinal,
           name: s.name,
           option,
           mods,
-          stops: tiers.map((t) => t.value).sort((a, b) => a - b),
+          stops: [
+            ...new Set([
+              ...tiers.map((t) => t.value),
+              ...(dismantleCapable ? [DISMANTLE_QUALITY] : []),
+            ]),
+          ].sort((a, b) => a - b),
           t3: tiers.find((t) => t.index === 3)?.value ?? null,
           minQuality: option?.min_quality ?? 0,
           subjectName,

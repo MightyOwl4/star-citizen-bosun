@@ -37,7 +37,10 @@ it('element card prefers the raw form scalars and shows tier constants', () => {
       material={base}
       raw={raw}
       tiers={[
-        { material_uuid: 'q', tier_index: 0, quality_value: 245, bracket_min: 0, bracket_max: 399 },
+        { material_uuid: 'q', tier_index: 0, quality_value: 245, bracket_min: 0, bracket_max: 399, kind: 'gradation' },
+        // special tiers (018) never render as T-cells
+        { material_uuid: 'q', tier_index: -1, quality_value: 500, bracket_min: 500, bracket_max: 500, kind: 'dismantle' },
+        { material_uuid: 'q', tier_index: -2, quality_value: 0, bracket_min: 0, bracket_max: 0, kind: 'shop' },
       ]}
       onClose={() => {}}
     />,
@@ -47,6 +50,9 @@ it('element card prefers the raw form scalars and shows tier constants', () => {
   expect(screen.getByText('1,000')).toBeInTheDocument(); // instability, separated
   expect(screen.getByText('legendary')).toBeInTheDocument();
   expect(screen.getByText('q245')).toBeInTheDocument();
+  // the q500/q0 special rows stay out of the tier strip
+  expect(screen.queryByText('q500')).not.toBeInTheDocument();
+  expect(screen.queryByText('q0')).not.toBeInTheDocument();
   // scanner signature comes from the curated vocabulary (Quantainium
   // 3170), NOT the synced commodity-class value; legendary caps at ×2.
   // Base appears on the header tile, in the props grid, and as ×1.

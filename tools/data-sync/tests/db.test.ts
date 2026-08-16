@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   blueprintPageSchema,
   commodityDetailResponseSchema,
@@ -10,6 +10,7 @@ import {
   applyCommodityCatalog,
   extractMiningData,
   extractQualityTiers,
+  extractSpecialQualityTiers,
   normalize,
   normalizeLocations,
   type Snapshot,
@@ -45,6 +46,15 @@ async function fixtureSnapshot(build?: string): Promise<Snapshot> {
   extractMiningData(snapshot, [ore]);
   const agricium = [...snapshot.materials.values()].find((m) => m.name.startsWith('Agricium'))!;
   extractCrafting(snapshot, scmdbFixture(agricium.uuid));
+  // 018 specials ride the same chain; the scmdb fixture blacklists a
+  // material that may also be a dismantle return — that overlap warning
+  // is the cross-check working, silenced here to keep test output clean
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    extractSpecialQualityTiers(snapshot, [ore.uuid]);
+  } finally {
+    warn.mockRestore();
+  }
   return snapshot;
 }
 
@@ -114,6 +124,33 @@ describe('writeSnapshot', () => {
     expect(snap.blueprintSlots.length).toBeGreaterThan(0);
     expect(snap.itemStats.length).toBeGreaterThan(0);
     expect(snap.slotOptions.length).toBeGreaterThan(0);
+    // special quality tiers (018): the writer keeps only rows whose
+    // material survived into the snapshot, kind round-trips intact
+    const tiers = await pool.query(
+      `select material_uuid, tier_index, quality_value, kind from material_quality_tiers
+        where game_version_id = $1`,
+      [result.gameVersionId],
+    );
+    expect(tiers.rows.length).toBe(
+      snap.qualityTiers.filter((t) => snap.materials.has(t.material_uuid)).length,
+    );
+    const dismantleRows = tiers.rows.filter((r: { kind: string }) => r.kind === 'dismantle');
+    expect(dismantleRows.length).toBeGreaterThan(0);
+    for (const r of dismantleRows) {
+      expect(r).toMatchObject({ tier_index: -1, quality_value: 500 });
+    }
+    expect(
+      tiers.rows.filter((r: { kind: string }) => r.kind === 'shop'),
+    ).toEqual([expect.objectContaining({ tier_index: -2, quality_value: 0 })]);
+    // the catalog ore keeps its full 8-value gradation ladder beside
+    // its shop row (other constituents may add their own ladders)
+    const oreUuid = tiers.rows.find((r: { kind: string }) => r.kind === 'shop')!.material_uuid;
+    expect(
+      tiers.rows.filter(
+        (r: { kind: string; material_uuid: string }) =>
+          r.kind === 'gradation' && r.material_uuid === oreUuid,
+      ),
+    ).toHaveLength(8);
     // fixture overlap (Agricium ore spawns at fixture locations) means
     // the mining tables are actually exercised, not vacuously zero
     expect(snap.odds.length).toBeGreaterThan(0);
