@@ -253,20 +253,3 @@ export function useItemStats(versionId: number | null, itemUuid: string | null) 
   });
 }
 
-export function useMaterialUsage(versionId: number | null, materialUuid: string | null) {
-  return useQuery({
-    queryKey: queryKeys.crafting.materialUsage(versionId ?? -1, materialUuid ?? ''),
-    enabled: versionId !== null && materialUuid !== null,
-    queryFn: (): Promise<EdgeRow[]> =>
-      fetchAllPages((from, to) =>
-        supabase
-          .from('blueprint_ingredients')
-          .select('blueprint_uuid, ordinal, kind, material_uuid, item_uuid, quantity, unit')
-          .eq('game_version_id', versionId)
-          .eq('material_uuid', materialUuid)
-          .order('blueprint_uuid')
-          .order('ordinal')
-          .range(from, to),
-      ),
-  });
-}

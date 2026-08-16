@@ -3,7 +3,6 @@ import { Logo } from '@/components/Logo/Logo';
 import {
   AnvilIcon,
   ChestIcon,
-  CrateIcon,
   PickaxeIcon,
   ReticleIcon,
   ScalesIcon,
@@ -42,15 +41,6 @@ const SECTIONS = [
     blurb: 'What your stock is worth, every deal, and the running balance.',
     Icon: ScalesIcon,
   },
-  // raw data browser — dev-only until it earns a public face
-  ...(import.meta.env.DEV
-    ? [{
-        to: '/catalog',
-        title: 'Catalog',
-        blurb: 'The full game-data catalog behind it all, synced per game version.',
-        Icon: CrateIcon,
-      }]
-    : []),
   {
     to: '/capture',
     title: 'Capture',

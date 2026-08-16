@@ -24,6 +24,35 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.4.7',
+    date: '2026-08-16',
+    title: 'The Magic Numbers',
+    sections: [
+      {
+        heading: 'q500 and q0 become catalog facts',
+        items: [
+          'Two quality values have always lived outside the tier ladders: q500 — what materials come back at when you dismantle shop or loot items — and q0, the quality of everything shops, hauls, and missions hand you. Until now the pickers rejected q500 outright; recording dismantle output meant fighting the validation. Both are now synced game data: the catalog knows exactly which materials can come back from a dismantle (the wiki’s per-blueprint returns, already net of CIG’s no-recovery blacklist) and every tradeable commodity carries its q0.',
+          'The quality pickers in bulk-add and trade buys offer q500 for dismantle-capable materials and validate it like any tier constant. Crafting sliders and wishlist allocation gain a 500 stop where it applies — dismantle stock is plannable now.',
+          'A field session at the fabricator sharpened the rule before it shipped: dismantling a CRAFTED item returns the exact input qualities at about half quantity — q500 is strictly the shop/loot story. The wording everywhere says so.',
+          'Older game-data snapshots predate all this and behave exactly as before — the special tiers light up from the next synced version onward.',
+        ],
+      },
+      {
+        heading: 'Location pickers learn your routes',
+        items: [
+          'Every location picker on the site now opens its list on click — no typing required — with your last five picked locations leading, most recent first, then everything else. While typing, a matching recent stays pinned on top: if MIC-L5 is one of your haunts, "L5" puts it first instead of somewhere among four stations.',
+          'Recents are user data (synced like every preference) and recorded from every pick, everywhere. Nothing is ever preselected — a wrong default you don’t notice gets saved, so the pick stays explicit and just gets fast.',
+        ],
+      },
+      {
+        heading: 'Housekeeping',
+        items: [
+          'The raw-data Catalog browser is gone — it never grew past a dev curiosity, and every fact it showed lives better in Crafting, Materials, and the element cards. The synced game-data catalog underneath is untouched.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.4.6',
     date: '2026-08-15',
     title: 'Why Bosun?',

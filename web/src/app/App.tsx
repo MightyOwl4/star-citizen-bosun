@@ -19,7 +19,6 @@ import { HomePage } from '@/pages/HomePage';
 import { ChangelogPage } from '@/pages/ChangelogPage';
 import { CraftingPage } from '@/pages/CraftingPage';
 import { CraftingDetailPage } from '@/pages/CraftingDetailPage';
-import { CatalogPage } from '@/pages/CatalogPage';
 import { MaterialsPage } from '@/pages/MaterialsPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { CapturePage } from '@/pages/CapturePage';
@@ -41,8 +40,8 @@ export function App() {
       <Route element={<Layout />}>
         <Route path="/" element={<HomePage />} />
         {/* "Materials" = the player's holdings (renamed from Inventory
-            2026-07-18); the game-data browser moved to /catalog.
-            Sub-tabs (holdings | logistics) are router-based. */}
+            2026-07-18). Sub-tabs (holdings | logistics) are
+            router-based. */}
         <Route path="/materials" element={<Navigate to="/materials/holdings" replace />} />
         <Route
           path="/materials/:tab"
@@ -67,15 +66,6 @@ export function App() {
           path="/wishlist"
           element={<RequireAuth><WishlistPage /></RequireAuth>}
         />
-        {/* raw data browser — dev-only until it earns a public face */}
-        {import.meta.env.DEV ? (
-          <Route
-            path="/catalog"
-            element={<RequireAuth><CatalogPage /></RequireAuth>}
-          />
-        ) : (
-          <Route path="/catalog" element={<Navigate to="/" replace />} />
-        )}
         <Route path="/trade" element={<Navigate to="/trade/market" replace />} />
         <Route
           path="/trade/:tab"

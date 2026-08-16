@@ -56,19 +56,6 @@ export function AnvilIcon({ size = 24, className }: IconProps) {
   );
 }
 
-/** Stacked stores — the Catalog section. */
-export function CrateIcon({ size = 24, className }: IconProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden className={className}>
-      <g {...strokeProps}>
-        <path d="M50,26 L76,39 L76,65 L50,78 L24,65 L24,39 Z" />
-        <path d="M24,39 L50,52 L76,39" />
-        <path d="M50,52 L50,78" />
-      </g>
-    </svg>
-  );
-}
-
 /** Star — the Wishlist section. */
 export function StarIcon({ size = 24, className }: IconProps) {
   return (

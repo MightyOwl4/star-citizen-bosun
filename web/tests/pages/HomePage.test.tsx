@@ -18,8 +18,6 @@ it('renders the app title and section links', () => {
     'href',
     '/wishlist',
   );
-  expect(screen.getByRole('link', { name: /catalog/i })).toHaveAttribute(
-    'href',
-    '/catalog',
-  );
+  // the raw-data Catalog browser was removed (2026-08-16) — no card
+  expect(screen.queryByRole('link', { name: /catalog/i })).not.toBeInTheDocument();
 });
