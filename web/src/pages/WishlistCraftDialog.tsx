@@ -12,9 +12,8 @@
  * configurator's craft dialog with its deduct switch.
  */
 import { Fragment, useEffect, useMemo, useState } from 'react';
-import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
+import { LocationPicker } from '@/components/LocationPicker/LocationPicker';
 import { useCraftItem } from '@/lib/api/stash';
-import { fuzzyFilter, WORD_START_SCORE } from '@/lib/fuzzy';
 import { formatQty, round2 } from '@/lib/quantity';
 import {
   FAB_BATCH_LIMIT,
@@ -53,7 +52,6 @@ export function WishlistCraftDialog({
   // holdings, which would replan the live props mid-batch under the
   // running loop — the snapshot is what the user confirmed
   const [frozen] = useState({ entry, stockByLocation });
-  const [locationQuery, setLocationQuery] = useState('');
   const [location, setLocation] = useState<LocationRow | null>(null);
   // mats elsewhere count as non-existent — reallocate per location
   const craftable = useMemo(
@@ -90,10 +88,6 @@ export function WishlistCraftDialog({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose, busy]);
-
-  const locationHits = location
-    ? []
-    : fuzzyFilter(locationQuery, storageLocations, (l) => l.name, 8, WORD_START_SCORE);
 
   // the batch is uniform (batch-wide averaging) — aggregate the units
   // per ingredient; the tier rows collapse to one blend per slot
@@ -216,38 +210,16 @@ export function WishlistCraftDialog({
 
         <div className={styles.locationRow}>
           <span className={styles.label}>Stash to</span>
-          {location ? (
-            <button
-              className={styles.picked}
-              disabled={busy}
-              onClick={() => {
-                setLocation(null);
-                setLocationQuery('');
-              }}
-            >
-              {location.name} ✕
-            </button>
-          ) : (
-            <Autocomplete
-              placeholder="Storage location…"
-              query={locationQuery}
-              onQuery={setLocationQuery}
-              hits={locationHits}
-              keyOf={(l) => l.uuid}
-              onPick={(l) => {
-                setLocation(l);
-                setCount(-1); // resync to the new location's plan below
-              }}
-              renderHit={(l) => (
-                <>
-                  {l.name}
-                  <span className={styles.meta}>
-                    {[l.classification, l.parent_name].filter(Boolean).join(' · ')}
-                  </span>
-                </>
-              )}
-            />
-          )}
+          <LocationPicker
+            locations={storageLocations}
+            picked={location}
+            placeholder="Storage location…"
+            disabled={busy}
+            onPick={(l) => {
+              setLocation(l);
+              if (l !== null) setCount(-1); // resync to the new location's plan below
+            }}
+          />
         </div>
 
         <footer className={styles.foot}>

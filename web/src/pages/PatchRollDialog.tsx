@@ -10,7 +10,7 @@
  * Bosun records what actually happened.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
+import { LocationPicker } from '@/components/LocationPicker/LocationPicker';
 import { useGameVersion } from '@/app/gameVersion';
 import { useSettings } from '@/app/settings';
 import { useItems, useLocations } from '@/lib/api/crafting';
@@ -18,7 +18,6 @@ import { useHoldings } from '@/lib/api/materials';
 import { useTransits } from '@/lib/api/logistics';
 import { useRollPatch, type RollPatchReceipt } from '@/lib/api/patch';
 import { planPatchRoll } from '@/lib/patchRoll';
-import { fuzzyFilter, WORD_START_SCORE } from '@/lib/fuzzy';
 import type { LocationRow } from '@/types/crafting';
 import styles from './PatchRollDialog.module.scss';
 
@@ -42,7 +41,6 @@ export function PatchRollDialog({
   const { setPref } = useSettings();
   const roll = useRollPatch();
 
-  const [locationQuery, setLocationQuery] = useState('');
   const [home, setHome] = useState<LocationRow | null>(null);
   const [deleteMaterials, setDeleteMaterials] = useState(true);
   const [deleteGems, setDeleteGems] = useState(false);
@@ -63,9 +61,6 @@ export function PatchRollDialog({
     () => locations.filter((l) => l.has_storage && !l.name.includes('PLACEHOLDER')),
     [locations],
   );
-  const locationHits = home
-    ? []
-    : fuzzyFilter(locationQuery, storageLocations, (l) => l.name, 8, WORD_START_SCORE);
 
   // gems: item records pointing at a commodity — stock exists under
   // BOTH uuids (material rows via bulk-add, item rows via loot/craft)
@@ -171,35 +166,13 @@ export function PatchRollDialog({
 
             <div className={styles.row}>
               <span className={styles.label}>Home location</span>
-              {home ? (
-                <button
-                  className={styles.picked}
-                  disabled={busy}
-                  onClick={() => {
-                    setHome(null);
-                    setLocationQuery('');
-                  }}
-                >
-                  {home.name} ✕
-                </button>
-              ) : (
-                <Autocomplete
-                  placeholder="Your primary residence (major city)…"
-                  query={locationQuery}
-                  onQuery={setLocationQuery}
-                  hits={locationHits}
-                  keyOf={(l) => l.uuid}
-                  onPick={(l) => setHome(l)}
-                  renderHit={(l) => (
-                    <>
-                      {l.name}
-                      <span className={styles.meta}>
-                        {[l.classification, l.parent_name].filter(Boolean).join(' · ')}
-                      </span>
-                    </>
-                  )}
-                />
-              )}
+              <LocationPicker
+                locations={storageLocations}
+                picked={home}
+                onPick={setHome}
+                placeholder="Your primary residence (major city)…"
+                disabled={busy}
+              />
             </div>
 
             <fieldset className={styles.checklist} disabled={busy}>

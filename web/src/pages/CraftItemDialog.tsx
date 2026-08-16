@@ -8,10 +8,9 @@
  * stock.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
+import { LocationPicker } from '@/components/LocationPicker/LocationPicker';
 import { useGameVersions } from '@/lib/api/crafting';
 import { useCraftItem } from '@/lib/api/stash';
-import { fuzzyFilter, WORD_START_SCORE } from '@/lib/fuzzy';
 import { patchNewer, patchOf } from '@/lib/patch';
 import { formatQty } from '@/lib/quantity';
 import { planCraftDeductions, type CraftIngredient } from '@/lib/stash';
@@ -61,7 +60,6 @@ export function CraftItemDialog({
       .filter(Boolean)
       .sort((a, b) => (patchNewer(a, b) ? -1 : patchNewer(b, a) ? 1 : a.localeCompare(b)));
   }, [gameVersions, recordedBuild]);
-  const [locationQuery, setLocationQuery] = useState('');
   const [location, setLocation] = useState<LocationRow | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -81,10 +79,6 @@ export function CraftItemDialog({
   );
   const planByOrdinal = new Map(plans.map((p) => [p.ordinal, p]));
   const allStocked = plans.every((p) => p.enough);
-
-  const locationHits = location
-    ? []
-    : fuzzyFilter(locationQuery, storageLocations, (l) => l.name, 8, WORD_START_SCORE);
 
   const fmt = (n: number, unit: 'scu' | 'count') =>
     unit === 'scu' ? `${formatQty(n)} SCU` : `× ${formatQty(n)}`;
@@ -150,34 +144,12 @@ export function CraftItemDialog({
 
         <div className={styles.locationRow}>
           <span className={styles.label}>Craft at</span>
-          {location ? (
-            <button
-              className={styles.picked}
-              onClick={() => {
-                setLocation(null);
-                setLocationQuery('');
-              }}
-            >
-              {location.name} ✕
-            </button>
-          ) : (
-            <Autocomplete
-              placeholder="Storage location…"
-              query={locationQuery}
-              onQuery={setLocationQuery}
-              hits={locationHits}
-              keyOf={(l) => l.uuid}
-              onPick={setLocation}
-              renderHit={(l) => (
-                <>
-                  {l.name}
-                  <span className={styles.meta}>
-                    {[l.classification, l.parent_name].filter(Boolean).join(' · ')}
-                  </span>
-                </>
-              )}
-            />
-          )}
+          <LocationPicker
+            locations={storageLocations}
+            picked={location}
+            onPick={setLocation}
+            placeholder="Storage location…"
+          />
         </div>
 
         <label className={styles.deductRow}>

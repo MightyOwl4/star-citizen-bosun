@@ -9,6 +9,7 @@ import {
 } from '@/lib/api/materials';
 import { useWishlistReservations } from '@/lib/api/reservations';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
+import { LocationPicker } from '@/components/LocationPicker/LocationPicker';
 import { useTransits } from '@/lib/api/logistics';
 import { useRefineryOrders } from '@/lib/api/refinery';
 import { BulkAddDialog } from './BulkAddDialog';
@@ -61,7 +62,6 @@ export function MaterialsPage() {
   // set when the name came from picking a suggestion — renders as a
   // chip with ✕, same interaction as the location picker
   const [namePicked, setNamePicked] = useState<string | null>(null);
-  const [filterLocQuery, setFilterLocQuery] = useState('');
   const [filterLocUuid, setFilterLocUuid] = useState<string | null>(null);
   const [qMin, setQMin] = useState('');
   const [qMax, setQMax] = useState('');
@@ -122,20 +122,11 @@ export function MaterialsPage() {
     );
   }, [craftingRows, nameFilter]);
 
-  const filterLocHits = useMemo(
-    () =>
-      filterLocUuid
-        ? []
-        : fuzzyFilter(filterLocQuery, storageLocations, (l) => l.name, 8, WORD_START_SCORE),
-    [filterLocQuery, storageLocations, filterLocUuid],
-  );
-
   const anyFilter =
     nameFilter !== '' || filterLocUuid !== null || qMin !== '' || qMax !== '';
   const clearFilters = () => {
     setNameFilter('');
     setNamePicked(null);
-    setFilterLocQuery('');
     setFilterLocUuid(null);
     setQMin('');
     setQMax('');
@@ -229,34 +220,14 @@ export function MaterialsPage() {
             )}
           </div>
           <div className={styles.field}>
-            {filterLocUuid ? (
-              <button
-                className={styles.picked}
-                onClick={() => {
-                  setFilterLocUuid(null);
-                  setFilterLocQuery('');
-                }}
-              >
-                {locationsByUuid.get(filterLocUuid)?.name} ✕
-              </button>
-            ) : (
-              <Autocomplete
-                placeholder="Location…"
-                query={filterLocQuery}
-                onQuery={setFilterLocQuery}
-                hits={filterLocHits}
-                keyOf={(l) => l.uuid}
-                onPick={(l) => setFilterLocUuid(l.uuid)}
-                renderHit={(l) => (
-                  <>
-                    {l.name}
-                    <span className={styles.meta}>
-                      {[l.classification, l.parent_name].filter(Boolean).join(' · ')}
-                    </span>
-                  </>
-                )}
-              />
-            )}
+            <LocationPicker
+              locations={storageLocations}
+              picked={
+                filterLocUuid ? (locationsByUuid.get(filterLocUuid) ?? null) : null
+              }
+              onPick={(l) => setFilterLocUuid(l?.uuid ?? null)}
+              placeholder="Location…"
+            />
           </div>
           <input
             className={styles.inputQ}

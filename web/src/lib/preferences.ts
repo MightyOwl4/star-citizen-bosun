@@ -25,6 +25,10 @@ export interface Preferences {
    * the patch-roll wizard moves it. '' = not yet assigned (stamping
    * falls back to the latest snapshot). Not shown in Settings. */
   currentPatch: string;
+  /** The last picked locations (019), comma-joined uuids, most recent
+   * first, capped at 5. Every location picker records picks here and
+   * leads its dropdown with them. Not shown in Settings. */
+  recentLocations: string;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -34,6 +38,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   uexMinPremiumPct: 50,
   uexMinGainAuec: 1_000_000,
   currentPatch: '',
+  recentLocations: '',
 };
 
 // -20% / normal / +20% on the root font size; index.html's boot
@@ -75,6 +80,15 @@ export function sanitizePreferences(parsed: Partial<Preferences>): Preferences {
         typeof parsed.currentPatch === 'string'
           ? parsed.currentPatch.trim()
           : DEFAULT_PREFERENCES.currentPatch,
+      recentLocations:
+        typeof parsed.recentLocations === 'string'
+          ? parsed.recentLocations
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean)
+              .slice(0, 5)
+              .join(',')
+          : DEFAULT_PREFERENCES.recentLocations,
     };
 }
 

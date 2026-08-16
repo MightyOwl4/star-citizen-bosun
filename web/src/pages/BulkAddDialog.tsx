@@ -7,13 +7,14 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
+import { LocationPicker } from '@/components/LocationPicker/LocationPicker';
 import { useUpsertHolding } from '@/lib/api/materials';
 import { buildBulkPayloads, type BulkEntry, type BulkUnitMode } from '@/lib/bulkAdd';
 import { displayMaterialName } from '@/lib/elementCodes';
-import { fuzzyFilter, WORD_START_SCORE } from '@/lib/fuzzy';
+import { fuzzyFilter } from '@/lib/fuzzy';
 import { usePreferences } from '@/app/settings';
 import { freeQualityValid } from '@/lib/quality';
-import { curatedQualityTiers } from '@/lib/qualityTiersVocab';
+import { makeQualityChoicesFor } from '@/lib/specialTiers';
 import type { ItemRow, LocationRow, MaterialRow } from '@/types/crafting';
 import type { QualityTierRow } from '@/types/materials';
 import styles from './BulkAddDialog.module.scss';
@@ -70,7 +71,6 @@ export function BulkAddDialog({
 }) {
   const upsert = useUpsertHolding();
   const prefs = usePreferences();
-  const [locationQuery, setLocationQuery] = useState('');
   const [location, setLocation] = useState<LocationRow | null>(null);
   const [unitMode, setUnitMode] = useState<BulkUnitMode>(
     () => prefs.preferredUnit,
@@ -107,32 +107,16 @@ export function BulkAddDialog({
     [resources, items],
   );
 
-  // legal tier constants per subject, plus q0 — shop/mission-bought
-  // stock of any tiered material is quality 0. Tiers are recorded
-  // under the RAW ore's uuid — a refined pick (Stileron the metal)
-  // must follow its raw form via refines_to, same as the tier table
-  // and element cards.
+  // legal quality choices per subject: the gradation ladder (raw-ore
+  // linkage, curated polyfill) plus the special tiers — q0 shop stock
+  // and q500 shop/loot dismantle output where the catalog says the
+  // material can have them (018; pre-018 snapshots fall back to the
+  // old ad-hoc q0 append).
   const tiersFor = useMemo(() => {
-    const rawByRefined = new Map(
-      materials
-        .filter((m) => m.refines_to_uuid !== null)
-        .map((m) => [m.refines_to_uuid!, m.uuid]),
-    );
-    return (s: Subject): number[] => {
+    const choicesFor = makeQualityChoicesFor(allTiers, materials);
+    return (s: Subject): number[] =>
       // items have no tier constants — free 0–1000 entry
-      if (s.kind === 'item') return [];
-      const uuids = new Set([s.uuid, rawByRefined.get(s.uuid)].filter(Boolean));
-      let tiers = allTiers
-        .filter((t) => uuids.has(t.material_uuid))
-        .map((t) => t.quality_value)
-        .sort((a, b) => b - a);
-      // polyfill: curated constants IFF the sync carries nothing
-      if (tiers.length === 0) {
-        const curated = curatedQualityTiers(s.name);
-        if (curated) tiers = curated.map((t) => t.value).sort((a, b) => b - a);
-      }
-      return tiers.length > 0 ? [...tiers, 0] : tiers;
-    };
+      s.kind === 'item' ? [] : choicesFor(s.uuid, s.name);
   }, [materials, allTiers]);
 
   const patch = (id: number, part: Partial<RowState>) =>
@@ -142,10 +126,6 @@ export function BulkAddDialog({
       if (out[out.length - 1].subject !== null) out.push(blankRow());
       return out;
     });
-
-  const locationHits = location
-    ? []
-    : fuzzyFilter(locationQuery, storageLocations, (l) => l.name, 8, WORD_START_SCORE);
 
   interface Validated {
     entries: BulkEntry[];
@@ -235,41 +215,20 @@ export function BulkAddDialog({
 
         <div className={styles.locationRow}>
           <span className={styles.label}>Location</span>
-          {location ? (
-            <button
-              className={styles.picked}
-              onClick={() => {
-                setLocation(null);
-                setLocationQuery('');
-              }}
-            >
-              {location.name} ✕
-            </button>
-          ) : (
-            <Autocomplete
-              placeholder="Storage location…"
-              query={locationQuery}
-              onQuery={setLocationQuery}
-              hits={locationHits}
-              keyOf={(l) => l.uuid}
-              onPick={(l) => {
-                setLocation(l);
-                requestAnimationFrame(() => {
-                  document
-                    .querySelector<HTMLInputElement>(`.${styles.rows} input`)
-                    ?.focus();
-                });
-              }}
-              renderHit={(l) => (
-                <>
-                  {l.name}
-                  <span className={styles.meta}>
-                    {[l.classification, l.parent_name].filter(Boolean).join(' · ')}
-                  </span>
-                </>
-              )}
-            />
-          )}
+          <LocationPicker
+            locations={storageLocations}
+            picked={location}
+            placeholder="Storage location…"
+            onPick={(l) => {
+              setLocation(l);
+              if (l === null) return;
+              requestAnimationFrame(() => {
+                document
+                  .querySelector<HTMLInputElement>(`.${styles.rows} input`)
+                  ?.focus();
+              });
+            }}
+          />
         </div>
 
         <div className={styles.rows}>
