@@ -1,0 +1,545 @@
+@use '../styles/mixins';
+
+.page {
+  --accent: var(--accent-wishlist);
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 1200px;
+  margin-inline: auto;
+  width: 100%;
+}
+
+.tierSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.tierHead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: var(--space-1);
+}
+
+.tierTitle {
+  @include mixins.section-label;
+
+  font-size: 0.85rem;
+}
+
+.tierTotal {
+  margin-inline-start: auto;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+}
+
+.card {
+  @include mixins.panel;
+
+  padding: var(--space-2) var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  // the footer's subtle line, mirrored — same offsets: space-2 between
+  // content and line, the card gap on the line's far side
+  border-bottom: 1px dashed var(--border);
+  padding-bottom: var(--space-2);
+}
+
+.cardName {
+  font-weight: 600;
+  // without an explicit color the browser's link/visited palette leaks
+  // through (blue → purple after a visit) — pin it to the theme
+  color: var(--text-primary);
+
+  &:hover {
+    color: var(--accent);
+  }
+}
+
+.presetChip {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+
+// the wish outruns the unlocks: blueprint not owned. It belongs TO
+// the name — pull it back through the head row's gap to ~0.4em
+.bpWarn {
+  color: var(--warning);
+  font-size: 0.9rem;
+  cursor: help;
+  margin-inline-start: calc(0.4em - var(--space-3));
+}
+
+// crafting progress on an open card: ⚒ 2/6
+.craftedChip {
+  color: var(--success);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  border: 1px solid color-mix(in srgb, var(--success) 45%, transparent);
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+
+// the crafted log: fulfilled wishes, one subdued line each
+.closedRow {
+  @include mixins.panel;
+
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-3);
+  color: var(--text-secondary);
+}
+
+.closedMeta {
+  font-size: 0.82rem;
+  font-family: var(--font-mono);
+}
+
+.presetGone {
+  color: var(--warning);
+}
+
+.q {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  // breathing room from the craft counter
+  margin-inline-start: 2.5em;
+}
+
+.counter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+}
+
+.counterBtn {
+  @include mixins.btn-ghost;
+
+  padding: 0 7px;
+  font-size: 0.9rem;
+}
+
+.headControls {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.ctl,
+.ctlDanger {
+  background: transparent;
+  border: 0;
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 2px 5px;
+
+  &:disabled {
+    opacity: 0.3;
+    cursor: default;
+  }
+
+  &:not(:disabled):hover {
+    color: var(--accent);
+  }
+}
+
+.ctlDanger:not(:disabled):hover {
+  color: var(--danger);
+}
+
+.tierSelect {
+  @include mixins.control;
+
+  width: auto;
+  padding: 1px var(--space-1);
+  font-size: 0.78rem;
+}
+
+.slots {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.slotRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 76px 170px 170px;
+  gap: var(--space-2);
+  align-items: baseline;
+  font-size: 0.85rem;
+}
+
+.slotName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.slotTarget {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+
+// ranged slots: name | chevron ladder | have — the ladder carries the
+// per-stop state, so no trailing status badge
+.slotRowRange {
+  display: grid;
+  grid-template-columns: minmax(0, 0.55fr) minmax(0, 2fr) 170px;
+  gap: var(--space-2);
+  align-items: center;
+  font-size: 0.85rem;
+}
+
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+
+// wrapper: NOT clipped, so the price popover can escape the chevron
+.step {
+  position: relative;
+  display: inline-flex;
+
+  &:not(:first-child) {
+    margin-inline-start: -6px;
+  }
+
+  &:hover .pricePop,
+  &:focus-within .pricePop {
+    display: flex;
+  }
+}
+
+.stepOk,
+.stepMiss,
+.stepNow,
+.stepPart {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  line-height: 1.7;
+  padding: 0 12px 0 16px;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 0 100%, 8px 50%);
+  white-space: nowrap;
+}
+
+.stepOk {
+  background: color-mix(in srgb, var(--success) 30%, transparent);
+  color: var(--success);
+}
+
+// the "craftable now" lead chevron: same shape, a firmer green
+.stepNow {
+  background: color-mix(in srgb, var(--success) 45%, transparent);
+  color: var(--success);
+  font-weight: 600;
+}
+
+.stepMiss {
+  background: color-mix(in srgb, var(--text-secondary) 12%, transparent);
+  color: var(--text-secondary);
+}
+
+// the tip: availability lives at the chevron's point, set apart from
+// the quality/property content; weight carries the emphasis (accent
+// color would clash with the state backgrounds across themes)
+.stepTip {
+  margin-inline-start: 2.2em;
+  font-weight: 600;
+}
+
+// the jumped-over tip: covered by higher-quality stock, but nothing
+// held at exactly this tier — subdued ✗ on the still-green chevron
+.stepTipX {
+  margin-inline-start: 2.2em;
+  color: var(--text-secondary);
+}
+
+// a percent on a green (surpassed) chevron keeps the incomplete-step
+// amber: the green says the mix moved past, the color says "not whole"
+.stepTipWarn {
+  margin-inline-start: 2.2em;
+  font-weight: 600;
+  color: var(--warning);
+}
+
+// in-progress: the traffic-light middle between grey and green
+.stepPart {
+  background: color-mix(in srgb, var(--warning) 28%, transparent);
+  color: var(--warning);
+}
+
+// product-quality ladder in a ranged card's header
+.productSteps {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 3px;
+  // breathing room from the craft counter
+  margin-inline-start: 2.5em;
+
+  .stepTip {
+    margin-inline-start: 1em; // header steps are terser
+  }
+}
+
+.pricePop {
+  display: none;
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 8px;
+  z-index: 20;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-1) var(--space-2);
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 35%);
+}
+
+.popRow,
+.popRowMain {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.popRowMain {
+  font-weight: 600;
+  border-bottom: 1px dashed var(--border);
+  padding-bottom: 2px;
+}
+
+.slotProp {
+  color: var(--text-secondary);
+  font-size: 0.8em;
+}
+
+.slotHave {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  text-align: right;
+}
+
+.slotMissing,
+.slotOk {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  text-align: right;
+}
+
+.slotMissing {
+  color: var(--warning);
+}
+
+.slotOk {
+  color: var(--text-secondary);
+  opacity: 0.7;
+}
+
+.cardFoot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  border-top: 1px dashed var(--border);
+  padding-top: var(--space-2);
+  font-size: 0.85rem;
+}
+
+.costWarn {
+  color: var(--warning);
+  font-family: var(--font-mono);
+}
+
+.costOk {
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+}
+
+.value {
+  font-family: var(--font-mono);
+}
+
+.buyBadge {
+  color: var(--danger);
+  font-size: 0.78rem;
+  border: 1px solid var(--danger);
+  border-radius: 999px;
+  padding: 0 8px;
+}
+
+.expandBtn {
+  @include mixins.btn-ghost;
+
+  margin-inline-start: auto;
+  font-size: 0.78rem;
+}
+
+// the card's main act, footer-rightmost — the head's controls are for
+// bookkeeping, crafting deserves the accent
+.craftBtn {
+  @include mixins.btn-primary;
+
+  font-weight: 600;
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+}
+
+// expanding footer widgets: framed by a top border, titled, closeable
+.widget {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  border-top: 1px dashed var(--border);
+  padding-top: var(--space-2);
+}
+
+.widgetHead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.widgetTitle {
+  font-size: 0.72rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.widgetHint {
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+}
+
+.widgetClose {
+  margin-inline-start: auto;
+  background: transparent;
+  border: 0;
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 0 4px;
+
+  &:hover {
+    color: var(--accent);
+  }
+}
+
+.offsetRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 0.85rem;
+}
+
+.offsetName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.offsetSlider {
+  width: 150px;
+  accent-color: var(--accent);
+}
+
+.offsetValue {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  min-width: 2ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.hint {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  max-width: 64ch;
+}
+
+// full-page gate while the allocation inputs load — one paint, no waves
+.loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 18vh 0;
+}
+
+.spinner {
+  width: 48px;
+  height: 48px;
+  border: 3px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation-duration: 2.4s;
+  }
+}
+
+.loadingLabel {
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+// the home page's alpha-warning box, verbatim
+.priceWarn {
+  max-width: 34rem;
+  padding: var(--space-2) var(--space-4);
+  border: 1px dashed var(--warning);
+  border-radius: var(--radius-1);
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  line-height: 1.5;
+  align-self: center;
+
+  strong {
+    color: var(--warning);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-size: 0.8rem;
+  }
+}

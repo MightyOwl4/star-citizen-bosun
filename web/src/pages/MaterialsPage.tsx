@@ -7,19 +7,24 @@ import {
   useAllQualityTiers,
   useHoldings,
 } from '@/lib/api/materials';
+import { useWishlistReservations } from '@/lib/api/reservations';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
+import { LocationPicker } from '@/components/LocationPicker/LocationPicker';
 import { useTransits } from '@/lib/api/logistics';
 import { useRefineryOrders } from '@/lib/api/refinery';
 import { BulkAddDialog } from './BulkAddDialog';
 import { CraftingMaterialsView } from './CraftingMaterialsView';
 import { LogisticsView } from './LogisticsView';
+import { RefinementLogView } from './RefinementLogView';
 import { RefineryOrdersPanel } from './RefineryOrdersPanel';
 import { displayMaterialName } from '@/lib/elementCodes';
 import { fuzzyFilter, fuzzyScore, WORD_START_SCORE } from '@/lib/fuzzy';
-import { loadPreferences } from '@/lib/preferences';
+import { round2 } from '@/lib/quantity';
+import { usePreferences } from '@/app/settings';
+import { useCurrentBuild } from '@/lib/currentBuild';
 import styles from './MaterialsPage.module.scss';
 
-const TABS = ['holdings', 'logistics'] as const;
+const TABS = ['holdings', 'logistics', 'refinement'] as const;
 type Tab = (typeof TABS)[number];
 
 export function MaterialsPage() {
@@ -28,6 +33,7 @@ export function MaterialsPage() {
   const { tab: tabParam } = useParams();
   const { selected: version } = useGameVersion();
   const versionId = version?.id ?? null;
+  const currentBuild = useCurrentBuild(version?.build);
   const { data: materials = [] } = useMaterials(versionId);
   const { data: items = [] } = useItems(versionId);
   const { data: locations = [] } = useLocations(versionId);
@@ -35,6 +41,8 @@ export function MaterialsPage() {
   const { data: allTiers = [] } = useAllQualityTiers(versionId);
 
   const { data: refineryOrders = [] } = useRefineryOrders();
+  // wishlist reservations: what the plans have spoken for
+  const reserved = useWishlistReservations(versionId);
   const locationsByUuid = useMemo(() => new Map(locations.map((l) => [l.uuid, l])), [locations]);
   const materialsByUuid = useMemo(() => new Map(materials.map((m) => [m.uuid, m])), [materials]);
   // Only places with actual inventory storage (hangars/pads/freight
@@ -54,7 +62,6 @@ export function MaterialsPage() {
   // set when the name came from picking a suggestion — renders as a
   // chip with ✕, same interaction as the location picker
   const [namePicked, setNamePicked] = useState<string | null>(null);
-  const [filterLocQuery, setFilterLocQuery] = useState('');
   const [filterLocUuid, setFilterLocUuid] = useState<string | null>(null);
   const [qMin, setQMin] = useState('');
   const [qMax, setQMax] = useState('');
@@ -62,9 +69,11 @@ export function MaterialsPage() {
   // with nothing held under the current filters — with a location
   // filter active this also hides everything stored only elsewhere.
   // Initial state comes from Settings → Preferences (off by default).
-  const [meaningfulOnly, setMeaningfulOnly] = useState(
-    () => loadPreferences().meaningfulRowsDefault,
-  );
+  const prefs = usePreferences();
+  const [meaningfulOnly, setMeaningfulOnly] = useState(() => prefs.meaningfulRowsDefault);
+  // off (default): reserved amounts ride along as locked second lines;
+  // on: the table shows free stock only (inventory − reservations)
+  const [excludeReserved, setExcludeReserved] = useState(false);
 
   const filteredHoldings = useMemo(() => {
     const min = qMin === '' ? null : Number(qMin);
@@ -81,10 +90,16 @@ export function MaterialsPage() {
     });
   }, [holdings, filterLocUuid, qMin, qMax]);
 
-  const craftingRows = useMemo(
-    () => aggregateCraftingMaterials(filteredHoldings, materials, items, allTiers),
-    [filteredHoldings, materials, items, allTiers],
-  );
+  const craftingRows = useMemo(() => {
+    if (!excludeReserved) {
+      return aggregateCraftingMaterials(filteredHoldings, materials, items, allTiers, reserved);
+    }
+    const net = filteredHoldings.flatMap((h) => {
+      const left = round2(Number(h.quantity) - (reserved.get(h.id) ?? 0));
+      return left > 0 ? [{ ...h, quantity: left }] : [];
+    });
+    return aggregateCraftingMaterials(net, materials, items, allTiers);
+  }, [filteredHoldings, materials, items, allTiers, reserved, excludeReserved]);
   // Word-start strictness: a FILTER for "iron" must match Iron, not
   // Stileron — unlike the typo-tolerant search boxes.
   const visibleRows = useMemo(() => {
@@ -107,20 +122,11 @@ export function MaterialsPage() {
     );
   }, [craftingRows, nameFilter]);
 
-  const filterLocHits = useMemo(
-    () =>
-      filterLocUuid
-        ? []
-        : fuzzyFilter(filterLocQuery, storageLocations, (l) => l.name, 8, WORD_START_SCORE),
-    [filterLocQuery, storageLocations, filterLocUuid],
-  );
-
   const anyFilter =
     nameFilter !== '' || filterLocUuid !== null || qMin !== '' || qMax !== '';
   const clearFilters = () => {
     setNameFilter('');
     setNamePicked(null);
-    setFilterLocQuery('');
     setFilterLocUuid(null);
     setQMin('');
     setQMax('');
@@ -148,6 +154,21 @@ export function MaterialsPage() {
     );
   }
 
+  if (tab === 'refinement') {
+    return (
+      <div className={styles.page}>
+        <MaterialsTabs action={null} />
+        <RefinementLogView
+          locationsByUuid={locationsByUuid}
+          materialsByUuid={materialsByUuid}
+          materialOptions={aggregateCraftingMaterials(holdings, materials, items, allTiers)
+            .filter((r) => r.group === 'mineral')
+            .map((r) => r.material)}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className={styles.page}>
       <MaterialsTabs
@@ -166,7 +187,7 @@ export function MaterialsPage() {
         locationsByUuid={locationsByUuid}
         storageLocations={storageLocations}
         materialsByUuid={materialsByUuid}
-        recordedBuild={version.build}
+        recordedBuild={currentBuild}
       />
 
       <section>
@@ -199,34 +220,14 @@ export function MaterialsPage() {
             )}
           </div>
           <div className={styles.field}>
-            {filterLocUuid ? (
-              <button
-                className={styles.picked}
-                onClick={() => {
-                  setFilterLocUuid(null);
-                  setFilterLocQuery('');
-                }}
-              >
-                {locationsByUuid.get(filterLocUuid)?.name} ✕
-              </button>
-            ) : (
-              <Autocomplete
-                placeholder="Location…"
-                query={filterLocQuery}
-                onQuery={setFilterLocQuery}
-                hits={filterLocHits}
-                keyOf={(l) => l.uuid}
-                onPick={(l) => setFilterLocUuid(l.uuid)}
-                renderHit={(l) => (
-                  <>
-                    {l.name}
-                    <span className={styles.meta}>
-                      {[l.classification, l.parent_name].filter(Boolean).join(' · ')}
-                    </span>
-                  </>
-                )}
-              />
-            )}
+            <LocationPicker
+              locations={storageLocations}
+              picked={
+                filterLocUuid ? (locationsByUuid.get(filterLocUuid) ?? null) : null
+              }
+              onPick={(l) => setFilterLocUuid(l?.uuid ?? null)}
+              placeholder="Location…"
+            />
           </div>
           <input
             className={styles.inputQ}
@@ -262,6 +263,21 @@ export function MaterialsPage() {
             </span>
             meaningful rows only
           </label>
+          <label
+            className={styles.switchWrap}
+            title="Subtract wishlist reservations — show only what is free to spend"
+          >
+            <input
+              type="checkbox"
+              className={styles.switchInput}
+              checked={excludeReserved}
+              onChange={(e) => setExcludeReserved(e.target.checked)}
+            />
+            <span className={styles.switchTrack}>
+              <span className={styles.switchKnob} />
+            </span>
+            free stock only
+          </label>
         </div>
 
         {isPending && <p className={styles.hint}>loading holdings…</p>}
@@ -281,7 +297,7 @@ export function MaterialsPage() {
           materials={materials}
           storageLocations={storageLocations}
           allTiers={allTiers}
-          recordedBuild={version.build}
+          recordedBuild={currentBuild}
           onClose={() => setBulkOpen(false)}
         />
       )}
@@ -312,6 +328,13 @@ function MaterialsTabs({ action }: { action: ReactNode }) {
       >
         Logistics
         {active > 0 && <span className={styles.tabBadge}>{active}</span>}
+      </NavLink>
+      <NavLink
+        to="/materials/refinement"
+        className={({ isActive }) => (isActive ? styles.tabActive : styles.tab)}
+        data-label="Refinement log"
+      >
+        Refinement log
       </NavLink>
       {action !== null && <span className={styles.tabAction}>{action}</span>}
     </nav>

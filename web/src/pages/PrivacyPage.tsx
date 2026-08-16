@@ -9,7 +9,7 @@ export function PrivacyPage() {
   return (
     <article className={styles.page}>
       <h1>Privacy</h1>
-      <p className={styles.updated}>Last updated: 2026-07-19</p>
+      <p className={styles.updated}>Last updated: 2026-08-14</p>
 
       <p>
         Bosun is a free, non-commercial hobby project for Star Citizen
@@ -61,8 +61,12 @@ export function PrivacyPage() {
 
       <h2>Contact</h2>
       <p>
-        Bosun is run by a single player. Reach the operator on Discord
-        (<span className={styles.mono}>mightyowl4</span>).
+        Bosun is run by a single player. Join the{' '}
+        <a href="https://discord.gg/T8fceZxsze" target="_blank" rel="noreferrer">
+          support Discord
+        </a>{' '}
+        or reach the operator there directly (
+        <span className={styles.mono}>mightyowl4</span>).
       </p>
     </article>
   );

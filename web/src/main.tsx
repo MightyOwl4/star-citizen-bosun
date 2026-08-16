@@ -12,6 +12,18 @@ import '@fontsource/ibm-plex-mono/400.css';
 import '@fontsource/ibm-plex-mono/600.css';
 import '@/styles/global.scss';
 
+// A deploy landed under this session: the old deployment's hashed
+// chunks are gone, so the next lazy import fails. Reload once to pick
+// up the new index.html; the guard keeps a genuinely broken deploy
+// from reload-looping.
+window.addEventListener('vite:preloadError', (event) => {
+  const KEY = 'bosun.reloadedForPreloadError';
+  if (sessionStorage.getItem(KEY) === __APP_COMMIT__) return;
+  sessionStorage.setItem(KEY, __APP_COMMIT__);
+  event.preventDefault();
+  window.location.reload();
+});
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <Providers>

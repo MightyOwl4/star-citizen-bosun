@@ -21,13 +21,15 @@ permissions:
 jobs:
   build-and-release:
     runs-on: windows-latest
+    outputs:
+      sha256: ${{ steps.hash.outputs.sha256 }}
     defaults:
       run:
         working-directory: desktop
         shell: bash
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.0.1
       - name: Build Windows executable
         run: ./bin/build-win.sh "$GITHUB_REF_NAME"
       - name: Rename exe with version
@@ -39,7 +41,7 @@ jobs:
           sha256sum "bosun-${GITHUB_REF_NAME}.exe" | tee "bosun-${GITHUB_REF_NAME}.exe.sha256"
           echo "sha256=$(cut -d' ' -f1 "bosun-${GITHUB_REF_NAME}.exe.sha256")" >> "$GITHUB_OUTPUT"
       - name: Publish to the public releases repo
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           repository: MightyOwl4/bosun-releases
           token: ${{ secrets.RELEASES_TOKEN }}
@@ -58,3 +60,28 @@ jobs:
             ```
             Verify: `Get-FileHash bosun-${{ github.ref_name }}.exe` (PowerShell)
             and compare.
+
+  # Tell the Discord #announcements channel what shipped. Best-effort:
+  # a Discord hiccup must never fail a release, hence continue-on-error
+  # on the whole job. The desktop app has no changelog module, so the
+  # post links the public release (downloads + notes) and carries the
+  # SHA-256 for verification.
+  announce:
+    needs: build-and-release
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: Post release to Discord
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_ANNOUNCE_WEBHOOK }}
+          VERSION: ${{ github.ref_name }}
+          SHA256: ${{ needs.build-and-release.outputs.sha256 }}
+        run: |
+          RELEASE_URL="https://github.com/MightyOwl4/bosun-releases/releases/tag/${VERSION}"
+          jq -n \
+            --arg title "Bosun desktop ${VERSION}" \
+            --arg url "$RELEASE_URL" \
+            --arg desc "$(printf 'The Windows companion app — hotkey/file refinery capture straight into your ledger.\n\nDownload: [bosun-%s.exe](%s)\n\n**SHA-256**\n```\n%s\n```' "$VERSION" "$RELEASE_URL" "$SHA256")" \
+            '{embeds: [{title: $title, url: $url, description: $desc,
+              color: 14251782, footer: {text: "sc-bosun.space"}}]}' \
+            | curl -sf -H 'content-type: application/json' -d @- "$DISCORD_WEBHOOK_URL"

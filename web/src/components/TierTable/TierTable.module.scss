@@ -110,6 +110,21 @@ th.tierCol,
   color: var(--border);
 }
 
+// wishlist-reserved second line: locked amount under the primary
+// quantity, roughly half its presence — red says "spoken for"
+.reservedLine {
+  display: block;
+  color: var(--danger);
+  font-size: 0.72rem;
+  font-weight: 400;
+  line-height: 1.2;
+  white-space: nowrap;
+
+  svg {
+    vertical-align: -1px;
+  }
+}
+
 .total {
   text-align: right;
   font-weight: 600;

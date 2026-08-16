@@ -121,11 +121,13 @@ function edgeSig(edges: EdgeRow[]): Map<string, string> {
   return new Map([...by].map(([k, v]) => [k, v.sort().join('|')]));
 }
 
-function tierSig(rows: { material_uuid: string; tier_index: number; quality_value: number }[]) {
+function tierSig(
+  rows: { material_uuid: string; tier_index: number; quality_value: number; kind: string }[],
+) {
   const by = new Map<string, string[]>();
   for (const t of rows) {
     const list = by.get(t.material_uuid) ?? [];
-    list.push(`${t.tier_index}:${t.quality_value}`);
+    list.push(`${t.kind}:${t.tier_index}:${t.quality_value}`);
     by.set(t.material_uuid, list);
   }
   return new Map([...by].map(([k, v]) => [k, v.sort().join('|')]));
@@ -276,7 +278,7 @@ async function dbFingerprints(client: pg.PoolClient, versionId: number): Promise
     amenitiesByLoc.set(r.location_uuid, list);
   }
   const tierRows = await client.query(
-    `select material_uuid, tier_index, quality_value
+    `select material_uuid, tier_index, quality_value, kind
        from material_quality_tiers where game_version_id = $1`,
     [versionId],
   );
@@ -382,6 +384,7 @@ export async function writeSnapshot(
   trigger: Trigger,
   source = 'sc-wiki-api',
   force = false,
+  carryForwardCraftingFrom: number | null = null,
 ): Promise<SyncResult> {
   const client = await pool.connect();
   const fetchedAt = new Date();
@@ -451,11 +454,11 @@ export async function writeSnapshot(
     await insertRows(
       client,
       'material_quality_tiers',
-      ['game_version_id', 'material_uuid', 'tier_index', 'quality_value', 'bracket_min', 'bracket_max'],
+      ['game_version_id', 'material_uuid', 'tier_index', 'quality_value', 'bracket_min', 'bracket_max', 'kind'],
       snapshot.qualityTiers
         .filter((t) => snapshot.materials.has(t.material_uuid))
         .map((t) => [
-          versionId, t.material_uuid, t.tier_index, t.quality_value, t.bracket_min, t.bracket_max,
+          versionId, t.material_uuid, t.tier_index, t.quality_value, t.bracket_min, t.bracket_max, t.kind,
         ]),
     );
     await insertRows(
@@ -594,6 +597,39 @@ export async function writeSnapshot(
       ['game_version_id', 'item_uuid', 'grp', 'key', 'value_num', 'value_text'],
       snapshot.itemStats.map((s) => [versionId, s.item_uuid, s.grp, s.key, s.num, s.text]),
     );
+
+    // scmdb was unreachable: clone the previous version's crafting
+    // tables, filtered to blueprints/items/materials that still exist
+    // in THIS snapshot (the FKs are composite per-version). Stale
+    // beats gutted; crafting_meta keeps the old scmdb_version as
+    // provenance of what the carried data was built from.
+    if (carryForwardCraftingFrom !== null) {
+      const copies: Array<[table: string, cols: string, keep: string]> = [
+        ['crafting_properties', 'key, name, unit, category', 'true'],
+        ['blueprint_slots', 'blueprint_uuid, ordinal, name',
+         'exists (select 1 from blueprints b where b.game_version_id = $1 and b.uuid = t.blueprint_uuid)'],
+        ['blueprint_slot_options',
+         'blueprint_uuid, slot_ordinal, ordinal, kind, material_uuid, item_uuid, quantity, min_quality',
+         'exists (select 1 from blueprints b where b.game_version_id = $1 and b.uuid = t.blueprint_uuid)'],
+        ['blueprint_slot_modifiers',
+         'blueprint_uuid, slot_ordinal, ordinal, property_key, start_quality, end_quality, modifier_at_start, modifier_at_end',
+         'exists (select 1 from blueprints b where b.game_version_id = $1 and b.uuid = t.blueprint_uuid)'],
+        ['crafting_meta', 'scmdb_version, dismantle_efficiency, dismantle_time_seconds', 'true'],
+        ['dismantle_blacklist', 'material_uuid',
+         'exists (select 1 from materials m where m.game_version_id = $1 and m.uuid = t.material_uuid)'],
+        ['item_stats', 'item_uuid, grp, key, value_num, value_text',
+         'exists (select 1 from items i where i.game_version_id = $1 and i.uuid = t.item_uuid)'],
+      ];
+      for (const [table, cols, keep] of copies) {
+        const res = await client.query(
+          `insert into ${table} (game_version_id, ${cols})
+             select $1, ${cols} from ${table} t
+            where t.game_version_id = $2 and ${keep}`,
+          [versionId, carryForwardCraftingFrom],
+        );
+        console.log(`[sync] carried forward ${table}: ${res.rowCount} rows`);
+      }
+    }
 
     const prevVersion = await client.query(
       `select id from game_versions

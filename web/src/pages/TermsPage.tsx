@@ -1,0 +1,85 @@
+import styles from './TermsPage.module.scss';
+
+/**
+ * Public page (outside the auth gate) — required by Discord's app
+ * verification (alongside /privacy) and written in the same honest
+ * register: a free hobby project's terms, not a law firm's.
+ */
+export function TermsPage() {
+  return (
+    <article className={styles.page}>
+      <h1>Terms of Service</h1>
+      <p className={styles.updated}>Last updated: 2026-08-15</p>
+
+      <p>
+        Bosun is a free, non-commercial hobby project for Star Citizen
+        players — no ads, no paid tiers, nothing to buy. Using it means
+        agreeing to the few terms below; they exist to keep the service
+        healthy for everyone.
+      </p>
+
+      <h2>Your account</h2>
+      <p>
+        You sign in with a Discord or Google account and you must be old
+        enough to hold one under their terms. Your data stays yours: you
+        can delete your account and everything under it at any time via
+        Settings → Account, immediately and permanently. What we store
+        and why is covered by the <a href="/privacy">privacy page</a>.
+      </p>
+
+      <h2>Fair use</h2>
+      <p>
+        Don&rsquo;t abuse the service: no flooding or scraping the
+        backend, no attempts to reach other users&rsquo; data, no using
+        Bosun to harass anyone. Accounts doing so may be removed —
+        that&rsquo;s the entire moderation policy of a one-person
+        project.
+      </p>
+
+      <h2>No warranty</h2>
+      <p>
+        Bosun is alpha software provided <em>as is</em>, with no
+        warranty of any kind. It tracks a game whose patches routinely
+        wipe the very things it tracks; expect rough edges, shifting
+        features, and the occasional lost cargo. Don&rsquo;t make it the
+        only home of numbers you can&rsquo;t afford to lose.
+      </p>
+
+      <h2>Availability</h2>
+      <p>
+        As a hobby project, Bosun may change or shut down at any time.
+        If that day ever comes, it will be announced in the{' '}
+        <a
+          href="https://discord.gg/T8fceZxsze"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Discord
+        </a>{' '}
+        with enough notice to export what&rsquo;s yours.
+      </p>
+
+      <h2>Third parties</h2>
+      <p>
+        Game data comes from community sources credited on the{' '}
+        <a href="/thanks">thanks page</a>. Bosun is an unofficial fan
+        project, not affiliated with Cloud Imperium Games. Star
+        Citizen®, Squadron 42® and Cloud Imperium® are registered
+        trademarks of Cloud Imperium Rights LLC.
+      </p>
+
+      <h2>Contact</h2>
+      <p>
+        Questions about these terms? Ask in the{' '}
+        <a
+          href="https://discord.gg/T8fceZxsze"
+          target="_blank"
+          rel="noreferrer"
+        >
+          support Discord
+        </a>
+        .
+      </p>
+    </article>
+  );
+}

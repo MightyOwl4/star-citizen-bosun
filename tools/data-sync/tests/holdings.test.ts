@@ -62,18 +62,29 @@ describe('holdings', () => {
   });
 
   it('merge key rejects duplicate (subject, location, quality) incl. null quality', async () => {
+    // material rows can no longer be quality-less (00032) — null-quality
+    // merge semantics are exercised through an ITEM row instead
+    const ITEM = '55555555-5555-4555-8555-555555555555';
     await pool.query(
-      `insert into holdings (user_id, material_uuid, location_uuid, quality, quantity, unit, recorded_build)
-       values ($1, $2, $3, null, 1, 'scu', '4.9.0-TEST')`,
-      [TEST_USER, MAT, LOC],
+      `insert into holdings (user_id, item_uuid, location_uuid, quality, quantity, unit, recorded_build)
+       values ($1, $2, $3, null, 1, 'count', '4.9.0-TEST')`,
+      [TEST_USER, ITEM, LOC],
     );
     await expect(
       pool.query(
-        `insert into holdings (user_id, material_uuid, location_uuid, quality, quantity, unit, recorded_build)
-         values ($1, $2, $3, null, 2, 'scu', '4.9.0-TEST')`,
-        [TEST_USER, MAT, LOC],
+        `insert into holdings (user_id, item_uuid, location_uuid, quality, quantity, unit, recorded_build)
+         values ($1, $2, $3, null, 2, 'count', '4.9.0-TEST')`,
+        [TEST_USER, ITEM, LOC],
       ),
     ).rejects.toThrow(/holdings_merge_key/);
+    // and a quality-less MATERIAL row is rejected outright
+    await expect(
+      pool.query(
+        `insert into holdings (user_id, material_uuid, location_uuid, quality, quantity, unit, recorded_build)
+         values ($1, $2, $3, null, 1, 'scu', '4.9.0-TEST')`,
+        [TEST_USER, MAT, LOC],
+      ),
+    ).rejects.toThrow(/holdings_material_quality_required/);
     // same subject+location at a DIFFERENT quality coexists
     await pool.query(
       `insert into holdings (user_id, material_uuid, location_uuid, quality, quantity, unit, recorded_build)

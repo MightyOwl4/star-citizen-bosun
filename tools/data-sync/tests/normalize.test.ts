@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   blueprintPageSchema,
   commodityDetailResponseSchema,
@@ -13,6 +13,7 @@ import {
   enrich,
   extractMiningData,
   extractQualityTiers,
+  extractSpecialQualityTiers,
   materialCategory,
   normalize,
   normalizeLocations,
@@ -352,6 +353,111 @@ describe('normalize', () => {
     // unknown raw types keep their wiki labels and get reported
     expect(get('mystery')).toEqual(['Hover Quad', null, null]);
     expect([...unmapped]).toEqual([['HoverQuad', 1]]);
+  });
+});
+
+// ---- special quality tiers (018) ------------------------------------
+
+describe('extractSpecialQualityTiers', () => {
+  it('derives the q500 set from resource-kind dismantle returns', async () => {
+    const page = await fixturePage();
+    const snap = normalize(page.data[0].game_version, page.data);
+    const counts = extractSpecialQualityTiers(snap, []);
+
+    const rows = snap.qualityTiers.filter((t) => t.kind === 'dismantle');
+    expect(rows.length).toBe(counts.dismantle);
+    expect(counts.shop).toBe(0);
+    expect(counts.blacklistOverlap).toBe(0);
+    // fixture-verified set: the wiki's returns already exclude the
+    // blacklisted mats (gems, Quantainium never come back)
+    const names = rows.map((t) => snap.materials.get(t.material_uuid)!.name).sort();
+    expect(names).toEqual([
+      'Agricium', 'Borase', 'Copper', 'Gold', 'Iron', 'Titanium', 'Torite', 'Tungsten',
+    ]);
+    for (const t of rows) {
+      expect(t).toMatchObject({
+        tier_index: -1, quality_value: 500, bracket_min: 500, bracket_max: 500,
+      });
+    }
+    // deterministic ordering: sorted by material uuid
+    const uuids = rows.map((t) => t.material_uuid);
+    expect(uuids).toEqual([...uuids].sort());
+  });
+
+  it('gives every catalog commodity a q0 shop row; stubs and unknowns none', async () => {
+    const page = await fixturePage();
+    const snap = normalize(page.data[0].game_version, page.data);
+    const raw = JSON.parse(
+      await readFile(new URL('../fixtures/commodities-page1.json', import.meta.url), 'utf8'),
+    );
+    const list = commodityPageSchema.parse(raw).data;
+    applyCommodityCatalog(snap, list);
+
+    // duplicated + unknown uuids: dedupe and the materials guard both hold
+    const counts = extractSpecialQualityTiers(snap, [
+      ...list.map((c) => c.uuid),
+      ...list.map((c) => c.uuid),
+      '00000000-0000-0000-0000-000000000000',
+    ]);
+    expect(counts.shop).toBe(list.length);
+    const shopByUuid = new Map(
+      snap.qualityTiers.filter((t) => t.kind === 'shop').map((t) => [t.material_uuid, t]),
+    );
+    expect(shopByUuid.size).toBe(list.length);
+    for (const c of list) {
+      expect(shopByUuid.get(c.uuid)).toMatchObject({
+        tier_index: -2, quality_value: 0, bracket_min: 0, bracket_max: 0,
+      });
+    }
+    // blueprint-stub-only materials (not in the catalog) got nothing
+    for (const t of shopByUuid.values()) {
+      expect(list.some((c) => c.uuid === t.material_uuid)).toBe(true);
+    }
+  });
+
+  it('warns on a blacklist overlap but keeps the q500 row (wiki wins)', async () => {
+    const page = await fixturePage();
+    const snap = normalize(page.data[0].game_version, page.data);
+    const returned = snap.dismantles.find((e) => e.kind === 'resource')!.material_uuid!;
+    snap.dismantleBlacklist = [returned];
+
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const counts = extractSpecialQualityTiers(snap, []);
+      expect(counts.blacklistOverlap).toBe(1);
+      expect(warn).toHaveBeenCalledOnce();
+      expect(
+        snap.qualityTiers.some(
+          (t) => t.kind === 'dismantle' && t.material_uuid === returned,
+        ),
+      ).toBe(true);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('coexists with the gradation ladder without touching it', async () => {
+    const ore = commodityDetailResponseSchema.parse(
+      JSON.parse(
+        await readFile(new URL('../fixtures/commodity-sample.json', import.meta.url), 'utf8'),
+      ),
+    ).data;
+    const page = await fixturePage();
+    const snap = normalize(page.data[0].game_version, page.data);
+    applyCommodityCatalog(snap, [ore]);
+    snap.qualityTiers = extractQualityTiers([ore]);
+    const counts = extractSpecialQualityTiers(snap, [ore.uuid]);
+
+    const gradation = snap.qualityTiers.filter(
+      (t) => t.kind === 'gradation' && t.material_uuid === ore.uuid,
+    );
+    expect(gradation.map((t) => t.quality_value)).toEqual([
+      346, 588, 667, 796, 852, 943, 971, 1000,
+    ]);
+    expect(counts.shop).toBe(1);
+    const oreRows = snap.qualityTiers.filter((t) => t.material_uuid === ore.uuid);
+    // tier_index stays unique per material — the PK holds
+    expect(new Set(oreRows.map((t) => t.tier_index)).size).toBe(oreRows.length);
   });
 });
 

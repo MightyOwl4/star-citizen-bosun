@@ -1,0 +1,85 @@
+/**
+ * Patch hooks (016): the feed (LIVE/PTU versions polled hourly into
+ * pu_versions by the pu-version workflow) and the roll (the
+ * roll_patch() transaction). The feed is advisory only — the wizard
+ * works without it, so failures and staleness stay silent.
+ */
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { supabase } from '@/lib/supabase/client';
+import { queryKeys } from '@/lib/query';
+import { currentUserId } from '@/lib/session';
+
+export interface PuVersionRow {
+  /** the short LIVE version ("4.10") */
+  version: string;
+  /** when the poller first saw it live (seed rows: when seeded) */
+  seen_at: string;
+}
+
+export interface PuVersions {
+  /** the newest LIVE version — the patch the game is on */
+  current: PuVersionRow | null;
+  /** the full rollout history, newest first */
+  history: PuVersionRow[];
+}
+
+export function usePuVersions() {
+  return useQuery({
+    queryKey: queryKeys.puVersions,
+    staleTime: 15 * 60_000,
+    queryFn: async (): Promise<PuVersions> => {
+      const { data, error } = await supabase
+        .from('pu_versions')
+        .select('version, seen_at')
+        .order('seen_at', { ascending: false });
+      if (error) throw new Error(error.message);
+      const history = (data ?? []) as PuVersionRow[];
+      return { current: history[0] ?? null, history };
+    },
+  });
+}
+
+export interface RollPatchInput {
+  homeLocationUuid: string;
+  deleteMaterials: boolean;
+  deleteGems: boolean;
+  /** gem item uuids (client-derived from the catalog) */
+  gemItemUuids: string[];
+  /** the same gems' commodity uuids — gem stock also lives as
+   * material rows (the bulk-add shape) */
+  gemMaterialUuids: string[];
+  resetWishlist: boolean;
+}
+
+/** roll_patch()'s returned counts — the wizard's receipt */
+export interface RollPatchReceipt {
+  deleted_materials: number;
+  deleted_gems: number;
+  merged: number;
+  moved: number;
+  wishlist_reset: number;
+}
+
+export function useRollPatch() {
+  const userId = currentUserId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: RollPatchInput): Promise<RollPatchReceipt> => {
+      const { data, error } = await supabase.rpc('roll_patch', {
+        p_home_location: input.homeLocationUuid,
+        p_delete_materials: input.deleteMaterials,
+        p_delete_gems: input.deleteGems,
+        p_gem_item_uuids: input.gemItemUuids,
+        p_gem_material_uuids: input.gemMaterialUuids,
+        p_reset_wishlist: input.resetWishlist,
+      });
+      if (error) throw new Error(error.message);
+      return data as RollPatchReceipt;
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.materials.holdings(userId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.stash.slotQualities(userId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.wishlist(userId) });
+    },
+  });
+}

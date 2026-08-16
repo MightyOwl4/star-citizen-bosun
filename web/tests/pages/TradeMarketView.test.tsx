@@ -1,11 +1,11 @@
 import { render, screen } from '@testing-library/react';
 import { TradeMarketView } from '@/pages/TradeMarketView';
 import { buildPriceBook } from '@/lib/trade';
-import type { CraftingMaterialRow } from '@/lib/api/materials';
 import type { HoldingRow } from '@/types/materials';
 import type { MaterialRow } from '@/types/crafting';
 
 const STILERON = 'aaaaaaaa-0000-4000-8000-000000000001';
+const STILERON_RAW = 'aaaaaaaa-0000-4000-8000-000000000002';
 
 const noFlags = {
   has_ship_mineables: false, has_ground_vehicle_mineables: false,
@@ -20,20 +20,18 @@ const material: MaterialRow = {
   image_url: null,
 };
 
+// the aggregation recognizes refine-TARGETS as minerals — the raw ore
+// pointing at Stileron makes the refined row appear
+const rawMaterial: MaterialRow = {
+  uuid: STILERON_RAW, name: 'Stileron (Ore)', kind: 'raw_resource', unit: 'scu',
+  tier: null, category: 'Ore', refines_to_uuid: STILERON, ...noFlags,
+  image_url: null,
+};
+
 const holding: HoldingRow = {
   id: 1, user_id: 'u', material_uuid: STILERON, item_uuid: null,
   location_uuid: 'loc', quality: 517, quantity: 3, unit: 'scu',
   recorded_build: 'b', updated_at: '',
-};
-
-const row: CraftingMaterialRow = {
-  material,
-  group: 'mineral',
-  unit: 'scu',
-  perTier: [null, { quantity: 3, qualityValue: 517 }, null, null, null, null, null, null],
-  unspecified: 0,
-  total: 3,
-  entries: [],
 };
 
 it('renders the tier-table market with kiosk vs UEX trade lines', () => {
@@ -50,8 +48,11 @@ it('renders the tier-table market with kiosk vs UEX trade lines', () => {
   );
   render(
     <TradeMarketView
-      rows={[row]}
       holdings={[holding]}
+      materials={[material, rawMaterial]}
+      items={[]}
+      allTiers={[]}
+      reserved={new Map()}
       commodityByItem={new Map()}
       book={book}
     />,

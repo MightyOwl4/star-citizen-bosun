@@ -67,3 +67,31 @@ it('keyboard: ArrowUp from the top wraps to the last hit', () => {
   fireEvent.keyDown(input, { key: 'Enter' });
   expect(onPick).toHaveBeenCalledWith('Aluminum');
 });
+
+it('dividerAfter marks the row visually without touching keyboard nav (019)', () => {
+  const onPick = vi.fn();
+  render(
+    <Autocomplete
+      placeholder="Search…"
+      query=""
+      onQuery={() => {}}
+      hits={['Recent One', 'Recent Two', 'Other']}
+      keyOf={(h) => h}
+      renderHit={(h) => h}
+      onPick={onPick}
+      dividerAfter={1}
+    />,
+  );
+  const input = screen.getByPlaceholderText('Search…');
+  fireEvent.focus(input);
+  // the divider class sits on the 2nd row's <li>
+  const items = screen.getAllByRole('listitem');
+  expect(items[1].className).toContain('dividerAfter');
+  expect(items[0].className).not.toContain('dividerAfter');
+  // Arrow walks straight through: 3 downs land on the 3rd hit
+  fireEvent.keyDown(input, { key: 'ArrowDown' });
+  fireEvent.keyDown(input, { key: 'ArrowDown' });
+  fireEvent.keyDown(input, { key: 'ArrowDown' });
+  fireEvent.keyDown(input, { key: 'Enter' });
+  expect(onPick).toHaveBeenCalledWith('Other');
+});

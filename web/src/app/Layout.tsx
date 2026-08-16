@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet } from 'react-router';
 import { AuthMenu } from '@/components/AuthMenu/AuthMenu';
 import { useAuth } from '@/lib/auth';
-import { AnvilIcon, BackpackIcon, CrateIcon, GearIcon, PickaxeIcon, ScalesIcon, ShipIcon } from '@/components/Icons/Icons';
+import { AnvilIcon, ChestIcon, GearIcon, PickaxeIcon, ScalesIcon, ShipIcon, StarIcon } from '@/components/Icons/Icons';
 import { Logo } from '@/components/Logo/Logo';
+import { PatchBanner } from '@/components/PatchBanner/PatchBanner';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher/ThemeSwitcher';
+import { UpdateBanner } from '@/components/UpdateBanner/UpdateBanner';
 import { VersionSelector } from '@/components/VersionSelector/VersionSelector';
 import styles from './Layout.module.scss';
 
@@ -63,29 +65,26 @@ export function Layout() {
               <PickaxeIcon size={20} />
               Materials
             </NavLink>
+            <NavLink to="/stash" className={link} onClick={close}>
+              <ChestIcon size={20} />
+              Stash
+            </NavLink>
             <NavLink to="/crafting" className={link} onClick={close}>
               <AnvilIcon size={20} />
               Crafting
             </NavLink>
-            <NavLink to="/items" className={link} onClick={close}>
-              <BackpackIcon size={20} />
-              Items
-            </NavLink>
-            <NavLink to="/fleet" className={link} onClick={close}>
-              <ShipIcon size={20} />
-              Fleet
+            <NavLink to="/wishlist" className={link} onClick={close}>
+              <StarIcon size={20} />
+              Wishlist
             </NavLink>
             <NavLink to="/trade" className={link} onClick={close}>
               <ScalesIcon size={20} />
               Trade
             </NavLink>
-            {/* raw data browser — dev-only until it earns a public face */}
-            {import.meta.env.DEV && (
-              <NavLink to="/catalog" className={link} onClick={close}>
-                <CrateIcon size={20} />
-                Catalog
-              </NavLink>
-            )}
+            <NavLink to="/fleet" className={link} onClick={close}>
+              <ShipIcon size={20} />
+              Fleet
+            </NavLink>
             {/* account-scoped page — pointless (and subjectively
                 buggy-looking) while signed out */}
             {session !== null && (
@@ -101,6 +100,8 @@ export function Layout() {
           <AuthMenu />
         </div>
       </header>
+      <UpdateBanner />
+      <PatchBanner />
       <main className={styles.main}>
         <Outlet />
       </main>
@@ -116,11 +117,25 @@ export function Layout() {
           </a>{' '}
           — any project is welcome to take inspiration, as we did.
         </span>
+        <a
+          href="https://discord.gg/T8fceZxsze"
+          target="_blank"
+          rel="noreferrer"
+          className={styles.footerLink}
+        >
+          Discord
+        </a>
         <NavLink to="/thanks" className={styles.footerLink}>
           Thanks
         </NavLink>
         <NavLink to="/privacy" className={styles.footerLink}>
           Privacy
+        </NavLink>
+        <NavLink to="/terms" className={styles.footerLink}>
+          Terms
+        </NavLink>
+        <NavLink to="/changelog" className={styles.footerLink}>
+          Changelog
         </NavLink>
         <span
           className={styles.version}

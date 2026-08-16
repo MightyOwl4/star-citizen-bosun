@@ -5,8 +5,9 @@
  * is add-holding (strictly validated subject/quality) plus the trade
  * extras. Everything lands in the trade log.
  */
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
+import { LocationPicker } from '@/components/LocationPicker/LocationPicker';
 import { formatAuec, parseAuec } from '@/lib/auec';
 import { type Transit } from '@/lib/api/logistics';
 import {
@@ -17,11 +18,11 @@ import {
   type PricedHoldingPick,
 } from '@/lib/api/trade';
 import { displayMaterialName } from '@/lib/elementCodes';
-import { fuzzyFilter, WORD_START_SCORE } from '@/lib/fuzzy';
+import { fuzzyFilter } from '@/lib/fuzzy';
 import { pickValid } from '@/lib/logistics';
 import { formatQty } from '@/lib/quantity';
 import { freeQualityValid } from '@/lib/quality';
-import { curatedQualityTiers } from '@/lib/qualityTiersVocab';
+import { makeQualityChoicesFor } from '@/lib/specialTiers';
 import { cargoPickValid, resolveSellPrice, type PriceBook } from '@/lib/trade';
 import type { HoldingRow, QualityTierRow, TransitCargoRow } from '@/types/materials';
 import type { ItemRow, LocationRow, MaterialRow } from '@/types/crafting';
@@ -81,7 +82,6 @@ export function TradeDialog({
 
   // ---- sell state ---------------------------------------------------
   const [source, setSource] = useState<'location' | 'transit'>('location');
-  const [locQuery, setLocQuery] = useState('');
   const [location, setLocation] = useState<LocationRow | null>(null);
   const [transitId, setTransitId] = useState<number | null>(null);
   /** per source-row id: { take, price } as typed */
@@ -129,11 +129,6 @@ export function TradeDialog({
     return take > 0 ? formatAuec(Math.round(p.unitPrice * take)) : '';
   };
 
-  // Items-context rows (012): item stock that is NOT a commodity in
-  // disguise — gems keep sitting with the materials
-  const inItemsSection = (itemUuid: string | null): boolean =>
-    itemUuid !== null && !commodityByItem.has(itemUuid);
-
   const sellRows: Array<{
     id: number;
     materialUuid: string | null;
@@ -142,7 +137,7 @@ export function TradeDialog({
     available: number;
     unit: 'scu' | 'count';
   }> = useMemo(() => {
-    const raw =
+    const rows =
       source === 'location'
         ? location
           ? holdings
@@ -164,18 +159,14 @@ export function TradeDialog({
             available: Number(c.quantity),
             unit: c.unit,
           }));
-    // materials section first, items after (visual sectioning, one deal
-    // can still mix both); within each group: name A→Z, then quality
-    // ascending (unspecified first)
-    const bySubject = (a: (typeof raw)[number], b: (typeof raw)[number]) =>
-      subjectName(a.materialUuid, a.itemUuid).localeCompare(
-        subjectName(b.materialUuid, b.itemUuid),
-      ) || (a.quality ?? -1) - (b.quality ?? -1);
-    return [
-      ...raw.filter((r) => !inItemsSection(r.itemUuid)).sort(bySubject),
-      ...raw.filter((r) => inItemsSection(r.itemUuid)).sort(bySubject),
-    ];
-  }, [source, location, transit, holdings, commodityByItem]); // eslint-disable-line react-hooks/exhaustive-deps
+    // name A→Z, then quality ascending (unspecified first)
+    return rows.sort(
+      (a, b) =>
+        subjectName(a.materialUuid, a.itemUuid).localeCompare(
+          subjectName(b.materialUuid, b.itemUuid),
+        ) || (a.quality ?? -1) - (b.quality ?? -1),
+    );
+  }, [source, location, transit, holdings]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const sellPicks = useMemo(
     () =>
@@ -291,7 +282,6 @@ export function TradeDialog({
   const [buyRows, setBuyRows] = useState<BuyRow[]>(() =>
     Array.from({ length: 3 }, (_, i) => blankBuy(i)),
   );
-  const [buyLocQuery, setBuyLocQuery] = useState('');
   const [buyLocation, setBuyLocation] = useState<LocationRow | null>(null);
   // bought goods can land straight on a haul — an existing one, or a
   // NEW one starting at the seller's door (UEX etiquette: buyer
@@ -301,32 +291,15 @@ export function TradeDialog({
   const buyTransit = activeTransits.find((t) => t.id === buyTransitId) ?? null;
   const [buyMeans, setBuyMeans] = useState<'personal' | 'ship'>('personal');
   const [buyCarrier, setBuyCarrier] = useState('');
-  const [buyOriginQuery, setBuyOriginQuery] = useState('');
   const [buyOrigin, setBuyOrigin] = useState<LocationRow | null>(null);
-  const [buyNewDestQuery, setBuyNewDestQuery] = useState('');
   const [buyNewDest, setBuyNewDest] = useState<LocationRow | null>(null);
 
-  // tiers are recorded under the RAW ore's uuid (same as bulk-add);
-  // q0 is always legal for tiered materials — shop/mission stock
+  // quality choices shared with bulk-add (018): gradation ladder via
+  // the RAW ore's uuid + special tiers (q0 shop, q500 shop/loot
+  // dismantle) where the catalog says the material can have them
   const tiersFor = useMemo(() => {
-    const rawByRefined = new Map(
-      materials
-        .filter((m) => m.refines_to_uuid !== null)
-        .map((m) => [m.refines_to_uuid!, m.uuid]),
-    );
-    return (m: MaterialRow): number[] => {
-      const uuids = new Set([m.uuid, rawByRefined.get(m.uuid)].filter(Boolean));
-      let tiers = allTiers
-        .filter((t) => uuids.has(t.material_uuid))
-        .map((t) => t.quality_value)
-        .sort((a, b) => b - a);
-      // polyfill: curated constants IFF the sync carries nothing
-      if (tiers.length === 0) {
-        const curated = curatedQualityTiers(m.name);
-        if (curated) tiers = [...curated].sort((a, b) => b - a);
-      }
-      return tiers.length > 0 ? [...tiers, 0] : tiers;
-    };
+    const choicesFor = makeQualityChoicesFor(allTiers, materials);
+    return (m: MaterialRow): number[] => choicesFor(m.uuid, m.name);
   }, [materials, allTiers]);
 
   const patchBuy = (id: number, part: Partial<BuyRow>) =>
@@ -338,47 +311,6 @@ export function TradeDialog({
       }
       return out;
     });
-
-  // ---- items buy lane (012): its own editor so the strictly
-  // validated materials inputs stay clean; both lanes submit together
-  interface ItemBuyRow {
-    id: number;
-    query: string;
-    item: ItemRow | null;
-    quality: string;
-    qty: string;
-    price: string;
-  }
-  const [buyGoods, setBuyGoods] = useState<'materials' | 'items'>('materials');
-  const [nextItemBuyId, setNextItemBuyId] = useState(1);
-  const blankItemBuy = (id: number): ItemBuyRow => ({
-    id, query: '', item: null, quality: '', qty: '', price: '',
-  });
-  const [itemBuyRows, setItemBuyRows] = useState<ItemBuyRow[]>(() =>
-    Array.from({ length: 3 }, (_, i) => blankItemBuy(i)),
-  );
-  const patchItemBuy = (id: number, part: Partial<ItemBuyRow>) =>
-    setItemBuyRows((rs) => {
-      const out = rs.map((r) => (r.id === id ? { ...r, ...part } : r));
-      if (out[out.length - 1].item !== null) {
-        out.push(blankItemBuy(nextItemBuyId + 1000));
-        setNextItemBuyId((n) => n + 1);
-      }
-      return out;
-    });
-  // the Items context: non-commodity catalog items (gems buy as materials)
-  const pickableItems = useMemo(
-    () =>
-      [...itemsByUuid.values()]
-        .filter(
-          (i) =>
-            i.commodity_uuid === null &&
-            i.name !== '(unnamed)' &&
-            !i.name.includes('PLACEHOLDER'),
-        )
-        .sort((a, b) => a.name.localeCompare(b.name)),
-    [itemsByUuid],
-  );
 
   const buyValidated = useMemo(() => {
     const lines: BuyLine[] = [];
@@ -392,10 +324,11 @@ export function TradeDialog({
       // r.quality '' would coerce to 0 — q0 is legal, empty is not.
       // Materials without synced tier data (orphan harvestables like
       // Sadaryx) take a free 0-1000 value instead — the game has
-      // constants for them, our data source doesn't (yet).
+      // constants for them, our data source doesn't (yet). Blank is
+      // never valid: material quality is mandatory (2026-07-22).
       const qualityOk =
         tiers.length === 0
-          ? r.quality === '' || freeQualityValid(r.quality)
+          ? freeQualityValid(r.quality)
           : r.quality !== '' && tiers.includes(Number(r.quality));
       if (r.material === null || !qualityOk || !(qty > 0) || total === null) {
         incomplete += 1;
@@ -404,34 +337,14 @@ export function TradeDialog({
       lines.push({
         material_uuid: r.material.uuid,
         item_uuid: null,
-        quality: r.quality === '' ? null : Number(r.quality),
+        quality: Number(r.quality),
         quantity: qty,
         unit: 'scu',
         unitPrice: total / qty,
       });
     }
-    for (const r of itemBuyRows) {
-      const touched = r.item !== null || r.query !== '' || r.qty !== '' || r.price !== '';
-      if (!touched) continue;
-      const qty = Number(r.qty);
-      const total = parseAuec(r.price);
-      // blank quality = unspecified (counts as the q500 loot default)
-      const qualityOk = r.quality === '' || freeQualityValid(r.quality);
-      if (r.item === null || !qualityOk || !Number.isInteger(qty) || qty < 1 || total === null) {
-        incomplete += 1;
-        continue;
-      }
-      lines.push({
-        material_uuid: null,
-        item_uuid: r.item.uuid,
-        quality: r.quality === '' ? null : Number(r.quality),
-        quantity: qty,
-        unit: 'count',
-        unitPrice: total / qty,
-      });
-    }
     return { lines, incomplete };
-  }, [buyRows, itemBuyRows, tiersFor]);
+  }, [buyRows, tiersFor]);
 
   const buyTotal = buyValidated.lines.reduce(
     (acc, l) => acc + Math.round(l.quantity * l.unitPrice),
@@ -491,31 +404,15 @@ export function TradeDialog({
   const locationPicker = (
     picked: LocationRow | null,
     setPicked: (l: LocationRow | null) => void,
-    query: string,
-    setQuery: (q: string) => void,
     placeholder: string,
-  ) =>
-    picked ? (
-      <button
-        className={styles.picked}
-        onClick={() => {
-          setPicked(null);
-          setQuery('');
-        }}
-      >
-        {picked.name} ✕
-      </button>
-    ) : (
-      <Autocomplete
-        placeholder={placeholder}
-        query={query}
-        onQuery={setQuery}
-        hits={fuzzyFilter(query, storageLocations, (l) => l.name, 8, WORD_START_SCORE)}
-        keyOf={(l) => l.uuid}
-        onPick={setPicked}
-        renderHit={(l) => l.name}
-      />
-    );
+  ) => (
+    <LocationPicker
+      locations={storageLocations}
+      picked={picked}
+      onPick={setPicked}
+      placeholder={placeholder}
+    />
+  );
 
   return (
     <div className={styles.overlay} onClick={onClose}>
@@ -544,13 +441,10 @@ export function TradeDialog({
                       ),
                     );
                   }
-                  // kiosks/shops sell q0 stock, always — lock picked rows in
+                  // kiosks sell q0 stock, always — lock picked rows in
                   if (mode === 'buy' && f === 'commodity') {
                     setBuyRows((rs) =>
                       rs.map((r) => (r.material !== null ? { ...r, quality: '0' } : r)),
-                    );
-                    setItemBuyRows((rs) =>
-                      rs.map((r) => (r.item !== null ? { ...r, quality: '0' } : r)),
                     );
                   }
                 }}
@@ -603,7 +497,7 @@ export function TradeDialog({
                 Sell all
               </button>
               {source === 'location' ? (
-                locationPicker(location, setLocation, locQuery, setLocQuery, 'Stock at…')
+                locationPicker(location, setLocation, 'Stock at…')
               ) : (
                 <select
                   className={styles.transitSelect}
@@ -637,22 +531,12 @@ export function TradeDialog({
                       : 'pick a transit to list its cargo'}
                 </p>
               )}
-              {sellRows.map((r, i) => {
+              {sellRows.map((r) => {
                 const t = takes[r.id] ?? { take: '', price: '' };
                 const badTake = t.take !== '' && !(Number(t.take) > 0 && Number(t.take) <= r.available + 0.005);
                 const badPrice = t.take !== '' && parseAuec(t.price) === null;
-                // section break where materials end and items begin —
-                // only when the list actually holds both
-                const header =
-                  inItemsSection(r.itemUuid) &&
-                  (i === 0 || !inItemsSection(sellRows[i - 1].itemUuid)) &&
-                  i > 0 ? (
-                    <div className={styles.stockSection}>items</div>
-                  ) : null;
                 return (
-                  <Fragment key={r.id}>
-                  {header}
-                  <div className={styles.stockRow}>
+                  <div key={r.id} className={styles.stockRow}>
                     <span className={styles.stockName}>
                       {subjectName(r.materialUuid, r.itemUuid)}
                       {r.quality !== null && <span className={styles.q}>q{r.quality}</span>}
@@ -702,7 +586,6 @@ export function TradeDialog({
                       }
                     />
                   </div>
-                  </Fragment>
                 );
               })}
             </div>
@@ -753,7 +636,7 @@ export function TradeDialog({
                 ))}
               </span>
               {buyDest === 'location' &&
-                locationPicker(buyLocation, setBuyLocation, buyLocQuery, setBuyLocQuery, 'Deliver to…')}
+                locationPicker(buyLocation, setBuyLocation, 'Deliver to…')}
               {buyDest === 'transit' && (
                 <select
                   className={styles.transitSelect}
@@ -799,116 +682,15 @@ export function TradeDialog({
               <>
                 <div className={styles.fieldRow}>
                   <span className={styles.label}>From</span>
-                  {locationPicker(
-                    buyOrigin, setBuyOrigin, buyOriginQuery, setBuyOriginQuery,
-                    'Bought at… (the seller’s door)',
-                  )}
+                  {locationPicker(buyOrigin, setBuyOrigin, 'Bought at… (the seller’s door)')}
                 </div>
                 <div className={styles.fieldRow}>
                   <span className={styles.label}>To</span>
-                  {locationPicker(
-                    buyNewDest, setBuyNewDest, buyNewDestQuery, setBuyNewDestQuery,
-                    'Hauling to…',
-                  )}
+                  {locationPicker(buyNewDest, setBuyNewDest, 'Hauling to…')}
                 </div>
               </>
             )}
 
-            <div className={styles.fieldRow}>
-              <span className={styles.label}>Goods</span>
-              <span className={styles.seg}>
-                {(['materials', 'items'] as const).map((g) => (
-                  <button
-                    key={g}
-                    className={buyGoods === g ? styles.segActive : styles.segBtn}
-                    onClick={() => setBuyGoods(g)}
-                  >
-                    {g}
-                  </button>
-                ))}
-              </span>
-              <span className={styles.goodsHint}>
-                {buyGoods === 'items'
-                  ? 'owned items land in Items, counted per piece'
-                  : ''}
-              </span>
-            </div>
-
-            {buyGoods === 'items' ? (
-              <div className={styles.stock}>
-                {itemBuyRows.map((r) => (
-                  <div key={r.id} className={styles.buyRow}>
-                    {r.item ? (
-                      <button
-                        className={styles.picked}
-                        onClick={() => patchItemBuy(r.id, { item: null, query: '', quality: '' })}
-                      >
-                        {r.item.name} ✕
-                      </button>
-                    ) : (
-                      <Autocomplete
-                        placeholder="Item…"
-                        query={r.query}
-                        onQuery={(q) => patchItemBuy(r.id, { query: q })}
-                        hits={r.query ? fuzzyFilter(r.query, pickableItems, (i) => i.name, 6) : []}
-                        keyOf={(i) => i.uuid}
-                        onPick={(i) =>
-                          patchItemBuy(r.id, {
-                            item: i,
-                            query: '',
-                            // shop stock is q0; player deals default to
-                            // the unknown-provenance 500
-                            quality: facility === 'commodity' ? '0' : '500',
-                          })
-                        }
-                        renderHit={(i) => (
-                          <>
-                            {i.name}
-                            <span className={styles.hitMeta}>
-                              {[i.type_label, i.sub_type_label].filter(Boolean).join(' · ')}
-                            </span>
-                          </>
-                        )}
-                      />
-                    )}
-                    <input
-                      className={
-                        r.quality !== '' && !freeQualityValid(r.quality)
-                          ? styles.inputBad
-                          : styles.quality
-                      }
-                      placeholder="q 0-1000"
-                      inputMode="numeric"
-                      disabled={facility === 'commodity'}
-                      title={
-                        facility === 'commodity'
-                          ? 'shop stock is always q0'
-                          : 'blank = unspecified (counts as q500)'
-                      }
-                      value={r.quality}
-                      onChange={(e) => patchItemBuy(r.id, { quality: e.target.value })}
-                    />
-                    <input
-                      className={styles.input}
-                      placeholder="count"
-                      inputMode="numeric"
-                      value={r.qty}
-                      onChange={(e) =>
-                        patchItemBuy(r.id, { qty: e.target.value.replace(/\D/g, '') })
-                      }
-                    />
-                    <input
-                      className={styles.input}
-                      placeholder="total aUEC"
-                      inputMode="numeric"
-                      title="what the deal settled at, for this line"
-                      value={r.price}
-                      onChange={(e) => patchItemBuy(r.id, { price: e.target.value })}
-                    />
-                  </div>
-                ))}
-              </div>
-            ) : (
             <div className={styles.stock}>
               {buyRows.map((r) => {
                 const tiers = r.material ? tiersFor(r.material) : [];
@@ -1004,7 +786,6 @@ export function TradeDialog({
                 );
               })}
             </div>
-            )}
 
             <footer className={styles.foot}>
               <span className={styles.footLeft}>

@@ -16,18 +16,21 @@ function RequireAuth({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 import { HomePage } from '@/pages/HomePage';
+import { ChangelogPage } from '@/pages/ChangelogPage';
 import { CraftingPage } from '@/pages/CraftingPage';
 import { CraftingDetailPage } from '@/pages/CraftingDetailPage';
-import { CatalogPage } from '@/pages/CatalogPage';
 import { FleetPage } from '@/pages/FleetPage';
-import { ItemsPage } from '@/pages/ItemsPage';
 import { MaterialsPage } from '@/pages/MaterialsPage';
+import { NotFoundPage } from '@/pages/NotFoundPage';
 import { CapturePage } from '@/pages/CapturePage';
 import { PrivacyPage } from '@/pages/PrivacyPage';
+import { TermsPage } from '@/pages/TermsPage';
 import { IntegrationScmdbPage } from '@/pages/IntegrationScmdbPage';
 import { SettingsPage } from '@/pages/SettingsPage';
+import { StashPage } from '@/pages/StashPage';
 import { ThanksPage } from '@/pages/ThanksPage';
 import { TradePage } from '@/pages/TradePage';
+import { WishlistPage } from '@/pages/WishlistPage';
 
 export function App() {
   // Re-key the whole route tree on the acting user so every mounted
@@ -38,12 +41,18 @@ export function App() {
       <Route element={<Layout />}>
         <Route path="/" element={<HomePage />} />
         {/* "Materials" = the player's holdings (renamed from Inventory
-            2026-07-18); the game-data browser moved to /catalog.
-            Sub-tabs (holdings | logistics) are router-based. */}
+            2026-07-18). Sub-tabs (holdings | logistics) are
+            router-based. */}
         <Route path="/materials" element={<Navigate to="/materials/holdings" replace />} />
         <Route
           path="/materials/:tab"
           element={<RequireAuth><MaterialsPage /></RequireAuth>}
+        />
+        {/* "Stash" = the player's item holdings (crafted/looted gear);
+            materials stay under /materials */}
+        <Route
+          path="/stash"
+          element={<RequireAuth><StashPage /></RequireAuth>}
         />
         <Route
           path="/crafting"
@@ -53,11 +62,10 @@ export function App() {
           path="/crafting/:blueprintUuid"
           element={<RequireAuth><CraftingDetailPage /></RequireAuth>}
         />
-        {/* "Items" = the player's owned-item inventory (012) — the
-            Catalog stays the game-data browser */}
+        {/* "Wishlist" = crafting plans with allocation + pricing (015) */}
         <Route
-          path="/items"
-          element={<RequireAuth><ItemsPage /></RequireAuth>}
+          path="/wishlist"
+          element={<RequireAuth><WishlistPage /></RequireAuth>}
         />
         {/* "Fleet" = the player's ships (013); a ship's uuid doubles as
             an equipment-storage key in holdings */}
@@ -65,15 +73,6 @@ export function App() {
           path="/fleet"
           element={<RequireAuth><FleetPage /></RequireAuth>}
         />
-        {/* raw data browser — dev-only until it earns a public face */}
-        {import.meta.env.DEV ? (
-          <Route
-            path="/catalog"
-            element={<RequireAuth><CatalogPage /></RequireAuth>}
-          />
-        ) : (
-          <Route path="/catalog" element={<Navigate to="/" replace />} />
-        )}
         <Route path="/trade" element={<Navigate to="/trade/market" replace />} />
         <Route
           path="/trade/:tab"
@@ -91,10 +90,17 @@ export function App() {
           element={<RequireAuth><SettingsPage /></RequireAuth>}
         />
         <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/terms" element={<TermsPage />} />
         <Route path="/thanks" element={<ThanksPage />} />
+        {/* public: what changed, release by release — the footer
+            version deep-links its own entry */}
+        <Route path="/changelog" element={<ChangelogPage />} />
         {/* public teaser — propaganda may be consumed while signed out */}
         <Route path="/capture" element={<CapturePage />} />
         <Route path="/inventory" element={<Navigate to="/materials" replace />} />
+        {/* catch-all: a borked URL gets a themed dead end, not an
+            empty background */}
+        <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
   );

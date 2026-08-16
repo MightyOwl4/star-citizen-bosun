@@ -7,14 +7,15 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
+import { LocationPicker } from '@/components/LocationPicker/LocationPicker';
 import { useUpsertHolding } from '@/lib/api/materials';
 import { buildBulkPayloads, type BulkEntry, type BulkUnitMode } from '@/lib/bulkAdd';
 import { displayMaterialName } from '@/lib/elementCodes';
-import { fuzzyFilter, WORD_START_SCORE } from '@/lib/fuzzy';
-import { loadPreferences } from '@/lib/preferences';
+import { fuzzyFilter } from '@/lib/fuzzy';
+import { usePreferences } from '@/app/settings';
 import { freeQualityValid } from '@/lib/quality';
-import { curatedQualityTiers } from '@/lib/qualityTiersVocab';
-import type { LocationRow, MaterialRow } from '@/types/crafting';
+import { makeQualityChoicesFor } from '@/lib/specialTiers';
+import type { ItemRow, LocationRow, MaterialRow } from '@/types/crafting';
 import type { QualityTierRow } from '@/types/materials';
 import styles from './BulkAddDialog.module.scss';
 
@@ -30,7 +31,7 @@ interface RowState {
   query: string;
   subject: Subject | null;
   /** '' until chosen; free 0-1000 text when the subject has no synced
-   * tiers (blank = quality-less) */
+   * tiers — always required, unknown quality is never recorded */
   quality: string;
   qty: string;
 }
@@ -42,25 +43,37 @@ const blankRow = (): RowState => ({ id: nextId++, query: '', subject: null, qual
 export function BulkAddDialog({
   resources,
   materials,
+  items = [],
   storageLocations,
   allTiers,
   recordedBuild,
+  title = 'Add materials',
+  fixedItemQuality,
   onClose,
 }: {
   /** The subject pool — exactly the materials the tier table displays. */
   resources: MaterialRow[];
   /** Full material catalog — used to follow refined→raw tier links. */
   materials: MaterialRow[];
+  /** Item subjects (the Stash's pool) — counted in pieces. */
+  items?: ItemRow[];
   storageLocations: LocationRow[];
   allTiers: QualityTierRow[];
   recordedBuild: string;
+  title?: string;
+  /**
+   * Stamp every ITEM row with this quality instead of asking (the
+   * Stash's loot flow: unknown provenance counts as the q500 default
+   * by design, feature 012). Material rows keep their tier pickers.
+   */
+  fixedItemQuality?: number;
   onClose: () => void;
 }) {
   const upsert = useUpsertHolding();
-  const [locationQuery, setLocationQuery] = useState('');
+  const prefs = usePreferences();
   const [location, setLocation] = useState<LocationRow | null>(null);
   const [unitMode, setUnitMode] = useState<BulkUnitMode>(
-    () => loadPreferences().preferredUnit,
+    () => prefs.preferredUnit,
   );
   const [rows, setRows] = useState<RowState[]>(() =>
     Array.from({ length: INITIAL_ROWS }, blankRow),
@@ -77,40 +90,33 @@ export function BulkAddDialog({
   }, [onClose]);
 
   const subjects = useMemo<Subject[]>(
-    () =>
-      resources.map((m) => ({
+    () => [
+      ...resources.map((m) => ({
         kind: 'material' as const,
         uuid: m.uuid,
         name: displayMaterialName(m.name),
         meta: m.kind.replace('_', ' '),
       })),
-    [resources],
+      ...items.map((i) => ({
+        kind: 'item' as const,
+        uuid: i.uuid,
+        name: i.name,
+        meta: i.type_label ?? 'item',
+      })),
+    ],
+    [resources, items],
   );
 
-  // legal tier constants per subject, plus q0 — shop/mission-bought
-  // stock of any tiered material is quality 0. Tiers are recorded
-  // under the RAW ore's uuid — a refined pick (Stileron the metal)
-  // must follow its raw form via refines_to, same as the tier table
-  // and element cards.
+  // legal quality choices per subject: the gradation ladder (raw-ore
+  // linkage, curated polyfill) plus the special tiers — q0 shop stock
+  // and q500 shop/loot dismantle output where the catalog says the
+  // material can have them (018; pre-018 snapshots fall back to the
+  // old ad-hoc q0 append).
   const tiersFor = useMemo(() => {
-    const rawByRefined = new Map(
-      materials
-        .filter((m) => m.refines_to_uuid !== null)
-        .map((m) => [m.refines_to_uuid!, m.uuid]),
-    );
-    return (s: Subject): number[] => {
-      const uuids = new Set([s.uuid, rawByRefined.get(s.uuid)].filter(Boolean));
-      let tiers = allTiers
-        .filter((t) => uuids.has(t.material_uuid))
-        .map((t) => t.quality_value)
-        .sort((a, b) => b - a);
-      // polyfill: curated constants IFF the sync carries nothing
-      if (tiers.length === 0) {
-        const curated = curatedQualityTiers(s.name);
-        if (curated) tiers = [...curated].sort((a, b) => b - a);
-      }
-      return tiers.length > 0 ? [...tiers, 0] : tiers;
-    };
+    const choicesFor = makeQualityChoicesFor(allTiers, materials);
+    return (s: Subject): number[] =>
+      // items have no tier constants — free 0–1000 entry
+      s.kind === 'item' ? [] : choicesFor(s.uuid, s.name);
   }, [materials, allTiers]);
 
   const patch = (id: number, part: Partial<RowState>) =>
@@ -120,10 +126,6 @@ export function BulkAddDialog({
       if (out[out.length - 1].subject !== null) out.push(blankRow());
       return out;
     });
-
-  const locationHits = location
-    ? []
-    : fuzzyFilter(locationQuery, storageLocations, (l) => l.name, 8, WORD_START_SCORE);
 
   interface Validated {
     entries: BulkEntry[];
@@ -136,26 +138,31 @@ export function BulkAddDialog({
       const touched = r.subject !== null || r.query !== '' || r.qty !== '' || r.quality !== '';
       if (!touched) continue;
       const qty = Number(r.qty);
+      const stamped =
+        r.subject?.kind === 'item' && fixedItemQuality !== undefined;
       const tiers = r.subject ? tiersFor(r.subject) : [];
       // r.quality '' would coerce to 0 — q0 is legal, empty is not.
       // Subjects without synced tier constants (orphan harvestables
-      // like Sadaryx) take a free 0-1000 value; blank = quality-less.
+      // like Sadaryx) take a free 0-1000 value. Blank is never valid:
+      // unknown-quality stock poisons every downstream computation
+      // (user call 2026-07-22 — quality is mandatory for materials).
       const qualityOk =
-        tiers.length === 0
-          ? r.quality === '' || freeQualityValid(r.quality)
-          : r.quality !== '' && tiers.includes(Number(r.quality));
+        stamped ||
+        (tiers.length === 0
+          ? freeQualityValid(r.quality)
+          : r.quality !== '' && tiers.includes(Number(r.quality)));
       if (r.subject === null || !qualityOk || !(qty > 0)) {
         incomplete += 1;
         continue;
       }
       entries.push({
         subject: r.subject,
-        quality: r.quality === '' ? null : Number(r.quality),
+        quality: stamped ? fixedItemQuality : Number(r.quality),
         qty,
       });
     }
     return { entries, incomplete };
-  }, [rows, tiersFor]);
+  }, [rows, tiersFor, fixedItemQuality]);
 
   const canSubmit =
     location !== null && validated.entries.length > 0 && validated.incomplete === 0 && !busy;
@@ -185,7 +192,8 @@ export function BulkAddDialog({
         onClick={(e) => e.stopPropagation()}
       >
         <header className={styles.head}>
-          <h3 className={styles.title}>Add materials</h3>
+          <h3 className={styles.title}>{title}</h3>
+          {resources.length > 0 && (
           <label className={styles.unitSwitch} title="Quantity unit for all material rows">
             <span className={unitMode === 'scu' ? styles.unitActive : styles.unit}>SCU</span>
             <input
@@ -199,6 +207,7 @@ export function BulkAddDialog({
             </span>
             <span className={unitMode === 'cscu' ? styles.unitActive : styles.unit}>cSCU</span>
           </label>
+          )}
           <button className={styles.close} title="close" onClick={onClose}>
             ✕
           </button>
@@ -206,41 +215,20 @@ export function BulkAddDialog({
 
         <div className={styles.locationRow}>
           <span className={styles.label}>Location</span>
-          {location ? (
-            <button
-              className={styles.picked}
-              onClick={() => {
-                setLocation(null);
-                setLocationQuery('');
-              }}
-            >
-              {location.name} ✕
-            </button>
-          ) : (
-            <Autocomplete
-              placeholder="Storage location…"
-              query={locationQuery}
-              onQuery={setLocationQuery}
-              hits={locationHits}
-              keyOf={(l) => l.uuid}
-              onPick={(l) => {
-                setLocation(l);
-                requestAnimationFrame(() => {
-                  document
-                    .querySelector<HTMLInputElement>(`.${styles.rows} input`)
-                    ?.focus();
-                });
-              }}
-              renderHit={(l) => (
-                <>
-                  {l.name}
-                  <span className={styles.meta}>
-                    {[l.classification, l.parent_name].filter(Boolean).join(' · ')}
-                  </span>
-                </>
-              )}
-            />
-          )}
+          <LocationPicker
+            locations={storageLocations}
+            picked={location}
+            placeholder="Storage location…"
+            onPick={(l) => {
+              setLocation(l);
+              if (l === null) return;
+              requestAnimationFrame(() => {
+                document
+                  .querySelector<HTMLInputElement>(`.${styles.rows} input`)
+                  ?.focus();
+              });
+            }}
+          />
         </div>
 
         <div className={styles.rows}>
@@ -257,7 +245,7 @@ export function BulkAddDialog({
                   </button>
                 ) : (
                   <Autocomplete
-                    placeholder="Resource…"
+                    placeholder={resources.length === 0 ? 'Item…' : 'Resource…'}
                     query={r.query}
                     onQuery={(q) => patch(r.id, { query: q })}
                     hits={r.query ? fuzzyFilter(r.query, subjects, (s) => s.name, 6) : []}
@@ -266,11 +254,13 @@ export function BulkAddDialog({
                       patch(r.id, { subject: s, query: '', quality: '' });
                       // the input turns into the picked chip — advance
                       // focus so Tab flow continues instead of landing
-                      // back on the chip
+                      // back on the chip (stamped loot rows have no
+                      // quality control — jump straight to quantity)
                       requestAnimationFrame(() => {
-                        document
-                          .querySelector<HTMLElement>(`[data-quality="${r.id}"]`)
-                          ?.focus();
+                        (
+                          document.querySelector<HTMLElement>(`[data-quality="${r.id}"]`) ??
+                          document.querySelector<HTMLElement>(`[data-qty="${r.id}"]`)
+                        )?.focus();
                       });
                     }}
                     renderHit={(s) => (
@@ -281,7 +271,17 @@ export function BulkAddDialog({
                     )}
                   />
                 )}
-                {r.subject !== null && tiers.length === 0 ? (
+                {r.subject !== null &&
+                r.subject.kind === 'item' &&
+                fixedItemQuality !== undefined ? (
+                  // loot flow: unknown provenance = the q500 default
+                  <span
+                    className={styles.quality}
+                    title="loot of unknown provenance counts as q500"
+                  >
+                    q{fixedItemQuality}
+                  </span>
+                ) : r.subject !== null && tiers.length === 0 ? (
                   // no synced tier constants (orphan harvestables have
                   // in-game tiers our source lacks) — free 0-1000
                   // entry, blank = quality-less
@@ -317,7 +317,11 @@ export function BulkAddDialog({
                 <input
                   className={styles.qty}
                   data-qty={r.id}
-                  placeholder={unitMode === 'scu' ? 'SCU' : 'cSCU'}
+                  placeholder={
+                    r.subject?.kind === 'item'
+                      ? 'pcs'
+                      : unitMode === 'scu' ? 'SCU' : 'cSCU'
+                  }
                   inputMode="decimal"
                   value={r.qty}
                   onChange={(e) => patch(r.id, { qty: e.target.value })}

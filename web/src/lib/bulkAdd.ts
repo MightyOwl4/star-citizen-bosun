@@ -17,7 +17,8 @@ export interface BulkSubject {
 
 export interface BulkEntry {
   subject: BulkSubject;
-  quality: number | null;
+  /** always known — unknown-quality stock is never recorded (2026-07-22) */
+  quality: number;
   qty: number;
 }
 
@@ -32,7 +33,7 @@ export function buildBulkPayloads(
   for (const e of entries) {
     const isMaterial = e.subject.kind === 'material';
     const quantity = isMaterial && unitMode === 'cscu' ? e.qty / 100 : e.qty;
-    const key = `${e.subject.kind}:${e.subject.uuid}:${e.quality ?? 'na'}`;
+    const key = `${e.subject.kind}:${e.subject.uuid}:${e.quality}`;
     const existing = merged.get(key);
     if (existing) {
       existing.quantity = round2(existing.quantity + quantity);

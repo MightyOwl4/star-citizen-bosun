@@ -17,6 +17,17 @@ export interface HoldingRow {
   updated_at: string;
 }
 
+/**
+ * A stashed item's per-slot ingredient qualities (00035). Absence =
+ * uniform: no rows means every slot is assumed at the holding's
+ * overall quality.
+ */
+export interface HoldingSlotQualityRow {
+  holding_id: number;
+  slot_ordinal: number;
+  quality: number;
+}
+
 export interface CompositionRow {
   holding_id: number;
   material_uuid: string;
@@ -30,6 +41,9 @@ export interface QualityTierRow {
   quality_value: number;
   bracket_min: number;
   bracket_max: number;
+  /** 'gradation' = the T0–T7 ladder; 'dismantle' (q500, sentinel index
+   * -1) and 'shop' (q0, -2) are the special tiers outside it (018) */
+  kind: 'gradation' | 'dismantle' | 'shop';
 }
 
 // ---- craft presets (00014): named slider configurations per item ----

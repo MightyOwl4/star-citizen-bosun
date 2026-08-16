@@ -266,13 +266,7 @@
   font-size: 0.8rem;
 }
 
-// the run-recorder (012) — the one primary action in the mode bar
-.craftBtn {
-  @include mixins.btn-primary;
-
-  font-size: 0.8rem;
-}
-
+// the planning hand-off (015)
 .presetRename {
   background: transparent;
   border: 0;

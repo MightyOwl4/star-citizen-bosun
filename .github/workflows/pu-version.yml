@@ -1,0 +1,32 @@
+# Patch feed (feature 016): poll the public UEX game_versions endpoint
+# hourly and append newly-seen LIVE versions to pu_versions (an
+# append-only rollout history; PTU is deliberately ignored).
+# Deliberately no npm — curl + psql keeps the job at seconds per run,
+# so hourly cadence costs ~5 Actions-minutes a day. The web client
+# reads the table, never UEX: browser traffic stays Supabase-only.
+name: pu-version
+
+on:
+  schedule:
+    - cron: '7 * * * *'
+  workflow_dispatch:
+
+jobs:
+  poll:
+    runs-on: ubuntu-latest
+    if: ${{ vars.DATA_SYNC_ENABLED == 'true' }}
+    steps:
+      - name: Fetch and record the LIVE version
+        env:
+          DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          json=$(curl -sf --max-time 30 https://api.uexcorp.space/2.0/game_versions)
+          live=$(jq -re '.data.live' <<<"$json")
+          [[ "$live" =~ ^[0-9A-Za-z.-]{1,32}$ ]] || { echo "suspicious version string: $live"; exit 1; }
+          echo "live=$live"
+          # append-only: a version already seen keeps its original seen_at
+          psql "$DATABASE_URL" -v live="$live" <<'SQL'
+          insert into pu_versions (version) values (:'live')
+          on conflict (version) do nothing;
+          SQL

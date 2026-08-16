@@ -19,6 +19,7 @@ import {
   enrich,
   extractMiningData,
   extractQualityTiers,
+  extractSpecialQualityTiers,
   isAmenityCandidate,
   normalize,
   normalizeLocations,
@@ -71,10 +72,12 @@ console.log(
 );
 
 let scmdbUnavailable = false;
+let catalogUuids: string[] = [];
 
 if (args['no-enrich']) {
   // Fast path: base catalog only (no raw-variant expansion, no images)
   applyCommodityCatalog(snapshot, commodityList);
+  catalogUuids = commodityList.map((c) => c.uuid);
 } else {
   console.log(`[sync] expanding commodity details (raw ore variants, links)…`);
   const details = await fetchDetails(
@@ -91,6 +94,7 @@ if (args['no-enrich']) {
   const rawDetails = await fetchDetails(rawUuids, fetchCommodityDetail);
   const fullCatalog = [...details.values(), ...rawDetails.values()];
   applyCommodityCatalog(snapshot, fullCatalog);
+  catalogUuids = fullCatalog.map((c) => c.uuid);
   snapshot.qualityTiers = extractQualityTiers(fullCatalog);
   console.log(
     `[sync] commodity catalog: ${details.size} base + ${rawDetails.size} raw variants; ` +
@@ -143,6 +147,17 @@ if (args['no-enrich']) {
     );
   }
 }
+// Special tiers (018) ride both paths: dismantle returns come from the
+// blueprint list payload, q0 from whichever catalog shape was pulled.
+// Runs after extractCrafting so the blacklist cross-check sees data.
+const specials = extractSpecialQualityTiers(snapshot, catalogUuids);
+console.log(
+  `[sync] special quality tiers: ${specials.dismantle} dismantle (q500), ` +
+    `${specials.shop} shop (q0)` +
+    (specials.blacklistOverlap > 0
+      ? `, ${specials.blacklistOverlap} blacklist overlaps (kept)`
+      : ''),
+);
 console.log(`[sync] materials total: ${snapshot.materials.size}`);
 
 const unmappedTypes = classifyItems(snapshot);
@@ -161,26 +176,30 @@ if (args['apply-migrations']) {
   await applyMigrations(pool, new URL('../../../supabase/migrations', import.meta.url).pathname);
 }
 
-// Guard against silently gutting crafting data: if the scmdb dumps
-// were unreachable (they 403 GH-runner IPs sometimes) and the
-// previous complete version HAS crafting data, abort loudly — a
-// failed action e-mails the operator, a quiet skip would ship a new
-// build with an empty crafting library.
+// Guard against silently gutting crafting data: the scmdb dumps 403
+// GH-runner IPs (Cloudflare blocks datacenter ranges), which used to
+// ABORT the whole sync — hotfix builds then piled up unsnapshotted.
+// A snapshot with EMPTY crafting where the previous had it is still
+// never written; instead the previous version's crafting data is
+// carried forward verbatim, one source-build stale, and the log says
+// so loudly.
+let carryForwardCraftingFrom: number | null = null;
 if (scmdbUnavailable) {
   const prev = await pool.query(
-    `select count(*) n from blueprint_slots
-      where game_version_id = (
-        select max(id) from game_versions
-         where channel = $1 and status = 'complete')`,
+    `select gv.id, gv.build,
+            (select count(*) from blueprint_slots bs
+              where bs.game_version_id = gv.id) as n
+       from game_versions gv
+      where gv.channel = $1 and gv.status = 'complete'
+      order by gv.id desc limit 1`,
     [channel],
   );
-  if (Number(prev.rows[0].n) > 0) {
-    console.error(
-      '[sync] ABORT: scmdb crafting dumps unavailable but the previous ' +
-        'version has crafting data — refusing to write a snapshot without it',
+  if (prev.rows[0] && Number(prev.rows[0].n) > 0) {
+    carryForwardCraftingFrom = Number(prev.rows[0].id);
+    console.warn(
+      `[sync] WARNING: scmdb unavailable — carrying crafting data forward ` +
+        `from version ${prev.rows[0].id} (${prev.rows[0].build})`,
     );
-    await pool.end();
-    process.exit(1);
   }
 }
 
@@ -193,7 +212,10 @@ console.log(
     (measured.failed > 0 ? `, ${measured.failed} failed (left null)` : ''),
 );
 
-const result = await writeSnapshot(pool, snapshot, channel, trigger, 'sc-wiki-api', args.force);
+const result = await writeSnapshot(
+  pool, snapshot, channel, trigger, 'sc-wiki-api', args.force,
+  carryForwardCraftingFrom,
+);
 await pool.end();
 
 if (result.status === 'noop') {

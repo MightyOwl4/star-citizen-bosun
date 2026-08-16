@@ -56,11 +56,15 @@ export function ElementCard({
   // Curated vocabulary first (the synced signature is a shared CLASS
   // value for ship ores); synced fallback is correct for gems/orphans.
   const signature = scanSignatureFor(material.name) ?? pick((m) => m.signature);
-  const byIndex = new Map(tiers.map((t) => [t.tier_index, t.quality_value]));
-  // polyfill: curated constants IFF the sync carries nothing (orphan
-  // harvestables like Sadaryx have in-game tiers the wiki lacks)
+  // gradation only: special tiers (018, sentinel indices) must neither
+  // render as phantom T-cells nor suppress the polyfill below
+  const byIndex = new Map(
+    tiers.filter((t) => t.kind === 'gradation').map((t) => [t.tier_index, t.quality_value]),
+  );
+  // polyfill: curated constants IFF the sync carries no gradation
+  // (orphan harvestables like Sadaryx have in-game tiers the wiki lacks)
   const curated = byIndex.size === 0 ? curatedQualityTiers(material.name) : null;
-  if (curated) curated.forEach((q, i) => byIndex.set(i, q));
+  if (curated) curated.forEach((t) => byIndex.set(t.index, t.value));
 
   const props: Array<[string, string]> = [
     ['Scan signature', fmt(signature)],

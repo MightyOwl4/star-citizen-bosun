@@ -69,6 +69,37 @@ export function ThanksPage() {
         </li>
       </ul>
 
+      <h2>Under the hood</h2>
+      <ul>
+        <li>
+          <strong>
+            <a
+              href="https://github.com/RapidAI/RapidOCR"
+              target="_blank"
+              rel="noreferrer"
+            >
+              RapidOCR
+            </a>
+          </strong>{' '}
+          — the open-source OCR engine (PaddleOCR&rsquo;s models on ONNX
+          Runtime) that reads game screens in Bosun Capture, entirely
+          on-device.
+        </li>
+        <li>
+          <strong>
+            <a
+              href="https://github.com/tesseract-ocr/tesseract"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Tesseract
+            </a>
+          </strong>{' '}
+          — the veteran open-source OCR engine Capture consults as an
+          optional second opinion on digits, when it&rsquo;s installed.
+        </li>
+      </ul>
+
       <p className={styles.disclaimer}>
         Bosun is an unofficial fan project, not affiliated with Cloud
         Imperium Games. Star Citizen®, Squadron 42® and Cloud Imperium®

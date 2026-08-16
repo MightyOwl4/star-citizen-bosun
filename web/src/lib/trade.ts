@@ -3,6 +3,7 @@
  * synced UEX data, holdings assessment, and the sell-side stock
  * arithmetic (locations and transits both allow partial subtraction).
  */
+import { patchOf } from '@/lib/patch';
 import { uexBracketFor } from '@/lib/quality';
 import { round2 } from '@/lib/quantity';
 import type { HoldingRow, TransitCargoRow } from '@/types/materials';
@@ -19,6 +20,10 @@ export interface PriceBook {
   marketSell: Map<string, MarketPriceRow>;
   /** terminal sell baseline keyed by commodity uuid */
   terminalSell: Map<string, number>;
+  /** buy averages keyed by `${uuid}|${uexBracket}` (wishlist, 015) */
+  marketBuy: Map<string, MarketPriceRow>;
+  /** terminal buy baseline keyed by commodity uuid */
+  terminalBuy: Map<string, number>;
 }
 
 export function buildPriceBook(
@@ -26,17 +31,25 @@ export function buildPriceBook(
   commodities: CommodityAvgRow[],
 ): PriceBook {
   const marketSell = new Map<string, MarketPriceRow>();
+  const marketBuy = new Map<string, MarketPriceRow>();
   for (const m of market) {
-    if (m.operation !== 'sell') continue;
-    marketSell.set(`${m.item_uuid}|${m.quality_tier}`, m);
+    (m.operation === 'sell' ? marketSell : marketBuy).set(
+      `${m.item_uuid}|${m.quality_tier}`,
+      m,
+    );
   }
   const terminalSell = new Map<string, number>();
+  const terminalBuy = new Map<string, number>();
   for (const c of commodities) {
-    if (c.commodity_uuid && c.price_sell_avg !== null && c.price_sell_avg > 0) {
+    if (!c.commodity_uuid) continue;
+    if (c.price_sell_avg !== null && c.price_sell_avg > 0) {
       terminalSell.set(c.commodity_uuid, Number(c.price_sell_avg));
     }
+    if (c.price_buy_avg !== null && c.price_buy_avg > 0) {
+      terminalBuy.set(c.commodity_uuid, Number(c.price_buy_avg));
+    }
   }
-  return { marketSell, terminalSell };
+  return { marketSell, terminalSell, marketBuy, terminalBuy };
 }
 
 export interface ResolvedPrice {
@@ -52,22 +65,17 @@ export interface ResolvedPrice {
  * average (flagged) → nothing. `uuids` lists every uuid the subject is
  * known by (a gem holding: item uuid + its commodity uuid).
  */
-/**
- * `prefer` picks the economy the estimate should lead with: kiosk
- * (commodity-terminal) deals track terminal prices, while UEX/Discord
- * deals land near the player-market bracket averages. Default keeps
- * the historical market-first order.
- */
-export function resolveSellPrice(
-  book: PriceBook,
+function resolvePrice(
+  marketMap: Map<string, MarketPriceRow>,
+  terminalMap: Map<string, number>,
   uuids: string[],
   quality: number | null,
-  prefer: 'market' | 'terminal' = 'market',
+  prefer: 'market' | 'terminal',
 ): ResolvedPrice {
   const bracket = quality === null ? 0 : uexBracketFor(quality);
   const fromTerminal = (): ResolvedPrice | null => {
     for (const uuid of uuids) {
-      const t = book.terminalSell.get(uuid);
+      const t = terminalMap.get(uuid);
       if (t !== undefined) return { unitPrice: t, source: 'terminal', lowEvidence: false };
     }
     return null;
@@ -79,7 +87,7 @@ export function resolveSellPrice(
   }
   let weak: MarketPriceRow | null = null;
   for (const uuid of uuids) {
-    const m = book.marketSell.get(`${uuid}|${bracket}`);
+    const m = marketMap.get(`${uuid}|${bracket}`);
     if (!m) continue;
     const price = m.price_avg_month ?? m.price_avg;
     if (price === null) continue;
@@ -100,6 +108,39 @@ export function resolveSellPrice(
     };
   }
   return { unitPrice: null, source: null, lowEvidence: false };
+}
+
+/**
+ * `prefer` picks the economy the estimate should lead with: kiosk
+ * (commodity-terminal) deals track terminal prices, while UEX/Discord
+ * deals land near the player-market bracket averages. Default keeps
+ * the historical market-first order.
+ */
+export function resolveSellPrice(
+  book: PriceBook,
+  uuids: string[],
+  quality: number | null,
+  prefer: 'market' | 'terminal' = 'market',
+): ResolvedPrice {
+  return resolvePrice(book.marketSell, book.terminalSell, uuids, quality, prefer);
+}
+
+const NO_TERMINAL = new Map<string, number>();
+
+/** What acquiring the missing stock costs (wishlist, 015).
+ *
+ * Commodity terminals accept ANY quality when selling to them, but the
+ * only stock you can ever buy FROM one is q500 — a terminal "buy
+ * price" for any other bracket would price a purchase the game does
+ * not offer. Every other quality is player-market or nothing. */
+export function resolveBuyPrice(
+  book: PriceBook,
+  uuids: string[],
+  quality: number | null,
+  prefer: 'market' | 'terminal' = 'market',
+): ResolvedPrice {
+  const terminal = quality === 500 ? book.terminalBuy : NO_TERMINAL;
+  return resolvePrice(book.marketBuy, terminal, uuids, quality, prefer);
 }
 
 // ---- assessment -----------------------------------------------------
@@ -283,18 +324,22 @@ export interface LogFilter {
   facility: 'commodity' | 'uex' | 'discord' | null;
   /** material/item uuids; empty = all */
   subjects: string[];
+  /** location uuid; transit-drawn sells carry no location and never
+   * match a location filter */
+  location?: string | null;
 }
 
 /**
- * Narrow the ledger: date range, channel, and resources. With a
- * resource filter active, matching trades keep ONLY their matching
- * lines — so the balance answers "how did I do on THESE goods", not
- * polluted by whatever else rode in the same deal.
+ * Narrow the ledger: date range, channel, location, and resources.
+ * With a resource filter active, matching trades keep ONLY their
+ * matching lines — so the balance answers "how did I do on THESE
+ * goods", not polluted by whatever else rode in the same deal.
  */
 export function filterTradeLog<
   T extends {
     facility: string;
     traded_at: string;
+    location_uuid: string | null;
     lines: Array<{ material_uuid: string | null; item_uuid: string | null }>;
   },
 >(trades: T[], f: LogFilter): T[] {
@@ -307,6 +352,7 @@ export function filterTradeLog<
     if (fromMs !== null && ts < fromMs) continue;
     if (toMs !== null && ts > toMs) continue;
     if (f.facility !== null && t.facility !== f.facility) continue;
+    if (f.location != null && t.location_uuid !== f.location) continue;
     if (subjects.size > 0) {
       const lines = t.lines.filter(
         (l) => subjects.has(l.material_uuid ?? '') || subjects.has(l.item_uuid ?? ''),
@@ -328,27 +374,32 @@ export interface BalanceTrade {
   lines: Array<{ amount: number }>;
 }
 
+/** The patch a trade belongs to — mixed stamps ("4.10" typed on patch
+ * day, the full build string once the snapshot syncs) group together. */
+export function tradePatch(recordedBuild: string): string {
+  return patchOf(recordedBuild) || '(unknown)';
+}
+
 /**
  * The Bosun-tracked trading balance: sells earn, buys spend. Broken
- * down per game build because patch economies are incomparable.
+ * down per patch (016 — the log's demarcation subtotals) because
+ * patch economies are incomparable.
  */
 export function tradeBalances(trades: BalanceTrade[]): {
   total: number;
-  perBuild: Array<{ build: string; balance: number }>;
+  perPatch: Array<{ patch: string; balance: number }>;
 } {
-  const perBuild = new Map<string, number>();
+  const perPatch = new Map<string, number>();
   let total = 0;
   for (const t of trades) {
     const sum = t.lines.reduce((acc, l) => acc + Number(l.amount), 0);
     const signed = t.direction === 'sell' ? sum : -sum;
     total += signed;
-    const build = t.recorded_build || '(unknown)';
-    perBuild.set(build, (perBuild.get(build) ?? 0) + signed);
+    const patch = tradePatch(t.recorded_build);
+    perPatch.set(patch, (perPatch.get(patch) ?? 0) + signed);
   }
   return {
     total,
-    perBuild: [...perBuild.entries()]
-      .map(([build, balance]) => ({ build, balance }))
-      .sort((a, b) => b.build.localeCompare(a.build)),
+    perPatch: [...perPatch.entries()].map(([patch, balance]) => ({ patch, balance })),
   };
 }

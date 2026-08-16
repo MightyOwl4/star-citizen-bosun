@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
+import { useCurrentBuild } from '@/lib/currentBuild';
 import { ElementTile } from '@/components/ElementTile/ElementTile';
 import {
   useBlueprints,
@@ -9,13 +10,17 @@ import {
   useDismantleBlacklist,
   useItems,
   useItemStats,
+  useLocations,
   useMaterials,
   useSlotModifiers,
   useSlotOptions,
 } from '@/lib/api/crafting';
 import { useBlueprintFlags, useSetBlueprintFlags } from '@/lib/api/blueprintFlags';
+import { useAddWishlistEntry } from '@/lib/api/wishlist';
 import { useIntegration } from '@/lib/api/integrations';
-import { useAllQualityTiers } from '@/lib/api/materials';
+import { useAllQualityTiers, useHoldings } from '@/lib/api/materials';
+import { uniqueItemByCommodity } from '@/lib/wishlistAllocation';
+import { CraftItemDialog, type CraftSlotLine } from './CraftItemDialog';
 import {
   useCraftPresets,
   useDeletePreset,
@@ -24,11 +29,12 @@ import {
   useSetDefaultPreset,
   type CraftPreset,
 } from '@/lib/api/presets';
-import { evaluatePiecewise, formatCraftTime, snapToStops } from '@/lib/craftQuality';
+import { evaluatePiecewise, formatCraftTime, signedPct, snapToStops } from '@/lib/craftQuality';
 import { averageQuality, formatQualityRange, matchesPreset } from '@/lib/presetQuality';
 import { displayMaterialName, elementCodeFor } from '@/lib/elementCodes';
+import { curatedQualityTiers } from '@/lib/qualityTiersVocab';
+import { DISMANTLE_QUALITY, specialsByMaterial } from '@/lib/specialTiers';
 import type { ItemStatRow, SlotModifierRow, SlotOptionRow } from '@/types/crafting';
-import { CraftDialog } from './CraftDialog';
 import styles from './CraftingDetailPage.module.scss';
 
 /**
@@ -45,6 +51,7 @@ export function CraftingDetailPage() {
   const setFlags = useSetBlueprintFlags();
   const { data: integ } = useIntegration('scmdb');
   const { selected: version } = useGameVersion();
+  const currentBuild = useCurrentBuild(version?.build);
   const versionId = version?.id ?? null;
 
   const { data: blueprints = [] } = useBlueprints(versionId);
@@ -56,10 +63,20 @@ export function CraftingDetailPage() {
   const { data: properties = [] } = useCraftingProperties(versionId);
   const { data: blacklist = [] } = useDismantleBlacklist(versionId);
   const { data: allTiers = [], isPending: tiersPending } = useAllQualityTiers(versionId);
+  // the craft flow (Stash intake): stock to deduct, places to stash to
+  const { data: holdings = [] } = useHoldings();
+  const { data: catalogLocations = [] } = useLocations(versionId);
 
   const bp = blueprints.find((b) => b.uuid === blueprintUuid) ?? null;
   const itemsByUuid = useMemo(() => new Map(items.map((i) => [i.uuid, i])), [items]);
   const materialsByUuid = useMemo(() => new Map(materials.map((m) => [m.uuid, m])), [materials]);
+  // gem holdings live under the commodity material's uuid while slots
+  // claim the gem ITEM — the wishlist's bridge, reused for deduction
+  const itemByCommodity = useMemo(() => uniqueItemByCommodity(items), [items]);
+  const storageLocations = useMemo(
+    () => catalogLocations.filter((l) => l.has_storage && !l.name.includes('PLACEHOLDER')),
+    [catalogLocations],
+  );
   const output = bp ? (itemsByUuid.get(bp.output_item_uuid) ?? null) : null;
 
   const { data: stats = [] } = useItemStats(versionId, output?.uuid ?? null);
@@ -104,10 +121,15 @@ export function CraftingDetailPage() {
     if (!bp) return [];
     const tiersByMaterial = new Map<string, Array<{ index: number; value: number }>>();
     for (const t of allTiers) {
+      // gradation only — special tiers (018) never join the ladder, so
+      // t3 stays the index-3 constant and the polyfill trigger below
+      // still means "no gradation rows"
+      if (t.kind !== 'gradation') continue;
       const list = tiersByMaterial.get(t.material_uuid) ?? [];
       list.push({ index: t.tier_index, value: t.quality_value });
       tiersByMaterial.set(t.material_uuid, list);
     }
+    const specials = specialsByMaterial(allTiers);
     return slots
       .filter((s) => s.blueprint_uuid === bp.uuid)
       .sort((a, b) => a.ordinal - b.ordinal)
@@ -121,14 +143,22 @@ export function CraftingDetailPage() {
         let subjectName = '—';
         let code: string | null = null;
         let tiers: Array<{ index: number; value: number }> = [];
-        const tiersFor = (uuid: string) =>
-          tiersByMaterial.get(rawByRefined.get(uuid) ?? uuid) ?? [];
+        let subjectUuid: string | null = null;
+        // synced tiers win; the curated vocab polyfills materials the
+        // wiki carries no deposit data for (orphan harvestables)
+        const tiersFor = (uuid: string) => {
+          const synced = tiersByMaterial.get(rawByRefined.get(uuid) ?? uuid);
+          if (synced && synced.length > 0) return synced;
+          const name = materialsByUuid.get(uuid)?.name;
+          return (name ? curatedQualityTiers(name) : null) ?? [];
+        };
         if (option?.material_uuid) {
           const mat = materialsByUuid.get(option.material_uuid);
           if (mat) {
             subjectName = displayMaterialName(mat.name);
             code = elementCodeFor(mat.name);
             tiers = tiersFor(mat.uuid);
+            subjectUuid = mat.uuid;
           }
         } else if (option?.item_uuid) {
           const it = itemsByUuid.get(option.item_uuid);
@@ -141,14 +171,28 @@ export function CraftingDetailPage() {
           if (commodity) {
             code = elementCodeFor(commodity.name);
             tiers = tiersFor(commodity.uuid);
+            subjectUuid = commodity.uuid;
           }
         }
+        // q500 joins the stops when the material comes back from
+        // shop/loot dismantles (018) — that stock genuinely exists
+        const linked = subjectUuid
+          ? [subjectUuid, rawByRefined.get(subjectUuid)].filter(
+              (u): u is string => u !== undefined,
+            )
+          : [];
+        const dismantleCapable = linked.some((u) => specials.get(u)?.dismantle);
         return {
           ordinal: s.ordinal,
           name: s.name,
           option,
           mods,
-          stops: tiers.map((t) => t.value).sort((a, b) => a - b),
+          stops: [
+            ...new Set([
+              ...tiers.map((t) => t.value),
+              ...(dismantleCapable ? [DISMANTLE_QUALITY] : []),
+            ]),
+          ].sort((a, b) => a - b),
           t3: tiers.find((t) => t.index === 3)?.value ?? null,
           minQuality: option?.min_quality ?? 0,
           subjectName,
@@ -166,8 +210,10 @@ export function CraftingDetailPage() {
   const [qualitiesMax, setQualitiesMax] = useState<Record<number, number>>({});
   // the loaded preset the configurator is linked to (011)
   const [linkedId, setLinkedId] = useState<number | null>(null);
-  // craft-run dialog (012) — precise mode only
-  const [craftOpen, setCraftOpen] = useState(false);
+  // "+ Wishlist" (015) — per preset card; a card flips to a checkmark
+  // after its preset lands
+  const addToWishlist = useAddWishlistEntry();
+  const [wishlistedIds, setWishlistedIds] = useState<ReadonlySet<number>>(new Set());
   const initializedFor = useRef<string | null>(null);
 
   // Baseline = the T3 constant (bracket 700–799): reasonably accessible
@@ -175,6 +221,11 @@ export function CraftingDetailPage() {
   // tools default to (user call 2026-07-19).
   const defaultQuality = (s: SlotView): number =>
     Math.max(s.minQuality, s.t3 ?? (s.stops.length > 0 ? snapToStops(750, s.stops) : 500));
+
+  // no material exists below the lowest tier constant — the real floor
+  // of every quality control, snap AND free mode; the text inputs
+  // apply it on blur so typing intermediate digits stays possible
+  const floorOf = (s: SlotView): number => Math.max(s.minQuality, s.stops[0] ?? 0);
 
   const qOf = (s: SlotView): number => qualities[s.ordinal] ?? defaultQuality(s);
   const qMaxOf = (s: SlotView): number =>
@@ -229,6 +280,24 @@ export function CraftingDetailPage() {
     }
   };
 
+  // returning to snap mode pulls free-set values onto the ladder —
+  // an arbitrary q left hanging between stops would silently persist
+  const switchMode = (m: 'snap' | 'free') => {
+    setMode(m);
+    if (m !== 'snap') return;
+    const resnap = (vals: Record<number, number>): Record<number, number> => {
+      const out = { ...vals };
+      for (const s of slotViews) {
+        if (out[s.ordinal] !== undefined && s.stops.length > 0) {
+          out[s.ordinal] = snapToStops(out[s.ordinal], s.stops);
+        }
+      }
+      return out;
+    };
+    setQualities(resnap);
+    setQualitiesMax(resnap);
+  };
+
   // ---- linked preset + save flows (011)
   const presetMode = rangeMode ? ('range' as const) : ('precise' as const);
   const currentValues = (): Array<[number, { min: number; max: number }]> =>
@@ -253,6 +322,8 @@ export function CraftingDetailPage() {
 
   // hovering a preset-card ingredient pings its configurator slot
   const [pingOrdinal, setPingOrdinal] = useState<number | null>(null);
+  // the craft flow (Stash intake) — precise configs only
+  const [craftOpen, setCraftOpen] = useState(false);
 
   // rename-in-place on a card (never touches values)
   const [renamingId, setRenamingId] = useState<number | null>(null);
@@ -354,6 +425,20 @@ export function CraftingDetailPage() {
     });
   };
 
+  // the craft dialog confirms exactly what the sliders say
+  const craftSlots: CraftSlotLine[] = slotViews
+    .filter((s) => s.option !== null)
+    .map((s) => ({
+      ordinal: s.ordinal,
+      subjectUuid: s.option!.material_uuid ?? s.option!.item_uuid!,
+      subjectName: s.subjectName,
+      quality: qOf(s),
+      required: s.option!.quantity,
+      unit: s.option!.kind === 'item' ? ('count' as const) : ('scu' as const),
+    }));
+  const craftQuality =
+    averageQuality(craftSlots.map((l) => ({ min: l.quality, max: null })))?.min ?? 500;
+
   return (
     <div className={styles.page}>
       <Link
@@ -429,6 +514,18 @@ export function CraftingDetailPage() {
           >
             {myFlags.owned ? '✓ ' : ''}Owned
           </button>
+          <button
+            className={styles.pill}
+            disabled={rangeMode || craftSlots.length === 0}
+            title={
+              rangeMode
+                ? 'range values cannot craft a specific item — switch to precise'
+                : 'craft this item with the configured qualities'
+            }
+            onClick={() => setCraftOpen(true)}
+          >
+            ⚒ Craft
+          </button>
         </div>
         {isWeapon && (
           <span className={`${styles.headerLegend} ${styles.headerLegendLeft}`} aria-hidden>
@@ -456,13 +553,13 @@ export function CraftingDetailPage() {
         <div className={styles.toggle}>
           <button
             className={mode === 'snap' ? styles.toggleActive : styles.toggleBtn}
-            onClick={() => setMode('snap')}
+            onClick={() => switchMode('snap')}
           >
             Snap
           </button>
           <button
             className={mode === 'free' ? styles.toggleActive : styles.toggleBtn}
-            onClick={() => setMode('free')}
+            onClick={() => switchMode('free')}
           >
             Free
           </button>
@@ -506,18 +603,6 @@ export function CraftingDetailPage() {
           onClick={resetConfigurator}
         >
           Reset
-        </button>
-        <button
-          className={styles.craftBtn}
-          disabled={rangeMode}
-          title={
-            rangeMode
-              ? 'switch to Precise quality to record a craft — a range is a plan, not a run'
-              : 'record a fabricator run with these input qualities'
-          }
-          onClick={() => setCraftOpen(true)}
-        >
-          Craft
         </button>
       </div>
 
@@ -564,8 +649,10 @@ export function CraftingDetailPage() {
                         const v = Number(e.target.value.replace(/\D/g, '') || '0');
                         setQuality(s, v, 'min');
                       }}
+                      onBlur={() => setQuality(s, Math.max(floorOf(s), q), 'min')}
                     />
                     <DualSlider
+                      min={floorOf(s)}
                       lo={q}
                       hi={qMax}
                       onLo={(v) => setQuality(s, v, 'min')}
@@ -579,6 +666,7 @@ export function CraftingDetailPage() {
                         const v = Number(e.target.value.replace(/\D/g, '') || '0');
                         setQuality(s, v, 'max');
                       }}
+                      onBlur={() => setQuality(s, Math.max(floorOf(s), qMax), 'max')}
                     />
                   </>
                 ) : (
@@ -586,7 +674,7 @@ export function CraftingDetailPage() {
                     <input
                       type="range"
                       className={styles.slider}
-                      min={0}
+                      min={floorOf(s)}
                       max={1000}
                       step={1}
                       value={q}
@@ -600,6 +688,7 @@ export function CraftingDetailPage() {
                         const v = Number(e.target.value.replace(/\D/g, '') || '0');
                         setQuality(s, v);
                       }}
+                      onBlur={() => setQuality(s, Math.max(floorOf(s), q))}
                     />
                   </>
                 )}
@@ -699,9 +788,12 @@ export function CraftingDetailPage() {
 
       <aside className={styles.presetCol}>
         {presets.length === 0 && (
-          <p className={styles.hint}>
-            No presets yet — dial in the sliders and save the first one below.
-          </p>
+          <>
+            <p className={styles.hint}>Only saved presets can be wishlisted.</p>
+            <p className={styles.hint}>
+              No presets yet — dial in the sliders and save the first one below.
+            </p>
+          </>
         )}
         {presets.map((p) => {
           const isLinked = p.id === linkedId;
@@ -825,6 +917,22 @@ export function CraftingDetailPage() {
                   </button>
                 )}
                 <button
+                  className={styles.presetBtn}
+                  disabled={addToWishlist.isPending}
+                  title="plan this craft — this preset rides along, live"
+                  onClick={() =>
+                    addToWishlist.mutate(
+                      { blueprintUuid: bp.uuid, presetId: p.id },
+                      {
+                        onSuccess: () =>
+                          setWishlistedIds((s) => new Set(s).add(p.id)),
+                      },
+                    )
+                  }
+                >
+                  {wishlistedIds.has(p.id) ? '✓ wishlisted' : '+ Wishlist'}
+                </button>
+                <button
                   className={styles.presetDelete}
                   title="delete preset"
                   onClick={() => {
@@ -872,25 +980,16 @@ export function CraftingDetailPage() {
       </aside>
       </div>
 
-      {craftOpen && output && (
-        <CraftDialog
-          versionId={versionId}
-          outputName={output.name}
-          outputItemUuid={output.uuid}
-          ingredients={slotViews
-            .filter((s) => s.option !== null)
-            .map((s) => ({
-              material_uuid: s.option!.material_uuid,
-              item_uuid: s.option!.item_uuid,
-              name: s.subjectName,
-              qtyPerUnit: s.option!.quantity,
-              quality: qOf(s),
-              unit: s.option!.kind === 'item' ? ('count' as const) : ('scu' as const),
-            }))}
-          defaultQuality={
-            averageQuality(slotViews.map((s) => ({ min: qOf(s), max: null })))?.min ?? 500
-          }
-          recordedBuild={version.build}
+      {craftOpen && (
+        <CraftItemDialog
+          itemName={output.name}
+          itemUuid={output.uuid}
+          productQuality={craftQuality}
+          slots={craftSlots}
+          holdings={holdings}
+          itemByCommodity={itemByCommodity}
+          storageLocations={storageLocations}
+          recordedBuild={currentBuild}
           onClose={() => setCraftOpen(false)}
         />
       )}
@@ -898,28 +997,25 @@ export function CraftingDetailPage() {
   );
 }
 
-/** "+5.66%", "-10.32%" — but a value that rounds to zero is just
- * "0.00%", no sign theater (and no "-0.00%"). */
-function signedPct(value: number, digits: number): string {
-  const s = value.toFixed(digits);
-  if (Number(s) === 0) return `${(0).toFixed(digits)}%`;
-  return `${value > 0 ? '+' : ''}${s}%`;
-}
-
 /** Dual-thumb range slider: two overlaid native inputs, thumbs stay
- * interactive, a filled band marks the selected span. */
+ * interactive, a filled band marks the selected span. `min` is the
+ * material's real floor (its lowest tier constant) so the track spans
+ * only reachable qualities. */
 function DualSlider({
+  min,
   lo,
   hi,
   onLo,
   onHi,
 }: {
+  min: number;
   lo: number;
   hi: number;
   onLo: (v: number) => void;
   onHi: (v: number) => void;
 }) {
-  const pct = (v: number) => (v / 1000) * 100;
+  const span = Math.max(1, 1000 - min);
+  const pct = (v: number) => ((Math.max(min, v) - min) / span) * 100;
   return (
     <div className={styles.dual}>
       <div className={styles.dualTrack} />
@@ -930,7 +1026,7 @@ function DualSlider({
       <input
         type="range"
         className={styles.dualInput}
-        min={0}
+        min={min}
         max={1000}
         step={1}
         value={lo}
@@ -939,7 +1035,7 @@ function DualSlider({
       <input
         type="range"
         className={styles.dualInput}
-        min={0}
+        min={min}
         max={1000}
         step={1}
         value={hi}

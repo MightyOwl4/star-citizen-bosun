@@ -23,8 +23,6 @@ export const queryKeys = {
     blueprints: (versionId: number) => ['crafting', versionId, 'blueprints'] as const,
     blueprintEdges: (versionId: number, blueprintUuid: string) =>
       ['crafting', versionId, 'blueprint', blueprintUuid, 'edges'] as const,
-    materialUsage: (versionId: number, materialUuid: string) =>
-      ['crafting', versionId, 'material', materialUuid, 'usage'] as const,
     qualityTiers: (versionId: number, materialUuid: string) =>
       ['crafting', versionId, 'material', materialUuid, 'qualityTiers'] as const,
     allQualityTiers: (versionId: number) => ['crafting', versionId, 'qualityTiers'] as const,
@@ -46,6 +44,11 @@ export const queryKeys = {
     holdings: (userId: string) => ['materials', userId, 'holdings'] as const,
     compositions: (userId: string) => ['materials', userId, 'compositions'] as const,
   },
+  // Stash (item holdings) reads the same holdings cache as Materials;
+  // only the per-slot ingredient qualities get their own key.
+  stash: {
+    slotQualities: (userId: string) => ['stash', userId, 'slotQualities'] as const,
+  },
   presets: (userId: string, itemUuid: string) =>
     ['presets', userId, itemUuid] as const,
   refinery: (userId: string) => ['refinery', userId] as const,
@@ -57,6 +60,10 @@ export const queryKeys = {
     commodities: ['prices', 'commodities'] as const,
   },
   trades: (userId: string) => ['trades', userId] as const,
+  // hourly cron-written, global like prices
+  puVersions: ['puVersions'] as const,
   blueprintFlags: (userId: string) => ['blueprintFlags', userId] as const,
   integrations: (userId: string) => ['integrations', userId] as const,
+  settings: (userId: string) => ['settings', userId] as const,
+  wishlist: (userId: string) => ['wishlist', userId] as const,
 } as const;

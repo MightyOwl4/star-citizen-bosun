@@ -27,3 +27,10 @@
 .activeHit {
   background: var(--bg-hover) !important;
 }
+
+// section divider (019): drawn under the last recents row
+.dividerAfter {
+  border-bottom: 1px dashed var(--border);
+  padding-bottom: 2px;
+  margin-bottom: 2px;
+}

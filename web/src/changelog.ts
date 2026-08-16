@@ -1,0 +1,432 @@
+/**
+ * The changelog, baked into the build (the repo is private, so there
+ * is no release API to fetch from — and a static page needs no one).
+ *
+ * RELEASE CEREMONY: add the new version's entry HERE, on dev, BEFORE
+ * tagging. The tag then ships notes and code together, and the footer
+ * version links straight to its own entry.
+ *
+ * Newest first. Versions are the bare semver (the "web-" tag prefix
+ * stays in git).
+ */
+
+export interface ChangelogSection {
+  heading?: string;
+  items: string[];
+}
+
+export interface ChangelogEntry {
+  version: string;
+  date: string; // ISO yyyy-mm-dd
+  title?: string;
+  sections: ChangelogSection[];
+}
+
+export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '0.4.7',
+    date: '2026-08-16',
+    title: 'The Magic Numbers',
+    sections: [
+      {
+        heading: 'q500 and q0 become catalog facts',
+        items: [
+          'Two quality values have always lived outside the tier ladders: q500 — what materials come back at when you dismantle shop or loot items — and q0, the quality of everything shops, hauls, and missions hand you. Until now the pickers rejected q500 outright; recording dismantle output meant fighting the validation. Both are now synced game data: the catalog knows exactly which materials can come back from a dismantle (the wiki’s per-blueprint returns, already net of CIG’s no-recovery blacklist) and every tradeable commodity carries its q0.',
+          'The quality pickers in bulk-add and trade buys offer q500 for dismantle-capable materials and validate it like any tier constant. Crafting sliders and wishlist allocation gain a 500 stop where it applies — dismantle stock is plannable now.',
+          'A field session at the fabricator sharpened the rule before it shipped: dismantling a CRAFTED item returns the exact input qualities at about half quantity — q500 is strictly the shop/loot story. The wording everywhere says so.',
+          'Older game-data snapshots predate all this and behave exactly as before — the special tiers light up from the next synced version onward.',
+        ],
+      },
+      {
+        heading: 'Location pickers learn your routes',
+        items: [
+          'Every location picker on the site now opens its list on click — no typing required — with your last five picked locations leading, most recent first, then everything else. While typing, a matching recent stays pinned on top: if MIC-L5 is one of your haunts, "L5" puts it first instead of somewhere among four stations.',
+          'Recents are user data (synced like every preference) and recorded from every pick, everywhere. Nothing is ever preselected — a wrong default you don’t notice gets saved, so the pick stays explicit and just gets fast.',
+        ],
+      },
+      {
+        heading: 'Housekeeping',
+        items: [
+          'The raw-data Catalog browser is gone — it never grew past a dev curiosity, and every fact it showed lives better in Crafting, Materials, and the element cards. The synced game-data catalog underneath is untouched.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '0.4.6',
+    date: '2026-08-15',
+    title: 'Why Bosun?',
+    sections: [
+      {
+        items: [
+          'The home page now answers the question every visitor silently asks: why this, next to the community’s excellent specialized tools? We don’t compete with them — in their areas of expertise, they’re better. Bosun covers the generalist’s daily loop of hauling, refining, crafting, stashing, and trading instead, keeping the books so you can fly.',
+          'The page also introduces itself to search engines properly now (a meta description — overdue hygiene).',
+        ],
+      },
+    ],
+  },
+  {
+    version: '0.4.5',
+    date: '2026-08-15',
+    title: 'Under the Hood',
+    sections: [
+      {
+        items: [
+          'The Capture page now explains how capture actually works: one hotkey, everything local — screenshot, anchor matching to recognize the screen, on-device RapidOCR to read it, then a reality check against the game’s actual vocabulary before anything reaches the confirm dialog. Plus an honest note on Tesseract as an optional second opinion for stubborn digits (may or may not help; never nagged about).',
+          'Both OCR engines join the credits on the Thanks page — attribution lives where it always has.',
+          'Bosun has Terms of Service now, in the same register as the privacy page: free hobby project, your data is yours, fair use, no warranty, and a promise of notice if the lights ever go out. Linked in the footer.',
+          'Release announcements in the Discord lost their confusing footer timestamp (“Today at 03:00” was midnight UTC dressed up in your timezone) — the post’s own clock is the only one now.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '0.4.4',
+    date: '2026-08-14',
+    title: 'Now Boarding',
+    sections: [
+      {
+        items: [
+          'Bosun Capture is downloadable: the Capture page now carries a Windows download instead of a “coming soon” badge. Early build, unsigned (SmartScreen will grumble — every release publishes its SHA-256 so you can verify), and it announces new versions in the Discord automatically.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '0.4.3',
+    date: '2026-08-13',
+    title: 'Roll With the Patches',
+    sections: [
+      {
+        heading: 'The patch roll — game reality, mirrored',
+        items: [
+          'A minor SC version wipes consumables and ores and piles every survivor into the home location you pick at first login. Bosun now rolls with it: one wizard (Settings, or the patch-day banner) deletes the non-survivors, consolidates the rest at your home location, and optionally reopens wishlist craft progress — all in one transaction, every change in the audit log.',
+          'The defaults follow game reality — materials lost, gems and items survive per LTP — but every group is a checkbox, because the game’s edges are buggy and Bosun records what actually happened. Gems keep their recorded qualities with a reminder to spot-check: re-rolls happen.',
+          'Bosun learns a patch went live from an hourly poll of the public UEX version feed — server-side, so your browser still talks to nothing but our own backend. The rollout history is kept: every LIVE version and when it landed.',
+          'Your profile’s patch is assigned, not chosen: new profiles adopt the current LIVE version automatically, and only the roll moves it — the site-wide warning stays up until you’ve rolled (it doubles as “yes, I logged in and picked my home location”). On patch day new records stamp “4.10” immediately instead of waiting days for the synced snapshot to catch up.',
+        ],
+      },
+      {
+        heading: 'Patch awareness everywhere',
+        items: [
+          'The trade log splits at patch boundaries: a separator carries each patch’s subtotal, right in the flow — patch economies are incomparable and now they don’t visually blend. A location filter joins the filter bar.',
+          'Stash rows wear their provenance: stock recorded under an earlier patch gets a “from 4.9” badge, and a patch filter answers “what here predates the wipe”.',
+          'The configurator’s craft dialog takes an optional patch override — for items crafted before Bosun knew about the new version.',
+        ],
+      },
+      {
+        heading: 'Housekeeping',
+        items: [
+          'Bosun has a support Discord now — announcements, a bug/feature-request forum, and a place to just talk shop. The invite lives in the footer; release notes post there automatically from here on.',
+          'Long-lived tabs no longer white-page after a deploy: a failed chunk load reloads once automatically, and a tab that outlives its deployment gets a “Bosun has been updated — Reload” banner instead of surprise 404s.',
+          'Cache headers are now explicit end to end: hashed assets immutable for a year, the app shell always revalidated.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '0.4.2',
+    date: '2026-08-12',
+    title: 'Blend Like the Fab',
+    sections: [
+      {
+        heading: 'Crafting — the fabricator’s real math',
+        items: [
+          'A field session at the kiosk rewrote the craft model: the fabricator fills every slot best-first across the whole batch and averages — all products of a batch come out identical, and leftover crumbs top the blend up instead of staying behind. The wishlist dialog now reproduces the kiosk’s Avg. Q to the digit.',
+          'The blend depends on the batch size, so the dialog replans as you change the count instead of slicing a fixed plan — ×1 rides the crumb high, ×3 spreads it thin.',
+          'Craftable counts rise where the old “crumbs stay behind” rule undercounted: piles too small to cut a whole unit at one quality now blend one.',
+          'Batches cap at ×6 — the fab runs 2 work orders and queues 4 more; the dialog says so when the cap is what binds.',
+        ],
+      },
+      {
+        heading: 'Looks',
+        items: [
+          'Nightshade is the default theme — petrol walls, sand accents. An explicit theme choice, local or synced, is honored exactly as before; fresh eyes just land in the branded look.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '0.4.1',
+    date: '2026-08-10',
+    title: 'Craft Where You Stand',
+    sections: [
+      {
+        heading: 'Crafting — the game’s rule, end to end',
+        items: [
+          'Crafting is location-specific: the fabricator sees only materials deposited at the crafting location — mats elsewhere count as non-existent. This also ends nondeterministic cross-hangar deductions when the same material and quality sits in several places.',
+          'The configurator’s dialog plans per “Craft at” location (cross-location numbers remain as the unpicked preview); the wishlist’s dialog reallocates against the chosen location’s own stock and reports what’s craftable there.',
+          'The database enforces it: a deduction whose holding isn’t at the crafting location rolls the whole craft back.',
+          'The card’s ⚒ button opens freely — craftability is judged where it belongs, at the location pick, not by a pre-scan that went dark whenever stock was scattered.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '0.4.0',
+    date: '2026-08-10',
+    title: 'Full Circle',
+    sections: [
+      {
+        heading: 'Stash — the loop closes',
+        items: [
+          'New section: the Stash, home of your crafted and looted gear. One row per item × quality with the Crafting library’s filters, per-slot ingredient properties valued at the quality actually crafted in, counts, and a per-location dialog.',
+          '“Add loot” registers finds and trades: pick items, count pieces — quality is stamped q500, the unknown-provenance default.',
+          'A Stash card joins the home page, and the Materials blurb stops claiming everything you hold.',
+        ],
+      },
+      {
+        heading: 'Crafting — the ⚒ button',
+        items: [
+          'The configurator crafts for real: a dialog confirms the configured qualities, shows per-ingredient availability at those exact tiers, asks where the product lands, and deducts consumed holdings — with a switch off for items acquired before Bosun tracked them.',
+          'Every craft is ONE database transaction: deduct, merge into the stash, record the slot mix. A holding that no longer covers its take rolls the whole craft back — no negatives, no partial crafts.',
+          'The wishlist crafts in batches at pinned qualities, best first — crumbs that would force a blend cap the count below the wish. But blends are the fallback: a slot with no exact-tier unit offers the fabricator’s average of its reserve instead.',
+          'Crafting fulfils the wish: entries track progress (⚒ 2/6), the remainder stops overbooking materials, and fully-crafted wishes close into a Crafted log — +1 reopens them.',
+          'A ⚠ after the name warns when the wish outruns the unlocks — blueprint not owned.',
+        ],
+      },
+      {
+        heading: 'Materials & Trade — reservations everywhere',
+        items: [
+          'Both tier tables show what the wishlist has spoken for: a red-lock second line per claimed cell and total — or flip “free stock only” to see inventory minus reservations.',
+          'The trade market splits into Minerals and Harvestables (the Materials layout, mirrored) and gains a quality window (q≥/q≤); the evaluation total follows the view.',
+          'The WTS… button composes a Discord sell post from the visible stock — best quality first, optional bold markdown, copy-ready. Reserved and unspecified-quality stock never advertise.',
+        ],
+      },
+      {
+        heading: 'Honesty patrol',
+        items: [
+          'The header product ladder dropped its lead chevron — it priced missing materials at the range minimum, which is a projection, not a craft. Rungs now light up from real stock only.',
+          'A range minimum that isn’t a tier stop no longer fabricates a rung (the Helix’s blueprint demanded q481 Sadaryx — no such thing exists).',
+        ],
+      },
+    ],
+  },
+  {
+    version: '0.3.10',
+    date: '2026-08-08',
+    title: 'The Extra Mile',
+    sections: [
+      {
+        heading: 'Wishlist — the blend grows up',
+        items: [
+          'The range is a goal, not a filter: the fabricator goes the extra mile and dredges ANY quality-specified stock to fill a ranged slot, best-first — 50× q1000 plus 8× q561 still averages a proud Σq939 instead of leaving the slot short.',
+          'Stop percents now decompose the mix: each stop shows its own bracket’s contribution to the blend, so 20 units riding at q1000 no longer inflate the q965 stop’s number.',
+          'Stops the blend has already surpassed go green — you progressed past that quality — but keep their percent in amber, the honest “this rung itself isn’t whole” color.',
+          'Covered stops are binary ✓/✗ again, and the ✗ tells the truth about the reserve: “none of the reserve sits exactly at q907” — the stock may exist, but best-first spent it elsewhere.',
+          'Σ only appears when something was actually averaged: a pure single-quality pile off the preset’s ladder renders as plain q1000, not a fake blend.',
+          'Float crumbs (0.58 + 0.1 SCU) can no longer fake an amber chevron into claiming 100%.',
+        ],
+      },
+      {
+        heading: 'Cosmetics',
+        items: [
+          'Wishlist card names are links, but they now wear the theme — no more browser visited-purple.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '0.3.9',
+    date: '2026-08-06',
+    title: 'The Fabricator’s Mix',
+    sections: [
+      {
+        heading: 'Wishlist — the ladder learns to blend',
+        items: [
+          'The Σ chevron: the fabricator averages mixed-quality input (field-verified — 20× q1000 + 38× q965 crafted a q977 slot), and the ladder now shows that calculated blend as a rung of its own. Green with a ✓ when your pile fully covers the requirement, amber with a percent while it’s short; the tooltip spells out the exact mix.',
+          'Checkmarks turned honest: a ✓ now demands stock exactly AT the stop. A stop covered only by higher-quality stock jumping down keeps its green but wears a subdued ✗ — you never held that tier.',
+          'Priority sliders are per-slot: an item consuming the same material in two slots (the FR-76 feeds Stileron to both Integrity and Max. Shield Strength) can now rank them apart instead of moving as one.',
+          'Gem holdings finally reach the allocation engine — five q959 Hadanite no longer sit invisible next to a sniper that wants exactly one.',
+        ],
+      },
+      {
+        heading: 'Crafting',
+        items: [
+          'Sadaryx and Carinite grew their quality ladders: the curated tier vocabulary now reaches the configurator’s snap stops and the wishlist alike. Carinite’s T1–T6 come from live market observation; its T0 is absent because no sub-500 Carinite exists — the ladder honestly starts where the material does.',
+          'Quality sliders floor at the material’s lowest tier — no more dragging through qualities that don’t exist — and switching Free back to Snap pulls stray values onto the nearest stop.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '0.3.8',
+    date: '2026-08-04',
+    title: 'The Chevron Ladder',
+    sections: [
+      {
+        heading: 'Wishlist — ranged plans grew a language',
+        items: [
+          'Ranged materials render as a chevron ladder: one step per quality stop, lowest first — green when your stock covers it, amber with a bold percent while in progress, grey untouched.',
+          'Every step names its price: hover opens a mini market table (your exact missing amount, then 0.1 / 0.5 / 1 SCU) — because nobody sells you 0.02 SCU.',
+          'Slots name their affected property ("Iron / Impact Force") and every step shows the property value at that stop ("q907 → +9.4%").',
+          'Ranged headers lead with the quality you can craft RIGHT NOW (missing mats counted at their range minimum), then a product-quality ladder of the possible climbs — each gated by your scarcest material.',
+          'The tier is supreme: per-material priority offsets reorder claims only WITHIN an importance tier, never across — a nice-to-have can no longer out-claim a must-have.',
+          'Priority offsets became −5…+5 sliders that commit on release, replacing the type-anything number boxes.',
+          'Footer widgets got a frame, a title, and a close button — groundwork for more expanding panels.',
+        ],
+      },
+      {
+        heading: 'Materials',
+        items: [
+          'New Refinement tab: every captured refinery order, newest first, paginated, with date-range and material filters.',
+        ],
+      },
+      {
+        heading: 'Honesty patrol',
+        items: [
+          'Commodity-terminal buy prices apply to q500 alone — the only quality a terminal actually sells. Every other bracket is player-market or honestly unpriced.',
+          'Both Wishlist and Trade now lead with it plainly: the UEX integration is young — read every aUEC figure as a rumour, not a quote.',
+          'The wishlist paints once: a "calculating …" gate holds the page until all inputs are in, instead of rendering in waves.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '0.3.7',
+    date: '2026-07-26',
+    title: 'The Wishlist',
+    sections: [
+      {
+        heading: 'Wishlist — plan your crafts',
+        items: [
+          'A craft plan is a blueprint × count × your saved preset, linked live — edit the preset and every plan tracking it updates.',
+          'Three importance tiers (must-have / desired / nice-to-have) with free ordering inside each; the allocation engine reserves your actual holdings against each slot, in that order.',
+          'Per-material priority offsets: promote one material’s claim ahead of the queue — the first top-quality Hadanite can be reserved for the tier-3 sniper while everything else follows tier order.',
+          'Range presets push to the max goal, mixing stock greedily best-first; the projected blend is quantity-weighted.',
+          'Buy vs craft, honestly: missing-materials cost next to the item’s market price, with a projection row for every click stop of a range preset.',
+          '"+ Wishlist" lives on each preset card in the crafting configurator. Only saved presets can be wishlisted — the wishlist never invents numbers you didn’t choose.',
+        ],
+      },
+      {
+        heading: 'Materials',
+        items: [
+          'Quality is now mandatory for materials at every entry point, backed by a database constraint — if it can’t be known, it doesn’t enter the ledger.',
+        ],
+      },
+      {
+        heading: 'Fixes & polish',
+        items: [
+          'Settings sync can no longer block the app: if the account store is unreachable, local settings take over.',
+          'A mistyped URL gets a themed 404 ("no such berth") instead of an empty page.',
+          'This changelog page — the footer version now links to it.',
+        ],
+      },
+      {
+        heading: 'Under the hood',
+        items: [
+          'Releases are self-contained: tagging applies pending database migrations in pre-flight and stamps the version.',
+          'Game-data sync survives scmdb outages by carrying the previous crafting data forward — loudly, with provenance — instead of aborting.',
+          'The desktop companion got a large batch: sturdier station and order-number recognition, dialog validation against real tier tables, scanner-style audio cues, and focus-grab over the game.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '0.3.6',
+    date: '2026-07-22',
+    sections: [
+      {
+        items: [
+          'Settings follow your account across devices — theme and font size sync when signed in, with local settings for anonymous visits (migrated on first sign-in).',
+        ],
+      },
+    ],
+  },
+  {
+    version: '0.3.5',
+    date: '2026-07-22',
+    sections: [
+      {
+        items: [
+          'Release pipeline: the footer version is stamped from the release tag automatically — no more releases wearing last week’s number.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '0.3.4',
+    date: '2026-07-22',
+    sections: [
+      {
+        items: [
+          'Trade location picker disambiguates duplicate names with classification and parent ("Stanton Gateway · Space station · Pyro").',
+        ],
+      },
+    ],
+  },
+  {
+    version: '0.3.2',
+    date: '2026-07-22',
+    sections: [
+      {
+        items: [
+          'Kiosk sells record the true per-SCU price — the kiosk total lies and is no longer trusted.',
+          'Vehicle catalog synced (fleet groundwork); logistics tab badge alignment fixed.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '0.3.1',
+    date: '2026-07-21',
+    sections: [
+      {
+        items: [
+          'Crafting detail page wires up every weapon property stat; assorted polish.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '0.3.0',
+    date: '2026-07-21',
+    title: 'Crafting',
+    sections: [
+      {
+        items: [
+          'The Crafting library arrives: every recipe with ingredients, craft times, and have-vs-need against your holdings.',
+          'The configurator: quality sliders per slot with live product-stat curves, saveable as named presets (star one as default).',
+          'Faceted filter bar; scmdb crafting data integrated into the catalog sync.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '0.2.1',
+    date: '2026-07-20',
+    sections: [
+      {
+        items: [
+          'Deleting a trade offers a rollback of its holdings movement (your call, not automatic).',
+          'Sell dialog: click an inventory number to fill its row; tolerant validation for display-rounded takes.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '0.2.0',
+    date: '2026-07-20',
+    title: 'Trade',
+    sections: [
+      {
+        items: [
+          'The Trade market arrives: the tier table — kiosk vs player-market price per material and quality bracket, judged by your own thresholds.',
+          'Cell pricing cards, offer averages labeled as what they are, and the version badge in the footer.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '0.1.0',
+    date: '2026-07-19',
+    title: 'First berth',
+    sections: [
+      {
+        items: [
+          'Bosun goes live at sc-bosun.space: the materials ledger (holdings by location and quality tier), the game-data catalog behind it, and four official themes.',
+        ],
+      },
+    ],
+  },
+];

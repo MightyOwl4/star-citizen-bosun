@@ -59,8 +59,16 @@ const gemItem: ItemRow = {
 };
 
 const tiers: QualityTierRow[] = [
-  { material_uuid: RAW, tier_index: 1, quality_value: 588, bracket_min: 400, bracket_max: 599 },
-  { material_uuid: RAW, tier_index: 4, quality_value: 852, bracket_min: 800, bracket_max: 899 },
+  { material_uuid: RAW, tier_index: 1, quality_value: 588, bracket_min: 400, bracket_max: 599, kind: 'gradation' },
+  { material_uuid: RAW, tier_index: 4, quality_value: 852, bracket_min: 800, bracket_max: 899, kind: 'gradation' },
+];
+
+// special tiers (018) beside the gradation — the aggregate must be
+// blind to them (their sentinel indices are no per-tier columns)
+const tiersWithSpecials: QualityTierRow[] = [
+  ...tiers,
+  { material_uuid: RAW, tier_index: -1, quality_value: 500, bracket_min: 500, bracket_max: 500, kind: 'dismantle' },
+  { material_uuid: RAW, tier_index: -2, quality_value: 0, bracket_min: 0, bracket_max: 0, kind: 'shop' },
 ];
 
 const edges: EdgeRow[] = [
@@ -165,5 +173,21 @@ describe('aggregateCraftingMaterials', () => {
       expect(r.entries).toHaveLength(0);
       expect(r.perTier.every((c) => c === null)).toBe(true);
     }
+  });
+
+  it('special tier rows never disturb the per-tier constants (018)', () => {
+    const holdings = [
+      holding({ id: 1, material_uuid: REFINED, quality: 588, quantity: 3 }),
+      // q500 stock buckets into the T1 column this round (known
+      // limitation, display fix rides the future q500 column) — but
+      // the cell's constant must stay the T1 value, sourced from the
+      // gradation, never overwritten by the dismantle row
+      holding({ id: 2, material_uuid: REFINED, quality: 500, quantity: 1 }),
+    ];
+    const plain = aggregateCraftingMaterials(holdings, materials, [gemItem], tiers);
+    const specials = aggregateCraftingMaterials(holdings, materials, [gemItem], tiersWithSpecials);
+    expect(specials).toEqual(plain);
+    const agricium = specials.find((r) => r.material.uuid === REFINED)!;
+    expect(agricium.perTier[1]).toEqual({ quantity: 4, qualityValue: 588 });
   });
 });

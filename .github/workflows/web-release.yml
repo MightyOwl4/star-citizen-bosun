@@ -1,8 +1,13 @@
 # Tag-driven web releases: Vercel's production branch is `release`
 # (set in Vercel project settings), so pushing main only makes
-# previews. Tagging web-<version> fast-forwards `release` to the
-# tagged commit; Vercel's Git integration picks the push up and ships
-# production. Mirrors the desktop's tag-triggered release flow.
+# previews. Tagging web-<version> stamps that version into
+# package.json ON TOP of the tagged commit and pushes the result to
+# `release`; Vercel's Git integration picks the push up and ships
+# production. The tag is the single source of truth for the footer
+# version — no manual bump commit required (0.3.2/0.3.4 shipped with
+# stale footers when the hand-bump lost the race, 2026-07-22).
+# Because release carries these stamp commits, the push is forced:
+# the branch is a deploy pointer, not history anyone builds on.
 #
 # Pushes over SSH with the RELEASE_DEPLOY_KEY secret (a write deploy
 # key): GITHUB_TOKEN cannot be a ruleset bypass actor, but "Deploy
@@ -22,9 +27,55 @@ jobs:
   promote:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
-      - name: Advance release branch to the tagged commit
-        run: git push origin "HEAD:refs/heads/release"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # Pre-flight: the schema the tagged code expects must exist
+      # BEFORE the deploy goes out (web-0.3.6 shipped ahead of its
+      # migration and user_settings 404'd in prod). Migrations are
+      # additive-only, so migrate-then-deploy is always safe; a failed
+      # migration fails the release loudly and the branch never
+      # advances.
+      - name: Apply DB migrations to prime
+        working-directory: tools/data-sync
+        env:
+          DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          npm ci
+          npm run migrate
+      - name: Stamp the tag's version into the web build
+        run: |
+          VERSION="${GITHUB_REF_NAME#web-}"
+          # commit as the repo owner: Vercel BLOCKS deployments whose
+          # commit author matches no project collaborator (web-0.3.5
+          # sat Blocked under an invented bot identity and prod shipped
+          # the unstamped parent instead)
+          git config user.name "MightyOwl4"
+          git config user.email "sc.bosun.space@gmail.com"
+          (cd web && npm version "$VERSION" --no-git-tag-version --allow-same-version)
+          # nothing to commit when the tagged commit already carries the
+          # right version — ship it as-is
+          git commit -am "release: web ${VERSION}" || echo "version already ${VERSION}"
+      - name: Advance release branch to the stamped commit
+        run: git push --force origin "HEAD:refs/heads/release"
+
+  # Tell the Discord #announcements channel what shipped. Best-effort:
+  # a Discord hiccup must never fail (or roll back) a release, hence
+  # continue-on-error on the whole job.
+  announce:
+    needs: promote
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Post release to Discord
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_ANNOUNCE_WEBHOOK }}
+        run: node .github/scripts/discord-release-post.mjs "${GITHUB_REF_NAME#web-}"

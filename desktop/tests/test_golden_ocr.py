@@ -48,12 +48,12 @@ def test_icarus_single_order(vocab):
     assert screen.station.value == ICARUS
     assert len(screen.panels) == 1
     panel = screen.panels[0]
-    # the order glyph is unreadable in this capture, and with no other
-    # anchored panel there is nothing to infer from: a lone panel can
-    # be ANY order after horizontal scroll (seen live at Ruin), so the
-    # honest answer is MISSING — the dialog's Order cell takes the fix
-    assert panel.order_no.value is None
-    assert panel.order_no.status is FieldStatus.MISSING
+    # the lone order glyph defeats the full-frame pass, but the hunting
+    # region right of the WORK ORDER label lets the targeted re-read
+    # dig it out — flagged LOW_CONF so the dialog still highlights it
+    assert panel.order_no.value == 1
+    assert panel.order_no.source == "reread"
+    assert panel.order_no.status is FieldStatus.LOW_CONF
     assert len(panel.rows) == 2
     for row in panel.rows:
         assert row.material.value == TUNGSTEN

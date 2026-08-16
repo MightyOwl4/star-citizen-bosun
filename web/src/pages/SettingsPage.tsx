@@ -9,13 +9,8 @@ import { formatAuec, parseAuec } from '@/lib/auec';
 import { useIntegration } from '@/lib/api/integrations';
 import { supabase } from '@/lib/supabase/client';
 import { displayHandle, useAuth } from '@/lib/auth';
-import {
-  applyFontScale,
-  loadPreferences,
-  savePreferences,
-  type FontScale,
-  type Preferences,
-} from '@/lib/preferences';
+import { useSettings } from '@/app/settings';
+import { type FontScale } from '@/lib/preferences';
 import styles from './SettingsPage.module.scss';
 
 const PROVIDER_LABEL: Record<string, string> = {
@@ -38,11 +33,10 @@ export function SettingsPage() {
   // second-tier navigation lives in the URL (/settings/<tab>) so a
   // refresh or shared link lands on the same tab
   const { tab: tabParam } = useParams();
-  const [prefs, setPrefs] = useState<Preferences>(() => loadPreferences());
+  // account-backed when signed in, localStorage otherwise (014)
+  const { prefs, setPref } = useSettings();
   // free-typed M/k amount ("2.5M") — committed when it parses
-  const [gainText, setGainText] = useState(() =>
-    formatAuec(loadPreferences().uexMinGainAuec),
-  );
+  const [gainText, setGainText] = useState(() => formatAuec(prefs.uexMinGainAuec));
   const { data: scmdb } = useIntegration('scmdb');
   const [confirming, setConfirming] = useState(false);
   const [typed, setTyped] = useState('');
@@ -57,13 +51,6 @@ export function SettingsPage() {
   if (!session) return null; // route is gated; belt and braces
   const handle = displayHandle(session);
   const identities = session.user.identities ?? [];
-
-  const setPref = <K extends keyof Preferences>(key: K, value: Preferences[K]) => {
-    const next = { ...prefs, [key]: value };
-    setPrefs(next);
-    savePreferences(next);
-    if (key === 'fontScale') applyFontScale(next.fontScale);
-  };
 
   const deleteAccount = async () => {
     setBusy(true);

@@ -1,11 +1,9 @@
-import { useState } from 'react';
-import { applyTheme, storedTheme, type ThemeId } from '@/lib/theme';
+import { useSettings } from '@/app/settings';
+import type { ThemeId } from '@/lib/theme';
 
-export function useTheme() {
-  const [theme, setThemeState] = useState<ThemeId>(storedTheme);
-  const setTheme = (id: ThemeId) => {
-    applyTheme(id);
-    setThemeState(id);
-  };
+/** Theme now rides the settings provider (014): account-backed when
+ * signed in, localStorage when anonymous. Same shape as before. */
+export function useTheme(): { theme: ThemeId; setTheme: (id: ThemeId) => void } {
+  const { theme, setTheme } = useSettings();
   return { theme, setTheme };
 }

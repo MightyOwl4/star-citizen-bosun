@@ -1,6 +1,6 @@
 /**
  * Runtime switching over the four official themes (styles/tokens.scss).
- * Onyx is the :root default; the others apply via data-theme on <html>.
+ * Nightshade is the :root default; the others apply via data-theme on <html>.
  * index.html has a tiny boot script mirroring storedTheme() so the first
  * paint already uses the persisted theme — keep the key in sync with it.
  */
@@ -13,7 +13,7 @@ export const THEMES = [
 
 export type ThemeId = (typeof THEMES)[number]['id'];
 
-export const DEFAULT_THEME: ThemeId = 'onyx';
+export const DEFAULT_THEME: ThemeId = 'nightshade';
 const STORAGE_KEY = 'bosun.theme';
 
 export function storedTheme(): ThemeId {
@@ -22,6 +22,15 @@ export function storedTheme(): ThemeId {
     return THEMES.some((t) => t.id === v) ? (v as ThemeId) : DEFAULT_THEME;
   } catch {
     return DEFAULT_THEME;
+  }
+}
+
+/** Any frontend theme choice present? (handoff detection, 014) */
+export function localThemePresent(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_KEY) !== null;
+  } catch {
+    return false;
   }
 }
 

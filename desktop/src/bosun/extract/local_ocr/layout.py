@@ -25,10 +25,14 @@ from bosun.extract.models import (
 
 _NUMERIC = re.compile(r"^[0-9BOIlSZGAoQD|.,'’ ]+$")
 _HAS_DIGIT = re.compile(r"[0-9]")
+_LETTERS = re.compile(r"[A-Za-z]")
 
 BANNED_STATION_WORDS = (
     "REFINERY", "SYSTEM", "REFINEMENT", "CENTER", "MODULE",
     "USER", "FUNDS", "AUEC", "PROCESSING",
+    # left-panel headers that intrude into the top strip — without
+    # these, "STATION PROFILE" can masquerade as the station name
+    "PROFILE", "SPECIALIZATIONS", "MATERIAL",
 )
 
 
@@ -90,12 +94,18 @@ def find_station(words: list[WordBox], img_height: float) -> Field[str]:
     """The station name is the tall text line in the top strip that is
     not one of the fixed banner labels."""
     top = [w for w in words if w.cy < img_height * 0.2]
+    # digits alone don't disqualify: most refinery stations START with a
+    # digit-bearing token ("MIC-L5 …"), and OCR sometimes fuses the whole
+    # title into one box — vetoing on any digit handed the crown to the
+    # "STATION PROFILE" panel header. Require letter-dominance instead;
+    # funds/versions stay numeric-heavy and fail the letter count.
     candidates = [
         w
         for w in top
         if not looks_numeric(w.text)
         and len(w.text) >= 4
-        and not _HAS_DIGIT.search(w.text)  # MIGHTYOWL4, funds, versions
+        and len(_LETTERS.findall(w.text)) >= 3
+        and len(_LETTERS.findall(w.text)) >= len(_HAS_DIGIT.findall(w.text))
         and not any(_fuzzy(part, banned, 75) for banned in BANNED_STATION_WORDS
                     for part in w.text.upper().split())
     ]
@@ -257,6 +267,18 @@ def parse_panel(words: list[WordBox]) -> WorkOrderPanel:
                 order_no = Field(int(digits), neighbor.text, neighbor.conf,
                                  FieldStatus.OK, "rapidocr", neighbor.quad)
                 break
+    if order_no.value is None and order_words:
+        # the lone digit is often too small for the OCR pass (misses
+        # 100% at MIC-L5) — leave a hunting region right of the label
+        # so the targeted re-read can dig the number out of the pixels
+        ow = min(order_words, key=lambda w: w.cy)
+        h = ow.height
+        x0, x1 = ow.right + 2, ow.right + 2 + max(40.0, ow.right - ow.left)
+        # tight vertical band: the COMPLETED hazard stripes sit right
+        # above the label and poison the re-read when included
+        y0, y1 = ow.cy - h * 0.7, ow.cy + h * 0.7
+        order_no = Field(None, "", 0.0, FieldStatus.MISSING, "rapidocr",
+                         ((x0, y0), (x1, y0), (x1, y1), (x0, y1)))
 
     rows: list[MaterialRow] = []
     rows_truncated = False

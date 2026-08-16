@@ -60,6 +60,37 @@ def save_vocab(vocab: Vocab, path: Path) -> None:
     path.write_text(json.dumps(vocab.to_dict(), indent=1), encoding="utf-8")
 
 
+def collapse_material_names(materials: list[dict]) -> dict[str, str]:
+    """UPPER base name -> the uuid a refinery terminal means by it.
+
+    Both "Iron (Ore) (UnrefinedOres)" and "Iron (Metal)" collapse to
+    IRON; the terminal shows REFINED output, so the refined form must
+    win. kind=='refined' alone is not enough — the catalog miskinds
+    some refined forms (Iron (Metal) arrives as raw_resource), so being
+    someone's refine-TARGET is the next-best proof, and a raw form that
+    refines into something else must never win over its own target.
+    Seen live: IRON captures pushed the ore uuid, which holdings then
+    (correctly) refused to display."""
+    refine_targets = {m["refines_to_uuid"] for m in materials if m["refines_to_uuid"]}
+
+    def rank(m: dict) -> int:
+        if m["kind"] == "refined":
+            return 0
+        if m["uuid"] in refine_targets:
+            return 1
+        if not m["refines_to_uuid"]:
+            return 2
+        return 3  # refines into something else: the raw form
+
+    best: dict[str, tuple[int, str]] = {}
+    for m in materials:
+        key = base_name(m["name"])
+        r = rank(m)
+        if key not in best or r < best[key][0]:
+            best[key] = (r, m["uuid"])
+    return {key: uuid for key, (_r, uuid) in best.items()}
+
+
 def fetch_vocab(base_url: str, anon_key: str) -> Vocab:
     """Pull the current-version vocabulary from the shared catalog."""
     headers = {"apikey": anon_key}
@@ -120,13 +151,7 @@ def fetch_vocab(base_url: str, anon_key: str) -> Vocab:
     for t in tier_rows:
         tiers_by_uuid.setdefault(t["material_uuid"], []).append(t["quality_value"])
 
-    names: dict[str, str] = {}
-    kinds: dict[str, str] = {}
-    for m in materials:
-        key = base_name(m["name"])
-        if key not in names or (m["kind"] == "refined" and kinds[key] != "refined"):
-            names[key] = m["uuid"]
-            kinds[key] = m["kind"]
+    names = collapse_material_names(materials)
 
     tiers: dict[str, tuple[int, ...]] = {}
     for uuid, values in tiers_by_uuid.items():
@@ -145,4 +170,6 @@ def fetch_vocab(base_url: str, anon_key: str) -> Vocab:
 
 
 def default_cache_path() -> Path:
-    return Path(os.path.expanduser("~")) / ".bosun" / "vocab.json"
+    # v2: cache name versions the VOCAB LOGIC — bumping it makes every
+    # install refetch (the v1 cache carried the raw-Iron mapping)
+    return Path(os.path.expanduser("~")) / ".bosun" / "vocab.v2.json"

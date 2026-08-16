@@ -15,6 +15,8 @@ describe('preferences', () => {
       fontScale: 'normal',
       uexMinPremiumPct: 50,
       uexMinGainAuec: 1_000_000,
+      currentPatch: '',
+      recentLocations: '',
     });
   });
 
@@ -25,6 +27,8 @@ describe('preferences', () => {
       fontScale: 'large',
       uexMinPremiumPct: 30,
       uexMinGainAuec: 2_500_000,
+      currentPatch: '4.10',
+      recentLocations: 'u1,u2',
     });
     expect(loadPreferences()).toEqual({
       meaningfulRowsDefault: true,
@@ -32,7 +36,14 @@ describe('preferences', () => {
       fontScale: 'large',
       uexMinPremiumPct: 30,
       uexMinGainAuec: 2_500_000,
+      currentPatch: '4.10',
+      recentLocations: 'u1,u2',
     });
+  });
+
+  it('recentLocations sanitizes to a clean 5-cap CSV (019)', () => {
+    savePreferences({ ...DEFAULT_PREFERENCES, recentLocations: 'a, ,b,,c,d,e,f,g' });
+    expect(loadPreferences().recentLocations).toBe('a,b,c,d,e');
   });
 
   it('falls back per-field on corrupt data', () => {

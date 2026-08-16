@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   blueprintPageSchema,
   commodityDetailResponseSchema,
@@ -10,6 +10,7 @@ import {
   applyCommodityCatalog,
   extractMiningData,
   extractQualityTiers,
+  extractSpecialQualityTiers,
   normalize,
   normalizeLocations,
   type Snapshot,
@@ -45,6 +46,15 @@ async function fixtureSnapshot(build?: string): Promise<Snapshot> {
   extractMiningData(snapshot, [ore]);
   const agricium = [...snapshot.materials.values()].find((m) => m.name.startsWith('Agricium'))!;
   extractCrafting(snapshot, scmdbFixture(agricium.uuid));
+  // 018 specials ride the same chain; the scmdb fixture blacklists a
+  // material that may also be a dismantle return — that overlap warning
+  // is the cross-check working, silenced here to keep test output clean
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    extractSpecialQualityTiers(snapshot, [ore.uuid]);
+  } finally {
+    warn.mockRestore();
+  }
   return snapshot;
 }
 
@@ -113,11 +123,83 @@ describe('writeSnapshot', () => {
     expect(crafting.rows[0].ver).toBe('4.9.0-test');
     expect(snap.blueprintSlots.length).toBeGreaterThan(0);
     expect(snap.itemStats.length).toBeGreaterThan(0);
+    expect(snap.slotOptions.length).toBeGreaterThan(0);
+    // special quality tiers (018): the writer keeps only rows whose
+    // material survived into the snapshot, kind round-trips intact
+    const tiers = await pool.query(
+      `select material_uuid, tier_index, quality_value, kind from material_quality_tiers
+        where game_version_id = $1`,
+      [result.gameVersionId],
+    );
+    expect(tiers.rows.length).toBe(
+      snap.qualityTiers.filter((t) => snap.materials.has(t.material_uuid)).length,
+    );
+    const dismantleRows = tiers.rows.filter((r: { kind: string }) => r.kind === 'dismantle');
+    expect(dismantleRows.length).toBeGreaterThan(0);
+    for (const r of dismantleRows) {
+      expect(r).toMatchObject({ tier_index: -1, quality_value: 500 });
+    }
+    expect(
+      tiers.rows.filter((r: { kind: string }) => r.kind === 'shop'),
+    ).toEqual([expect.objectContaining({ tier_index: -2, quality_value: 0 })]);
+    // the catalog ore keeps its full 8-value gradation ladder beside
+    // its shop row (other constituents may add their own ladders)
+    const oreUuid = tiers.rows.find((r: { kind: string }) => r.kind === 'shop')!.material_uuid;
+    expect(
+      tiers.rows.filter(
+        (r: { kind: string; material_uuid: string }) =>
+          r.kind === 'gradation' && r.material_uuid === oreUuid,
+      ),
+    ).toHaveLength(8);
     // fixture overlap (Agricium ore spawns at fixture locations) means
     // the mining tables are actually exercised, not vacuously zero
     expect(snap.odds.length).toBeGreaterThan(0);
     // First snapshot of the channel: nothing to diff against
     expect(result.changes).toHaveLength(0);
+  });
+
+  it('carries the previous crafting data forward when scmdb is unavailable', async () => {
+    // scmdb 403s GH-runner IPs: the new build's snapshot arrives with
+    // no crafting data of its own, and the previous version's rows
+    // must ride along instead of the sync aborting (or worse, writing
+    // an empty crafting library)
+    const donorBuild = await fixtureSnapshot('9.9.8-LIVE.CARRYDONOR');
+    const donor = await writeSnapshot(pool, donorBuild, 'LIVE', 'manual');
+    expect(donor.status).toBe('completed');
+
+    const snap = await fixtureSnapshot('9.9.8-LIVE.CARRYTARGET');
+    snap.blueprintSlots = [];
+    snap.slotOptions = [];
+    snap.slotModifiers = [];
+    snap.craftingProperties = [];
+    snap.itemStats = [];
+    snap.dismantleBlacklist = [];
+    snap.craftingMeta = null;
+    const result = await writeSnapshot(
+      pool, snap, 'LIVE', 'manual', 'sc-wiki-api', false, donor.gameVersionId!,
+    );
+    expect(result.status).toBe('completed');
+
+    const carried = await pool.query(
+      `select
+         (select count(*) from blueprint_slots where game_version_id = $1) as slots,
+         (select count(*) from blueprint_slot_options where game_version_id = $1) as opts,
+         (select count(*) from blueprint_slot_modifiers where game_version_id = $1) as mods,
+         (select count(*) from crafting_properties where game_version_id = $1) as props,
+         (select count(*) from item_stats where game_version_id = $1) as stats,
+         (select count(*) from dismantle_blacklist where game_version_id = $1) as bl,
+         (select scmdb_version from crafting_meta where game_version_id = $1) as ver`,
+      [result.gameVersionId],
+    );
+    expect(Number(carried.rows[0].slots)).toBe(donorBuild.blueprintSlots.length);
+    expect(Number(carried.rows[0].opts)).toBe(donorBuild.slotOptions.length);
+    expect(Number(carried.rows[0].mods)).toBe(donorBuild.slotModifiers.length);
+    expect(Number(carried.rows[0].props)).toBe(donorBuild.craftingProperties.length);
+    expect(Number(carried.rows[0].stats)).toBe(donorBuild.itemStats.length);
+    expect(Number(carried.rows[0].bl)).toBe(donorBuild.dismantleBlacklist.length);
+    // provenance: the meta row still names the scmdb version the
+    // carried data was built from
+    expect(carried.rows[0].ver).toBe('4.9.0-test');
   });
 
   it('is a no-op for an already-complete build', async () => {
@@ -132,6 +214,9 @@ describe('writeSnapshot', () => {
   });
 
   it('diffs a new build against the previous one of the channel', async () => {
+    const before = await pool.query(
+      `select count(*) as n from game_versions where status = 'complete'`,
+    );
     const snap = await fixtureSnapshot('9.9.9-LIVE.TEST');
     // mutate one blueprint + drop one material consumer-free change
     snap.blueprints[0].craft_time_seconds += 60;
@@ -141,11 +226,11 @@ describe('writeSnapshot', () => {
     expect(changed).toEqual([
       { record_type: 'blueprint', record_uuid: snap.blueprints[0].uuid, change: 'changed' },
     ]);
-    // prior version untouched (FR-012)
+    // prior versions untouched (FR-012): exactly one new complete row
     const prior = await pool.query(
       `select count(*) as n from game_versions where status = 'complete'`,
     );
-    expect(Number(prior.rows[0].n)).toBe(2);
+    expect(Number(prior.rows[0].n)).toBe(Number(before.rows[0].n) + 1);
   });
 
   it('keeps channels independent', async () => {

@@ -17,15 +17,17 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     import threading
     from pathlib import Path
 
-    from PyQt6.QtCore import QObject, pyqtSignal
+    from PyQt6.QtCore import QObject, Qt, pyqtSignal
     from PyQt6.QtWidgets import (
         QApplication,
+        QCheckBox,
         QFileDialog,
         QHBoxLayout,
         QLabel,
         QListWidget,
         QMainWindow,
         QPushButton,
+        QSlider,
         QVBoxLayout,
         QWidget,
     )
@@ -39,6 +41,12 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     from bosun.ledger.db import connect, default_ledger_path, log_scan, recent_scans
     from bosun.sync.refinery import push_screen
     from bosun.ui.confirm import show_confirm_dialog
+    from bosun.ui.sounds import (
+        AudioPrefs,
+        load_audio_prefs,
+        play_sound,
+        save_audio_prefs,
+    )
     from bosun.ui.tray import Tray, load_app_icon
     from bosun.vocab import default_cache_path, fetch_vocab, load_vocab, save_vocab
 
@@ -56,6 +64,15 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     ledger = connect(default_ledger_path())
 
     app = QApplication([])
+
+    # stock Qt text runs a notch small next to the RSI launcher — bump
+    # ~12% app-wide so Bosun reads at the same size as its neighbour
+    base_font = app.font()
+    if base_font.pointSizeF() > 0:
+        base_font.setPointSizeF(base_font.pointSizeF() * 1.12)
+    else:  # pixel-sized fonts (rare) scale the same way
+        base_font.setPixelSize(round(base_font.pixelSize() * 1.12))
+    app.setFont(base_font)
 
     IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".bmp", ".webp"}
 
@@ -94,21 +111,52 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
 
     # ---- capture pipeline (hotkey and file share it) ------------------
 
+    # the app never takes focus, so audio is the channel that reaches a
+    # player who is in-game — scanner-style cues; mute + volume live in
+    # ~/.bosun/audio.json and survive restarts
+    audio_prefs = load_audio_prefs()
+
+    def cue(name: str) -> None:
+        if not audio_prefs.muted and audio_prefs.volume > 0:
+            play_sound(name, volume=audio_prefs.volume)
+
     def push_and_notify(s, source: str) -> None:
         tokens = get_valid_tokens(config.supabase_url, config.supabase_key)
         if tokens is None:
+            cue("failed")
             tray.notify("Bosun — sign in required", "use the Sign in button")
             record(source, "error", detail="push blocked: not signed in")
             return
         debug: list[str] = []
-        counts = push_screen(s, config.supabase_url, config.supabase_key,
-                             tokens.access_token, tokens.user_id, debug_log=debug)
-        tray.notify(
-            "Bosun — pushed",
-            f"{counts['orders']} orders, {counts['yields']} yield rows"
-            + (f", {counts['skipped_transferred']} already transferred"
-               if counts["skipped_transferred"] else ""),
-        )
+        try:
+            counts = push_screen(s, config.supabase_url, config.supabase_key,
+                                 tokens.access_token, tokens.user_id, debug_log=debug)
+        except Exception as e:
+            # scan log + sound here; the re-raise lets the confirm
+            # dialog display the failure and stay open for a retry
+            cue("failed")
+            record(source, "error", detail=f"push failed: {str(e)[:180]}")
+            raise
+        if counts["orders"] == 0 and counts["yields"] == 0:
+            # "pushed 0 orders" reads like success — spell out the why
+            cue("failed")
+            reasons = []
+            if counts["skipped_rows"]:
+                reasons.append(f"{counts['skipped_rows']} rows skipped")
+            if counts["skipped_transferred"]:
+                reasons.append(f"{counts['skipped_transferred']} already transferred")
+            tray.notify(
+                "Bosun — nothing pushed",
+                (", ".join(reasons) or "nothing recognized") + " — see scan log",
+            )
+        else:
+            cue("pushed")
+            tray.notify(
+                "Bosun — pushed",
+                f"{counts['orders']} orders, {counts['yields']} yield rows"
+                + (f", {counts['skipped_transferred']} already transferred"
+                   if counts["skipped_transferred"] else ""),
+            )
         # per-panel payload + match decision, each its own (persisted)
         # log row; newest-first list, so reversed puts them under the
         # pushed headline recorded last
@@ -122,6 +170,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
 
     def handle_capture(img, source: str) -> None:
         tray.set_status("parsing capture…")
+        cue("scanning")  # working hum while OCR grinds
         try:
             extractor = make_extractor(config, vocab)
             screen = extractor.extract(img)
@@ -129,12 +178,14 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
             n_rows = sum(len(p.rows) for p in screen.panels)
             record(source, "parsed", station=screen.station.raw,
                    orders=len(screen.panels), yield_rows=n_rows)
+            cue("ready")  # the ping cuts the hum: dialog is up
             submitted = show_confirm_dialog(
                 screen, on_submit=lambda s: push_and_notify(s, source), vocab=vocab
             )
             if not submitted:
                 record(source, "dismissed", station=screen.station.raw)
         except Exception as e:  # log, never crash the tray app
+            cue("failed")
             record(source, "error", detail=str(e)[:200])
             tray.notify("Bosun — scan failed", str(e)[:120])
         finally:
@@ -257,9 +308,50 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     log_label = QLabel("scan log")
     layout.addWidget(log_label)
     log_list = QListWidget()
+    # native list rows are padded for touch — single-line log entries
+    # read better dense; height tracks the font so the bump scales it
+    row_h = log_list.fontMetrics().height() + 4
+    log_list.setStyleSheet(f"QListWidget::item {{ height: {row_h}px; padding: 0 2px; }}")
     for e in recent_scans(ledger):
         log_list.addItem(event_line(e))
     layout.addWidget(log_list, 1)
+
+    # ---- audio row: mute + volume, persisted --------------------------
+
+    audio_row = QHBoxLayout()
+    mute_box = QCheckBox("mute sounds")
+    mute_box.setChecked(audio_prefs.muted)
+    volume_slider = QSlider(Qt.Orientation.Horizontal)
+    volume_slider.setRange(0, 100)
+    volume_slider.setValue(audio_prefs.volume)
+    volume_slider.setFixedWidth(140)
+    volume_slider.setToolTip(f"volume: {audio_prefs.volume}%")
+
+    def on_mute_toggled(checked: bool) -> None:
+        nonlocal audio_prefs
+        audio_prefs = AudioPrefs(muted=checked, volume=audio_prefs.volume)
+        save_audio_prefs(audio_prefs)
+        volume_slider.setEnabled(not checked)
+
+    def on_volume_released() -> None:
+        nonlocal audio_prefs
+        audio_prefs = AudioPrefs(muted=audio_prefs.muted, volume=volume_slider.value())
+        save_audio_prefs(audio_prefs)
+        volume_slider.setToolTip(f"volume: {audio_prefs.volume}%")
+        cue("ready")  # instant feedback at the new loudness
+
+    mute_box.toggled.connect(on_mute_toggled)
+    volume_slider.sliderReleased.connect(on_volume_released)
+    volume_slider.setEnabled(not audio_prefs.muted)
+    audio_row.addWidget(mute_box)
+    audio_row.addWidget(volume_slider)
+    audio_row.addStretch(1)
+    # closing the window only minimizes to the tray — give the window
+    # itself a real way out instead of a trip to the tray context menu
+    exit_btn = QPushButton("Quit")
+    exit_btn.clicked.connect(app.quit)
+    audio_row.addWidget(exit_btn)
+    layout.addLayout(audio_row)
 
     refresh_auth_row()
     window.setCentralWidget(central)
