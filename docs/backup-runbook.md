@@ -16,12 +16,12 @@ credentials and delete them after use.
 ## One-time AWS setup (console)
 
 Fill in `<ACCOUNT_ID>` (12-digit AWS account id) and pick a globally
-unique bucket name, e.g. `bosun-db-backups-<suffix>`.
+unique bucket name, e.g. `bosun-db-backups`.
 
 ### 1. S3 bucket
 
 S3 → Create bucket:
-- Name: `bosun-db-backups-<suffix>`, region **eu-north-1** (prod's region).
+- Name: `bosun-db-backups`, region **eu-north-1** (prod's region).
 - Block *all* public access: ON (the default). Default encryption
   (SSE-S3): keep.
 
@@ -43,7 +43,15 @@ IAM → Identity providers → Add provider:
 IAM → Roles → Create role → **Web identity** → the provider above,
 audience `sts.amazonaws.com`, GitHub organization `MightyOwl4`. Create it,
 then replace its **trust policy** with (restricts to this repo's `main` +
-`dev` — `dev` is only for `workflow_dispatch` testing):
+`dev` — `dev` is only for `workflow_dispatch` testing).
+
+**The `sub` format is ID-pinned** (`owner@id/repo@id`), NOT the plain
+`repo:owner/repo:…` most guides show — GitHub embeds immutable account
+and repo ids in the claim (rename-resurrection protection; cost a debug
+session on 2026-08-17, and the console's own generated policy gets it
+wrong). The ids: owner from `api.github.com/users/MightyOwl4`, repo from
+`api.github.com/repos/MightyOwl4/star-citizen-bosun` (field `id`), or
+decode a live token's `sub` in a workflow.
 
 ```json
 {
@@ -61,8 +69,8 @@ then replace its **trust policy** with (restricts to this repo's `main` +
         },
         "StringLike": {
           "token.actions.githubusercontent.com:sub": [
-            "repo:MightyOwl4/star-citizen-bosun:ref:refs/heads/main",
-            "repo:MightyOwl4/star-citizen-bosun:ref:refs/heads/dev"
+            "repo:MightyOwl4@271962939/star-citizen-bosun@1304443330:ref:refs/heads/main",
+            "repo:MightyOwl4@271962939/star-citizen-bosun@1304443330:ref:refs/heads/dev"
           ]
         }
       }
@@ -81,7 +89,7 @@ a compromised run can't exfiltrate or destroy history:
     {
       "Effect": "Allow",
       "Action": "s3:PutObject",
-      "Resource": "arn:aws:s3:::bosun-db-backups-<suffix>/*"
+      "Resource": "arn:aws:s3:::bosun-db-backups/*"
     }
   ]
 }

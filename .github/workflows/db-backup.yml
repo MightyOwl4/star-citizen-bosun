@@ -59,7 +59,10 @@ jobs:
           # a read-only role can't cross RLS without superuser.
           # --no-owner/--no-privileges: the restore target is a fresh
           # Supabase project whose role layout we don't control.
-          pg_dump "$DATABASE_URL" -n public -n auth -Fc \
+          # versioned path: the runner preinstalls client 16 and the
+          # /usr/bin/pg_dump wrapper resolves to IT, not our 17
+          /usr/lib/postgresql/17/bin/pg_dump "$DATABASE_URL" \
+            -n public -n auth -Fc \
             --no-owner --no-privileges -f "$ENV_NAME.pgdump"
           ls -la "$ENV_NAME.pgdump"
           # full UTC timestamp: manual runs never clobber the daily —
