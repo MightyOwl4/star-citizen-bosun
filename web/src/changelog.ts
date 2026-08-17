@@ -25,7 +25,7 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     version: '0.4.7',
-    date: '2026-08-16',
+    date: '2026-08-17',
     title: 'The Magic Numbers',
     sections: [
       {
