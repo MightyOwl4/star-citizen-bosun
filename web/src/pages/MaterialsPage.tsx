@@ -16,6 +16,7 @@ import { RefineryOrdersPanel } from './RefineryOrdersPanel';
 import { StorageTabs } from './StorageTabs';
 import { displayMaterialName } from '@/lib/elementCodes';
 import { fuzzyFilter, fuzzyScore, WORD_START_SCORE } from '@/lib/fuzzy';
+import { storageLocationsOf } from '@/lib/locationPicker';
 import { round2 } from '@/lib/quantity';
 import { usePreferences } from '@/app/settings';
 import { useCurrentBuild } from '@/lib/currentBuild';
@@ -40,9 +41,9 @@ export function MaterialsPage() {
   const materialsByUuid = useMemo(() => new Map(materials.map((m) => [m.uuid, m])), [materials]);
   // Only places with actual inventory storage (hangars/pads/freight
   // elevators — 00012) are valid for holdings; clinics etc. stay out,
-  // as do the source's unnamed "<= PLACEHOLDER =>" records.
+  // as do the source's junk records (see storageLocationsOf).
   const storageLocations = useMemo(
-    () => locations.filter((l) => l.has_storage && !l.name.includes('PLACEHOLDER')),
+    () => storageLocationsOf(locations),
     [locations],
   );
 

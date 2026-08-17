@@ -18,6 +18,7 @@ import { useHoldings } from '@/lib/api/materials';
 import { useTransits } from '@/lib/api/logistics';
 import { useRollPatch, type RollPatchReceipt } from '@/lib/api/patch';
 import { planPatchRoll } from '@/lib/patchRoll';
+import { storageLocationsOf } from '@/lib/locationPicker';
 import type { LocationRow } from '@/types/crafting';
 import styles from './PatchRollDialog.module.scss';
 
@@ -58,7 +59,7 @@ export function PatchRollDialog({
   }, [onClose, busy]);
 
   const storageLocations = useMemo(
-    () => locations.filter((l) => l.has_storage && !l.name.includes('PLACEHOLDER')),
+    () => storageLocationsOf(locations),
     [locations],
   );
 

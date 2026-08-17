@@ -20,6 +20,7 @@ import { useAddWishlistEntry } from '@/lib/api/wishlist';
 import { useIntegration } from '@/lib/api/integrations';
 import { useAllQualityTiers, useHoldings } from '@/lib/api/materials';
 import { uniqueItemByCommodity } from '@/lib/wishlistAllocation';
+import { storageLocationsOf } from '@/lib/locationPicker';
 import { CraftItemDialog, type CraftSlotLine } from './CraftItemDialog';
 import {
   useCraftPresets,
@@ -74,7 +75,7 @@ export function CraftingDetailPage() {
   // claim the gem ITEM — the wishlist's bridge, reused for deduction
   const itemByCommodity = useMemo(() => uniqueItemByCommodity(items), [items]);
   const storageLocations = useMemo(
-    () => catalogLocations.filter((l) => l.has_storage && !l.name.includes('PLACEHOLDER')),
+    () => storageLocationsOf(catalogLocations),
     [catalogLocations],
   );
   const output = bp ? (itemsByUuid.get(bp.output_item_uuid) ?? null) : null;

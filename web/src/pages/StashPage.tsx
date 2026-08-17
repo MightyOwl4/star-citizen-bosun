@@ -28,6 +28,7 @@ import { useHoldingSlotQualities } from '@/lib/api/stash';
 import { facetMatches, facetOptions, type FacetDef } from '@/lib/facets';
 import { fuzzyScore, WORD_START_SCORE } from '@/lib/fuzzy';
 import { formatQty } from '@/lib/quantity';
+import { storageLocationsOf } from '@/lib/locationPicker';
 import { tierIndexFor, tierTitle } from '@/lib/quality';
 import { aggregateStash, type StashRow } from '@/lib/stash';
 import { uniqueItemByCommodity } from '@/lib/wishlistAllocation';
@@ -153,7 +154,7 @@ export function StashPage() {
     [locations],
   );
   const storageLocations = useMemo(
-    () => locations.filter((l) => l.has_storage && !l.name.includes('PLACEHOLDER')),
+    () => storageLocationsOf(locations),
     [locations],
   );
   // the add dialog's item pool: no upstream dev artifacts, no gems

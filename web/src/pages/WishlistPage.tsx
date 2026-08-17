@@ -22,6 +22,7 @@ import {
 } from '@/lib/api/crafting';
 import { evaluatePiecewise, signedPct } from '@/lib/craftQuality';
 import { buildSlotMeta, type SlotMeta } from '@/lib/slotMeta';
+import { storageLocationsOf } from '@/lib/locationPicker';
 import { useAllQualityTiers, useHoldings } from '@/lib/api/materials';
 import { useBlueprintFlags } from '@/lib/api/blueprintFlags';
 import { useCommodityAverages, useMarketAverages } from '@/lib/api/prices';
@@ -228,9 +229,7 @@ export function WishlistPage() {
   const [craftFor, setCraftFor] = useState<number | null>(null);
   const storageLocations = useMemo(
     () =>
-      (locationsQ.data ?? []).filter(
-        (l) => l.has_storage && !l.name.includes('PLACEHOLDER'),
-      ),
+      storageLocationsOf(locationsQ.data ?? []),
     [locationsQ.data],
   );
   const setWidget = (id: number, w: string | null) =>

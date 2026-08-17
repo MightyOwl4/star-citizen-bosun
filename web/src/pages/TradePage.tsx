@@ -17,6 +17,7 @@ import { useTransits } from '@/lib/api/logistics';
 import { useWishlistReservations } from '@/lib/api/reservations';
 import { useCommodityAverages, useMarketAverages } from '@/lib/api/prices';
 import { buildPriceBook } from '@/lib/trade';
+import { storageLocationsOf } from '@/lib/locationPicker';
 import { TradeDialog } from './TradeDialog';
 import { TradeLogView } from './TradeLogView';
 import { TradeMarketView } from './TradeMarketView';
@@ -47,7 +48,7 @@ export function TradePage() {
   const itemsByUuid = useMemo(() => new Map(items.map((i) => [i.uuid, i])), [items]);
   const locationsByUuid = useMemo(() => new Map(locations.map((l) => [l.uuid, l])), [locations]);
   const storageLocations = useMemo(
-    () => locations.filter((l) => l.has_storage && !l.name.includes('PLACEHOLDER')),
+    () => storageLocationsOf(locations),
     [locations],
   );
   const commodityByItem = useMemo(

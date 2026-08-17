@@ -3,6 +3,7 @@ import {
   buildLocationHits,
   parseRecentLocations,
   pushRecentLocation,
+  storageLocationsOf,
 } from '@/lib/locationPicker';
 import type { LocationRow } from '@/types/crafting';
 
@@ -38,6 +39,17 @@ describe('pushRecentLocation', () => {
     expect(parseRecentLocations('a, ,b,,c')).toEqual(['a', 'b', 'c']);
     expect(parseRecentLocations('')).toEqual([]);
     expect(parseRecentLocations('a,b,c,d,e,f,g')).toEqual(['a', 'b', 'c', 'd', 'e']);
+  });
+});
+
+describe('storageLocationsOf', () => {
+  it('drops non-storage and BOTH junk markers', () => {
+    // "<= UNINITIALIZED =>" slipped every per-page PLACEHOLDER filter
+    // and sorted to the top of the open-on-click list (2026-08-17)
+    const noStorage = { ...loc('l-clinic', 'Maria Pure of Heart'), has_storage: false };
+    const junk1 = loc('l-junk1', '<= PLACEHOLDER =>');
+    const junk2 = loc('l-junk2', '<= UNINITIALIZED =>');
+    expect(storageLocationsOf([EVERUS, noStorage, junk1, junk2, RUIN])).toEqual([EVERUS, RUIN]);
   });
 });
 
