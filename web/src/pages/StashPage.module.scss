@@ -6,6 +6,11 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+
+  // Storage tab (020): same centered shell as the sibling tabs — the
+  // strip must not jump when switching
+  max-width: 1200px;
+  margin-inline: auto;
 }
 
 .head {

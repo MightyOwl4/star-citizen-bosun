@@ -41,6 +41,9 @@ export interface QualityTierRow {
   quality_value: number;
   bracket_min: number;
   bracket_max: number;
+  /** 'gradation' = the T0–T7 ladder; 'dismantle' (q500, sentinel index
+   * -1) and 'shop' (q0, -2) are the special tiers outside it (018) */
+  kind: 'gradation' | 'dismantle' | 'shop';
 }
 
 // ---- craft presets (00014): named slider configurations per item ----

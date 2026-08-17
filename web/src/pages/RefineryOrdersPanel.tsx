@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
+import { LocationPicker } from '@/components/LocationPicker/LocationPicker';
 import {
   useDiscardOrder,
   useTransferOrder,
@@ -7,7 +7,6 @@ import {
   type RefineryOrder,
 } from '@/lib/api/refinery';
 import { displayMaterialName } from '@/lib/elementCodes';
-import { fuzzyFilter, WORD_START_SCORE } from '@/lib/fuzzy';
 import type { LocationRow, MaterialRow } from '@/types/crafting';
 import styles from './RefineryOrdersPanel.module.scss';
 
@@ -61,7 +60,6 @@ export function RefineryOrdersPanel({
   const discard = useDiscardOrder();
   const [transferFor, setTransferFor] = useState<number | null>(null);
   const [discardFor, setDiscardFor] = useState<number | null>(null);
-  const [destQuery, setDestQuery] = useState('');
   const [destUuid, setDestUuid] = useState<string | null>(null);
   // destination kind: straight into holdings at a storage location, or
   // into a new transit (feature 007) — then means + carrier apply
@@ -70,10 +68,6 @@ export function RefineryOrdersPanel({
   const [carrier, setCarrier] = useState('');
 
   if (orders.length === 0) return null;
-
-  const destHits = destUuid
-    ? []
-    : fuzzyFilter(destQuery, storageLocations, (l) => l.name, 8, WORD_START_SCORE);
 
   return (
     <section className={styles.panel}>
@@ -145,27 +139,12 @@ export function RefineryOrdersPanel({
                       />
                     </>
                   )}
-                  {destUuid ? (
-                    <button
-                      className={styles.destPicked}
-                      onClick={() => {
-                        setDestUuid(null);
-                        setDestQuery('');
-                      }}
-                    >
-                      {locationsByUuid.get(destUuid)?.name} ✕
-                    </button>
-                  ) : (
-                    <Autocomplete
-                      placeholder={mode === 'storage' ? 'Transfer to…' : 'Bound for…'}
-                      query={destQuery}
-                      onQuery={setDestQuery}
-                      hits={destHits}
-                      keyOf={(l) => l.uuid}
-                      onPick={(l) => setDestUuid(l.uuid)}
-                      renderHit={(l) => l.name}
-                    />
-                  )}
+                  <LocationPicker
+                    locations={storageLocations}
+                    picked={destUuid ? (locationsByUuid.get(destUuid) ?? null) : null}
+                    onPick={(l) => setDestUuid(l?.uuid ?? null)}
+                    placeholder={mode === 'storage' ? 'Transfer to…' : 'Bound for…'}
+                  />
                   <button
                     className={styles.confirm}
                     disabled={destUuid === null || transfer.isPending || toTransit.isPending}
@@ -188,7 +167,6 @@ export function RefineryOrdersPanel({
                       }
                       setTransferFor(null);
                       setDestUuid(null);
-                      setDestQuery('');
                       setCarrier('');
                     }}
                   >

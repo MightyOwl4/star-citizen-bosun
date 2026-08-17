@@ -2,6 +2,8 @@
 
 .page {
   --accent: var(--accent-ledger);
+  // one shared measure: the cards grid at its widest (3 × 260px + gaps)
+  --content-width: calc(3 * 260px + 2 * var(--space-3));
 
   display: flex;
   flex-direction: column;
@@ -16,6 +18,7 @@
   align-items: center;
   gap: var(--space-3);
   text-align: center;
+  width: 100%;
 }
 
 .mark {
@@ -36,19 +39,9 @@
   font-size: 1.05rem;
 }
 
-.boardingCall {
-  margin-top: var(--space-3);
-  padding: var(--space-2) var(--space-4);
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-1);
-  color: var(--accent);
-  font-size: 0.95rem;
-}
-
 .why {
-  // match the cards grid: 3 columns at their 260px max + 2 gaps
   width: 100%;
-  max-width: calc(3 * 260px + 2 * var(--space-3));
+  max-width: var(--content-width);
   color: var(--text-secondary);
   font-size: 0.95rem;
   // lines run long at grid width — extra leading keeps them readable
@@ -66,7 +59,8 @@
 }
 
 .alphaWarning {
-  max-width: 34rem;
+  width: 100%;
+  max-width: var(--content-width);
   margin-top: var(--space-2);
   padding: var(--space-2) var(--space-4);
   border: 1px dashed var(--warning);

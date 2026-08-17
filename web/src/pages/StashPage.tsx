@@ -1,6 +1,7 @@
 /**
  * The Stash (DDD term: the player's ITEM holdings — crafted or looted
- * gear, counted in pieces; materials stay under Materials). One row
+ * gear, counted in pieces; materials live on the sibling Storage →
+ * Materials tab). One row
  * per item × quality, the Crafting library's filters without its
  * classification columns, and per-slot ingredient properties valued
  * at the quality actually crafted in.
@@ -12,6 +13,7 @@ import { usePreferences } from '@/app/settings';
 import { effectiveCurrentPatch, useCurrentBuild } from '@/lib/currentBuild';
 import { patchNewer } from '@/lib/patch';
 import { FilterBar } from '@/components/FilterBar/FilterBar';
+import { StorageTabs } from './StorageTabs';
 import {
   useBlueprints,
   useBlueprintSlots,
@@ -195,9 +197,22 @@ export function StashPage() {
     return <p className={styles.hint}>No dataset synced yet — run the data sync first.</p>;
   }
 
+  // the strip renders during loading too — tab navigation must not be
+  // trapped behind the stash query
+  const tabs = (
+    <StorageTabs
+      action={
+        <button className={styles.addBtn} onClick={() => setBulkOpen(true)}>
+          + Add loot
+        </button>
+      }
+    />
+  );
+
   if (isPending) {
     return (
       <div className={styles.page}>
+        {tabs}
         <div className={styles.loading}>
           <div className={styles.spinner} />
           <span className={styles.loadingLabel}>loading stash …</span>
@@ -208,6 +223,7 @@ export function StashPage() {
 
   return (
     <div className={styles.page}>
+      {tabs}
       <div className={styles.head}>
         <FilterBar
           search={{ value: nameFilter, placeholder: 'Item name…', onChange: setFilter('q') }}
@@ -222,9 +238,6 @@ export function StashPage() {
           onClear={clearAll}
           count={{ visible: visible.length, total: rows.length }}
         />
-        <button className={styles.addBtn} onClick={() => setBulkOpen(true)}>
-          + Add loot
-        </button>
       </div>
 
       {rows.length === 0 && (

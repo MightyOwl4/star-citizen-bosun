@@ -7,6 +7,7 @@
  */
 import { displayMaterialName } from '@/lib/elementCodes';
 import { curatedQualityTiers } from '@/lib/qualityTiersVocab';
+import { DISMANTLE_QUALITY, specialsByMaterial } from '@/lib/specialTiers';
 import {
   uniqueItemByCommodity,
   type AllocEntry,
@@ -27,22 +28,33 @@ import type {
 } from '@/types/crafting';
 import type { HoldingRow, QualityTierRow } from '@/types/materials';
 
-export type StopsFor = (subjectUuid: string, isItem: boolean) => number[];
+export interface SlotStops {
+  /** allocation click stops, ascending — gradation constants plus the
+   * q500 dismantle stop where the material can have it (018) */
+  stops: number[];
+  /** the index-3 gradation/curated constant — the preset-less baseline.
+   * Carried explicitly: it must NOT shift when 500 joins `stops`. */
+  t3: number | null;
+}
+
+export type StopsFor = (subjectUuid: string, isItem: boolean) => SlotStops;
 
 /** Tier stops keyed by the RAW ore (the configurator's linkage), with
- * the curated vocab polyfilling materials the wiki has no tiers for. */
+ * the curated vocab polyfilling materials the wiki has no GRADATION
+ * tiers for, and the q500 dismantle stop woven in (018). */
 export function makeStopsFor(
   allTiers: QualityTierRow[],
   materials: MaterialRow[],
   items: ItemRow[],
 ): StopsFor {
-  const byMaterial = new Map<string, number[]>();
+  const byMaterial = new Map<string, Array<{ index: number; value: number }>>();
   for (const t of allTiers) {
+    if (t.kind !== 'gradation') continue;
     const list = byMaterial.get(t.material_uuid) ?? [];
-    list.push(t.quality_value);
+    list.push({ index: t.tier_index, value: t.quality_value });
     byMaterial.set(t.material_uuid, list);
   }
-  for (const list of byMaterial.values()) list.sort((a, b) => a - b);
+  const specials = specialsByMaterial(allTiers);
   const rawByRefined = new Map(
     materials
       .filter((m) => m.refines_to_uuid !== null)
@@ -55,11 +67,22 @@ export function makeStopsFor(
   return (subjectUuid, isItem) => {
     const commodity = isItem ? commodityByItem.get(subjectUuid) : undefined;
     const uuid = commodity ?? subjectUuid;
-    const synced = byMaterial.get(rawByRefined.get(uuid) ?? uuid);
-    if (synced && synced.length > 0) return synced;
-    const name = materialsByUuid.get(uuid)?.name;
-    const curated = name ? curatedQualityTiers(name) : null;
-    return curated?.map((t) => t.value) ?? [];
+    const raw = rawByRefined.get(uuid);
+    let ladder = byMaterial.get(raw ?? uuid);
+    if (!ladder || ladder.length === 0) {
+      const name = materialsByUuid.get(uuid)?.name;
+      ladder = (name ? curatedQualityTiers(name) : null) ?? [];
+    }
+    const dismantle = [uuid, raw].some(
+      (u) => u !== undefined && specials.get(u)?.dismantle,
+    );
+    const stops = [
+      ...new Set([
+        ...ladder.map((t) => t.value),
+        ...(dismantle ? [DISMANTLE_QUALITY] : []),
+      ]),
+    ].sort((a, b) => a - b);
+    return { stops, t3: ladder.find((t) => t.index === 3)?.value ?? null };
   };
 }
 
@@ -119,12 +142,13 @@ export function buildAllocEntries(
         if (!option) return [];
         const subjectUuid = option.material_uuid ?? option.item_uuid!;
         const isItem = option.material_uuid === null;
-        const stops = stopsFor(subjectUuid, isItem);
+        const { stops, t3: t3Constant } = stopsFor(subjectUuid, isItem);
         const minQuality = option.min_quality ?? 0;
         // preset value → precise or [min,max]; fallback = the T3
-        // baseline (the configurator's default)
+        // baseline (the configurator's default) — carried explicitly,
+        // never positional (a q500 stop would shift stops[3])
         const v = preset?.values.get(s.ordinal);
-        const t3 = stops[3] ?? stops[stops.length - 1] ?? 500;
+        const t3 = t3Constant ?? stops[stops.length - 1] ?? 500;
         const lo = Math.max(minQuality, v?.min ?? t3);
         const hi = mode === 'range' && v?.max != null ? Math.max(lo, v.max) : lo;
         const name = isItem

@@ -19,9 +19,10 @@ import { HomePage } from '@/pages/HomePage';
 import { ChangelogPage } from '@/pages/ChangelogPage';
 import { CraftingPage } from '@/pages/CraftingPage';
 import { CraftingDetailPage } from '@/pages/CraftingDetailPage';
-import { CatalogPage } from '@/pages/CatalogPage';
+import { LogisticsPage } from '@/pages/LogisticsPage';
 import { MaterialsPage } from '@/pages/MaterialsPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
+import { RefinementPage } from '@/pages/RefinementPage';
 import { CapturePage } from '@/pages/CapturePage';
 import { PrivacyPage } from '@/pages/PrivacyPage';
 import { TermsPage } from '@/pages/TermsPage';
@@ -40,19 +41,25 @@ export function App() {
     <Routes key={userId}>
       <Route element={<Layout />}>
         <Route path="/" element={<HomePage />} />
-        {/* "Materials" = the player's holdings (renamed from Inventory
-            2026-07-18); the game-data browser moved to /catalog.
-            Sub-tabs (holdings | logistics) are router-based. */}
-        <Route path="/materials" element={<Navigate to="/materials/holdings" replace />} />
+        {/* "Storage" (020, 2026-08-16) = the kiosk's own term — one
+            section for everything the player holds. Each tab is its
+            own route so only the mounted tab's data hooks run. */}
+        <Route path="/storage" element={<Navigate to="/storage/materials" replace />} />
         <Route
-          path="/materials/:tab"
+          path="/storage/materials"
           element={<RequireAuth><MaterialsPage /></RequireAuth>}
         />
-        {/* "Stash" = the player's item holdings (crafted/looted gear);
-            materials stay under /materials */}
         <Route
-          path="/stash"
+          path="/storage/stash"
           element={<RequireAuth><StashPage /></RequireAuth>}
+        />
+        <Route
+          path="/storage/logistics"
+          element={<RequireAuth><LogisticsPage /></RequireAuth>}
+        />
+        <Route
+          path="/storage/refinement"
+          element={<RequireAuth><RefinementPage /></RequireAuth>}
         />
         <Route
           path="/crafting"
@@ -67,15 +74,6 @@ export function App() {
           path="/wishlist"
           element={<RequireAuth><WishlistPage /></RequireAuth>}
         />
-        {/* raw data browser — dev-only until it earns a public face */}
-        {import.meta.env.DEV ? (
-          <Route
-            path="/catalog"
-            element={<RequireAuth><CatalogPage /></RequireAuth>}
-          />
-        ) : (
-          <Route path="/catalog" element={<Navigate to="/" replace />} />
-        )}
         <Route path="/trade" element={<Navigate to="/trade/market" replace />} />
         <Route
           path="/trade/:tab"
@@ -100,7 +98,15 @@ export function App() {
         <Route path="/changelog" element={<ChangelogPage />} />
         {/* public teaser — propaganda may be consumed while signed out */}
         <Route path="/capture" element={<CapturePage />} />
-        <Route path="/inventory" element={<Navigate to="/materials" replace />} />
+        {/* permanent redirects: Materials + Stash merged into Storage
+            2026-08-16 (020); Inventory renamed Materials 2026-07-18.
+            /materials/* also catches the bare path, /holdings, and any
+            unknown old tab (the pre-020 forgiving fallback). */}
+        <Route path="/materials/logistics" element={<Navigate to="/storage/logistics" replace />} />
+        <Route path="/materials/refinement" element={<Navigate to="/storage/refinement" replace />} />
+        <Route path="/materials/*" element={<Navigate to="/storage/materials" replace />} />
+        <Route path="/stash" element={<Navigate to="/storage/stash" replace />} />
+        <Route path="/inventory" element={<Navigate to="/storage" replace />} />
         {/* catch-all: a borked URL gets a themed dead end, not an
             empty background */}
         <Route path="*" element={<NotFoundPage />} />

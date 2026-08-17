@@ -29,6 +29,7 @@ export function prefsFromRecord(rec: SettingsRecord): Preferences {
     uexMinPremiumPct: num(rec.uexMinPremiumPct),
     uexMinGainAuec: num(rec.uexMinGainAuec),
     currentPatch: rec.currentPatch,
+    recentLocations: rec.recentLocations,
   });
 }
 
@@ -45,6 +46,7 @@ export function recordFromPrefs(prefs: Preferences, theme: ThemeId): SettingsRec
     uexMinPremiumPct: String(prefs.uexMinPremiumPct),
     uexMinGainAuec: String(prefs.uexMinGainAuec),
     currentPatch: prefs.currentPatch,
+    recentLocations: prefs.recentLocations,
   };
 }
 

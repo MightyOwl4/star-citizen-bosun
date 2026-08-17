@@ -24,6 +24,44 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.4.7',
+    date: '2026-08-16',
+    title: 'The Magic Numbers',
+    sections: [
+      {
+        heading: 'q500 and q0 become catalog facts',
+        items: [
+          'Two quality values have always lived outside the tier ladders: q500 — what materials come back at when you dismantle shop or loot items — and q0, the quality of everything shops, hauls, and missions hand you. Until now the pickers rejected q500 outright; recording dismantle output meant fighting the validation. Both are now synced game data: the catalog knows exactly which materials can come back from a dismantle (the wiki’s per-blueprint returns, already net of CIG’s no-recovery blacklist) and every tradeable commodity carries its q0.',
+          'The quality pickers in bulk-add and trade buys offer q500 for dismantle-capable materials and validate it like any tier constant. Crafting sliders and wishlist allocation gain a 500 stop where it applies — dismantle stock is plannable now.',
+          'A field session at the fabricator sharpened the rule before it shipped: dismantling a CRAFTED item returns the exact input qualities at about half quantity — q500 is strictly the shop/loot story. The wording everywhere says so.',
+          'Older game-data snapshots predate all this and behave exactly as before — the special tiers light up from the next synced version onward.',
+        ],
+      },
+      {
+        heading: 'Location pickers learn your routes',
+        items: [
+          'Every location picker on the site now opens its list on click — no typing required — with your last five picked locations leading, most recent first, then everything else. While typing, a matching recent stays pinned on top: if MIC-L5 is one of your haunts, "L5" puts it first instead of somewhere among four stations.',
+          'Recents are user data (synced like every preference) and recorded from every pick, everywhere. Nothing is ever preselected — a wrong default you don’t notice gets saved, so the pick stays explicit and just gets fast.',
+        ],
+      },
+      {
+        heading: 'One door for everything you hold',
+        items: [
+          'Materials and Stash merged under a single Storage section — the kiosk’s own word — with Materials, Stash, Logistics, and Refinement log as its tabs. The nav breathes again, and there’s room for what’s coming (fleet, the untracked gatherables, per-type trading).',
+          'Every old link forwards forever: /materials and its tabs, /stash, and even the ancient /inventory land where they should. Nothing about your data changed — only the doors moved.',
+          'Under the hood each tab is its own route now, so opening the Refinement log no longer loads the whole Materials machinery (and vice versa).',
+        ],
+      },
+      {
+        heading: 'Housekeeping',
+        items: [
+          'The raw-data Catalog browser is gone — it never grew past a dev curiosity, and every fact it showed lives better in Crafting, Materials, and the element cards. The synced game-data catalog underneath is untouched.',
+          'The header’s game-data version is a stamp now, not a dropdown — "PU ‹build›". A dropdown promised choices that were never there: Bosun follows the most recent PU only. Click it for the one-line explanation.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.4.6',
     date: '2026-08-15',
     title: 'Why Bosun?',

@@ -17,6 +17,7 @@ describe('settings record conversions', () => {
       uexMinPremiumPct: 35,
       uexMinGainAuec: 2_500_000,
       currentPatch: '4.10',
+      recentLocations: 'u1,u2,u3',
     };
     const rec = recordFromPrefs(prefs, 'dune');
     expect(prefsFromRecord(rec)).toEqual(prefs);

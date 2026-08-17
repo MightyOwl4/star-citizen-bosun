@@ -16,34 +16,6 @@ const strokeProps = {
   strokeLinecap: 'round',
 } as const;
 
-/** Mining — the Materials (holdings) section. */
-export function PickaxeIcon({ size = 24, className }: IconProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden className={className}>
-      {/* content spans y≈22–80 so its visual center matches the box
-          center — keeps it aligned when flex-centered next to text */}
-      <g {...strokeProps}>
-        <path d="M14,40 Q50,4 86,40 Q50,24 14,40 Z" />
-        <path d="M50,20 L50,80" />
-      </g>
-    </svg>
-  );
-}
-
-/** Treasure chest — the Stash (item holdings) section. */
-export function ChestIcon({ size = 24, className }: IconProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden className={className}>
-      {/* domed lid over a body, hasp at the seam — the RPG stash */}
-      <g {...strokeProps}>
-        <path d="M18,46 L18,30 Q18,18 32,18 L68,18 Q82,18 82,30 L82,46 Z" />
-        <path d="M18,46 L18,78 L82,78 L82,46" />
-        <path d="M43,46 H57 V58 H43 Z" />
-      </g>
-    </svg>
-  );
-}
-
 /** Smithing — the Crafting section. */
 export function AnvilIcon({ size = 24, className }: IconProps) {
   return (
@@ -56,8 +28,9 @@ export function AnvilIcon({ size = 24, className }: IconProps) {
   );
 }
 
-/** Stacked stores — the Catalog section. */
-export function CrateIcon({ size = 24, className }: IconProps) {
+/** Stacked stores — the Storage section (020; the shape served the
+ * Catalog as CrateIcon until 2026-08-16). */
+export function StorageIcon({ size = 24, className }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden className={className}>
       <g {...strokeProps}>

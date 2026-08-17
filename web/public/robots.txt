@@ -4,3 +4,4 @@ Disallow: /materials
 Disallow: /crafting
 Disallow: /catalog
 Disallow: /inventory
+Disallow: /storage

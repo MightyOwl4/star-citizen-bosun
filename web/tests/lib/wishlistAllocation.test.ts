@@ -319,6 +319,10 @@ describe('per-click projections', () => {
     expect(clickStops(slot({ min: 800, max: 975 }))).toEqual([907, 975]);
     expect(clickStops(slot({ min: 300, max: 400, stops: [] }))).toEqual([300, 400]);
     expect(clickStops(slot({}))).toEqual([907]); // precise
+    // the q500 dismantle stop (018) obeys the slot's min_quality floor
+    expect(
+      clickStops(slot({ min: 550, max: 1000, stops: [346, 500, 747, 907, 1000] })),
+    ).toEqual([747, 907, 1000]);
   });
 
   it('one row per click: usable = quality ≥ target, missing priced at the click', () => {

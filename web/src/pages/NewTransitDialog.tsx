@@ -5,11 +5,10 @@
  * against stock and subtracted when the transit starts.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
+import { LocationPicker } from '@/components/LocationPicker/LocationPicker';
 import { useCreateTransit } from '@/lib/api/logistics';
 import { pickValid, type TransitPick } from '@/lib/logistics';
 import { displayMaterialName } from '@/lib/elementCodes';
-import { fuzzyFilter, WORD_START_SCORE } from '@/lib/fuzzy';
 import { formatQty } from '@/lib/quantity';
 import type { HoldingRow } from '@/types/materials';
 import type { ItemRow, LocationRow, MaterialRow } from '@/types/crafting';
@@ -31,9 +30,7 @@ export function NewTransitDialog({
   const create = useCreateTransit();
   const [means, setMeans] = useState<'personal' | 'ship'>('ship');
   const [carrier, setCarrier] = useState('');
-  const [originQuery, setOriginQuery] = useState('');
   const [origin, setOrigin] = useState<LocationRow | null>(null);
-  const [destQuery, setDestQuery] = useState('');
   const [dest, setDest] = useState<LocationRow | null>(null);
   /** holding id → take-quantity as typed ('' = not loaded) */
   const [takes, setTakes] = useState<Record<number, string>>({});
@@ -110,42 +107,6 @@ export function NewTransitDialog({
     }
   };
 
-  const locationPicker = (
-    picked: LocationRow | null,
-    setPicked: (l: LocationRow | null) => void,
-    query: string,
-    setQuery: (q: string) => void,
-    placeholder: string,
-  ) =>
-    picked ? (
-      <button
-        className={styles.picked}
-        onClick={() => {
-          setPicked(null);
-          setQuery('');
-        }}
-      >
-        {picked.name} ✕
-      </button>
-    ) : (
-      <Autocomplete
-        placeholder={placeholder}
-        query={query}
-        onQuery={setQuery}
-        hits={fuzzyFilter(query, storageLocations, (l) => l.name, 8, WORD_START_SCORE)}
-        keyOf={(l) => l.uuid}
-        onPick={setPicked}
-        renderHit={(l) => (
-          <>
-            {l.name}
-            <span className={styles.meta}>
-              {[l.classification, l.parent_name].filter(Boolean).join(' · ')}
-            </span>
-          </>
-        )}
-      />
-    );
-
   return (
     <div className={styles.overlay} onClick={onClose}>
       <div
@@ -185,11 +146,21 @@ export function NewTransitDialog({
         </div>
         <div className={styles.fieldRow}>
           <span className={styles.label}>From</span>
-          {locationPicker(origin, setOrigin, originQuery, setOriginQuery, 'Origin…')}
+          <LocationPicker
+            locations={storageLocations}
+            picked={origin}
+            onPick={setOrigin}
+            placeholder="Origin…"
+          />
         </div>
         <div className={styles.fieldRow}>
           <span className={styles.label}>To</span>
-          {locationPicker(dest, setDest, destQuery, setDestQuery, 'Destination…')}
+          <LocationPicker
+            locations={storageLocations}
+            picked={dest}
+            onPick={setDest}
+            placeholder="Destination…"
+          />
         </div>
 
         {origin !== null && (

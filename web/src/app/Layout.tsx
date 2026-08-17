@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet } from 'react-router';
 import { AuthMenu } from '@/components/AuthMenu/AuthMenu';
 import { useAuth } from '@/lib/auth';
-import { AnvilIcon, ChestIcon, CrateIcon, GearIcon, PickaxeIcon, ScalesIcon, StarIcon } from '@/components/Icons/Icons';
+import { AnvilIcon, GearIcon, ScalesIcon, StarIcon, StorageIcon } from '@/components/Icons/Icons';
 import { Logo } from '@/components/Logo/Logo';
 import { PatchBanner } from '@/components/PatchBanner/PatchBanner';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher/ThemeSwitcher';
@@ -61,13 +61,9 @@ export function Layout() {
         </button>
         <div className={menuOpen ? styles.menusOpen : styles.menus}>
           <nav className={styles.nav}>
-            <NavLink to="/materials" className={link} onClick={close}>
-              <PickaxeIcon size={20} />
-              Materials
-            </NavLink>
-            <NavLink to="/stash" className={link} onClick={close}>
-              <ChestIcon size={20} />
-              Stash
+            <NavLink to="/storage" className={link} onClick={close}>
+              <StorageIcon size={20} />
+              Storage
             </NavLink>
             <NavLink to="/crafting" className={link} onClick={close}>
               <AnvilIcon size={20} />
@@ -81,13 +77,6 @@ export function Layout() {
               <ScalesIcon size={20} />
               Trade
             </NavLink>
-            {/* raw data browser — dev-only until it earns a public face */}
-            {import.meta.env.DEV && (
-              <NavLink to="/catalog" className={link} onClick={close}>
-                <CrateIcon size={20} />
-                Catalog
-              </NavLink>
-            )}
             {/* account-scoped page — pointless (and subjectively
                 buggy-looking) while signed out */}
             {session !== null && (

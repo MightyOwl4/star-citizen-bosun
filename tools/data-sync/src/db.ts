@@ -121,11 +121,13 @@ function edgeSig(edges: EdgeRow[]): Map<string, string> {
   return new Map([...by].map(([k, v]) => [k, v.sort().join('|')]));
 }
 
-function tierSig(rows: { material_uuid: string; tier_index: number; quality_value: number }[]) {
+function tierSig(
+  rows: { material_uuid: string; tier_index: number; quality_value: number; kind: string }[],
+) {
   const by = new Map<string, string[]>();
   for (const t of rows) {
     const list = by.get(t.material_uuid) ?? [];
-    list.push(`${t.tier_index}:${t.quality_value}`);
+    list.push(`${t.kind}:${t.tier_index}:${t.quality_value}`);
     by.set(t.material_uuid, list);
   }
   return new Map([...by].map(([k, v]) => [k, v.sort().join('|')]));
@@ -276,7 +278,7 @@ async function dbFingerprints(client: pg.PoolClient, versionId: number): Promise
     amenitiesByLoc.set(r.location_uuid, list);
   }
   const tierRows = await client.query(
-    `select material_uuid, tier_index, quality_value
+    `select material_uuid, tier_index, quality_value, kind
        from material_quality_tiers where game_version_id = $1`,
     [versionId],
   );
@@ -452,11 +454,11 @@ export async function writeSnapshot(
     await insertRows(
       client,
       'material_quality_tiers',
-      ['game_version_id', 'material_uuid', 'tier_index', 'quality_value', 'bracket_min', 'bracket_max'],
+      ['game_version_id', 'material_uuid', 'tier_index', 'quality_value', 'bracket_min', 'bracket_max', 'kind'],
       snapshot.qualityTiers
         .filter((t) => snapshot.materials.has(t.material_uuid))
         .map((t) => [
-          versionId, t.material_uuid, t.tier_index, t.quality_value, t.bracket_min, t.bracket_max,
+          versionId, t.material_uuid, t.tier_index, t.quality_value, t.bracket_min, t.bracket_max, t.kind,
         ]),
     );
     await insertRows(

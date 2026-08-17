@@ -7,6 +7,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
+import { LocationPicker } from '@/components/LocationPicker/LocationPicker';
 import { formatAuec, parseAuec } from '@/lib/auec';
 import { type Transit } from '@/lib/api/logistics';
 import {
@@ -17,11 +18,11 @@ import {
   type PricedHoldingPick,
 } from '@/lib/api/trade';
 import { displayMaterialName } from '@/lib/elementCodes';
-import { fuzzyFilter, WORD_START_SCORE } from '@/lib/fuzzy';
+import { fuzzyFilter } from '@/lib/fuzzy';
 import { pickValid } from '@/lib/logistics';
 import { formatQty } from '@/lib/quantity';
 import { freeQualityValid } from '@/lib/quality';
-import { curatedQualityTiers } from '@/lib/qualityTiersVocab';
+import { makeQualityChoicesFor } from '@/lib/specialTiers';
 import { cargoPickValid, resolveSellPrice, type PriceBook } from '@/lib/trade';
 import type { HoldingRow, QualityTierRow, TransitCargoRow } from '@/types/materials';
 import type { ItemRow, LocationRow, MaterialRow } from '@/types/crafting';
@@ -81,7 +82,6 @@ export function TradeDialog({
 
   // ---- sell state ---------------------------------------------------
   const [source, setSource] = useState<'location' | 'transit'>('location');
-  const [locQuery, setLocQuery] = useState('');
   const [location, setLocation] = useState<LocationRow | null>(null);
   const [transitId, setTransitId] = useState<number | null>(null);
   /** per source-row id: { take, price } as typed */
@@ -282,7 +282,6 @@ export function TradeDialog({
   const [buyRows, setBuyRows] = useState<BuyRow[]>(() =>
     Array.from({ length: 3 }, (_, i) => blankBuy(i)),
   );
-  const [buyLocQuery, setBuyLocQuery] = useState('');
   const [buyLocation, setBuyLocation] = useState<LocationRow | null>(null);
   // bought goods can land straight on a haul — an existing one, or a
   // NEW one starting at the seller's door (UEX etiquette: buyer
@@ -292,32 +291,15 @@ export function TradeDialog({
   const buyTransit = activeTransits.find((t) => t.id === buyTransitId) ?? null;
   const [buyMeans, setBuyMeans] = useState<'personal' | 'ship'>('personal');
   const [buyCarrier, setBuyCarrier] = useState('');
-  const [buyOriginQuery, setBuyOriginQuery] = useState('');
   const [buyOrigin, setBuyOrigin] = useState<LocationRow | null>(null);
-  const [buyNewDestQuery, setBuyNewDestQuery] = useState('');
   const [buyNewDest, setBuyNewDest] = useState<LocationRow | null>(null);
 
-  // tiers are recorded under the RAW ore's uuid (same as bulk-add);
-  // q0 is always legal for tiered materials — shop/mission stock
+  // quality choices shared with bulk-add (018): gradation ladder via
+  // the RAW ore's uuid + special tiers (q0 shop, q500 shop/loot
+  // dismantle) where the catalog says the material can have them
   const tiersFor = useMemo(() => {
-    const rawByRefined = new Map(
-      materials
-        .filter((m) => m.refines_to_uuid !== null)
-        .map((m) => [m.refines_to_uuid!, m.uuid]),
-    );
-    return (m: MaterialRow): number[] => {
-      const uuids = new Set([m.uuid, rawByRefined.get(m.uuid)].filter(Boolean));
-      let tiers = allTiers
-        .filter((t) => uuids.has(t.material_uuid))
-        .map((t) => t.quality_value)
-        .sort((a, b) => b - a);
-      // polyfill: curated constants IFF the sync carries nothing
-      if (tiers.length === 0) {
-        const curated = curatedQualityTiers(m.name);
-        if (curated) tiers = curated.map((t) => t.value).sort((a, b) => b - a);
-      }
-      return tiers.length > 0 ? [...tiers, 0] : tiers;
-    };
+    const choicesFor = makeQualityChoicesFor(allTiers, materials);
+    return (m: MaterialRow): number[] => choicesFor(m.uuid, m.name);
   }, [materials, allTiers]);
 
   const patchBuy = (id: number, part: Partial<BuyRow>) =>
@@ -422,40 +404,15 @@ export function TradeDialog({
   const locationPicker = (
     picked: LocationRow | null,
     setPicked: (l: LocationRow | null) => void,
-    query: string,
-    setQuery: (q: string) => void,
     placeholder: string,
-  ) =>
-    picked ? (
-      <button
-        className={styles.picked}
-        onClick={() => {
-          setPicked(null);
-          setQuery('');
-        }}
-      >
-        {picked.name} ✕
-      </button>
-    ) : (
-      <Autocomplete
-        placeholder={placeholder}
-        query={query}
-        onQuery={setQuery}
-        hits={fuzzyFilter(query, storageLocations, (l) => l.name, 8, WORD_START_SCORE)}
-        keyOf={(l) => l.uuid}
-        onPick={setPicked}
-        renderHit={(l) => (
-          <>
-            {l.name}
-            {/* same disambiguation as the transit dialog — two Stanton
-                Gateways look identical without it */}
-            <span className={styles.hitMeta}>
-              {[l.classification, l.parent_name].filter(Boolean).join(' · ')}
-            </span>
-          </>
-        )}
-      />
-    );
+  ) => (
+    <LocationPicker
+      locations={storageLocations}
+      picked={picked}
+      onPick={setPicked}
+      placeholder={placeholder}
+    />
+  );
 
   return (
     <div className={styles.overlay} onClick={onClose}>
@@ -540,7 +497,7 @@ export function TradeDialog({
                 Sell all
               </button>
               {source === 'location' ? (
-                locationPicker(location, setLocation, locQuery, setLocQuery, 'Stock at…')
+                locationPicker(location, setLocation, 'Stock at…')
               ) : (
                 <select
                   className={styles.transitSelect}
@@ -679,7 +636,7 @@ export function TradeDialog({
                 ))}
               </span>
               {buyDest === 'location' &&
-                locationPicker(buyLocation, setBuyLocation, buyLocQuery, setBuyLocQuery, 'Deliver to…')}
+                locationPicker(buyLocation, setBuyLocation, 'Deliver to…')}
               {buyDest === 'transit' && (
                 <select
                   className={styles.transitSelect}
@@ -725,17 +682,11 @@ export function TradeDialog({
               <>
                 <div className={styles.fieldRow}>
                   <span className={styles.label}>From</span>
-                  {locationPicker(
-                    buyOrigin, setBuyOrigin, buyOriginQuery, setBuyOriginQuery,
-                    'Bought at… (the seller’s door)',
-                  )}
+                  {locationPicker(buyOrigin, setBuyOrigin, 'Bought at… (the seller’s door)')}
                 </div>
                 <div className={styles.fieldRow}>
                   <span className={styles.label}>To</span>
-                  {locationPicker(
-                    buyNewDest, setBuyNewDest, buyNewDestQuery, setBuyNewDestQuery,
-                    'Hauling to…',
-                  )}
+                  {locationPicker(buyNewDest, setBuyNewDest, 'Hauling to…')}
                 </div>
               </>
             )}

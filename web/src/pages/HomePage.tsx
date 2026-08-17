@@ -2,28 +2,19 @@ import { Link } from 'react-router';
 import { Logo } from '@/components/Logo/Logo';
 import {
   AnvilIcon,
-  ChestIcon,
-  CrateIcon,
-  PickaxeIcon,
   ReticleIcon,
   ScalesIcon,
   StarIcon,
+  StorageIcon,
 } from '@/components/Icons/Icons';
-import { useOptionalAuth } from '@/lib/auth';
 import styles from './HomePage.module.scss';
 
 const SECTIONS = [
   {
-    to: '/materials',
-    title: 'Materials',
-    blurb: 'Your ores, gems and refined stock — where they sit, and at which quality tier.',
-    Icon: PickaxeIcon,
-  },
-  {
-    to: '/stash',
-    title: 'Stash',
-    blurb: 'Your crafted and looted gear — every piece, its quality, and what went into it.',
-    Icon: ChestIcon,
+    to: '/storage',
+    title: 'Storage',
+    blurb: 'Everything you hold — ores, refined stock, crafted and looted gear: where it sits, its quality, and what’s on the move.',
+    Icon: StorageIcon,
   },
   {
     to: '/crafting',
@@ -43,15 +34,6 @@ const SECTIONS = [
     blurb: 'What your stock is worth, every deal, and the running balance.',
     Icon: ScalesIcon,
   },
-  // raw data browser — dev-only until it earns a public face
-  ...(import.meta.env.DEV
-    ? [{
-        to: '/catalog',
-        title: 'Catalog',
-        blurb: 'The full game-data catalog behind it all, synced per game version.',
-        Icon: CrateIcon,
-      }]
-    : []),
   {
     to: '/capture',
     title: 'Capture',
@@ -63,8 +45,6 @@ const SECTIONS = [
 ];
 
 export function HomePage() {
-  const auth = useOptionalAuth();
-  const signedOut = auth !== null && !auth.loading && auth.session === null;
   return (
     <div className={styles.page}>
       <section className={styles.hero}>
@@ -73,12 +53,6 @@ export function HomePage() {
         <p className={styles.tagline}>
           Every captain&rsquo;s trusted companion in the &rsquo;verse.
         </p>
-        {signedOut && (
-          <p className={styles.boardingCall}>
-            Sign in (top right) to come aboard — your materials, orders,
-            and presets live under your account.
-          </p>
-        )}
         <p className={styles.alphaWarning}>
           <strong>Early development</strong> — expect rough edges,
           shifting features, and the occasional lost cargo. On the

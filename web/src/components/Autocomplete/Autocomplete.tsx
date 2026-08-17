@@ -24,6 +24,7 @@ export function Autocomplete<T>({
   keyOf,
   renderHit,
   onPick,
+  dividerAfter = null,
 }: {
   placeholder: string;
   query: string;
@@ -32,6 +33,10 @@ export function Autocomplete<T>({
   keyOf: (hit: T) => string;
   renderHit: (hit: T) => ReactNode;
   onPick: (hit: T) => void;
+  /** hit index after which a section divider renders (019: recents
+   * above, everything else below); null = no divider. Purely visual —
+   * keyboard navigation walks straight through it. */
+  dividerAfter?: number | null;
 }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
@@ -139,7 +144,10 @@ export function Autocomplete<T>({
             }}
           >
             {hits.map((h, i) => (
-              <li key={keyOf(h)}>
+              <li
+                key={keyOf(h)}
+                className={i === dividerAfter ? styles.dividerAfter : undefined}
+              >
                 <button
                   className={i === active ? styles.activeHit : undefined}
                   onMouseEnter={() => setActive(i)}

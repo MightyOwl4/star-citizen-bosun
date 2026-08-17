@@ -89,7 +89,7 @@ export function SettingsPage() {
             <span className={styles.prefText}>
               <span className={styles.prefName}>Meaningful rows by default</span>
               <span className={styles.prefHint}>
-                Materials opens with &ldquo;meaningful rows only&rdquo; already on.
+                Storage &rarr; Materials opens with &ldquo;meaningful rows only&rdquo; already on.
               </span>
             </span>
             <input
