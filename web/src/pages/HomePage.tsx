@@ -2,26 +2,19 @@ import { Link } from 'react-router';
 import { Logo } from '@/components/Logo/Logo';
 import {
   AnvilIcon,
-  ChestIcon,
-  PickaxeIcon,
   ReticleIcon,
   ScalesIcon,
   StarIcon,
+  StorageIcon,
 } from '@/components/Icons/Icons';
 import styles from './HomePage.module.scss';
 
 const SECTIONS = [
   {
-    to: '/materials',
-    title: 'Materials',
-    blurb: 'Your ores, gems and refined stock — where they sit, and at which quality tier.',
-    Icon: PickaxeIcon,
-  },
-  {
-    to: '/stash',
-    title: 'Stash',
-    blurb: 'Your crafted and looted gear — every piece, its quality, and what went into it.',
-    Icon: ChestIcon,
+    to: '/storage',
+    title: 'Storage',
+    blurb: 'Everything you hold — ores, refined stock, crafted and looted gear: where it sits, its quality, and what’s on the move.',
+    Icon: StorageIcon,
   },
   {
     to: '/crafting',

@@ -8,9 +8,9 @@ it('renders the app title and section links', () => {
   expect(
     screen.getByRole('heading', { level: 1, name: /bosun/i }),
   ).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: /materials/i })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: /storage/i })).toHaveAttribute(
     'href',
-    '/materials',
+    '/storage',
   );
   // anchored: the Wishlist card's blurb also says "crafting"
   expect(screen.getByRole('link', { name: /^crafting/i })).toBeInTheDocument();
@@ -18,6 +18,9 @@ it('renders the app title and section links', () => {
     'href',
     '/wishlist',
   );
+  // merged into Storage (020) — no standalone cards
+  expect(screen.queryByRole('link', { name: /^materials/i })).not.toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: /^stash/i })).not.toBeInTheDocument();
   // the raw-data Catalog browser was removed (2026-08-16) — no card
   expect(screen.queryByRole('link', { name: /catalog/i })).not.toBeInTheDocument();
 });

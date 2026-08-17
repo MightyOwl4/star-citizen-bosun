@@ -45,9 +45,18 @@ export const CHANGELOG: ChangelogEntry[] = [
         ],
       },
       {
+        heading: 'One door for everything you hold',
+        items: [
+          'Materials and Stash merged under a single Storage section — the kiosk’s own word — with Materials, Stash, Logistics, and Refinement log as its tabs. The nav breathes again, and there’s room for what’s coming (fleet, the untracked gatherables, per-type trading).',
+          'Every old link forwards forever: /materials and its tabs, /stash, and even the ancient /inventory land where they should. Nothing about your data changed — only the doors moved.',
+          'Under the hood each tab is its own route now, so opening the Refinement log no longer loads the whole Materials machinery (and vice versa).',
+        ],
+      },
+      {
         heading: 'Housekeeping',
         items: [
           'The raw-data Catalog browser is gone — it never grew past a dev curiosity, and every fact it showed lives better in Crafting, Materials, and the element cards. The synced game-data catalog underneath is untouched.',
+          'The header’s game-data version is a stamp now, not a dropdown — "PU ‹build›". A dropdown promised choices that were never there: Bosun follows the most recent PU only. Click it for the one-line explanation.',
         ],
       },
     ],

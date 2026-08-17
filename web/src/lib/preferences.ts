@@ -7,7 +7,7 @@
 export type FontScale = 'compact' | 'normal' | 'large';
 
 export interface Preferences {
-  /** "meaningful rows only" starts ON when opening Materials. */
+  /** "meaningful rows only" starts ON when opening Storage → Materials. */
   meaningfulRowsDefault: boolean;
   /** Quantity unit the bulk-add dialog starts in. */
   preferredUnit: 'scu' | 'cscu';

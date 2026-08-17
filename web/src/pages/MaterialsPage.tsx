@@ -1,5 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
-import { Navigate, NavLink, useParams } from 'react-router';
+import { useMemo, useState } from 'react';
 import { useGameVersion } from '@/app/gameVersion';
 import { useItems, useLocations, useMaterials } from '@/lib/api/crafting';
 import {
@@ -10,13 +9,11 @@ import {
 import { useWishlistReservations } from '@/lib/api/reservations';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
 import { LocationPicker } from '@/components/LocationPicker/LocationPicker';
-import { useTransits } from '@/lib/api/logistics';
 import { useRefineryOrders } from '@/lib/api/refinery';
 import { BulkAddDialog } from './BulkAddDialog';
 import { CraftingMaterialsView } from './CraftingMaterialsView';
-import { LogisticsView } from './LogisticsView';
-import { RefinementLogView } from './RefinementLogView';
 import { RefineryOrdersPanel } from './RefineryOrdersPanel';
+import { StorageTabs } from './StorageTabs';
 import { displayMaterialName } from '@/lib/elementCodes';
 import { fuzzyFilter, fuzzyScore, WORD_START_SCORE } from '@/lib/fuzzy';
 import { round2 } from '@/lib/quantity';
@@ -24,13 +21,9 @@ import { usePreferences } from '@/app/settings';
 import { useCurrentBuild } from '@/lib/currentBuild';
 import styles from './MaterialsPage.module.scss';
 
-const TABS = ['holdings', 'logistics', 'refinement'] as const;
-type Tab = (typeof TABS)[number];
-
 export function MaterialsPage() {
-  // second-tier navigation lives in the URL (/materials/<tab>) so a
-  // refresh or shared link lands on the same tab
-  const { tab: tabParam } = useParams();
+  // Storage → Materials (020): this page is the materials tab only —
+  // Stash/Logistics/Refinement are sibling routes with their own hooks
   const { selected: version } = useGameVersion();
   const versionId = version?.id ?? null;
   const currentBuild = useCurrentBuild(version?.build);
@@ -132,46 +125,11 @@ export function MaterialsPage() {
     setQMax('');
   };
 
-  if (!TABS.includes(tabParam as Tab)) {
-    return <Navigate to="/materials/holdings" replace />;
-  }
-  const tab = tabParam as Tab;
-
   if (!version) return <p className={styles.hint}>No dataset synced yet.</p>;
-
-  if (tab === 'logistics') {
-    return (
-      <div className={styles.page}>
-        <MaterialsTabs action={null} />
-        <LogisticsView
-          holdings={holdings}
-          locationsByUuid={locationsByUuid}
-          storageLocations={storageLocations}
-          materialsByUuid={materialsByUuid}
-          items={items}
-        />
-      </div>
-    );
-  }
-
-  if (tab === 'refinement') {
-    return (
-      <div className={styles.page}>
-        <MaterialsTabs action={null} />
-        <RefinementLogView
-          locationsByUuid={locationsByUuid}
-          materialsByUuid={materialsByUuid}
-          materialOptions={aggregateCraftingMaterials(holdings, materials, items, allTiers)
-            .filter((r) => r.group === 'mineral')
-            .map((r) => r.material)}
-        />
-      </div>
-    );
-  }
 
   return (
     <div className={styles.page}>
-      <MaterialsTabs
+      <StorageTabs
         action={
           <button
             className={styles.addBtn}
@@ -302,41 +260,5 @@ export function MaterialsPage() {
         />
       )}
     </div>
-  );
-}
-
-/** Tab bar with an optional context action pinned to its right end.
- * The Logistics tab wears the active-transit count — cargo on the
- * move is invisible in Holdings, so the badge is the passive signal
- * that stock is riding somewhere. */
-function MaterialsTabs({ action }: { action: ReactNode }) {
-  const { data: transits = [] } = useTransits();
-  const active = transits.filter((t) => t.status === 'in_transit').length;
-  return (
-    <nav className={styles.tabs}>
-      <NavLink
-        to="/materials/holdings"
-        className={({ isActive }) => (isActive ? styles.tabActive : styles.tab)}
-        data-label="Holdings"
-      >
-        Holdings
-      </NavLink>
-      <NavLink
-        to="/materials/logistics"
-        className={({ isActive }) => (isActive ? styles.tabActive : styles.tab)}
-        data-label="Logistics"
-      >
-        Logistics
-        {active > 0 && <span className={styles.tabBadge}>{active}</span>}
-      </NavLink>
-      <NavLink
-        to="/materials/refinement"
-        className={({ isActive }) => (isActive ? styles.tabActive : styles.tab)}
-        data-label="Refinement log"
-      >
-        Refinement log
-      </NavLink>
-      {action !== null && <span className={styles.tabAction}>{action}</span>}
-    </nav>
   );
 }

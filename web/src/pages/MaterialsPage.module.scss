@@ -10,23 +10,6 @@
   margin-inline: auto;
 }
 
-// second-tier tabs — shared look with Settings (/settings/:tab)
-.tabs {
-  @include mixins.tab-bar;
-}
-
-.tab,
-.tabActive {
-  @include mixins.tab;
-
-  // the badge anchors to the tab's top-right corner
-  position: relative;
-}
-
-.tabActive {
-  @include mixins.tab-active;
-}
-
 .addCard {
   @include mixins.panel;
 
@@ -102,32 +85,6 @@
   @include mixins.btn-primary;
 
   align-self: center;
-}
-
-// context action at the tab bar's right end, clear of the tabs
-.tabAction {
-  margin-inline-start: auto;
-  display: flex;
-  align-items: center;
-  padding-bottom: var(--space-1);
-}
-
-// active-transit count on the Logistics tab — superscript at the
-// label's right (the column-flex tab would otherwise stack it below)
-.tabBadge {
-  position: absolute;
-  top: 1px;
-  right: -2px;
-  min-width: 1.4em;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--bg);
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  font-weight: 700;
-  line-height: 1.5;
-  text-align: center;
 }
 
 .clearBtn {
