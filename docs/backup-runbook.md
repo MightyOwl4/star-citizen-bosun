@@ -43,7 +43,15 @@ IAM → Identity providers → Add provider:
 IAM → Roles → Create role → **Web identity** → the provider above,
 audience `sts.amazonaws.com`, GitHub organization `MightyOwl4`. Create it,
 then replace its **trust policy** with (restricts to this repo's `main` +
-`dev` — `dev` is only for `workflow_dispatch` testing):
+`dev` — `dev` is only for `workflow_dispatch` testing).
+
+**The `sub` format is ID-pinned** (`owner@id/repo@id`), NOT the plain
+`repo:owner/repo:…` most guides show — GitHub embeds immutable account
+and repo ids in the claim (rename-resurrection protection; cost a debug
+session on 2026-08-17, and the console's own generated policy gets it
+wrong). The ids: owner from `api.github.com/users/MightyOwl4`, repo from
+`api.github.com/repos/MightyOwl4/star-citizen-bosun` (field `id`), or
+decode a live token's `sub` in a workflow.
 
 ```json
 {
@@ -61,8 +69,8 @@ then replace its **trust policy** with (restricts to this repo's `main` +
         },
         "StringLike": {
           "token.actions.githubusercontent.com:sub": [
-            "repo:MightyOwl4/star-citizen-bosun:ref:refs/heads/main",
-            "repo:MightyOwl4/star-citizen-bosun:ref:refs/heads/dev"
+            "repo:MightyOwl4@271962939/star-citizen-bosun@1304443330:ref:refs/heads/main",
+            "repo:MightyOwl4@271962939/star-citizen-bosun@1304443330:ref:refs/heads/dev"
           ]
         }
       }
