@@ -16,12 +16,12 @@ credentials and delete them after use.
 ## One-time AWS setup (console)
 
 Fill in `<ACCOUNT_ID>` (12-digit AWS account id) and pick a globally
-unique bucket name, e.g. `bosun-db-backups-<suffix>`.
+unique bucket name, e.g. `bosun-db-backups`.
 
 ### 1. S3 bucket
 
 S3 → Create bucket:
-- Name: `bosun-db-backups-<suffix>`, region **eu-north-1** (prod's region).
+- Name: `bosun-db-backups`, region **eu-north-1** (prod's region).
 - Block *all* public access: ON (the default). Default encryption
   (SSE-S3): keep.
 
@@ -81,7 +81,7 @@ a compromised run can't exfiltrate or destroy history:
     {
       "Effect": "Allow",
       "Action": "s3:PutObject",
-      "Resource": "arn:aws:s3:::bosun-db-backups-<suffix>/*"
+      "Resource": "arn:aws:s3:::bosun-db-backups/*"
     }
   ]
 }

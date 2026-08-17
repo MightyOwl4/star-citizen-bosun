@@ -39,6 +39,23 @@ jobs:
           sudo apt-get install -y -qq postgresql-common
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get install -y -qq --no-install-recommends postgresql-client-17
+      # TEMPORARY debug: print the claims STS actually sees (safe —
+      # claims only, never the signed token). Remove once OIDC works.
+      - name: Debug OIDC claims
+        run: |
+          set -euo pipefail
+          resp=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com")
+          payload=$(jq -r .value <<<"$resp" | cut -d. -f2)
+          python3 - "$payload" <<'EOF'
+          import base64, json, sys
+          p = sys.argv[1]
+          p += '=' * (-len(p) % 4)
+          d = json.loads(base64.urlsafe_b64decode(p))
+          keys = ('iss', 'aud', 'sub', 'repository', 'repository_owner',
+                  'ref', 'environment', 'enterprise')
+          print(json.dumps({k: d.get(k) for k in keys}, indent=2))
+          EOF
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.BACKUP_ROLE_ARN }}
