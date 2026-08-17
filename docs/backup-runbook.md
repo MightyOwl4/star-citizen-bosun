@@ -1,0 +1,137 @@
+# Database backup runbook
+
+The free Supabase plan runs **no backups**. `.github/workflows/db-backup.yml`
+dumps both projects (prod `tzzvoplvsgrygcarkkti`, dev `gibtnzosqaxgfqdafjtb`)
+daily at 03:43 UTC — `public` + `auth` schemas, custom-format `pg_dump` —
+into a private S3 bucket, one object per run, named
+`<env>/<UTC timestamp>.pgdump` (e.g. `prod/2026-08-17T034312Z.pgdump`) —
+manual `workflow_dispatch` runs coexist with the dailies.
+Auth is GitHub OIDC (no stored AWS keys); the role can only `PutObject`.
+Retention: the bucket's lifecycle rule expires objects after 90 days.
+
+Dumps contain **user PII and auth secrets** (emails, password hashes,
+tokens). The bucket must never be public; treat downloaded dumps like
+credentials and delete them after use.
+
+## One-time AWS setup (console)
+
+Fill in `<ACCOUNT_ID>` (12-digit AWS account id) and pick a globally
+unique bucket name, e.g. `bosun-db-backups-<suffix>`.
+
+### 1. S3 bucket
+
+S3 → Create bucket:
+- Name: `bosun-db-backups-<suffix>`, region **eu-north-1** (prod's region).
+- Block *all* public access: ON (the default). Default encryption
+  (SSE-S3): keep.
+
+Then bucket → Management → Create lifecycle rule:
+- Name `expire-90d`, scope: **all objects**.
+- Actions: *Expire current versions of objects* after **90** days, and
+  *Delete expired object delete markers or incomplete multipart uploads* →
+  abort incomplete multipart uploads after **7** days.
+
+### 2. GitHub OIDC identity provider
+
+IAM → Identity providers → Add provider:
+- Type **OpenID Connect**, URL `https://token.actions.githubusercontent.com`,
+  audience `sts.amazonaws.com`.
+(Skip if the account already has this provider — one per account.)
+
+### 3. IAM role
+
+IAM → Roles → Create role → **Web identity** → the provider above,
+audience `sts.amazonaws.com`, GitHub organization `MightyOwl4`. Create it,
+then replace its **trust policy** with (restricts to this repo's `main` +
+`dev` — `dev` is only for `workflow_dispatch` testing):
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": {
+        "Federated": "arn:aws:iam::<ACCOUNT_ID>:oidc-provider/token.actions.githubusercontent.com"
+      },
+      "Action": "sts:AssumeRoleWithWebIdentity",
+      "Condition": {
+        "StringEquals": {
+          "token.actions.githubusercontent.com:aud": "sts.amazonaws.com"
+        },
+        "StringLike": {
+          "token.actions.githubusercontent.com:sub": [
+            "repo:MightyOwl4/star-citizen-bosun:ref:refs/heads/main",
+            "repo:MightyOwl4/star-citizen-bosun:ref:refs/heads/dev"
+          ]
+        }
+      }
+    }
+  ]
+}
+```
+
+Add an **inline permission policy** — write-only, no read/list/delete, so
+a compromised run can't exfiltrate or destroy history:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "s3:PutObject",
+      "Resource": "arn:aws:s3:::bosun-db-backups-<suffix>/*"
+    }
+  ]
+}
+```
+
+Suggested names: role `bosun-backup-writer`, policy `put-backups-only`.
+
+### 4. GitHub repo configuration
+
+Settings → Secrets and variables → Actions:
+
+Variables:
+- `BACKUP_ROLE_ARN` — the role's ARN (also arms the workflow: it no-ops
+  while this is unset)
+- `BACKUP_AWS_REGION` — `eu-north-1`
+- `BACKUP_BUCKET` — the bucket name
+
+Secret:
+- `SUPABASE_DB_URL_DEV` — dev's **session-pooler** URL, same shape as
+  `SUPABASE_DB_URL` (`postgresql://postgres.<ref>:…@aws-0-<region>
+  .pooler.supabase.com:5432/postgres`; the direct `db.<ref>` host is
+  IPv6-only and unreachable from GitHub runners). Value: `DATABASE_URL`
+  in `tools/data-sync/.env.dev`.
+
+### 5. Verify
+
+Actions → db-backup → Run workflow (branch `dev` works before the merge
+to `main`). Green run → two objects in the bucket. The daily schedule
+runs `main`'s copy.
+
+## Restore drill
+
+Target: a fresh Supabase project (or the same one after damage). Use the
+session-pooler URL. Run pg_dump/pg_restore 17 via docker, as everywhere
+in this repo:
+
+```sh
+docker run --rm -v "$PWD:/b" -e URL="postgresql://…" postgres:17-alpine \
+  pg_restore -d "$URL" --no-owner --no-privileges \
+    --clean --if-exists -n public /b/prod.pgdump
+docker run --rm -v "$PWD:/b" -e URL="postgresql://…" postgres:17-alpine \
+  pg_restore -d "$URL" --no-owner --no-privileges \
+    --data-only -n auth /b/prod.pgdump
+```
+
+- `public` restores wholesale (`--clean` drops and recreates our tables).
+- `auth` is **data-only**: a fresh project already owns the auth DDL
+  (Supabase-managed, versions move) — only the rows come back. On a
+  non-empty target, truncate `auth.users` cascade first or expect
+  conflicts.
+- Afterwards: `select count(*) from holdings` / sign-in smoke test.
+  OAuth users (Discord/Google) keep working — their identities live in
+  `auth.identities`, restored with the data.

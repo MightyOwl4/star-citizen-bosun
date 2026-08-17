@@ -1,9 +1,13 @@
-# Patch feed (feature 016): poll the public UEX game_versions endpoint
+# Patch feed (feature 016): poll the UEX game_versions endpoint
 # hourly and append newly-seen LIVE versions to pu_versions (an
 # append-only rollout history; PTU is deliberately ignored).
 # Deliberately no npm — curl + psql keeps the job at seconds per run,
 # so hourly cadence costs ~5 Actions-minutes a day. The web client
 # reads the table, never UEX: browser traffic stays Supabase-only.
+# Host + auth mirror the prices sync (tools/data-sync uex.ts): the
+# api.uexcorp.uk host with the bearer token — api.uexcorp.space is
+# Cloudflare-walled against anonymous datacenter traffic, which made
+# every run of this job fail with curl exit 22.
 name: pu-version
 
 on:
@@ -19,9 +23,16 @@ jobs:
       - name: Fetch and record the LIVE version
         env:
           DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+          UEX_API_TOKEN: ${{ secrets.UEX_API_TOKEN }}
         run: |
           set -euo pipefail
-          json=$(curl -sf --max-time 30 https://api.uexcorp.space/2.0/game_versions)
+          if ! json=$(curl -sS --fail-with-body --max-time 30 \
+            -H 'accept: application/json' \
+            -H "authorization: Bearer $UEX_API_TOKEN" \
+            https://api.uexcorp.uk/2.0/game_versions); then
+            echo "UEX fetch failed: $json"
+            exit 1
+          fi
           live=$(jq -re '.data.live' <<<"$json")
           [[ "$live" =~ ^[0-9A-Za-z.-]{1,32}$ ]] || { echo "suspicious version string: $live"; exit 1; }
           echo "live=$live"

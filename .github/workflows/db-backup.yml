@@ -1,0 +1,68 @@
+# Daily disaster copies (feature-less ops: the free Supabase plan runs
+# NO backups at all). pg_dump of the public + auth schemas of both
+# projects, uploaded to a private S3 bucket. Auth is via GitHub OIDC —
+# the runner assumes an IAM role at runtime, no AWS keys in secrets —
+# and the role can ONLY PutObject: a leaked run can't read, list, or
+# delete history. Retention is the bucket's 90-day lifecycle rule, not
+# code. One-time AWS setup + restore drill: docs/backup-runbook.md.
+# The dev leg doubles as a keep-alive: free projects pause after a
+# week without connections (bit us 2026-08).
+name: db-backup
+
+on:
+  schedule:
+    - cron: '43 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    # green no-op until the AWS side is configured (prices.yml precedent)
+    if: ${{ vars.BACKUP_ROLE_ARN != '' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - env_name: prod
+            url_secret: SUPABASE_DB_URL
+          - env_name: dev
+            url_secret: SUPABASE_DB_URL_DEV
+    steps:
+      # both projects run Postgres 17.x — pg_dump must be >= the server
+      - name: Install postgresql-client-17
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq --no-install-recommends postgresql-client-17
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.BACKUP_ROLE_ARN }}
+          aws-region: ${{ vars.BACKUP_AWS_REGION }}
+      - name: Dump and upload
+        env:
+          DATABASE_URL: ${{ secrets[matrix.url_secret] }}
+          ENV_NAME: ${{ matrix.env_name }}
+          BUCKET: ${{ vars.BACKUP_BUCKET }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$DATABASE_URL" ]]; then
+            echo "secret ${{ matrix.url_secret }} not set — skipping $ENV_NAME"
+            exit 0
+          fi
+          # public + auth is the whole story: game data + user data +
+          # the accounts they hang off. The admin URL is required —
+          # a read-only role can't cross RLS without superuser.
+          # --no-owner/--no-privileges: the restore target is a fresh
+          # Supabase project whose role layout we don't control.
+          pg_dump "$DATABASE_URL" -n public -n auth -Fc \
+            --no-owner --no-privileges -f "$ENV_NAME.pgdump"
+          ls -la "$ENV_NAME.pgdump"
+          # full UTC timestamp: manual runs never clobber the daily —
+          # every dump is its own object, sorts chronologically
+          aws s3 cp "$ENV_NAME.pgdump" \
+            "s3://$BUCKET/$ENV_NAME/$(date -u +%Y-%m-%dT%H%M%SZ).pgdump"
