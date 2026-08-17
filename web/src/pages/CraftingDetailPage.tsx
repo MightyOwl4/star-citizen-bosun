@@ -129,7 +129,7 @@ export function CraftingDetailPage() {
       list.push({ index: t.tier_index, value: t.quality_value });
       tiersByMaterial.set(t.material_uuid, list);
     }
-    const specials = specialsByMaterial(allTiers);
+    const specials = specialsByMaterial(allTiers, materials);
     return slots
       .filter((s) => s.blueprint_uuid === bp.uuid)
       .sort((a, b) => a.ordinal - b.ordinal)
@@ -199,7 +199,7 @@ export function CraftingDetailPage() {
           code,
         };
       });
-  }, [bp, slots, options, modifiers, allTiers, materialsByUuid, itemsByUuid, rawByRefined]);
+  }, [bp, slots, options, modifiers, allTiers, materials, materialsByUuid, itemsByUuid, rawByRefined]);
 
   // ---- slider state (011: precise/range is a global switch,
   // orthogonal to snap/free; qualities holds the precise value or the

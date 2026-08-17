@@ -34,6 +34,7 @@ export const CHANGELOG: ChangelogEntry[] = [
           'Two quality values have always lived outside the tier ladders: q500 — what materials come back at when you dismantle shop or loot items — and q0, the quality of everything shops, hauls, and missions hand you. Until now the pickers rejected q500 outright; recording dismantle output meant fighting the validation. Both are now synced game data: the catalog knows exactly which materials can come back from a dismantle (the wiki’s per-blueprint returns, already net of CIG’s no-recovery blacklist) and every tradeable commodity carries its q0.',
           'The quality pickers in bulk-add and trade buys offer q500 for dismantle-capable materials and validate it like any tier constant. Crafting sliders and wishlist allocation gain a 500 stop where it applies — dismantle stock is plannable now.',
           'A field session at the fabricator sharpened the rule before it shipped: dismantling a CRAFTED item returns the exact input qualities at about half quantity — q500 is strictly the shop/loot story. The wording everywhere says so.',
+          'Sadaryx dismantles to q500 in the ’verse but the wiki’s blueprint data doesn’t know it — so the same curated vocabulary that carries its tier ladder now marks it dismantle-capable too. Synced data always wins; the curation only fills the gap.',
           'Older game-data snapshots predate all this and behave exactly as before — the special tiers light up from the next synced version onward.',
         ],
       },

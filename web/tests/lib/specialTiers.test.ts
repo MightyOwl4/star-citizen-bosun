@@ -52,10 +52,20 @@ describe('versionHasSpecialTiers', () => {
 
 describe('specialsByMaterial', () => {
   it('collects the special flags per material, ignoring gradation', () => {
-    const map = specialsByMaterial([...ladderRows, dismantle(RAW), shop('mat-other')]);
+    const map = specialsByMaterial([...ladderRows, dismantle(RAW), shop('mat-other')], MATERIALS);
     expect(map.get(RAW)).toEqual({ dismantle: true, shop: false });
     expect(map.get('mat-other')).toEqual({ dismantle: false, shop: true });
     expect(map.has('mat-none')).toBe(false);
+  });
+
+  it('polyfills curated dismantle (Sadaryx) on 018-aware versions only', () => {
+    const sadaryx = material({ uuid: 'mat-sad', name: 'Sadaryx (Mineral)' });
+    // modern (a special row exists): the wiki gap is papered over
+    const modern = specialsByMaterial([shop('mat-sad')], [sadaryx]);
+    expect(modern.get('mat-sad')).toEqual({ dismantle: true, shop: true });
+    // legacy (gradation only): no q500 anywhere, polyfill stays off
+    const legacy = specialsByMaterial(ladderRows, [sadaryx]);
+    expect(legacy.has('mat-sad')).toBe(false);
   });
 });
 
@@ -100,6 +110,14 @@ describe('makeQualityChoicesFor', () => {
     const dung = material({ uuid: 'mat-dung', name: 'Ranta Dung (Organic)' });
     const choices = makeQualityChoicesFor([shop('mat-dung')], [dung]);
     expect(choices('mat-dung', 'Ranta Dung (Organic)')).toEqual([]);
+  });
+
+  it('Sadaryx: curated ladder + curated dismantle 500 + synced shop 0', () => {
+    const sadaryx = material({ uuid: 'mat-sad', name: 'Sadaryx (Mineral)' });
+    const choices = makeQualityChoicesFor([shop('mat-sad')], [sadaryx]);
+    expect(choices('mat-sad', 'Sadaryx (Mineral)')).toEqual([
+      1000, 971, 940, 865, 797, 688, 510, 500, 258, 0,
+    ]);
   });
 
   it('dedupes when a gradation constant is exactly 500', () => {
