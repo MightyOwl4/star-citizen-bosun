@@ -16,6 +16,7 @@ import {
 import { holdingsChanged } from '@/lib/api/holdingsMutations';
 import { planHoldingDecrements, type TransitPick } from '@/lib/logistics';
 import { lineAmount, planCargoDecrements, type CargoPick } from '@/lib/trade';
+import { round2 } from '@/lib/quantity';
 import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
 import type { TradeLineRow, TradeRow } from '@/types/trade';
@@ -467,7 +468,7 @@ async function decrementRows(
   const need = Number(l.quantity);
   if (have + 1e-9 < need) throw new Error(movedMessage);
   const row = rows[0];
-  const rest = Math.round((Number(row.quantity) - need) * 100) / 100;
+  const rest = round2(Number(row.quantity) - need);
   if (rest > 0) {
     unwrap(
       await supabase.from(table).update({ quantity: rest }).eq('id', row.id).select('id'),

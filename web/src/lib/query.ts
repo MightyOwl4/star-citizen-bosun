@@ -64,4 +64,9 @@ export const queryKeys = {
   integrations: (userId: string) => ['integrations', userId] as const,
   settings: (userId: string) => ['settings', userId] as const,
   wishlist: (userId: string) => ['wishlist', userId] as const,
+  // RESERVED shapes for the parked Lenses/Orgs expansion (adopt-now #5,
+  // docs/lenses-orgs-feasibility.md) — add the factories when the
+  // features land, but nothing else may claim these prefixes:
+  //   lens data, user-scoped:  ['lenses', userId]
+  //   org data, ORG-scoped:    ['org', orgId, 'members' | 'contributions' | 'wishlist']
 } as const;

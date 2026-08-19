@@ -169,7 +169,11 @@ export function useSetHoldingQuantity() {
   return useMutation({
     mutationFn: async ({ id, quantity }: { id: number; quantity: number }) => {
       unwrap(
-        await supabase.from('holdings').update({ quantity }).eq('id', id).select('id'),
+        await supabase
+          .from('holdings')
+          .update({ quantity: round2(quantity) })
+          .eq('id', id)
+          .select('id'),
       );
     },
     onSuccess: () => holdingsChanged(qc, userId),
