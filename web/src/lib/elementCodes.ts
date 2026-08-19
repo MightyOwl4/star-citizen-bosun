@@ -28,6 +28,8 @@ const NOISE_SUFFIXES = new Set([
   'Metal', 'Mineral', 'Nonmetal', 'Ore', 'UnrefinedOres', 'Raw_Minerals',
   'Raw', 'R', 'Gas', 'Halogen', 'Organic', 'Vice', 'Waste',
   'ProcessedGoods', 'Alloy', 'Food',
+  // commodity taxonomies surfaced by the Commodities shelf (023)
+  'Bulk_Supplies', 'SyntheticMaterials', 'CleanAir',
 ]);
 
 /** Display name without taxonomy clutter: "Agricium (Metal)" →

@@ -12,6 +12,7 @@ import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
 import type { CompositionRow, HoldingRow, QualityTierRow } from '@/types/materials';
 import type { EdgeRow, ItemRow, MaterialRow } from '@/types/crafting';
+import { craftingFamilyFor, rawForMap } from '@/lib/materialFamily';
 import { tierIndexFor } from '@/lib/quality';
 import { round2 } from '@/lib/quantity';
 
@@ -257,44 +258,18 @@ export function aggregateCraftingMaterials(
   // units, not SCU.
   const gemMaterials = new Set(itemToCommodity.values());
 
-  // raw ore uuid per refined output — the tier-constant tables are keyed
-  // by the RAW ore (deposit data), while rows are the refined forms.
-  const rawFor = new Map<string, string>();
-  for (const m of materials) {
-    if (m.refines_to_uuid) rawFor.set(m.refines_to_uuid, m.uuid);
-  }
-
-  // Refinery-byproduct pseudo-commodities carrying the (Mineral) suffix
-  // upstream but not manageable crafting materials (user-vetoed).
-  const EXCLUDED = ['Inert Materials', 'Mixed Mining'];
+  const rawFor = rawForMap(materials);
 
   const rows = new Map<string, CraftingMaterialRow>();
   for (const material of materials) {
-    if (EXCLUDED.some((x) => material.name.startsWith(x))) continue;
-    // The inventory manages REFINED output (bagged raw ore is
-    // inaccessible; refinery output is what gets held/screenshotted):
-    // the Minerals group rows are refine-targets. Orphan raw ores whose
-    // refined counterpart is missing upstream (Jaclium, Saldynium) stand
-    // in as themselves until the catalog links them. Harvestable gems
-    // are Minerals that neither refine nor are refine-targets.
-    const isMineral =
-      (rawFor.has(material.uuid) &&
-        // refine-targets outside the mineral families (e.g. salvage →
-        // Construction Materials (ProcessedGoods)) are not minerals
-        ['Metal', 'Mineral', 'Nonmetal'].includes(material.category ?? '')) ||
-      (material.kind === 'raw_resource' &&
-        material.refines_to_uuid === null &&
-        (material.category === 'Ore' || material.category === 'Raw_Minerals'));
-    const isHarvest =
-      !isMineral &&
-      material.category === 'Mineral' &&
-      material.refines_to_uuid === null &&
-      !rawFor.has(material.uuid);
-    if (!isMineral && !isHarvest) continue;
+    // one shared gate with Commodities (023): family null means "not a
+    // crafting material" — those rows live on the Commodities shelf
+    const family = craftingFamilyFor(material, rawFor);
+    if (family === null) continue;
     rows.set(material.uuid, {
       material,
-      group: isMineral ? 'mineral' : 'hand',
-      unit: !isMineral && gemMaterials.has(material.uuid) ? 'count' : 'scu',
+      group: family,
+      unit: family === 'hand' && gemMaterials.has(material.uuid) ? 'count' : 'scu',
       perTier: Array.from({ length: 8 }, () => null),
       unspecified: 0,
       total: 0,
