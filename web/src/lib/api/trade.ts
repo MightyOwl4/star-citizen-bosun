@@ -12,6 +12,7 @@ import {
   mergeCargoIntoHoldings,
   type Transit,
 } from '@/lib/api/logistics';
+import { holdingsChanged } from '@/lib/api/holdingsMutations';
 import { planHoldingDecrements, type TransitPick } from '@/lib/logistics';
 import { lineAmount, planCargoDecrements, type CargoPick } from '@/lib/trade';
 import { queryKeys } from '@/lib/query';
@@ -193,7 +194,7 @@ export function useRecordSell() {
     onSuccess: (_data, input) => {
       qc.invalidateQueries({ queryKey: queryKeys.trades(userId) });
       if (input.source === 'location') {
-        qc.invalidateQueries({ queryKey: queryKeys.materials.holdings(userId) });
+        holdingsChanged(qc, userId);
       } else {
         qc.invalidateQueries({ queryKey: queryKeys.transits(userId) });
       }
@@ -352,7 +353,7 @@ export function useRecordBuy() {
     onSuccess: (_data, input) => {
       qc.invalidateQueries({ queryKey: queryKeys.trades(userId) });
       if (input.destination.kind === 'location') {
-        qc.invalidateQueries({ queryKey: queryKeys.materials.holdings(userId) });
+        holdingsChanged(qc, userId);
       } else {
         qc.invalidateQueries({ queryKey: queryKeys.transits(userId) });
       }
@@ -390,7 +391,7 @@ export function useDeleteTrade() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.trades(userId) });
-      qc.invalidateQueries({ queryKey: queryKeys.materials.holdings(userId) });
+      holdingsChanged(qc, userId);
       qc.invalidateQueries({ queryKey: queryKeys.transits(userId) });
     },
   });

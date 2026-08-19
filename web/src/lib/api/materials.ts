@@ -7,6 +7,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
 import { fetchAllPages } from '@/lib/api/paging';
+import { holdingsChanged } from '@/lib/api/holdingsMutations';
 import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
 import type { CompositionRow, HoldingRow, QualityTierRow } from '@/types/materials';
@@ -158,7 +159,7 @@ export function useUpsertHolding() {
       });
       if (error) throw new Error(error.message);
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.materials.holdings(userId) }),
+    onSuccess: () => holdingsChanged(qc, userId),
   });
 }
 
@@ -171,7 +172,7 @@ export function useSetHoldingQuantity() {
         await supabase.from('holdings').update({ quantity }).eq('id', id).select('id'),
       );
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.materials.holdings(userId) }),
+    onSuccess: () => holdingsChanged(qc, userId),
   });
 }
 
@@ -182,7 +183,7 @@ export function useDeleteHolding() {
     mutationFn: async (id: number) => {
       unwrap(await supabase.from('holdings').delete().eq('id', id).select('id'));
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.materials.holdings(userId) }),
+    onSuccess: () => holdingsChanged(qc, userId),
   });
 }
 

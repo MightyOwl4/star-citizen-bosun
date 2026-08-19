@@ -9,6 +9,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
 import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
+import { holdingsChanged } from '@/lib/api/holdingsMutations';
 import {
   cargoFromPicks,
   planHoldingDecrements,
@@ -141,7 +142,7 @@ export function useCreateTransit() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.transits(userId) });
-      qc.invalidateQueries({ queryKey: queryKeys.materials.holdings(userId) });
+      holdingsChanged(qc, userId);
     },
   });
 }
@@ -174,7 +175,7 @@ export function useCompleteTransit() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.transits(userId) });
-      qc.invalidateQueries({ queryKey: queryKeys.materials.holdings(userId) });
+      holdingsChanged(qc, userId);
     },
   });
 }

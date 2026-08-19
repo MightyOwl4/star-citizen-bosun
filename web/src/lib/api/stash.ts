@@ -7,6 +7,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
 import { fetchAllPages } from '@/lib/api/paging';
+import { holdingsChanged } from '@/lib/api/holdingsMutations';
 import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
 import type { HoldingSlotQualityRow } from '@/types/materials';
@@ -56,7 +57,7 @@ export function useCraftItem() {
       if (error) throw new Error(error.message);
     },
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: queryKeys.materials.holdings(userId) });
+      holdingsChanged(qc, userId);
       void qc.invalidateQueries({ queryKey: queryKeys.stash.slotQualities(userId) });
       void qc.invalidateQueries({ queryKey: queryKeys.wishlist(userId) });
     },

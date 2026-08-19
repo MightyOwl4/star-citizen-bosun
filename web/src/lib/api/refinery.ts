@@ -8,6 +8,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
 import { createTransitWithCargo } from '@/lib/api/logistics';
+import { holdingsChanged } from '@/lib/api/holdingsMutations';
 import { cargoFromYields } from '@/lib/logistics';
 import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
@@ -174,7 +175,7 @@ export function useTransferOrder() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.refinery(userId) });
-      qc.invalidateQueries({ queryKey: queryKeys.materials.holdings(userId) });
+      holdingsChanged(qc, userId);
     },
   });
 }
