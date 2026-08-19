@@ -152,42 +152,17 @@ export function useTransferOrder() {
       recordedBuild: string;
     }) => {
       for (const y of input.order.yields) {
-        const scu = y.yield_cscu / 100;
-        const existing = unwrap<Array<{ id: number; quantity: number }>>(
-          await supabase
-            .from('holdings')
-            .select('id, quantity')
-            .eq('user_id', userId)
-            .eq('material_uuid', y.material_uuid)
-            .is('item_uuid', null)
-            .eq('location_uuid', input.destinationUuid)
-            .eq('quality', y.quality),
-        );
-        if (existing[0]) {
-          unwrap(
-            await supabase
-              .from('holdings')
-              .update({ quantity: Number(existing[0].quantity) + scu })
-              .eq('id', existing[0].id)
-              .select('id'),
-          );
-        } else {
-          unwrap(
-            await supabase
-              .from('holdings')
-              .insert({
-                user_id: userId,
-                material_uuid: y.material_uuid,
-                item_uuid: null,
-                location_uuid: input.destinationUuid,
-                quality: y.quality,
-                quantity: scu,
-                unit: 'scu',
-                recorded_build: input.recordedBuild,
-              })
-              .select('id'),
-          );
-        }
+        // one atomic merge per yield row (upsert_holding, 00042)
+        const { error } = await supabase.rpc('upsert_holding', {
+          p_material_uuid: y.material_uuid,
+          p_item_uuid: null,
+          p_location_uuid: input.destinationUuid,
+          p_quality: y.quality,
+          p_quantity: y.yield_cscu / 100,
+          p_unit: 'scu',
+          p_recorded_build: input.recordedBuild,
+        });
+        if (error) throw new Error(error.message);
       }
       unwrap(
         await supabase

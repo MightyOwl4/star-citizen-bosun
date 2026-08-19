@@ -12,6 +12,7 @@ import { currentUserId } from '@/lib/session';
 import type { CompositionRow, HoldingRow, QualityTierRow } from '@/types/materials';
 import type { EdgeRow, ItemRow, MaterialRow } from '@/types/crafting';
 import { tierIndexFor } from '@/lib/quality';
+import { round2 } from '@/lib/quantity';
 
 function unwrap<T>(result: { data: T | null; error: { message: string } | null }): T {
   if (result.error) throw new Error(result.error.message);
@@ -137,42 +138,25 @@ export interface UpsertHoldingInput {
 /**
  * Merge-on-entry (FR-008): if a holding with the exact
  * (subject, location, quality) already exists, quantities are summed;
- * otherwise a new row is created. Read-then-write is fine at
- * single-user scale; revisit with a DB function when auth arrives.
+ * otherwise a new row is created. One atomic upsert_holding() call
+ * (00042) — the sum happens server-side in numeric, so concurrent
+ * devices can't double-write and floats can't drift.
  */
 export function useUpsertHolding() {
   const userId = currentUserId();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: UpsertHoldingInput) => {
-      let query = supabase
-        .from('holdings')
-        .select('id, quantity')
-        .eq('user_id', userId)
-        .eq('location_uuid', input.location_uuid);
-      query =
-        input.material_uuid !== null
-          ? query.eq('material_uuid', input.material_uuid)
-          : query.eq('item_uuid', input.item_uuid);
-      query = input.quality === null ? query.is('quality', null) : query.eq('quality', input.quality);
-      const existing = unwrap<{ id: number; quantity: number }[]>(await query);
-
-      if (existing.length > 0) {
-        unwrap(
-          await supabase
-            .from('holdings')
-            .update({ quantity: Number(existing[0].quantity) + input.quantity })
-            .eq('id', existing[0].id)
-            .select('id'),
-        );
-      } else {
-        unwrap(
-          await supabase
-            .from('holdings')
-            .insert({ ...input, user_id: userId })
-            .select('id'),
-        );
-      }
+      const { error } = await supabase.rpc('upsert_holding', {
+        p_material_uuid: input.material_uuid,
+        p_item_uuid: input.item_uuid,
+        p_location_uuid: input.location_uuid,
+        p_quality: input.quality,
+        p_quantity: round2(input.quantity),
+        p_unit: input.unit,
+        p_recorded_build: input.recorded_build,
+      });
+      if (error) throw new Error(error.message);
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.materials.holdings(userId) }),
   });

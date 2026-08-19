@@ -333,7 +333,6 @@ export function useRecordBuy() {
       for (const l of input.lines) {
         if (dest.kind === 'location') {
           await mergeCargoIntoHoldings(
-            userId,
             {
               material_uuid: l.material_uuid,
               item_uuid: l.item_uuid,
@@ -378,7 +377,7 @@ export function useDeleteTrade() {
           if (trade.direction === 'buy') {
             await removeStock(userId, trade, l);
           } else {
-            await returnStock(userId, trade, l);
+            await returnStock(trade, l);
           }
         }
       }
@@ -474,7 +473,7 @@ async function decrementRows(
 }
 
 /** Inverse of a SELL line: put the sold quantity back where it was. */
-async function returnStock(userId: string, trade: Trade, l: TradeLineRow): Promise<void> {
+async function returnStock(trade: Trade, l: TradeLineRow): Promise<void> {
   const draft = {
     material_uuid: l.material_uuid,
     item_uuid: l.item_uuid,
@@ -507,5 +506,5 @@ async function returnStock(userId: string, trade: Trade, l: TradeLineRow): Promi
   if (trade.location_uuid === null) {
     throw new Error('no original location on record — roll back manually');
   }
-  await mergeCargoIntoHoldings(userId, draft, trade.location_uuid);
+  await mergeCargoIntoHoldings(draft, trade.location_uuid);
 }
