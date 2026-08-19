@@ -7,6 +7,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
+import { fetchAllPages } from '@/lib/api/paging';
 import {
   createTransitWithCargo,
   mergeCargoIntoHoldings,
@@ -34,24 +35,27 @@ export function useTrades() {
   return useQuery({
     queryKey: queryKeys.trades(userId),
     queryFn: async (): Promise<Trade[]> => {
-      const trades = unwrap<TradeRow[]>(
-        await supabase
+      const trades = await fetchAllPages<TradeRow>((from, to) =>
+        supabase
           .from('trades')
           .select(
             'id, user_id, direction, facility, peer_handle, location_uuid, transit_id, recorded_build, traded_at',
           )
           .eq('user_id', userId)
-          .order('traded_at', { ascending: false }),
+          .order('traded_at', { ascending: false })
+          .order('id', { ascending: false })
+          .range(from, to),
       );
       if (trades.length === 0) return [];
-      const lines = unwrap<TradeLineRow[]>(
-        await supabase
+      const lines = await fetchAllPages<TradeLineRow>((from, to) =>
+        supabase
           .from('trade_lines')
           .select(
             'id, trade_id, material_uuid, item_uuid, quality, quantity, unit, unit_price, amount',
           )
           .in('trade_id', trades.map((t) => t.id))
-          .order('id'),
+          .order('id')
+          .range(from, to),
       );
       return trades.map((t) => ({
         ...t,

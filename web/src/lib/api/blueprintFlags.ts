@@ -5,6 +5,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
+import { fetchAllPages } from '@/lib/api/paging';
 import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
 
@@ -18,12 +19,6 @@ export interface BlueprintFlagRow extends BlueprintFlags {
   blueprint_uuid: string;
 }
 
-function unwrap<T>(result: { data: T | null; error: { message: string } | null }): T {
-  if (result.error) throw new Error(result.error.message);
-  if (result.data === null) throw new Error('empty response');
-  return result.data;
-}
-
 /** blueprint_uuid → flags for the current user (pass enabled=false
  * when signed out — the table is authenticated-only). */
 export function useBlueprintFlags(enabled = true) {
@@ -32,11 +27,15 @@ export function useBlueprintFlags(enabled = true) {
     queryKey: queryKeys.blueprintFlags(userId),
     enabled,
     queryFn: async (): Promise<Map<string, BlueprintFlags>> => {
-      const rows = unwrap<BlueprintFlagRow[]>(
-        await supabase
+      // ~1.6k blueprints exist — a completionist's marks can pass the
+      // 1000-row response cap, so page like every other bulk read
+      const rows = await fetchAllPages<BlueprintFlagRow>((from, to) =>
+        supabase
           .from('blueprint_flags')
           .select('user_id, blueprint_uuid, favorite, owned')
-          .eq('user_id', userId),
+          .eq('user_id', userId)
+          .order('blueprint_uuid')
+          .range(from, to),
       );
       return new Map(
         rows.map((r) => [r.blueprint_uuid, { favorite: r.favorite, owned: r.owned }]),

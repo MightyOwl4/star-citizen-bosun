@@ -7,6 +7,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
+import { fetchAllPages } from '@/lib/api/paging';
 import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
 import { holdingsChanged } from '@/lib/api/holdingsMutations';
@@ -33,22 +34,26 @@ export function useTransits() {
   return useQuery({
     queryKey: queryKeys.transits(userId),
     queryFn: async (): Promise<Transit[]> => {
-      const transits = unwrap<TransitRow[]>(
-        await supabase
+      const transits = await fetchAllPages<TransitRow>((from, to) =>
+        supabase
           .from('transits')
           .select(
             'id, user_id, means, carrier, origin_uuid, destination_uuid, status, started_at, ended_at',
           )
           .eq('user_id', userId)
-          .order('started_at', { ascending: false }),
+          .order('started_at', { ascending: false })
+          .order('id', { ascending: false })
+          .range(from, to),
       );
       if (transits.length === 0) return [];
-      const cargo = unwrap<TransitCargoRow[]>(
-        await supabase
+      const cargo = await fetchAllPages<TransitCargoRow>((from, to) =>
+        supabase
           .from('transit_cargo')
           .select('id, transit_id, material_uuid, item_uuid, quality, quantity, unit, recorded_build')
           .in('transit_id', transits.map((t) => t.id))
-          .order('quality'),
+          .order('quality')
+          .order('id')
+          .range(from, to),
       );
       return transits.map((t) => ({
         ...t,

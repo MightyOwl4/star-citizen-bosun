@@ -7,6 +7,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
+import { fetchAllPages } from '@/lib/api/paging';
 import { createTransitWithCargo } from '@/lib/api/logistics';
 import { holdingsChanged } from '@/lib/api/holdingsMutations';
 import { cargoFromYields } from '@/lib/logistics';
@@ -29,27 +30,33 @@ export function useRefineryOrders() {
   return useQuery({
     queryKey: queryKeys.refinery(userId),
     queryFn: async (): Promise<RefineryOrder[]> => {
-      const orders = unwrap<RefineryOrderRow[]>(
-        await supabase
+      const orders = await fetchAllPages<RefineryOrderRow>((from, to) =>
+        supabase
           .from('refinery_orders')
           .select(
             'id, user_id, location_uuid, order_number, status, captured_at, eta, updated_at',
           )
           .eq('user_id', userId)
           .eq('status', 'processing')
-          .order('eta', { ascending: true, nullsFirst: false }),
+          .order('eta', { ascending: true, nullsFirst: false })
+          .order('id')
+          .range(from, to),
       );
       if (orders.length === 0) return [];
       // rows in on-terminal order (position, stamped at capture) so a
       // side-by-side comparison with the refinery screen just works;
-      // legacy rows without a position sort last, by quality
-      const yields = unwrap<RefineryYieldRow[]>(
-        await supabase
+      // legacy rows without a position sort last, by quality (the
+      // trailing PK columns only make paging deterministic)
+      const yields = await fetchAllPages<RefineryYieldRow>((from, to) =>
+        supabase
           .from('refinery_order_yields')
           .select('order_id, material_uuid, quality, yield_cscu, done_cscu, position')
           .in('order_id', orders.map((o) => o.id))
           .order('position', { nullsFirst: false })
-          .order('quality'),
+          .order('quality')
+          .order('order_id')
+          .order('material_uuid')
+          .range(from, to),
       );
       return orders.map((o) => ({
         ...o,
