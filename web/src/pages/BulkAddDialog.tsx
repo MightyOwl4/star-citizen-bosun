@@ -49,6 +49,7 @@ export function BulkAddDialog({
   recordedBuild,
   title = 'Add materials',
   fixedItemQuality,
+  fixedMaterialQuality,
   onClose,
 }: {
   /** The subject pool — exactly the materials the tier table displays. */
@@ -67,6 +68,12 @@ export function BulkAddDialog({
    * by design, feature 012). Material rows keep their tier pickers.
    */
   fixedItemQuality?: number;
+  /**
+   * Stamp every MATERIAL row instead of asking (the Commodities flow,
+   * 023: flat stock has no quality — rows record at the shop quality
+   * q0 to honor the mandatory-quality rule). No quality control shows.
+   */
+  fixedMaterialQuality?: number;
   onClose: () => void;
 }) {
   const upsert = useUpsertHolding();
@@ -138,8 +145,13 @@ export function BulkAddDialog({
       const touched = r.subject !== null || r.query !== '' || r.qty !== '' || r.quality !== '';
       if (!touched) continue;
       const qty = Number(r.qty);
+      // the stamp for this row's kind, when the flow fixes one
       const stamped =
-        r.subject?.kind === 'item' && fixedItemQuality !== undefined;
+        r.subject === null
+          ? undefined
+          : r.subject.kind === 'item'
+            ? fixedItemQuality
+            : fixedMaterialQuality;
       const tiers = r.subject ? tiersFor(r.subject) : [];
       // r.quality '' would coerce to 0 — q0 is legal, empty is not.
       // Subjects without synced tier constants (orphan harvestables
@@ -147,7 +159,7 @@ export function BulkAddDialog({
       // unknown-quality stock poisons every downstream computation
       // (user call 2026-07-22 — quality is mandatory for materials).
       const qualityOk =
-        stamped ||
+        stamped !== undefined ||
         (tiers.length === 0
           ? freeQualityValid(r.quality)
           : r.quality !== '' && tiers.includes(Number(r.quality)));
@@ -157,12 +169,12 @@ export function BulkAddDialog({
       }
       entries.push({
         subject: r.subject,
-        quality: stamped ? fixedItemQuality : Number(r.quality),
+        quality: stamped ?? Number(r.quality),
         qty,
       });
     }
     return { entries, incomplete };
-  }, [rows, tiersFor, fixedItemQuality]);
+  }, [rows, tiersFor, fixedItemQuality, fixedMaterialQuality]);
 
   const canSubmit =
     location !== null && validated.entries.length > 0 && validated.incomplete === 0 && !busy;
@@ -272,6 +284,12 @@ export function BulkAddDialog({
                   />
                 )}
                 {r.subject !== null &&
+                r.subject.kind === 'material' &&
+                fixedMaterialQuality !== undefined ? (
+                  // commodities flow (023): flat stock, no quality
+                  // asked — the row records at the fixed shop quality
+                  null
+                ) : r.subject !== null &&
                 r.subject.kind === 'item' &&
                 fixedItemQuality !== undefined ? (
                   // loot flow: unknown provenance = the q500 default
