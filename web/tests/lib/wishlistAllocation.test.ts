@@ -5,6 +5,7 @@ import {
   clickStops,
   craftAtLocation,
   dynamicStep,
+  makeStockPool,
   maxCraftable,
   planCraftBatch,
   slotSteps,
@@ -503,5 +504,20 @@ describe('planCraftBatch — the fabricator batch model', () => {
     expect(craftAtLocation(e, here)).toHaveLength(2);
     expect(craftAtLocation(e, there)).toHaveLength(1);
     expect(craftAtLocation(e, [])).toHaveLength(0);
+  });
+});
+
+describe('makeStockPool — a pool that outlives one pass', () => {
+  it('a shared pool carries its drain into the next allocate call', () => {
+    const stock = [row(IRON, 907, 1)];
+    const pool = makeStockPool(stock);
+    const [first] = allocateWishlist([entry({ id: 1 })], pool);
+    expect(first.slots[0].missing).toBe(0);
+    // the same claim against the SAME pool finds nothing left…
+    const [second] = allocateWishlist([entry({ id: 2 })], pool);
+    expect(second.slots[0].missing).toBe(1);
+    // …while the classic array shape starts a fresh pool every call
+    const [fresh] = allocateWishlist([entry({ id: 2 })], stock);
+    expect(fresh.slots[0].missing).toBe(0);
   });
 });

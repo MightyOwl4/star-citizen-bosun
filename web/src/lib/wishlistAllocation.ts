@@ -104,9 +104,44 @@ export interface EntryAllocation {
   clicks: ClickProjection[] | null;
 }
 
-interface Claim {
+export interface Claim {
   entry: AllocEntry;
   slot: AllocSlot;
+}
+
+/** Allocation order (015): tier ASC — the supreme designation, "tier
+ * beats all" (user call 2026-08-04) — then offset DESC within the
+ * tier, then entry position, then slot ordinal. Exported so future
+ * allocation stages (lenses) rank claims by the same doctrine. */
+export const compareClaims = (a: Claim, b: Claim): number =>
+  a.entry.tier - b.entry.tier ||
+  b.slot.offset - a.slot.offset ||
+  a.entry.position - b.entry.position ||
+  a.slot.ordinal - b.slot.ordinal;
+
+/**
+ * The shared stock pool (adopt-now #4, docs/lenses-orgs-feasibility.md):
+ * what one claim drains, the next cannot touch. First-class so a pool
+ * can outlive one allocateWishlist() call — later stages (personal
+ * reserves, lenses) drain the SAME pool the wishlist already claimed
+ * from, keeping the one-global-pass invariant.
+ */
+export interface StockPool {
+  /** remaining quantity per stock row id */
+  remaining: Map<number, number>;
+  bySubject: Map<string, StockRow[]>;
+}
+
+export function makeStockPool(stock: StockRow[]): StockPool {
+  const remaining = new Map<number, number>();
+  for (const s of stock) remaining.set(s.id, s.quantity);
+  const bySubject = new Map<string, StockRow[]>();
+  for (const s of stock) {
+    const list = bySubject.get(s.subjectUuid) ?? [];
+    list.push(s);
+    bySubject.set(s.subjectUuid, list);
+  }
+  return { remaining, bySubject };
 }
 
 const isRange = (s: AllocSlot) => s.max > s.min;
@@ -242,17 +277,11 @@ export function uniqueItemByCommodity(
 
 export function allocateWishlist(
   entries: AllocEntry[],
-  stock: StockRow[],
+  stock: StockRow[] | StockPool,
 ): EntryAllocation[] {
-  // shared pool — remaining quantity per stock row
-  const remaining = new Map<number, number>();
-  for (const s of stock) remaining.set(s.id, s.quantity);
-  const bySubject = new Map<string, StockRow[]>();
-  for (const s of stock) {
-    const list = bySubject.get(s.subjectUuid) ?? [];
-    list.push(s);
-    bySubject.set(s.subjectUuid, list);
-  }
+  // a passed-in pool persists its drain across calls; an array is a
+  // fresh single-use pool (the classic call shape)
+  const { remaining, bySubject } = Array.isArray(stock) ? makeStockPool(stock) : stock;
 
   // claims per subject, in allocation order
   const claims = new Map<string, Claim[]>();
@@ -264,13 +293,7 @@ export function allocateWishlist(
     }
   }
   for (const list of claims.values()) {
-    list.sort(
-      (a, b) =>
-        a.entry.tier - b.entry.tier ||
-        b.slot.offset - a.slot.offset ||
-        a.entry.position - b.entry.position ||
-        a.slot.ordinal - b.slot.ordinal,
-    );
+    list.sort(compareClaims);
   }
 
   // allocate; results keyed by entry id + slot ordinal
