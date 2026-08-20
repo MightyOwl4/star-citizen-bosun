@@ -94,6 +94,12 @@ export function MaterialsPage() {
     });
     return aggregateCraftingMaterials(net, materials, items, allTiers);
   }, [filteredHoldings, materials, items, allTiers, reserved, excludeReserved]);
+  // gems count in pieces — the dialog must not ask for SCU or apply
+  // the cSCU divisor to them
+  const pieceMaterials = useMemo(
+    () => new Set(craftingRows.filter((r) => r.unit === 'count').map((r) => r.material.uuid)),
+    [craftingRows],
+  );
   // Word-start strictness: a FILTER for "iron" must match Iron, not
   // Stileron — unlike the typo-tolerant search boxes.
   const visibleRows = useMemo(() => {
@@ -253,6 +259,7 @@ export function MaterialsPage() {
       {bulkOpen && (
         <BulkAddDialog
           resources={craftingRows.map((r) => r.material)}
+          pieceMaterials={pieceMaterials}
           materials={materials}
           storageLocations={storageLocations}
           allTiers={allTiers}

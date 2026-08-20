@@ -24,6 +24,8 @@ interface Subject {
   uuid: string;
   name: string;
   meta: string;
+  /** pieces for items and gem materials; SCU otherwise */
+  unit: 'scu' | 'count';
 }
 
 interface RowState {
@@ -44,6 +46,7 @@ export function BulkAddDialog({
   resources,
   materials,
   items = [],
+  pieceMaterials,
   storageLocations,
   allTiers,
   recordedBuild,
@@ -58,6 +61,9 @@ export function BulkAddDialog({
   materials: MaterialRow[];
   /** Item subjects (the Stash's pool) — counted in pieces. */
   items?: ItemRow[];
+  /** Material uuids counted in PIECES (hand-gathered gems): their
+   * quantity field asks for pcs and the SCU/cSCU mode skips them. */
+  pieceMaterials?: ReadonlySet<string>;
   storageLocations: LocationRow[];
   allTiers: QualityTierRow[];
   recordedBuild: string;
@@ -103,15 +109,17 @@ export function BulkAddDialog({
         uuid: m.uuid,
         name: displayMaterialName(m.name),
         meta: m.kind.replace('_', ' '),
+        unit: pieceMaterials?.has(m.uuid) ? ('count' as const) : ('scu' as const),
       })),
       ...items.map((i) => ({
         kind: 'item' as const,
         uuid: i.uuid,
         name: i.name,
         meta: i.type_label ?? 'item',
+        unit: 'count' as const,
       })),
     ],
-    [resources, items],
+    [resources, items, pieceMaterials],
   );
 
   // legal quality choices per subject: the gradation ladder (raw-ore
@@ -336,7 +344,7 @@ export function BulkAddDialog({
                   className={styles.qty}
                   data-qty={r.id}
                   placeholder={
-                    r.subject?.kind === 'item'
+                    r.subject?.unit === 'count'
                       ? 'pcs'
                       : unitMode === 'scu' ? 'SCU' : 'cSCU'
                   }
