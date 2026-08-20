@@ -33,8 +33,9 @@ const cells = (n: number) =>
   // qty desc, matching the aggregation's contract
   Array.from({ length: n }, (_, i) => ({ locationUuid: `loc-${i}`, quantity: n - i }));
 
-const row = (uuid: string, name: string, n: number): CommodityStockRow => ({
+const row = (uuid: string, name: string, n: number, unit: 'scu' | 'count' = 'scu'): CommodityStockRow => ({
   material: mat(uuid, name),
+  unit,
   perLocation: cells(n),
   total: (n * (n + 1)) / 2,
 });
@@ -61,10 +62,19 @@ describe('CommoditiesView', () => {
     expect(screen.queryByText(`Station ${LOCATION_CELL_CAP}`)).toBeNull();
   });
 
+  it('piece-counted goods say pcs in the tail, total, and dialog', () => {
+    render(
+      <CommoditiesView rows={[row('m-1', 'Ranta Dung (Organic)', 6, 'count')]} locationsByUuid={LOCATIONS} />,
+    );
+    expect(screen.getByText('and 1 pcs at 1 other location')).toBeInTheDocument();
+    fireEvent.click(screen.getByTitle('stock per location'));
+    expect(screen.getByRole('dialog')).toHaveTextContent('21 pcs');
+  });
+
   it('empty rows show a muted total and a disabled pin', () => {
     render(
       <CommoditiesView
-        rows={[{ material: mat('m-1', 'Argon (Gas)'), perLocation: [], total: 0 }]}
+        rows={[{ material: mat('m-1', 'Argon (Gas)'), unit: 'scu', perLocation: [], total: 0 }]}
         locationsByUuid={LOCATIONS}
       />,
     );

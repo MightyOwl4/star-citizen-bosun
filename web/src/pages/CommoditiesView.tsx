@@ -17,6 +17,9 @@ import { formatQty } from '@/lib/quantity';
 import type { LocationRow } from '@/types/crafting';
 import styles from './CommoditiesView.module.scss';
 
+/** the unit word as the 'verse says it — SCU cargo or counted pieces */
+const unitLabel = (unit: 'scu' | 'count') => (unit === 'count' ? 'pcs' : 'SCU');
+
 function PinIcon() {
   return (
     <svg width={16} height={16} viewBox="0 0 100 100" aria-hidden>
@@ -60,12 +63,16 @@ function LocationsDialog({
         {row.perLocation.map((c) => (
           <div key={c.locationUuid} className={styles.locRow}>
             <span className={styles.locName}>{name(c.locationUuid)}</span>
-            <span className={styles.locCount}>{formatQty(c.quantity)} SCU</span>
+            <span className={styles.locCount}>
+              {formatQty(c.quantity)} {unitLabel(row.unit)}
+            </span>
           </div>
         ))}
         <div className={styles.dialogTotal}>
           <span>total</span>
-          <span className={styles.locCount}>{formatQty(row.total)} SCU</span>
+          <span className={styles.locCount}>
+            {formatQty(row.total)} {unitLabel(row.unit)}
+          </span>
         </div>
       </div>
     </div>
@@ -119,12 +126,19 @@ export function CommoditiesView({
                   })}
                   <td className={styles.tailCol}>
                     {restCount > 0 &&
-                      `and ${formatQty(restQty)} SCU at ${restCount} other location${
+                      `and ${formatQty(restQty)} ${unitLabel(r.unit)} at ${restCount} other location${
                         restCount === 1 ? '' : 's'
                       }`}
                   </td>
                   <td className={styles.totalCol}>
-                    {r.total > 0 ? formatQty(r.total) : <span className={styles.none}>—</span>}
+                    {r.total > 0 ? (
+                      <>
+                        {formatQty(r.total)}
+                        <span className={styles.unit}> {unitLabel(r.unit)}</span>
+                      </>
+                    ) : (
+                      <span className={styles.none}>—</span>
+                    )}
                   </td>
                   <td className={styles.actionsCol}>
                     <button

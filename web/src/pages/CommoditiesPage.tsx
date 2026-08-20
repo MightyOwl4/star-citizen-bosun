@@ -36,6 +36,12 @@ export function CommoditiesPage() {
   const storageLocations = useMemo(() => storageLocationsOf(locations), [locations]);
   const rows = useMemo(() => aggregateCommodities(holdings, materials), [holdings, materials]);
   const commodityMaterials = useMemo(() => rows.map((r) => r.material), [rows]);
+  // hand-gathered goods count in pieces — the add dialog asks for pcs
+  // and keeps the cSCU divisor off them
+  const pieceMaterials = useMemo(
+    () => new Set(rows.filter((r) => r.unit === 'count').map((r) => r.material.uuid)),
+    [rows],
+  );
 
   const [addOpen, setAddOpen] = useState(false);
   const [nameFilter, setNameFilter] = useState('');
@@ -142,6 +148,7 @@ export function CommoditiesPage() {
       {addOpen && (
         <BulkAddDialog
           resources={commodityMaterials}
+          pieceMaterials={pieceMaterials}
           materials={materials}
           storageLocations={storageLocations}
           allTiers={allTiers}

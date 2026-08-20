@@ -71,6 +71,12 @@
   white-space: nowrap;
 }
 
+.unit {
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  font-weight: 400;
+}
+
 .none {
   color: var(--text-secondary);
   opacity: 0.55;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   aggregateCommodities,
+  commodityUnit,
   isCommodity,
   splitLocationCells,
   LOCATION_CELL_CAP,
@@ -87,6 +88,25 @@ describe('isCommodity', () => {
 
   it('rejects blank-named junk and placeholder categories', () => {
     expect(names([BLANK, HEAT])).toEqual([]);
+  });
+});
+
+describe('commodityUnit', () => {
+  it('hand-gathered goods count in pieces: the harvest flag, or the curated gap list', () => {
+    const medmon = { ...mat('m-medmon', 'Golden Medmon (Food)', 'raw_resource', 'Food'), has_harvestables: true };
+    expect(commodityUnit(medmon)).toBe('count');
+    // Ranta Dung: all wiki gather flags false, curated in commodity-units.json
+    expect(commodityUnit(RANTA)).toBe('count');
+    // cargo commodities stay SCU — drugs, gases, processed goods
+    expect([WIDOW, ARGON, MEDS].map(commodityUnit)).toEqual(['scu', 'scu', 'scu']);
+  });
+
+  it('rides along on the aggregated rows', () => {
+    const rows = aggregateCommodities([], [RANTA, ARGON]);
+    expect(rows.map((r) => [r.material.uuid, r.unit])).toEqual([
+      ['m-argon', 'scu'],
+      ['m-ranta', 'count'],
+    ]);
   });
 });
 

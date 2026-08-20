@@ -62,9 +62,15 @@ excluded from Materials.
 at **`quality = 0`** — 018's synced shop-tier fact ("shop/hauling/quest
 commodity stock") is the canonical quality for this set. The 00032
 quality-required constraint stands untouched; `upsert_holding()` (00042)
-merges on the standard key; unit is always `'scu'` (the holdings XOR
-check forces it for materials). Aggregation ignores quality when
-summing, so any stray non-q0 row still counts.
+merges on the standard key. The holdings XOR check forces the nominal
+`'scu'` label on material rows, but **hand-gathered goods count in
+pieces** (user call 2026-08-20): pieces = the wiki's `has_harvestables`
+flag OR the curated `shared/vocab/commodity-units.json` list (seeded
+with Ranta Dung, whose harvest data the wiki lacks). For those, the
+row's quantity MEANS pieces — the gem precedent; the UI (cells, tail,
+totals, the add dialog's "pcs" field and cSCU bypass) decides per
+material. Aggregation ignores quality when summing, so any stray
+non-q0 row still counts.
 
 ## Non-goals
 

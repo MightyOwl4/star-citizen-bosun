@@ -6,6 +6,7 @@
  * are written at q0 (018's shop quality), but aggregation ignores
  * quality entirely — a stray non-q0 row still counts.
  */
+import unitsVocab from '../../../shared/vocab/commodity-units.json';
 import { baseMaterialName, displayMaterialName } from '@/lib/elementCodes';
 import { craftingFamilyFor, rawForMap } from '@/lib/materialFamily';
 import { round2 } from '@/lib/quantity';
@@ -37,6 +38,22 @@ export function isCommodity(m: MaterialRow, rawFor: Map<string, string>): boolea
   );
 }
 
+/** Curated piece-counted commodities the wiki's harvest flag misses
+ * (shared/vocab/commodity-units.json) — Ranta Dung and friends. */
+const CURATED_PIECES: string[] = unitsVocab.pieces;
+
+/**
+ * Pieces vs SCU: hand-gathered goods stack as units in-game (the
+ * wiki's has_harvestables flag), plus the curated gaps; everything
+ * else is SCU cargo. The holdings row keeps the schema's nominal 'scu'
+ * label either way — quantity means pieces here, the gem precedent.
+ */
+export function commodityUnit(m: MaterialRow): 'scu' | 'count' {
+  return m.has_harvestables || CURATED_PIECES.includes(baseMaterialName(m.name))
+    ? 'count'
+    : 'scu';
+}
+
 export interface CommodityLocationCell {
   locationUuid: string;
   quantity: number;
@@ -44,6 +61,7 @@ export interface CommodityLocationCell {
 
 export interface CommodityStockRow {
   material: MaterialRow;
+  unit: 'scu' | 'count';
   /** qty DESC — each row orders its own locations */
   perLocation: CommodityLocationCell[];
   total: number;
@@ -51,8 +69,8 @@ export interface CommodityStockRow {
 
 /**
  * One row per catalog commodity — held or not (the full-catalog table
- * with the meaningful-rows toggle, mirroring Materials). All SCU:
- * the holdings XOR check forces 'scu' for material rows.
+ * with the meaningful-rows toggle, mirroring Materials). Unit per
+ * row — SCU cargo or hand-gathered pieces (commodityUnit).
  */
 export function aggregateCommodities(
   holdings: HoldingRow[],
@@ -62,7 +80,7 @@ export function aggregateCommodities(
   const rows = new Map<string, CommodityStockRow>();
   for (const m of materials) {
     if (isCommodity(m, rawFor)) {
-      rows.set(m.uuid, { material: m, perLocation: [], total: 0 });
+      rows.set(m.uuid, { material: m, unit: commodityUnit(m), perLocation: [], total: 0 });
     }
   }
 
