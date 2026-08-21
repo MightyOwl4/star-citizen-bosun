@@ -377,6 +377,35 @@ function diff(prev: Fingerprints, next: Fingerprints): ChangeEntry[] {
   return out;
 }
 
+/**
+ * Early no-op: the build id is known ~20s into a run (the blueprint
+ * pull), while enrichment burns ~17 minutes of throttled detail
+ * fetches. A LIVE build changes a few times a month, so the 6-hourly
+ * schedule would otherwise spend ~1,400 CI minutes/month discovering
+ * there is nothing to write. Records the same sync_runs 'noop' row the
+ * late check in writeSnapshot does (which stays as the race net).
+ * Returns the existing version id, or null when a sync is due.
+ */
+export async function noopIfComplete(
+  pool: pg.Pool,
+  channel: Channel,
+  build: string,
+  trigger: Trigger,
+): Promise<number | null> {
+  const existing = await pool.query(
+    `select id from game_versions where channel = $1 and build = $2 and status = 'complete'`,
+    [channel, build],
+  );
+  if (!existing.rows[0]) return null;
+  const id: number = existing.rows[0].id;
+  await pool.query(
+    `insert into sync_runs (trigger, status, finished_at, game_version_id)
+     values ($1, 'noop', now(), $2)`,
+    [trigger, id],
+  );
+  return id;
+}
+
 export async function writeSnapshot(
   pool: pg.Pool,
   snapshot: Snapshot,

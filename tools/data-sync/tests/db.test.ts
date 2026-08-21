@@ -15,7 +15,7 @@ import {
   normalizeLocations,
   type Snapshot,
 } from '../src/normalize.ts';
-import { applyMigrations, makePool, writeSnapshot } from '../src/db.ts';
+import { applyMigrations, makePool, noopIfComplete, writeSnapshot } from '../src/db.ts';
 import { extractCrafting } from '../src/scmdb.ts';
 import { scmdbFixture } from './scmdb.test.ts';
 
@@ -211,6 +211,20 @@ describe('writeSnapshot', () => {
       [snap.build],
     );
     expect(Number(versions.rows[0].n)).toBe(1);
+  });
+
+  it('noopIfComplete short-circuits the same build before enrichment', async () => {
+    const snap = await fixtureSnapshot();
+    const id = await noopIfComplete(pool, 'LIVE', snap.build, 'schedule');
+    expect(id).not.toBeNull();
+    const after = await pool.query(
+      `select count(*) as n from sync_runs where status = 'noop' and game_version_id = $1`,
+      [id],
+    );
+    expect(Number(after.rows[0].n)).toBeGreaterThan(0);
+    // an unseen build, or another channel, is due
+    expect(await noopIfComplete(pool, 'LIVE', '0.0.0-NEVER', 'schedule')).toBeNull();
+    expect(await noopIfComplete(pool, 'EPTU', snap.build, 'schedule')).toBeNull();
   });
 
   it('diffs a new build against the previous one of the channel', async () => {
