@@ -50,3 +50,15 @@ export function craftingFamilyFor(
     !rawFor.has(material.uuid);
   return isHarvest ? 'hand' : null;
 }
+
+/**
+ * Shop-refined materials (023b): the refined side of the ore pipeline
+ * — Aluminum, Titanium, Copper… — which shops also sell as flat q0
+ * stock. Members of BOTH shelves: Materials shows their graded
+ * (non-q0) holdings, Commodities their q0 shop stock. Ores and hand
+ * gems are Materials-only. (Every catalog material carries a synced
+ * shop tier row, so the tier table cannot define this set.)
+ */
+export function isShopRefined(m: MaterialRow, rawFor: Map<string, string>): boolean {
+  return craftingFamilyFor(m, rawFor) === 'mineral' && rawFor.has(m.uuid);
+}

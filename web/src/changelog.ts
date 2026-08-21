@@ -36,6 +36,7 @@ export const CHANGELOG: ChangelogEntry[] = [
           'Adding is two fields — what and how much. No quality asked, because these goods simply don’t have one.',
           'Inert Materials and Mixed Mining, long barred from Materials as non-craftables, are welcome here — sellable refinery leftovers are exactly what this shelf is for.',
           'And yes: Ranta Dung is trackable now. The club that named this gap finally gets its room.',
+          'Shop-bought refined metals — Aluminum, Titanium, Copper and friends at q0 — finally have a home too: they list on Commodities as flat stock, and Materials stops pretending they are T0. Add them here; the Materials add dialog no longer offers q0, while buying them at a kiosk through Trade still lands them on this shelf.',
         ],
       },
       {

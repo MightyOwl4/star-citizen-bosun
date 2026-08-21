@@ -88,6 +88,13 @@ describe('makeQualityChoicesFor', () => {
     ]);
   });
 
+  it('shop opt-out (the Materials bulk-add): no q0 on modern or legacy snapshots', () => {
+    const modern = makeQualityChoicesFor([...ladderRows, shop(RAW)], MATERIALS, { shop: false });
+    expect(modern(REFINED, 'Agricium')).toEqual([1000, 971, 943, 852, 796, 667, 588, 346]);
+    const legacy = makeQualityChoicesFor(ladderRows, MATERIALS, { shop: false });
+    expect(legacy(REFINED, 'Agricium')).toEqual([1000, 971, 943, 852, 796, 667, 588, 346]);
+  });
+
   it('legacy snapshot: the old ad-hoc q0 append, never 500', () => {
     const choices = makeQualityChoicesFor(ladderRows, MATERIALS);
     expect(choices(REFINED, 'Agricium')).toEqual([

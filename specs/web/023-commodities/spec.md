@@ -90,3 +90,23 @@ goods, vs **Materials** = the quality-laddered gather→refine→craft
 pipeline. Types are named `CommodityStockRow` etc. to avoid colliding
 with the existing `commodity_uuid` (gem bridge) and `CommodityAvgRow`
 (UEX baselines) meanings.
+
+## Addendum 023b — shop-refined metals sit on both shelves (2026-08-21)
+
+Shops sell refined metals (Aluminum, Titanium, Copper…) as flat q0
+stock. Before: addable on Materials at "q0 (shop)" but bucketed into
+the T0 column as fake graded stock; absent from Commodities. Decisions:
+
+- **Dual membership** — "sections are views, not boxes". The refined
+  side of the ore pipeline (`isShopRefined`: mineral family, target of
+  a refine link) also lists on Commodities with `scope: 'shop'`: only
+  its q0 holdings count there. Ores and hand gems stay Materials-only.
+  (Every catalog material carries a synced shop tier row, so the tier
+  table cannot define this set.)
+- **Materials excludes q0 of those materials completely** — not in a
+  tier cell, not in the total. Crafting stock is graded stock.
+- **Materials bulk-add no longer offers q0**; the Commodities add
+  dialog records it (fixed stamp, no quality control at all — not even
+  on the blank trailing row). The Trade dialog keeps q0: buying at a
+  kiosk is how shop stock legitimately enters, and it lands on the
+  Commodities row.

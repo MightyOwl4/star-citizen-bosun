@@ -12,8 +12,9 @@ import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
 import type { CompositionRow, HoldingRow, QualityTierRow } from '@/types/materials';
 import type { EdgeRow, ItemRow, MaterialRow } from '@/types/crafting';
-import { craftingFamilyFor, rawForMap } from '@/lib/materialFamily';
+import { craftingFamilyFor, isShopRefined, rawForMap } from '@/lib/materialFamily';
 import { tierIndexFor } from '@/lib/quality';
+import { SHOP_QUALITY } from '@/lib/specialTiers';
 import { round2 } from '@/lib/quantity';
 
 function unwrap<T>(result: { data: T | null; error: { message: string } | null }): T {
@@ -284,6 +285,9 @@ export function aggregateCraftingMaterials(
     const uuid = materialUuidFor(h);
     const row = uuid ? rows.get(uuid) : undefined;
     if (!row) continue;
+    // q0 shop stock of a refined metal is Commodities' row, not a
+    // fake T0 here (023b) — excluded entirely, totals included
+    if (h.quality === SHOP_QUALITY && isShopRefined(row.material, rawFor)) continue;
     const qty = Number(h.quantity);
     const lockedQty = reserved?.get(h.id) ?? 0;
     row.total += qty;

@@ -113,9 +113,12 @@ describe('commodityUnit', () => {
 describe('aggregateCommodities', () => {
   it('lists the FULL commodity catalog, held or not, name-ascending', () => {
     const rows = aggregateCommodities([], CATALOG);
+    // the shop-refined metal rides along as a 'shop'-scoped dual row (023b)
     expect(rows.map((r) => r.material.uuid)).toEqual([
-      'm-argon', 'm-inert', 'm-meds', 'm-ranta', 'm-widow',
+      'm-agri-ref', 'm-argon', 'm-inert', 'm-meds', 'm-ranta', 'm-widow',
     ]);
+    expect(rows.find((r) => r.material.uuid === 'm-agri-ref')!.scope).toBe('shop');
+    expect(rows.filter((r) => r.scope === 'all')).toHaveLength(5);
     expect(rows.every((r) => r.total === 0 && r.perLocation.length === 0)).toBe(true);
   });
 
@@ -139,15 +142,33 @@ describe('aggregateCommodities', () => {
     expect(rows.find((r) => r.material.uuid === 'm-widow')!.total).toBe(0.5);
   });
 
-  it('ignores non-commodity and item holdings', () => {
+  it('ignores ore, graded metal, and item holdings', () => {
     const rows = aggregateCommodities(
       [
         holding('m-agri-ref', 'loc-a', 9, 907),
+        holding('m-agri-raw', 'loc-a', 9, 0),
         { ...holding('m-ranta', 'loc-a', 1), material_uuid: null, item_uuid: 'i-1', unit: 'count' },
       ],
       CATALOG,
     );
     expect(rows.every((r) => r.total === 0)).toBe(true);
+  });
+
+  it('shop-refined metal counts ONLY its q0 shop stock here (023b)', () => {
+    const rows = aggregateCommodities(
+      [
+        holding('m-agri-ref', 'loc-a', 12, 0),
+        holding('m-agri-ref', 'loc-b', 3, 0),
+        holding('m-agri-ref', 'loc-a', 9, 907), // graded — Materials' business
+      ],
+      CATALOG,
+    );
+    const agri = rows.find((r) => r.material.uuid === 'm-agri-ref')!;
+    expect(agri.total).toBe(15);
+    expect(agri.perLocation).toEqual([
+      { locationUuid: 'loc-a', quantity: 12 },
+      { locationUuid: 'loc-b', quantity: 3 },
+    ]);
   });
 });
 

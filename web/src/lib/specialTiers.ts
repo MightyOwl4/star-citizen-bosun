@@ -65,6 +65,10 @@ export function specialsByMaterial(
 export function makeQualityChoicesFor(
   allTiers: QualityTierRow[],
   materials: MaterialRow[],
+  /** offer q0 shop stock? The trade dialog does (buying at a kiosk is
+   * how q0 enters); the Materials bulk-add does not — shop metal is
+   * recorded on the Commodities shelf (023b). */
+  opts: { shop: boolean } = { shop: true },
 ): (uuid: string, name: string) => number[] {
   const modern = versionHasSpecialTiers(allTiers);
   const specials = specialsByMaterial(allTiers, materials);
@@ -91,9 +95,10 @@ export function makeQualityChoicesFor(
       if (curated) ladder = curated.map((t) => t.value);
     }
     if (ladder.length === 0) return []; // free 0–1000 entry
-    if (!modern) return [...ladder.sort((a, b) => b - a), SHOP_QUALITY];
+    ladder.sort((a, b) => b - a);
+    if (!modern) return opts.shop ? [...ladder, SHOP_QUALITY] : ladder;
     const dismantle = uuids.some((u) => specials.get(u)?.dismantle);
-    const shop = uuids.some((u) => specials.get(u)?.shop);
+    const shop = opts.shop && uuids.some((u) => specials.get(u)?.shop);
     const values = new Set(ladder);
     if (dismantle) values.add(DISMANTLE_QUALITY);
     if (shop) values.add(SHOP_QUALITY);

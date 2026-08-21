@@ -36,6 +36,7 @@ const cells = (n: number) =>
 const row = (uuid: string, name: string, n: number, unit: 'scu' | 'count' = 'scu'): CommodityStockRow => ({
   material: mat(uuid, name),
   unit,
+  scope: 'all',
   perLocation: cells(n),
   total: (n * (n + 1)) / 2,
 });
@@ -74,7 +75,7 @@ describe('CommoditiesView', () => {
   it('empty rows show a muted total and a disabled pin', () => {
     render(
       <CommoditiesView
-        rows={[{ material: mat('m-1', 'Argon (Gas)'), unit: 'scu', perLocation: [], total: 0 }]}
+        rows={[{ material: mat('m-1', 'Argon (Gas)'), unit: 'scu', scope: 'all', perLocation: [], total: 0 }]}
         locationsByUuid={LOCATIONS}
       />,
     );

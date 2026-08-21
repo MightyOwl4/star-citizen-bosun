@@ -128,7 +128,8 @@ export function BulkAddDialog({
   // material can have them (018; pre-018 snapshots fall back to the
   // old ad-hoc q0 append).
   const tiersFor = useMemo(() => {
-    const choicesFor = makeQualityChoicesFor(allTiers, materials);
+    // q0 shop stock is the Commodities shelf's business (023b)
+    const choicesFor = makeQualityChoicesFor(allTiers, materials, { shop: false });
     return (s: Subject): number[] =>
       // items have no tier constants — free 0–1000 entry
       s.kind === 'item' ? [] : choicesFor(s.uuid, s.name);
@@ -291,11 +292,10 @@ export function BulkAddDialog({
                     )}
                   />
                 )}
-                {r.subject !== null &&
-                r.subject.kind === 'material' &&
-                fixedMaterialQuality !== undefined ? (
+                {fixedMaterialQuality !== undefined && r.subject?.kind !== 'item' ? (
                   // commodities flow (023): flat stock, no quality
-                  // asked — the row records at the fixed shop quality
+                  // asked — no control even on the blank trailing row;
+                  // picked rows record at the fixed shop quality
                   null
                 ) : r.subject !== null &&
                 r.subject.kind === 'item' &&
@@ -335,7 +335,7 @@ export function BulkAddDialog({
                     <option value="">q…</option>
                     {tiers.map((t) => (
                       <option key={t} value={t}>
-                        {t === 0 ? 'q0 (shop)' : `q${t}`}
+                        {`q${t}`}
                       </option>
                     ))}
                   </select>

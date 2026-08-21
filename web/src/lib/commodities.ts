@@ -5,11 +5,16 @@
  * family gate, minus the source's junk records. Holdings for these
  * are written at q0 (018's shop quality), but aggregation ignores
  * quality entirely — a stray non-q0 row still counts.
+ *
+ * 023b: shop-refined metals (Aluminum, Titanium…) sit on BOTH shelves
+ * — sections are views, not boxes. Here only their q0 shop stock
+ * counts; Materials carries the graded rest.
  */
 import unitsVocab from '../../../shared/vocab/commodity-units.json';
 import { baseMaterialName, displayMaterialName } from '@/lib/elementCodes';
-import { craftingFamilyFor, rawForMap } from '@/lib/materialFamily';
+import { craftingFamilyFor, isShopRefined, rawForMap } from '@/lib/materialFamily';
 import { round2 } from '@/lib/quantity';
+import { SHOP_QUALITY } from '@/lib/specialTiers';
 import type { MaterialRow } from '@/types/crafting';
 import type { HoldingRow } from '@/types/materials';
 
@@ -62,6 +67,9 @@ export interface CommodityLocationCell {
 export interface CommodityStockRow {
   material: MaterialRow;
   unit: 'scu' | 'count';
+  /** 'all': a flat commodity, every quality counts. 'shop': a refined
+   * metal shared with Materials — only its q0 shop stock lives here. */
+  scope: 'all' | 'shop';
   /** qty DESC — each row orders its own locations */
   perLocation: CommodityLocationCell[];
   total: number;
@@ -80,13 +88,18 @@ export function aggregateCommodities(
   const rows = new Map<string, CommodityStockRow>();
   for (const m of materials) {
     if (isCommodity(m, rawFor)) {
-      rows.set(m.uuid, { material: m, unit: commodityUnit(m), perLocation: [], total: 0 });
+      rows.set(m.uuid, { material: m, unit: commodityUnit(m), scope: 'all', perLocation: [], total: 0 });
+    } else if (isShopRefined(m, rawFor)) {
+      rows.set(m.uuid, { material: m, unit: 'scu', scope: 'shop', perLocation: [], total: 0 });
     }
   }
 
   const sums = new Map<string, Map<string, number>>(); // material → location → qty
   for (const h of holdings) {
-    if (h.material_uuid === null || !rows.has(h.material_uuid)) continue;
+    if (h.material_uuid === null) continue;
+    const row = rows.get(h.material_uuid);
+    if (!row) continue;
+    if (row.scope === 'shop' && h.quality !== SHOP_QUALITY) continue;
     const perLoc = sums.get(h.material_uuid) ?? new Map<string, number>();
     perLoc.set(
       h.location_uuid,
