@@ -74,7 +74,25 @@ export interface RefineryLogFilters {
   from: string | null;
   /** yyyy-mm-dd, inclusive */
   to: string | null;
-  materialUuid: string | null;
+  /** any-of; empty = all materials */
+  materials: string[];
+  /** inclusive quality bounds; null = open */
+  qMin: number | null;
+  qMax: number | null;
+}
+
+/** Does a yield row directly match the log's material/quality filter?
+ * The server keeps orders with at least ONE matching yield; the view
+ * subdues the siblings that don't. */
+export function yieldMatches(
+  y: { material_uuid: string; quality: number },
+  f: Pick<RefineryLogFilters, 'materials' | 'qMin' | 'qMax'>,
+): boolean {
+  return (
+    (f.materials.length === 0 || f.materials.includes(y.material_uuid)) &&
+    (f.qMin === null || y.quality >= f.qMin) &&
+    (f.qMax === null || y.quality <= f.qMax)
+  );
 }
 
 export interface RefineryLogPage {
@@ -94,18 +112,22 @@ export function useRefineryLog(f: RefineryLogFilters) {
       f.pageSize,
       f.from,
       f.to,
-      f.materialUuid,
+      f.materials,
+      f.qMin,
+      f.qMax,
     ],
     // keep the previous page on screen while the next one loads
     placeholderData: (prev) => prev,
     queryFn: async (): Promise<RefineryLogPage> => {
-      // the material filter rides a PostgREST inner join: only orders
-      // with a matching yield row survive, parents never duplicate
+      // the material/quality filters ride a PostgREST inner join: only
+      // orders with a yield row matching ALL of them survive, parents
+      // never duplicate
+      const yieldFilter = f.materials.length > 0 || f.qMin !== null || f.qMax !== null;
       let q = supabase
         .from('refinery_orders')
         .select(
-          f.materialUuid
-            ? 'id, user_id, location_uuid, order_number, status, captured_at, eta, updated_at, refinery_order_yields!inner(material_uuid)'
+          yieldFilter
+            ? 'id, user_id, location_uuid, order_number, status, captured_at, eta, updated_at, refinery_order_yields!inner(material_uuid, quality)'
             : 'id, user_id, location_uuid, order_number, status, captured_at, eta, updated_at',
           { count: 'exact' },
         )
@@ -114,9 +136,11 @@ export function useRefineryLog(f: RefineryLogFilters) {
         .order('id', { ascending: false });
       if (f.from) q = q.gte('captured_at', `${f.from}T00:00:00Z`);
       if (f.to) q = q.lte('captured_at', `${f.to}T23:59:59.999Z`);
-      if (f.materialUuid) {
-        q = q.eq('refinery_order_yields.material_uuid', f.materialUuid);
+      if (f.materials.length > 0) {
+        q = q.in('refinery_order_yields.material_uuid', f.materials);
       }
+      if (f.qMin !== null) q = q.gte('refinery_order_yields.quality', f.qMin);
+      if (f.qMax !== null) q = q.lte('refinery_order_yields.quality', f.qMax);
       const { data, error, count } = await q.range(
         f.page * f.pageSize,
         (f.page + 1) * f.pageSize - 1,

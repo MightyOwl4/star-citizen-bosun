@@ -38,6 +38,13 @@ export const CHANGELOG: ChangelogEntry[] = [
           'And yes: Ranta Dung is trackable now. The club that named this gap finally gets its room.',
         ],
       },
+      {
+        heading: 'Refinement log learns the trade-log filter',
+        items: [
+          'The material filter is now the same picker the trade log and the add dialog use: type a few letters, pick, and it becomes a chip — stack several to see orders carrying any of them. A quality range (min – max) joins it.',
+          'An order stays in the log when one of its yields matches; the siblings that don’t are rendered subdued, so the row you searched for is the one that stands out.',
+        ],
+      },
     ],
   },
   {
