@@ -8,7 +8,7 @@
  * consumers fall back to the pre-018 behavior: q0 appended ad hoc to
  * tiered pickers, q500 never offered.
  */
-import { curatedQualityTiers } from '@/lib/qualityTiersVocab';
+import { curatedDismantleCapable, curatedQualityTiers } from '@/lib/qualityTiersVocab';
 import type { QualityTierRow } from '@/types/materials';
 import type { MaterialRow } from '@/types/crafting';
 
@@ -30,6 +30,7 @@ export interface MaterialSpecials {
 
 export function specialsByMaterial(
   allTiers: QualityTierRow[],
+  materials: MaterialRow[],
 ): Map<string, MaterialSpecials> {
   const map = new Map<string, MaterialSpecials>();
   for (const t of allTiers) {
@@ -38,6 +39,17 @@ export function specialsByMaterial(
     if (t.kind === 'dismantle') rec.dismantle = true;
     else rec.shop = true;
     map.set(t.material_uuid, rec);
+  }
+  // curated dismantle polyfill (Sadaryx): the wiki's dismantle_returns
+  // miss it despite real in-game q500 output. Only for 018-aware
+  // versions — legacy snapshots keep the no-q500 behavior everywhere.
+  if (map.size > 0) {
+    for (const m of materials) {
+      if (!curatedDismantleCapable(m.name)) continue;
+      const rec = map.get(m.uuid) ?? { dismantle: false, shop: false };
+      rec.dismantle = true;
+      map.set(m.uuid, rec);
+    }
   }
   return map;
 }
@@ -53,9 +65,13 @@ export function specialsByMaterial(
 export function makeQualityChoicesFor(
   allTiers: QualityTierRow[],
   materials: MaterialRow[],
+  /** offer q0 shop stock? The trade dialog does (buying at a kiosk is
+   * how q0 enters); the Materials bulk-add does not — shop metal is
+   * recorded on the Commodities shelf (023b). */
+  opts: { shop: boolean } = { shop: true },
 ): (uuid: string, name: string) => number[] {
   const modern = versionHasSpecialTiers(allTiers);
-  const specials = specialsByMaterial(allTiers);
+  const specials = specialsByMaterial(allTiers, materials);
   const gradationByMaterial = new Map<string, number[]>();
   for (const t of allTiers) {
     if (t.kind !== 'gradation') continue;
@@ -79,9 +95,10 @@ export function makeQualityChoicesFor(
       if (curated) ladder = curated.map((t) => t.value);
     }
     if (ladder.length === 0) return []; // free 0–1000 entry
-    if (!modern) return [...ladder.sort((a, b) => b - a), SHOP_QUALITY];
+    ladder.sort((a, b) => b - a);
+    if (!modern) return opts.shop ? [...ladder, SHOP_QUALITY] : ladder;
     const dismantle = uuids.some((u) => specials.get(u)?.dismantle);
-    const shop = uuids.some((u) => specials.get(u)?.shop);
+    const shop = opts.shop && uuids.some((u) => specials.get(u)?.shop);
     const values = new Set(ladder);
     if (dismantle) values.add(DISMANTLE_QUALITY);
     if (shop) values.add(SHOP_QUALITY);

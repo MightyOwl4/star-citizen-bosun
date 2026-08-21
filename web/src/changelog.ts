@@ -24,6 +24,31 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.4.8',
+    date: '2026-08-22',
+    title: 'The Ranta Dung Club',
+    sections: [
+      {
+        heading: 'Commodities get a room of their own',
+        items: [
+          'A whole universe of goods lived outside the app until today: everything you gather, buy, haul, and sell as-is — gases, halogens, alloys, synthetics, processed goods, food, vice, organics, waste, ship restock supplies. None of it has a quality ladder, a refinery run, or a blueprint slot, so none of it fit Materials. Storage grows a fifth tab, Commodities, where all of it finally has shelves.',
+          'The table thinks in locations, not qualities: each commodity’s row shows where it sits, busiest stash first, folding the long tail into “and X SCU at Y other locations”. The pin opens the full per-location list. The familiar name filter and the meaningful-rows switch carry over from Materials.',
+          'Adding is two fields — what and how much. No quality asked, because these goods simply don’t have one.',
+          'Inert Materials and Mixed Mining, long barred from Materials as non-craftables, are welcome here — sellable refinery leftovers are exactly what this shelf is for.',
+          'And yes: Ranta Dung is trackable now. The club that named this gap finally gets its room.',
+          'Shop-bought refined metals — Aluminum, Titanium, Copper and friends at q0 — finally have a home too: they list on Commodities as flat stock, and Materials stops pretending they are T0. Add them here; the Materials add dialog no longer offers q0, while buying them at a kiosk through Trade still lands them on this shelf.',
+        ],
+      },
+      {
+        heading: 'Refinement log learns the trade-log filter',
+        items: [
+          'The material filter is now the same picker the trade log and the add dialog use: type a few letters, pick, and it becomes a chip — stack several to see orders carrying any of them. A quality range (min – max) joins it.',
+          'An order stays in the log when one of its yields matches; the siblings that don’t are rendered subdued, so the row you searched for is the one that stands out.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.4.7',
     date: '2026-08-17',
     title: 'The Magic Numbers',
@@ -34,6 +59,7 @@ export const CHANGELOG: ChangelogEntry[] = [
           'Two quality values have always lived outside the tier ladders: q500 — what materials come back at when you dismantle shop or loot items — and q0, the quality of everything shops, hauls, and missions hand you. Until now the pickers rejected q500 outright; recording dismantle output meant fighting the validation. Both are now synced game data: the catalog knows exactly which materials can come back from a dismantle (the wiki’s per-blueprint returns, already net of CIG’s no-recovery blacklist) and every tradeable commodity carries its q0.',
           'The quality pickers in bulk-add and trade buys offer q500 for dismantle-capable materials and validate it like any tier constant. Crafting sliders and wishlist allocation gain a 500 stop where it applies — dismantle stock is plannable now.',
           'A field session at the fabricator sharpened the rule before it shipped: dismantling a CRAFTED item returns the exact input qualities at about half quantity — q500 is strictly the shop/loot story. The wording everywhere says so.',
+          'Sadaryx dismantles to q500 in the ’verse but the wiki’s blueprint data doesn’t know it — so the same curated vocabulary that carries its tier ladder now marks it dismantle-capable too. Synced data always wins; the curation only fills the gap.',
           'Older game-data snapshots predate all this and behave exactly as before — the special tiers light up from the next synced version onward.',
         ],
       },

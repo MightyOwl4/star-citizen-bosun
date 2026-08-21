@@ -7,6 +7,7 @@ import { useMemo } from 'react';
 import { useGameVersion } from '@/app/gameVersion';
 import { useItems, useLocations, useMaterials } from '@/lib/api/crafting';
 import { useHoldings } from '@/lib/api/materials';
+import { storageLocationsOf } from '@/lib/locationPicker';
 import { LogisticsView } from './LogisticsView';
 import { StorageTabs } from './StorageTabs';
 import styles from './LogisticsPage.module.scss';
@@ -22,7 +23,7 @@ export function LogisticsPage() {
   const locationsByUuid = useMemo(() => new Map(locations.map((l) => [l.uuid, l])), [locations]);
   const materialsByUuid = useMemo(() => new Map(materials.map((m) => [m.uuid, m])), [materials]);
   const storageLocations = useMemo(
-    () => locations.filter((l) => l.has_storage && !l.name.includes('PLACEHOLDER')),
+    () => storageLocationsOf(locations),
     [locations],
   );
 

@@ -6,6 +6,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
+import { fetchAllPages } from '@/lib/api/paging';
 import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
 import type { PresetValue } from '@/lib/api/presets';
@@ -50,20 +51,25 @@ export function useWishlist() {
   return useQuery({
     queryKey: queryKeys.wishlist(userId),
     queryFn: async (): Promise<WishlistData> => {
-      const entries = unwrap<WishlistEntryRow[]>(
-        await supabase
+      const entries = await fetchAllPages<WishlistEntryRow>((from, to) =>
+        supabase
           .from('wishlist_entries')
           .select('id, blueprint_uuid, preset_id, count, crafted_count, last_crafted_at, tier, position')
           .eq('user_id', userId)
           .order('tier')
-          .order('position'),
+          .order('position')
+          .order('id')
+          .range(from, to),
       );
       if (entries.length === 0) return { entries, offsets: [] };
-      const offsets = unwrap<WishlistOffsetRow[]>(
-        await supabase
+      const offsets = await fetchAllPages<WishlistOffsetRow>((from, to) =>
+        supabase
           .from('wishlist_material_offsets')
           .select('entry_id, slot_ordinal, subject_uuid, priority_offset')
-          .in('entry_id', entries.map((e) => e.id)),
+          .in('entry_id', entries.map((e) => e.id))
+          .order('entry_id')
+          .order('slot_ordinal')
+          .range(from, to),
       );
       return { entries, offsets };
     },
@@ -86,22 +92,34 @@ export function useAllPresets() {
   return useQuery({
     queryKey: [...queryKeys.wishlist(userId), 'presets'] as const,
     queryFn: async (): Promise<WishlistPreset[]> => {
-      const heads = unwrap<
-        Array<{ id: number; item_uuid: string; name: string; is_default: boolean; mode: 'precise' | 'range' }>
-      >(
-        await supabase
+      const heads = await fetchAllPages<{
+        id: number;
+        item_uuid: string;
+        name: string;
+        is_default: boolean;
+        mode: 'precise' | 'range';
+      }>((from, to) =>
+        supabase
           .from('craft_presets')
           .select('id, item_uuid, name, is_default, mode')
-          .eq('user_id', userId),
+          .eq('user_id', userId)
+          .order('id')
+          .range(from, to),
       );
       if (heads.length === 0) return [];
-      const values = unwrap<
-        Array<{ preset_id: number; ordinal: number; quality: number; quality_max: number | null }>
-      >(
-        await supabase
+      const values = await fetchAllPages<{
+        preset_id: number;
+        ordinal: number;
+        quality: number;
+        quality_max: number | null;
+      }>((from, to) =>
+        supabase
           .from('craft_preset_values')
           .select('preset_id, ordinal, quality, quality_max')
-          .in('preset_id', heads.map((h) => h.id)),
+          .in('preset_id', heads.map((h) => h.id))
+          .order('preset_id')
+          .order('ordinal')
+          .range(from, to),
       );
       return heads.map((h) => ({
         ...h,

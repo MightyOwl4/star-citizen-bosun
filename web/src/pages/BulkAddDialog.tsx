@@ -24,6 +24,8 @@ interface Subject {
   uuid: string;
   name: string;
   meta: string;
+  /** pieces for items and gem materials; SCU otherwise */
+  unit: 'scu' | 'count';
 }
 
 interface RowState {
@@ -44,11 +46,13 @@ export function BulkAddDialog({
   resources,
   materials,
   items = [],
+  pieceMaterials,
   storageLocations,
   allTiers,
   recordedBuild,
   title = 'Add materials',
   fixedItemQuality,
+  fixedMaterialQuality,
   onClose,
 }: {
   /** The subject pool — exactly the materials the tier table displays. */
@@ -57,6 +61,9 @@ export function BulkAddDialog({
   materials: MaterialRow[];
   /** Item subjects (the Stash's pool) — counted in pieces. */
   items?: ItemRow[];
+  /** Material uuids counted in PIECES (hand-gathered gems): their
+   * quantity field asks for pcs and the SCU/cSCU mode skips them. */
+  pieceMaterials?: ReadonlySet<string>;
   storageLocations: LocationRow[];
   allTiers: QualityTierRow[];
   recordedBuild: string;
@@ -67,6 +74,12 @@ export function BulkAddDialog({
    * by design, feature 012). Material rows keep their tier pickers.
    */
   fixedItemQuality?: number;
+  /**
+   * Stamp every MATERIAL row instead of asking (the Commodities flow,
+   * 023: flat stock has no quality — rows record at the shop quality
+   * q0 to honor the mandatory-quality rule). No quality control shows.
+   */
+  fixedMaterialQuality?: number;
   onClose: () => void;
 }) {
   const upsert = useUpsertHolding();
@@ -96,15 +109,17 @@ export function BulkAddDialog({
         uuid: m.uuid,
         name: displayMaterialName(m.name),
         meta: m.kind.replace('_', ' '),
+        unit: pieceMaterials?.has(m.uuid) ? ('count' as const) : ('scu' as const),
       })),
       ...items.map((i) => ({
         kind: 'item' as const,
         uuid: i.uuid,
         name: i.name,
         meta: i.type_label ?? 'item',
+        unit: 'count' as const,
       })),
     ],
-    [resources, items],
+    [resources, items, pieceMaterials],
   );
 
   // legal quality choices per subject: the gradation ladder (raw-ore
@@ -113,7 +128,8 @@ export function BulkAddDialog({
   // material can have them (018; pre-018 snapshots fall back to the
   // old ad-hoc q0 append).
   const tiersFor = useMemo(() => {
-    const choicesFor = makeQualityChoicesFor(allTiers, materials);
+    // q0 shop stock is the Commodities shelf's business (023b)
+    const choicesFor = makeQualityChoicesFor(allTiers, materials, { shop: false });
     return (s: Subject): number[] =>
       // items have no tier constants — free 0–1000 entry
       s.kind === 'item' ? [] : choicesFor(s.uuid, s.name);
@@ -138,8 +154,13 @@ export function BulkAddDialog({
       const touched = r.subject !== null || r.query !== '' || r.qty !== '' || r.quality !== '';
       if (!touched) continue;
       const qty = Number(r.qty);
+      // the stamp for this row's kind, when the flow fixes one
       const stamped =
-        r.subject?.kind === 'item' && fixedItemQuality !== undefined;
+        r.subject === null
+          ? undefined
+          : r.subject.kind === 'item'
+            ? fixedItemQuality
+            : fixedMaterialQuality;
       const tiers = r.subject ? tiersFor(r.subject) : [];
       // r.quality '' would coerce to 0 — q0 is legal, empty is not.
       // Subjects without synced tier constants (orphan harvestables
@@ -147,7 +168,7 @@ export function BulkAddDialog({
       // unknown-quality stock poisons every downstream computation
       // (user call 2026-07-22 — quality is mandatory for materials).
       const qualityOk =
-        stamped ||
+        stamped !== undefined ||
         (tiers.length === 0
           ? freeQualityValid(r.quality)
           : r.quality !== '' && tiers.includes(Number(r.quality)));
@@ -157,12 +178,12 @@ export function BulkAddDialog({
       }
       entries.push({
         subject: r.subject,
-        quality: stamped ? fixedItemQuality : Number(r.quality),
+        quality: stamped ?? Number(r.quality),
         qty,
       });
     }
     return { entries, incomplete };
-  }, [rows, tiersFor, fixedItemQuality]);
+  }, [rows, tiersFor, fixedItemQuality, fixedMaterialQuality]);
 
   const canSubmit =
     location !== null && validated.entries.length > 0 && validated.incomplete === 0 && !busy;
@@ -271,7 +292,12 @@ export function BulkAddDialog({
                     )}
                   />
                 )}
-                {r.subject !== null &&
+                {fixedMaterialQuality !== undefined && r.subject?.kind !== 'item' ? (
+                  // commodities flow (023): flat stock, no quality
+                  // asked — no control even on the blank trailing row;
+                  // picked rows record at the fixed shop quality
+                  null
+                ) : r.subject !== null &&
                 r.subject.kind === 'item' &&
                 fixedItemQuality !== undefined ? (
                   // loot flow: unknown provenance = the q500 default
@@ -309,7 +335,7 @@ export function BulkAddDialog({
                     <option value="">q…</option>
                     {tiers.map((t) => (
                       <option key={t} value={t}>
-                        {t === 0 ? 'q0 (shop)' : `q${t}`}
+                        {`q${t}`}
                       </option>
                     ))}
                   </select>
@@ -318,7 +344,7 @@ export function BulkAddDialog({
                   className={styles.qty}
                   data-qty={r.id}
                   placeholder={
-                    r.subject?.kind === 'item'
+                    r.subject?.unit === 'count'
                       ? 'pcs'
                       : unitMode === 'scu' ? 'SCU' : 'cSCU'
                   }

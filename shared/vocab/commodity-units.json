@@ -1,0 +1,4 @@
+{
+  "description": "Commodities counted in PIECES rather than SCU (023). The rule is: the wiki's has_harvestables flag (hand-gathered plants) OR this list — curation fills the wiki's gaps, synced data wins where it speaks. Keyed by base commodity name. Ranta Dung: picked up as units in-game, yet the wiki carries none of its harvest data (all gather flags false), so it lands here (user call 2026-08-20). Everything not flagged and not listed is SCU cargo. NOTE: holdings rows keep the schema's nominal 'scu' label for materials — the quantity MEANS pieces for these, exactly the gem precedent; the UI decides the unit per material.",
+  "pieces": ["Ranta Dung"]
+}

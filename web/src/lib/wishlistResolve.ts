@@ -54,7 +54,7 @@ export function makeStopsFor(
     list.push({ index: t.tier_index, value: t.quality_value });
     byMaterial.set(t.material_uuid, list);
   }
-  const specials = specialsByMaterial(allTiers);
+  const specials = specialsByMaterial(allTiers, materials);
   const rawByRefined = new Map(
     materials
       .filter((m) => m.refines_to_uuid !== null)

@@ -129,6 +129,9 @@ describe('aggregateCraftingMaterials', () => {
       holding({ id: 4, material_uuid: REFINED, quality: null, quantity: 0.5 }),
       // gems held as ITEM-kind, joined via items.commodity_uuid
       holding({ id: 5, item_uuid: GEM, unit: 'count', quality: 965, quantity: 20 }),
+      // q0 shop-bought metal is the Commodities shelf's row (023b):
+      // not a fake T0 here, not in the total either
+      holding({ id: 6, material_uuid: REFINED, quality: 0, quantity: 40 }),
     ];
     const rows = aggregateCraftingMaterials(holdings, materials, [gemItem], tiers);
 

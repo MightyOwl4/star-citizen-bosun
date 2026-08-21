@@ -19,6 +19,7 @@ export function StorageTabs({ action }: { action?: ReactNode }) {
       tabs={[
         { to: '/storage/materials', label: 'Materials' },
         { to: '/storage/stash', label: 'Stash' },
+        { to: '/storage/commodities', label: 'Commodities' },
         { to: '/storage/logistics', label: 'Logistics', badge: active },
         { to: '/storage/refinement', label: 'Refinement log' },
       ]}

@@ -25,7 +25,7 @@ import {
   normalizeLocations,
   normalizeVehicles,
 } from './normalize.ts';
-import { applyMigrations, makePool, type Channel, type Trigger } from './db.ts';
+import { applyMigrations, makePool, noopIfComplete, type Channel, type Trigger } from './db.ts';
 import { loadKnownImageDims, measureImages } from './images.ts';
 import { writeSnapshot } from './db.ts';
 import { extractCrafting, fetchScmdbCrafting } from './scmdb.ts';
@@ -47,6 +47,21 @@ const trigger = args.trigger as Trigger;
 console.log(`[sync] pulling blueprints (channel param: ${channel})…`);
 const { build, records } = await fetchAllBlueprints();
 console.log(`[sync] got ${records.length} blueprints @ ${build}`);
+
+// Bail before the expensive stages when this build is already
+// snapshotted — the common case for a scheduled run (see noopIfComplete).
+const pool = args['dry-run'] ? null : makePool();
+if (pool && args['apply-migrations']) {
+  await applyMigrations(pool, new URL('../../../supabase/migrations', import.meta.url).pathname);
+}
+if (pool && !args.force) {
+  const existingId = await noopIfComplete(pool, channel, build, trigger);
+  if (existingId !== null) {
+    await pool.end();
+    console.log(`[sync] ${channel} ${build} already complete (version ${existingId}) — no-op, skipping enrichment`);
+    process.exit(0);
+  }
+}
 
 const snapshot = normalize(build, records);
 console.log(`[sync] pulling locations…`);
@@ -171,10 +186,8 @@ if (args['dry-run']) {
   process.exit(0);
 }
 
-const pool = makePool();
-if (args['apply-migrations']) {
-  await applyMigrations(pool, new URL('../../../supabase/migrations', import.meta.url).pathname);
-}
+// pool is non-null past the dry-run exit above
+if (!pool) throw new Error('unreachable: no pool outside dry-run');
 
 // Guard against silently gutting crafting data: the scmdb dumps 403
 // GH-runner IPs (Cloudflare blocks datacenter ranges), which used to

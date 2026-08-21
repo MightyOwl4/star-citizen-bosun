@@ -9,6 +9,7 @@ import vocab from '../../../shared/vocab/quality-tiers.json';
 import { baseMaterialName } from '@/lib/elementCodes';
 
 const TIERS: Record<string, (number | null)[]> = vocab.tiers;
+const DISMANTLE: string[] = vocab.dismantle;
 
 export interface CuratedTier {
   /** tier index T0–T7 — holds even when earlier tiers are unobserved */
@@ -25,4 +26,13 @@ export function curatedQualityTiers(name: string): CuratedTier[] | null {
   const ladder = TIERS[baseMaterialName(name)];
   if (!ladder) return null;
   return ladder.flatMap((value, index) => (value === null ? [] : [{ index, value }]));
+}
+
+/**
+ * q500-capable per curation (018) — materials the wiki's
+ * dismantle_returns miss despite real in-game dismantle output
+ * (Sadaryx). Additive only; synced dismantle rows always win.
+ */
+export function curatedDismantleCapable(name: string): boolean {
+  return DISMANTLE.includes(baseMaterialName(name));
 }

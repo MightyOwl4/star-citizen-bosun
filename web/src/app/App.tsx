@@ -17,6 +17,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
 }
 import { HomePage } from '@/pages/HomePage';
 import { ChangelogPage } from '@/pages/ChangelogPage';
+import { CommoditiesPage } from '@/pages/CommoditiesPage';
 import { CraftingPage } from '@/pages/CraftingPage';
 import { CraftingDetailPage } from '@/pages/CraftingDetailPage';
 import { LogisticsPage } from '@/pages/LogisticsPage';
@@ -52,6 +53,10 @@ export function App() {
         <Route
           path="/storage/stash"
           element={<RequireAuth><StashPage /></RequireAuth>}
+        />
+        <Route
+          path="/storage/commodities"
+          element={<RequireAuth><CommoditiesPage /></RequireAuth>}
         />
         <Route
           path="/storage/logistics"

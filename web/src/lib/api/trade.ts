@@ -7,13 +7,16 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
+import { fetchAllPages } from '@/lib/api/paging';
 import {
   createTransitWithCargo,
   mergeCargoIntoHoldings,
   type Transit,
 } from '@/lib/api/logistics';
+import { holdingsChanged } from '@/lib/api/holdingsMutations';
 import { planHoldingDecrements, type TransitPick } from '@/lib/logistics';
 import { lineAmount, planCargoDecrements, type CargoPick } from '@/lib/trade';
+import { round2 } from '@/lib/quantity';
 import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
 import type { TradeLineRow, TradeRow } from '@/types/trade';
@@ -33,24 +36,27 @@ export function useTrades() {
   return useQuery({
     queryKey: queryKeys.trades(userId),
     queryFn: async (): Promise<Trade[]> => {
-      const trades = unwrap<TradeRow[]>(
-        await supabase
+      const trades = await fetchAllPages<TradeRow>((from, to) =>
+        supabase
           .from('trades')
           .select(
             'id, user_id, direction, facility, peer_handle, location_uuid, transit_id, recorded_build, traded_at',
           )
           .eq('user_id', userId)
-          .order('traded_at', { ascending: false }),
+          .order('traded_at', { ascending: false })
+          .order('id', { ascending: false })
+          .range(from, to),
       );
       if (trades.length === 0) return [];
-      const lines = unwrap<TradeLineRow[]>(
-        await supabase
+      const lines = await fetchAllPages<TradeLineRow>((from, to) =>
+        supabase
           .from('trade_lines')
           .select(
             'id, trade_id, material_uuid, item_uuid, quality, quantity, unit, unit_price, amount',
           )
           .in('trade_id', trades.map((t) => t.id))
-          .order('id'),
+          .order('id')
+          .range(from, to),
       );
       return trades.map((t) => ({
         ...t,
@@ -193,7 +199,7 @@ export function useRecordSell() {
     onSuccess: (_data, input) => {
       qc.invalidateQueries({ queryKey: queryKeys.trades(userId) });
       if (input.source === 'location') {
-        qc.invalidateQueries({ queryKey: queryKeys.materials.holdings(userId) });
+        holdingsChanged(qc, userId);
       } else {
         qc.invalidateQueries({ queryKey: queryKeys.transits(userId) });
       }
@@ -333,7 +339,6 @@ export function useRecordBuy() {
       for (const l of input.lines) {
         if (dest.kind === 'location') {
           await mergeCargoIntoHoldings(
-            userId,
             {
               material_uuid: l.material_uuid,
               item_uuid: l.item_uuid,
@@ -353,7 +358,7 @@ export function useRecordBuy() {
     onSuccess: (_data, input) => {
       qc.invalidateQueries({ queryKey: queryKeys.trades(userId) });
       if (input.destination.kind === 'location') {
-        qc.invalidateQueries({ queryKey: queryKeys.materials.holdings(userId) });
+        holdingsChanged(qc, userId);
       } else {
         qc.invalidateQueries({ queryKey: queryKeys.transits(userId) });
       }
@@ -378,7 +383,7 @@ export function useDeleteTrade() {
           if (trade.direction === 'buy') {
             await removeStock(userId, trade, l);
           } else {
-            await returnStock(userId, trade, l);
+            await returnStock(trade, l);
           }
         }
       }
@@ -391,7 +396,7 @@ export function useDeleteTrade() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.trades(userId) });
-      qc.invalidateQueries({ queryKey: queryKeys.materials.holdings(userId) });
+      holdingsChanged(qc, userId);
       qc.invalidateQueries({ queryKey: queryKeys.transits(userId) });
     },
   });
@@ -463,7 +468,7 @@ async function decrementRows(
   const need = Number(l.quantity);
   if (have + 1e-9 < need) throw new Error(movedMessage);
   const row = rows[0];
-  const rest = Math.round((Number(row.quantity) - need) * 100) / 100;
+  const rest = round2(Number(row.quantity) - need);
   if (rest > 0) {
     unwrap(
       await supabase.from(table).update({ quantity: rest }).eq('id', row.id).select('id'),
@@ -474,7 +479,7 @@ async function decrementRows(
 }
 
 /** Inverse of a SELL line: put the sold quantity back where it was. */
-async function returnStock(userId: string, trade: Trade, l: TradeLineRow): Promise<void> {
+async function returnStock(trade: Trade, l: TradeLineRow): Promise<void> {
   const draft = {
     material_uuid: l.material_uuid,
     item_uuid: l.item_uuid,
@@ -507,5 +512,5 @@ async function returnStock(userId: string, trade: Trade, l: TradeLineRow): Promi
   if (trade.location_uuid === null) {
     throw new Error('no original location on record — roll back manually');
   }
-  await mergeCargoIntoHoldings(userId, draft, trade.location_uuid);
+  await mergeCargoIntoHoldings(draft, trade.location_uuid);
 }

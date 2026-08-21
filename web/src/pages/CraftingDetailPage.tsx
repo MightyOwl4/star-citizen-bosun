@@ -20,6 +20,7 @@ import { useAddWishlistEntry } from '@/lib/api/wishlist';
 import { useIntegration } from '@/lib/api/integrations';
 import { useAllQualityTiers, useHoldings } from '@/lib/api/materials';
 import { uniqueItemByCommodity } from '@/lib/wishlistAllocation';
+import { storageLocationsOf } from '@/lib/locationPicker';
 import { CraftItemDialog, type CraftSlotLine } from './CraftItemDialog';
 import {
   useCraftPresets,
@@ -74,7 +75,7 @@ export function CraftingDetailPage() {
   // claim the gem ITEM — the wishlist's bridge, reused for deduction
   const itemByCommodity = useMemo(() => uniqueItemByCommodity(items), [items]);
   const storageLocations = useMemo(
-    () => catalogLocations.filter((l) => l.has_storage && !l.name.includes('PLACEHOLDER')),
+    () => storageLocationsOf(catalogLocations),
     [catalogLocations],
   );
   const output = bp ? (itemsByUuid.get(bp.output_item_uuid) ?? null) : null;
@@ -129,7 +130,7 @@ export function CraftingDetailPage() {
       list.push({ index: t.tier_index, value: t.quality_value });
       tiersByMaterial.set(t.material_uuid, list);
     }
-    const specials = specialsByMaterial(allTiers);
+    const specials = specialsByMaterial(allTiers, materials);
     return slots
       .filter((s) => s.blueprint_uuid === bp.uuid)
       .sort((a, b) => a.ordinal - b.ordinal)
@@ -199,7 +200,7 @@ export function CraftingDetailPage() {
           code,
         };
       });
-  }, [bp, slots, options, modifiers, allTiers, materialsByUuid, itemsByUuid, rawByRefined]);
+  }, [bp, slots, options, modifiers, allTiers, materials, materialsByUuid, itemsByUuid, rawByRefined]);
 
   // ---- slider state (011: precise/range is a global switch,
   // orthogonal to snap/free; qualities holds the precise value or the

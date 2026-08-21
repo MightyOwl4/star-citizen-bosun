@@ -11,6 +11,18 @@ import type { LocationRow } from '@/types/crafting';
 
 export const RECENT_LOCATIONS_CAP = 5;
 
+/** CIG's junk records ride the synced catalog under two markers:
+ * "<= PLACEHOLDER =>" and "<= UNINITIALIZED =>" (the latter surfaced
+ * 2026-08-17 when 019's open-on-click list sorted "<=" above "A" —
+ * the old type-to-match picker only hid it by accident). */
+export const isRealLocation = (l: LocationRow): boolean =>
+  !l.name.includes('PLACEHOLDER') && !l.name.includes('UNINITIALIZED');
+
+/** THE storage-picker pool: every page builds it from this one
+ * predicate — junk filtering must never be a per-page copy again. */
+export const storageLocationsOf = (locations: readonly LocationRow[]): LocationRow[] =>
+  locations.filter((l) => l.has_storage && isRealLocation(l));
+
 export function parseRecentLocations(csv: string): string[] {
   return csv
     .split(',')

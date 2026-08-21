@@ -23,6 +23,18 @@ describe('buildBulkPayloads', () => {
     ]);
   });
 
+  it('piece-counted MATERIALS (gems like Sadaryx) ignore the cSCU divisor', () => {
+    // the Materials view holds gems under the material uuid but counts
+    // them in pieces — 5 Sadaryx must never become 0.05 (2026-08-20)
+    const SADARYX = { kind: 'material' as const, uuid: 'm-sad', name: 'Sadaryx', unit: 'count' as const };
+    const out = buildBulkPayloads(
+      [{ subject: SADARYX, quality: 865, qty: 5 }], 'cscu', 'loc-1', '4.9.0',
+    );
+    expect(out[0]).toEqual(
+      expect.objectContaining({ material_uuid: 'm-sad', quantity: 5 }),
+    );
+  });
+
   it('scu mode passes material quantities through', () => {
     const out = buildBulkPayloads(
       [{ subject: STIL, quality: 681, qty: 2.88 }], 'scu', 'loc-1', '4.9.0',

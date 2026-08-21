@@ -28,12 +28,34 @@
 }
 
 .dateInput,
-.materialSelect {
+.qInput {
   @include mixins.control;
 
   width: auto;
   padding: 1px var(--space-1);
   font-size: 0.8rem;
+}
+
+.qInput {
+  width: 4.5em;
+  font-family: var(--font-mono);
+}
+
+// material filter: the trade log's chip + picker idiom
+.matChip {
+  @include mixins.chip;
+  @include mixins.chip-active;
+}
+
+.matPicker {
+  flex: 0 1 180px;
+  min-width: 140px;
+}
+
+.clearBtn {
+  @include mixins.btn-ghost;
+
+  font-size: 0.78rem;
 }
 
 .pager {
@@ -114,11 +136,17 @@
   gap: 1px;
 }
 
-.yieldRow {
+.yieldRow,
+.yieldRowDim {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 70px 110px;
   gap: var(--space-2);
   font-size: 0.85rem;
+}
+
+// sibling yields of a matching order that miss the filter themselves
+.yieldRowDim {
+  opacity: 0.45;
 }
 
 .yieldName {

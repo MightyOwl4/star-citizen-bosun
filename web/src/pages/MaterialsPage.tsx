@@ -16,6 +16,7 @@ import { RefineryOrdersPanel } from './RefineryOrdersPanel';
 import { StorageTabs } from './StorageTabs';
 import { displayMaterialName } from '@/lib/elementCodes';
 import { fuzzyFilter, fuzzyScore, WORD_START_SCORE } from '@/lib/fuzzy';
+import { storageLocationsOf } from '@/lib/locationPicker';
 import { round2 } from '@/lib/quantity';
 import { usePreferences } from '@/app/settings';
 import { useCurrentBuild } from '@/lib/currentBuild';
@@ -40,9 +41,9 @@ export function MaterialsPage() {
   const materialsByUuid = useMemo(() => new Map(materials.map((m) => [m.uuid, m])), [materials]);
   // Only places with actual inventory storage (hangars/pads/freight
   // elevators — 00012) are valid for holdings; clinics etc. stay out,
-  // as do the source's unnamed "<= PLACEHOLDER =>" records.
+  // as do the source's junk records (see storageLocationsOf).
   const storageLocations = useMemo(
-    () => locations.filter((l) => l.has_storage && !l.name.includes('PLACEHOLDER')),
+    () => storageLocationsOf(locations),
     [locations],
   );
 
@@ -93,6 +94,12 @@ export function MaterialsPage() {
     });
     return aggregateCraftingMaterials(net, materials, items, allTiers);
   }, [filteredHoldings, materials, items, allTiers, reserved, excludeReserved]);
+  // gems count in pieces — the dialog must not ask for SCU or apply
+  // the cSCU divisor to them
+  const pieceMaterials = useMemo(
+    () => new Set(craftingRows.filter((r) => r.unit === 'count').map((r) => r.material.uuid)),
+    [craftingRows],
+  );
   // Word-start strictness: a FILTER for "iron" must match Iron, not
   // Stileron — unlike the typo-tolerant search boxes.
   const visibleRows = useMemo(() => {
@@ -252,6 +259,7 @@ export function MaterialsPage() {
       {bulkOpen && (
         <BulkAddDialog
           resources={craftingRows.map((r) => r.material)}
+          pieceMaterials={pieceMaterials}
           materials={materials}
           storageLocations={storageLocations}
           allTiers={allTiers}

@@ -13,6 +13,9 @@ export interface BulkSubject {
   kind: 'material' | 'item';
   uuid: string;
   name: string;
+  /** material subjects counted in PIECES (hand-gathered gems) — the
+   * SCU/cSCU mode never touches them; absent = SCU */
+  unit?: 'scu' | 'count';
 }
 
 export interface BulkEntry {
@@ -32,7 +35,8 @@ export function buildBulkPayloads(
   const merged = new Map<string, UpsertHoldingInput>();
   for (const e of entries) {
     const isMaterial = e.subject.kind === 'material';
-    const quantity = isMaterial && unitMode === 'cscu' ? e.qty / 100 : e.qty;
+    const inScu = isMaterial && (e.subject.unit ?? 'scu') === 'scu';
+    const quantity = inScu && unitMode === 'cscu' ? e.qty / 100 : e.qty;
     const key = `${e.subject.kind}:${e.subject.uuid}:${e.quality}`;
     const existing = merged.get(key);
     if (existing) {

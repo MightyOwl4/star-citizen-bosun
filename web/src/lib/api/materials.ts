@@ -7,11 +7,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
 import { fetchAllPages } from '@/lib/api/paging';
+import { holdingsChanged } from '@/lib/api/holdingsMutations';
 import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
 import type { CompositionRow, HoldingRow, QualityTierRow } from '@/types/materials';
 import type { EdgeRow, ItemRow, MaterialRow } from '@/types/crafting';
+import { craftingFamilyFor, isShopRefined, rawForMap } from '@/lib/materialFamily';
 import { tierIndexFor } from '@/lib/quality';
+import { SHOP_QUALITY } from '@/lib/specialTiers';
+import { round2 } from '@/lib/quantity';
 
 function unwrap<T>(result: { data: T | null; error: { message: string } | null }): T {
   if (result.error) throw new Error(result.error.message);
@@ -137,44 +141,27 @@ export interface UpsertHoldingInput {
 /**
  * Merge-on-entry (FR-008): if a holding with the exact
  * (subject, location, quality) already exists, quantities are summed;
- * otherwise a new row is created. Read-then-write is fine at
- * single-user scale; revisit with a DB function when auth arrives.
+ * otherwise a new row is created. One atomic upsert_holding() call
+ * (00042) — the sum happens server-side in numeric, so concurrent
+ * devices can't double-write and floats can't drift.
  */
 export function useUpsertHolding() {
   const userId = currentUserId();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: UpsertHoldingInput) => {
-      let query = supabase
-        .from('holdings')
-        .select('id, quantity')
-        .eq('user_id', userId)
-        .eq('location_uuid', input.location_uuid);
-      query =
-        input.material_uuid !== null
-          ? query.eq('material_uuid', input.material_uuid)
-          : query.eq('item_uuid', input.item_uuid);
-      query = input.quality === null ? query.is('quality', null) : query.eq('quality', input.quality);
-      const existing = unwrap<{ id: number; quantity: number }[]>(await query);
-
-      if (existing.length > 0) {
-        unwrap(
-          await supabase
-            .from('holdings')
-            .update({ quantity: Number(existing[0].quantity) + input.quantity })
-            .eq('id', existing[0].id)
-            .select('id'),
-        );
-      } else {
-        unwrap(
-          await supabase
-            .from('holdings')
-            .insert({ ...input, user_id: userId })
-            .select('id'),
-        );
-      }
+      const { error } = await supabase.rpc('upsert_holding', {
+        p_material_uuid: input.material_uuid,
+        p_item_uuid: input.item_uuid,
+        p_location_uuid: input.location_uuid,
+        p_quality: input.quality,
+        p_quantity: round2(input.quantity),
+        p_unit: input.unit,
+        p_recorded_build: input.recorded_build,
+      });
+      if (error) throw new Error(error.message);
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.materials.holdings(userId) }),
+    onSuccess: () => holdingsChanged(qc, userId),
   });
 }
 
@@ -184,10 +171,14 @@ export function useSetHoldingQuantity() {
   return useMutation({
     mutationFn: async ({ id, quantity }: { id: number; quantity: number }) => {
       unwrap(
-        await supabase.from('holdings').update({ quantity }).eq('id', id).select('id'),
+        await supabase
+          .from('holdings')
+          .update({ quantity: round2(quantity) })
+          .eq('id', id)
+          .select('id'),
       );
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.materials.holdings(userId) }),
+    onSuccess: () => holdingsChanged(qc, userId),
   });
 }
 
@@ -198,7 +189,7 @@ export function useDeleteHolding() {
     mutationFn: async (id: number) => {
       unwrap(await supabase.from('holdings').delete().eq('id', id).select('id'));
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.materials.holdings(userId) }),
+    onSuccess: () => holdingsChanged(qc, userId),
   });
 }
 
@@ -268,44 +259,18 @@ export function aggregateCraftingMaterials(
   // units, not SCU.
   const gemMaterials = new Set(itemToCommodity.values());
 
-  // raw ore uuid per refined output — the tier-constant tables are keyed
-  // by the RAW ore (deposit data), while rows are the refined forms.
-  const rawFor = new Map<string, string>();
-  for (const m of materials) {
-    if (m.refines_to_uuid) rawFor.set(m.refines_to_uuid, m.uuid);
-  }
-
-  // Refinery-byproduct pseudo-commodities carrying the (Mineral) suffix
-  // upstream but not manageable crafting materials (user-vetoed).
-  const EXCLUDED = ['Inert Materials', 'Mixed Mining'];
+  const rawFor = rawForMap(materials);
 
   const rows = new Map<string, CraftingMaterialRow>();
   for (const material of materials) {
-    if (EXCLUDED.some((x) => material.name.startsWith(x))) continue;
-    // The inventory manages REFINED output (bagged raw ore is
-    // inaccessible; refinery output is what gets held/screenshotted):
-    // the Minerals group rows are refine-targets. Orphan raw ores whose
-    // refined counterpart is missing upstream (Jaclium, Saldynium) stand
-    // in as themselves until the catalog links them. Harvestable gems
-    // are Minerals that neither refine nor are refine-targets.
-    const isMineral =
-      (rawFor.has(material.uuid) &&
-        // refine-targets outside the mineral families (e.g. salvage →
-        // Construction Materials (ProcessedGoods)) are not minerals
-        ['Metal', 'Mineral', 'Nonmetal'].includes(material.category ?? '')) ||
-      (material.kind === 'raw_resource' &&
-        material.refines_to_uuid === null &&
-        (material.category === 'Ore' || material.category === 'Raw_Minerals'));
-    const isHarvest =
-      !isMineral &&
-      material.category === 'Mineral' &&
-      material.refines_to_uuid === null &&
-      !rawFor.has(material.uuid);
-    if (!isMineral && !isHarvest) continue;
+    // one shared gate with Commodities (023): family null means "not a
+    // crafting material" — those rows live on the Commodities shelf
+    const family = craftingFamilyFor(material, rawFor);
+    if (family === null) continue;
     rows.set(material.uuid, {
       material,
-      group: isMineral ? 'mineral' : 'hand',
-      unit: !isMineral && gemMaterials.has(material.uuid) ? 'count' : 'scu',
+      group: family,
+      unit: family === 'hand' && gemMaterials.has(material.uuid) ? 'count' : 'scu',
       perTier: Array.from({ length: 8 }, () => null),
       unspecified: 0,
       total: 0,
@@ -320,6 +285,9 @@ export function aggregateCraftingMaterials(
     const uuid = materialUuidFor(h);
     const row = uuid ? rows.get(uuid) : undefined;
     if (!row) continue;
+    // q0 shop stock of a refined metal is Commodities' row, not a
+    // fake T0 here (023b) — excluded entirely, totals included
+    if (h.quality === SHOP_QUALITY && isShopRefined(row.material, rawFor)) continue;
     const qty = Number(h.quantity);
     const lockedQty = reserved?.get(h.id) ?? 0;
     row.total += qty;

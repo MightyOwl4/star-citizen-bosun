@@ -7,8 +7,10 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
+import { fetchAllPages } from '@/lib/api/paging';
 import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
+import { holdingsChanged } from '@/lib/api/holdingsMutations';
 import {
   cargoFromPicks,
   planHoldingDecrements,
@@ -32,22 +34,26 @@ export function useTransits() {
   return useQuery({
     queryKey: queryKeys.transits(userId),
     queryFn: async (): Promise<Transit[]> => {
-      const transits = unwrap<TransitRow[]>(
-        await supabase
+      const transits = await fetchAllPages<TransitRow>((from, to) =>
+        supabase
           .from('transits')
           .select(
             'id, user_id, means, carrier, origin_uuid, destination_uuid, status, started_at, ended_at',
           )
           .eq('user_id', userId)
-          .order('started_at', { ascending: false }),
+          .order('started_at', { ascending: false })
+          .order('id', { ascending: false })
+          .range(from, to),
       );
       if (transits.length === 0) return [];
-      const cargo = unwrap<TransitCargoRow[]>(
-        await supabase
+      const cargo = await fetchAllPages<TransitCargoRow>((from, to) =>
+        supabase
           .from('transit_cargo')
           .select('id, transit_id, material_uuid, item_uuid, quality, quantity, unit, recorded_build')
           .in('transit_id', transits.map((t) => t.id))
-          .order('quality'),
+          .order('quality')
+          .order('id')
+          .range(from, to),
       );
       return transits.map((t) => ({
         ...t,
@@ -78,48 +84,22 @@ async function insertTransit(
   return created.id;
 }
 
-/** Read-merge-write one cargo row into holdings at a location. */
+/** Merge one cargo row into holdings at a location — one atomic
+ * upsert_holding() call (00042); auth.uid() scopes the row. */
 export async function mergeCargoIntoHoldings(
-  userId: string,
   cargo: CargoDraft,
   locationUuid: string,
 ): Promise<void> {
-  let query = supabase
-    .from('holdings')
-    .select('id, quantity')
-    .eq('user_id', userId)
-    .eq('location_uuid', locationUuid);
-  query =
-    cargo.material_uuid !== null
-      ? query.eq('material_uuid', cargo.material_uuid)
-      : query.eq('item_uuid', cargo.item_uuid);
-  query = cargo.quality === null ? query.is('quality', null) : query.eq('quality', cargo.quality);
-  const existing = unwrap<Array<{ id: number; quantity: number }>>(await query);
-  if (existing[0]) {
-    unwrap(
-      await supabase
-        .from('holdings')
-        .update({ quantity: Number(existing[0].quantity) + Number(cargo.quantity) })
-        .eq('id', existing[0].id)
-        .select('id'),
-    );
-  } else {
-    unwrap(
-      await supabase
-        .from('holdings')
-        .insert({
-          user_id: userId,
-          material_uuid: cargo.material_uuid,
-          item_uuid: cargo.item_uuid,
-          location_uuid: locationUuid,
-          quality: cargo.quality,
-          quantity: cargo.quantity,
-          unit: cargo.unit,
-          recorded_build: cargo.recorded_build,
-        })
-        .select('id'),
-    );
-  }
+  const { error } = await supabase.rpc('upsert_holding', {
+    p_material_uuid: cargo.material_uuid,
+    p_item_uuid: cargo.item_uuid,
+    p_location_uuid: locationUuid,
+    p_quality: cargo.quality,
+    p_quantity: cargo.quantity,
+    p_unit: cargo.unit,
+    p_recorded_build: cargo.recorded_build,
+  });
+  if (error) throw new Error(error.message);
 }
 
 export interface CreateTransitInput {
@@ -167,7 +147,7 @@ export function useCreateTransit() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.transits(userId) });
-      qc.invalidateQueries({ queryKey: queryKeys.materials.holdings(userId) });
+      holdingsChanged(qc, userId);
     },
   });
 }
@@ -188,7 +168,7 @@ export function useCompleteTransit() {
   return useMutation({
     mutationFn: async (transit: Transit) => {
       for (const c of transit.cargo) {
-        await mergeCargoIntoHoldings(userId, c, transit.destination_uuid);
+        await mergeCargoIntoHoldings(c, transit.destination_uuid);
       }
       unwrap(
         await supabase
@@ -200,7 +180,7 @@ export function useCompleteTransit() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.transits(userId) });
-      qc.invalidateQueries({ queryKey: queryKeys.materials.holdings(userId) });
+      holdingsChanged(qc, userId);
     },
   });
 }
