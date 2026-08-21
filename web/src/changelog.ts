@@ -25,7 +25,7 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     version: '0.4.8',
-    date: '2026-08-20',
+    date: '2026-08-22',
     title: 'The Ranta Dung Club',
     sections: [
       {
