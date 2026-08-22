@@ -24,6 +24,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.4.9',
+    date: '2026-08-23',
+    title: 'Where Is It, Exactly',
+    sections: [
+      {
+        heading: 'Commodities',
+        items: [
+          'The Commodities table gains the location filter Materials always had: pick a place and every row narrows to what sits there — one cell, one total, no tail. With "meaningful rows only" on, that is your shelf at that location and nothing else.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.4.8',
     date: '2026-08-22',
     title: 'The Ranta Dung Club',
@@ -32,7 +45,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         heading: 'Commodities get a room of their own',
         items: [
           'A whole universe of goods lived outside the app until today: everything you gather, buy, haul, and sell as-is — gases, halogens, alloys, synthetics, processed goods, food, vice, organics, waste, ship restock supplies. None of it has a quality ladder, a refinery run, or a blueprint slot, so none of it fit Materials. Storage grows a fifth tab, Commodities, where all of it finally has shelves.',
-          'The table thinks in locations, not qualities: each commodity’s row shows where it sits, busiest stash first, folding the long tail into “and X SCU at Y other locations”. The pin opens the full per-location list. The familiar name filter, location filter, and meaningful-rows switch carry over from Materials.',
+          'The table thinks in locations, not qualities: each commodity’s row shows where it sits, busiest stash first, folding the long tail into “and X SCU at Y other locations”. The pin opens the full per-location list. The familiar name filter and the meaningful-rows switch carry over from Materials.',
           'Adding is two fields — what and how much. No quality asked, because these goods simply don’t have one.',
           'Inert Materials and Mixed Mining, long barred from Materials as non-craftables, are welcome here — sellable refinery leftovers are exactly what this shelf is for.',
           'And yes: Ranta Dung is trackable now. The club that named this gap finally gets its room.',
