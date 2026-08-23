@@ -24,6 +24,27 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.6.1',
+    date: '2026-08-24',
+    title: 'Loose Ends',
+    sections: [
+      {
+        heading: 'Fleet',
+        items: [
+          'The equip dialog no longer offers a unit that is already equipped on another ship — taking it would have quietly stripped that ship. Units parked on other hulls now read "aboard <ship>" instead of "(unknown location)".',
+          'Locked ports show only when the hull has no changeable port of that type: capital cores stay listed read-only, but the MOLE\'s three per-cab radar dummies are gone — bones, not components.',
+        ],
+      },
+      {
+        heading: 'Crafting',
+        items: [
+          'Mining lasers show Impact Force — their primary — in the product stats table (combined delta; the beam-by-beam mapping is still unverified in-game, so no fabricated base value).',
+          'The "Add craft" patch picker offers every patch since crafting landed in Alpha 4.7 — 4.7, 4.8, 4.9 — not just the versions Bosun has synced.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.6.0',
     date: '2026-08-24',
     title: 'Fleet Week',

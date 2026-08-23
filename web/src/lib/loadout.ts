@@ -85,11 +85,22 @@ export function kindForType(itemType: string): ComponentKind {
 
 /** a port of a loadout type — shown; changeable only when editable.
  * Capital hulls lock their core components (Polaris: Glacis, Serac,
- * Stellate) — still worth listing, as read-only, so the kit is visible. */
-export function isLoadoutPort(port: VehiclePortRow): boolean {
+ * Stellate) — still worth listing, as read-only, so the kit is
+ * visible. But a locked port only earns a row when the hull offers NO
+ * editable port of that type: with an editable sibling present the
+ * locked ones are bones, not components (the MOLE carries one real
+ * radar and three per-cab `hardpoint_radar_cab_*` dummies). */
+export function isLoadoutPort(
+  port: VehiclePortRow,
+  /** port types with at least one editable port on this hull */
+  editableTypes: ReadonlySet<string> = new Set(),
+): boolean {
   if (port.port_type === null || !(port.port_type in PORT_ITEM_TYPE)) return false;
-  // weapons/lasers only when editable (a fixed gun port is just a child of its mount)
-  if (!port.editable) return groupForType(PORT_ITEM_TYPE[port.port_type]) !== 'offence' && port.port_type !== 'WeaponMining';
+  if (!port.editable) {
+    // weapons/lasers only when editable (a fixed gun port is just a child of its mount)
+    if (groupForType(PORT_ITEM_TYPE[port.port_type]) === 'offence' || port.port_type === 'WeaponMining') return false;
+    return !editableTypes.has(port.port_type);
+  }
   return true;
 }
 
@@ -176,9 +187,12 @@ export function loadoutView(
   // leaves (a remote turret with two guns, a cab with several lasers).
   // Single-leaf mounts stay hidden — the gun or laser stands for them,
   // as every configurator does it; a laser then heads its own modules.
+  const editableTypes = new Set(
+    ports.filter((p) => p.editable && p.port_type !== null).map((p) => p.port_type!),
+  );
   const leafCount = new Map<number, number>();
   for (const p of ports) {
-    if (!isLoadoutPort(p)) continue;
+    if (!isLoadoutPort(p, editableTypes)) continue;
     for (let a = p.parent_ordinal; a !== null; a = byOrdinal.get(a)?.parent_ordinal ?? null) {
       leafCount.set(a, (leafCount.get(a) ?? 0) + 1);
     }
@@ -191,7 +205,7 @@ export function loadoutView(
   };
 
   const leaves = ports
-    .filter(isLoadoutPort)
+    .filter((p) => isLoadoutPort(p, editableTypes))
     .map((port) => {
       const itemType = PORT_ITEM_TYPE[port.port_type!];
       return { port, itemType, group: groupForType(itemType), mount: listedMount(port) };
@@ -289,15 +303,17 @@ export function stashCandidates(
   holdings: readonly HoldingRow[],
   itemsByUuid: Map<string, ItemRow>,
   shipId: string,
-  /** links per holding id across this ship's slots */
+  /** links per holding id across ALL ships' slots (useFleetLoadouts) */
   linksByHolding: ReadonlyMap<number, number> = new Map(),
 ): StashCandidate[] {
   const out: StashCandidate[] = [];
   for (const h of holdings) {
     if (h.item_uuid === null || Number(h.quantity) <= 0) continue;
     const aboard = h.location_uuid === shipId;
-    // a merged aboard holding of quantity n backs n links; fully linked = nothing free
-    if (aboard && (linksByHolding.get(h.id) ?? 0) >= Number(h.quantity)) continue;
+    // a merged holding of quantity n backs n links — anywhere in the
+    // fleet. Fully linked = nothing free: a unit equipped on ANOTHER
+    // ship must not be offered (equipping would quietly strip it).
+    if ((linksByHolding.get(h.id) ?? 0) >= Number(h.quantity)) continue;
     const item = itemsByUuid.get(h.item_uuid);
     if (!item || !slotAccepts(slot, item)) continue;
     out.push({ holding: h, item, aboard });

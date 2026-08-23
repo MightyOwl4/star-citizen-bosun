@@ -105,6 +105,8 @@ describe('candidates', () => {
     // the unlinked unit already aboard leads; a fully linked one is not offered
     expect(stashCandidates(shield.slot, holdings, items, SHIP).map((c) => [c.holding.id, c.aboard])).toEqual([[3, true], [2, false], [1, false]]);
     expect(stashCandidates(shield.slot, holdings, items, SHIP, new Map([[3, 1]])).map((c) => c.holding.id)).toEqual([2, 1]);
+    // linked on ANOTHER ship (not aboard here) — never offered
+    expect(stashCandidates(shield.slot, holdings, items, SHIP, new Map([[1, 1]])).map((c) => c.holding.id)).toEqual([3, 2]);
     expect(catalogCandidates(shield.slot, [...items.values()]).map((i) => i.name)).toEqual(['Bulwark', 'FR-66']);
     expect(catalogCandidates(laser.slot, [...items.values()]).map((i) => i.name)).toEqual(['Arbor MH2', 'Helix II']);
     expect(aboardHoldings(SHIP, holdings).map((h) => h.id)).toEqual([3]);
@@ -131,4 +133,18 @@ describe('listed mounts', () => {
       ['4', false, 1, 'CF-447 Rhino'],
     ]);
   });
+});
+
+it('locked ports hide when an editable sibling of the type exists (MOLE cab radars); list when none does (capital cores)', () => {
+  const ports = [
+    port({ ordinal: 1, name: 'hardpoint_radar', port_type: 'Radar', editable: true, equipped_item_uuid: null, equipped_item_name: 'Surveyor' }),
+    port({ ordinal: 2, name: 'hardpoint_radar_cab_front', port_type: 'Radar', editable: false, equipped_item_uuid: null, equipped_item_name: 'Radar' }),
+    port({ ordinal: 3, name: 'hardpoint_shield_generator', port_type: 'Shield', editable: false }),
+  ];
+  const views = loadoutView(ports, [], new Map(), new Map());
+  // one radar (the editable one), and the locked shield still listed — no editable Shield on this hull
+  expect(views.map((v) => [v.slot.key, v.slot.locked])).toEqual([
+    ['1', false],
+    ['3', true],
+  ]);
 });
