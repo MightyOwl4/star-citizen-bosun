@@ -1,0 +1,31 @@
+# UEX market listings sync (feature 024): per-material listing
+# snapshots + listings, kept forever, classified and blended into one
+# estimate per (material, quality, buy|sell). Daily, after UEX's
+# 00:09 UTC snapshot. Same secrets as prices.yml; without the token
+# the script skips gracefully. ~400 UEX calls throttled under the
+# 120/min quota — the job takes a few minutes.
+name: market
+
+on:
+  schedule:
+    - cron: '23 1 * * *'
+  workflow_dispatch:
+
+jobs:
+  sync-market:
+    runs-on: ubuntu-latest
+    if: ${{ vars.DATA_SYNC_ENABLED == 'true' }}
+    defaults:
+      run:
+        working-directory: tools/data-sync
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Sync UEX market listings
+        env:
+          DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+          UEX_API_TOKEN: ${{ secrets.UEX_API_TOKEN }}
+        run: npm run sync:market

@@ -56,6 +56,8 @@ export const queryKeys = {
   prices: {
     market: ['prices', 'market'] as const,
     commodities: ['prices', 'commodities'] as const,
+    // feature 024 — daily, per (material, exact quality, op)
+    estimates: ['prices', 'estimates'] as const,
   },
   trades: (userId: string) => ['trades', userId] as const,
   // hourly cron-written, global like prices

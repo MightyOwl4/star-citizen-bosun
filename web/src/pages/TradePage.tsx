@@ -15,7 +15,7 @@ import {
 } from '@/lib/api/materials';
 import { useTransits } from '@/lib/api/logistics';
 import { useWishlistReservations } from '@/lib/api/reservations';
-import { useCommodityAverages, useMarketAverages } from '@/lib/api/prices';
+import { useCommodityAverages, useMarketAverages, useMarketEstimates } from '@/lib/api/prices';
 import { buildPriceBook } from '@/lib/trade';
 import { storageLocationsOf } from '@/lib/locationPicker';
 import { TradeDialog } from './TradeDialog';
@@ -39,6 +39,7 @@ export function TradePage() {
   const { data: transits = [] } = useTransits();
   const { data: marketPrices = [] } = useMarketAverages();
   const { data: commodityPrices = [] } = useCommodityAverages();
+  const { data: estimates = [] } = useMarketEstimates();
   // wishlist reservations: locked lines / free-stock view on the table
   const reserved = useWishlistReservations(versionId);
 
@@ -59,8 +60,8 @@ export function TradePage() {
     [items],
   );
   const book = useMemo(
-    () => buildPriceBook(marketPrices, commodityPrices),
-    [marketPrices, commodityPrices],
+    () => buildPriceBook(marketPrices, commodityPrices, estimates),
+    [marketPrices, commodityPrices, estimates],
   );
   // the buy picker offers the same curated universe as the Materials
   // table / bulk-add — one row per manageable form, no raw/refined

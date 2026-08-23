@@ -10,6 +10,7 @@ import { useMemo, useState } from 'react';
 import { useGameVersion } from '@/app/gameVersion';
 import { usePreferences } from '@/app/settings';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
+import { LocationPicker } from '@/components/LocationPicker/LocationPicker';
 import { useLocations, useMaterials } from '@/lib/api/crafting';
 import { useAllQualityTiers, useHoldings } from '@/lib/api/materials';
 import { aggregateCommodities } from '@/lib/commodities';
@@ -46,21 +47,36 @@ export function CommoditiesPage() {
   const [addOpen, setAddOpen] = useState(false);
   const [nameFilter, setNameFilter] = useState('');
   const [namePicked, setNamePicked] = useState<string | null>(null);
+  const [filterLocUuid, setFilterLocUuid] = useState<string | null>(null);
   const prefs = usePreferences();
   const [meaningfulOnly, setMeaningfulOnly] = useState(() => prefs.meaningfulRowsDefault);
+
+  // the location filter scopes the holdings BEFORE aggregation (the
+  // Materials idiom): rows keep only that location's cell and total,
+  // and meaningful-only then hides what's stored elsewhere
+  const scopedRows = useMemo(
+    () =>
+      filterLocUuid
+        ? aggregateCommodities(
+            holdings.filter((h) => h.location_uuid === filterLocUuid),
+            materials,
+          )
+        : rows,
+    [rows, holdings, materials, filterLocUuid],
+  );
 
   const visibleRows = useMemo(() => {
     // word-start strictness, like the Materials filter: "oz" finds Oza,
     // not every -oz- substring
     let out = nameFilter.trim()
-      ? rows.filter(
+      ? scopedRows.filter(
           (r) =>
             fuzzyScore(nameFilter, displayMaterialName(r.material.name)) >= WORD_START_SCORE,
         )
-      : rows;
+      : scopedRows;
     if (meaningfulOnly) out = out.filter((r) => r.total > 0);
     return out;
-  }, [rows, nameFilter, meaningfulOnly]);
+  }, [scopedRows, nameFilter, meaningfulOnly]);
 
   const nameSuggestions = useMemo(() => {
     if (!nameFilter.trim()) return [];
@@ -115,6 +131,14 @@ export function CommoditiesPage() {
               />
             )}
           </div>
+          <div className={styles.field}>
+            <LocationPicker
+              locations={storageLocations}
+              picked={filterLocUuid ? (locationsByUuid.get(filterLocUuid) ?? null) : null}
+              onPick={(l) => setFilterLocUuid(l?.uuid ?? null)}
+              placeholder="Location…"
+            />
+          </div>
           <label
             className={styles.switchWrap}
             title="Hide commodities with nothing held"
@@ -136,7 +160,9 @@ export function CommoditiesPage() {
         {!isPending && visibleRows.length === 0 && (
           <p className={styles.hint}>
             {meaningfulOnly && !nameFilter.trim()
-              ? 'Nothing held yet — add commodities, or flip the switch to browse the full catalog.'
+              ? filterLocUuid
+                ? 'Nothing held at this location — pick another, or flip the switch to browse the full catalog.'
+                : 'Nothing held yet — add commodities, or flip the switch to browse the full catalog.'
               : 'No commodities match.'}
           </p>
         )}

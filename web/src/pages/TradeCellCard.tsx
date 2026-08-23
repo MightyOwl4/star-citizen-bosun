@@ -11,7 +11,7 @@ import { displayMaterialName, elementCodeFor } from '@/lib/elementCodes';
 import { formatQty } from '@/lib/quantity';
 import { tierIndexFor, tierTitle, uexBracketFor } from '@/lib/quality';
 import { resolveScanSignature } from '@/lib/scanSignatures';
-import { CONFIDENT_LISTINGS_MIN, type PriceBook } from '@/lib/trade';
+import { CONFIDENT_LISTINGS_MIN, nearestEstimate, type PriceBook } from '@/lib/trade';
 import type { MaterialRow } from '@/types/crafting';
 import styles from './TradeCellCard.module.scss';
 
@@ -43,9 +43,37 @@ export function TradeCellCard({
   const code = elementCodeFor(material.name) ?? '?';
   const bracket = quality === null ? 0 : uexBracketFor(quality);
   const marketRow = book.marketSell.get(`${material.uuid}|${bracket}`);
+  const estimate = nearestEstimate(book.estimateSell.get(material.uuid), quality);
   const kioskUnit = book.terminalSell.get(material.uuid) ?? null;
-  const uexUnit = marketRow ? Number(marketRow.price_avg_month ?? marketRow.price_avg) : null;
+  const uexUnit = estimate
+    ? Number(estimate.price_per_scu)
+    : marketRow
+      ? Number(marketRow.price_avg_month ?? marketRow.price_avg)
+      : null;
   const listings = marketRow?.listings_count ?? 0;
+  // 024: the estimate's evidence line — "n listings · m storefront · k sold-out ignored"
+  const evidence = estimate
+    ? [
+        `${estimate.n_reliable + estimate.n_unclassified} listing${
+          estimate.n_reliable + estimate.n_unclassified === 1 ? '' : 's'
+        }${estimate.n_reliable ? ` (${estimate.n_reliable} reliable)` : ''}`,
+        estimate.n_storefront ? `${estimate.n_storefront} storefront` : null,
+        estimate.n_sold_out ? `${estimate.n_sold_out} sold-out` : null,
+        estimate.n_excluded - estimate.n_storefront - estimate.n_sold_out > 0
+          ? `${estimate.n_excluded - estimate.n_storefront - estimate.n_sold_out} other`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(' · ') + (estimate.n_excluded ? ' ignored' : '')
+    : null;
+  const windowLabel = estimate
+    ? {
+        week: 'this patch, last week',
+        month: 'this patch, last month',
+        previous_patch: 'PREVIOUS patch, first week',
+        benchmark: `long-term benchmark: ${estimate.benchmark_days} day${estimate.benchmark_days === 1 ? '' : 's'} across ${estimate.benchmark_patches} patch${estimate.benchmark_patches === 1 ? '' : 'es'}`,
+      }[estimate.blend_window]
+    : null;
   const perUnit = unit === 'scu' ? '/SCU' : '/unit';
   const qtyLabel = unit === 'scu' ? `${formatQty(quantity)} SCU` : `×${formatQty(quantity)}`;
   const tier = quality !== null ? tierIndexFor(quality) : -1;
@@ -57,11 +85,19 @@ export function TradeCellCard({
       kioskUnit !== null ? `${formatAuec(kioskUnit)} ${perUnit}` : '—',
       'commodity terminal average (quality-blind)',
     ],
-    [
-      `UEX avg${marketRow ? ` (${listings} offer${listings === 1 ? '' : 's'})` : ''}`,
-      uexUnit !== null ? `${formatAuec(uexUnit)} ${perUnit}` : '—',
-      `UEX marketplace 30d average for ${UEX_BRACKETS[bracket]} — ASKING prices across the active listings counted, not settled deals; below ${CONFIDENT_LISTINGS_MIN} offers it never lights up`,
-    ],
+    estimate
+      ? [
+          `UEX q${estimate.quality}${estimate.unreliable ? ' ⚠' : ''}`,
+          `${formatAuec(uexUnit!)} ${perUnit}`,
+          `Bosun's own estimate: weighted median of cleaned listings (${windowLabel})${
+            estimate.unreliable ? ` — unreliable: ${estimate.reason ?? 'thin evidence'}` : ''
+          }`,
+        ]
+      : [
+          `UEX avg${marketRow ? ` (${listings} offer${listings === 1 ? '' : 's'})` : ''}`,
+          uexUnit !== null ? `${formatAuec(uexUnit)} ${perUnit}` : '—',
+          `UEX marketplace 30d average for ${UEX_BRACKETS[bracket]} — ASKING prices across the active listings counted, not settled deals; below ${CONFIDENT_LISTINGS_MIN} offers it is flagged`,
+        ],
     [
       `Kiosk payout (${qtyLabel})`,
       kioskUnit !== null ? `${formatAuec(Math.round(quantity * kioskUnit))} aUEC` : '—',
@@ -72,6 +108,22 @@ export function TradeCellCard({
       'what the owned amount would fetch IF the asking prices held',
     ],
   ];
+  if (estimate?.benchmark !== null && estimate?.benchmark !== undefined && estimate.blend_window !== 'benchmark') {
+    rows.push([
+      'Long-term',
+      `${formatAuec(estimate.benchmark)} ${perUnit}`,
+      `Bosun's own daily medians across ${estimate.benchmark_patches} patch${estimate.benchmark_patches === 1 ? '' : 'es'} (${estimate.benchmark_days} days) — the benchmark a thin month would lean on`,
+    ]);
+  }
+  if (estimate && evidence) {
+    rows.push([
+      'Evidence',
+      evidence,
+      estimate.unreliable
+        ? `flagged: ${estimate.reason ?? 'thin evidence'}`
+        : 'listings behind the estimate after the storefront / sold-out / lot rules',
+    ]);
+  }
 
   return (
     <div className={styles.overlay} onClick={onClose}>

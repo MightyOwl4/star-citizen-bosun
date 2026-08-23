@@ -17,7 +17,12 @@ import { displayMaterialName, elementCodeFor } from '@/lib/elementCodes';
 import { usePreferences } from '@/app/settings';
 import { round2 } from '@/lib/quantity';
 import { resolveScanSignature } from '@/lib/scanSignatures';
-import { assessHoldings, tradeSignal, type PriceBook } from '@/lib/trade';
+import {
+  assessHoldings,
+  representativeQualities,
+  tradeSignal,
+  type PriceBook,
+} from '@/lib/trade';
 import {
   aggregateCraftingMaterials,
   type CraftingMaterialRow,
@@ -58,6 +63,10 @@ export function TradeMarketView({
   // off (default): reserved amounts ride along as locked second lines;
   // on: quantities and values are free stock only
   const [excludeReserved, setExcludeReserved] = useState(false);
+  // 024: every tier cell is priced, held or not; this switch also lists
+  // the materials you hold none of (default off — the table stays the
+  // size of your stock)
+  const [showUnheld, setShowUnheld] = useState(false);
 
   const effectiveHoldings = useMemo(() => {
     const min = qMin === '' ? null : Number(qMin);
@@ -100,7 +109,7 @@ export function TradeMarketView({
   // the Materials split, mirrored: minerals lead, harvestables follow,
   // alphabetical within each — and the WTS post keeps that order
   const held = rows
-    .filter((r) => r.total > 0)
+    .filter((r) => r.total > 0 || (showUnheld && representativeQualities([r.material.uuid], book).size > 0))
     .sort((a, b) =>
       displayMaterialName(a.material.name).localeCompare(
         displayMaterialName(b.material.name),
@@ -115,6 +124,7 @@ export function TradeMarketView({
   const toTableRow = (r: CraftingMaterialRow) => {
     const value = valueBySubject.get(r.material.uuid);
     const code = elementCodeFor(r.material.name);
+    const priced = representativeQualities([r.material.uuid], book);
     return {
       key: r.material.uuid,
       header: (
@@ -130,20 +140,21 @@ export function TradeMarketView({
           </span>
         </span>
       ),
-      perTier: r.perTier.map((cell) =>
-        cell === null
-          ? null
-          : {
-              ...cell,
-              trade: tradeSignal(
-                cell.quantity,
-                cell.qualityValue,
-                [r.material.uuid],
-                book,
-                prefs,
-              ),
-            },
-      ),
+      // held buckets carry totals; empty tiers with a known price get a
+      // per-SCU cell (024) — the market is visible regardless of stock
+      perTier: r.perTier.map((cell, tier) => {
+        if (cell !== null) {
+          return {
+            ...cell,
+            trade: tradeSignal(cell.quantity, cell.qualityValue, [r.material.uuid], book, prefs),
+          };
+        }
+        const rep = priced.get(tier);
+        if (!rep) return null;
+        const trade = tradeSignal(0, rep.quality, [r.material.uuid], book, prefs);
+        if (trade.uexUnit === null && trade.kioskUnit === null) return null;
+        return { quantity: 0, qualityValue: rep.fromEstimate ? rep.quality : null, trade };
+      }),
       total: r.total,
       reservedTotal: r.reservedTotal,
       unit: r.unit,
@@ -204,6 +215,21 @@ export function TradeMarketView({
           </span>
           free stock only
         </label>
+        <label
+          className={styles.switchWrap}
+          title="Also list materials you hold none of — market prices only"
+        >
+          <input
+            type="checkbox"
+            className={styles.switchInput}
+            checked={showUnheld}
+            onChange={(e) => setShowUnheld(e.target.checked)}
+          />
+          <span className={styles.switchTrack}>
+            <span className={styles.switchKnob} />
+          </span>
+          show unheld
+        </label>
         <span className={styles.grandTotal}>{formatAuec(totalValue)} aUEC</span>
       </div>
 
@@ -222,10 +248,14 @@ export function TradeMarketView({
               headerLabelCompact="Mat."
               onCellClick={(tableRow, tier) => {
                 const r = held.find((h) => h.material.uuid === tableRow.key);
-                const cell = r?.perTier[tier];
-                if (r && cell) {
+                if (!r) return;
+                const cell = r.perTier[tier];
+                if (cell) {
                   setCellCard({ row: r, quality: cell.qualityValue, quantity: cell.quantity });
+                  return;
                 }
+                const rep = representativeQualities([r.material.uuid], book).get(tier);
+                if (rep) setCellCard({ row: r, quality: rep.quality, quantity: 0 });
               }}
               rows={groupRows.map(toTableRow)}
             />

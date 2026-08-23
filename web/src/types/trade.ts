@@ -50,3 +50,31 @@ export interface TradeLineRow {
   /** line total as dealt */
   amount: number;
 }
+
+/**
+ * Bosun's own patch-aware market estimate per (material, EXACT
+ * quality, operation) — feature 024 (supabase/migrations/00043).
+ * Replaces the bracket average wherever one exists; `unreliable` +
+ * `reason` drive the warning glyph, never a dimmed cell.
+ */
+export interface MarketEstimateRow {
+  commodity_uuid: string;
+  quality: number;
+  operation: 'buy' | 'sell';
+  price_per_scu: number;
+  blend_window: 'week' | 'month' | 'previous_patch' | 'benchmark';
+  n_reliable: number;
+  n_unclassified: number;
+  n_storefront: number;
+  n_sold_out: number;
+  n_excluded: number;
+  spread: number | null;
+  unreliable: boolean;
+  reason: string | null;
+  computed_on: string;
+  /** 024b: long-term benchmark from Bosun's own daily medians, all patches */
+  benchmark: number | null;
+  benchmark_days: number;
+  benchmark_patches: number;
+  lifetime_listings: number;
+}

@@ -1,0 +1,5 @@
+{
+  "_comment": "Feature 024 — curated storefront overrides by UEX username (case-insensitive). deny = always a storefront, allow = never one. Wins over the heuristic either way.",
+  "allow": [],
+  "deny": []
+}

@@ -161,9 +161,16 @@ th.tierCol,
   font-weight: 700;
 }
 
-.uexMuted {
+.uexNeutral {
   color: var(--text-secondary);
-  opacity: 0.65;
+}
+
+// 024: reliability is a glyph, not dimness — colour stays on profitability
+.warnMark {
+  display: inline-block;
+  margin-left: 3px;
+  vertical-align: -1px;
+  color: var(--warning);
 }
 
 // ---- $compact (phone triage): tooltips still carry the ranges; the

@@ -103,6 +103,27 @@ describe('mapping + resolution', () => {
     expect(rawRow).toBe(STILERON_RAW);
   });
 
+  it('the name decides raw vs refined before kind (Iron (Metal) is kind raw_resource in the wiki)', () => {
+    const IRON = 'dddddddd-0000-4000-8000-000000000001';
+    const IRON_ORE = 'dddddddd-0000-4000-8000-000000000002';
+    const ironCatalog = [
+      { uuid: IRON_ORE, name: 'Iron (Ore) (UnrefinedOres)', kind: 'raw_resource' },
+      { uuid: IRON, name: 'Iron (Metal)', kind: 'raw_resource' },
+    ];
+    const { linkByItemId } = mapCommodities([
+      { id: 44, uuid: null, id_item: 5918, name: 'Iron', is_raw: 0, price_buy: null, price_sell: null },
+      { id: 45, uuid: null, id_item: 5919, name: 'Iron (Ore)', is_raw: 1, price_buy: null, price_sell: null },
+    ]);
+    const resolve = buildUuidResolver(ironCatalog, linkByItemId);
+    const row = (id: number) => ({
+      item_uuid: null, item_name: null, uex_item_id: id, quality_tier: 1, operation: 'sell' as const,
+      listings_count: 1, price_avg: 1, price_avg_week: null, price_avg_month: null, currency: null,
+      unit: null, game_version: null,
+    });
+    expect(resolve(row(5918))).toBe(IRON);
+    expect(resolve(row(5919))).toBe(IRON_ORE);
+  });
+
   it('fills commodity averages by name; unknown names stay null', () => {
     const { averages, flagsById } = mapCommodities(commoditiesFixture);
     const resolved = resolveCommodityAverages(averages, catalog, flagsById);

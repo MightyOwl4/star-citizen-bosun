@@ -156,6 +156,19 @@ export interface UexCommodityLink {
   isRaw: boolean;
 }
 
+/**
+ * Raw vs refined form of a catalog material. The NAME decides first —
+ * "(Ore)", "(Raw)", "Unrefined" — because the wiki files refined metals
+ * like "Iron (Metal)" under kind raw_resource too (live finding
+ * 2026-08-23: Iron prices landed on the ore); `kind` is the fallback for
+ * names that carry no hint.
+ */
+export function isRawMaterial(m: { name: string; kind: string }): boolean {
+  if (/\((ore|raw)\)|unrefined/i.test(m.name)) return true;
+  if (/\((metal|mineral|gem|processedgoods|refined)\)/i.test(m.name)) return false;
+  return m.kind === 'raw_resource';
+}
+
 /** "Stileron (Metal)" / "Stileron (Ore) (UnrefinedOres)" → "stileron" */
 export function normalizeCommodityName(name: string): string {
   return name.toLowerCase().replace(/\s*\([^)]*\)/g, '').trim();
@@ -175,7 +188,7 @@ export function buildUuidResolver(
   for (const m of materials) {
     const base = normalizeCommodityName(m.name);
     const slot = byBase.get(base) ?? { refined: null, raw: null };
-    if (m.kind === 'raw_resource') slot.raw ??= m.uuid;
+    if (isRawMaterial(m)) slot.raw ??= m.uuid;
     else slot.refined ??= m.uuid;
     byBase.set(base, slot);
   }
@@ -263,7 +276,7 @@ export function resolveCommodityAverages(
   for (const m of materials) {
     const base = normalizeCommodityName(m.name);
     const slot = byBase.get(base) ?? { refined: null, raw: null };
-    if (m.kind === 'raw_resource') slot.raw ??= m.uuid;
+    if (isRawMaterial(m)) slot.raw ??= m.uuid;
     else slot.refined ??= m.uuid;
     byBase.set(base, slot);
   }

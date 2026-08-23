@@ -24,6 +24,43 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.5.0',
+    date: '2026-08-23',
+    title: 'UEX: Asks Are Not Deals — trying to get more reliable averages',
+    sections: [
+      {
+        heading: 'Market prices, done properly',
+        items: [
+          'Bosun now keeps its own player-market history. Every day it records each UEX listing it can see — exact quality, patch, seller, free text — forever, instead of leaning on UEX bracket averages that forget everything after a month.',
+          'Listings that should not price anything no longer do: sold-out listings, storefront accounts (flagged by behaviour plus a curated list), crafted gear cross-tagged to its material, and per-lot prices on fractional boxes that cannot be normalised. Listings that show real turnover — quantity changing day to day, a quick sale, a price cut — count double.',
+          'The price you see is a patch-aware median: this patch\'s last week leads, its last month damps, and at a patch boundary the previous patch\'s FIRST week stands in — never its end-of-patch dump. Bracket averages remain only where no estimate exists yet.',
+          'Rare qualities get a long-term benchmark: Bosun\'s own daily medians across every patch it has seen (each patch\'s final-week dump left out). A month with one or two listings leans on it, the flag counts listings over the cell\'s lifetime, and when the live market runs far from the benchmark the live market wins — demand moved.',
+        ],
+      },
+      {
+        heading: 'Trade · Market',
+        items: [
+          'Every tier cell is priced, held or not — per SCU where the bucket is empty, totals where you hold stock. A "show unheld" switch lists the materials you hold none of.',
+          'Colour now means one thing: green when the UEX side clears your worth-the-trip bar against the kiosk, neutral otherwise. Thin or suspect evidence is a small warning glyph with the reason in its tooltip — a profitable-but-thin spot is green with a glyph, not greyed out.',
+          'The cell card names the evidence: how many listings stand behind the number, how many were ignored as storefront or sold-out, and which window produced it.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '0.4.9',
+    date: '2026-08-23',
+    title: 'Where Is It, Exactly',
+    sections: [
+      {
+        heading: 'Commodities',
+        items: [
+          'The Commodities table gains the location filter Materials always had: pick a place and every row narrows to what sits there — one cell, one total, no tail. With "meaningful rows only" on, that is your shelf at that location and nothing else.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.4.8',
     date: '2026-08-22',
     title: 'The Ranta Dung Club',

@@ -13,8 +13,19 @@ export interface TierCell {
   /** wishlist-reserved amount inside `quantity` — renders as a locked
    * second line under the primary quantity */
   reserved?: number;
-  /** kiosk vs UEX bucket totals + the user's worth-the-trip verdict */
-  trade?: { kioskTotal: number | null; uexTotal: number | null; worth: boolean };
+  /** kiosk vs UEX bucket totals + the user's worth-the-trip verdict.
+   * With `quantity` 0 the cell is a priced, empty bucket: it renders
+   * the per-SCU pair instead of totals (024). `unreliable` draws the
+   * warning glyph with `reason` as its tooltip — never a dimmed cell. */
+  trade?: {
+    kioskTotal: number | null;
+    uexTotal: number | null;
+    worth: boolean;
+    kioskUnit?: number | null;
+    uexUnit?: number | null;
+    unreliable?: boolean;
+    reason?: string | null;
+  };
 }
 
 export interface TierTableRow {
@@ -29,6 +40,18 @@ export interface TierTableRow {
   unit: 'scu' | 'count';
   /** optional trailing actions cell; column appears if any row has one */
   actions?: ReactNode;
+}
+
+function WarnIcon() {
+  return (
+    <svg width={10} height={10} viewBox="0 0 100 100" aria-hidden>
+      <g fill="none" stroke="currentColor" strokeWidth={11} strokeLinejoin="round" strokeLinecap="round">
+        <path d="M50,14 L92,86 L8,86 Z" />
+        <path d="M50,40 V60" />
+        <path d="M50,72 V73" />
+      </g>
+    </svg>
+  );
 }
 
 function LockIcon() {
@@ -101,7 +124,13 @@ export function TierTable({
                     >
                       {cell ? (
                         <>
-                          <span className={styles.qty}>{formatQty(cell.quantity)}</span>
+                          {cell.quantity > 0 ? (
+                            <span className={styles.qty}>{formatQty(cell.quantity)}</span>
+                          ) : (
+                            <span className={styles.zero} title="nothing held — market price only">
+                              ·
+                            </span>
+                          )}
                           {cell.qualityValue !== null && (
                             <span className={styles.q}>q{cell.qualityValue}</span>
                           )}
@@ -113,33 +142,44 @@ export function TierTable({
                               <LockIcon /> {formatQty(cell.reserved)}
                             </span>
                           )}
-                          {cell.trade &&
-                            (cell.trade.kioskTotal !== null || cell.trade.uexTotal !== null) && (
+                          {cell.trade && (() => {
+                            const t = cell.trade;
+                            const perScu = cell.quantity <= 0;
+                            const kiosk = perScu ? (t.kioskUnit ?? null) : t.kioskTotal;
+                            const uex = perScu ? (t.uexUnit ?? null) : t.uexTotal;
+                            if (kiosk === null && uex === null) return null;
+                            const what = perScu ? 'per SCU' : 'total';
+                            return (
                               <span className={styles.tradeLine}>
                                 <span
                                   className={styles.kioskPrice}
-                                  title="kiosk total (terminal average)"
+                                  title={`kiosk ${what} (terminal average)`}
                                 >
-                                  {cell.trade.kioskTotal !== null
-                                    ? formatAuecShort(cell.trade.kioskTotal)
-                                    : '·'}
+                                  {kiosk !== null ? formatAuecShort(kiosk) : '·'}
                                 </span>
                                 <span
-                                  className={
-                                    cell.trade.worth ? styles.uexWorth : styles.uexMuted
-                                  }
+                                  className={t.worth ? styles.uexWorth : styles.uexNeutral}
                                   title={
-                                    cell.trade.worth
-                                      ? 'UEX offers total — clears your worth-the-trip bar'
-                                      : 'UEX offers total — below your thresholds (or thin evidence)'
+                                    (t.worth
+                                      ? `UEX ${what} — clears your worth-the-trip bar`
+                                      : `UEX ${what} — below your thresholds`) +
+                                    (t.unreliable ? ` · unreliable: ${t.reason ?? 'thin evidence'}` : '')
                                   }
                                 >
-                                  {cell.trade.uexTotal !== null
-                                    ? formatAuecShort(cell.trade.uexTotal)
-                                    : '·'}
+                                  {uex !== null ? formatAuecShort(uex) : '·'}
+                                  {t.unreliable && uex !== null && (
+                                    <span
+                                      className={styles.warnMark}
+                                      title={`unreliable price: ${t.reason ?? 'thin evidence'}`}
+                                      data-testid="warn-mark"
+                                    >
+                                      <WarnIcon />
+                                    </span>
+                                  )}
                                 </span>
                               </span>
-                            )}
+                            );
+                          })()}
                         </>
                       ) : (
                         <span className={styles.zero}>·</span>
