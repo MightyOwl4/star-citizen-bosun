@@ -24,6 +24,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.5.1',
+    date: '2026-08-23',
+    title: 'What Does q907 Go For',
+    sections: [
+      {
+        heading: 'Trade · Market',
+        items: [
+          'A "per SCU" switch flips the table between two views. Off (default): stock assessment — totals for what you hold, blank where you hold nothing, because zero is valid math. On: the market price per SCU in every tier cell, held or not — the number people actually ask each other for. "Show unheld" lives under it and lists the materials you hold none of.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.5.0',
     date: '2026-08-23',
     title: 'UEX: Asks Are Not Deals — trying to get more reliable averages',
@@ -40,7 +53,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       {
         heading: 'Trade · Market',
         items: [
-          'A "per SCU" switch flips the table from stock assessment (totals for what you hold, blank where you hold nothing) to market prices per SCU in every tier cell, held or not — the "what does q907 go for?" view. In that mode a "show unheld" switch lists the materials you hold none of.',
+          'Every tier cell is priced, held or not — per SCU where the bucket is empty, totals where you hold stock. A "show unheld" switch lists the materials you hold none of.',
           'Colour now means one thing: green when the UEX side clears your worth-the-trip bar against the kiosk, neutral otherwise. Thin or suspect evidence is a small warning glyph with the reason in its tooltip — a profitable-but-thin spot is green with a glyph, not greyed out.',
           'The cell card names the evidence: how many listings stand behind the number, how many were ignored as storefront or sold-out, and which window produced it.',
         ],
