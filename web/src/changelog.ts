@@ -26,7 +26,7 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     version: '0.5.0',
     date: '2026-08-23',
-    title: 'Asks Are Not Deals',
+    title: 'UEX: Asks Are Not Deals — trying to get more reliable averages',
     sections: [
       {
         heading: 'Market prices, done properly',
