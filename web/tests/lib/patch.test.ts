@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { patchNewer, patchOf, samePatch } from '@/lib/patch';
+import { CRAFTING_SINCE, patchNewer, patchOf, patchRange, samePatch } from '@/lib/patch';
 
 describe('patchOf — patch identity is the short version', () => {
   it('extracts the short version from a full build string', () => {
@@ -53,4 +53,12 @@ describe('patchNewer — the banner only fires forward', () => {
     expect(patchNewer('EPTU-weird', '4.9')).toBe(false);
     expect(patchNewer('4.10', '')).toBe(false);
   });
+});
+
+it('patchRange: every patch since crafting landed, same major only', () => {
+  expect(patchRange(CRAFTING_SINCE, '4.9.0-LIVE.12232306')).toEqual(['4.7', '4.8', '4.9']);
+  expect(patchRange('4.7', '4.7')).toEqual(['4.7']);
+  expect(patchRange('4.7', '5.0')).toEqual([]); // major jump: synced versions take over
+  expect(patchRange('4.7', '4.6')).toEqual([]);
+  expect(patchRange('4.7', 'garbage')).toEqual([]);
 });

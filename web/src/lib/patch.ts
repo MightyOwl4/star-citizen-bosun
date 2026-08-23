@@ -24,6 +24,25 @@ const numericPatch = (s: string): number[] | null => {
 
 /** Is `a` a strictly newer patch than `b`? Non-numeric identities are
  * never "newer" — a junk feed value must not raise the banner. */
+/**
+ * Crafting landed in Alpha 4.7 "Welcome to the Rock" (2026-03-24) —
+ * no crafted item can predate it, so patch pickers for crafted gear
+ * start here.
+ */
+export const CRAFTING_SINCE = '4.7';
+
+/** every patch from `since` through `current`, same major only:
+ * patchRange('4.7', '4.9.0-LIVE.x') → ['4.7', '4.8', '4.9']. A major
+ * jump returns [] — by then the synced versions carry the list. */
+export function patchRange(since: string, current: string): string[] {
+  const a = numericPatch(since);
+  const b = numericPatch(current);
+  if (a === null || b === null || a[0] !== b[0] || (b[1] ?? 0) < (a[1] ?? 0)) return [];
+  const out: string[] = [];
+  for (let m = a[1] ?? 0; m <= (b[1] ?? 0); m++) out.push(`${a[0]}.${m}`);
+  return out;
+}
+
 export function patchNewer(a: string, b: string): boolean {
   const pa = numericPatch(a);
   const pb = numericPatch(b);

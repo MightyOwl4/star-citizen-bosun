@@ -11,7 +11,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { LocationPicker } from '@/components/LocationPicker/LocationPicker';
 import { useGameVersions } from '@/lib/api/crafting';
 import { useCraftItem } from '@/lib/api/stash';
-import { patchNewer, patchOf } from '@/lib/patch';
+import { CRAFTING_SINCE, patchNewer, patchOf, patchRange } from '@/lib/patch';
 import { formatQty } from '@/lib/quantity';
 import { planCraftDeductions, type CraftIngredient } from '@/lib/stash';
 import type { HoldingRow } from '@/types/materials';
@@ -55,6 +55,9 @@ export function CraftItemDialog({
   const knownPatches = useMemo(() => {
     const seen = new Set<string>([patchOf(recordedBuild)]);
     for (const v of gameVersions) seen.add(patchOf(v.build));
+    // every patch since crafting landed (4.7) — the DB only knows the
+    // versions Bosun has synced, but items were crafted before that
+    for (const p of patchRange(CRAFTING_SINCE, recordedBuild)) seen.add(p);
     // numeric-aware, newest first ("4.10" before "4.9")
     return [...seen]
       .filter(Boolean)
