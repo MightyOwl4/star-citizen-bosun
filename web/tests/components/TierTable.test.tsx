@@ -46,3 +46,26 @@ it('fires onCellClick for populated cells only', () => {
   fireEvent.click(screen.getAllByText('·')[0]);
   expect(onCellClick).toHaveBeenCalledTimes(1);
 });
+
+it('prices an empty bucket per SCU and flags unreliable prices with a glyph, not dimness (024)', () => {
+  const perTier = Array.from({ length: 8 }, () => null) as TierTableRow['perTier'][number][];
+  perTier[5] = {
+    quantity: 0,
+    qualityValue: 907,
+    trade: { kioskTotal: 0, uexTotal: 0, worth: true, kioskUnit: 120_000, uexUnit: 4_000_000, unreliable: true, reason: '2 listings' },
+  };
+  perTier[2] = {
+    quantity: 3,
+    qualityValue: 517,
+    trade: { kioskTotal: 360_000, uexTotal: 2_370_000, worth: false, unreliable: false, reason: null },
+  };
+  render(<TierTable headerLabel="M" rows={[row({ perTier, total: 3 })]} />);
+  // per-SCU pair for the empty bucket, titled as such
+  expect(screen.getByTitle('kiosk per SCU (terminal average)')).toHaveTextContent('120k');
+  const uex = screen.getByTitle(/UEX per SCU — clears your worth-the-trip bar · unreliable: 2 listings/);
+  expect(uex).toHaveTextContent('4M');
+  expect(screen.getByTestId('warn-mark')).toHaveAttribute('title', 'unreliable price: 2 listings');
+  // the held bucket: totals, neutral (not dimmed), no glyph
+  expect(screen.getByTitle('UEX total — below your thresholds')).toHaveTextContent('2.37M');
+  expect(screen.getAllByTestId('warn-mark')).toHaveLength(1);
+});

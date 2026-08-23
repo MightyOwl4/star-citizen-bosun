@@ -4,10 +4,10 @@
  * arithmetic (locations and transits both allow partial subtraction).
  */
 import { patchOf } from '@/lib/patch';
-import { uexBracketFor } from '@/lib/quality';
+import { QUALITY_BRACKETS, tierIndexFor, uexBracketFor } from '@/lib/quality';
 import { round2 } from '@/lib/quantity';
 import type { HoldingRow, TransitCargoRow } from '@/types/materials';
-import type { CommodityAvgRow, MarketPriceRow } from '@/types/trade';
+import type { CommodityAvgRow, MarketEstimateRow, MarketPriceRow } from '@/types/trade';
 
 /** Below this many active listings a market average is weak evidence. */
 export const CONFIDENT_LISTINGS_MIN = 3;
@@ -24,11 +24,15 @@ export interface PriceBook {
   marketBuy: Map<string, MarketPriceRow>;
   /** terminal buy baseline keyed by commodity uuid */
   terminalBuy: Map<string, number>;
+  /** Bosun's own estimates (024) per material, ascending quality */
+  estimateSell: Map<string, MarketEstimateRow[]>;
+  estimateBuy: Map<string, MarketEstimateRow[]>;
 }
 
 export function buildPriceBook(
   market: MarketPriceRow[],
   commodities: CommodityAvgRow[],
+  estimates: MarketEstimateRow[] = [],
 ): PriceBook {
   const marketSell = new Map<string, MarketPriceRow>();
   const marketBuy = new Map<string, MarketPriceRow>();
@@ -37,6 +41,17 @@ export function buildPriceBook(
       `${m.item_uuid}|${m.quality_tier}`,
       m,
     );
+  }
+  const estimateSell = new Map<string, MarketEstimateRow[]>();
+  const estimateBuy = new Map<string, MarketEstimateRow[]>();
+  for (const e of estimates) {
+    const map = e.operation === 'sell' ? estimateSell : estimateBuy;
+    const arr = map.get(e.commodity_uuid) ?? [];
+    arr.push(e);
+    map.set(e.commodity_uuid, arr);
+  }
+  for (const arr of [...estimateSell.values(), ...estimateBuy.values()]) {
+    arr.sort((a, b) => a.quality - b.quality);
   }
   const terminalSell = new Map<string, number>();
   const terminalBuy = new Map<string, number>();
@@ -49,24 +64,54 @@ export function buildPriceBook(
       terminalBuy.set(c.commodity_uuid, Number(c.price_buy_avg));
     }
   }
-  return { marketSell, terminalSell, marketBuy, terminalBuy };
+  return { marketSell, terminalSell, marketBuy, terminalBuy, estimateSell, estimateBuy };
 }
 
 export interface ResolvedPrice {
   unitPrice: number | null;
   source: 'market' | 'terminal' | null;
-  /** true when the price rests on fewer listings than the threshold */
+  /** true when the price is flagged — thin listings, wide spread,
+   * previous-patch data (024) or fewer bracket listings than the
+   * threshold. Shown as a warning glyph, never as a dimmed number. */
   lowEvidence: boolean;
+  /** why it is flagged ("2 listings · 1 storefront ignored"); null when not */
+  reason: string | null;
 }
 
 /**
- * Preference order: confident marketplace bracket average (30d window,
- * falling back to the current one) → terminal baseline → weak market
- * average (flagged) → nothing. `uuids` lists every uuid the subject is
- * known by (a gem holding: item uuid + its commodity uuid).
+ * The estimate for a quality: the nearest estimated quality inside the
+ * same UEX bracket (q907 answers for q905; q970 never answers for
+ * q907). Ties go to the higher quality.
+ */
+export function nearestEstimate(
+  list: MarketEstimateRow[] | undefined,
+  quality: number | null,
+): MarketEstimateRow | null {
+  if (!list || quality === null) return null;
+  const bracket = uexBracketFor(quality);
+  let best: MarketEstimateRow | null = null;
+  for (const e of list) {
+    if (uexBracketFor(e.quality) !== bracket) continue;
+    const d = Math.abs(e.quality - quality);
+    const bd = best === null ? Infinity : Math.abs(best.quality - quality);
+    if (d < bd || (d === bd && best !== null && e.quality > best.quality)) best = e;
+  }
+  return best;
+}
+
+const NO_TERMINAL = new Map<string, number>();
+
+/**
+ * Preference order: Bosun's own estimate (024, exact-quality, already
+ * cleaned of storefronts/sold-out/lots) → confident marketplace bracket
+ * average (30d window, falling back to the current one) → terminal
+ * baseline → weak market average (flagged) → nothing. `uuids` lists
+ * every uuid the subject is known by (a gem holding: item uuid + its
+ * commodity uuid).
  */
 function resolvePrice(
   marketMap: Map<string, MarketPriceRow>,
+  estimateMap: Map<string, MarketEstimateRow[]>,
   terminalMap: Map<string, number>,
   uuids: string[],
   quality: number | null,
@@ -76,7 +121,9 @@ function resolvePrice(
   const fromTerminal = (): ResolvedPrice | null => {
     for (const uuid of uuids) {
       const t = terminalMap.get(uuid);
-      if (t !== undefined) return { unitPrice: t, source: 'terminal', lowEvidence: false };
+      if (t !== undefined) {
+        return { unitPrice: t, source: 'terminal', lowEvidence: false, reason: null };
+      }
     }
     return null;
   };
@@ -85,6 +132,17 @@ function resolvePrice(
     const t = fromTerminal();
     if (t) return t;
   }
+  for (const uuid of uuids) {
+    const e = nearestEstimate(estimateMap.get(uuid), quality);
+    if (e) {
+      return {
+        unitPrice: Number(e.price_per_scu),
+        source: 'market',
+        lowEvidence: e.unreliable,
+        reason: e.unreliable ? (e.reason ?? 'thin evidence') : null,
+      };
+    }
+  }
   let weak: MarketPriceRow | null = null;
   for (const uuid of uuids) {
     const m = marketMap.get(`${uuid}|${bracket}`);
@@ -92,7 +150,7 @@ function resolvePrice(
     const price = m.price_avg_month ?? m.price_avg;
     if (price === null) continue;
     if (m.listings_count >= CONFIDENT_LISTINGS_MIN) {
-      return { unitPrice: Number(price), source: 'market', lowEvidence: false };
+      return { unitPrice: Number(price), source: 'market', lowEvidence: false, reason: null };
     }
     weak ??= m;
   }
@@ -105,9 +163,10 @@ function resolvePrice(
       unitPrice: Number(weak.price_avg_month ?? weak.price_avg),
       source: 'market',
       lowEvidence: true,
+      reason: `${weak.listings_count} listing${weak.listings_count === 1 ? '' : 's'}`,
     };
   }
-  return { unitPrice: null, source: null, lowEvidence: false };
+  return { unitPrice: null, source: null, lowEvidence: false, reason: null };
 }
 
 /**
@@ -122,10 +181,8 @@ export function resolveSellPrice(
   quality: number | null,
   prefer: 'market' | 'terminal' = 'market',
 ): ResolvedPrice {
-  return resolvePrice(book.marketSell, book.terminalSell, uuids, quality, prefer);
+  return resolvePrice(book.marketSell, book.estimateSell, book.terminalSell, uuids, quality, prefer);
 }
-
-const NO_TERMINAL = new Map<string, number>();
 
 /** What acquiring the missing stock costs (wishlist, 015).
  *
@@ -140,7 +197,7 @@ export function resolveBuyPrice(
   prefer: 'market' | 'terminal' = 'market',
 ): ResolvedPrice {
   const terminal = quality === 500 ? book.terminalBuy : NO_TERMINAL;
-  return resolvePrice(book.marketBuy, terminal, uuids, quality, prefer);
+  return resolvePrice(book.marketBuy, book.estimateBuy, terminal, uuids, quality, prefer);
 }
 
 // ---- assessment -----------------------------------------------------
@@ -233,22 +290,31 @@ export function assessHoldings(
 // ---- tier-cell trade signal ----------------------------------------
 
 export interface TradeSignal {
+  /** terminal sell average per SCU; null unknown */
+  kioskUnit: number | null;
+  /** UEX market price per SCU (estimate, else bracket average); null unknown */
+  uexUnit: number | null;
   /** kiosk total for the bucket (qty × terminal avg); null unknown */
   kioskTotal: number | null;
-  /** UEX marketplace total for the bucket; null when no bracket data */
+  /** UEX marketplace total for the bucket; null when no market data */
   uexTotal: number | null;
-  /** the user's hassle criteria: premium% OR absolute gain — met, on
-   * confident evidence only */
+  /** the user's hassle criteria: premium% OR absolute gain — met.
+   * Reliability does NOT gate this (024): colour says profitability,
+   * the glyph says trust. */
   worth: boolean;
+  /** the UEX price is flagged — render the warning glyph */
+  unreliable: boolean;
+  reason: string | null;
 }
 
 /**
  * Bosun doesn't decide — it makes deciding easy (user design,
- * 2026-07-19): each tier cell shows kiosk vs UEX totals, and the UEX
- * side lights up only when EITHER user threshold clears — the premium
- * percentage ("won't fly out for 20% more") or the absolute gain
- * ("600 SCU at a small premium is still millions"). Thin marketplace
- * evidence (< CONFIDENT_LISTINGS_MIN listings) never lights up.
+ * 2026-07-19): each tier cell shows kiosk vs UEX, and the UEX side
+ * lights up when EITHER user threshold clears — the premium percentage
+ * ("won't fly out for 20% more") or the absolute gain ("600 SCU at a
+ * small premium is still millions"). Since 024 thin evidence no longer
+ * mutes the cell: it carries a warning glyph with the reason instead,
+ * so a profitable-but-thin spot is green WITH a glyph.
  */
 export function tradeSignal(
   quantity: number,
@@ -265,27 +331,27 @@ export function tradeSignal(
       break;
     }
   }
-  const bracket = quality === null ? 0 : uexBracketFor(quality);
-  let uexUnit: number | null = null;
-  let confident = false;
-  for (const uuid of uuids) {
-    const m = book.marketSell.get(`${uuid}|${bracket}`);
-    if (!m) continue;
-    const price = m.price_avg_month ?? m.price_avg;
-    if (price === null) continue;
-    uexUnit = Number(price);
-    confident = m.listings_count >= CONFIDENT_LISTINGS_MIN;
-    break;
-  }
+  const uex = resolvePrice(
+    book.marketSell, book.estimateSell, NO_TERMINAL, uuids, quality, 'market',
+  );
+  const uexUnit = uex.unitPrice;
   const kioskTotal = kioskUnit !== null ? Math.round(quantity * kioskUnit) : null;
   const uexTotal = uexUnit !== null ? Math.round(quantity * uexUnit) : null;
   let worth = false;
-  if (confident && kioskUnit !== null && uexUnit !== null) {
+  if (kioskUnit !== null && uexUnit !== null) {
     const premiumPct = (uexUnit / kioskUnit - 1) * 100;
     const gain = (uexTotal ?? 0) - (kioskTotal ?? 0);
     worth = premiumPct >= prefs.uexMinPremiumPct || gain >= prefs.uexMinGainAuec;
   }
-  return { kioskTotal, uexTotal, worth };
+  return {
+    kioskUnit,
+    uexUnit,
+    kioskTotal,
+    uexTotal,
+    worth,
+    unreliable: uex.lowEvidence,
+    reason: uex.reason,
+  };
 }
 
 // ---- sell-side stock arithmetic ------------------------------------
@@ -402,4 +468,42 @@ export function tradeBalances(trades: BalanceTrade[]): {
     total,
     perPatch: [...perPatch.entries()].map(([patch, balance]) => ({ patch, balance })),
   };
+}
+
+// ---- priced empty tiers (024) ----------------------------------------
+
+/**
+ * For a material's empty tier cells: which quality should price the
+ * cell. An estimate inside the tier wins (the best-evidenced one, ties
+ * to the higher quality) and is shown as "q907"; otherwise the tier's
+ * top quality picks the bracket average and no quality is displayed.
+ */
+export function representativeQualities(
+  uuids: string[],
+  book: PriceBook,
+): Map<number, { quality: number; fromEstimate: boolean }> {
+  const out = new Map<number, { quality: number; fromEstimate: boolean; evidence: number }>();
+  for (const uuid of uuids) {
+    for (const e of book.estimateSell.get(uuid) ?? []) {
+      const tier = tierIndexFor(e.quality);
+      if (tier < 0) continue;
+      const evidence = e.n_reliable * 2 + e.n_unclassified;
+      const prev = out.get(tier);
+      if (
+        !prev ||
+        evidence > prev.evidence ||
+        (evidence === prev.evidence && e.quality > prev.quality)
+      ) {
+        out.set(tier, { quality: e.quality, fromEstimate: true, evidence });
+      }
+    }
+  }
+  QUALITY_BRACKETS.forEach(([, hi], tier) => {
+    if (out.has(tier)) return;
+    const bracket = uexBracketFor(hi);
+    if (uuids.some((u) => book.marketSell.has(`${u}|${bracket}`))) {
+      out.set(tier, { quality: hi, fromEstimate: false, evidence: 0 });
+    }
+  });
+  return new Map([...out].map(([t, v]) => [t, { quality: v.quality, fromEstimate: v.fromEstimate }]));
 }

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { TradeMarketView } from '@/pages/TradeMarketView';
 import { buildPriceBook } from '@/lib/trade';
 import type { HoldingRow } from '@/types/materials';
@@ -65,4 +65,56 @@ it('renders the tier-table market with kiosk vs UEX trade lines', () => {
   // the cell trade line: kiosk 360k (3 × 120k) vs UEX 2.37M, worth it
   expect(screen.getByText('360k')).toBeInTheDocument();
   expect(screen.getByTitle(/clears your worth-the-trip bar/)).toBeInTheDocument();
+});
+
+it('prices every tier of a held row from estimates, and lists unheld materials on demand (024)', () => {
+  const book = buildPriceBook(
+    [],
+    [{
+      uex_commodity_id: 5, commodity_uuid: STILERON, commodity_name: 'Stileron',
+      price_buy_avg: null, price_sell_avg: 120_000, fetched_at: '',
+    }],
+    [
+      // T2 held bucket answers from the q517 estimate; T5 is empty but priced
+      { commodity_uuid: STILERON, quality: 517, operation: 'sell', price_per_scu: 790_000, blend_window: 'week',
+        n_reliable: 3, n_unclassified: 2, n_storefront: 0, n_sold_out: 0, n_excluded: 0, spread: 0.1,
+        unreliable: false, reason: null, computed_on: '', benchmark: null, benchmark_days: 0, benchmark_patches: 0, lifetime_listings: 0 },
+      { commodity_uuid: STILERON, quality: 907, operation: 'sell', price_per_scu: 4_000_000, blend_window: 'month',
+        n_reliable: 0, n_unclassified: 2, n_storefront: 1, n_sold_out: 0, n_excluded: 1, spread: 0.2,
+        unreliable: true, reason: '2 listings · 1 storefront ignored', computed_on: '', benchmark: null, benchmark_days: 0, benchmark_patches: 0, lifetime_listings: 0 },
+    ],
+  );
+  const { rerender } = render(
+    <TradeMarketView
+      holdings={[holding]}
+      materials={[material, rawMaterial]}
+      items={[]}
+      allTiers={[]}
+      reserved={new Map()}
+      commodityByItem={new Map()}
+      book={book}
+    />,
+  );
+  expect(screen.getByText('2.37M aUEC')).toBeInTheDocument();
+  // the empty T5 cell shows the q907 per-SCU estimate with the glyph
+  expect(screen.getByText('q907')).toBeInTheDocument();
+  expect(screen.getByTitle(/UEX per SCU.*unreliable: 2 listings · 1 storefront ignored/)).toHaveTextContent('4M');
+  expect(screen.getByTestId('warn-mark')).toBeInTheDocument();
+
+  // nothing held at all: the table is empty until "show unheld" is on
+  rerender(
+    <TradeMarketView
+      holdings={[]}
+      materials={[material, rawMaterial]}
+      items={[]}
+      allTiers={[]}
+      reserved={new Map()}
+      commodityByItem={new Map()}
+      book={book}
+    />,
+  );
+  expect(screen.getByText('Nothing held — nothing to evaluate.')).toBeInTheDocument();
+  fireEvent.click(screen.getByLabelText('show unheld'));
+  expect(screen.getByText('Stileron')).toBeInTheDocument();
+  expect(screen.getByText('q517')).toBeInTheDocument();
 });

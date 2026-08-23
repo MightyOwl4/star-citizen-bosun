@@ -7,7 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
 import { fetchAllPages } from '@/lib/api/paging';
 import { queryKeys } from '@/lib/query';
-import type { CommodityAvgRow, MarketPriceRow } from '@/types/trade';
+import type { CommodityAvgRow, MarketEstimateRow, MarketPriceRow } from '@/types/trade';
 
 const PRICE_STALE_MS = 30 * 60_000;
 
@@ -44,6 +44,26 @@ export function useCommodityAverages() {
             'uex_commodity_id, commodity_uuid, commodity_name, price_buy_avg, price_sell_avg, fetched_at',
           )
           .order('uex_commodity_id')
+          .range(from, to),
+      ),
+  });
+}
+
+/** Feature 024: per-(material, exact quality, op) estimates, daily. */
+export function useMarketEstimates() {
+  return useQuery({
+    queryKey: queryKeys.prices.estimates,
+    staleTime: PRICE_STALE_MS,
+    queryFn: (): Promise<MarketEstimateRow[]> =>
+      fetchAllPages((from, to) =>
+        supabase
+          .from('market_price_estimates')
+          .select(
+            'commodity_uuid, quality, operation, price_per_scu, blend_window, n_reliable, n_unclassified, n_storefront, n_sold_out, n_excluded, spread, unreliable, reason, computed_on, benchmark, benchmark_days, benchmark_patches, lifetime_listings',
+          )
+          .order('commodity_uuid')
+          .order('quality')
+          .order('operation')
           .range(from, to),
       ),
   });

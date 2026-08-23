@@ -9,10 +9,12 @@ import {
   resolveBuyPrice,
   resolveSellPrice,
   tradeBalances,
+  nearestEstimate,
+  representativeQualities,
   tradeSignal,
 } from '@/lib/trade';
 import type { HoldingRow, TransitCargoRow } from '@/types/materials';
-import type { CommodityAvgRow, MarketPriceRow } from '@/types/trade';
+import type { CommodityAvgRow, MarketEstimateRow, MarketPriceRow } from '@/types/trade';
 
 const STILERON = 'aaaaaaaa-0000-4000-8000-000000000001';
 const GEM_ITEM = 'bbbbbbbb-0000-4000-8000-000000000001';
@@ -55,7 +57,7 @@ describe('resolveSellPrice', () => {
   it('prefers a confident market bracket (30d window)', () => {
     const book = buildPriceBook([market({})], [commodityAvg]);
     const p = resolveSellPrice(book, [STILERON], 517);
-    expect(p).toEqual({ unitPrice: 790_000, source: 'market', lowEvidence: false });
+    expect(p).toEqual({ unitPrice: 790_000, source: 'market', lowEvidence: false, reason: null });
   });
 
   it('falls back to the terminal baseline when the bracket is missing or weak', () => {
@@ -123,7 +125,7 @@ describe('resolveSellPrice', () => {
       [],
     );
     const p = resolveSellPrice(book, [GEM_ITEM, GEM_COMMODITY], 964);
-    expect(p).toEqual({ unitPrice: 88_900, source: 'market', lowEvidence: true });
+    expect(p).toEqual({ unitPrice: 88_900, source: 'market', lowEvidence: true, reason: '1 listing' });
   });
 
   it('returns null when nothing is known', () => {
@@ -332,20 +334,105 @@ describe('tradeSignal', () => {
     expect(s.worth).toBe(true);
   });
 
-  it('stays muted below both bars and on thin evidence', () => {
+  it('stays neutral below both bars; thin evidence flags but no longer mutes (024)', () => {
     // +20% on 1 SCU: 24k gain — "1 SCU… probably not"
     const small = buildPriceBook(
       [market({ quality_tier: 2, listings_count: 5, price_avg_month: 144_000 })],
       [commodityAvg],
     );
-    expect(tradeSignal(1, 517, [STILERON], small, prefs).worth).toBe(false);
-    // huge premium but a single listing — never trust thin evidence
+    const n = tradeSignal(1, 517, [STILERON], small, prefs);
+    expect(n.worth).toBe(false);
+    expect(n.unreliable).toBe(false);
+    // huge premium on a single listing — green WITH the warning glyph
     const thin = buildPriceBook(
       [market({ quality_tier: 2, listings_count: 1, price_avg_month: 10_000_000 })],
       [commodityAvg],
     );
     const s = tradeSignal(5, 517, [STILERON], thin, prefs);
-    expect(s.worth).toBe(false);
-    expect(s.uexTotal).not.toBeNull(); // shown, just muted
+    expect(s.worth).toBe(true);
+    expect(s.unreliable).toBe(true);
+    expect(s.reason).toBe('1 listing');
+    expect(s).toMatchObject({ kioskUnit: 120_000, uexUnit: 10_000_000, uexTotal: 50_000_000 });
+  });
+});
+
+// ---- 024: Bosun's own estimates ----------------------------------------
+
+const estimate = (partial: Partial<MarketEstimateRow>): MarketEstimateRow => ({
+  commodity_uuid: STILERON,
+  quality: 907,
+  operation: 'sell',
+  price_per_scu: 4_000_000,
+  blend_window: 'week',
+  n_reliable: 2,
+  n_unclassified: 3,
+  n_storefront: 1,
+  n_sold_out: 0,
+  n_excluded: 1,
+  spread: 0.1,
+  unreliable: false,
+  reason: null,
+  computed_on: '2026-08-23',
+  benchmark: null,
+  benchmark_days: 0,
+  benchmark_patches: 0,
+  lifetime_listings: 0,
+  ...partial,
+});
+
+describe('estimates (024)', () => {
+  it('an estimate beats the bracket average and carries its own flag', () => {
+    const book = buildPriceBook(
+      [market({ quality_tier: 6, listings_count: 9, price_avg_month: 9_000_000 })],
+      [commodityAvg],
+      [estimate({})],
+    );
+    expect(resolveSellPrice(book, [STILERON], 907)).toEqual({
+      unitPrice: 4_000_000, source: 'market', lowEvidence: false, reason: null,
+    });
+    const flagged = buildPriceBook([], [commodityAvg], [
+      estimate({ unreliable: true, reason: '2 listings · 1 storefront ignored' }),
+    ]);
+    expect(resolveSellPrice(flagged, [STILERON], 907)).toMatchObject({
+      unitPrice: 4_000_000, lowEvidence: true, reason: '2 listings · 1 storefront ignored',
+    });
+  });
+
+  it('answers a quality from the nearest estimate in the SAME UEX bracket', () => {
+    const list = [
+      estimate({ quality: 905, price_per_scu: 3_900_000 }),
+      estimate({ quality: 907 }),
+      estimate({ quality: 970, price_per_scu: 20_000_000 }),
+    ];
+    expect(nearestEstimate(list, 906)?.quality).toBe(907); // tie → higher
+    expect(nearestEstimate(list, 930)?.quality).toBe(907);
+    expect(nearestEstimate(list, 960)?.quality).toBe(970);
+    expect(nearestEstimate(list, 850)).toBeNull(); // bracket 5 has none
+    expect(nearestEstimate(list, null)).toBeNull();
+    const book = buildPriceBook([], [commodityAvg], list);
+    expect(resolveSellPrice(book, [STILERON], 1000).unitPrice).toBe(20_000_000);
+  });
+
+  it('buy side reads the buy estimates', () => {
+    const book = buildPriceBook([], [], [estimate({ operation: 'buy', price_per_scu: 5_000_000 })]);
+    expect(resolveBuyPrice(book, [STILERON], 907).unitPrice).toBe(5_000_000);
+    expect(resolveSellPrice(book, [STILERON], 907).unitPrice).toBeNull();
+  });
+
+  it('representativeQualities: estimates name the tier quality, bracket averages fill the rest', () => {
+    const book = buildPriceBook(
+      [market({ quality_tier: 7, listings_count: 4, price_avg_month: 1_000_000 })],
+      [commodityAvg],
+      [
+        estimate({ quality: 905, n_reliable: 0, n_unclassified: 1 }),
+        estimate({ quality: 907 }),
+        estimate({ quality: 999, n_reliable: 0, n_unclassified: 2 }),
+      ],
+    );
+    const rep = representativeQualities([STILERON], book);
+    expect(rep.get(5)).toEqual({ quality: 907, fromEstimate: true }); // best evidence wins
+    expect(rep.get(7)).toEqual({ quality: 999, fromEstimate: true });
+    expect(rep.get(6)).toEqual({ quality: 998, fromEstimate: false }); // bracket 7 average
+    expect(rep.get(2)).toBeUndefined();
   });
 });

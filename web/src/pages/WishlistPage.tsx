@@ -25,7 +25,7 @@ import { buildSlotMeta, type SlotMeta } from '@/lib/slotMeta';
 import { storageLocationsOf } from '@/lib/locationPicker';
 import { useAllQualityTiers, useHoldings } from '@/lib/api/materials';
 import { useBlueprintFlags } from '@/lib/api/blueprintFlags';
-import { useCommodityAverages, useMarketAverages } from '@/lib/api/prices';
+import { useCommodityAverages, useMarketAverages, useMarketEstimates } from '@/lib/api/prices';
 import {
   useAllPresets,
   useRemoveWishlistEntry,
@@ -88,6 +88,7 @@ export function WishlistPage() {
   const presetsQ = useAllPresets();
   const marketQ = useMarketAverages();
   const commodityQ = useCommodityAverages();
+  const estimatesQ = useMarketEstimates();
   const locationsQ = useLocations(versionId);
   const blueprints = blueprintsQ.data ?? [];
   const items = itemsQ.data ?? [];
@@ -102,13 +103,14 @@ export function WishlistPage() {
   const presets = presetsQ.data ?? [];
   const marketPrices = marketQ.data ?? [];
   const commodityPrices = commodityQ.data ?? [];
+  const estimates = estimatesQ.data ?? [];
   // hard refresh paints in waves (cards → mats → chevrons) as each
   // query lands — gate the whole page until the heavy lifting is done;
   // warm-cache navigation never sees the spinner
   const calculating = [
     blueprintsQ, itemsQ, materialsQ, slotsQ, optionsQ, modifiersQ,
     propertiesQ, tiersQ, holdingsQ, wishlistQ, presetsQ, marketQ, commodityQ,
-    locationsQ,
+    estimatesQ, locationsQ,
   ].some((q) => q.isPending);
   // owned marks: a wish whose blueprint you don't hold gets a warning
   const { data: bpFlags } = useBlueprintFlags();
@@ -118,8 +120,8 @@ export function WishlistPage() {
   const setOffset = useSetWishlistOffset();
 
   const book = useMemo(
-    () => buildPriceBook(marketPrices, commodityPrices),
-    [marketPrices, commodityPrices],
+    () => buildPriceBook(marketPrices, commodityPrices, estimates),
+    [marketPrices, commodityPrices, estimates],
   );
   const itemsByUuid = useMemo(() => new Map(items.map((i) => [i.uuid, i])), [items]);
   const commodityByItem = useMemo(
