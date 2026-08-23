@@ -8,6 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
 import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
+import { holdingsChanged } from '@/lib/api/holdingsMutations';
 import type { VehicleRow } from '@/types/crafting';
 
 function unwrap<T>(result: { data: T | null; error: { message: string } | null }): T {
@@ -24,11 +25,19 @@ export interface FleetShip {
   name: string;
   recorded_build: string;
   created_at: string;
+  /** the user's own order (027c); null = never placed, sorts last */
+  position: number | null;
+  /** hangar-bay group (followup) — '' is the unnamed default bay */
+  group_label: string;
 }
 
 /** Custom name wins; the model name is the natural fallback. */
+/** model first, the optional title after: "M80 · My crafted brawler-hauler" */
 export function shipDisplayName(ship: FleetShip, vehicle: VehicleRow | undefined): string {
-  return ship.name.trim() !== '' ? ship.name : (vehicle?.name ?? '(unknown ship)');
+  const model = vehicle?.name ?? '';
+  const title = ship.name.trim();
+  if (model && title) return `${model} · ${title}`;
+  return model || title || '(unknown ship)';
 }
 
 export function useFleet() {
@@ -39,8 +48,9 @@ export function useFleet() {
       unwrap<FleetShip[]>(
         await supabase
           .from('fleet')
-          .select('id, user_id, vehicle_uuid, name, recorded_build, created_at')
+          .select('id, user_id, vehicle_uuid, name, recorded_build, created_at, position, group_label')
           .eq('user_id', userId)
+          .order('position', { ascending: true, nullsFirst: false })
           .order('created_at'),
       ),
   });
@@ -61,6 +71,22 @@ export function useAddShip() {
             recorded_build: input.recordedBuild,
           })
           .select('id'),
+      );
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.fleet(userId) }),
+  });
+}
+
+/** persist the dragged order: position = index over the whole fleet */
+export function useReorderFleet() {
+  const userId = currentUserId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (orderedIds: string[]) => {
+      await Promise.all(
+        orderedIds.map(async (id, i) => {
+          unwrap(await supabase.from('fleet').update({ position: i }).eq('id', id).select('id'));
+        }),
       );
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.fleet(userId) }),
@@ -88,5 +114,149 @@ export function useRemoveShip() {
       unwrap(await supabase.from('fleet').delete().eq('id', id).select('id'));
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.fleet(userId) }),
+  });
+}
+
+// ---- loadout (027) ---------------------------------------------------
+
+/** One port the user changed from stock: a Stash holding (linked) or a
+ * loose catalog item. */
+export interface FleetLoadoutRow {
+  ship_id: string;
+  /** "<port ordinal>" or "<port ordinal>/<item port ordinal>" (027b) */
+  slot_key: string;
+  item_uuid: string;
+  holding_id: number | null;
+  quality: number | null;
+  updated_at: string;
+}
+
+export function useLoadout(shipId: string | null) {
+  const userId = currentUserId();
+  return useQuery({
+    queryKey: queryKeys.fleetLoadout(userId, shipId ?? ''),
+    enabled: shipId !== null,
+    queryFn: async (): Promise<FleetLoadoutRow[]> =>
+      unwrap<FleetLoadoutRow[]>(
+        await supabase
+          .from('fleet_loadout')
+          .select('ship_id, slot_key, item_uuid, holding_id, quality, updated_at')
+          .eq('ship_id', shipId)
+          .order('slot_key'),
+      ),
+  });
+}
+
+/** every loadout row of the user's ships (RLS scopes it) — the card footers */
+export function useFleetLoadouts() {
+  const userId = currentUserId();
+  return useQuery({
+    queryKey: queryKeys.fleetLoadout(userId, '*'),
+    queryFn: async (): Promise<FleetLoadoutRow[]> =>
+      unwrap<FleetLoadoutRow[]>(
+        await supabase
+          .from('fleet_loadout')
+          .select('ship_id, slot_key, item_uuid, holding_id, quality, updated_at')
+          .order('ship_id')
+          .order('slot_key'),
+      ),
+  });
+}
+
+async function moveHolding(holdingId: number, quantity: number, locationUuid: string): Promise<number> {
+  const { data, error } = await supabase.rpc('move_holding', {
+    p_holding_id: holdingId,
+    p_quantity: quantity,
+    p_location_uuid: locationUuid,
+  });
+  if (error) throw new Error(error.message);
+  return Number(data);
+}
+
+/**
+ * Equip a port. From Stash: one unit of the holding moves aboard
+ * (`move_holding` → location = ship id) and the row links the aboard
+ * holding. Loose: just the catalog item. A previously linked unit on
+ * that port is moved back first when `previousDestination` says where.
+ */
+export function useEquipPort() {
+  const userId = currentUserId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: {
+      shipId: string;
+      slotKey: string;
+      itemUuid: string;
+      quality: number | null;
+      /** the Stash holding to draw one unit from; omitted = loose */
+      fromHoldingId?: number;
+      /** the holding already sits on the ship — link it, move nothing */
+      alreadyAboard?: boolean;
+    }) => {
+      let holdingId: number | null = null;
+      if (input.fromHoldingId !== undefined) {
+        holdingId = input.alreadyAboard
+          ? input.fromHoldingId
+          : await moveHolding(input.fromHoldingId, 1, input.shipId);
+      }
+      unwrap(
+        await supabase
+          .from('fleet_loadout')
+          .upsert(
+            {
+              ship_id: input.shipId,
+              slot_key: input.slotKey,
+              item_uuid: input.itemUuid,
+              holding_id: holdingId,
+              quality: input.quality,
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: 'ship_id,slot_key' },
+          )
+          .select('ship_id'),
+      );
+    },
+    onSuccess: (_r, input) => {
+      void qc.invalidateQueries({ queryKey: queryKeys.fleetLoadout(userId, input.shipId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.fleetLoadout(userId, '*') });
+      if (input.fromHoldingId !== undefined) holdingsChanged(qc, userId);
+    },
+  });
+}
+
+/**
+ * Unequip a port: a linked unit moves to `destination` (required then);
+ * the row is removed either way — the port shows stock again.
+ */
+export function useUnequipPort() {
+  const userId = currentUserId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: {
+      shipId: string;
+      slotKey: string;
+      holdingId: number | null;
+      destination?: string;
+    }) => {
+      if (input.holdingId !== null) {
+        if (!input.destination) throw new Error('pick where the part goes');
+        await moveHolding(input.holdingId, 1, input.destination);
+      }
+      // the slot and any module slots inside it (loose ones — linked
+      // modules block the unequip in the UI)
+      unwrap(
+        await supabase
+          .from('fleet_loadout')
+          .delete()
+          .eq('ship_id', input.shipId)
+          .or(`slot_key.eq.${input.slotKey},slot_key.like.${input.slotKey}/%`)
+          .select('ship_id'),
+      );
+    },
+    onSuccess: (_r, input) => {
+      void qc.invalidateQueries({ queryKey: queryKeys.fleetLoadout(userId, input.shipId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.fleetLoadout(userId, '*') });
+      if (input.holdingId !== null) holdingsChanged(qc, userId);
+    },
   });
 }

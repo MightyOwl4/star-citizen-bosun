@@ -36,6 +36,21 @@ export function isFlyableHull(v: Pick<VehicleRow, 'name' | 'slug' | 'production_
   return !VARIANT_NAME.test(v.name);
 }
 
+/**
+ * One hull per display name: the game files carry event editions and
+ * AI variants under the same name (aegs-idris-p, -fw-25, -tsg; Carrack,
+ * Polaris, Cutlass Black …). The base hull is the shortest slug.
+ */
+export function baseHulls(vehicles: readonly VehicleRow[]): VehicleRow[] {
+  const byName = new Map<string, VehicleRow>();
+  for (const v of vehicles) {
+    if (!isFlyableHull(v)) continue;
+    const prev = byName.get(v.name);
+    if (!prev || (v.slug?.length ?? 99) < (prev.slug?.length ?? 99)) byName.set(v.name, v);
+  }
+  return [...byName.values()];
+}
+
 export function parseStarJump(text: string): { ships: ImportedShip[] } | { error: string } {
   let json: unknown;
   try {
@@ -108,7 +123,7 @@ export type Resolution = { vehicle: VehicleRow } | { reason: UnmatchedReason };
  * "ambiguous" — reported, never guessed.
  */
 export function resolveHull(ship: ImportedShip, vehicles: VehicleRow[]): Resolution {
-  const flyable = hullKeys(vehicles.filter(isFlyableHull));
+  const flyable = hullKeys(baseHulls(vehicles));
   const all = hullKeys(vehicles);
   let sawNonFlyable = false;
   for (const raw of [ship.variantSlug, ship.shipSlug, ship.label]) {
@@ -181,4 +196,36 @@ export function planFleetImport(
   const byName = (a: { vehicle: VehicleRow }, b: { vehicle: VehicleRow }) =>
     a.vehicle.name.localeCompare(b.vehicle.name);
   return { add: add.sort(byName), present: present.sort(byName), unmatched };
+}
+
+/**
+ * Profession (027): the wiki's eleven careers folded into six the
+ * fleet filter can show. The odd one-off careers (Gunship, Snub
+ * Fighter, Starter) land where their ships belong.
+ */
+export type Profession = 'combat' | 'transport' | 'industrial' | 'exploration' | 'support' | 'competition';
+export const PROFESSIONS: readonly Profession[] = ['combat', 'transport', 'industrial', 'exploration', 'support', 'competition'];
+
+export function professionOf(career: string | null): Profession | null {
+  switch ((career ?? '').toLowerCase()) {
+    case 'combat':
+    case 'gunship':
+    case 'snub fighter':
+      return 'combat';
+    case 'transporter':
+    case 'starter':
+      return 'transport';
+    case 'industrial':
+    case 'ground':
+      return 'industrial';
+    case 'exploration':
+    case 'multi-role':
+      return 'exploration';
+    case 'support':
+      return 'support';
+    case 'competition':
+      return 'competition';
+    default:
+      return null;
+  }
 }

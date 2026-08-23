@@ -36,8 +36,16 @@ export const queryKeys = {
     itemStats: (versionId: number, itemUuid: string) =>
       ['crafting', versionId, 'item', itemUuid, 'stats'] as const,
     vehicles: (versionId: number) => ['crafting', versionId, 'vehicles'] as const,
+    vehiclePorts: (versionId: number, vehicleUuid: string) =>
+      ['crafting', versionId, 'vehicle', vehicleUuid, 'ports'] as const,
+    vehicleStats: (versionId: number, vehicleUuid: string) =>
+      ['crafting', versionId, 'vehicle', vehicleUuid, 'stats'] as const,
   },
   fleet: (userId: string) => ['fleet', userId] as const,
+  fleetLoadout: (userId: string, shipId: string) => ['fleet', userId, 'loadout', shipId] as const,
+  fleetShare: (userId: string, shipId: string) => ['fleet', userId, 'share', shipId] as const,
+  // the public view — keyed by slug alone, no user in sight
+  sharedShip: (slug: string) => ['sharedShip', slug] as const,
   // Inventory keys are user-scoped, NOT version-scoped: holdings span
   // game patches (FR-006).
   materials: {

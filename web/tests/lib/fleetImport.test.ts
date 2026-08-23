@@ -1,9 +1,11 @@
 import {
+  baseHulls,
   isFlyableHull,
   labelSaysMore,
   normalizeKey,
   parseStarJump,
   planFleetImport,
+  professionOf,
   resolveHull,
   type ImportedShip,
 } from '@/lib/fleetImport';
@@ -15,7 +17,7 @@ const hull = (name: string, slug: string, status: string | null = 'flight-ready'
   name, slug, production_status: status,
   manufacturer_name: null, manufacturer_code: null, role: null, career: null, size_label: null,
   cargo_capacity: null, personal_inventory_scu: null, crew_min: null, crew_max: null, health: null,
-  shield_hp: null, speed_scm: null, speed_max: null, insurance_claim_time: null,
+  shield_hp: null, speed_scm: null, speed_max: null, mass: null, insurance_claim_time: null,
   insurance_expedite_time: null, insurance_expedite_cost: null, image_url: null,
 });
 
@@ -28,6 +30,9 @@ const catalog = [
   hull('Golem OX', 'drak-golem-ox'),
   hull('Golem Alliance', 'drak-golem-btala', null),
   hull('Zeus Mk II ES', 'rsi-zeus-es'),
+  hull('Idris-P', 'aegs-idris-p'),
+  hull('Idris-P', 'aegs-idris-p-fw-25'),
+  hull('Idris-P', 'aegs-idris-p-tsg'),
   hull('Zeus Mk II CL', 'rsi-zeus-cl'),
   hull('MISC Prospector', 'misc-prospector'),
   hull('C2 Hercules Starlifter', 'crus-c2-hercules'),
@@ -62,8 +67,11 @@ describe('isFlyableHull', () => {
   it('keeps flight-ready base hulls, drops concept and reward variants', () => {
     expect(catalog.filter(isFlyableHull).map((v) => v.name)).toEqual([
       'Asgard', 'C8 Pisces', 'C8R Pisces Rescue', 'Golem', 'Golem OX', 'Zeus Mk II ES',
-      'Zeus Mk II CL', 'MISC Prospector', 'C2 Hercules Starlifter',
+      'Idris-P', 'Idris-P', 'Idris-P', 'Zeus Mk II CL', 'MISC Prospector', 'C2 Hercules Starlifter',
     ]);
+    // event editions and AI variants collapse to the base hull
+    expect(baseHulls(catalog).filter((v) => v.name === 'Idris-P').map((v) => v.slug)).toEqual(['aegs-idris-p']);
+    expect(resolveHull(ship('idris-p', 'Idris-P'), catalog)).toEqual({ vehicle: catalog.find((v) => v.slug === 'aegs-idris-p') });
   });
 });
 
@@ -102,5 +110,19 @@ describe('planFleetImport', () => {
     expect(plan.add).toEqual([{ vehicle: byName('Asgard'), title: '', count: 1 }, { vehicle: byName('MISC Prospector'), title: 'Mining Alt', count: 1 }]);
     expect(plan.present).toEqual([{ vehicle: byName('MISC Prospector'), count: 1 }]);
     expect(plan.unmatched).toEqual([{ ship: ship('galaxy', 'Galaxy'), reason: 'unknown' }]);
+  });
+});
+
+describe('professionOf', () => {
+  it('folds the wiki careers into six professions', () => {
+    expect(professionOf('Combat')).toBe('combat');
+    expect(professionOf('Snub Fighter')).toBe('combat');
+    expect(professionOf('Gunship')).toBe('combat');
+    expect(professionOf('Transporter')).toBe('transport');
+    expect(professionOf('Starter')).toBe('transport');
+    expect(professionOf('Ground')).toBe('industrial');
+    expect(professionOf('Multi-Role')).toBe('exploration');
+    expect(professionOf('Competition')).toBe('competition');
+    expect(professionOf(null)).toBeNull();
   });
 });

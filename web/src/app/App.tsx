@@ -22,6 +22,8 @@ import { CraftingPage } from '@/pages/CraftingPage';
 import { CraftingDetailPage } from '@/pages/CraftingDetailPage';
 import { LogisticsPage } from '@/pages/LogisticsPage';
 import { FleetPage } from '@/pages/FleetPage';
+import { ShipPage } from '@/pages/ShipPage';
+import { SharedShipPage } from '@/pages/SharedShipPage';
 import { MaterialsPage } from '@/pages/MaterialsPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { RefinementPage } from '@/pages/RefinementPage';
@@ -86,6 +88,12 @@ export function App() {
           path="/fleet"
           element={<RequireAuth><FleetPage /></RequireAuth>}
         />
+        <Route
+          path="/fleet/:shipId"
+          element={<RequireAuth><ShipPage /></RequireAuth>}
+        />
+        {/* the public share view (027d) — no auth on purpose */}
+        <Route path="/s/:slug" element={<SharedShipPage />} />
         <Route path="/trade" element={<Navigate to="/trade/market" replace />} />
         <Route
           path="/trade/:tab"

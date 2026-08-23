@@ -33,6 +33,46 @@ export interface MaterialRow {
   image_url: string | null;
 }
 
+/** A hardpoint of a synced vehicle (00029) — the loadout's slots (027). */
+export interface VehiclePortRow {
+  vehicle_uuid: string;
+  /** pre-order position in the flattened port tree (027b) */
+  ordinal: number;
+  /** the enclosing port's ordinal (a gun under its gimbal); null at the top */
+  parent_ordinal: number | null;
+  depth: number;
+  name: string;
+  port_type: string | null;
+  sub_type: string | null;
+  size_min: number | null;
+  size_max: number | null;
+  editable: boolean;
+  /** the stock component; may not exist in items */
+  equipped_item_uuid: string | null;
+  equipped_item_name: string | null;
+}
+
+/** A slot on an item (00046) — a mining laser's module ports. */
+export interface ItemPortRow {
+  item_uuid: string;
+  ordinal: number;
+  name: string;
+  port_type: string | null;
+  sub_type: string | null;
+  size_min: number | null;
+  size_max: number | null;
+  editable: boolean;
+}
+
+/** A flattened vehicle stat (00029): `grp` + dot-joined `key`. */
+export interface VehicleStatRow {
+  vehicle_uuid: string;
+  grp: string;
+  key: string;
+  value_num: number | null;
+  value_text: string | null;
+}
+
 export interface ItemRow {
   uuid: string;
   name: string;
@@ -141,6 +181,8 @@ export interface VehicleRow {
   shield_hp: number | null;
   speed_scm: number | null;
   speed_max: number | null;
+  /** kg */
+  mass: number | null;
   /** minutes / minutes / aUEC — the insurance nudge (013) */
   insurance_claim_time: number | null;
   insurance_expedite_time: number | null;

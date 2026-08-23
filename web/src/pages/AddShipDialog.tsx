@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
 import { useAddShip } from '@/lib/api/fleet';
-import { isFlyableHull } from '@/lib/fleetImport';
+import { baseHulls } from '@/lib/fleetImport';
 import { fuzzyFilter, WORD_START_SCORE } from '@/lib/fuzzy';
 import type { VehicleRow } from '@/types/crafting';
 import styles from './AddShipDialog.module.scss';
@@ -37,7 +37,7 @@ export function AddShipDialog({
 
   // flyable hulls only (025): no concept rows, no reward variants
   const pickable = useMemo(
-    () => vehicles.filter(isFlyableHull).sort((a, b) => a.name.localeCompare(b.name)),
+    () => baseHulls(vehicles).sort((a, b) => a.name.localeCompare(b.name)),
     [vehicles],
   );
 
