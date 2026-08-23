@@ -144,7 +144,7 @@ it('locked ports hide when an editable sibling of the type exists (MOLE cab rada
   const views = loadoutView(ports, [], new Map(), new Map());
   // one radar (the editable one), and the locked shield still listed — no editable Shield on this hull
   expect(views.map((v) => [v.slot.key, v.slot.locked])).toEqual([
-    ['3', true],
     ['1', false],
+    ['3', true],
   ]);
 });

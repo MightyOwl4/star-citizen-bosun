@@ -30,7 +30,7 @@ describe('componentStatLines', () => {
   });
   it('delta-only armor mitigation shows no base; unmapped or missing stats produce no line', () => {
     const torso = new Map([stat('damage_resistance', 'physical.multiplier', 0.8)]);
-    const lines = componentStatLines('Char_Armor_Torso', ['armor_damagemitigation', 'armor_temperaturemax', 'weapon_damage'], torso,
+    const lines = componentStatLines('Char_Armor_Torso', ['armor_damagemitigation', 'armor_temperaturemax', 'weapon_spread'], torso,
       deltas({ armor_damagemitigation: [0.05, 0.05] }), new Map());
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatchObject({ key: 'armor_damagemitigation', base: '—', delta: { min: 0.05, max: 0.05 } });

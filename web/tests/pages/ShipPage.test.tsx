@@ -50,6 +50,7 @@ vi.mock('@/lib/api/materials', () => ({
 vi.mock('@/lib/api/fleet', () => ({
   useFleet: () => ({ data: [{ id: SHIP, user_id: 'user-1', vehicle_uuid: VEHICLE, name: 'Mining Alt', recorded_build: '4.9', created_at: '', position: null, group_label: '' }], isPending: false }),
   useLoadout: () => ({ data: [{ ship_id: SHIP, slot_key: '2', item_uuid: FR66, holding_id: 7, quality: 907, updated_at: '' }] }),
+  useFleetLoadouts: () => ({ data: [{ ship_id: SHIP, slot_key: '2', item_uuid: FR66, holding_id: 7, quality: 907, updated_at: '' }] }),
   useRenameShip: () => ({ mutate: vi.fn() }),
   useRemoveShip: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useEquipPort: () => ({ mutateAsync: vi.fn(), isPending: false }),
