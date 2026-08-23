@@ -143,10 +143,14 @@ describe('RLS audit', () => {
     `);
     for (const f of r.rows) {
       expect(f.pinned, `${f.proname} must pin search_path`).toBe(true);
-      expect(f.anon_exec, `anon must not execute ${f.proname}`).toBe(false);
-      // delete_account is the one intentional authenticated RPC
+      // shared_ship is the one intentional anon RPC (00048): the only
+      // public read of a shared ship — RPC-only keeps slugs unenumerable
+      expect(f.anon_exec, `anon EXECUTE on ${f.proname}`).toBe(
+        f.proname === 'shared_ship',
+      );
+      // delete_account and shared_ship are the intentional authenticated RPCs
       expect(f.auth_exec, `authenticated EXECUTE on ${f.proname}`).toBe(
-        f.proname === 'delete_account',
+        f.proname === 'delete_account' || f.proname === 'shared_ship',
       );
     }
   });
