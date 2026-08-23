@@ -79,6 +79,31 @@ export const itemDetailSchema = z.object({
     type: z.string().nullable().optional().default(null),
     sub_type: z.string().nullable().optional().default(null),
     rarity: z.string().nullable().optional().default(null),
+    // module slots on the item itself (027b): a mining laser's
+    // consumable ports take MiningModifier modules
+    ports: z
+      .array(
+        z.object({
+          name: z.string(),
+          type: z.string().nullable().optional().default(null),
+          sub_type: z.string().nullable().optional().default(null),
+          sizes: z
+            .object({
+              min: z.number().nullable().optional().default(null),
+              max: z.number().nullable().optional().default(null),
+            })
+            .nullable()
+            .optional()
+            .default(null),
+          editable: z
+            .boolean()
+            .nullish()
+            .transform((v) => v ?? false),
+        }),
+      )
+      .nullable()
+      .optional()
+      .transform((v) => v ?? []),
     // weapon identity (FPS: type "Sniper Rifle" / class "Ballistic";
     // ship guns: type "Ballistic Cannon" — their `class` is junk "Gun")
     personal_weapon: z
@@ -122,6 +147,16 @@ export const itemDetailSchema = z.object({
   }),
 });
 export type ItemDetail = z.infer<typeof itemDetailSchema>['data'];
+
+/** `/items?filter[type]=…` pages: entries carry the detail shape (027) */
+export const itemPageSchema = z.object({
+  data: z.array(itemDetailSchema.shape.data),
+  meta: z.object({
+    current_page: z.number().int(),
+    last_page: z.number().int(),
+    total: z.number().int(),
+  }),
+});
 
 // Commodity list records are complete (no detail fetch needed): the
 // catalog is the source of truth for materials, incl. raw↔refined links.
@@ -283,7 +318,20 @@ const enLabelSchema = z
   .optional()
   .default(null);
 
-export const vehiclePortSchema = z.object({
+/** ports nest (027b): a gun turret holds a gimbal holds the gun; a
+ * mining cab holds the laser. Children are optional and recursive. */
+export interface SourceVehiclePort {
+  name: string;
+  editable: boolean;
+  type: string | null;
+  sub_type: string | null;
+  sizes: { min: number | null; max: number | null } | null;
+  equipped_item_uuid: string | null;
+  equipped_item: { name: string | null } | null;
+  ports: SourceVehiclePort[];
+}
+
+export const vehiclePortSchema: z.ZodType<SourceVehiclePort, unknown> = z.object({
   name: z.string(),
   editable: z
     .boolean()
@@ -307,8 +355,12 @@ export const vehiclePortSchema = z.object({
     .nullable()
     .optional()
     .default(null),
+  ports: z
+    .lazy(() => z.array(vehiclePortSchema))
+    .nullable()
+    .optional()
+    .transform((v) => v ?? []),
 });
-export type SourceVehiclePort = z.infer<typeof vehiclePortSchema>;
 
 export const vehicleSchema = z.object({
   // same nibble laxity as ports — some vehicle guids are non-RFC
@@ -373,6 +425,8 @@ export const vehicleSchema = z.object({
   seating: z.unknown().optional(),
 });
 export type SourceVehicle = z.infer<typeof vehicleSchema>;
+
+export const vehicleDetailResponseSchema = z.object({ data: vehicleSchema });
 
 export const vehiclePageSchema = z.object({
   data: z.array(vehicleSchema),

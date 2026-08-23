@@ -8,10 +8,12 @@ import {
   fetchAllCommodities,
   fetchAllLocations,
   fetchAllVehicles,
+  fetchCatalogItems,
   fetchCommodityDetail,
   fetchDetails,
   fetchItemDetail,
   fetchLocationDetail,
+  fetchVehicleDetail,
 } from './fetch.ts';
 import {
   applyCommodityCatalog,
@@ -24,6 +26,9 @@ import {
   normalize,
   normalizeLocations,
   normalizeVehicles,
+  CATALOG_ITEM_TYPES,
+  extractItemPorts,
+  mergeCatalogItems,
 } from './normalize.ts';
 import { applyMigrations, makePool, noopIfComplete, type Channel, type Trigger } from './db.ts';
 import { loadKnownImageDims, measureImages } from './images.ts';
@@ -70,13 +75,30 @@ snapshot.locations = normalizeLocations(locationRecords);
 // vehicles (013): list payload is complete — no enrich stage, so the
 // fleet catalog rides the --no-enrich fast path too
 console.log(`[sync] pulling vehicles…`);
-const vehicleRecords = await fetchAllVehicles(build);
+const vehicleList = await fetchAllVehicles(build);
+// the port tree lives on the detail endpoint (027b); a hull whose
+// detail fails keeps its shallow list ports
+console.log(`[sync] pulling vehicle port trees (throttled)…`);
+const vehicleDetails = await fetchDetails(
+  vehicleList.map((v) => v.uuid),
+  fetchVehicleDetail,
+);
+const vehicleRecords = vehicleList.map((v) => vehicleDetails.get(v.uuid) ?? v);
 const veh = normalizeVehicles(vehicleRecords);
 snapshot.vehicles = veh.vehicles;
 snapshot.vehiclePorts = veh.ports;
 snapshot.vehicleStats = veh.stats;
 console.log(
   `[sync] vehicles: ${veh.vehicles.length} (${veh.ports.length} ports, ${veh.stats.length} stat rows)`,
+);
+// ship-component catalog (027): the loadout's "game library" — list
+// payloads are complete, so these skip the enrich stage
+console.log(`[sync] pulling component catalog (${CATALOG_ITEM_TYPES.join(', ')})…`);
+const catalogRecords = await fetchCatalogItems(CATALOG_ITEM_TYPES);
+const catalogItemUuids = mergeCatalogItems(snapshot, catalogRecords);
+snapshot.itemPorts = extractItemPorts(catalogRecords);
+console.log(
+  `[sync] component catalog: ${catalogItemUuids.size} items added, ${snapshot.itemPorts.length} item ports`,
 );
 console.log(`[sync] pulling commodity catalog…`);
 const commodityList = await fetchAllCommodities();
@@ -126,7 +148,10 @@ if (args['no-enrich']) {
   );
 
   console.log(`[sync] enriching items from detail endpoints (throttled)…`);
-  const items = await fetchDetails(snapshot.items.keys(), fetchItemDetail);
+  const items = await fetchDetails(
+    [...snapshot.items.keys()].filter((u) => !catalogItemUuids.has(u)),
+    fetchItemDetail,
+  );
   enrich(snapshot, items);
   console.log(`[sync] enriched: ${items.size} items`);
 

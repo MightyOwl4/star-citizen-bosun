@@ -51,6 +51,8 @@ const AUTH_WRITE = new Set([
   'blueprint_flags',
   'integrations',
   'fleet',
+  'fleet_loadout', // per-port equipment, own rows via the parent ship (00045)
+  'fleet_share', // public ship links, own rows; anon reads via shared_ship() only (00048)
   'user_settings',
   'wishlist_entries',
   'wishlist_material_offsets',
@@ -61,6 +63,7 @@ const SECDEF = new Set([
   'log_holding_change', // holdings audit trigger (00006)
   'handle_new_auth_user', // profile-on-signup trigger (00016)
   'delete_account', // self-service deletion rpc (00018)
+  'shared_ship', // public read of one shared ship by slug (00048)
 ]);
 
 describe('RLS audit', () => {
