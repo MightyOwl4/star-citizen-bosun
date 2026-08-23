@@ -25,6 +25,10 @@ export interface StatSpec {
 
 export const COMPONENT_STAT_MAP: Record<string, StatSpec> = {
   health_maxhealth: { stat: 'base|health', label: 'Integrity', digits: 0 },
+  // mining lasers: the WeaponMining primary. How the % lands on the
+  // two beams' dps (ElectricArc + Extraction) is unverified in-game —
+  // show the combined delta only, like armor mitigation
+  weapon_damage: { stat: 'base|beams.0.dps', label: 'Impact Force', deltaOnly: true },
   shield_maxhealth: { stat: 'base|shieldHealth', label: 'Max. Shield Strength', digits: 0 },
   itemresource_powergeneration: { stat: 'base|powerOutput', label: 'Power Output', digits: 0 },
   itemresource_coolantgeneration: { stat: 'base|coolingRate', label: 'Cooling Rate', digits: 0 },
