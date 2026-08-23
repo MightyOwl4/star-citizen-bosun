@@ -24,6 +24,55 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.6.0',
+    date: '2026-08-24',
+    title: 'Fleet Week',
+    sections: [
+      {
+        heading: 'Fleet',
+        items: [
+          'Your hangar, finally: the Fleet page lists the ships you own as cards — hero shot, role, and the equipment aboard as component pills. Filter by name or profession, hide the pills when you are browsing hulls, and import your whole fleet from a StarJump FleetViewer export (flight-ready hulls matched, quest variants collapsed to the base hull).',
+          'Edit mode turns the cards into drag handles: reorder the fleet and the order sticks. While dragging, the grid re-flows live so the card ghosts exactly where it will land.',
+        ],
+      },
+      {
+        heading: 'Ship pages',
+        items: [
+          'Every ship opens into its own page: hero image, base stats (career, dimensions, mass, speeds, cargo, hull HP) and the full component loadout read from the game data — including nested weapon mounts and mining-laser module slots.',
+          'Ports equip from two pools. Your stash: the unit physically moves aboard, stays linked, and its location reads "aboard <ship>" everywhere; unequipping asks where the part goes. The game library: the full catalog of shields, coolers, power plants, quantum drives, radars, weapons and mining gear — configure freely, no inventory strings attached.',
+          'Crafted parts carry their numbers: a stash part shows its live crafted properties on the row, in priority order, evaluated at the exact slot mix it was crafted with.',
+          'A ship with stash parts aboard refuses to be removed until they are unequipped — the modal says what is still aboard.',
+        ],
+      },
+      {
+        heading: 'Component pills',
+        items: [
+          'A hand-drawn icon set — power, coolers, shields, quantum, jump drives, radar, weapons, lasers, modules — each in a ring that doubles as a quality gauge: q500 is the empty ring, q1000 closes the circle. "def" is stock; the numbers band by colour from 700 up.',
+        ],
+      },
+      {
+        heading: 'Share your build',
+        items: [
+          'Every ship can mint a public link: a read-only twin of the ship page — stats, loadout, crafted properties, "shared loadout by you". The link stays stable until you revoke it; revoking kills it for everyone, and sharing again mints a fresh one. Visitors see this one ship and nothing else.',
+        ],
+      },
+      {
+        heading: 'Crafting fixes',
+        items: [
+          'Power pips finally speak pips: they are stepped bonuses (−2…+2 per slot), not percentages — a q580 stator reads "+0 pips" instead of "−100%", and the product stat moves (21 → 25 pips). Fixed everywhere: configurator, stash, wishlist.',
+          'Integrity promoted to secondary for shields and power plants — you are dead if either stops working.',
+        ],
+      },
+      {
+        heading: 'Under the hood',
+        items: [
+          'The sync now walks every vehicle\'s full port tree and pulls the game item catalog for all component types, mining-laser module slots included.',
+          'Catalog data never refetches on window focus (snapshots are immutable by design), whale fleets no longer overflow query URLs, and the Fleet grid waits for the whole dependent chain before painting — no more pills popping in late.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.5.1',
     date: '2026-08-23',
     title: 'What Does q907 Go For',
