@@ -1,0 +1,68 @@
+@use '../styles/mixins';
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.sectionTitle {
+  @include mixins.section-label;
+
+  font-size: 0.8rem;
+}
+
+.guide {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  margin-bottom: var(--space-3);
+}
+
+.search {
+  @include mixins.control;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 32vh;
+  overflow-y: auto;
+}
+
+.row {
+  @include mixins.list-row;
+
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  text-align: left;
+  cursor: pointer;
+}
+
+.rowName {
+  font-weight: 600;
+}
+
+.rowMeta {
+  display: flex;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.q {
+  color: var(--accent);
+  font-family: var(--font-mono);
+}
+
+.empty {
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+}

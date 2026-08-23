@@ -94,9 +94,12 @@ UI surgery.
 
 ### Trade market view — new design language
 
-- **Every tier cell is priced, held or not**: per-SCU price where the
-  bucket is empty, bucket totals where stock exists. Rows stay the
-  held materials; a switch adds unheld materials that have a price.
+- **Two views behind a "per SCU" switch** (default off, user
+  2026-08-23): off = stock assessment — bucket totals where stock
+  exists, blank where you hold nothing (zero is valid math); on = the
+  market price per SCU in every tier cell, held or not — the "what
+  does q907 go for?" view. In per-SCU mode a second switch adds unheld
+  materials that have a price.
 - **Colour says profitability vs the kiosk (TDD), reliable or not**:
   green when the UEX side clears the user's premium/gain thresholds,
   neutral otherwise. No dimming.

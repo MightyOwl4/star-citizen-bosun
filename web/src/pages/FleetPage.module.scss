@@ -1,0 +1,293 @@
+@use '../styles/mixins';
+
+.page {
+  --accent: var(--accent-ledger);
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.actionsRow {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.importBtn {
+  @include mixins.btn-ghost;
+}
+
+.addBtn {
+  @include mixins.btn-primary;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: var(--space-4);
+}
+
+.card {
+  @include mixins.panel;
+
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  cursor: pointer;
+
+  &:hover {
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  }
+}
+
+.cardEditing {
+  composes: card;
+
+  // a drag handle now, not a link
+  cursor: move;
+}
+
+.cardDragging {
+  composes: cardEditing;
+
+  // the ghost occupying the landing slot
+  opacity: 0.35;
+  border: 1px dashed color-mix(in srgb, var(--accent) 60%, var(--border));
+  background: color-mix(in srgb, var(--accent) 4%, var(--bg-raised));
+}
+
+.pills {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: var(--space-2);
+}
+
+// one row per group — core · navigation · defence · weapons · utility
+.pillGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.cardImg {
+  width: 100%;
+  aspect-ratio: 16 / 7;
+  object-fit: cover;
+  border-bottom: 1px solid var(--border);
+}
+
+.cardBody {
+  margin-top: var(--space-3);
+  //padding: var(--space-3) 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.cardTitle {
+  font-size: 1rem;
+  font-weight: 600;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+// the optional title, in the model line's quieter voice
+.cardCustom {
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  font-weight: 400;
+}
+
+.renameBtn {
+  background: transparent;
+  border: 0;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 0.8rem;
+
+  &:hover {
+    color: var(--accent);
+  }
+}
+
+.renameInput {
+  @include mixins.control;
+
+  flex: 1;
+}
+
+.removeWrap {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.removeBtn {
+  background: transparent;
+  border: 0;
+  color: var(--text-secondary);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--danger);
+  }
+}
+
+.confirmNote {
+  color: var(--warning);
+  font-size: 0.72rem;
+  max-width: 20ch;
+  text-align: right;
+}
+
+.confirmBtn {
+  @include mixins.btn-ghost;
+
+  color: var(--danger);
+  font-size: 0.78rem;
+}
+
+.cancelBtn {
+  @include mixins.btn-ghost;
+
+  font-size: 0.78rem;
+}
+
+.cardModel {
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+}
+
+.cardStats {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.cardInsurance {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  opacity: 0.85;
+}
+
+.aboard {
+  margin-top: var(--space-2);
+  border-top: 1px dashed var(--border);
+  padding-top: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.aboardLabel {
+  color: var(--text-secondary);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.aboardEmpty {
+  color: var(--text-secondary);
+  opacity: 0.6;
+  font-size: 0.82rem;
+}
+
+.aboardRow {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: 0.85rem;
+}
+
+.aboardName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aboardQ {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+}
+
+.aboardCount {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+
+.hint {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  max-width: 64ch;
+}
+
+// the pill toggle, borrowed from the Market view
+.switchWrap {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  align-self: center;
+  cursor: pointer;
+  user-select: none;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  white-space: nowrap;
+
+  &:hover {
+    color: var(--text-primary);
+  }
+}
+
+.switchInput {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.switchTrack {
+  width: 34px;
+  height: 18px;
+  border-radius: 9px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  position: relative;
+  flex-shrink: 0;
+  transition: background 0.15s ease, border-color 0.15s ease;
+
+  .switchInput:checked + & {
+    background: var(--accent-bg);
+    border-color: var(--accent);
+  }
+}
+
+.switchKnob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--text-secondary);
+  transition: transform 0.15s ease, background 0.15s ease;
+
+  .switchInput:checked + .switchTrack & {
+    transform: translateX(16px);
+    background: var(--on-accent);
+  }
+}

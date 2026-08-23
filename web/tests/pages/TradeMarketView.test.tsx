@@ -96,8 +96,14 @@ it('prices every tier of a held row from estimates, and lists unheld materials o
     />,
   );
   expect(screen.getByText('2.37M aUEC')).toBeInTheDocument();
-  // the empty T5 cell shows the q907 per-SCU estimate with the glyph
+  // stock assessment (default): the empty T5 cell stays blank — you hold zero
+  expect(screen.queryByText('q907')).toBeNull();
+  expect(screen.getByTitle('UEX total — clears your worth-the-trip bar')).toHaveTextContent('2.37M');
+  // per SCU: every cell shows unit prices — the held T2 bucket flips to 790k,
+  // the empty T5 cell shows the q907 estimate with the glyph
+  fireEvent.click(screen.getByLabelText('per SCU'));
   expect(screen.getByText('q907')).toBeInTheDocument();
+  expect(screen.getByTitle('UEX per SCU — clears your worth-the-trip bar')).toHaveTextContent('790k');
   expect(screen.getByTitle(/UEX per SCU.*unreliable: 2 listings · 1 storefront ignored/)).toHaveTextContent('4M');
   expect(screen.getByTestId('warn-mark')).toBeInTheDocument();
 
@@ -114,6 +120,7 @@ it('prices every tier of a held row from estimates, and lists unheld materials o
     />,
   );
   expect(screen.getByText('Nothing held — nothing to evaluate.')).toBeInTheDocument();
+  // per SCU is still on from above (state survives the rerender)
   fireEvent.click(screen.getByLabelText('show unheld'));
   expect(screen.getByText('Stileron')).toBeInTheDocument();
   expect(screen.getByText('q517')).toBeInTheDocument();

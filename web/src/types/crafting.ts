@@ -33,6 +33,46 @@ export interface MaterialRow {
   image_url: string | null;
 }
 
+/** A hardpoint of a synced vehicle (00029) — the loadout's slots (027). */
+export interface VehiclePortRow {
+  vehicle_uuid: string;
+  /** pre-order position in the flattened port tree (027b) */
+  ordinal: number;
+  /** the enclosing port's ordinal (a gun under its gimbal); null at the top */
+  parent_ordinal: number | null;
+  depth: number;
+  name: string;
+  port_type: string | null;
+  sub_type: string | null;
+  size_min: number | null;
+  size_max: number | null;
+  editable: boolean;
+  /** the stock component; may not exist in items */
+  equipped_item_uuid: string | null;
+  equipped_item_name: string | null;
+}
+
+/** A slot on an item (00046) — a mining laser's module ports. */
+export interface ItemPortRow {
+  item_uuid: string;
+  ordinal: number;
+  name: string;
+  port_type: string | null;
+  sub_type: string | null;
+  size_min: number | null;
+  size_max: number | null;
+  editable: boolean;
+}
+
+/** A flattened vehicle stat (00029): `grp` + dot-joined `key`. */
+export interface VehicleStatRow {
+  vehicle_uuid: string;
+  grp: string;
+  key: string;
+  value_num: number | null;
+  value_text: string | null;
+}
+
 export interface ItemRow {
   uuid: string;
   name: string;
@@ -118,6 +158,36 @@ export interface LocationRow {
   parent_name: string | null;
   /** player inventory storage available (amenity-derived, 00012) */
   has_storage: boolean;
+}
+
+/** Vehicle catalog slice the Fleet stage 1 consumes (00029). Ports and
+ * deep stats stay server-side until the loadout stage. */
+export interface VehicleRow {
+  uuid: string;
+  name: string;
+  /** wiki slug `mfr-model` ("anvl-asgard") — the import matcher's second key */
+  slug: string | null;
+  manufacturer_name: string | null;
+  manufacturer_code: string | null;
+  role: string | null;
+  career: string | null;
+  size_label: string | null;
+  production_status: string | null;
+  cargo_capacity: number | null;
+  personal_inventory_scu: number | null;
+  crew_min: number | null;
+  crew_max: number | null;
+  health: number | null;
+  shield_hp: number | null;
+  speed_scm: number | null;
+  speed_max: number | null;
+  /** kg */
+  mass: number | null;
+  /** minutes / minutes / aUEC — the insurance nudge (013) */
+  insurance_claim_time: number | null;
+  insurance_expedite_time: number | null;
+  insurance_expedite_cost: number | null;
+  image_url: string | null;
 }
 
 export interface EdgeRow {

@@ -1,0 +1,134 @@
+import {
+  aboardHoldings,
+  catalogCandidates,
+  childViews,
+  isLoadoutPort,
+  loadoutView,
+  slotAccepts,
+  stashCandidates,
+} from '@/lib/loadout';
+import type { FleetLoadoutRow } from '@/lib/api/fleet';
+import type { ItemPortRow, ItemRow, VehiclePortRow } from '@/types/crafting';
+import type { HoldingRow } from '@/types/materials';
+
+const SHIP = 'ship-1';
+const port = (over: Partial<VehiclePortRow>): VehiclePortRow => ({
+  vehicle_uuid: 'v', ordinal: 0, parent_ordinal: null, depth: 0, name: 'hardpoint_shield_generator',
+  port_type: 'Shield', sub_type: 'UNDEFINED', size_min: 1, size_max: 1, editable: true,
+  equipped_item_uuid: 'bulwark', equipped_item_name: 'Bulwark', ...over,
+});
+const item = (over: Partial<ItemRow> & { uuid: string; name: string }): ItemRow =>
+  ({ type: 'Shield', sub_type: null, grade: 'B', size: 1, classifier: null, commodity_uuid: null, image_url: null, ...over }) as ItemRow;
+const holding = (over: Partial<HoldingRow> & { id: number }): HoldingRow =>
+  ({ user_id: 'u', material_uuid: null, item_uuid: 'fr66', location_uuid: 'loc-a', quality: 907, quantity: 1, unit: 'count', recorded_build: '4.9', updated_at: '', ...over }) as HoldingRow;
+const row = (slot_key: string, item_uuid: string, holding_id: number | null = null, quality: number | null = null): FleetLoadoutRow =>
+  ({ ship_id: SHIP, slot_key, item_uuid, holding_id, quality, updated_at: '' });
+
+const BULWARK = item({ uuid: 'bulwark', name: 'Bulwark', grade: 'C' });
+const FR66 = item({ uuid: 'fr66', name: 'FR-66', grade: 'A' });
+const BIG = item({ uuid: 'big', name: 'Armada', size: 3 });
+const COOLER = item({ uuid: 'snow', name: 'Snowfall', type: 'Cooler' });
+const ARBOR = item({ uuid: 'arbor', name: 'Arbor MH2', type: 'WeaponMining', size: 2 });
+const HELIX = item({ uuid: 'helix', name: 'Helix II', type: 'WeaponMining', size: 2 });
+const FOCUS = item({ uuid: 'focus', name: 'Focus III Module', type: 'MiningModifier', size: 1 });
+const items = new Map([BULWARK, FR66, BIG, COOLER, ARBOR, HELIX, FOCUS].map((i) => [i.uuid, i]));
+const laserPorts: ItemPortRow[] = [
+  { item_uuid: 'arbor', ordinal: 0, name: 'BONE_ItemPort_Consumable_1', port_type: 'MiningModifier', sub_type: 'Gun', size_min: 1, size_max: 1, editable: true },
+  { item_uuid: 'arbor', ordinal: 1, name: 'BONE_ItemPort_Consumable_2', port_type: 'MiningModifier', sub_type: 'Gun', size_min: 1, size_max: 1, editable: true },
+  { item_uuid: 'helix', ordinal: 0, name: 'BONE_ItemPort_Consumable_1', port_type: 'MiningModifier', sub_type: 'Gun', size_min: 1, size_max: 1, editable: true },
+  { item_uuid: 'helix', ordinal: 1, name: 'BONE_ItemPort_Consumable_2', port_type: 'MiningModifier', sub_type: 'Gun', size_min: 1, size_max: 1, editable: true },
+  { item_uuid: 'helix', ordinal: 2, name: 'BONE_ItemPort_Consumable_3', port_type: 'MiningModifier', sub_type: 'Gun', size_min: 1, size_max: 1, editable: true },
+];
+const itemPorts = new Map<string, ItemPortRow[]>();
+for (const p of laserPorts) itemPorts.set(p.item_uuid, [...(itemPorts.get(p.item_uuid) ?? []), p]);
+
+describe('ports → slots', () => {
+  it('only editable LEAF ports are slots; mounts and fixed ports are containers', () => {
+    expect(isLoadoutPort(port({}))).toBe(true);
+    // a locked core component is still listed (read-only); a fixed gun port is not
+    expect(isLoadoutPort(port({ editable: false }))).toBe(true);
+    expect(isLoadoutPort(port({ port_type: 'WeaponGun', editable: false }))).toBe(false);
+    expect(isLoadoutPort(port({ port_type: 'Turret', sub_type: 'GunTurret' }))).toBe(false);
+    expect(isLoadoutPort(port({ port_type: 'WeaponGun', sub_type: 'Gun', depth: 2, parent_ordinal: 4 }))).toBe(true);
+    expect(isLoadoutPort(port({ port_type: 'WeaponMining', sub_type: 'Gun', depth: 1, parent_ordinal: 9 }))).toBe(true);
+  });
+  it('accepts by type and size', () => {
+    const s = { itemType: 'Shield', sizeMin: 1, sizeMax: 1 };
+    expect(slotAccepts(s, FR66)).toBe(true);
+    expect(slotAccepts(s, BIG)).toBe(false);
+    expect(slotAccepts(s, COOLER)).toBe(false);
+  });
+});
+
+describe('loadoutView', () => {
+  const ports = [
+    port({ ordinal: 3 }),
+    port({ ordinal: 9, name: 'hardpoint_mining_cab', port_type: 'UtilityTurret', sub_type: 'MannedTurret', size_min: 4, size_max: 4, editable: false, equipped_item_uuid: null, equipped_item_name: 'Manned Turret' }),
+    port({ ordinal: 10, parent_ordinal: 9, depth: 1, name: 'hardpoint_weapon_mining', port_type: 'WeaponMining', sub_type: 'Gun', size_min: 2, size_max: 2, equipped_item_uuid: 'arbor', equipped_item_name: 'Arbor MH2' }),
+  ];
+
+  it('groups core before industrial; the laser on the cab exposes its module slots', () => {
+    const v = loadoutView(ports, [], items, itemPorts);
+    expect(v.map((x) => [x.slot.key, x.slot.kind, x.slot.depth, x.equipped?.name, x.equipped?.source])).toEqual([
+      ['3', 'shield', 0, 'Bulwark', 'stock'],
+      ['10', 'laser', 0, 'Arbor MH2', 'stock'],
+      ['10/0', 'module', 1, undefined, undefined],
+      ['10/1', 'module', 1, undefined, undefined],
+    ]);
+  });
+
+  it('a different laser brings its own slot count; modules and parts carry their source', () => {
+    const loadout = [row('10', 'helix'), row('10/2', 'focus', 42, 950), row('3', 'fr66', 7, 907)];
+    const v = loadoutView(ports, loadout, items, itemPorts);
+    expect(v.map((x) => [x.slot.key, x.equipped?.name ?? null, x.equipped?.source ?? null, x.equipped?.holdingId ?? null])).toEqual([
+      ['3', 'FR-66', 'stash', 7],
+      ['10', 'Helix II', 'loose', null],
+      ['10/0', null, null, null],
+      ['10/1', null, null, null],
+      ['10/2', 'Focus III Module', 'stash', 42],
+    ]);
+    expect(childViews(v, '10').map((c) => c.slot.key)).toEqual(['10/0', '10/1', '10/2']);
+  });
+});
+
+describe('candidates', () => {
+  it('stash: fitting item holdings not already aboard; catalog: fitting items by name', () => {
+    const holdings = [
+      holding({ id: 1 }),
+      holding({ id: 2, quality: 950 }),
+      holding({ id: 3, location_uuid: SHIP }),
+      holding({ id: 4, item_uuid: 'big' }),
+      holding({ id: 5, item_uuid: null, material_uuid: 'iron' }),
+      holding({ id: 6, quantity: 0 }),
+    ];
+    const [shield, laser] = loadoutView([port({ ordinal: 0 }), port({ ordinal: 1, port_type: 'WeaponMining', size_min: 2, size_max: 2 })], [], items);
+    // the unlinked unit already aboard leads; a fully linked one is not offered
+    expect(stashCandidates(shield.slot, holdings, items, SHIP).map((c) => [c.holding.id, c.aboard])).toEqual([[3, true], [2, false], [1, false]]);
+    expect(stashCandidates(shield.slot, holdings, items, SHIP, new Map([[3, 1]])).map((c) => c.holding.id)).toEqual([2, 1]);
+    expect(catalogCandidates(shield.slot, [...items.values()]).map((i) => i.name)).toEqual(['Bulwark', 'FR-66']);
+    expect(catalogCandidates(laser.slot, [...items.values()]).map((i) => i.name)).toEqual(['Arbor MH2', 'Helix II']);
+    expect(aboardHoldings(SHIP, holdings).map((h) => h.id)).toEqual([3]);
+  });
+});
+
+describe('listed mounts', () => {
+  it('a turret with two guns is listed above them; a single-gun gimbal is not', () => {
+    const ports = [
+      port({ ordinal: 0, name: 'hardpoint_remoteturret_left', port_type: 'Turret', sub_type: 'GunTurret', size_min: 5, size_max: 5, editable: false, equipped_item_uuid: null, equipped_item_name: 'Remote Turret' }),
+      port({ ordinal: 1, parent_ordinal: 0, depth: 1, name: 'joint_turret_weapon_left', port_type: 'Turret', sub_type: 'GunTurret', size_min: 4, size_max: 4, editable: false, equipped_item_uuid: null, equipped_item_name: 'VariPuck S4' }),
+      port({ ordinal: 2, parent_ordinal: 1, depth: 2, name: 'hardpoint_class_2', port_type: 'WeaponGun', sub_type: 'Gun', size_min: 4, size_max: 4, equipped_item_uuid: null, equipped_item_name: 'CF-447 Rhino' }),
+      port({ ordinal: 3, parent_ordinal: 0, depth: 1, name: 'joint_turret_weapon_right', port_type: 'Turret', sub_type: 'GunTurret', size_min: 4, size_max: 4, editable: false, equipped_item_uuid: null, equipped_item_name: 'VariPuck S4' }),
+      port({ ordinal: 4, parent_ordinal: 3, depth: 2, name: 'hardpoint_class_2', port_type: 'WeaponGun', sub_type: 'Gun', size_min: 4, size_max: 4, equipped_item_uuid: null, equipped_item_name: 'CF-447 Rhino' }),
+      port({ ordinal: 5, name: 'hardpoint_weapon_nose', port_type: 'Turret', sub_type: 'GunTurret', size_min: 3, size_max: 3, editable: true, equipped_item_uuid: null, equipped_item_name: 'VariPuck S3' }),
+      port({ ordinal: 6, parent_ordinal: 5, depth: 1, name: 'hardpoint_class_2', port_type: 'WeaponGun', sub_type: 'Gun', size_min: 3, size_max: 3, equipped_item_uuid: null, equipped_item_name: 'CF-337 Panther' }),
+    ];
+    const v = loadoutView(ports, [], items);
+    // free-standing guns first, then the listed turret with its pair
+    expect(v.map((x) => [x.slot.key, x.slot.container, x.slot.depth, x.slot.stockName ?? x.equipped?.name])).toEqual([
+      ['6', false, 0, 'CF-337 Panther'],
+      ['mount:0', true, 0, 'Remote Turret'],
+      ['2', false, 1, 'CF-447 Rhino'],
+      ['4', false, 1, 'CF-447 Rhino'],
+    ]);
+  });
+});

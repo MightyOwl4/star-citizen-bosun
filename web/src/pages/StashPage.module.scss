@@ -72,23 +72,54 @@
   white-space: nowrap;
 }
 
+.ingCol {
+  min-width: 150px;
+}
+
 .qualityCol {
   width: 72px;
   font-family: var(--font-mono);
   white-space: nowrap;
 }
 
-.ingCol {
-  min-width: 150px;
+// 026: the primary stat's total leads the quality — "+18.8% / q972"
+.qualityPrime {
+  white-space: nowrap;
+}
+
+.primePct {
+  color: var(--accent);
+}
+
+.primeSep {
+  color: var(--text-secondary);
+  opacity: 0.6;
+}
+
+// 026: a reserved mark column keeps both lines aligned behind the
+// chevrons; tertiary slots leave it empty
+.ingBlock {
+  display: grid;
+  grid-template-columns: 1.15em 1fr;
+  column-gap: 0.15em;
+  align-items: baseline;
+}
+
+.ingMark {
+  grid-column: 1;
+  grid-row: 1;
+  line-height: 1;
 }
 
 .ingLabel {
-  display: block;
+  grid-column: 2;
+  grid-row: 1;
   white-space: nowrap;
 }
 
 .ingProperty {
-  display: block;
+  grid-column: 2;
+  grid-row: 2;
   color: var(--accent);
   font-size: 0.75rem;
   white-space: nowrap;
@@ -231,36 +262,3 @@
   font-variant-numeric: tabular-nums;
 }
 
-// full-page gate while the inputs load — one paint, no waves
-.loading {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-3);
-  padding: 18vh 0;
-}
-
-.spinner {
-  width: 48px;
-  height: 48px;
-  border: 3px solid var(--border);
-  border-top-color: var(--accent);
-  border-radius: 50%;
-  animation: spin 0.9s linear infinite;
-
-  @media (prefers-reduced-motion: reduce) {
-    animation-duration: 2.4s;
-  }
-}
-
-.loadingLabel {
-  color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-size: 0.9rem;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}

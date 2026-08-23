@@ -4,6 +4,7 @@ import {
   blueprintPageSchema,
   commodityDetailResponseSchema,
   commodityPageSchema,
+  itemPageSchema,
   locationPageSchema,
   vehiclePageSchema,
 } from '../src/source.ts';
@@ -15,6 +16,8 @@ import {
   extractQualityTiers,
   extractSpecialQualityTiers,
   materialCategory,
+  extractItemPorts,
+  mergeCatalogItems,
   normalize,
   normalizeLocations,
   normalizeVehicles,
@@ -254,6 +257,7 @@ describe('normalize', () => {
             rarity: 'Rare',
             personal_weapon: null,
             vehicle_weapon: null,
+            ports: [],
             resource_container: {
               default_composition: [
                 { weight: 1, commodity: { uuid: '3e5fdc37-cb59-4fd3-8168-e3c538ab9722' } },
@@ -517,5 +521,61 @@ describe('normalizeVehicles', () => {
     const page = await vehiclesFixture();
     const { vehicles } = normalizeVehicles([...page.data, ...page.data]);
     expect(vehicles.length).toBe(page.data.length);
+  });
+});
+
+describe('mergeCatalogItems (027)', () => {
+  it('adds listed components the blueprint pass never saw, without touching known rows', async () => {
+    const page = itemPageSchema.parse(
+      JSON.parse(
+        await readFile(new URL('../fixtures/items-shield-page1.json', import.meta.url), 'utf8'),
+      ),
+    );
+    const snapshot = normalize('4.9.0', (await fixturePage()).data);
+    const before = snapshot.items.size;
+    // pretend the first shield is already a blueprint output with its own name
+    const known = page.data[0];
+    snapshot.items.set(known.uuid, { ...[...snapshot.items.values()][0], uuid: known.uuid, name: 'KNOWN', type: 'Shield' });
+    const added = mergeCatalogItems(snapshot, page.data);
+    expect(added.size).toBe(page.data.length - 1);
+    expect(added.has(known.uuid)).toBe(false);
+    expect(snapshot.items.get(known.uuid)?.name).toBe('KNOWN');
+    expect(snapshot.items.size).toBe(before + page.data.length);
+    const akura = snapshot.items.get(page.data[1].uuid)!;
+    expect(akura).toMatchObject({ type: 'Shield', size: 2, grade: 'C', classifier: 'Civilian' });
+    expect(akura.image_url).toBeTruthy();
+  });
+});
+
+describe('nested ports (027b)', () => {
+  it('flattens the port tree pre-order with parent and depth, skipping untyped bone ports', async () => {
+    const page = vehiclePageSchema.parse(
+      JSON.parse(await readFile(new URL('../fixtures/vehicles-page1.json', import.meta.url), 'utf8')),
+    );
+    const rec = structuredClone(page.data[0]);
+    rec.ports = [
+      { name: 'hardpoint_mining_cab', editable: false, type: 'UtilityTurret', sub_type: 'MannedTurret', sizes: { min: 4, max: 4 }, equipped_item_uuid: null, equipped_item: { name: 'Manned Turret' },
+        ports: [
+          { name: 'hardpoint_weapon_mining', editable: true, type: 'WeaponMining', sub_type: 'Gun', sizes: { min: 2, max: 2 }, equipped_item_uuid: null, equipped_item: { name: 'Arbor MH2' },
+            ports: [{ name: 'BONE_ItemPort_Consumable_1', editable: true, type: '', sub_type: '', sizes: null, equipped_item_uuid: null, equipped_item: null, ports: [] }] },
+        ] },
+      { name: 'hardpoint_shield', editable: true, type: 'Shield', sub_type: null, sizes: { min: 1, max: 1 }, equipped_item_uuid: null, equipped_item: null, ports: [] },
+    ];
+    const { ports } = normalizeVehicles([rec]);
+    expect(ports.map((p) => [p.ordinal, p.parent_ordinal, p.depth, p.port_type])).toEqual([
+      [0, null, 0, 'UtilityTurret'],
+      [1, 0, 1, 'WeaponMining'],
+      [2, null, 0, 'Shield'],
+    ]);
+  });
+
+  it('extracts a mining laser\'s module slots as item ports', async () => {
+    const page = itemPageSchema.parse(
+      JSON.parse(await readFile(new URL('../fixtures/items-mininglaser-page1.json', import.meta.url), 'utf8')),
+    );
+    const ports = extractItemPorts(page.data);
+    expect(ports.length).toBe(4);
+    expect(ports[0]).toMatchObject({ item_uuid: page.data[0].uuid, ordinal: 0, port_type: 'MiningModifier', editable: true });
+    expect(ports.filter((p) => p.item_uuid === page.data[0].uuid).map((p) => p.ordinal)).toEqual([0, 1]);
   });
 });

@@ -11,6 +11,7 @@ import type {
   SourceCommodity,
   SourceLocation,
   SourceVehicle,
+  SourceVehiclePort,
 } from './source.ts';
 import { pickImage } from './source.ts';
 
@@ -225,6 +226,8 @@ export interface Snapshot {
   vehicles: VehicleRow[];
   vehiclePorts: VehiclePortRow[];
   vehicleStats: VehicleStatRow[];
+  /** module slots on items (027b) */
+  itemPorts: ItemPortRow[];
 }
 
 export function normalize(build: string, records: SourceBlueprint[]): Snapshot {
@@ -378,6 +381,7 @@ export function normalize(build: string, records: SourceBlueprint[]): Snapshot {
     itemStats: [],
     vehicles: [],
     vehiclePorts: [],
+    itemPorts: [],
     vehicleStats: [],
   };
 }
@@ -824,10 +828,73 @@ export function classifyItems(snapshot: Snapshot): Map<string, number> {
   return unmapped;
 }
 
-export function enrich(snapshot: Snapshot, itemDetails: Map<string, ItemDetail>): void {
-  for (const [uuid, detail] of itemDetails) {
-    const row = snapshot.items.get(uuid);
-    if (!row) continue;
+/** Ship-component types the loadout (027) can equip — the catalog pass
+ * pulls every item of these types so the "game library" is complete. */
+export const CATALOG_ITEM_TYPES: readonly string[] = [
+  'Shield', 'Cooler', 'PowerPlant', 'QuantumDrive', 'Radar', 'WeaponGun',
+  'WeaponMining', 'MiningModifier', 'JumpDrive', 'QuantumInterdictionGenerator',
+];
+
+/** a slot on an item (027b): a mining laser's module ports */
+export interface ItemPortRow {
+  item_uuid: string;
+  ordinal: number;
+  name: string;
+  port_type: string | null;
+  sub_type: string | null;
+  size_min: number | null;
+  size_max: number | null;
+  editable: boolean;
+}
+
+/** typed ports of the given item payloads, in payload order */
+export function extractItemPorts(records: ItemDetail[]): ItemPortRow[] {
+  const out: ItemPortRow[] = [];
+  for (const d of records) {
+    let i = 0;
+    for (const p of d.ports) {
+      if (!p.type) continue;
+      out.push({
+        item_uuid: d.uuid,
+        ordinal: i++,
+        name: p.name,
+        port_type: p.type,
+        sub_type: p.sub_type,
+        size_min: p.sizes?.min ?? null,
+        size_max: p.sizes?.max ?? null,
+        editable: p.editable,
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * Catalog items (027): add every listed item the blueprint pass never
+ * saw — bought, looted or stock components with no recipe. Existing
+ * rows are left alone (the blueprint/enrich path owns them). Returns
+ * the uuids added so the enrich stage can skip them.
+ */
+export function mergeCatalogItems(snapshot: Snapshot, records: ItemDetail[]): Set<string> {
+  const added = new Set<string>();
+  for (const detail of records) {
+    if (snapshot.items.has(detail.uuid)) continue;
+    const row: ItemRow = {
+      uuid: detail.uuid,
+      name: detail.name,
+      class: null, type: null, sub_type: null, grade: null, rarity: null,
+      commodity_uuid: null, size: null, classifier: null, type_label: null,
+      sub_type_label: null, image_url: null, image_width: null, image_height: null,
+      image_mime: null,
+    };
+    applyItemDetail(row, detail);
+    snapshot.items.set(detail.uuid, row);
+    added.add(detail.uuid);
+  }
+  return added;
+}
+
+function applyItemDetail(row: ItemRow, detail: ItemDetail): void {
     row.class ??= detail.class_name;
     row.type ??= detail.type;
     row.sub_type ??= detail.sub_type;
@@ -847,6 +914,13 @@ export function enrich(snapshot: Snapshot, itemDetails: Map<string, ItemDetail>)
       .sort((a, b) => (b.weight ?? 0) - (a.weight ?? 0))[0];
     row.commodity_uuid = dominant?.commodity?.uuid ?? null;
     row.image_url = pickImage(detail.images);
+}
+
+export function enrich(snapshot: Snapshot, itemDetails: Map<string, ItemDetail>): void {
+  for (const [uuid, detail] of itemDetails) {
+    const row = snapshot.items.get(uuid);
+    if (!row) continue;
+    applyItemDetail(row, detail);
   }
 }
 
@@ -883,7 +957,11 @@ export interface VehicleRow {
 
 export interface VehiclePortRow {
   vehicle_uuid: string;
+  /** pre-order position in the flattened port tree */
   ordinal: number;
+  /** the enclosing port's ordinal (a gun under its gimbal); null at the top */
+  parent_ordinal: number | null;
+  depth: number;
   name: string;
   port_type: string | null;
   sub_type: string | null;
@@ -988,10 +1066,17 @@ export function normalizeVehicles(records: SourceVehicle[]): {
       msrp: rec.msrp,
       image_url: pickImage(rec.images),
     });
-    rec.ports.forEach((p, i) => {
+    // flatten the tree pre-order (027b); untyped bone ports (a laser's
+    // consumable slots on the vehicle side) are skipped — the item
+    // carries those as item_ports
+    let ordinal = 0;
+    const walk = (p: SourceVehiclePort, parent: number | null, depth: number): void => {
+      const mine = ordinal++;
       ports.push({
         vehicle_uuid: rec.uuid,
-        ordinal: i,
+        ordinal: mine,
+        parent_ordinal: parent,
+        depth,
         name: p.name,
         port_type: p.type,
         sub_type: p.sub_type,
@@ -1001,7 +1086,9 @@ export function normalizeVehicles(records: SourceVehicle[]): {
         equipped_item_uuid: p.equipped_item_uuid,
         equipped_item_name: p.equipped_item?.name ?? null,
       });
-    });
+      for (const c of p.ports) if (c.type) walk(c, mine, depth + 1);
+    };
+    for (const p of rec.ports) walk(p, null, 0);
     for (const grp of VEHICLE_STAT_GROUPS) {
       flattenStatBlock(rec.uuid, grp, rec[grp], [], stats);
     }

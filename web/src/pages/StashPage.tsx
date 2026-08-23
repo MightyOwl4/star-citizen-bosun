@@ -6,6 +6,10 @@
  * classification columns, and per-slot ingredient properties valued
  * at the quality actually crafted in.
  */
+import { buildPlaceNames, placeLabel, type PlaceName } from '@/lib/locationNames';
+import { useFleet } from '@/lib/api/fleet';
+import { TierMark } from '@/components/TierMark/TierMark';
+import { Loading } from '@/components/Loading/Loading';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
@@ -22,6 +26,7 @@ import {
   useLocations,
   useMaterials,
   useSlotModifiers,
+  useVehicles,
 } from '@/lib/api/crafting';
 import { useAllQualityTiers, useHoldings } from '@/lib/api/materials';
 import { useHoldingSlotQualities } from '@/lib/api/stash';
@@ -33,7 +38,6 @@ import { tierIndexFor, tierTitle } from '@/lib/quality';
 import { aggregateStash, type StashRow } from '@/lib/stash';
 import { uniqueItemByCommodity } from '@/lib/wishlistAllocation';
 import { PAGE_SIZE, useUrlTableState } from '@/lib/urlTableState';
-import type { LocationRow } from '@/types/crafting';
 import { BulkAddDialog } from './BulkAddDialog';
 import styles from './StashPage.module.scss';
 
@@ -72,14 +76,14 @@ function PinIcon() {
 
 function LocationsDialog({
   row,
-  locationsByUuid,
+  placeNames,
   onClose,
 }: {
   row: StashRow;
-  locationsByUuid: Map<string, LocationRow>;
+  placeNames: Map<string, PlaceName>;
   onClose: () => void;
 }) {
-  const name = (uuid: string) => locationsByUuid.get(uuid)?.name ?? '(unknown location)';
+  const name = (uuid: string) => placeLabel(placeNames, uuid);
   const byLocation = new Map<string, number>();
   for (const e of row.entries) {
     byLocation.set(e.locationUuid, (byLocation.get(e.locationUuid) ?? 0) + e.quantity);
@@ -149,9 +153,12 @@ export function StashPage() {
     [holdings, items, blueprints, slots, modifiers, properties, slotQualities],
   );
 
-  const locationsByUuid = useMemo(
-    () => new Map(locations.map((l) => [l.uuid, l])),
-    [locations],
+  // 027: holdings aboard a ship name the ship, not "(unknown location)"
+  const { data: fleet = [] } = useFleet();
+  const { data: vehicles = [] } = useVehicles(versionId);
+  const placeNames = useMemo(
+    () => buildPlaceNames(locations, fleet, new Map(vehicles.map((v) => [v.uuid, v]))),
+    [locations, fleet, vehicles],
   );
   const storageLocations = useMemo(
     () => storageLocationsOf(locations),
@@ -214,10 +221,7 @@ export function StashPage() {
     return (
       <div className={styles.page}>
         {tabs}
-        <div className={styles.loading}>
-          <div className={styles.spinner} />
-          <span className={styles.loadingLabel}>loading stash …</span>
-        </div>
+        <Loading label="loading stash …" />
       </div>
     );
   }
@@ -287,14 +291,32 @@ export function StashPage() {
                     className={styles.qualityCol}
                     title={r.quality !== null ? tierTitle(tierIndexFor(r.quality)) : undefined}
                   >
-                    {r.quality !== null ? `q${r.quality}` : na}
+                    {r.quality !== null ? (
+                      r.primeStat && r.quality > 500 ? (
+                        <span
+                          className={styles.qualityPrime}
+                          title={`${r.primeStat.name} at this slot mix — the recipe's primary stat`}
+                        >
+                          <span className={styles.primePct}>{r.primeStat.pct}</span>
+                          <span className={styles.primeSep}>/</span>q{r.quality}
+                        </span>
+                      ) : (
+                        `q${r.quality}`
+                      )
+                    ) : (
+                      na
+                    )}
                   </td>
                   {Array.from({ length: INGREDIENT_COLUMNS }, (_, i) => {
                     const ing = r.ingredients[i];
                     return (
                       <td key={i} className={styles.ingCol}>
                         {ing && ing.propName ? (
-                          <>
+                          <span className={styles.ingBlock}>
+                            {/* the mark column is always there, so both lines align behind it */}
+                            <span className={styles.ingMark}>
+                              <TierMark tier={ing.tier} />
+                            </span>
                             <span className={styles.ingLabel}>{ing.propName}</span>
                             <span
                               className={styles.ingProperty}
@@ -307,7 +329,7 @@ export function StashPage() {
                               {ing.valuePct ?? '—'}
                               {ing.quality !== null && ` @ q${ing.quality}`}
                             </span>
-                          </>
+                          </span>
                         ) : (
                           na
                         )}
@@ -359,7 +381,7 @@ export function StashPage() {
       {dialogRow && (
         <LocationsDialog
           row={dialogRow}
-          locationsByUuid={locationsByUuid}
+          placeNames={placeNames}
           onClose={() => setDialogRow(null)}
         />
       )}

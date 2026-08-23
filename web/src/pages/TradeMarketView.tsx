@@ -67,6 +67,11 @@ export function TradeMarketView({
   // the materials you hold none of (default off — the table stays the
   // size of your stock)
   const [showUnheld, setShowUnheld] = useState(false);
+  // off = stock assessment: held buckets show totals, empty cells stay
+  // blank (you hold zero — valid math). on = per SCU: every cell, held
+  // or not, shows the unit-price pair — the "what does q907 go for?"
+  // view people actually ask each other for
+  const [perScu, setPerScu] = useState(false);
 
   const effectiveHoldings = useMemo(() => {
     const min = qMin === '' ? null : Number(qMin);
@@ -109,7 +114,7 @@ export function TradeMarketView({
   // the Materials split, mirrored: minerals lead, harvestables follow,
   // alphabetical within each — and the WTS post keeps that order
   const held = rows
-    .filter((r) => r.total > 0 || (showUnheld && representativeQualities([r.material.uuid], book).size > 0))
+    .filter((r) => r.total > 0 || (perScu && showUnheld && representativeQualities([r.material.uuid], book).size > 0))
     .sort((a, b) =>
       displayMaterialName(a.material.name).localeCompare(
         displayMaterialName(b.material.name),
@@ -140,20 +145,22 @@ export function TradeMarketView({
           </span>
         </span>
       ),
-      // held buckets carry totals; empty tiers with a known price get a
-      // per-SCU cell (024) — the market is visible regardless of stock
       perTier: r.perTier.map((cell, tier) => {
         if (cell !== null) {
           return {
             ...cell,
-            trade: tradeSignal(cell.quantity, cell.qualityValue, [r.material.uuid], book, prefs),
+            trade: {
+              ...tradeSignal(cell.quantity, cell.qualityValue, [r.material.uuid], book, prefs),
+              perScu,
+            },
           };
         }
+        if (!perScu) return null;
         const rep = priced.get(tier);
         if (!rep) return null;
         const trade = tradeSignal(0, rep.quality, [r.material.uuid], book, prefs);
         if (trade.uexUnit === null && trade.kioskUnit === null) return null;
-        return { quantity: 0, qualityValue: rep.fromEstimate ? rep.quality : null, trade };
+        return { quantity: 0, qualityValue: rep.fromEstimate ? rep.quality : null, trade: { ...trade, perScu } };
       }),
       total: r.total,
       reservedTotal: r.reservedTotal,
@@ -217,19 +224,36 @@ export function TradeMarketView({
         </label>
         <label
           className={styles.switchWrap}
-          title="Also list materials you hold none of — market prices only"
+          title="Off: stock assessment — totals for what you hold, blank where you hold nothing. On: market price per SCU in every cell"
         >
           <input
             type="checkbox"
             className={styles.switchInput}
-            checked={showUnheld}
-            onChange={(e) => setShowUnheld(e.target.checked)}
+            checked={perScu}
+            onChange={(e) => setPerScu(e.target.checked)}
           />
           <span className={styles.switchTrack}>
             <span className={styles.switchKnob} />
           </span>
-          show unheld
+          per SCU
         </label>
+        {perScu && (
+          <label
+            className={styles.switchWrap}
+            title="Also list materials you hold none of"
+          >
+            <input
+              type="checkbox"
+              className={styles.switchInput}
+              checked={showUnheld}
+              onChange={(e) => setShowUnheld(e.target.checked)}
+            />
+            <span className={styles.switchTrack}>
+              <span className={styles.switchKnob} />
+            </span>
+            show unheld
+          </label>
+        )}
         <span className={styles.grandTotal}>{formatAuec(totalValue)} aUEC</span>
       </div>
 

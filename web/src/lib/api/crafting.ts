@@ -16,11 +16,28 @@ import type {
   ItemRow,
   ItemStatRow,
   LocationRow,
+  ItemPortRow,
+  VehiclePortRow,
+  VehicleRow,
+  VehicleStatRow,
   MaterialRow,
   SlotModifierRow,
   SlotOptionRow,
   SlotRow,
 } from '@/types/crafting';
+
+/**
+ * PostgREST `.in()` renders the whole list into the URL; a whale fleet
+ * (hundreds of uuids) blows the server's URL length limit and the
+ * request 400s — and an errored query is refetched on every window
+ * focus, which read as "the page reloads on alt-tab". Chunk instead.
+ */
+const IN_CHUNK = 100;
+function chunks(list: readonly string[]): string[][] {
+  const out: string[][] = [];
+  for (let i = 0; i < list.length; i += IN_CHUNK) out.push(list.slice(i, i + IN_CHUNK));
+  return out;
+}
 
 function unwrap<T>(result: { data: T | null; error: { message: string } | null }): T {
   if (result.error) throw new Error(result.error.message);
@@ -44,6 +61,7 @@ export function useGameVersions() {
 
 export function useItems(versionId: number | null) {
   return useQuery({
+    staleTime: Infinity, // versioned snapshot — immutable; new data means a new version id (new key)
     queryKey: queryKeys.crafting.items(versionId ?? -1),
     enabled: versionId !== null,
     queryFn: (): Promise<ItemRow[]> =>
@@ -62,6 +80,7 @@ export function useItems(versionId: number | null) {
 
 export function useMaterials(versionId: number | null) {
   return useQuery({
+    staleTime: Infinity, // versioned snapshot — immutable; new data means a new version id (new key)
     queryKey: queryKeys.crafting.materials(versionId ?? -1),
     enabled: versionId !== null,
     queryFn: (): Promise<MaterialRow[]> =>
@@ -81,6 +100,7 @@ export function useMaterials(versionId: number | null) {
 
 export function useBlueprints(versionId: number | null) {
   return useQuery({
+    staleTime: Infinity, // versioned snapshot — immutable; new data means a new version id (new key)
     queryKey: queryKeys.crafting.blueprints(versionId ?? -1),
     enabled: versionId !== null,
     queryFn: (): Promise<BlueprintRow[]> =>
@@ -99,6 +119,7 @@ export function useBlueprints(versionId: number | null) {
 
 export function useLocations(versionId: number | null) {
   return useQuery({
+    staleTime: Infinity, // versioned snapshot — immutable; new data means a new version id (new key)
     queryKey: queryKeys.crafting.locations(versionId ?? -1),
     enabled: versionId !== null,
     queryFn: (): Promise<LocationRow[]> =>
@@ -114,6 +135,26 @@ export function useLocations(versionId: number | null) {
   });
 }
 
+export function useVehicles(versionId: number | null) {
+  return useQuery({
+    staleTime: Infinity, // versioned snapshot — immutable; new data means a new version id (new key)
+    queryKey: queryKeys.crafting.vehicles(versionId ?? -1),
+    enabled: versionId !== null,
+    queryFn: (): Promise<VehicleRow[]> =>
+      fetchAllPages((from, to) =>
+        supabase
+          .from('vehicles')
+          .select(
+            'uuid, name, slug, manufacturer_name, manufacturer_code, role, career, size_label, production_status, cargo_capacity, personal_inventory_scu, crew_min, crew_max, health, shield_hp, speed_scm, speed_max, mass, insurance_claim_time, insurance_expedite_time, insurance_expedite_cost, image_url',
+          )
+          .eq('game_version_id', versionId)
+          .order('name')
+          .order('uuid')
+          .range(from, to),
+      ),
+  });
+}
+
 export interface BlueprintEdges {
   ingredients: EdgeRow[];
   dismantleReturns: EdgeRow[];
@@ -121,6 +162,7 @@ export interface BlueprintEdges {
 
 export function useBlueprintEdges(versionId: number | null, blueprintUuid: string | null) {
   return useQuery({
+    staleTime: Infinity, // versioned snapshot — immutable; new data means a new version id (new key)
     queryKey: queryKeys.crafting.blueprintEdges(versionId ?? -1, blueprintUuid ?? ''),
     enabled: versionId !== null && blueprintUuid !== null,
     queryFn: async (): Promise<BlueprintEdges> => {
@@ -150,6 +192,7 @@ export function useBlueprintEdges(versionId: number | null, blueprintUuid: strin
 
 export function useBlueprintSlots(versionId: number | null) {
   return useQuery({
+    staleTime: Infinity, // versioned snapshot — immutable; new data means a new version id (new key)
     queryKey: queryKeys.crafting.slots(versionId ?? -1),
     enabled: versionId !== null,
     queryFn: (): Promise<SlotRow[]> =>
@@ -167,6 +210,7 @@ export function useBlueprintSlots(versionId: number | null) {
 
 export function useSlotOptions(versionId: number | null) {
   return useQuery({
+    staleTime: Infinity, // versioned snapshot — immutable; new data means a new version id (new key)
     queryKey: queryKeys.crafting.slotOptions(versionId ?? -1),
     enabled: versionId !== null,
     queryFn: (): Promise<SlotOptionRow[]> =>
@@ -187,6 +231,7 @@ export function useSlotOptions(versionId: number | null) {
 
 export function useSlotModifiers(versionId: number | null) {
   return useQuery({
+    staleTime: Infinity, // versioned snapshot — immutable; new data means a new version id (new key)
     queryKey: queryKeys.crafting.slotModifiers(versionId ?? -1),
     enabled: versionId !== null,
     queryFn: (): Promise<SlotModifierRow[]> =>
@@ -207,6 +252,7 @@ export function useSlotModifiers(versionId: number | null) {
 
 export function useCraftingProperties(versionId: number | null) {
   return useQuery({
+    staleTime: Infinity, // versioned snapshot — immutable; new data means a new version id (new key)
     queryKey: queryKeys.crafting.properties(versionId ?? -1),
     enabled: versionId !== null,
     queryFn: (): Promise<CraftingPropertyRow[]> =>
@@ -223,6 +269,7 @@ export function useCraftingProperties(versionId: number | null) {
 
 export function useDismantleBlacklist(versionId: number | null) {
   return useQuery({
+    staleTime: Infinity, // versioned snapshot — immutable; new data means a new version id (new key)
     queryKey: queryKeys.crafting.dismantleBlacklist(versionId ?? -1),
     enabled: versionId !== null,
     queryFn: async (): Promise<string[]> =>
@@ -237,6 +284,7 @@ export function useDismantleBlacklist(versionId: number | null) {
 
 export function useItemStats(versionId: number | null, itemUuid: string | null) {
   return useQuery({
+    staleTime: Infinity, // versioned snapshot — immutable; new data means a new version id (new key)
     queryKey: queryKeys.crafting.itemStats(versionId ?? -1, itemUuid ?? ''),
     enabled: versionId !== null && itemUuid !== null,
     queryFn: (): Promise<ItemStatRow[]> =>
@@ -253,3 +301,100 @@ export function useItemStats(versionId: number | null, itemUuid: string | null) 
   });
 }
 
+
+/** A vehicle's hardpoints (027), server-filtered — the loadout's slots. */
+export function useVehiclePorts(versionId: number | null, vehicleUuid: string | null) {
+  return useQuery({
+    staleTime: Infinity, // versioned snapshot — immutable; new data means a new version id (new key)
+    queryKey: queryKeys.crafting.vehiclePorts(versionId ?? -1, vehicleUuid ?? ''),
+    enabled: versionId !== null && vehicleUuid !== null,
+    queryFn: (): Promise<VehiclePortRow[]> =>
+      fetchAllPages((from, to) =>
+        supabase
+          .from('vehicle_ports')
+          .select(
+            'vehicle_uuid, ordinal, parent_ordinal, depth, name, port_type, sub_type, size_min, size_max, editable, equipped_item_uuid, equipped_item_name',
+          )
+          .eq('game_version_id', versionId)
+          .eq('vehicle_uuid', vehicleUuid)
+          .order('ordinal')
+          .range(from, to),
+      ),
+  });
+}
+
+/** A vehicle's flattened stats (027) — the ship page's base-stats table. */
+export function useVehicleStats(versionId: number | null, vehicleUuid: string | null) {
+  return useQuery({
+    staleTime: Infinity, // versioned snapshot — immutable; new data means a new version id (new key)
+    queryKey: queryKeys.crafting.vehicleStats(versionId ?? -1, vehicleUuid ?? ''),
+    enabled: versionId !== null && vehicleUuid !== null,
+    queryFn: (): Promise<VehicleStatRow[]> =>
+      fetchAllPages((from, to) =>
+        supabase
+          .from('vehicle_stats')
+          .select('vehicle_uuid, grp, key, value_num, value_text')
+          .eq('game_version_id', versionId)
+          .eq('vehicle_uuid', vehicleUuid)
+          .order('grp')
+          .order('key')
+          .range(from, to),
+      ),
+  });
+}
+
+/** hardpoints for several hulls at once (027) — the fleet cards */
+export function useVehiclePortsFor(versionId: number | null, vehicleUuids: readonly string[]) {
+  const key = [...new Set(vehicleUuids)].sort();
+  return useQuery({
+    staleTime: Infinity, // versioned snapshot — immutable; new data means a new version id (new key)
+    queryKey: [...queryKeys.crafting.vehiclePorts(versionId ?? -1, key.join(','))],
+    enabled: versionId !== null && key.length > 0,
+    queryFn: async (): Promise<VehiclePortRow[]> =>
+      (
+        await Promise.all(
+          chunks(key).map((part) =>
+            fetchAllPages((from, to) =>
+              supabase
+                .from('vehicle_ports')
+                .select(
+                  'vehicle_uuid, ordinal, parent_ordinal, depth, name, port_type, sub_type, size_min, size_max, editable, equipped_item_uuid, equipped_item_name',
+                )
+                .eq('game_version_id', versionId)
+                .in('vehicle_uuid', part)
+                .order('vehicle_uuid')
+                .order('ordinal')
+                .range(from, to),
+            ),
+          ),
+        )
+      ).flat(),
+  });
+}
+
+/** module slots of the given items (027b) — what a laser can carry */
+export function useItemPortsFor(versionId: number | null, itemUuids: readonly string[]) {
+  const key = [...new Set(itemUuids)].sort();
+  return useQuery({
+    staleTime: Infinity, // versioned snapshot — immutable; new data means a new version id (new key)
+    queryKey: ['crafting', versionId ?? -1, 'itemPorts', key.join(',')] as const,
+    enabled: versionId !== null && key.length > 0,
+    queryFn: async (): Promise<ItemPortRow[]> =>
+      (
+        await Promise.all(
+          chunks(key).map((part) =>
+            fetchAllPages((from, to) =>
+              supabase
+                .from('item_ports')
+                .select('item_uuid, ordinal, name, port_type, sub_type, size_min, size_max, editable')
+                .eq('game_version_id', versionId)
+                .in('item_uuid', part)
+                .order('item_uuid')
+                .order('ordinal')
+                .range(from, to),
+            ),
+          ),
+        )
+      ).flat(),
+  });
+}

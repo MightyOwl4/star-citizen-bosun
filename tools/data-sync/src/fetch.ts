@@ -8,8 +8,10 @@ import {
   commodityDetailResponseSchema,
   commodityPageSchema,
   itemDetailSchema,
+  itemPageSchema,
   locationDetailResponseSchema,
   locationPageSchema,
+  vehicleDetailResponseSchema,
   vehiclePageSchema,
   type ItemDetail,
   type SourceBlueprint,
@@ -135,6 +137,34 @@ export async function fetchAllVehicles(
   return records;
 }
 
+/**
+ * Pull every catalog item of the given types (027 — the ship-component
+ * "game library": shields, coolers, …), one filtered listing per type.
+ * The list payload carries the detail shape, so no enrich stage.
+ */
+export async function fetchCatalogItems(
+  types: readonly string[],
+  base = BASE,
+): Promise<ItemDetail[]> {
+  const records: ItemDetail[] = [];
+  for (const type of types) {
+    let page = 1;
+    let lastPage = 1;
+    do {
+      const raw = await getJson(
+        `${base}/items?filter%5Btype%5D=${encodeURIComponent(type)}&limit=100&page=${page}`,
+      );
+      const parsed = itemPageSchema.parse(raw);
+      lastPage = parsed.meta.last_page;
+      records.push(...parsed.data);
+      page += 1;
+      if (page <= lastPage) await sleep(THROTTLE_MS);
+    } while (page <= lastPage);
+    await sleep(THROTTLE_MS);
+  }
+  return records;
+}
+
 /** Pull the full commodity catalog (~7 pages). No version stamps here. */
 export async function fetchAllCommodities(base = BASE): Promise<SourceCommodity[]> {
   const records: SourceCommodity[] = [];
@@ -158,6 +188,18 @@ export async function fetchCommodityDetail(
   const raw = await getJson(`${base}/commodities/${uuid}`);
   if (raw === null) return null;
   return commodityDetailResponseSchema.parse(raw).data;
+}
+
+/** The list shows a hull's top-level hardpoints only; the full port
+ * TREE (the gun under its gimbal, the laser in the cab — 027b) is on
+ * the detail endpoint. Keyed by uuid like the other detail pulls. */
+export async function fetchVehicleDetail(
+  uuid: string,
+  base = BASE,
+): Promise<SourceVehicle | null> {
+  const raw = await getJson(`${base}/vehicles/${uuid}`);
+  if (raw === null) return null;
+  return vehicleDetailResponseSchema.parse(raw).data;
 }
 
 export async function fetchLocationDetail(

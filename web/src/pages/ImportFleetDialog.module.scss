@@ -1,0 +1,105 @@
+@use '../styles/mixins';
+
+// the dialog chrome comes from AddShipDialog.module.scss; this file is
+// the preview only
+
+.guide {
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  margin-bottom: var(--space-3);
+
+  code {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+  }
+}
+
+.fileRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  cursor: pointer;
+}
+
+.fileInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+}
+
+.fileBtn {
+  @include mixins.btn-ghost;
+}
+
+.fileName {
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  font-family: var(--font-mono);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preview {
+  margin-top: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  overflow-y: auto;
+  max-height: 48vh;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.sectionTitle {
+  @include mixins.section-label;
+
+  font-size: 0.8rem;
+}
+
+.sectionWarn {
+  @include mixins.section-label;
+
+  font-size: 0.8rem;
+  color: var(--warning);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: 0.88rem;
+}
+
+.note {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.empty {
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+}
+
+.done {
+  color: var(--success);
+  font-size: 0.82rem;
+}

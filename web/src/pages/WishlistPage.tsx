@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
+import { Loading } from '@/components/Loading/Loading';
 import { useCurrentBuild } from '@/lib/currentBuild';
 import {
   useBlueprints,
@@ -20,8 +21,9 @@ import {
   useSlotModifiers,
   useSlotOptions,
 } from '@/lib/api/crafting';
-import { evaluatePiecewise, signedPct } from '@/lib/craftQuality';
+import { evaluatePiecewise, formatDelta, modifierDelta } from '@/lib/craftQuality';
 import { buildSlotMeta, type SlotMeta } from '@/lib/slotMeta';
+import { TierMark } from '@/components/TierMark/TierMark';
 import { storageLocationsOf } from '@/lib/locationPicker';
 import { useAllQualityTiers, useHoldings } from '@/lib/api/materials';
 import { useBlueprintFlags } from '@/lib/api/blueprintFlags';
@@ -156,7 +158,10 @@ export function WishlistPage() {
         preset: a.preset,
         presetGone: a.presetGone,
         mode: a.mode,
-        slotMeta: buildSlotMeta(row.blueprint_uuid, slots, modifiers, propNameByKey),
+        slotMeta: buildSlotMeta(
+          row.blueprint_uuid, slots, modifiers, propNameByKey,
+          itemsByUuid.get(a.outputItemUuid)?.type ?? null,
+        ),
       };
     });
   }, [wishlist, presets, blueprints, slots, options, modifiers, properties, itemsByUuid, items, materials, stopsFor]);
@@ -262,10 +267,7 @@ export function WishlistPage() {
   if (calculating) {
     return (
       <div className={styles.page}>
-        <div className={styles.loading} role="status">
-          <span className={styles.spinner} aria-hidden />
-          <span className={styles.loadingLabel}>calculating …</span>
-        </div>
+        <Loading label="calculating …" />
       </div>
     );
   }
@@ -587,7 +589,11 @@ function EntryCard({
             <span className={styles.slotName}>
               {s.name}
               {meta?.propName && (
-                <span className={styles.slotProp}> / {meta.propName}</span>
+                <span className={styles.slotProp}>
+                  {' / '}
+                  <TierMark tier={meta.tier} />
+                  {meta.propName}
+                </span>
               )}
             </span>
           );
@@ -595,7 +601,7 @@ function EntryCard({
           const pctAt = (quality: number): string | null => {
             if (!meta || meta.segs.length === 0) return null;
             const m = evaluatePiecewise(meta.segs, quality);
-            return m === null ? null : signedPct((m - 1) * 100, 1);
+            return m === null ? null : formatDelta(meta.key, modifierDelta(meta.key, m), 1);
           };
           if (def.max <= def.min) {
             return (
@@ -812,12 +818,19 @@ function EntryCard({
           {r.alloc.slots.map((s) => {
             // per-slot sliders (00034): the prop name tells twin
             // material slots apart (FR-76's Stileron × 2)
-            const prop = r.slotMeta.get(s.ordinal)?.propName;
+            const slotMeta = r.slotMeta.get(s.ordinal);
+            const prop = slotMeta?.propName;
             return (
               <label key={s.ordinal} className={styles.offsetRow}>
                 <span className={styles.offsetName}>
                   {s.name}
-                  {prop && <span className={styles.slotProp}> / {prop}</span>}
+                  {prop && (
+                    <span className={styles.slotProp}>
+                      {' / '}
+                      <TierMark tier={slotMeta!.tier} />
+                      {prop}
+                    </span>
+                  )}
                 </span>
                 <OffsetSlider
                   value={Math.max(-5, Math.min(5, s.offset))}

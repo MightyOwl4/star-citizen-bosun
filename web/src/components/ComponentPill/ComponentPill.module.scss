@@ -1,0 +1,84 @@
+// the pill: the ring (icon) with the quality as a tab hanging off its
+// right side — no outer capsule, the ring stays the focal point (user
+// POC, 2026-08-23). --pill-ink is the state colour; everything derives
+// from it. --ring / --tab size the two parts; the tab tucks under the
+// ring by --tuck so the ring's outline reads as the tab's left edge.
+
+.pill {
+  --pill-ink: var(--text-secondary);
+  --ring: 1.9em;
+  --tab: 1.8em;
+  --tuck: 0.45em;
+
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.76rem;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--pill-ink);
+}
+
+.circle {
+  flex: none;
+  position: relative;
+  z-index: 1;
+  width: var(--ring);
+  height: var(--ring);
+  color: var(--pill-ink);
+}
+
+.q {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: var(--tab);
+  margin-left: calc(-1 * var(--tuck));
+  padding: 0 0.55em 0 calc(var(--tuck) + 0.3em);
+  border: 1px solid color-mix(in srgb, var(--pill-ink) 40%, transparent);
+  border-left: 0;
+  border-radius: 0 999px 999px 0;
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+// stock: quiet — "def", nothing to see
+.stock {
+  --pill-ink: var(--text-secondary);
+
+  opacity: 0.6;
+}
+
+.empty {
+  --pill-ink: var(--text-secondary);
+
+  opacity: 0.45;
+
+  .q {
+    border-style: dashed;
+  }
+}
+
+// a changed part at baseline quality — the "500" text is the signal,
+// the ink stays neutral (only the band colours mean something)
+.plain {
+  --pill-ink: var(--text-secondary);
+}
+
+// quality bands — the gradation that makes q500 / q700 / q900+ pop
+.band_low {
+  --pill-ink: color-mix(in srgb, var(--accent) 55%, var(--text-secondary));
+}
+
+.band_mid {
+  --pill-ink: var(--accent);
+}
+
+.band_high {
+  --pill-ink: var(--success);
+
+  .q {
+    font-weight: 700;
+  }
+}

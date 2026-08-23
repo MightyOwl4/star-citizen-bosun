@@ -60,6 +60,10 @@ export async function applyMigrations(pool: pg.Pool, migrationsDir: string): Pro
       await client.query('insert into _migrations (name) values ($1)', [file]);
     }
     await client.query('commit');
+    // PostgREST caches the schema; without this a new table is
+    // "not found in the schema cache" until its periodic reload
+    // (hosted Supabase listens on this channel; local PostgREST too)
+    await client.query("notify pgrst, 'reload schema'");
   } catch (e) {
     await client.query('rollback');
     throw e;
@@ -293,7 +297,7 @@ async function dbFingerprints(client: pg.PoolClient, versionId: number): Promise
     [versionId],
   );
   const vportRows = await client.query(
-    `select vehicle_uuid, ordinal, name, port_type, sub_type, size_min, size_max,
+    `select vehicle_uuid, ordinal, parent_ordinal, depth, name, port_type, sub_type, size_min, size_max,
             editable, equipped_item_uuid, equipped_item_name
        from vehicle_ports where game_version_id = $1`,
     [versionId],
@@ -526,11 +530,21 @@ export async function writeSnapshot(
     await insertRows(
       client,
       'vehicle_ports',
-      ['game_version_id', 'vehicle_uuid', 'ordinal', 'name', 'port_type', 'sub_type', 'size_min', 'size_max', 'editable', 'equipped_item_uuid', 'equipped_item_name'],
+      ['game_version_id', 'vehicle_uuid', 'ordinal', 'parent_ordinal', 'depth', 'name', 'port_type', 'sub_type', 'size_min', 'size_max', 'editable', 'equipped_item_uuid', 'equipped_item_name'],
       snapshot.vehiclePorts.map((p) => [
-        versionId, p.vehicle_uuid, p.ordinal, p.name, p.port_type, p.sub_type,
+        versionId, p.vehicle_uuid, p.ordinal, p.parent_ordinal, p.depth, p.name, p.port_type, p.sub_type,
         p.size_min, p.size_max, p.editable, p.equipped_item_uuid, p.equipped_item_name,
       ]),
+    );
+    await insertRows(
+      client,
+      'item_ports',
+      ['game_version_id', 'item_uuid', 'ordinal', 'name', 'port_type', 'sub_type', 'size_min', 'size_max', 'editable'],
+      snapshot.itemPorts
+        .filter((p) => snapshot.items.has(p.item_uuid))
+        .map((p) => [
+          versionId, p.item_uuid, p.ordinal, p.name, p.port_type, p.sub_type, p.size_min, p.size_max, p.editable,
+        ]),
     );
     await insertRows(
       client,

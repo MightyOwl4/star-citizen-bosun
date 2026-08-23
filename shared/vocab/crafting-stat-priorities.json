@@ -1,0 +1,16 @@
+{
+  "_comment": "Feature 026 — which crafted properties matter, per output item type (items.type; a trailing * is a prefix wildcard). primary = the headline everyone asks for, secondary = nice to have, tertiary = rarely decides anything. Keys are blueprint_slot_modifiers.property_key. Unlisted keys are tertiary; unlisted types fall back to the slot's first property. Curated by hand — argue here, not in code.",
+  "WeaponMining": { "primary": ["weapon_damage"], "secondary": [], "tertiary": ["health_maxhealth"] },
+  "WeaponGun": { "primary": ["weapon_damage"], "secondary": ["health_maxhealth"], "tertiary": [] },
+  "WeaponPersonal": { "primary": ["weapon_damage"], "secondary": ["weapon_firerate", "weapon_recoil_kick", "weapon_recoil_handling", "weapon_recoil_smoothness"], "tertiary": [] },
+  "QuantumDrive": { "primary": ["quantum_speed"], "secondary": ["quantum_fuelrequirement"], "tertiary": ["health_maxhealth"] },
+  "Shield": { "primary": ["shield_maxhealth"], "secondary": ["health_maxhealth"], "tertiary": [] },
+  "PowerPlant": { "primary": ["itemresource_powergeneration"], "secondary": ["health_maxhealth"], "tertiary": [] },
+  "Cooler": { "primary": ["itemresource_coolantgeneration"], "secondary": [], "tertiary": ["health_maxhealth"] },
+  "Radar": { "primary": ["radar_maxaimassistdistance"], "secondary": ["radar_minaimassistdistance"], "tertiary": ["health_maxhealth"] },
+  "TractorBeam": { "primary": ["weapon_tractor_force"], "secondary": ["weapon_tractor_maxvolume", "weapon_tractor_maxdist", "weapon_tractor_fullstrengthdist"], "tertiary": ["health_maxhealth"] },
+  "SalvageHead": { "primary": ["weapon_tractor_force"], "secondary": ["weapon_tractor_maxvolume", "weapon_tractor_maxdist", "weapon_tractor_fullstrengthdist"], "tertiary": ["health_maxhealth"] },
+  "SalvageModifier": { "primary": ["weapon_hullscraping_efficiency"], "secondary": ["weapon_hullscraping_speed", "weapon_hullscraping_radius"], "tertiary": [] },
+  "Char_Armor_*": { "primary": ["armor_damagemitigation"], "secondary": ["armor_temperaturemax", "armor_temperaturemin"], "tertiary": ["armor_radiationdissipation"] },
+  "Char_Clothing_*": { "primary": ["armor_temperaturemax", "armor_temperaturemin"], "secondary": ["armor_damagemitigation"], "tertiary": [] }
+}
