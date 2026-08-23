@@ -26,6 +26,7 @@ import { useHoldings } from '@/lib/api/materials';
 import {
   useEquipPort,
   useFleet,
+  useFleetLoadouts,
   useLoadout,
   useRemoveShip,
   useRenameShip,
@@ -33,6 +34,7 @@ import {
 } from '@/lib/api/fleet';
 import { heroImageCandidates } from '@/lib/heroImage';
 import { shipStatLines } from '@/lib/shipStats';
+import { buildPlaceNames } from '@/lib/locationNames';
 import { manufacturerShort } from '@/lib/manufacturers';
 import { aboardHoldings, childViews, linksByHolding, loadoutView, type EquipSource, type PortGroup, type SlotView } from '@/lib/loadout';
 import { ComponentIcon, KIND_LABEL } from '@/components/ComponentIcon/ComponentIcon';
@@ -68,6 +70,9 @@ export function ShipPage() {
   const { data: holdings = [] } = useHoldings();
   const { data: locations = [] } = useLocations(versionId);
   const { data: loadout = [] } = useLoadout(ship?.id ?? null);
+  // every ship's links — the equip dialog must not offer a unit that
+  // is already equipped on another ship
+  const { data: allLoadouts = [] } = useFleetLoadouts();
   // crafted stash parts show their live properties after the name
   const { data: blueprints = [] } = useBlueprints(versionId);
   const { data: modifiers = [] } = useSlotModifiers(versionId);
@@ -125,6 +130,12 @@ export function ShipPage() {
   }, [views, slotQByHolding, blueprints, modifiers, propNames]);
   const aboard = useMemo(() => aboardHoldings(shipId, holdings), [shipId, holdings]);
   const storageLocations = useMemo(() => storageLocationsOf(locations), [locations]);
+  // "aboard <ship>" for units parked on other ships — never "(unknown location)"
+  const placeNames = useMemo(() => {
+    const vehiclesByUuid = new Map(vehicles.map((v) => [v.uuid, v]));
+    const names = buildPlaceNames(locations, fleet, vehiclesByUuid);
+    return new Map([...names].map(([k, v]) => [k, v.kind === 'ship' ? `aboard ${v.name}` : v.name]));
+  }, [locations, fleet, vehicles]);
 
   const [renaming, setRenaming] = useState(false);
   const [title, setTitle] = useState('');
@@ -340,8 +351,8 @@ export function ShipPage() {
           holdings={holdings}
           items={items}
           itemsByUuid={itemsByUuid}
-          locationNames={new Map(locations.map((l) => [l.uuid, l.name]))}
-          linksByHolding={linksByHolding(loadout)}
+          locationNames={placeNames}
+          linksByHolding={linksByHolding(allLoadouts)}
           busy={equip.isPending}
           onPick={async (pick) => {
             await equip.mutateAsync({
