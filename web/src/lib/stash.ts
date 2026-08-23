@@ -9,6 +9,7 @@
 import { evaluatePiecewise, signedPct } from '@/lib/craftQuality';
 import { patchOf } from '@/lib/patch';
 import { buildSlotMeta } from '@/lib/slotMeta';
+import { primaryKeys, TIER_RANK, type StatTier } from '@/lib/statPriority';
 import { round2 } from '@/lib/quantity';
 import { uniqueItemByCommodity } from '@/lib/wishlistAllocation';
 import type {
@@ -29,6 +30,8 @@ export interface StashEntry {
 export interface StashIngredient {
   slotOrdinal: number;
   propName: string | null;
+  /** curated tier of the headline property (026) — primary wears the ● */
+  tier: StatTier;
   /** the slot's quality — stored mix, else the row's own; null unknown */
   quality: number | null;
   /** the property's value at that quality, as "+5.66%" */
@@ -48,6 +51,9 @@ export interface StashRow {
   grade: string;
   size: string;
   ingredients: StashIngredient[];
+  /** the primary stat's total delta across the slots (026) — "+18.8%";
+   * null when the type has no primary or no slot quality is known */
+  primeStat: { name: string; pct: string } | null;
   count: number;
   entries: StashEntry[];
   /** patch identities of the aggregated holdings (016) — usually one;
@@ -177,16 +183,19 @@ export function aggregateStash(
       const item = itemsByUuid.get(g.itemUuid);
       const bp = bpByOutput.get(g.itemUuid) ?? null;
       let ingredients: StashIngredient[] = [];
+      let primeStat: StashRow['primeStat'] = null;
       if (bp) {
-        const meta = buildSlotMeta(bp.uuid, slots, modifiers, propNameByKey);
+        const meta = buildSlotMeta(bp.uuid, slots, modifiers, propNameByKey, item?.type ?? null);
         // stored slot mix, from the first holding that recorded one
         // (rows in a group share the same average quality; when the
         // craft flow lands, merges will keep these consistent)
         const stored = g.entries
           .map((e) => slotQ.get(e.holdingId))
           .find((m) => m !== undefined);
+        // tier order (026) — the ingredient that moves the primary
+        // stat leads; slot order breaks ties
         ingredients = [...meta.entries()]
-          .sort(([a], [b]) => a - b)
+          .sort(([a, ma], [b, mb]) => TIER_RANK[ma.tier] - TIER_RANK[mb.tier] || a - b)
           .map(([ordinal, m]) => {
             const quality = stored?.get(ordinal) ?? g.quality;
             const mult =
@@ -196,10 +205,31 @@ export function aggregateStash(
             return {
               slotOrdinal: ordinal,
               propName: m.propName,
+              tier: m.tier,
               quality,
               valuePct: mult === null ? null : signedPct((mult - 1) * 100, 1),
             };
           });
+        // the primary stat's total: per-slot deltas ADD (detail-page rule)
+        const primary = primaryKeys(item?.type ?? null)[0];
+        if (primary) {
+          let total = 0;
+          let any = false;
+          for (const [ordinal] of meta) {
+            const quality = stored?.get(ordinal) ?? g.quality;
+            const segs = modifiers.filter(
+              (m) => m.blueprint_uuid === bp.uuid && m.slot_ordinal === ordinal && m.property_key === primary,
+            );
+            if (quality === null || segs.length === 0) continue;
+            const mult = evaluatePiecewise(segs, quality);
+            if (mult === null) continue;
+            total += mult - 1;
+            any = true;
+          }
+          if (any) {
+            primeStat = { name: propNameByKey.get(primary) ?? primary, pct: signedPct(total * 100, 1) };
+          }
+        }
       }
       return {
         key,
@@ -213,6 +243,7 @@ export function aggregateStash(
         grade: item?.grade ?? '—',
         size: item?.size !== null && item?.size !== undefined ? String(item.size) : '—',
         ingredients,
+        primeStat,
         count: g.count,
         entries: g.entries,
         patches: [...g.patches].sort(),

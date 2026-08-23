@@ -32,6 +32,9 @@ import {
 } from '@/lib/api/presets';
 import { evaluatePiecewise, formatCraftTime, signedPct, snapToStops } from '@/lib/craftQuality';
 import { averageQuality, formatQualityRange, matchesPreset } from '@/lib/presetQuality';
+import { componentStatLines, craftedText, fmtNum, type StatLine } from '@/lib/componentStats';
+import { headlineKey, orderByTier, tierOf, type StatTier } from '@/lib/statPriority';
+import { TierMark } from '@/components/TierMark/TierMark';
 import { displayMaterialName, elementCodeFor } from '@/lib/elementCodes';
 import { curatedQualityTiers } from '@/lib/qualityTiersVocab';
 import { DISMANTLE_QUALITY, specialsByMaterial } from '@/lib/specialTiers';
@@ -395,6 +398,23 @@ export function CraftingDetailPage() {
     return { min: at(qOf), max: at(qMaxOf) };
   }, [slotViews, qualities, qualitiesMax, rangeMode]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // 026: every non-weapon gets the same base → crafted → delta table,
+  // driven by the curated property → stat map, ordered by tier
+  const componentLines = useMemo(
+    () =>
+      isWeapon
+        ? []
+        : componentStatLines(
+            output?.type ?? null,
+            slotViews.flatMap((s) => s.mods.map((m) => m.property_key)),
+            statMap,
+            propertyDeltas,
+            propName,
+          ),
+    [isWeapon, output?.type, slotViews, statMap, propertyDeltas, propName],
+  );
+  const hasStatsPanel = isWeapon || componentLines.length > 0;
+
   const statGroups = useMemo(() => {
     const by = new Map<string, typeof stats>();
     for (const s of stats) {
@@ -408,6 +428,40 @@ export function CraftingDetailPage() {
       a === 'base' ? -1 : b === 'base' ? 1 : a.localeCompare(b),
     );
   }, [stats, isWeapon]);
+
+  // 026: a preset card leads with the primary stat at the preset's
+  // qualities — "Max. Shield Strength 3,485", not an average quality
+  const presetHeadline = (p: { values: Map<number, { min: number; max: number | null }> }):
+    { label: string; value: string } | null => {
+    const primary = headlineKey(
+      output?.type,
+      slotViews.flatMap((s) => s.mods.map((m) => m.property_key)),
+    );
+    if (!primary || tierOf(output?.type, primary) !== 'primary') return null;
+    const at = (pick: (v: { min: number; max: number | null }) => number): number | null => {
+      let total = 0;
+      let any = false;
+      for (const s of slotViews) {
+        const pv = p.values.get(s.ordinal);
+        const segs = s.mods.filter((m) => m.property_key === primary);
+        if (!pv || segs.length === 0) continue;
+        const mult = evaluatePiecewise(segs, pick(pv));
+        if (mult === null) continue;
+        total += mult - 1;
+        any = true;
+      }
+      return any ? total : null;
+    };
+    const lo = at((v) => v.min);
+    const hi = at((v) => v.max ?? v.min);
+    if (lo === null || hi === null) return null;
+    const d = { min: Math.min(lo, hi), max: Math.max(lo, hi) };
+    const line = componentStatLines(output?.type, [primary], statMap, { min: new Map([[primary, d.min]]), max: new Map([[primary, d.max]]) }, propName)[0];
+    const label = propName.get(primary) ?? primary;
+    if (line?.crafted) return { label, value: line.crafted };
+    const pct = (x: number) => signedPct(x * 100, 1);
+    return { label, value: d.min === d.max ? pct(d.min) : `${pct(d.min)} – ${pct(d.max)}` };
+  };
 
   if (!version) return <p className={styles.hint}>No dataset synced yet.</p>;
   if (!bp || !output) return <p className={styles.hint}>Blueprint not found in this dataset.</p>;
@@ -528,7 +582,7 @@ export function CraftingDetailPage() {
             ⚒ Craft
           </button>
         </div>
-        {isWeapon && (
+        {hasStatsPanel && (
           <span className={`${styles.headerLegend} ${styles.headerLegendLeft}`} aria-hidden>
             product stats
           </span>
@@ -547,7 +601,23 @@ export function CraftingDetailPage() {
 
       <div className={styles.body}>
       <div className={styles.main}>
-      {isWeapon && <WeaponStats statMap={statMap} deltas={propertyDeltas} />}
+      {isWeapon && <WeaponStats statMap={statMap} deltas={propertyDeltas} itemType={output?.type ?? null} />}
+      {!isWeapon && componentLines.length > 0 && (
+        <section className={styles.statsPanel}>
+          <div className={styles.wsChips}>
+            {statMap.get('base|manufacturer')?.value_text && (
+              <span className={styles.wsManufacturer}>{statMap.get('base|manufacturer')!.value_text}</span>
+            )}
+            {statMap.get('base|mass')?.value_num != null && (
+              <span className={styles.wsChip}>{fmtNum(statMap.get('base|mass')!.value_num!, 0)} kg</span>
+            )}
+            {statMap.get('base|size')?.value_num != null && (
+              <span className={styles.wsChip}>S{fmtNum(statMap.get('base|size')!.value_num!, 0)}</span>
+            )}
+          </div>
+          <StatTable lines={componentLines} />
+        </section>
+      )}
 
       <div className={styles.modeBar}>
         <span className={styles.sectionLabel}>slider mode</span>
@@ -722,7 +792,7 @@ export function CraftingDetailPage() {
               )}
               {s.mods.length > 0 && (
                 <div className={styles.modRow}>
-                  {[...new Set(s.mods.map((m) => m.property_key))].map((key) => {
+                  {orderByTier(output?.type, [...new Set(s.mods.map((m) => m.property_key))], (k) => k).map((key) => {
                     const segs = s.mods.filter((m) => m.property_key === key);
                     const mult = evaluatePiecewise(segs, q);
                     const multHi = rangeMode ? evaluatePiecewise(segs, qMax) : mult;
@@ -743,7 +813,10 @@ export function CraftingDetailPage() {
                           : styles.modFlat;
                     return (
                       <div key={key} className={styles.mod}>
-                        <span className={styles.modName}>{propName.get(key) ?? key}</span>
+                        <span className={styles.modName}>
+                          <TierMark tier={tierOf(output?.type, key)} />
+                          {propName.get(key) ?? key}
+                        </span>
                         <span className={styles.modValue}>
                           <span className={colorFor(q)}>{pct(mult)}</span>
                           {ranged && (
@@ -799,6 +872,7 @@ export function CraftingDetailPage() {
         {presets.map((p) => {
           const isLinked = p.id === linkedId;
           const avg = averageQuality([...p.values.values()]);
+          const headline = presetHeadline(p);
           return (
             <article
               key={p.id}
@@ -848,16 +922,21 @@ export function CraftingDetailPage() {
               </div>
               <div className={styles.presetAvg}>
                 <span className={styles.presetAvgValue}>
-                  {avg ? formatQualityRange(avg) : '—'}
+                  {headline ? headline.value : avg ? formatQualityRange(avg) : '—'}
                 </span>
-                <span className={styles.presetAvgLabel}>avg quality</span>
+                <span className={styles.presetAvgLabel}>
+                  {headline ? headline.label : 'avg quality'}
+                  {headline && avg && (
+                    <span className={styles.presetAvgSub}> · avg q {formatQualityRange(avg)}</span>
+                  )}
+                </span>
               </div>
               <ul className={styles.presetMats}>
                 {slotViews.map((s) => {
                   const pv = p.values.get(s.ordinal);
                   if (!pv) return null;
-                  // the slot's (first) property modifier as a %-only range
-                  const key = s.mods[0]?.property_key;
+                  // the slot's headline property (026: the primary for the type) as a %-only range
+                  const key = headlineKey(output?.type, s.mods.map((m) => m.property_key)) ?? undefined;
                   const segs = key
                     ? s.mods.filter((m) => m.property_key === key)
                     : [];
@@ -1055,13 +1134,52 @@ function DualSlider({
  * weapon_recoil_kick/handling/smoothness → Recoil Pitch/Yaw/Smooth,
  * weapon_spread → Spread.
  */
+/** the base / crafted / delta table shared by weapons and components (026) */
+type TableLine = Omit<StatLine, 'key' | 'tier'> & { key?: string; tier?: StatTier };
+
+function StatTable({ lines }: { lines: ReadonlyArray<TableLine> }) {
+  return (
+    <>
+      {lines.map((l) => {
+        const changed = l.delta !== undefined && (l.delta.min !== 0 || l.delta.max !== 0);
+        const pct = (x: number) => signedPct(x * 100, 2);
+        return (
+          <div key={l.key ?? l.label} className={styles.wsLine}>
+            <span className={styles.wsLabel}>
+              {l.tier && <TierMark tier={l.tier} />}
+              {l.label}
+            </span>
+            <span className={styles.wsBase}>{l.base}</span>
+            <span className={styles.wsCrafted}>{l.crafted !== undefined && changed ? l.crafted : ''}</span>
+            <span
+              className={
+                l.delta !== undefined && l.delta.min < 0 !== (l.goodDown ?? false)
+                  ? styles.wsDeltaDown
+                  : styles.wsDelta
+              }
+            >
+              {l.delta !== undefined && changed
+                ? l.delta.min === l.delta.max
+                  ? pct(l.delta.min)
+                  : `${pct(l.delta.min)} – ${pct(l.delta.max)}`
+                : '—'}
+            </span>
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
 function WeaponStats({
   statMap,
   deltas,
+  itemType,
 }: {
   statMap: Map<string, ItemStatRow>;
   /** additive per-property deltas at the range bounds */
   deltas: { min: Map<string, number>; max: Map<string, number> };
+  itemType: string | null;
 }) {
   const num = (grp: string, key: string): number | null =>
     statMap.get(`${grp}|${key}`)?.value_num ?? null;
@@ -1085,25 +1203,11 @@ function WeaponStats({
   const modes: number[] = [];
   for (let i = 0; statMap.has(`fire_modes|${i}.name`); i++) modes.push(i);
 
-  interface StatLine {
-    label: string;
-    base: string;
-    crafted?: string;
-    delta?: { min: number; max: number };
-    /** lower is better (recoil, spread): negative deltas paint green */
-    goodDown?: boolean;
-  }
+  type WeaponLine = TableLine;
+  const crafted = craftedText;
+  const tiered = (key: string): { key: string; tier: StatTier } => ({ key, tier: tierOf(itemType, key) });
 
-  const crafted = (
-    x: number,
-    d: { min: number; max: number },
-    f: (v: number) => string,
-  ): string =>
-    d.min === d.max
-      ? f(x * (1 + d.min))
-      : `${f(x * (1 + d.min))} – ${f(x * (1 + d.max))}`;
-
-  const modeLines = (i: number): { title: string; lines: StatLine[] } => {
+  const modeLines = (i: number): { title: string; lines: WeaponLine[] } => {
     // ship weapons wrap entries in sequenceEntries; FPS weapons are flat
     const e = (key: string) =>
       num('fire_modes', `${i}.sequenceEntries.0.${key}`) ?? num('fire_modes', `${i}.${key}`);
@@ -1112,9 +1216,10 @@ function WeaponStats({
     const dmgMult = e('damageMultiplier') ?? 1;
     const dDamage = delta('weapon_damage');
     const dRate = delta('weapon_firerate');
-    const lines: StatLine[] = [];
+    const lines: WeaponLine[] = [];
     if (rpm !== null)
       lines.push({
+        ...tiered('weapon_firerate'),
         label: 'Fire Rate',
         base: `${fmt(rpm, 0)} RPM`,
         crafted: crafted(rpm, dRate, (v) => `${fmt(v, 0)} RPM`),
@@ -1125,7 +1230,7 @@ function WeaponStats({
       if (base === null || base === 0) continue;
       const shot = base * pellets * dmgMult;
       const label = `${type[0].toUpperCase()}${type.slice(1)} Damage / Shot`;
-      lines.push({ label, base: fmt(shot), crafted: crafted(shot, dDamage, fmt), delta: dDamage });
+      lines.push({ ...tiered('weapon_damage'), key: `weapon_damage|${type}`, label, base: fmt(shot), crafted: crafted(shot, dDamage, fmt), delta: dDamage });
       if (rpm !== null) {
         const dps = (shot * rpm) / 60;
         // damage and fire-rate deltas COMPOSE multiplicatively in dps
@@ -1140,7 +1245,7 @@ function WeaponStats({
     const recoilLine = (label: string, value: number | null, key: string, f: (v: number) => string) => {
       if (value === null) return;
       const d = delta(key);
-      lines.push({ label, base: f(value), crafted: crafted(value, d, f), delta: d, goodDown: true });
+      lines.push({ ...tiered(key), label, base: f(value), crafted: crafted(value, d, f), delta: d, goodDown: true });
     };
     recoilLine('Recoil Pitch', recoil('pitchMaxDeg'), 'weapon_recoil_kick', (v) => `${fmt(v, 3)}°`);
     recoilLine('Recoil Yaw', recoil('yawMaxDeg'), 'weapon_recoil_handling', (v) => `${fmt(v, 3)}°`);
@@ -1150,6 +1255,7 @@ function WeaponStats({
     if (spreadMin !== null && spreadMax !== null) {
       const dSpread = delta('weapon_spread');
       lines.push({
+        ...tiered('weapon_spread'),
         label: 'Spread',
         base: `${fmt(spreadMin, 2)}–${fmt(spreadMax, 2)}°`,
         // a two-number stat can't render a two-bound range legibly —
@@ -1183,34 +1289,7 @@ function WeaponStats({
         return (
           <div key={i} className={styles.wsMode}>
             <h4 className={styles.wsModeTitle}>{title}</h4>
-            {lines.map((l) => {
-              const changed =
-                l.delta !== undefined && (l.delta.min !== 0 || l.delta.max !== 0);
-              const pct = (x: number) => signedPct(x * 100, 2);
-              return (
-                <div key={l.label} className={styles.wsLine}>
-                  <span className={styles.wsLabel}>{l.label}</span>
-                  <span className={styles.wsBase}>{l.base}</span>
-                  <span className={styles.wsCrafted}>
-                    {l.crafted !== undefined && changed ? l.crafted : ''}
-                  </span>
-                  <span
-                    className={
-                      l.delta !== undefined &&
-                      l.delta.min < 0 !== (l.goodDown ?? false)
-                        ? styles.wsDeltaDown
-                        : styles.wsDelta
-                    }
-                  >
-                    {l.delta !== undefined && changed
-                      ? l.delta.min === l.delta.max
-                        ? pct(l.delta.min)
-                        : `${pct(l.delta.min)} – ${pct(l.delta.max)}`
-                      : '—'}
-                  </span>
-                </div>
-              );
-            })}
+            <StatTable lines={lines} />
           </div>
         );
       })}

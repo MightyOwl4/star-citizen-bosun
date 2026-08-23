@@ -1,0 +1,8 @@
+// one colour for both ranks — the chevron count carries the meaning;
+// a colour split would read as a different kind of thing
+.mark {
+  display: inline-block;
+  vertical-align: -0.1em;
+  margin-right: 0.25em;
+  color: var(--accent);
+}

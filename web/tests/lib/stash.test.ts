@@ -131,8 +131,8 @@ describe('aggregateStash', () => {
     const [r] = aggregate([holding(RIFLE, 500, 1)]);
     expect(r.bpUuid).toBe(BP_RIFLE);
     expect(r.ingredients).toEqual([
-      { slotOrdinal: 0, propName: 'Impact Force', quality: 500, valuePct: '+5.0%' },
-      { slotOrdinal: 1, propName: 'Range', quality: 500, valuePct: '+5.0%' },
+      { slotOrdinal: 0, propName: 'Impact Force', tier: 'tertiary', quality: 500, valuePct: '+5.0%' },
+      { slotOrdinal: 1, propName: 'Range', tier: 'tertiary', quality: 500, valuePct: '+5.0%' },
     ]);
   });
 
@@ -146,8 +146,8 @@ describe('aggregateStash', () => {
       ],
     );
     expect(r.ingredients).toEqual([
-      { slotOrdinal: 0, propName: 'Impact Force', quality: 1000, valuePct: '+10.0%' },
-      { slotOrdinal: 1, propName: 'Range', quality: 500, valuePct: '+5.0%' },
+      { slotOrdinal: 0, propName: 'Impact Force', tier: 'tertiary', quality: 1000, valuePct: '+10.0%' },
+      { slotOrdinal: 1, propName: 'Range', tier: 'tertiary', quality: 500, valuePct: '+5.0%' },
     ]);
   });
 
@@ -222,5 +222,29 @@ describe('planCraftDeductions', () => {
     );
     expect(plan).toMatchObject({ available: 5, enough: true });
     expect(plan.takes).toEqual([{ holdingId: gem.id, take: 1, remaining: 4 }]);
+  });
+});
+
+describe('primary stat (026)', () => {
+  it('sums the primary property over the slots, in tier order, and names it', () => {
+    const SNIPER = 'cccccccc-0000-4000-8000-00000000000a';
+    const BP = 'bbbbbbbb-0000-4000-8000-00000000000a';
+    const items = [...ITEMS, item({ uuid: SNIPER, name: 'A03 Sniper Rifle', type: 'WeaponPersonal', type_label: 'Rifle' })];
+    const bps = [...BLUEPRINTS, { ...BLUEPRINTS[0], uuid: BP, output_item_uuid: SNIPER } as BlueprintRow];
+    const slots = [
+      ...SLOTS,
+      { blueprint_uuid: BP, ordinal: 0, name: 'Barrel' } as SlotRow,
+      { blueprint_uuid: BP, ordinal: 1, name: 'Stock' } as SlotRow,
+    ];
+    const m = (ordinal: number, key: string) => ({ ...mod(ordinal, key), blueprint_uuid: BP }) as SlotModifierRow;
+    const mods = [...MODIFIERS, m(0, 'weapon_recoil_kick'), m(0, 'weapon_damage'), m(1, 'weapon_damage')];
+    const props = [...PROPERTIES, { key: 'weapon_damage', name: 'Impact Force', unit: null, category: null }, { key: 'weapon_recoil_kick', name: 'Recoil Kick', unit: null, category: null }] as typeof PROPERTIES;
+    const [r] = aggregateStash([holding(SNIPER, 1000, 1)], items, bps, slots, mods, props, []);
+    // two slots × +10% at q1000
+    expect(r.primeStat).toEqual({ name: 'Impact Force', pct: '+20.0%' });
+    // the barrel's headline is the primary (damage), not its first key (recoil)
+    expect(r.ingredients.map((i) => [i.propName, i.tier])).toEqual([
+      ['Impact Force', 'primary'], ['Impact Force', 'primary'],
+    ]);
   });
 });

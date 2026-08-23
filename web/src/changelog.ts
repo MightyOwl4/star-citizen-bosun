@@ -34,6 +34,13 @@ export const CHANGELOG: ChangelogEntry[] = [
           'A "per SCU" switch flips the table between two views. Off (default): stock assessment — totals for what you hold, blank where you hold nothing, because zero is valid math. On: the market price per SCU in every tier cell, held or not — the number people actually ask each other for. "Show unheld" lives under it and lists the materials you hold none of.',
         ],
       },
+      {
+        heading: 'Crafting',
+        items: [
+          'Every component now gets the base → crafted → delta stats table weapons always had: shields, coolers, power plants, quantum drives, radars, tractor beams, salvage heads and armor. The sliders move the crafted column.',
+          'Bosun knows which stat matters. Each recipe family carries a curated priority — fracture power for a mining laser, speed for a quantum drive, shield strength for a generator — shown as a mark next to the stat (● primary, ○ secondary). Preset cards lead with that stat at the preset\'s qualities instead of an average quality, and slot rows, Stash columns and wishlist ladders pick their headline the same way.',
+        ],
+      },
     ],
   },
   {

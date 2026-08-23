@@ -22,6 +22,7 @@ import {
 } from '@/lib/api/crafting';
 import { evaluatePiecewise, signedPct } from '@/lib/craftQuality';
 import { buildSlotMeta, type SlotMeta } from '@/lib/slotMeta';
+import { TierMark } from '@/components/TierMark/TierMark';
 import { storageLocationsOf } from '@/lib/locationPicker';
 import { useAllQualityTiers, useHoldings } from '@/lib/api/materials';
 import { useBlueprintFlags } from '@/lib/api/blueprintFlags';
@@ -156,7 +157,10 @@ export function WishlistPage() {
         preset: a.preset,
         presetGone: a.presetGone,
         mode: a.mode,
-        slotMeta: buildSlotMeta(row.blueprint_uuid, slots, modifiers, propNameByKey),
+        slotMeta: buildSlotMeta(
+          row.blueprint_uuid, slots, modifiers, propNameByKey,
+          itemsByUuid.get(a.outputItemUuid)?.type ?? null,
+        ),
       };
     });
   }, [wishlist, presets, blueprints, slots, options, modifiers, properties, itemsByUuid, items, materials, stopsFor]);
@@ -587,7 +591,11 @@ function EntryCard({
             <span className={styles.slotName}>
               {s.name}
               {meta?.propName && (
-                <span className={styles.slotProp}> / {meta.propName}</span>
+                <span className={styles.slotProp}>
+                  {' / '}
+                  <TierMark tier={meta.tier} />
+                  {meta.propName}
+                </span>
               )}
             </span>
           );
@@ -812,12 +820,19 @@ function EntryCard({
           {r.alloc.slots.map((s) => {
             // per-slot sliders (00034): the prop name tells twin
             // material slots apart (FR-76's Stileron × 2)
-            const prop = r.slotMeta.get(s.ordinal)?.propName;
+            const slotMeta = r.slotMeta.get(s.ordinal);
+            const prop = slotMeta?.propName;
             return (
               <label key={s.ordinal} className={styles.offsetRow}>
                 <span className={styles.offsetName}>
                   {s.name}
-                  {prop && <span className={styles.slotProp}> / {prop}</span>}
+                  {prop && (
+                    <span className={styles.slotProp}>
+                      {' / '}
+                      <TierMark tier={slotMeta!.tier} />
+                      {prop}
+                    </span>
+                  )}
                 </span>
                 <OffsetSlider
                   value={Math.max(-5, Math.min(5, s.offset))}

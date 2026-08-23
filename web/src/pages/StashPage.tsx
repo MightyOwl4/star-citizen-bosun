@@ -6,6 +6,7 @@
  * classification columns, and per-slot ingredient properties valued
  * at the quality actually crafted in.
  */
+import { TierMark } from '@/components/TierMark/TierMark';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
@@ -287,14 +288,32 @@ export function StashPage() {
                     className={styles.qualityCol}
                     title={r.quality !== null ? tierTitle(tierIndexFor(r.quality)) : undefined}
                   >
-                    {r.quality !== null ? `q${r.quality}` : na}
+                    {r.quality !== null ? (
+                      r.primeStat && r.quality > 500 ? (
+                        <span
+                          className={styles.qualityPrime}
+                          title={`${r.primeStat.name} at this slot mix — the recipe's primary stat`}
+                        >
+                          <span className={styles.primePct}>{r.primeStat.pct}</span>
+                          <span className={styles.primeSep}>/</span>q{r.quality}
+                        </span>
+                      ) : (
+                        `q${r.quality}`
+                      )
+                    ) : (
+                      na
+                    )}
                   </td>
                   {Array.from({ length: INGREDIENT_COLUMNS }, (_, i) => {
                     const ing = r.ingredients[i];
                     return (
                       <td key={i} className={styles.ingCol}>
                         {ing && ing.propName ? (
-                          <>
+                          <span className={styles.ingBlock}>
+                            {/* the mark column is always there, so both lines align behind it */}
+                            <span className={styles.ingMark}>
+                              <TierMark tier={ing.tier} />
+                            </span>
                             <span className={styles.ingLabel}>{ing.propName}</span>
                             <span
                               className={styles.ingProperty}
@@ -307,7 +326,7 @@ export function StashPage() {
                               {ing.valuePct ?? '—'}
                               {ing.quality !== null && ` @ q${ing.quality}`}
                             </span>
-                          </>
+                          </span>
                         ) : (
                           na
                         )}
