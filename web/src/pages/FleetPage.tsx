@@ -8,21 +8,12 @@ import { useMemo, useState } from 'react';
 import { useGameVersion } from '@/app/gameVersion';
 import { useItems, useVehicles } from '@/lib/api/crafting';
 import { useHoldings } from '@/lib/api/materials';
-import {
-  shipDisplayName,
-  useFleet,
-  useRemoveShip,
-  useRenameShip,
-  type FleetShip,
-} from '@/lib/api/fleet';
-import { formatAuec } from '@/lib/auec';
+import { useFleet, type FleetShip } from '@/lib/api/fleet';
 import type { HoldingRow } from '@/types/materials';
 import type { ItemRow, VehicleRow } from '@/types/crafting';
 import { AddShipDialog } from './AddShipDialog';
+import { ImportFleetDialog } from './ImportFleetDialog';
 import styles from './FleetPage.module.scss';
-
-const fmtMin = (v: number | null): string | null =>
-  v === null ? null : `~${Math.round(v)} min`;
 
 export function FleetPage() {
   const { selected: version } = useGameVersion();
@@ -31,8 +22,6 @@ export function FleetPage() {
   const { data: items = [] } = useItems(versionId);
   const { data: fleet = [], isPending } = useFleet();
   const { data: holdings = [] } = useHoldings();
-  const rename = useRenameShip();
-  const remove = useRemoveShip();
 
   const vehiclesByUuid = useMemo(
     () => new Map(vehicles.map((v) => [v.uuid, v])),
@@ -55,15 +44,20 @@ export function FleetPage() {
   }, [holdings, fleet]);
 
   const [addOpen, setAddOpen] = useState(false);
-  const [renamingId, setRenamingId] = useState<string | null>(null);
-  const [renameValue, setRenameValue] = useState('');
-  const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
 
   if (!version) return <p className={styles.hint}>No dataset synced yet.</p>;
 
   return (
     <div className={styles.page}>
       <div className={styles.actionsRow}>
+        <button
+          className={styles.importBtn}
+          title="import a StarJump FleetViewer export"
+          onClick={() => setImportOpen(true)}
+        >
+          Import…
+        </button>
         <button className={styles.addBtn} onClick={() => setAddOpen(true)}>
           + Add ship
         </button>
@@ -87,32 +81,18 @@ export function FleetPage() {
             vehicle={vehiclesByUuid.get(ship.vehicle_uuid)}
             aboard={aboardByShip.get(ship.id) ?? []}
             itemsByUuid={itemsByUuid}
-            renaming={renamingId === ship.id}
-            renameValue={renameValue}
-            confirming={confirmingId === ship.id}
-            onStartRename={(current) => {
-              setRenamingId(ship.id);
-              setRenameValue(current);
-            }}
-            onRenameValue={setRenameValue}
-            onCommitRename={() => {
-              rename.mutate({ id: ship.id, name: renameValue });
-              setRenamingId(null);
-            }}
-            onCancelRename={() => setRenamingId(null)}
-            onRemove={(hasEquipment) => {
-              if (hasEquipment && confirmingId !== ship.id) {
-                setConfirmingId(ship.id);
-                return;
-              }
-              setConfirmingId(null);
-              remove.mutate(ship.id);
-            }}
-            onCancelRemove={() => setConfirmingId(null)}
           />
         ))}
       </div>
 
+      {importOpen && (
+        <ImportFleetDialog
+          vehicles={vehicles}
+          fleet={fleet}
+          recordedBuild={version.build}
+          onClose={() => setImportOpen(false)}
+        />
+      )}
       {addOpen && (
         <AddShipDialog
           vehicles={vehicles}
@@ -129,117 +109,30 @@ function ShipCard({
   vehicle,
   aboard,
   itemsByUuid,
-  renaming,
-  renameValue,
-  confirming,
-  onStartRename,
-  onRenameValue,
-  onCommitRename,
-  onCancelRename,
-  onRemove,
-  onCancelRemove,
 }: {
   ship: FleetShip;
   vehicle: VehicleRow | undefined;
   aboard: HoldingRow[];
   itemsByUuid: Map<string, ItemRow>;
-  renaming: boolean;
-  renameValue: string;
-  confirming: boolean;
-  onStartRename: (current: string) => void;
-  onRenameValue: (v: string) => void;
-  onCommitRename: () => void;
-  onCancelRename: () => void;
-  onRemove: (hasEquipment: boolean) => void;
-  onCancelRemove: () => void;
 }) {
-  const display = shipDisplayName(ship, vehicle);
-  const stats = vehicle
-    ? [
-        vehicle.crew_min !== null
-          ? `crew ${vehicle.crew_min}${vehicle.crew_max !== null && vehicle.crew_max !== vehicle.crew_min ? `–${vehicle.crew_max}` : ''}`
-          : null,
-        vehicle.cargo_capacity ? `${vehicle.cargo_capacity} SCU` : null,
-        vehicle.speed_scm !== null
-          ? `${vehicle.speed_scm}${vehicle.speed_max !== null ? `/${vehicle.speed_max}` : ''} m/s`
-          : null,
-        vehicle.health !== null ? `${Math.round(vehicle.health)} HP` : null,
-        vehicle.shield_hp ? `${Math.round(vehicle.shield_hp)} shield` : null,
-      ].filter(Boolean)
-    : [];
-  const claim = fmtMin(vehicle?.insurance_claim_time ?? null);
-  const expedite = fmtMin(vehicle?.insurance_expedite_time ?? null);
-  const expCost = vehicle?.insurance_expedite_cost ?? null;
-
+  // the model name leads and never changes; the optional title rides
+  // beside it in the quieter voice (user, 2026-08-23: a title that
+  // only repeats the model name is noise — it exists to tell two of
+  // the same hull apart)
+  const title = ship.name.trim();
   return (
     <article className={styles.card}>
       {vehicle?.image_url && (
         <img className={styles.cardImg} src={vehicle.image_url} alt="" loading="lazy" />
       )}
       <div className={styles.cardBody}>
-        <header className={styles.cardHead}>
-          {renaming ? (
-            <input
-              className={styles.renameInput}
-              autoFocus
-              placeholder={vehicle?.name ?? 'custom name…'}
-              value={renameValue}
-              onChange={(e) => onRenameValue(e.target.value)}
-              onBlur={onCommitRename}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') onCommitRename();
-                if (e.key === 'Escape') onCancelRename();
-              }}
-            />
-          ) : (
-            <h3 className={styles.cardTitle}>
-              {display}
-              <button
-                className={styles.renameBtn}
-                title="rename (blank = model name)"
-                onClick={() => onStartRename(ship.name)}
-              >
-                ✎
-              </button>
-            </h3>
-          )}
-          <span className={styles.removeWrap}>
-            {confirming ? (
-              <>
-                <span className={styles.confirmNote}>
-                  equipment entries stay, pointing at a gone ship
-                </span>
-                <button className={styles.confirmBtn} onClick={() => onRemove(true)}>
-                  remove
-                </button>
-                <button className={styles.cancelBtn} onClick={onCancelRemove}>
-                  keep
-                </button>
-              </>
-            ) : (
-              <button
-                className={styles.removeBtn}
-                title="remove from fleet"
-                onClick={() => onRemove(aboard.length > 0)}
-              >
-                ✕
-              </button>
-            )}
-          </span>
-        </header>
-        <p className={styles.cardModel}>
-          {vehicle
-            ? [vehicle.manufacturer_name, vehicle.name, vehicle.role]
-                .filter(Boolean)
-                .join(' · ')
-            : '(vehicle not in this dataset)'}
-        </p>
-        {stats.length > 0 && <p className={styles.cardStats}>{stats.join(' · ')}</p>}
-        {claim && (
-          <p className={styles.cardInsurance}>
-            insurance: claim {claim}
-            {expedite ? ` · expedite ${expedite}` : ''}
-            {expCost !== null ? ` (${formatAuec(Math.round(expCost))} aUEC)` : ''}
+        <h3 className={styles.cardTitle}>
+          {vehicle?.name ?? '(vehicle not in this dataset)'}
+          {title && <span className={styles.cardCustom}>{title}</span>}
+        </h3>
+        {vehicle && (
+          <p className={styles.cardModel}>
+            {[vehicle.manufacturer_name, vehicle.role].filter(Boolean).join(' · ')}
           </p>
         )}
         <div className={styles.aboard}>

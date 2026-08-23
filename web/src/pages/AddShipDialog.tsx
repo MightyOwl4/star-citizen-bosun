@@ -1,11 +1,12 @@
 /**
- * Add-ship dialog (feature 013): pick a catalog vehicle (flight-ready
- * first), optional custom name. Duplicates are normal — two Cutlasses
+ * Add-ship dialog (feature 013): pick a flyable catalog hull (025:
+ * flight-ready only, reward variants hidden), optional title. Duplicates are normal — two Cutlasses
  * is a fleet, not a mistake.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
 import { useAddShip } from '@/lib/api/fleet';
+import { isFlyableHull } from '@/lib/fleetImport';
 import { fuzzyFilter, WORD_START_SCORE } from '@/lib/fuzzy';
 import type { VehicleRow } from '@/types/crafting';
 import styles from './AddShipDialog.module.scss';
@@ -34,16 +35,9 @@ export function AddShipDialog({
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  // flight-ready models first — concept ships exist in the data but
-  // rarely in a hangar
+  // flyable hulls only (025): no concept rows, no reward variants
   const pickable = useMemo(
-    () =>
-      [...vehicles].sort(
-        (a, b) =>
-          Number(b.production_status === 'flight-ready') -
-            Number(a.production_status === 'flight-ready') ||
-          a.name.localeCompare(b.name),
-      ),
+    () => vehicles.filter(isFlyableHull).sort((a, b) => a.name.localeCompare(b.name)),
     [vehicles],
   );
 
@@ -115,10 +109,11 @@ export function AddShipDialog({
           )}
         </div>
         <div className={styles.fieldRow}>
-          <span className={styles.label}>Name</span>
+          <span className={styles.label}>Title</span>
           <input
             className={styles.nameInput}
-            placeholder="custom name (optional)"
+            placeholder="optional — only needed to tell two of the same hull apart"
+            title="Shown beside the model name. Leave blank unless you own more than one of this ship and want to tell them apart."
             value={name}
             onChange={(e) => setName(e.target.value)}
           />

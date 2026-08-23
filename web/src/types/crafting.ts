@@ -125,6 +125,8 @@ export interface LocationRow {
 export interface VehicleRow {
   uuid: string;
   name: string;
+  /** wiki slug `mfr-model` ("anvl-asgard") — the import matcher's second key */
+  slug: string | null;
   manufacturer_name: string | null;
   manufacturer_code: string | null;
   role: string | null;

@@ -11,6 +11,11 @@
 .actionsRow {
   display: flex;
   justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.importBtn {
+  @include mixins.btn-ghost;
 }
 
 .addBtn {
@@ -56,9 +61,16 @@
   font-size: 1rem;
   font-weight: 600;
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: var(--space-2);
   min-width: 0;
+}
+
+// the optional title, in the model line's quieter voice
+.cardCustom {
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  font-weight: 400;
 }
 
 .renameBtn {
