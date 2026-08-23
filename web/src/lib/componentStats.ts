@@ -5,6 +5,7 @@
  * moves, plus the base → crafted → delta arithmetic the weapon panel
  * already uses. Lines come out ordered by the curated tier.
  */
+import { isAdditiveProp } from '@/lib/craftQuality';
 import { orderByTier, tierOf, type StatTier } from '@/lib/statPriority';
 import type { ItemStatRow } from '@/types/crafting';
 
@@ -72,9 +73,16 @@ export function fmtNum(x: number, digits = 1): string {
   return x.toLocaleString('en-US', { maximumFractionDigits: digits });
 }
 
-/** the crafted column: a point, or a range when the bounds differ */
-export function craftedText(base: number, d: Delta, f: (v: number) => string): string {
-  return d.min === d.max ? f(base * (1 + d.min)) : `${f(base * (1 + d.min))} – ${f(base * (1 + d.max))}`;
+/** the crafted column: a point, or a range when the bounds differ.
+ * Multiplier deltas scale the base; additive ones (pips) just add. */
+export function craftedText(
+  base: number,
+  d: Delta,
+  f: (v: number) => string,
+  additive = false,
+): string {
+  const apply = (x: number) => (additive ? base + x : base * (1 + x));
+  return d.min === d.max ? f(apply(d.min)) : `${f(apply(d.min))} – ${f(apply(d.max))}`;
 }
 
 /**
@@ -108,7 +116,7 @@ export function componentStatLines(
       tier,
       label,
       base: f(base),
-      crafted: craftedText(base, d, f),
+      crafted: craftedText(base, d, f, isAdditiveProp(key)),
       delta: d,
       goodDown: spec.goodDown,
     });

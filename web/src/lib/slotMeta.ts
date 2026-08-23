@@ -10,6 +10,8 @@ import { headlineKey, tierOf, type StatTier } from '@/lib/statPriority';
 import type { SlotModifierRow, SlotRow } from '@/types/crafting';
 
 export interface SlotMeta {
+  /** the slot's headline property key (additive-vs-× lives on it) */
+  key: string | null;
   /** the slot's headline property, for display */
   propName: string | null;
   /** its curated tier (026) — primary earns the ● mark */
@@ -33,6 +35,7 @@ export function buildSlotMeta(
     );
     const key = headlineKey(outputType, mods.map((m) => m.property_key));
     meta.set(s.ordinal, {
+      key,
       propName: key ? (propNameByKey.get(key) ?? key) : null,
       tier: key ? tierOf(outputType, key) : 'tertiary',
       segs: key ? mods.filter((m) => m.property_key === key) : [],

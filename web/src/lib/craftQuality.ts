@@ -53,6 +53,31 @@ export function formatCraftTime(seconds: number): string {
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
+/**
+ * Additive properties: the modifier value IS the delta (pips), not a
+ * multiplier — the q500 band carries 0, not 1. Everything else in the
+ * data runs ×0.8–1.2 (surveyed 2026-08-24 across every modifier row).
+ */
+const ADDITIVE_PROPS = new Set(['itemresource_powergeneration']);
+
+export const isAdditiveProp = (key: string | null | undefined): boolean =>
+  key != null && ADDITIVE_PROPS.has(key);
+
+/** raw modifier value → delta: multipliers measure from 1, additive from 0 */
+export const modifierDelta = (key: string | null | undefined, m: number): number =>
+  isAdditiveProp(key) ? m : m - 1;
+
+/** additive props don't speak percent: "+1 pip", "+0 pips", "-2 pips" */
+export function formatDelta(
+  key: string | null | undefined,
+  delta: number,
+  digits: number,
+): string {
+  if (!isAdditiveProp(key)) return signedPct(delta * 100, digits);
+  const n = Math.round(delta);
+  return `${n >= 0 ? '+' : ''}${n} pip${Math.abs(n) === 1 ? '' : 's'}`;
+}
+
 /** "+5.66%", "-10.32%" — but a value that rounds to zero is just
  * "0.00%", no sign theater (and no "-0.00%"). */
 export function signedPct(value: number, digits: number): string {

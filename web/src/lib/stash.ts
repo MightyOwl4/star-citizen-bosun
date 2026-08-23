@@ -6,7 +6,7 @@
  * stored quality — or, absent stored rows, uniformly at the row's own
  * quality (manual adds record no slot mix).
  */
-import { evaluatePiecewise, signedPct } from '@/lib/craftQuality';
+import { evaluatePiecewise, formatDelta, modifierDelta } from '@/lib/craftQuality';
 import { patchOf } from '@/lib/patch';
 import { buildSlotMeta } from '@/lib/slotMeta';
 import { primaryKeys, TIER_RANK, type StatTier } from '@/lib/statPriority';
@@ -207,7 +207,7 @@ export function aggregateStash(
               propName: m.propName,
               tier: m.tier,
               quality,
-              valuePct: mult === null ? null : signedPct((mult - 1) * 100, 1),
+              valuePct: mult === null ? null : formatDelta(m.key, modifierDelta(m.key, mult), 1),
             };
           });
         // the primary stat's total: per-slot deltas ADD (detail-page rule)
@@ -223,11 +223,11 @@ export function aggregateStash(
             if (quality === null || segs.length === 0) continue;
             const mult = evaluatePiecewise(segs, quality);
             if (mult === null) continue;
-            total += mult - 1;
+            total += modifierDelta(primary, mult);
             any = true;
           }
           if (any) {
-            primeStat = { name: propNameByKey.get(primary) ?? primary, pct: signedPct(total * 100, 1) };
+            primeStat = { name: propNameByKey.get(primary) ?? primary, pct: formatDelta(primary, total, 1) };
           }
         }
       }

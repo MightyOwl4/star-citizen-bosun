@@ -18,7 +18,7 @@ describe('componentStatLines', () => {
       deltas({ health_maxhealth: [0.2, 0.2], shield_maxhealth: [0.1, 0.1] }), propName);
     expect(lines.map((l) => [l.tier, l.label, l.base, l.crafted])).toEqual([
       ['primary', 'Max. Shield Strength', '3,168', '3,485'],
-      ['tertiary', 'Integrity', '270', '324'],
+      ['secondary', 'Integrity', '270', '324'],
     ]);
   });
   it('range mode renders a crafted range; lower-is-better keys carry goodDown', () => {

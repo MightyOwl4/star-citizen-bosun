@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
+import { Loading } from '@/components/Loading/Loading';
 import { useCurrentBuild } from '@/lib/currentBuild';
 import {
   useBlueprints,
@@ -20,7 +21,7 @@ import {
   useSlotModifiers,
   useSlotOptions,
 } from '@/lib/api/crafting';
-import { evaluatePiecewise, signedPct } from '@/lib/craftQuality';
+import { evaluatePiecewise, formatDelta, modifierDelta } from '@/lib/craftQuality';
 import { buildSlotMeta, type SlotMeta } from '@/lib/slotMeta';
 import { TierMark } from '@/components/TierMark/TierMark';
 import { storageLocationsOf } from '@/lib/locationPicker';
@@ -266,10 +267,7 @@ export function WishlistPage() {
   if (calculating) {
     return (
       <div className={styles.page}>
-        <div className={styles.loading} role="status">
-          <span className={styles.spinner} aria-hidden />
-          <span className={styles.loadingLabel}>calculating …</span>
-        </div>
+        <Loading label="calculating …" />
       </div>
     );
   }
@@ -603,7 +601,7 @@ function EntryCard({
           const pctAt = (quality: number): string | null => {
             if (!meta || meta.segs.length === 0) return null;
             const m = evaluatePiecewise(meta.segs, quality);
-            return m === null ? null : signedPct((m - 1) * 100, 1);
+            return m === null ? null : formatDelta(meta.key, modifierDelta(meta.key, m), 1);
           };
           if (def.max <= def.min) {
             return (

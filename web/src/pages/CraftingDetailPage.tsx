@@ -30,7 +30,7 @@ import {
   useSetDefaultPreset,
   type CraftPreset,
 } from '@/lib/api/presets';
-import { evaluatePiecewise, formatCraftTime, signedPct, snapToStops } from '@/lib/craftQuality';
+import { evaluatePiecewise, formatCraftTime, formatDelta, modifierDelta, snapToStops } from '@/lib/craftQuality';
 import { averageQuality, formatQualityRange, matchesPreset } from '@/lib/presetQuality';
 import { componentStatLines, craftedText, fmtNum, type StatLine } from '@/lib/componentStats';
 import { headlineKey, orderByTier, tierOf, type StatTier } from '@/lib/statPriority';
@@ -390,7 +390,7 @@ export function CraftingDetailPage() {
             s.mods.filter((m) => m.property_key === key),
             pick(s),
           );
-          if (mult !== null) out.set(key, (out.get(key) ?? 0) + (mult - 1));
+          if (mult !== null) out.set(key, (out.get(key) ?? 0) + modifierDelta(key, mult));
         }
       }
       return out;
@@ -447,7 +447,7 @@ export function CraftingDetailPage() {
         if (!pv || segs.length === 0) continue;
         const mult = evaluatePiecewise(segs, pick(pv));
         if (mult === null) continue;
-        total += mult - 1;
+        total += modifierDelta(primary, mult);
         any = true;
       }
       return any ? total : null;
@@ -459,7 +459,7 @@ export function CraftingDetailPage() {
     const line = componentStatLines(output?.type, [primary], statMap, { min: new Map([[primary, d.min]]), max: new Map([[primary, d.max]]) }, propName)[0];
     const label = propName.get(primary) ?? primary;
     if (line?.crafted) return { label, value: line.crafted };
-    const pct = (x: number) => signedPct(x * 100, 1);
+    const pct = (x: number) => formatDelta(primary, x, 1);
     return { label, value: d.min === d.max ? pct(d.min) : `${pct(d.min)} – ${pct(d.max)}` };
   };
 
@@ -798,7 +798,7 @@ export function CraftingDetailPage() {
                     const multHi = rangeMode ? evaluatePiecewise(segs, qMax) : mult;
                     if (mult === null || multHi === null) return null;
                     const pct = (m: number) =>
-                      signedPct((m - 1) * 100, 2);
+                      formatDelta(key, modifierDelta(key, m), 2);
                     const ranged = rangeMode && multHi !== mult;
                     // the % sign lies for inverted properties (less
                     // recoil is good): color by the quality side of
@@ -945,7 +945,7 @@ export function CraftingDetailPage() {
                     ? evaluatePiecewise(segs, pv.max ?? pv.min)
                     : null;
                   const pct = (m: number) =>
-                    signedPct((m - 1) * 100, 1);
+                    formatDelta(key ?? null, modifierDelta(key ?? null, m), 1);
                   return (
                     <li
                       key={s.ordinal}
@@ -1142,7 +1142,7 @@ function StatTable({ lines }: { lines: ReadonlyArray<TableLine> }) {
     <>
       {lines.map((l) => {
         const changed = l.delta !== undefined && (l.delta.min !== 0 || l.delta.max !== 0);
-        const pct = (x: number) => signedPct(x * 100, 2);
+        const pct = (x: number) => formatDelta(l.key ?? null, x, 2);
         return (
           <div key={l.key ?? l.label} className={styles.wsLine}>
             <span className={styles.wsLabel}>
