@@ -21,6 +21,8 @@ export interface TierCell {
     kioskTotal: number | null;
     uexTotal: number | null;
     worth: boolean;
+    /** render the per-SCU pair even for a held bucket (Market "per SCU" switch) */
+    perScu?: boolean;
     kioskUnit?: number | null;
     uexUnit?: number | null;
     unreliable?: boolean;
@@ -144,7 +146,7 @@ export function TierTable({
                           )}
                           {cell.trade && (() => {
                             const t = cell.trade;
-                            const perScu = cell.quantity <= 0;
+                            const perScu = t.perScu === true || cell.quantity <= 0;
                             const kiosk = perScu ? (t.kioskUnit ?? null) : t.kioskTotal;
                             const uex = perScu ? (t.uexUnit ?? null) : t.uexTotal;
                             if (kiosk === null && uex === null) return null;

@@ -40,7 +40,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       {
         heading: 'Trade · Market',
         items: [
-          'Every tier cell is priced, held or not — per SCU where the bucket is empty, totals where you hold stock. A "show unheld" switch lists the materials you hold none of.',
+          'A "per SCU" switch flips the table from stock assessment (totals for what you hold, blank where you hold nothing) to market prices per SCU in every tier cell, held or not — the "what does q907 go for?" view. In that mode a "show unheld" switch lists the materials you hold none of.',
           'Colour now means one thing: green when the UEX side clears your worth-the-trip bar against the kiosk, neutral otherwise. Thin or suspect evidence is a small warning glyph with the reason in its tooltip — a profitable-but-thin spot is green with a glyph, not greyed out.',
           'The cell card names the evidence: how many listings stand behind the number, how many were ignored as storefront or sold-out, and which window produced it.',
         ],
