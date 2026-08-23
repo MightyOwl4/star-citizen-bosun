@@ -21,6 +21,7 @@ import { CommoditiesPage } from '@/pages/CommoditiesPage';
 import { CraftingPage } from '@/pages/CraftingPage';
 import { CraftingDetailPage } from '@/pages/CraftingDetailPage';
 import { LogisticsPage } from '@/pages/LogisticsPage';
+import { FleetPage } from '@/pages/FleetPage';
 import { MaterialsPage } from '@/pages/MaterialsPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { RefinementPage } from '@/pages/RefinementPage';
@@ -78,6 +79,12 @@ export function App() {
         <Route
           path="/wishlist"
           element={<RequireAuth><WishlistPage /></RequireAuth>}
+        />
+        {/* "Fleet" = the player's ships (013); a ship's uuid doubles as
+            an equipment-storage key in holdings */}
+        <Route
+          path="/fleet"
+          element={<RequireAuth><FleetPage /></RequireAuth>}
         />
         <Route path="/trade" element={<Navigate to="/trade/market" replace />} />
         <Route

@@ -35,7 +35,9 @@ export const queryKeys = {
       ['crafting', versionId, 'dismantleBlacklist'] as const,
     itemStats: (versionId: number, itemUuid: string) =>
       ['crafting', versionId, 'item', itemUuid, 'stats'] as const,
+    vehicles: (versionId: number) => ['crafting', versionId, 'vehicles'] as const,
   },
+  fleet: (userId: string) => ['fleet', userId] as const,
   // Inventory keys are user-scoped, NOT version-scoped: holdings span
   // game patches (FR-006).
   materials: {

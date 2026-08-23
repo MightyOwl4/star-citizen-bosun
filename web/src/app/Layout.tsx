@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet } from 'react-router';
 import { AuthMenu } from '@/components/AuthMenu/AuthMenu';
 import { useAuth } from '@/lib/auth';
-import { AnvilIcon, GearIcon, ScalesIcon, StarIcon, StorageIcon } from '@/components/Icons/Icons';
+import { AnvilIcon, GearIcon, ScalesIcon, ShipIcon, StarIcon, StorageIcon } from '@/components/Icons/Icons';
 import { Logo } from '@/components/Logo/Logo';
 import { PatchBanner } from '@/components/PatchBanner/PatchBanner';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher/ThemeSwitcher';
@@ -76,6 +76,10 @@ export function Layout() {
             <NavLink to="/trade" className={link} onClick={close}>
               <ScalesIcon size={20} />
               Trade
+            </NavLink>
+            <NavLink to="/fleet" className={link} onClick={close}>
+              <ShipIcon size={20} />
+              Fleet
             </NavLink>
             {/* account-scoped page — pointless (and subjectively
                 buggy-looking) while signed out */}
