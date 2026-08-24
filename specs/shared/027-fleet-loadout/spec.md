@@ -40,3 +40,16 @@ Missiles, gimbals/turret bases, armor, paints, the nested mining-laser
 and module ports (not in the wiki port data); loadout stats (power /
 cooling budgets, DPS) — erkul and spviewer exist; per-ship Fleet
 cards showing the primary stat of equipped parts.
+
+## 027e — share snapshots (2026-08-25)
+
+Share links (027d) served live data. Decided: a link freezes a
+snapshot at share time — `{ship, loadout incl. each crafted part's
+slot mix}` plus the owner's catalog version — and the owner refreshes
+it on purpose from the share dialog ("Update snapshot"; same slug).
+The public page resolves items and stats against the pinned version,
+ignoring the visitor's selection, so a posted link shows the same
+numbers later. Owner handle stays live (a rename follows). Migration
+00051: `fleet_share.{payload, game_version_id, snapshot_at}`,
+`ship_snapshot(ship)` + `share_ship(ship, version, slug)` (invoker,
+RLS-scoped), `shared_ship(slug)` returns the frozen payload.

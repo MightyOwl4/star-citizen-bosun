@@ -15,13 +15,19 @@ vi.mock('@/lib/api/share', () => ({
     data: {
       ship: { vehicle_uuid: VEHICLE, name: 'Mining Alt', recorded_build: '4.9' },
       owner: 'MightyOwl',
-      loadout: [{ slot_key: '2', item_uuid: FR66, quality: 907 }],
+      // q907 average, but the frozen mix says the one slot sits at q972
+      loadout: [{ slot_key: '2', item_uuid: FR66, quality: 907, slots: [{ ordinal: 0, quality: 972 }] }],
+      snapshot_at: '2026-08-24T10:00:00Z',
+      // pinned to an OLDER catalog than the visitor's selection (14)
+      game_version: { id: 12, channel: 'LIVE', build: '4.8.0-LIVE.1' },
     },
     isPending: false,
   }),
 }));
+const seenVersionIds = new Set<number | null>();
 vi.mock('@/lib/api/crafting', () => ({
-  useVehicles: () => ({
+  useVehicles: (versionId: number | null) => ({
+    ...(seenVersionIds.add(versionId) && {}),
     data: [{
       uuid: VEHICLE, name: 'MISC Prospector', slug: 'misc-prospector', manufacturer_name: 'MISC',
       manufacturer_code: 'MISC', role: 'Mining', career: 'Industrial', size_label: 'Small',
@@ -37,9 +43,15 @@ vi.mock('@/lib/api/crafting', () => ({
   useVehicleStats: () => ({ data: [] }),
   useItemPortsFor: () => ({ data: [] }),
   useItems: () => ({ data: [{ uuid: FR66, name: 'FR-66', type: 'Shield', size: 1, grade: 'A', classifier: 'Military' }] }),
-  useBlueprints: () => ({ data: [] }),
-  useSlotModifiers: () => ({ data: [] }),
-  useCraftingProperties: () => ({ data: [] }),
+  useBlueprints: () => ({
+    data: [{ uuid: 'bp-1', output_item_uuid: FR66, craft_time_seconds: 60, is_available_by_default: true, unlocking_missions_count: 0, fab_type: null, fab_subtype: null }],
+  }),
+  useSlotModifiers: () => ({
+    data: [
+      { blueprint_uuid: 'bp-1', slot_ordinal: 0, ordinal: 0, property_key: 'shield_maxhealth', start_quality: 0, end_quality: 1000, modifier_at_start: 0.9, modifier_at_end: 1.1 },
+    ],
+  }),
+  useCraftingProperties: () => ({ data: [{ key: 'shield_maxhealth', name: 'Max. Shield Strength', unit: null, category: 'other' }] }),
 }));
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -64,6 +76,11 @@ it('renders the shared build read-only: no actions, visitor-voiced tags', () => 
   expect(screen.getByText('FR-66')).toBeInTheDocument();
   expect(screen.getByText('907')).toBeInTheDocument();
   expect(screen.getByText('crafted')).toBeInTheDocument();
+  // the crafted props come from the frozen slot mix (q972), not the average
+  expect(screen.getByText('+9.4%')).toHaveAttribute('title', 'Max. Shield Strength');
+  // the snapshot resolves against the pinned catalog, never the visitor's
+  expect(seenVersionIds).toEqual(new Set([12]));
+  expect(screen.getByText(/snapshot 24 Aug 2026 · LIVE 4\.8\.0-LIVE\.1/)).toBeInTheDocument();
   // read-only: no Change/Unequip anywhere
   expect(screen.queryByRole('button', { name: /Change|Unequip/ })).toBeNull();
 });

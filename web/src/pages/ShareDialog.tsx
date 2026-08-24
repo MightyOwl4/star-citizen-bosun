@@ -1,16 +1,20 @@
 /**
- * Share dialog (027d): the ship's public link. One link per ship —
- * create it once and it stays stable; revoke kills it for everyone,
- * and a later share mints a fresh slug.
+ * Share dialog (027d/e): the ship's public link. One link per ship —
+ * create it once and it stays stable; it shows a frozen snapshot that
+ * the owner refreshes on purpose (same link); revoke kills it for
+ * everyone, and a later share mints a fresh slug.
  */
 import { useEffect, useState } from 'react';
-import { shareUrl, useCreateShare, useRevokeShare, useShipShare } from '@/lib/api/share';
+import { useGameVersion } from '@/app/gameVersion';
+import { shareUrl, useRevokeShare, useShareShip, useShipShare } from '@/lib/api/share';
 import base from './AddShipDialog.module.scss';
 import styles from './ShareDialog.module.scss';
 
 export function ShareDialog({ shipId, onClose }: { shipId: string; onClose: () => void }) {
   const { data: share, isPending } = useShipShare(shipId);
-  const create = useCreateShare();
+  const { selected: version } = useGameVersion();
+  const versionId = version?.id ?? null;
+  const shareShip = useShareShip();
   const revoke = useRevokeShare();
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -23,6 +27,11 @@ export function ShareDialog({ shipId, onClose }: { shipId: string; onClose: () =
   }, [onClose]);
 
   const url = share ? shareUrl(share.slug) : null;
+  const snapshotAt = share
+    ? new Date(share.snapshot_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
+    : null;
+  const takeSnapshot = () =>
+    versionId === null ? Promise.resolve() : shareShip.mutateAsync({ shipId, versionId });
   const act = async (fn: () => Promise<unknown>) => {
     setError(null);
     try {
@@ -50,8 +59,10 @@ export function ShareDialog({ shipId, onClose }: { shipId: string; onClose: () =
         </header>
         <p className={styles.guide}>
           Anyone with the link sees this ship read-only — model, title, base
-          stats and loadout. Nothing else from your account. The link stays
-          the same until you revoke it; revoking kills it for everyone.
+          stats and loadout as they are the moment you share. Nothing else
+          from your account. Later edits stay private until you update the
+          snapshot; the link stays the same until you revoke it, and
+          revoking kills it for everyone.
         </p>
         {isPending ? null : url ? (
           <>
@@ -61,6 +72,7 @@ export function ShareDialog({ shipId, onClose }: { shipId: string; onClose: () =
                 {copied ? 'Copied!' : 'Copy'}
               </button>
             </div>
+            <p className={styles.snapshot}>snapshot from {snapshotAt}</p>
             <footer className={base.foot}>
               {error && <span className={base.error}>{error}</span>}
               <button
@@ -70,6 +82,13 @@ export function ShareDialog({ shipId, onClose }: { shipId: string; onClose: () =
               >
                 {revoke.isPending ? 'Working…' : 'Revoke link'}
               </button>
+              <button
+                className={base.submit}
+                disabled={shareShip.isPending || versionId === null}
+                onClick={() => void act(takeSnapshot)}
+              >
+                {shareShip.isPending ? 'Working…' : 'Update snapshot'}
+              </button>
             </footer>
           </>
         ) : (
@@ -77,10 +96,10 @@ export function ShareDialog({ shipId, onClose }: { shipId: string; onClose: () =
             {error && <span className={base.error}>{error}</span>}
             <button
               className={base.submit}
-              disabled={create.isPending}
-              onClick={() => void act(() => create.mutateAsync(shipId))}
+              disabled={shareShip.isPending || versionId === null}
+              onClick={() => void act(takeSnapshot)}
             >
-              {create.isPending ? 'Working…' : 'Create public link'}
+              {shareShip.isPending ? 'Working…' : 'Create public link'}
             </button>
           </footer>
         )}

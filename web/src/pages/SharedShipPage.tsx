@@ -1,9 +1,11 @@
 /**
- * The public ship view (feature 027d): what a share link shows —
+ * The public ship view (feature 027d/e): what a share link shows —
  * hero, header, base stats, components — read-only, no account data
- * beyond what the owner shared. Anonymous by design; the shared_ship
- * RPC is the only thing it asks the backend for besides the public
- * catalog snapshot.
+ * beyond what the owner shared, frozen at the owner's last snapshot
+ * and resolved against the catalog version they shared with (the
+ * visitor's own selection is ignored here). Anonymous by design; the
+ * shared_ship RPC is the only thing it asks the backend for besides
+ * the public catalog snapshot.
  */
 import { useMemo } from 'react';
 import { Link, useParams } from 'react-router';
@@ -36,9 +38,12 @@ const GROUP_LABEL: Record<PortGroup, string> = {
 
 export function SharedShipPage() {
   const { slug = '' } = useParams<{ slug: string }>();
-  const { selected: version } = useGameVersion();
-  const versionId = version?.id ?? null;
+  const { selected: fallbackVersion } = useGameVersion();
   const { data: bundle, isPending } = useSharedShip(slug);
+  // the pinned catalog wins; a snapshot without one (pre-027e) reads
+  // against the visitor's selection like before
+  const version = bundle?.game_version ?? fallbackVersion;
+  const versionId = version?.id ?? null;
   const ship = bundle?.ship ?? null;
   const { data: vehicles = [] } = useVehicles(versionId);
   const vehicle = useMemo(
@@ -67,6 +72,16 @@ export function SharedShipPage() {
       })),
     [bundle],
   );
+  // the frozen slot mix per slot key — the same shape ShipPage feeds
+  // craftedProps from holding_slot_qualities
+  const mixByKey = useMemo(() => {
+    const by = new Map<string, Map<number, number>>();
+    for (const l of bundle?.loadout ?? []) {
+      if (!l.slots?.length) continue;
+      by.set(l.slot_key, new Map(l.slots.map((s) => [s.ordinal, s.quality])));
+    }
+    return by;
+  }, [bundle]);
   const holderUuids = useMemo(
     () => [
       ...ports.map((p) => p.equipped_item_uuid).filter((u): u is string => u !== null),
@@ -93,11 +108,12 @@ export function SharedShipPage() {
     for (const v of views) {
       const e = v.equipped;
       if (!e || e.source !== 'stash' || !e.item) continue;
-      const props = craftedProps(e.item.uuid, e.item.type, e.quality, undefined, blueprints, modifiers, propNames);
+      const mix = mixByKey.get(v.slot.key);
+      const props = craftedProps(e.item.uuid, e.item.type, e.quality, mix, blueprints, modifiers, propNames);
       if (props.length > 0) by.set(v.slot.key, props);
     }
     return by;
-  }, [views, blueprints, modifiers, propNames]);
+  }, [views, mixByKey, blueprints, modifiers, propNames]);
 
   if (!version) return <p className={styles.hint}>No dataset synced yet.</p>;
   if (isPending) return <Loading label="loading ship …" />;
@@ -111,6 +127,10 @@ export function SharedShipPage() {
 
   const baseStats = shipStatLines(vehicle, vstats);
   const title = ship.name.trim();
+  const snapshotAt = bundle?.snapshot_at
+    ? new Date(bundle.snapshot_at).toLocaleDateString('en-GB', { dateStyle: 'medium' })
+    : null;
+  const pinned = bundle?.game_version;
 
   return (
     <div className={styles.page}>
@@ -143,6 +163,14 @@ export function SharedShipPage() {
         <div className={styles.actions}>
           <span className={styles.sharedBy}>
             shared loadout{bundle?.owner ? ` by ${bundle.owner}` : ''}
+            {snapshotAt && (
+              <span
+                className={styles.snapshotMeta}
+                title={pinned ? `resolved against the ${pinned.channel} ${pinned.build} catalog` : undefined}
+              >
+                snapshot {snapshotAt}{pinned ? ` · ${pinned.channel} ${pinned.build}` : ''}
+              </span>
+            )}
           </span>
         </div>
       </header>
