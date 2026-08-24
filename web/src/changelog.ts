@@ -33,7 +33,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         items: [
           'The equip dialog no longer offers a unit that is already equipped on another ship — taking it would have quietly stripped that ship. Units parked on other hulls now read "aboard <ship>" instead of "(unknown location)".',
           'Locked ports show only when the hull has no changeable port of that type: capital cores stay listed read-only, but the MOLE\'s three per-cab radar dummies are gone — bones, not components.',
-          'Share links now freeze a snapshot: what a visitor sees is the loadout as it was when you shared (or last hit \'Update snapshot\' — same link), rendered against the catalog version you shared with, crafted parts at their real slot mix. Edits stay private until you choose to publish them.',
+          'Share links now freeze a snapshot: what a visitor sees is the loadout as it was when you shared (or last hit \'Update snapshot\' — same link), rendered against the catalog version you shared with, crafted parts at their real slot mix. Edits stay private until you choose to publish them. "Stop sharing" no longer breaks the link: it turns into a plain "this <model> loadout is no longer shared" page, and sharing again revives the same URL.',
           'Moving a crafted part between stash and ship kept only its average quality and dropped the slot mix — the ship page then showed lower properties than crafted. The mix now travels with the unit; parts moved before this fix show the average until re-crafted.',
         ],
       },

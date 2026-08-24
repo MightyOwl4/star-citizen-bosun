@@ -53,3 +53,9 @@ numbers later. Owner handle stays live (a rename follows). Migration
 00051: `fleet_share.{payload, game_version_id, snapshot_at}`,
 `ship_snapshot(ship)` + `share_ship(ship, version, slug)` (invoker,
 RLS-scoped), `shared_ship(slug)` returns the frozen payload.
+
+Stopping a share (00052) is a tombstone, not a delete: the payload is
+dropped, the slug and vehicle model survive, the public page says
+"this <model> loadout is no longer shared" — no title, no handle —
+and sharing again revives the same URL. Only deleting the ship
+removes the row (nothing left to name → generic "no shared loadout").

@@ -39,16 +39,19 @@ const GROUP_LABEL: Record<PortGroup, string> = {
 export function SharedShipPage() {
   const { slug = '' } = useParams<{ slug: string }>();
   const { selected: fallbackVersion } = useGameVersion();
-  const { data: bundle, isPending } = useSharedShip(slug);
+  const { data: answer, isPending } = useSharedShip(slug);
+  const tombstone = answer?.revoked ? answer : null;
+  const bundle = answer && !answer.revoked ? answer : null;
   // the pinned catalog wins; a snapshot without one (pre-027e) reads
   // against the visitor's selection like before
   const version = bundle?.game_version ?? fallbackVersion;
   const versionId = version?.id ?? null;
   const ship = bundle?.ship ?? null;
   const { data: vehicles = [] } = useVehicles(versionId);
+  const vehicleUuid = ship?.vehicle_uuid ?? tombstone?.vehicle_uuid;
   const vehicle = useMemo(
-    () => vehicles.find((v) => v.uuid === ship?.vehicle_uuid),
-    [vehicles, ship?.vehicle_uuid],
+    () => vehicles.find((v) => v.uuid === vehicleUuid),
+    [vehicles, vehicleUuid],
   );
   const { data: ports = [] } = useVehiclePorts(versionId, vehicle?.uuid ?? null);
   const { data: vstats = [] } = useVehicleStats(versionId, vehicle?.uuid ?? null);
@@ -117,10 +120,17 @@ export function SharedShipPage() {
 
   if (!version) return <p className={styles.hint}>No dataset synced yet.</p>;
   if (isPending) return <Loading label="loading ship …" />;
+  if (tombstone) {
+    return (
+      <p className={styles.hint}>
+        This {vehicle?.name ?? 'ship'} loadout is no longer shared. <Link to="/">SC Bosun</Link>
+      </p>
+    );
+  }
   if (!ship) {
     return (
       <p className={styles.hint}>
-        This link has been revoked or never existed. <Link to="/">SC Bosun</Link>
+        There is no shared loadout at this link. <Link to="/">SC Bosun</Link>
       </p>
     );
   }

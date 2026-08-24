@@ -10,9 +10,12 @@ const FR66 = '33333333-0000-4000-8000-000000000001';
 vi.mock('@/app/gameVersion', () => ({
   useGameVersion: () => ({ selected: { id: 14, build: '4.9', channel: 'LIVE' } }),
 }));
+const answer = vi.hoisted(() => ({ current: null as unknown }));
 vi.mock('@/lib/api/share', () => ({
-  useSharedShip: () => ({
-    data: {
+  useSharedShip: () => ({ data: answer.current, isPending: false }),
+}));
+const LIVE = {
+      revoked: false,
       ship: { vehicle_uuid: VEHICLE, name: 'Mining Alt', recorded_build: '4.9' },
       owner: 'MightyOwl',
       // q907 average, but the frozen mix says the one slot sits at q972
@@ -20,10 +23,7 @@ vi.mock('@/lib/api/share', () => ({
       snapshot_at: '2026-08-24T10:00:00Z',
       // pinned to an OLDER catalog than the visitor's selection (14)
       game_version: { id: 12, channel: 'LIVE', build: '4.8.0-LIVE.1' },
-    },
-    isPending: false,
-  }),
-}));
+};
 const seenVersionIds = new Set<number | null>();
 vi.mock('@/lib/api/crafting', () => ({
   useVehicles: (versionId: number | null) => ({
@@ -68,6 +68,7 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 
 it('renders the shared build read-only: no actions, visitor-voiced tags', () => {
+  answer.current = LIVE;
   render(<SharedShipPage />, { wrapper });
   expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('MISC Prospector');
   expect(screen.getByText('Mining Alt')).toBeInTheDocument();
@@ -83,4 +84,19 @@ it('renders the shared build read-only: no actions, visitor-voiced tags', () => 
   expect(screen.getByText(/snapshot 24 Aug 2026 · LIVE 4\.8\.0-LIVE\.1/)).toBeInTheDocument();
   // read-only: no Change/Unequip anywhere
   expect(screen.queryByRole('button', { name: /Change|Unequip/ })).toBeNull();
+});
+
+it('a stopped share is a tombstone: the model, nothing else', () => {
+  answer.current = { revoked: true, vehicle_uuid: VEHICLE };
+  render(<SharedShipPage />, { wrapper });
+  expect(screen.getByText(/This MISC Prospector loadout is no longer shared/)).toBeInTheDocument();
+  expect(screen.queryByText('Mining Alt')).toBeNull();
+  expect(screen.queryByText(/MightyOwl/)).toBeNull();
+  expect(screen.queryByText('FR-66')).toBeNull();
+});
+
+it('an unknown slug says so without confirming anything', () => {
+  answer.current = null;
+  render(<SharedShipPage />, { wrapper });
+  expect(screen.getByText(/no shared loadout at this link/)).toBeInTheDocument();
 });
