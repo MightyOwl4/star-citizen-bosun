@@ -1,9 +1,14 @@
 /**
- * Ship share links (feature 027d): a public, revocable URL for one
- * ship + its loadout. One fleet_share row per ship — the slug
- * persists, so the link stays stable across visits; revoking deletes
- * the row and a later share mints a fresh slug (old links stay dead).
- * Visitors read through the shared_ship RPC — never the tables.
+ * Ship share links (feature 027d/e): a public, revocable URL for one
+ * ship + a frozen snapshot of its loadout. One fleet_share row per
+ * ship — the slug persists, so the link stays stable across visits
+ * and across snapshot refreshes. Stopping a share leaves a tombstone:
+ * the payload is dropped, the slug survives, the public page names
+ * only the ship model, and sharing again revives the same URL (00052).
+ * Deleting the ship cascades the row away. The snapshot pins
+ * the owner's catalog version and carries each crafted part's slot
+ * mix, so a link shows the same numbers months later. Visitors read
+ * through the shared_ship RPC — never the tables.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query';
@@ -14,13 +19,39 @@ export interface ShipShareRow {
   ship_id: string;
   slug: string;
   created_at: string;
+  /** when the frozen payload was last (re)taken */
+  snapshot_at: string;
+  game_version_id: number | null;
+  /** set while sharing is stopped — the link is kept, the payload is gone */
+  revoked_at: string | null;
+}
+
+export interface SharedSlot {
+  ordinal: number;
+  quality: number;
+}
+
+/** what a stopped share still tells a visitor: the model, nothing else */
+export interface SharedTombstone {
+  revoked: true;
+  vehicle_uuid: string;
 }
 
 export interface SharedShip {
+  revoked: false;
   ship: { vehicle_uuid: string; name: string; recorded_build: string };
   /** the owner's public handle (00016) — nothing else leaves the account */
   owner: string | null;
-  loadout: Array<{ slot_key: string; item_uuid: string; quality: number | null }>;
+  loadout: Array<{
+    slot_key: string;
+    item_uuid: string;
+    quality: number | null;
+    /** the crafted part's ingredient mix; null = uniform at `quality` */
+    slots: SharedSlot[] | null;
+  }>;
+  snapshot_at: string;
+  /** the catalog the owner shared against — the viewer resolves against it */
+  game_version: { id: number; channel: string; build: string } | null;
 }
 
 /** 12 chars of base64url — ~72 bits, unguessable */
@@ -41,7 +72,7 @@ export function useShipShare(shipId: string | null) {
     queryFn: async (): Promise<ShipShareRow | null> => {
       const r = await supabase
         .from('fleet_share')
-        .select('ship_id, slug, created_at')
+        .select('ship_id, slug, created_at, snapshot_at, game_version_id, revoked_at')
         .eq('ship_id', shipId)
         .maybeSingle();
       if (r.error) throw new Error(r.error.message);
@@ -50,30 +81,41 @@ export function useShipShare(shipId: string | null) {
   });
 }
 
-export function useCreateShare() {
+export interface ShareInput {
+  shipId: string;
+  versionId: number;
+}
+
+/** create-or-refresh: a new ship gets a fresh slug, an existing link
+ * keeps its slug and takes a new snapshot */
+export function useShareShip() {
   const qc = useQueryClient();
   const userId = currentUserId();
   return useMutation({
-    mutationFn: async (shipId: string): Promise<ShipShareRow> => {
+    mutationFn: async ({ shipId, versionId }: ShareInput): Promise<ShipShareRow> => {
       const r = await supabase
-        .from('fleet_share')
-        .insert({ ship_id: shipId, slug: makeSlug() })
-        .select('ship_id, slug, created_at')
+        .rpc('share_ship', { p_ship_id: shipId, p_game_version_id: versionId, p_slug: makeSlug() })
         .single();
       if (r.error) throw new Error(r.error.message);
-      return r.data;
+      return r.data as ShipShareRow;
     },
-    onSuccess: (_d, shipId) =>
-      void qc.invalidateQueries({ queryKey: queryKeys.fleetShare(userId, shipId) }),
+    onSuccess: (row) => {
+      void qc.invalidateQueries({ queryKey: queryKeys.fleetShare(userId, row.ship_id) });
+      void qc.invalidateQueries({ queryKey: queryKeys.sharedShip(row.slug) });
+    },
   });
 }
 
-export function useRevokeShare() {
+/** stop sharing: drop the payload, keep the slug (tombstone) */
+export function useStopSharing() {
   const qc = useQueryClient();
   const userId = currentUserId();
   return useMutation({
     mutationFn: async (shipId: string): Promise<void> => {
-      const r = await supabase.from('fleet_share').delete().eq('ship_id', shipId);
+      const r = await supabase
+        .from('fleet_share')
+        .update({ payload: null, revoked_at: new Date().toISOString() })
+        .eq('ship_id', shipId);
       if (r.error) throw new Error(r.error.message);
     },
     onSuccess: (_d, shipId) =>
@@ -81,15 +123,16 @@ export function useRevokeShare() {
   });
 }
 
-/** the anonymous read — null when the slug is revoked or unknown */
+/** the anonymous read — a tombstone when sharing stopped, null when
+ * the slug never existed (or the ship is gone) */
 export function useSharedShip(slug: string) {
   return useQuery({
     queryKey: queryKeys.sharedShip(slug),
     enabled: slug !== '',
-    queryFn: async (): Promise<SharedShip | null> => {
+    queryFn: async (): Promise<SharedShip | SharedTombstone | null> => {
       const r = await supabase.rpc('shared_ship', { p_slug: slug });
       if (r.error) throw new Error(r.error.message);
-      return (r.data as SharedShip | null) ?? null;
+      return (r.data as SharedShip | SharedTombstone | null) ?? null;
     },
   });
 }

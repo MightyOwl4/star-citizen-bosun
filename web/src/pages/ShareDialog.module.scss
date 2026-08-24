@@ -26,3 +26,10 @@
 
   color: var(--danger);
 }
+
+.snapshot {
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  margin-top: var(--space-2);
+}

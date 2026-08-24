@@ -24,6 +24,26 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.6.2',
+    date: '2026-08-25',
+    title: 'Frozen Links',
+    sections: [
+      {
+        heading: 'Fleet',
+        items: [
+          'Share links now freeze a snapshot: what a visitor sees is the loadout as it was when you shared (or last hit \'Update snapshot\' — same link), rendered against the catalog version you shared with, crafted parts at their real slot mix. Edits stay private until you choose to publish them.',
+          'Stopping a share no longer breaks the link: it turns into a plain "this <model> loadout is no longer shared" page — model only, no title, no name — and sharing again revives the same URL.',
+        ],
+      },
+      {
+        heading: 'Stash',
+        items: [
+          'Moving a crafted part between stash and ship kept only its average quality and dropped the slot mix — the ship page then showed lower properties than crafted. The mix now travels with the unit; parts moved before this fix show the average until re-crafted.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.6.1',
     date: '2026-08-24',
     title: 'Loose Ends',

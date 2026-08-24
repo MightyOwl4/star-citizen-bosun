@@ -1,17 +1,21 @@
 /**
- * Share dialog (027d): the ship's public link. One link per ship —
- * create it once and it stays stable; revoke kills it for everyone,
- * and a later share mints a fresh slug.
+ * Share dialog (027d/e): the ship's public link. One link per ship —
+ * create it once and it stays stable; it shows a frozen snapshot that
+ * the owner refreshes on purpose (same link). Stopping a share keeps
+ * the link as a tombstone (model only) and sharing again revives it.
  */
 import { useEffect, useState } from 'react';
-import { shareUrl, useCreateShare, useRevokeShare, useShipShare } from '@/lib/api/share';
+import { useGameVersion } from '@/app/gameVersion';
+import { shareUrl, useShareShip, useShipShare, useStopSharing } from '@/lib/api/share';
 import base from './AddShipDialog.module.scss';
 import styles from './ShareDialog.module.scss';
 
 export function ShareDialog({ shipId, onClose }: { shipId: string; onClose: () => void }) {
   const { data: share, isPending } = useShipShare(shipId);
-  const create = useCreateShare();
-  const revoke = useRevokeShare();
+  const { selected: version } = useGameVersion();
+  const versionId = version?.id ?? null;
+  const shareShip = useShareShip();
+  const stop = useStopSharing();
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -23,6 +27,12 @@ export function ShareDialog({ shipId, onClose }: { shipId: string; onClose: () =
   }, [onClose]);
 
   const url = share ? shareUrl(share.slug) : null;
+  const stopped = share?.revoked_at !== null && share?.revoked_at !== undefined;
+  const snapshotAt = share
+    ? new Date(share.snapshot_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
+    : null;
+  const takeSnapshot = () =>
+    versionId === null ? Promise.resolve() : shareShip.mutateAsync({ shipId, versionId });
   const act = async (fn: () => Promise<unknown>) => {
     setError(null);
     try {
@@ -50,10 +60,12 @@ export function ShareDialog({ shipId, onClose }: { shipId: string; onClose: () =
         </header>
         <p className={styles.guide}>
           Anyone with the link sees this ship read-only — model, title, base
-          stats and loadout. Nothing else from your account. The link stays
-          the same until you revoke it; revoking kills it for everyone.
+          stats and loadout as they are the moment you share. Nothing else
+          from your account. Later edits stay private until you update the
+          snapshot. Stop sharing and the link only says which model used
+          to live here; share again and the same link comes back.
         </p>
-        {isPending ? null : url ? (
+        {isPending ? null : url && !stopped ? (
           <>
             <div className={styles.linkRow}>
               <input className={styles.linkInput} readOnly value={url} onFocus={(e) => e.target.select()} />
@@ -61,14 +73,36 @@ export function ShareDialog({ shipId, onClose }: { shipId: string; onClose: () =
                 {copied ? 'Copied!' : 'Copy'}
               </button>
             </div>
+            <p className={styles.snapshot}>snapshot from {snapshotAt}</p>
             <footer className={base.foot}>
               {error && <span className={base.error}>{error}</span>}
               <button
                 className={styles.revokeBtn}
-                disabled={revoke.isPending}
-                onClick={() => void act(() => revoke.mutateAsync(shipId))}
+                disabled={stop.isPending}
+                onClick={() => void act(() => stop.mutateAsync(shipId))}
               >
-                {revoke.isPending ? 'Working…' : 'Revoke link'}
+                {stop.isPending ? 'Working…' : 'Stop sharing'}
+              </button>
+              <button
+                className={base.submit}
+                disabled={shareShip.isPending || versionId === null}
+                onClick={() => void act(takeSnapshot)}
+              >
+                {shareShip.isPending ? 'Working…' : 'Update snapshot'}
+              </button>
+            </footer>
+          </>
+        ) : url ? (
+          <>
+            <p className={styles.snapshot}>not shared — {url} shows the model only</p>
+            <footer className={base.foot}>
+              {error && <span className={base.error}>{error}</span>}
+              <button
+                className={base.submit}
+                disabled={shareShip.isPending || versionId === null}
+                onClick={() => void act(takeSnapshot)}
+              >
+                {shareShip.isPending ? 'Working…' : 'Share again'}
               </button>
             </footer>
           </>
@@ -77,10 +111,10 @@ export function ShareDialog({ shipId, onClose }: { shipId: string; onClose: () =
             {error && <span className={base.error}>{error}</span>}
             <button
               className={base.submit}
-              disabled={create.isPending}
-              onClick={() => void act(() => create.mutateAsync(shipId))}
+              disabled={shareShip.isPending || versionId === null}
+              onClick={() => void act(takeSnapshot)}
             >
-              {create.isPending ? 'Working…' : 'Create public link'}
+              {shareShip.isPending ? 'Working…' : 'Create public link'}
             </button>
           </footer>
         )}
