@@ -168,3 +168,22 @@ maintain. Constraints when building it:
 - Wishlist reset semantics (progress only vs. more).
 - Whether the roll prompt should also surface on the desktop app later
   (out of scope here, noted for the shared backlog).
+
+## 4.10 rollout notes (2026-08-26, pending in-game confirmation)
+
+- **Home residence offers every system**, not Stanton majors only —
+  Nyx offers Levski, Pyro offers more. The picker keeps the full
+  storage pool; drop the "major city" wording.
+- **Parts aboard ships**: in the previous patch they survived aboard
+  under insurance, which CIG has since called a mistake. Expected 4.10
+  outcome: parts land in the home location. Unconfirmed until checked
+  in-game.
+- **Gap**: `roll_patch` (00039) treats a ship id as any other away
+  location — the holding moves/merges home while its `fleet_loadout`
+  row keeps pointing at it (or nulls out on merge-delete), leaving
+  the ship page showing a stash-linked part that is not aboard, or a
+  silently "loose" port. The roll needs an explicit "parts aboard
+  ships" survivor group: *landed at home* (unequip all: holdings home,
+  ports back to stock, loadout rows cleared) vs *stayed aboard*
+  (untouched). Default = whatever 4.10 confirms; per-group override
+  like the others. Build after the in-game check.
