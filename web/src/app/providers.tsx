@@ -3,6 +3,8 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { BrowserRouter } from 'react-router';
 import { queryClient } from '@/lib/query';
+import { ErrorBoundary } from '@/lib/report';
+import { ErrorPanel } from '@/components/ErrorPanel/ErrorPanel';
 import { GameVersionProvider } from '@/app/gameVersion';
 import { SettingsProvider } from '@/app/settings';
 import { AuthProvider } from '@/lib/auth';
@@ -13,7 +15,13 @@ export function Providers({ children }: { children: ReactNode }) {
       <AuthProvider>
         <SettingsProvider>
           <GameVersionProvider>
-            <BrowserRouter>{children}</BrowserRouter>
+            <BrowserRouter>
+              {/* a render crash reports itself (028) and shows a
+                  readable panel instead of a white page */}
+              <ErrorBoundary fallback={({ eventId }) => <ErrorPanel eventId={eventId} />}>
+                {children}
+              </ErrorBoundary>
+            </BrowserRouter>
           </GameVersionProvider>
         </SettingsProvider>
       </AuthProvider>

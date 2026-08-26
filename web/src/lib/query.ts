@@ -1,6 +1,29 @@
-import { QueryClient } from '@tanstack/react-query';
+import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
+import { reportError } from '@/lib/report';
+
+/** a session-state error, not a bug: the token lapsed */
+export function isAuthExpiry(err: unknown): boolean {
+  const e = err as { status?: number; code?: string; message?: string } | null;
+  if (!e) return false;
+  if (e.status === 401 || e.code === 'PGRST301') return true;
+  return /jwt expired|invalid jwt|refresh token/i.test(e.message ?? '');
+}
+
+/** every failed read or write lands in one place (028) — the key
+ * says which, the payload never travels */
+export function reportQueryError(err: unknown, key: readonly unknown[], kind: 'query' | 'mutation' = 'query'): void {
+  if (isAuthExpiry(err)) return;
+  reportError(err, { key: JSON.stringify(key), kind });
+}
 
 export const queryClient = new QueryClient({
+  queryCache: new QueryCache({
+    onError: (err, query) => reportQueryError(err, query.queryKey, 'query'),
+  }),
+  mutationCache: new MutationCache({
+    onError: (err, _vars, _ctx, mutation) =>
+      reportQueryError(err, mutation.options.mutationKey ?? ['mutation'], 'mutation'),
+  }),
   defaultOptions: {
     queries: {
       staleTime: 60_000,

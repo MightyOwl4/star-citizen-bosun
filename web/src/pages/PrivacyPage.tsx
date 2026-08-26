@@ -32,9 +32,13 @@ export function PrivacyPage() {
           capture. It&rsquo;s visible only to your account.
         </li>
         <li>
-          <strong>Error reports</strong> — if something breaks we may use
-          Sentry to collect the error, which can include your IP address
-          and browser details. Used solely for fixing bugs.
+          <strong>Error reports</strong> — when something breaks, Sentry
+          receives the error: the stack trace, the app release, your
+          browser and OS names, the page path (never its query string),
+          and the ids needed to find the offending row. No account id,
+          handle or email, no session replay, no performance tracing.
+          Sentry sees your IP address in transit. Used solely for fixing
+          bugs.
         </li>
         <li>
           <strong>Browser storage</strong> — your session token and UI

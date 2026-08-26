@@ -36,6 +36,18 @@ export const CHANGELOG: ChangelogEntry[] = [
         ],
       },
       {
+        heading: 'Under the hood',
+        items: [
+          'Error reporting is live (Sentry, as the privacy page has promised since July): crashes, failed requests, and — new habit — data that breaks a rule of the game model, like a crafted part without its slot mix, now get reported instead of silently rendering a guess. Nothing about who you are travels; the exact field list is on /privacy.',
+        ],
+      },
+      {
+        heading: 'Home',
+        items: [
+          'Nine cards now: Fleet gets its card, Community links the Discord, and two roadmap teasers name what is next — Kit (FPS loadouts, the Fleet twin for personal gear) and Orgs (shared inventory and wishlists).',
+        ],
+      },
+      {
         heading: 'Stash',
         items: [
           'Moving a crafted part between stash and ship kept only its average quality and dropped the slot mix — the ship page then showed lower properties than crafted. The mix now travels with the unit; parts moved before this fix show the average until re-crafted.',

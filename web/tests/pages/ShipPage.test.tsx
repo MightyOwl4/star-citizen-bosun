@@ -41,12 +41,15 @@ vi.mock('@/lib/api/crafting', () => ({
   }),
   useCraftingProperties: () => ({ data: [{ key: 'shield_maxhealth', name: 'Max. Shield Strength', unit: null, category: 'other' }] }),
 }));
-vi.mock('@/lib/api/stash', () => ({ useHoldingSlotQualities: () => ({ data: [] }) }));
+vi.mock('@/lib/api/stash', () => ({ useHoldingSlotQualities: () => ({ data: [], isSuccess: true }) }));
 vi.mock('@/lib/api/materials', () => ({
   useHoldings: () => ({
     data: [{ id: 7, user_id: 'user-1', material_uuid: null, item_uuid: FR66, location_uuid: SHIP, quality: 907, quantity: 1, unit: 'count', recorded_build: '4.9', updated_at: '' }],
+    isSuccess: true,
   }),
 }));
+const report = vi.hoisted(() => ({ reportInvariant: vi.fn() }));
+vi.mock('@/lib/report', () => report);
 vi.mock('@/lib/api/fleet', () => ({
   useFleet: () => ({ data: [{ id: SHIP, user_id: 'user-1', vehicle_uuid: VEHICLE, name: 'Mining Alt', recorded_build: '4.9', created_at: '', position: null, group_label: '' }], isPending: false }),
   useLoadout: () => ({ data: [{ ship_id: SHIP, slot_key: '2', item_uuid: FR66, holding_id: 7, quality: 907, updated_at: '' }] }),
@@ -82,6 +85,9 @@ it('renders hero, header, base stats and the loadout; removal waits for the part
   expect(screen.getByText('907')).toBeInTheDocument(); // the pill's quality
   // the crafted part's live properties trail the name (priority order)
   expect(screen.getByText('+8.1%')).toHaveAttribute('title', 'Max. Shield Strength');
+  // …and the missing slot mix behind that guess is reported, once (028)
+  expect(report.reportInvariant).toHaveBeenCalledWith('crafted-without-mix', { key: 'holding:7', holdingId: 7, itemUuid: FR66 });
+  expect(report.reportInvariant).toHaveBeenCalledTimes(1);
   expect(screen.getByTitle(/the unit is aboard and linked/)).toHaveTextContent('stash');
   // the tool arm is read-only: no Equip button on it
   expect(screen.getAllByRole('button', { name: 'Change…' })).toHaveLength(1);

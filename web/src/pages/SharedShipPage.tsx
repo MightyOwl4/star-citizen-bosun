@@ -7,7 +7,7 @@
  * shared_ship RPC is the only thing it asks the backend for besides
  * the public catalog snapshot.
  */
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Link, useParams } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
 import {
@@ -22,6 +22,8 @@ import {
 } from '@/lib/api/crafting';
 import { useSharedShip } from '@/lib/api/share';
 import { craftedProps, type CraftedProp } from '@/lib/craftedProps';
+import { shareWithoutVersion } from '@/lib/invariants';
+import { reportInvariant } from '@/lib/report';
 import { heroImageCandidates } from '@/lib/heroImage';
 import { loadoutView, type PortGroup } from '@/lib/loadout';
 import { manufacturerShort } from '@/lib/manufacturers';
@@ -47,6 +49,11 @@ export function SharedShipPage() {
   const version = bundle?.game_version ?? fallbackVersion;
   const versionId = version?.id ?? null;
   const ship = bundle?.ship ?? null;
+  useEffect(() => {
+    if (!bundle) return;
+    const b = shareWithoutVersion({ slug, hasVersion: bundle.game_version !== null });
+    if (b) reportInvariant(b.name, { key: b.key, ...b.ctx });
+  }, [bundle, slug]);
   const { data: vehicles = [] } = useVehicles(versionId);
   const vehicleUuid = ship?.vehicle_uuid ?? tombstone?.vehicle_uuid;
   const vehicle = useMemo(

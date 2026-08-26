@@ -225,6 +225,14 @@ export function SettingsPage() {
           </span>
         </div>
 
+        <div className={styles.row}>
+          <span className={styles.label}>Error reporting</span>
+          <span className={styles.value}>on</span>
+          <span className={styles.meta}>
+            crashes and failed requests go to Sentry — release, browser, page path, row ids; never who you are
+          </span>
+        </div>
+
         <h3 className={styles.subsection}>Linked logins</h3>
         <ul className={styles.identities}>
           {identities.map((idn) => {

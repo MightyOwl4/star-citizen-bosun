@@ -5,7 +5,7 @@
  * Rename and remove live here, not on the cards; removal waits until
  * nothing is aboard.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
 import {
@@ -21,6 +21,8 @@ import {
 } from '@/lib/api/crafting';
 import { useHoldingSlotQualities } from '@/lib/api/stash';
 import { craftedProps, type CraftedProp } from '@/lib/craftedProps';
+import { craftedWithoutMix, loadoutLinkBroken } from '@/lib/invariants';
+import { reportInvariant } from '@/lib/report';
 import { TierMark } from '@/components/TierMark/TierMark';
 import { useHoldings } from '@/lib/api/materials';
 import {
@@ -67,7 +69,7 @@ export function ShipPage() {
   const { data: ports = [] } = useVehiclePorts(versionId, vehicle?.uuid ?? null);
   const { data: vstats = [] } = useVehicleStats(versionId, vehicle?.uuid ?? null);
   const { data: items = [] } = useItems(versionId);
-  const { data: holdings = [] } = useHoldings();
+  const { data: holdings = [], isSuccess: holdingsOk } = useHoldings();
   const { data: locations = [] } = useLocations(versionId);
   const { data: loadout = [] } = useLoadout(ship?.id ?? null);
   // every ship's links — the equip dialog must not offer a unit that
@@ -77,7 +79,7 @@ export function ShipPage() {
   const { data: blueprints = [] } = useBlueprints(versionId);
   const { data: modifiers = [] } = useSlotModifiers(versionId);
   const { data: properties = [] } = useCraftingProperties(versionId);
-  const { data: slotQualities = [] } = useHoldingSlotQualities();
+  const { data: slotQualities = [], isSuccess: slotQOk } = useHoldingSlotQualities();
   const rename = useRenameShip();
   const remove = useRemoveShip();
   const equip = useEquipPort();
@@ -128,6 +130,28 @@ export function ShipPage() {
     }
     return by;
   }, [views, slotQByHolding, blueprints, modifiers, propNames]);
+  // invariants (028): reported once, never changing what renders
+  useEffect(() => {
+    if (!holdingsOk || !slotQOk || blueprints.length === 0) return;
+    const holdingsById = new Map(holdings.map((h) => [h.id, h]));
+    const slotted = new Set(modifiers.map((m) => m.blueprint_uuid));
+    const bpByOutput = new Map(blueprints.map((b) => [b.output_item_uuid, b]));
+    for (const l of loadout) {
+      const link = loadoutLinkBroken({
+        shipId, slotKey: l.slot_key, holdingId: l.holding_id, holding: holdingsById.get(l.holding_id ?? -1),
+      });
+      if (link) reportInvariant(link.name, { key: link.key, ...link.ctx });
+      if (l.holding_id === null) continue;
+      const bp = bpByOutput.get(l.item_uuid);
+      const mix = craftedWithoutMix({
+        holdingId: l.holding_id,
+        itemUuid: l.item_uuid,
+        hasSlots: bp !== undefined && slotted.has(bp.uuid),
+        mixSize: slotQByHolding.get(l.holding_id)?.size ?? 0,
+      });
+      if (mix) reportInvariant(mix.name, { key: mix.key, ...mix.ctx });
+    }
+  }, [holdingsOk, slotQOk, holdings, loadout, blueprints, modifiers, slotQByHolding, shipId]);
   const aboard = useMemo(() => aboardHoldings(shipId, holdings), [shipId, holdings]);
   const storageLocations = useMemo(() => storageLocationsOf(locations), [locations]);
   // "aboard <ship>" for units parked on other ships — never "(unknown location)"

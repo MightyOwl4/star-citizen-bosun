@@ -168,3 +168,27 @@ maintain. Constraints when building it:
 - Wishlist reset semantics (progress only vs. more).
 - Whether the roll prompt should also surface on the desktop app later
   (out of scope here, noted for the shared backlog).
+
+## 4.10 rollout notes (2026-08-26, pending in-game confirmation)
+
+- **Home residence offers every system** (PTU 4.10 list, 2026-08-26):
+  Stanton — Lorville, Orison, Area18, New Babbage; Pyro — Ruin
+  Station, Checkmate, Orbituary; Nyx — Levski, People's Service
+  Station Alpha/Delta/Theta/Lambda. Captured in
+  `shared/vocab/residences.json`; the wizard offers exactly these
+  (full storage pool only as a fallback when none match by name). The
+  wiki has no amenities for the four Nyx stations, so the sync forces
+  `has_storage` on residences.
+- **Parts aboard ships**: in the previous patch they survived aboard
+  under insurance, which CIG has since called a mistake. Expected 4.10
+  outcome: parts land in the home location. Unconfirmed until checked
+  in-game.
+- **Gap**: `roll_patch` (00039) treats a ship id as any other away
+  location — the holding moves/merges home while its `fleet_loadout`
+  row keeps pointing at it (or nulls out on merge-delete), leaving
+  the ship page showing a stash-linked part that is not aboard, or a
+  silently "loose" port. The roll needs an explicit "parts aboard
+  ships" survivor group: *landed at home* (unequip all: holdings home,
+  ports back to stock, loadout rows cleared) vs *stayed aboard*
+  (untouched). Default = whatever 4.10 confirms; per-group override
+  like the others. Build after the in-game check.

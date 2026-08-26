@@ -1,0 +1,95 @@
+/**
+ * Error reporting (feature 028): the one door to Sentry. Components
+ * and hooks call these; the SDK never leaks past this file, so tests
+ * mock one module and a missing DSN turns everything into a no-op
+ * (local dev, CI, forks send nothing).
+ *
+ * Privacy posture (spec 028, mirrored on /privacy): errors only — no
+ * PII flag, no replay, no tracing, no input breadcrumbs, no user id or
+ * handle. URLs lose their query strings before leaving (Supabase REST
+ * filters carry `user_id=eq.…`). Invariant breaches are reported once
+ * per session per key and never change what the user sees.
+ */
+import * as Sentry from '@sentry/react';
+
+export type Ctx = { key?: string } & Record<string, string | number | boolean | null | undefined>;
+
+// read per call: vitest loads .env too, and tests stub the variable
+const dsn = (): string => import.meta.env.VITE_SENTRY_DSN ?? '';
+export const reportingEnabled = (): boolean => dsn() !== '';
+
+const seen = new Set<string>();
+
+/** strip everything after `?` — filters, tokens, row ids in queries */
+export function scrubUrl(url: string): string {
+  const q = url.indexOf('?');
+  return q === -1 ? url : url.slice(0, q);
+}
+
+/** exported for the test: scrubs request/breadcrumb URLs in place */
+export function scrubEvent<T extends Sentry.ErrorEvent>(event: T): T {
+  if (event.request?.url) event.request.url = scrubUrl(event.request.url);
+  if (event.request?.query_string) delete event.request.query_string;
+  for (const b of event.breadcrumbs ?? []) {
+    if (b.data?.url && typeof b.data.url === 'string') b.data.url = scrubUrl(b.data.url);
+  }
+  return event;
+}
+
+export function initReporting(): void {
+  if (!reportingEnabled()) return;
+  Sentry.init({
+    dsn: dsn(),
+    release: `web-${__APP_VERSION__}`,
+    environment: import.meta.env.MODE,
+    sendDefaultPii: false,
+    // errors only: no replay, no tracing, no profiling
+    integrations: [],
+    tracesSampleRate: 0,
+    beforeSend: (event) => scrubEvent(event),
+    beforeBreadcrumb: (crumb) =>
+      crumb.category === 'ui.input' || crumb.category === 'ui.click' ? null : crumb,
+  });
+}
+
+/** an exception: crashes, failed reads/writes */
+export function reportError(err: unknown, ctx: Ctx = {}): void {
+  if (!reportingEnabled()) {
+    if (import.meta.env.DEV) console.warn('[report] error', err, ctx);
+    return;
+  }
+  Sentry.captureException(err, { extra: ctx });
+}
+
+/**
+ * A domain fact that does not hold ("a crafted holding has a slot
+ * mix"). Deduped per session by `${name}:${ctx.key}` — a bad row must
+ * not fire once per render. The caller keeps its fallback behaviour.
+ */
+export function reportInvariant(name: string, ctx: Ctx = {}): void {
+  const id = `${name}:${ctx.key ?? ''}`;
+  if (seen.has(id)) return;
+  seen.add(id);
+  if (!reportingEnabled()) {
+    if (import.meta.env.DEV) console.warn(`[report] invariant ${name}`, ctx);
+    return;
+  }
+  Sentry.captureMessage(`invariant: ${name}`, {
+    level: 'warning',
+    tags: { invariant: name },
+    extra: ctx,
+  });
+}
+
+/** the route path as a tag — never the query string */
+export function setRoute(pathname: string): void {
+  if (!reportingEnabled()) return;
+  Sentry.setTag('route', scrubUrl(pathname));
+}
+
+/** test hook: forget the dedup memory */
+export function resetReporting(): void {
+  seen.clear();
+}
+
+export const ErrorBoundary = Sentry.ErrorBoundary;

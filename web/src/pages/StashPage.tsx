@@ -7,10 +7,12 @@
  * at the quality actually crafted in.
  */
 import { buildPlaceNames, placeLabel, type PlaceName } from '@/lib/locationNames';
+import { holdingLocationUnknown, unparsableBuild } from '@/lib/invariants';
+import { reportInvariant } from '@/lib/report';
 import { useFleet } from '@/lib/api/fleet';
 import { TierMark } from '@/components/TierMark/TierMark';
 import { Loading } from '@/components/Loading/Loading';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
 import { usePreferences } from '@/app/settings';
@@ -160,6 +162,19 @@ export function StashPage() {
     () => buildPlaceNames(locations, fleet, new Map(vehicles.map((v) => [v.uuid, v]))),
     [locations, fleet, vehicles],
   );
+  // invariants (028): a holding nobody can place, a build nobody can parse
+  useEffect(() => {
+    if (isPending || locations.length === 0) return;
+    for (const h of holdings) {
+      if (h.item_uuid === null) continue;
+      const where = holdingLocationUnknown({
+        holdingId: h.id, locationUuid: h.location_uuid, known: placeNames.has(h.location_uuid ?? ''),
+      });
+      if (where) reportInvariant(where.name, { key: where.key, ...where.ctx });
+      const build = unparsableBuild({ holdingId: h.id, build: h.recorded_build });
+      if (build) reportInvariant(build.name, { key: build.key, ...build.ctx });
+    }
+  }, [isPending, holdings, placeNames, locations.length]);
   const storageLocations = useMemo(
     () => storageLocationsOf(locations),
     [locations],

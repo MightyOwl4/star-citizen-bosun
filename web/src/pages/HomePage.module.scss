@@ -145,6 +145,28 @@
   padding: 1px var(--space-2);
 }
 
+// a roadmap teaser: same shape, no destination — dashed, quiet, no
+// hover accent, and the badge speaks in the secondary voice
+.cardRoadmap {
+  border-style: dashed;
+  cursor: default;
+
+  &:hover {
+    border-color: var(--border);
+  }
+
+  .cardIcon,
+  .cardTitle {
+    color: var(--text-secondary);
+  }
+
+  .cardBadge {
+    margin-inline-end: 0;
+    color: var(--text-secondary);
+    border-color: var(--text-secondary);
+  }
+}
+
 .cardBlurb {
   color: var(--text-secondary);
   font-size: 0.88rem;

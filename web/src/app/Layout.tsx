@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { NavLink, Outlet } from 'react-router';
+import { NavLink, Outlet, useLocation } from 'react-router';
+import { setRoute } from '@/lib/report';
 import { AuthMenu } from '@/components/AuthMenu/AuthMenu';
 import { useAuth } from '@/lib/auth';
 import { AnvilIcon, GearIcon, ScalesIcon, ShipIcon, StarIcon, StorageIcon } from '@/components/Icons/Icons';
@@ -19,6 +20,8 @@ export function Layout() {
   const [menuOpen, setMenuOpen] = useState(false);
   const barRef = useRef<HTMLElement>(null);
   const { session } = useAuth();
+  const { pathname } = useLocation();
+  useEffect(() => setRoute(pathname), [pathname]);
 
   useEffect(() => {
     if (!menuOpen) return;
