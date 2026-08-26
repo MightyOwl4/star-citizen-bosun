@@ -3,6 +3,8 @@
 interface ImportMetaEnv {
   readonly VITE_SUPABASE_URL: string;
   readonly VITE_SUPABASE_ANON_KEY: string;
+  /** Sentry DSN (028) — empty = reporting off (dev, CI, forks) */
+  readonly VITE_SENTRY_DSN?: string;
 }
 
 interface ImportMeta {
