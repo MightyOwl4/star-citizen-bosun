@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+
+const NO_SHIPS = { partsStayAboard: true, shipIds: new Set<string>() };
 import { planPatchRoll } from '@/lib/patchRoll';
 import type { HoldingRow } from '@/types/materials';
 
@@ -37,6 +39,7 @@ describe('planPatchRoll — the wizard preview mirrors roll_patch()', () => {
     const reality = planPatchRoll(holdings, GEMS, HOME, {
       deleteMaterials: true,
       deleteGems: false,
+      ...NO_SHIPS,
     });
     // both material rows die, wherever they sit
     expect(reality.deletedMaterials).toBe(2);
@@ -47,6 +50,7 @@ describe('planPatchRoll — the wizard preview mirrors roll_patch()', () => {
     const pessimist = planPatchRoll(holdings, GEMS, HOME, {
       deleteMaterials: true,
       deleteGems: true,
+      ...NO_SHIPS,
     });
     expect(pessimist.deletedGems).toBe(1);
     expect(pessimist.moved).toBe(1);
@@ -61,6 +65,7 @@ describe('planPatchRoll — the wizard preview mirrors roll_patch()', () => {
     const keep = planPatchRoll(holdings, GEMS, HOME, {
       deleteMaterials: true,
       deleteGems: false,
+      ...NO_SHIPS,
     });
     expect(keep.deletedMaterials).toBe(1); // mat-1 only
     expect(keep.deletedGems).toBe(0);
@@ -69,6 +74,7 @@ describe('planPatchRoll — the wizard preview mirrors roll_patch()', () => {
     const wipe = planPatchRoll(holdings, GEMS, HOME, {
       deleteMaterials: false,
       deleteGems: true,
+      ...NO_SHIPS,
     });
     expect(wipe.deletedGems).toBe(1);
     expect(wipe.deletedMaterials).toBe(0);
@@ -80,6 +86,7 @@ describe('planPatchRoll — the wizard preview mirrors roll_patch()', () => {
     const plan = planPatchRoll(holdings, GEMS, HOME, {
       deleteMaterials: false,
       deleteGems: false,
+      ...NO_SHIPS,
     });
     expect(plan.deletedMaterials).toBe(0);
     expect(plan.moved).toBe(1);
@@ -94,6 +101,7 @@ describe('planPatchRoll — the wizard preview mirrors roll_patch()', () => {
     const plan = planPatchRoll(holdings, GEMS, HOME, {
       deleteMaterials: true,
       deleteGems: false,
+      ...NO_SHIPS,
     });
     expect(plan).toMatchObject({ merged: 2, moved: 0, staying: 1 });
   });
@@ -106,6 +114,7 @@ describe('planPatchRoll — the wizard preview mirrors roll_patch()', () => {
     const plan = planPatchRoll(holdings, GEMS, HOME, {
       deleteMaterials: true,
       deleteGems: false,
+      ...NO_SHIPS,
     });
     expect(plan).toMatchObject({ merged: 1, moved: 1 });
   });
@@ -118,13 +127,39 @@ describe('planPatchRoll — the wizard preview mirrors roll_patch()', () => {
     const plan = planPatchRoll(holdings, GEMS, HOME, {
       deleteMaterials: true,
       deleteGems: false,
+      ...NO_SHIPS,
     });
     expect(plan).toMatchObject({ merged: 0, moved: 2 });
   });
 
   it('empty stock rolls to an empty plan', () => {
     expect(
-      planPatchRoll([], GEMS, HOME, { deleteMaterials: true, deleteGems: true }),
-    ).toEqual({ deletedMaterials: 0, deletedGems: 0, merged: 0, moved: 0, staying: 0 });
+      planPatchRoll([], GEMS, HOME, { deleteMaterials: true, deleteGems: true, ...NO_SHIPS }),
+    ).toEqual({ deletedMaterials: 0, deletedGems: 0, merged: 0, moved: 0, staying: 0, aboardKept: 0 });
+  });
+});
+
+describe('planPatchRoll — parts aboard ships (00053)', () => {
+  const SHIP = 'ship-1';
+  const holdings = () => [
+    holding({ item_uuid: 'shield', location_uuid: SHIP, quality: 907 }),
+    holding({ item_uuid: 'shield', location_uuid: AWAY_B, quality: 907 }),
+    holding({ item_uuid: 'laser', location_uuid: HOME }),
+  ];
+  const ships = new Set([SHIP]);
+
+  it('stay aboard (4.10 reality): the aboard unit is neither moved nor merged', () => {
+    const plan = planPatchRoll(holdings(), GEMS, HOME, {
+      deleteMaterials: true, deleteGems: false, partsStayAboard: true, shipIds: ships,
+    });
+    expect(plan).toMatchObject({ aboardKept: 1, moved: 1, merged: 0, staying: 1 });
+  });
+
+  it('landed at home: the aboard unit travels like any away row', () => {
+    const plan = planPatchRoll(holdings(), GEMS, HOME, {
+      deleteMaterials: true, deleteGems: false, partsStayAboard: false, shipIds: ships,
+    });
+    // two away rows of the same key: one promoted, one merged
+    expect(plan).toMatchObject({ aboardKept: 0, moved: 1, merged: 1, staying: 1 });
   });
 });
