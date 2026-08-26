@@ -7,7 +7,10 @@
  * is the product worth", per click for range presets.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, Navigate, NavLink, useParams } from 'react-router';
+import { useArchiveWishlistEntry } from '@/lib/api/craftLog';
+import { useArchivedWishlist } from '@/lib/api/wishlist';
+import { CraftLogView } from './CraftLogView';
 import { useGameVersion } from '@/app/gameVersion';
 import { Loading } from '@/components/Loading/Loading';
 import { useCurrentBuild } from '@/lib/currentBuild';
@@ -60,6 +63,7 @@ import { WishlistCraftDialog } from './WishlistCraftDialog';
 import styles from './WishlistPage.module.scss';
 
 const TIER_LABEL = ['must have', 'desired', 'nice to have'] as const;
+const TABS = ['plan', 'log'] as const;
 
 interface ResolvedEntry {
   row: WishlistEntryRow;
@@ -74,6 +78,8 @@ interface ResolvedEntry {
 }
 
 export function WishlistPage() {
+  const { tab: tabParam } = useParams();
+  const tab = tabParam ?? 'plan';
   const { selected: version } = useGameVersion();
   const currentBuild = useCurrentBuild(version?.build);
   const versionId = version?.id ?? null;
@@ -92,6 +98,8 @@ export function WishlistPage() {
   const commodityQ = useCommodityAverages();
   const estimatesQ = useMarketEstimates();
   const locationsQ = useLocations(versionId);
+  const archivedQ = useArchivedWishlist();
+  const archive = useArchiveWishlistEntry();
   const blueprints = blueprintsQ.data ?? [];
   const items = itemsQ.data ?? [];
   const materials = materialsQ.data ?? [];
@@ -262,18 +270,51 @@ export function WishlistPage() {
     update.mutate({ id: r.row.id, tier, position: Math.max(-1, ...positions) + 1 });
   };
 
+  if (!(TABS as readonly string[]).includes(tab)) return <Navigate to="/wishlist" replace />;
   if (!version) return <p className={styles.hint}>No dataset synced yet.</p>;
+
+  const tabs = (
+    <nav className={styles.tabs}>
+      <NavLink to="/wishlist" end className={({ isActive }) => (isActive ? styles.tabActive : styles.tab)}>
+        Wishlist
+      </NavLink>
+      <NavLink to="/wishlist/log" className={({ isActive }) => (isActive ? styles.tabActive : styles.tab)}>
+        Craft log
+      </NavLink>
+    </nav>
+  );
 
   if (calculating) {
     return (
       <div className={styles.page}>
+        {tabs}
         <Loading label="calculating …" />
+      </div>
+    );
+  }
+
+  if (tab === 'log') {
+    const locationsByUuid = new Map((locationsQ.data ?? []).map((l) => [l.uuid, l]));
+    const materialsByUuid = new Map(materials.map((m) => [m.uuid, m]));
+    return (
+      <div className={styles.page}>
+        {tabs}
+        <CraftLogView
+          itemsByUuid={itemsByUuid}
+          materialsByUuid={materialsByUuid}
+          locationsByUuid={locationsByUuid}
+          options={options}
+          archivedEntries={archivedQ.data ?? []}
+          book={book}
+          buyUuids={buyUuids}
+        />
       </div>
     );
   }
 
   return (
     <div className={styles.page}>
+      {tabs}
       <p className={styles.priceWarn}>
         <strong>Unreliable pricing</strong> — the UEX integration is in
         its early days. Read every aUEC figure as a rumour, not a quote.
@@ -359,6 +400,14 @@ export function WishlistPage() {
                     onClick={() => update.mutate({ id: e.id, count: e.count + 1 })}
                   >
                     +1
+                  </button>
+                  <button
+                    className={styles.ctl}
+                    title="move to the craft log — the wish leaves this list, its crafts stay logged"
+                    disabled={archive.isPending}
+                    onClick={() => archive.mutate(e.id)}
+                  >
+                    Archive
                   </button>
                   <button
                     className={styles.ctlDanger}

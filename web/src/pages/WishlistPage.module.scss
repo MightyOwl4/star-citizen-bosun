@@ -11,6 +11,19 @@
   width: 100%;
 }
 
+.tabs {
+  @include mixins.tab-bar;
+}
+
+.tab,
+.tabActive {
+  @include mixins.tab;
+}
+
+.tabActive {
+  @include mixins.tab-active;
+}
+
 .tierSection {
   display: flex;
   flex-direction: column;

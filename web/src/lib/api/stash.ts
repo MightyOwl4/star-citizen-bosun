@@ -18,8 +18,11 @@ export interface CraftItemInput {
   quality: number;
   locationUuid: string;
   recordedBuild: string;
-  /** the true per-slot mix the item was crafted with */
-  slotQualities: { slotOrdinal: number; quality: number }[];
+  /** the true per-slot mix the item was crafted with (+ the material
+   * chosen per slot, for the craft log's recipe derivation) */
+  slotQualities: { slotOrdinal: number; quality: number; materialUuid?: string }[];
+  /** the recipe (029 log); the wishlist entry supplies it when absent */
+  blueprintUuid?: string;
   /** holdings to drain (empty when the deduct switch is off) */
   deductions: { holdingId: number; take: number }[];
   /** wishlist entry to fulfil (+1 crafted, same transaction) */
@@ -47,12 +50,14 @@ export function useCraftItem() {
         p_slot_qualities: input.slotQualities.map((s) => ({
           ordinal: s.slotOrdinal,
           quality: s.quality,
+          material_uuid: s.materialUuid ?? null,
         })),
         p_deductions: input.deductions.map((d) => ({
           holding_id: d.holdingId,
           take: d.take,
         })),
         p_wishlist_entry_id: input.wishlistEntryId ?? null,
+        p_blueprint_uuid: input.blueprintUuid ?? null,
       });
       if (error) throw new Error(error.message);
     },
@@ -60,6 +65,7 @@ export function useCraftItem() {
       holdingsChanged(qc, userId);
       void qc.invalidateQueries({ queryKey: queryKeys.stash.slotQualities(userId) });
       void qc.invalidateQueries({ queryKey: queryKeys.wishlist(userId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.craftLog(userId) });
     },
   });
 }

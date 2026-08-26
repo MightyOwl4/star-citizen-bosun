@@ -24,6 +24,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.6.5',
+    date: '2026-08-27',
+    title: 'Paper Trail',
+    sections: [
+      {
+        heading: 'Craft log',
+        items: [
+          'Every craft is now a fact of its own: the Wishlist gets a Craft log tab — product, quality achieved (the slot mix on hover), where, under which patch, when — independent of where the item went afterwards. Expand a row for what the recipe consumed at those qualities and a rumour-voiced aUEC figure.',
+          'Undo craft: the unit leaves the stash, the materials come back at the recorded qualities (if they were taken), the wish counts one fewer — or it refuses, when the unit is no longer where it was made.',
+          'Fulfilled wishes can be archived: they leave the wishlist and group their crafts in the log; Restore brings one back. The patch-roll wizard archives fulfilled wishes by default.',
+          'Crafts made before the log existed are reconstructed from the wishlist at their preset qualities and marked "est." — nothing is invented as fact, and they cannot be undone.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.6.4',
     date: '2026-08-27',
     title: 'Parts Stay Aboard',

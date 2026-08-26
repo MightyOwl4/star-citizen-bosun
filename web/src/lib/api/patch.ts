@@ -52,6 +52,8 @@ export interface RollPatchInput {
   /** 00053: true = holdings aboard ships are left alone; false = they
    * land at home and their loadout links are cleared */
   partsStayAboard: boolean;
+  /** 00054: fulfilled entries move to the craft log */
+  archiveFulfilled: boolean;
 }
 
 /** roll_patch()'s returned counts — the wizard's receipt */
@@ -63,6 +65,7 @@ export interface RollPatchReceipt {
   aboard_kept: number;
   unequipped: number;
   wishlist_reset: number;
+  archived: number;
 }
 
 export function useRollPatch() {
@@ -78,6 +81,7 @@ export function useRollPatch() {
         p_gem_material_uuids: input.gemMaterialUuids,
         p_reset_wishlist: input.resetWishlist,
         p_parts_stay_aboard: input.partsStayAboard,
+        p_archive_fulfilled: input.archiveFulfilled,
       });
       if (error) throw new Error(error.message);
       return data as RollPatchReceipt;

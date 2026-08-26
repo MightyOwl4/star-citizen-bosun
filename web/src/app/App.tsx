@@ -79,7 +79,7 @@ export function App() {
         />
         {/* "Wishlist" = crafting plans with allocation + pricing (015) */}
         <Route
-          path="/wishlist"
+          path="/wishlist/:tab?"
           element={<RequireAuth><WishlistPage /></RequireAuth>}
         />
         {/* "Fleet" = the player's ships (013); a ship's uuid doubles as

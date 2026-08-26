@@ -32,10 +32,13 @@ export function CraftItemDialog({
   itemByCommodity,
   storageLocations,
   recordedBuild,
+  blueprintUuid,
   onClose,
 }: {
   itemName: string;
   itemUuid: string;
+  /** the recipe — the craft log records it */
+  blueprintUuid?: string;
   productQuality: number;
   slots: CraftSlotLine[];
   holdings: HoldingRow[];
@@ -98,8 +101,9 @@ export function CraftItemDialog({
         quality: productQuality,
         locationUuid: location.uuid,
         recordedBuild: effectiveBuild,
-        slotQualities: slots.map((s) => ({ slotOrdinal: s.ordinal, quality: s.quality })),
+        slotQualities: slots.map((s) => ({ slotOrdinal: s.ordinal, quality: s.quality, materialUuid: s.subjectUuid })),
         deductions: deduct ? plans.flatMap((p) => p.takes) : [],
+        blueprintUuid,
       },
       { onSuccess: onClose, onError: (e) => setError(e.message) },
     );
