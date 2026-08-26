@@ -179,10 +179,12 @@ maintain. Constraints when building it:
   (full storage pool only as a fallback when none match by name). The
   wiki has no amenities for the four Nyx stations, so the sync forces
   `has_storage` on residences.
-- **Parts aboard ships**: in the previous patch they survived aboard
-  under insurance, which CIG has since called a mistake. Expected 4.10
-  outcome: parts land in the home location. Unconfirmed until checked
-  in-game.
+- **Parts aboard ships — CONFIRMED 4.10 (2026-08-27)**: equipped
+  components stayed on the hull, reachable through insurance. Crafted
+  weapons survived. Ores gone as expected. Gems: no quality re-rolls
+  this time, but extra Hadanite appeared at assorted qualities
+  (Discord reports crafted gems being re-granted) — not something a
+  roll can model; reconcile by hand in Materials afterwards.
 - **Gap**: `roll_patch` (00039) treats a ship id as any other away
   location — the holding moves/merges home while its `fleet_loadout`
   row keeps pointing at it (or nulls out on merge-delete), leaving
@@ -191,4 +193,8 @@ maintain. Constraints when building it:
   ships" survivor group: *landed at home* (unequip all: holdings home,
   ports back to stock, loadout rows cleared) vs *stayed aboard*
   (untouched). Default = whatever 4.10 confirms; per-group override
-  like the others. Build after the in-game check.
+  like the others. **Built 2026-08-27 (00053)**: `roll_patch` takes
+  `p_parts_stay_aboard` (default true); the wizard shows the group only
+  when something is aboard, ticked by default; unticking moves the
+  units home and clears their loadout links. Receipt reports
+  `aboard_kept` / `unequipped`.

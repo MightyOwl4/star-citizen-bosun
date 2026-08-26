@@ -11,6 +11,11 @@ export interface PatchRollFlags {
   deleteMaterials: boolean;
   /** gems survive by default; the pessimist's toggle */
   deleteGems: boolean;
+  /** parts equipped on ships stay aboard (4.10 reality: true); false =
+   * they land at home and the ports forget them */
+  partsStayAboard: boolean;
+  /** the user's ship ids — a holding located there is "aboard" */
+  shipIds: ReadonlySet<string>;
 }
 
 export interface PatchRollPlan {
@@ -22,6 +27,8 @@ export interface PatchRollPlan {
   moved: number;
   /** rows already at home, untouched */
   staying: number;
+  /** rows aboard ships, left alone */
+  aboardKept: number;
 }
 
 const keyOf = (h: HoldingRow): string =>
@@ -41,6 +48,7 @@ export function planPatchRoll(
     merged: 0,
     moved: 0,
     staying: 0,
+    aboardKept: 0,
   };
   const isGem = (h: HoldingRow) =>
     (h.item_uuid !== null && gemUuids.has(h.item_uuid)) ||
@@ -64,6 +72,10 @@ export function planPatchRoll(
   for (const h of survivors) {
     if (h.location_uuid === homeLocationUuid) {
       plan.staying += 1;
+      continue;
+    }
+    if (flags.partsStayAboard && h.location_uuid !== null && flags.shipIds.has(h.location_uuid)) {
+      plan.aboardKept += 1;
       continue;
     }
     away.set(keyOf(h), (away.get(keyOf(h)) ?? 0) + 1);

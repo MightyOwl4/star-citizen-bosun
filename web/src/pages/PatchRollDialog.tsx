@@ -15,6 +15,7 @@ import { useGameVersion } from '@/app/gameVersion';
 import { useSettings } from '@/app/settings';
 import { useItems, useLocations } from '@/lib/api/crafting';
 import { useHoldings } from '@/lib/api/materials';
+import { useFleet } from '@/lib/api/fleet';
 import { useTransits } from '@/lib/api/logistics';
 import { useRollPatch, type RollPatchReceipt } from '@/lib/api/patch';
 import { planPatchRoll } from '@/lib/patchRoll';
@@ -40,6 +41,7 @@ export function PatchRollDialog({
   const { data: locations = [] } = useLocations(versionId);
   const { data: holdings = [] } = useHoldings();
   const { data: transits = [] } = useTransits();
+  const { data: fleet = [] } = useFleet();
   const { setPref } = useSettings();
   const roll = useRollPatch();
 
@@ -47,6 +49,7 @@ export function PatchRollDialog({
   const [deleteMaterials, setDeleteMaterials] = useState(true);
   const [deleteGems, setDeleteGems] = useState(false);
   const [resetWishlist, setResetWishlist] = useState(false);
+  const [partsStayAboard, setPartsStayAboard] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<RollPatchReceipt | null>(null);
@@ -78,12 +81,19 @@ export function PatchRollDialog({
     () => new Set([...gems.itemUuids, ...gems.materialUuids]),
     [gems],
   );
+  const shipIds = useMemo(() => new Set(fleet.map((s) => s.id)), [fleet]);
   const plan = useMemo(
     () =>
       home
-        ? planPatchRoll(holdings, gemUuids, home.uuid, { deleteMaterials, deleteGems })
+        ? planPatchRoll(holdings, gemUuids, home.uuid, {
+            deleteMaterials, deleteGems, partsStayAboard, shipIds,
+          })
         : null,
-    [holdings, gemUuids, home, deleteMaterials, deleteGems],
+    [holdings, gemUuids, home, deleteMaterials, deleteGems, partsStayAboard, shipIds],
+  );
+  const aboardCount = useMemo(
+    () => holdings.filter((h) => h.location_uuid !== null && shipIds.has(h.location_uuid)).length,
+    [holdings, shipIds],
   );
   const activeTransits = transits.filter((t) => t.status === 'in_transit').length;
 
@@ -99,6 +109,7 @@ export function PatchRollDialog({
         gemItemUuids: gems.itemUuids,
         gemMaterialUuids: gems.materialUuids,
         resetWishlist,
+        partsStayAboard,
       });
       // the profile now tracks the rolled patch — the banner retires
       setPref('currentPatch', toPatch);
@@ -137,6 +148,10 @@ export function PatchRollDialog({
                 {receipt.moved} holdings moved to {home?.name}
                 {receipt.merged > 0 && `, ${receipt.merged} merged into them`}
               </li>
+              {receipt.aboard_kept > 0 && <li>{receipt.aboard_kept} parts left aboard their ships</li>}
+              {receipt.unequipped > 0 && (
+                <li>{receipt.unequipped} ports reverted to stock — the parts moved home</li>
+              )}
               {receipt.wishlist_reset > 0 && (
                 <li>{receipt.wishlist_reset} wishlist entries reopened</li>
               )}
@@ -204,6 +219,20 @@ export function PatchRollDialog({
                 items survive and move home{' '}
                 <span className={styles.meta}>crafted &amp; shop items, per LTP</span>
               </label>
+              {aboardCount > 0 && (
+                <label className={styles.check}>
+                  <input
+                    type="checkbox"
+                    checked={partsStayAboard}
+                    onChange={(e) => setPartsStayAboard(e.target.checked)}
+                  />
+                  parts aboard ships stay aboard{' '}
+                  <span className={styles.meta}>
+                    {aboardCount} equipped — 4.10 kept them on the hull; untick if yours
+                    turned up in the home inventory (ports revert to stock)
+                  </span>
+                </label>
+              )}
               <label className={styles.check}>
                 <input
                   type="checkbox"
@@ -221,6 +250,7 @@ export function PatchRollDialog({
                 {plan.moved} move to {home!.name}
                 {plan.merged > 0 && ` · ${plan.merged} merge`}
                 {plan.staying > 0 && ` · ${plan.staying} already there`}
+                {plan.aboardKept > 0 && ` · ${plan.aboardKept} stay aboard`}
               </p>
             )}
             {activeTransits > 0 && (

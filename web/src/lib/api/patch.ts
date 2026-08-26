@@ -49,6 +49,9 @@ export interface RollPatchInput {
    * material rows (the bulk-add shape) */
   gemMaterialUuids: string[];
   resetWishlist: boolean;
+  /** 00053: true = holdings aboard ships are left alone; false = they
+   * land at home and their loadout links are cleared */
+  partsStayAboard: boolean;
 }
 
 /** roll_patch()'s returned counts — the wizard's receipt */
@@ -57,6 +60,8 @@ export interface RollPatchReceipt {
   deleted_gems: number;
   merged: number;
   moved: number;
+  aboard_kept: number;
+  unequipped: number;
   wishlist_reset: number;
 }
 
@@ -72,6 +77,7 @@ export function useRollPatch() {
         p_gem_item_uuids: input.gemItemUuids,
         p_gem_material_uuids: input.gemMaterialUuids,
         p_reset_wishlist: input.resetWishlist,
+        p_parts_stay_aboard: input.partsStayAboard,
       });
       if (error) throw new Error(error.message);
       return data as RollPatchReceipt;
@@ -80,6 +86,7 @@ export function useRollPatch() {
       void qc.invalidateQueries({ queryKey: queryKeys.materials.holdings(userId) });
       void qc.invalidateQueries({ queryKey: queryKeys.stash.slotQualities(userId) });
       void qc.invalidateQueries({ queryKey: queryKeys.wishlist(userId) });
+      void qc.invalidateQueries({ queryKey: ['fleet', userId] });
     },
   });
 }

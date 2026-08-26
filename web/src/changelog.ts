@@ -24,6 +24,44 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.6.4',
+    date: '2026-08-27',
+    title: 'Parts Stay Aboard',
+    sections: [
+      {
+        heading: 'Patch roll',
+        items: [
+          'The roll knows about ships now. 4.10 confirmed it: equipped components stay on the hull (insurance brings them back), so a new checklist line keeps parts aboard by default; untick it if yours turned up in the home inventory and the ports revert to stock. Before this, a roll would have dragged every equipped part home while the ship page kept showing it aboard.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '0.6.3',
+    date: '2026-08-26',
+    title: 'Eyes Open',
+    sections: [
+      {
+        heading: 'Home',
+        items: [
+          'Nine cards now: Fleet gets its card, Community links the Discord, and two roadmap teasers name what is next — Kit (FPS loadouts, the Fleet twin for personal gear) and Orgs (shared inventory and wishlists).',
+        ],
+      },
+      {
+        heading: 'Patch roll',
+        items: [
+          'The home picker offers exactly the twelve primary residences the game does — Stanton, Pyro and Nyx — instead of every storage location. The four Nyx service stations become storage locations at the next data sync.',
+        ],
+      },
+      {
+        heading: 'Under the hood',
+        items: [
+          'Error reporting is live (Sentry, as the privacy page has promised since July): crashes, failed requests, and — new habit — data that breaks a rule of the game model, like a crafted part without its slot mix, now get reported instead of silently rendering a guess. Nothing about who you are travels; the exact field list is on /privacy.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.6.2',
     date: '2026-08-25',
     title: 'Frozen Links',
@@ -33,18 +71,6 @@ export const CHANGELOG: ChangelogEntry[] = [
         items: [
           'Share links now freeze a snapshot: what a visitor sees is the loadout as it was when you shared (or last hit \'Update snapshot\' — same link), rendered against the catalog version you shared with, crafted parts at their real slot mix. Edits stay private until you choose to publish them.',
           'Stopping a share no longer breaks the link: it turns into a plain "this <model> loadout is no longer shared" page — model only, no title, no name — and sharing again revives the same URL.',
-        ],
-      },
-      {
-        heading: 'Under the hood',
-        items: [
-          'Error reporting is live (Sentry, as the privacy page has promised since July): crashes, failed requests, and — new habit — data that breaks a rule of the game model, like a crafted part without its slot mix, now get reported instead of silently rendering a guess. Nothing about who you are travels; the exact field list is on /privacy.',
-        ],
-      },
-      {
-        heading: 'Home',
-        items: [
-          'Nine cards now: Fleet gets its card, Community links the Discord, and two roadmap teasers name what is next — Kit (FPS loadouts, the Fleet twin for personal gear) and Orgs (shared inventory and wishlists).',
         ],
       },
       {
