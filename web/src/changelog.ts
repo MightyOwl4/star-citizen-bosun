@@ -36,6 +36,12 @@ export const CHANGELOG: ChangelogEntry[] = [
         ],
       },
       {
+        heading: 'Home',
+        items: [
+          'Nine cards now: Fleet gets its card, Community links the Discord, and two roadmap teasers name what is next — Kit (FPS loadouts, the Fleet twin for personal gear) and Orgs (shared inventory and wishlists).',
+        ],
+      },
+      {
         heading: 'Stash',
         items: [
           'Moving a crafted part between stash and ship kept only its average quality and dropped the slot mix — the ship page then showed lower properties than crafted. The mix now travels with the unit; parts moved before this fix show the average until re-crafted.',

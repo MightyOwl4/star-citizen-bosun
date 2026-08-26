@@ -132,3 +132,29 @@ export function WarnTriangleIcon({ size = 24, className }: IconProps) {
     </svg>
   );
 }
+
+/** Two figures — Orgs (shared inventory & wishlists, roadmap). */
+export function OrgIcon({ size = 24, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden className={className}>
+      <g {...strokeProps}>
+        <circle cx="38" cy="34" r="12" />
+        <path d="M14,78 Q14,54 38,54 Q62,54 62,78 Z" />
+        <path d="M62,26 A11,11 0 1 1 62,48" />
+        <path d="M70,54 Q88,56 88,78 L70,78" />
+      </g>
+    </svg>
+  );
+}
+
+/** Speech bubble — Community (Discord). */
+export function CommunityIcon({ size = 24, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden className={className}>
+      <g {...strokeProps}>
+        <path d="M18,24 L82,24 L82,64 L48,64 L30,80 L30,64 L18,64 Z" />
+        <path d="M34,38 L66,38 M34,50 L58,50" />
+      </g>
+    </svg>
+  );
+}

@@ -1,15 +1,35 @@
+import type { ComponentType } from 'react';
 import { Link } from 'react-router';
 import { Logo } from '@/components/Logo/Logo';
 import {
   AnvilIcon,
+  BackpackIcon,
+  CommunityIcon,
+  OrgIcon,
   ReticleIcon,
   ScalesIcon,
+  ShipIcon,
   StarIcon,
   StorageIcon,
 } from '@/components/Icons/Icons';
 import styles from './HomePage.module.scss';
 
-const SECTIONS = [
+export const DISCORD_INVITE = 'https://discord.gg/T8fceZxsze';
+
+interface Section {
+  title: string;
+  blurb: string;
+  Icon: ComponentType<{ size?: number; className?: string }>;
+  /** in-app route; absent = roadmap teaser (not a link) */
+  to?: string;
+  /** external destination (opens a new tab) */
+  href?: string;
+  badge?: string;
+  badgeTitle?: string;
+}
+
+/** the 3 × 3 — what Bosun keeps, what it will keep, and where to talk */
+const SECTIONS: Section[] = [
   {
     to: '/storage',
     title: 'Storage',
@@ -29,10 +49,30 @@ const SECTIONS = [
     Icon: StarIcon,
   },
   {
+    to: '/fleet',
+    title: 'Fleet',
+    blurb: 'Your ships and what’s aboard — loadouts built from your own crafted parts or the game library, shareable as a snapshot.',
+    Icon: ShipIcon,
+  },
+  {
     to: '/trade',
     title: 'Trade',
     blurb: 'What your stock is worth, every deal, and the running balance.',
     Icon: ScalesIcon,
+  },
+  {
+    title: 'Kit',
+    blurb: 'FPS loadouts — armor, weapons, undersuit: presets you can restock from your own gear, and what’s equipped where.',
+    Icon: BackpackIcon,
+    badge: 'roadmap',
+    badgeTitle: 'planned — the Fleet twin for personal gear',
+  },
+  {
+    title: 'Orgs',
+    blurb: 'Shared inventory and wishlists for your crew — pooled stock, who holds what, and joint crafting quests.',
+    Icon: OrgIcon,
+    badge: 'roadmap',
+    badgeTitle: 'planned — feasibility done, not scheduled',
   },
   {
     to: '/capture',
@@ -42,7 +82,50 @@ const SECTIONS = [
     badge: 'alpha',
     badgeTitle: 'rofl',
   },
+  {
+    href: DISCORD_INVITE,
+    title: 'Community',
+    blurb: 'The Discord — release notes, support, feedback, and the odd cargo-loss story.',
+    Icon: CommunityIcon,
+  },
 ];
+
+function Card({ to, href, title, blurb, Icon, badge, badgeTitle }: Section) {
+  const body = (
+    <>
+      <hgroup className={styles.cardHeader}>
+        <Icon size={38} className={styles.cardIcon} />
+        <h2 className={styles.cardTitle}>{title}</h2>
+        {badge && (
+          <span className={styles.cardBadge} title={badgeTitle}>
+            {badge}
+          </span>
+        )}
+      </hgroup>
+      <p className={styles.cardBlurb}>{blurb}</p>
+      {(to || href) && (
+        <span className={styles.cardGo} aria-hidden>
+          {href ? '↗' : '→'}
+        </span>
+      )}
+    </>
+  );
+  if (to) {
+    return (
+      <Link to={to} className={styles.card}>
+        {body}
+      </Link>
+    );
+  }
+  if (href) {
+    return (
+      <a href={href} className={styles.card} target="_blank" rel="noreferrer">
+        {body}
+      </a>
+    );
+  }
+  return <div className={`${styles.card} ${styles.cardRoadmap}`}>{body}</div>;
+}
 
 export function HomePage() {
   return (
@@ -61,22 +144,8 @@ export function HomePage() {
         </p>
       </section>
       <div className={styles.cards}>
-        {SECTIONS.map(({ to, title, blurb, Icon, badge, badgeTitle }) => (
-          <Link key={to} to={to} className={styles.card}>
-            <hgroup className={styles.cardHeader}>
-              <Icon size={38} className={styles.cardIcon} />
-              <h2 className={styles.cardTitle}>{title}</h2>
-              {badge && (
-                <span className={styles.cardBadge} title={badgeTitle}>
-                  {badge}
-                </span>
-              )}
-            </hgroup>
-            <p className={styles.cardBlurb}>{blurb}</p>
-            <span className={styles.cardGo} aria-hidden>
-              →
-            </span>
-          </Link>
+        {SECTIONS.map((s) => (
+          <Card key={s.title} {...s} />
         ))}
       </div>
       <section className={styles.why}>
