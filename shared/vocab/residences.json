@@ -1,0 +1,17 @@
+{
+  "description": "Primary residences the game offers at first post-patch login (PU 4.10 PTU, captured 2026-08-26). The residence is where every surviving possession materializes after a patch (016). Two uses: the patch-roll wizard offers exactly these as the home location, and the sync forces has_storage on them — a residence stores everything by definition, even when the wiki carries no amenities for it (the four Nyx People's Service Stations have an empty amenity list upstream). Keyed by the exact location name as synced from the wiki.",
+  "residences": [
+    { "name": "Lorville", "system": "Stanton" },
+    { "name": "Orison", "system": "Stanton" },
+    { "name": "Area18", "system": "Stanton" },
+    { "name": "New Babbage", "system": "Stanton" },
+    { "name": "Ruin Station", "system": "Pyro" },
+    { "name": "Checkmate", "system": "Pyro" },
+    { "name": "Orbituary", "system": "Pyro" },
+    { "name": "Levski", "system": "Nyx" },
+    { "name": "People's Service Station Alpha", "system": "Nyx" },
+    { "name": "People's Service Station Delta", "system": "Nyx" },
+    { "name": "People's Service Station Theta", "system": "Nyx" },
+    { "name": "People's Service Station Lambda", "system": "Nyx" }
+  ]
+}

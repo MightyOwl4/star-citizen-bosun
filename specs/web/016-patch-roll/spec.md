@@ -171,9 +171,14 @@ maintain. Constraints when building it:
 
 ## 4.10 rollout notes (2026-08-26, pending in-game confirmation)
 
-- **Home residence offers every system**, not Stanton majors only —
-  Nyx offers Levski, Pyro offers more. The picker keeps the full
-  storage pool; drop the "major city" wording.
+- **Home residence offers every system** (PTU 4.10 list, 2026-08-26):
+  Stanton — Lorville, Orison, Area18, New Babbage; Pyro — Ruin
+  Station, Checkmate, Orbituary; Nyx — Levski, People's Service
+  Station Alpha/Delta/Theta/Lambda. Captured in
+  `shared/vocab/residences.json`; the wizard offers exactly these
+  (full storage pool only as a fallback when none match by name). The
+  wiki has no amenities for the four Nyx stations, so the sync forces
+  `has_storage` on residences.
 - **Parts aboard ships**: in the previous patch they survived aboard
   under insurance, which CIG has since called a mistake. Expected 4.10
   outcome: parts land in the home location. Unconfirmed until checked

@@ -5,6 +5,7 @@
  * top, so the pipeline works offline (fixtures) and degrades gracefully
  * when detail fetches are skipped.
  */
+import { readFileSync } from 'node:fs';
 import type {
   ItemDetail,
   SourceBlueprint,
@@ -528,18 +529,36 @@ export function isAmenityCandidate(rec: SourceLocation): boolean {
 }
 
 /**
+ * Primary residences (shared/vocab/residences.json): the game's
+ * post-patch home locations store everything by definition, so they
+ * are storage even when the wiki carries no amenities for them (the
+ * Nyx People's Service Stations, 2026-08-26).
+ */
+const RESIDENCE_NAMES: ReadonlySet<string> = new Set(
+  (
+    JSON.parse(
+      readFileSync(new URL('../../../shared/vocab/residences.json', import.meta.url), 'utf8'),
+    ) as { residences: Array<{ name: string }> }
+  ).residences.map((r) => r.name),
+);
+
+/**
  * The in-game QT feature list is the storage tell (user 2026-07-19):
  * hangars, landing pads, garages, and freight elevators / loading docks
  * mark locations where player inventory can actually live. Shops or a
- * clinic alone do not.
+ * clinic alone do not. Curation fills the wiki's gaps: a residence is
+ * storage regardless of what the amenity list says.
  */
-function hasStorage(amenities: string[]): boolean {
-  return amenities.some(
-    (name) =>
-      name.startsWith('Hangar') ||
-      name.startsWith('Landing Pad') ||
-      name === 'Garage' ||
-      name.startsWith('Commodity Trading -'),
+function hasStorage(name: string, amenities: string[]): boolean {
+  return (
+    RESIDENCE_NAMES.has(name) ||
+    amenities.some(
+      (a) =>
+        a.startsWith('Hangar') ||
+        a.startsWith('Landing Pad') ||
+        a === 'Garage' ||
+        a.startsWith('Commodity Trading -'),
+    )
   );
 }
 
@@ -565,7 +584,7 @@ export function normalizeLocations(records: SourceLocation[]): LocationRow[] {
       parent_uuid: parentBroken ? null : rec.parent!.uuid,
       parent_name: parentBroken ? null : rec.parent!.name,
       has_resources: rec.has_resources,
-      has_storage: hasStorage(amenities),
+      has_storage: hasStorage(rec.name, amenities),
       amenities,
       image_url: pickImage(rec.images),
     };

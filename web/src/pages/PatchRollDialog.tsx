@@ -19,6 +19,7 @@ import { useTransits } from '@/lib/api/logistics';
 import { useRollPatch, type RollPatchReceipt } from '@/lib/api/patch';
 import { planPatchRoll } from '@/lib/patchRoll';
 import { storageLocationsOf } from '@/lib/locationPicker';
+import { residencesOf } from '@/lib/residences';
 import type { LocationRow } from '@/types/crafting';
 import styles from './PatchRollDialog.module.scss';
 
@@ -58,8 +59,9 @@ export function PatchRollDialog({
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose, busy]);
 
-  const storageLocations = useMemo(
-    () => storageLocationsOf(locations),
+  // the game frames the choice: only primary residences are offered
+  const residences = useMemo(
+    () => residencesOf(storageLocationsOf(locations)),
     [locations],
   );
 
@@ -168,10 +170,10 @@ export function PatchRollDialog({
             <div className={styles.row}>
               <span className={styles.label}>Home location</span>
               <LocationPicker
-                locations={storageLocations}
+                locations={residences}
                 picked={home}
                 onPick={setHome}
-                placeholder="Your primary residence (major city)…"
+                placeholder="Your primary residence…"
                 disabled={busy}
               />
             </div>

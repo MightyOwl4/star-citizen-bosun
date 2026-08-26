@@ -110,6 +110,22 @@ describe('normalize', () => {
     expect(by.get(c.uuid)?.has_storage).toBe(true);
   });
 
+  it('a primary residence is storage even with an empty amenity list (vocab override)', async () => {
+    const raw = JSON.parse(
+      await readFile(new URL('../fixtures/locations-page1.json', import.meta.url), 'utf8'),
+    );
+    const [a, b] = locationPageSchema.parse(raw).data;
+    const rows = normalizeLocations([
+      // the wiki has no amenities for the Nyx service stations
+      { ...a, name: "People's Service Station Alpha", amenities: [] },
+      // a look-alike name is not on the list
+      { ...b, name: "People's Service Station Omega", amenities: [] },
+    ]);
+    const by = new Map(rows.map((r) => [r.uuid, r]));
+    expect(by.get(a.uuid)?.has_storage).toBe(true);
+    expect(by.get(b.uuid)?.has_storage).toBe(false);
+  });
+
   it('applyCommodityCatalog adds raw+refined forms with links', async () => {
     const page = await fixturePage();
     const snap = normalize(page.data[0].game_version, page.data);
