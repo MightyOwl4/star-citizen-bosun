@@ -424,9 +424,10 @@ export function StashPage() {
       )}
       {editRow && (
         <EditHoldingsDialog
-          title={`${editRow.name}${editRow.quality !== null ? ` · q${editRow.quality}` : ''}`}
+          title={editRow.name}
           holdings={(rows.find((r) => r.key === editRow.key) ?? editRow).entries.map((e) => ({
             id: e.holdingId,
+            item: `${editRow.name}${editRow.quality !== null ? ` q${editRow.quality}` : ''}`,
             place: placeLabel(placeNames, e.locationUuid),
             quantity: e.quantity,
             quality: editRow.quality,

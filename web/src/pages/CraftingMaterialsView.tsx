@@ -131,6 +131,7 @@ export function CraftingMaterialsView({
             )
             .map((e) => ({
               id: e.holdingId,
+              item: displayMaterialName(editRow.material.name),
               place: locationsByUuid.get(e.locationUuid)?.name ?? '(unknown location)',
               quantity: e.quantity,
               quality: e.quality,

@@ -179,7 +179,8 @@ export function CommoditiesView({
         <EditHoldingsDialog
           title={displayMaterialName(editRow.material.name)}
           holdings={(rows.find((r) => r.material.uuid === editRow.material.uuid) ?? editRow).entries.map((e) => ({
-            id: e.holdingId, place: name(e.locationUuid), quantity: e.quantity, quality: e.quality, unit: editRow.unit,
+            id: e.holdingId,
+            item: displayMaterialName(editRow.material.name), place: name(e.locationUuid), quantity: e.quantity, quality: e.quality, unit: editRow.unit,
           }))}
           onClose={() => setEditRow(null)}
         />

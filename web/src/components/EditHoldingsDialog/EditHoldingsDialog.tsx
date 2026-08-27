@@ -14,7 +14,9 @@ import styles from './EditHoldingsDialog.module.scss';
 
 export interface EditableHolding {
   id: number;
-  /** "Everus Harbor", "aboard MOLE · Digger" */
+  /** column 1: "Helix II q822", "Iron", "Ranta Dung" */
+  item: string;
+  /** column 2: "Everus Harbor" — or the ship, for an equipped unit */
   place: string;
   quantity: number;
   quality: number | null;
@@ -140,24 +142,26 @@ export function EditHoldingsDialog({
         </header>
         <p className={styles.guide}>
           {allowQuality
-            ? 'Quantity and quality per holding — quality picks from the material’s known constants; one already held at that location folds the two rows into one.'
-            : 'Quantity per holding. Quality is a fact of the item; moves happen in Logistics.'}
+            ? 'Quality picks from the material’s known constants; one already held at that location folds the two rows into one.'
+            : 'Quality is a fact of the item; moves happen in Logistics.'}
+          {holdings.some((h) => h.equippedOn) && ' Deleting a unit equipped on a ship leaves its slot empty.'}
         </p>
 
         {holdings.length === 0 ? (
           <p className={styles.empty}>nothing held</p>
         ) : (
           <ul className={styles.rows}>
+            <li className={styles.headRow} aria-hidden>
+              <span>Item</span>
+              <span>Location</span>
+              <span>{allowQuality ? 'Quantity · quality' : 'Quantity'}</span>
+              <span />
+            </li>
             {rows.map((r) => (
               <li key={r.h.id} className={r.dirty ? styles.rowDirty : styles.row}>
-                <span className={styles.place}>
+                <span className={styles.item}>{r.h.item}</span>
+                <span className={styles.place} title={r.h.equippedOn ? 'equipped — the ship is its location' : undefined}>
                   {r.h.place}
-                  {r.h.equippedOn && (
-                    <span className={styles.note} title="this unit sits on a ship's port">
-                      {' '}
-                      · on {r.h.equippedOn}
-                    </span>
-                  )}
                 </span>
                 <span className={styles.fields}>
                   <input

@@ -8,8 +8,8 @@ vi.mock('@/lib/api/materials', () => ({ useSetHolding: () => set, useDeleteHoldi
 beforeEach(() => vi.clearAllMocks());
 
 const IRON = [
-  { id: 1, place: 'Everus Harbor', quantity: 1.74, quality: 874, unit: 'scu' as const },
-  { id: 2, place: 'MIC-L5 Modern Icarus Station', quantity: 0.4, quality: 900, unit: 'scu' as const },
+  { id: 1, item: 'Iron', place: 'Everus Harbor', quantity: 1.74, quality: 874, unit: 'scu' as const },
+  { id: 2, item: 'Iron', place: 'MIC-L5 Modern Icarus Station', quantity: 0.4, quality: 900, unit: 'scu' as const },
 ];
 
 it('a line goes dirty as you type, grows Save, and Save all wakes up; zero is not an edit', async () => {
@@ -35,7 +35,7 @@ it('a line goes dirty as you type, grows Save, and Save all wakes up; zero is no
 });
 
 it('a quality off the band is offered only as what it already is', () => {
-  render(<EditHoldingsDialog title="Iron" holdings={[{ id: 3, place: 'MIC-L5', quantity: 1.72, quality: 872, unit: 'scu' }]} allowQuality qualityOptions={[900, 874]} onClose={() => {}} />);
+  render(<EditHoldingsDialog title="Iron" holdings={[{ id: 3, item: 'Iron', place: 'MIC-L5', quantity: 1.72, quality: 872, unit: 'scu' }]} allowQuality qualityOptions={[900, 874]} onClose={() => {}} />);
   const select = screen.getByLabelText('quality at MIC-L5') as HTMLSelectElement;
   expect([...select.options].map((o) => o.textContent)).toEqual(['872 (off band)', '900', '874']);
   expect(select.value).toBe('872');
@@ -45,11 +45,12 @@ it('items get no quality field; delete asks first and names the ship the unit si
   render(
     <EditHoldingsDialog
       title="Helix II · q822"
-      holdings={[{ id: 200, place: 'aboard MOLE · Digger', quantity: 1, quality: 822, unit: 'count', equippedOn: 'MOLE · Digger' }]}
+      holdings={[{ id: 200, item: 'Helix II q822', place: 'aboard MOLE · Digger', quantity: 1, quality: 822, unit: 'count', equippedOn: 'MOLE · Digger' }]}
       onClose={() => {}}
     />,
   );
   expect(screen.queryByLabelText(/quality at/)).toBeNull();
+  expect(screen.getByRole('dialog')).toHaveTextContent('Deleting a unit equipped on a ship leaves its slot empty.');
   fireEvent.click(screen.getByRole('button', { name: 'delete aboard MOLE · Digger' }));
   expect(screen.getByRole('alertdialog')).toHaveTextContent('equipped on MOLE · Digger: the port will be left empty');
   expect(del.mutate).not.toHaveBeenCalled();
