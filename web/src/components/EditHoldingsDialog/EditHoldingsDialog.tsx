@@ -46,12 +46,17 @@ export function EditHoldingsDialog({
   title,
   holdings,
   allowQuality = false,
+  qualityOptions,
   onClose,
 }: {
   title: string;
   holdings: EditableHolding[];
   /** crafting materials only */
   allowQuality?: boolean;
+  /** the material's known quality constants (tier ladder + q500 / q0
+   * specials): quality is quantized, so the field is a picker — a value
+   * off the band stays selectable only as what it already is */
+  qualityOptions?: number[];
   onClose: () => void;
 }) {
   const set = useSetHolding();
@@ -135,7 +140,7 @@ export function EditHoldingsDialog({
         </header>
         <p className={styles.guide}>
           {allowQuality
-            ? 'Quantity and quality per holding — a quality already held at that location folds the two rows into one.'
+            ? 'Quantity and quality per holding — quality picks from the material’s known constants; one already held at that location folds the two rows into one.'
             : 'Quantity per holding. Quality is a fact of the item; moves happen in Logistics.'}
         </p>
 
@@ -170,19 +175,39 @@ export function EditHoldingsDialog({
                   {allowQuality ? (
                     <>
                       <span className={styles.unit}>q</span>
-                      <input
-                        className={styles.fieldQ}
-                        type="number"
-                        inputMode="numeric"
-                        min={0}
-                        max={1000}
-                        step={1}
-                        value={r.d.q}
-                        placeholder="—"
-                        aria-label={`quality at ${r.h.place}`}
-                        disabled={busy}
-                        onChange={(e) => setDraft(r.h.id, { q: e.target.value })}
-                      />
+                      {qualityOptions ? (
+                        <select
+                          className={styles.fieldQ}
+                          value={r.d.q}
+                          aria-label={`quality at ${r.h.place}`}
+                          disabled={busy}
+                          onChange={(e) => setDraft(r.h.id, { q: e.target.value })}
+                        >
+                          <option value="">—</option>
+                          {r.h.quality !== null && !qualityOptions.includes(r.h.quality) && (
+                            <option value={String(r.h.quality)}>{r.h.quality} (off band)</option>
+                          )}
+                          {qualityOptions.map((q) => (
+                            <option key={q} value={String(q)}>
+                              {q}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          className={styles.fieldQ}
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          max={1000}
+                          step={1}
+                          value={r.d.q}
+                          placeholder="—"
+                          aria-label={`quality at ${r.h.place}`}
+                          disabled={busy}
+                          onChange={(e) => setDraft(r.h.id, { q: e.target.value })}
+                        />
+                      )}
                     </>
                   ) : (
                     r.h.quality !== null && <span className={styles.q}>q{r.h.quality}</span>

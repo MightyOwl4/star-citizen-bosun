@@ -13,7 +13,7 @@ const IRON = [
 ];
 
 it('a line goes dirty as you type, grows Save, and Save all wakes up; zero is not an edit', async () => {
-  render(<EditHoldingsDialog title="Iron" holdings={IRON} allowQuality onClose={() => {}} />);
+  render(<EditHoldingsDialog title="Iron" holdings={IRON} allowQuality qualityOptions={[1000, 900, 874, 500, 0]} onClose={() => {}} />);
   const saveAll = screen.getByRole('button', { name: /Save all/ });
   expect(saveAll).toBeDisabled();
   expect(screen.queryByRole('button', { name: /^Save$/ })).toBeNull();
@@ -32,6 +32,13 @@ it('a line goes dirty as you type, grows Save, and Save all wakes up; zero is no
   fireEvent.click(screen.getByRole('button', { name: /Save all \(1\)/ }));
   await screen.findByRole('button', { name: /Save all/ });
   expect(set.mutateAsync).toHaveBeenCalledWith({ id: 1, quantity: 2, quality: 900 });
+});
+
+it('a quality off the band is offered only as what it already is', () => {
+  render(<EditHoldingsDialog title="Iron" holdings={[{ id: 3, place: 'MIC-L5', quantity: 1.72, quality: 872, unit: 'scu' }]} allowQuality qualityOptions={[900, 874]} onClose={() => {}} />);
+  const select = screen.getByLabelText('quality at MIC-L5') as HTMLSelectElement;
+  expect([...select.options].map((o) => o.textContent)).toEqual(['—', '872 (off band)', '900', '874']);
+  expect(select.value).toBe('872');
 });
 
 it('items get no quality field; delete asks first and names the ship the unit sits on', () => {

@@ -137,6 +137,9 @@ export function CraftingMaterialsView({
               unit: editRow.unit,
             }))}
           allowQuality
+          qualityOptions={[...new Set(
+            allTiers.filter((t) => t.material_uuid === editRow.material.uuid).map((t) => t.quality_value),
+          )].sort((a, b) => b - a)}
           onClose={() => setEditRow(null)}
         />
       )}
