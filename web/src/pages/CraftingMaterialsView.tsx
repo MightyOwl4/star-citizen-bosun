@@ -137,9 +137,17 @@ export function CraftingMaterialsView({
               unit: editRow.unit,
             }))}
           allowQuality
-          qualityOptions={[...new Set(
-            allTiers.filter((t) => t.material_uuid === editRow.material.uuid).map((t) => t.quality_value),
-          )].sort((a, b) => b - a)}
+          qualityOptions={(() => {
+            // the gradation ladder lives on the RAW ore form (as the
+            // element card resolves it); q0 shop stock is not a craft band
+            const raw = rawByRefined.get(editRow.material.uuid) ?? null;
+            const mine = allTiers.filter(
+              (t) =>
+                t.kind !== 'shop' &&
+                (t.material_uuid === editRow.material.uuid || (raw !== null && t.material_uuid === raw.uuid)),
+            );
+            return [...new Set(mine.map((t) => t.quality_value))].sort((a, b) => b - a);
+          })()}
           onClose={() => setEditRow(null)}
         />
       )}
