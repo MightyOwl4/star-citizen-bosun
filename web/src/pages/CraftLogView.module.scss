@@ -1,0 +1,267 @@
+@use '../styles/mixins';
+
+.view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.hint {
+  color: var(--text-secondary);
+  font-size: 0.92rem;
+  line-height: 1.5;
+  max-width: 60ch;
+}
+
+.error {
+  color: var(--danger);
+  font-size: 0.88rem;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.search {
+  @include mixins.control;
+
+  width: 28ch;
+  max-width: 100%;
+}
+
+.chips {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+
+.chip,
+.chipActive {
+  @include mixins.chip;
+}
+
+.chipActive {
+  @include mixins.chip-active;
+}
+
+.count {
+  margin-inline-start: auto;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.patchBreak {
+  margin-top: var(--space-2);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border-bottom: 1px dashed var(--border);
+  padding-bottom: 2px;
+}
+
+.entryHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  font-family: var(--font-mono);
+
+  button {
+    margin-inline-start: auto;
+  }
+}
+
+.row,
+.rowOpen {
+  @include mixins.panel;
+
+  display: flex;
+  flex-direction: column;
+}
+
+.rowOpen {
+  border-color: var(--accent);
+}
+
+.rowMain {
+  display: grid;
+  grid-template-columns: minmax(12em, 1.6fr) 5em 1.2fr 5em 9em;
+  gap: var(--space-3);
+  align-items: baseline;
+  width: 100%;
+  padding: var(--space-1) var(--space-3);
+  background: transparent;
+  border: 0;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+
+  &:hover {
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+  }
+
+  @media (max-width: mixins.$compact) {
+    grid-template-columns: 1fr 5em;
+
+    .meta {
+      display: none;
+    }
+  }
+}
+
+.name {
+  color: var(--text-primary);
+  text-decoration: none;
+  font-weight: 500;
+
+  &:hover {
+    color: var(--accent);
+  }
+}
+
+.q {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+}
+
+.meta {
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.est {
+  color: var(--warning);
+}
+
+.detail {
+  border-top: 1px solid var(--border);
+  padding: var(--space-2) var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.table {
+  @include mixins.inline-table;
+
+  width: auto;
+}
+
+.num {
+  text-align: right;
+  font-family: var(--font-mono);
+}
+
+.detailFoot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+
+  button {
+    margin-inline-start: auto;
+  }
+}
+
+.ctl,
+.ctlDanger {
+  @include mixins.btn-ghost;
+}
+
+.ctlDanger {
+  color: var(--danger);
+}
+
+.dangerBtn {
+  @include mixins.btn-primary;
+
+  background: var(--danger);
+  border-color: var(--danger);
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 55%);
+}
+
+.dialog {
+  @include mixins.panel;
+
+  width: min(44ch, 92vw);
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.dialogTitle {
+  font-size: 1rem;
+}
+
+.dialogText {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.dialogFoot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.nameCell {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.times {
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+}
+
+.units {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-top: 1px dashed var(--border);
+  padding-top: var(--space-2);
+}
+
+.unit {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+
+  button {
+    margin-inline-start: auto;
+  }
+}

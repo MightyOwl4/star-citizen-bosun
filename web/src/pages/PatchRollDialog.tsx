@@ -50,6 +50,8 @@ export function PatchRollDialog({
   const [deleteGems, setDeleteGems] = useState(false);
   const [resetWishlist, setResetWishlist] = useState(false);
   const [partsStayAboard, setPartsStayAboard] = useState(true);
+  // exclusive with the reset: archiving closes the race, resetting restarts it
+  const [archiveFulfilled, setArchiveFulfilled] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<RollPatchReceipt | null>(null);
@@ -110,6 +112,7 @@ export function PatchRollDialog({
         gemMaterialUuids: gems.materialUuids,
         resetWishlist,
         partsStayAboard,
+        archiveFulfilled: archiveFulfilled && !resetWishlist,
       });
       // the profile now tracks the rolled patch — the banner retires
       setPref('currentPatch', toPatch);
@@ -155,6 +158,7 @@ export function PatchRollDialog({
               {receipt.wishlist_reset > 0 && (
                 <li>{receipt.wishlist_reset} wishlist entries reopened</li>
               )}
+              {receipt.archived > 0 && <li>{receipt.archived} fulfilled wishes archived to the craft log</li>}
             </ul>
             {deleteGems === false && (
               <p className={styles.hint}>
@@ -236,11 +240,21 @@ export function PatchRollDialog({
               <label className={styles.check}>
                 <input
                   type="checkbox"
+                  checked={archiveFulfilled && !resetWishlist}
+                  disabled={resetWishlist}
+                  onChange={(e) => setArchiveFulfilled(e.target.checked)}
+                />
+                archive fulfilled wishes{' '}
+                <span className={styles.meta}>they leave the wishlist; their crafts stay in the log</span>
+              </label>
+              <label className={styles.check}>
+                <input
+                  type="checkbox"
                   checked={resetWishlist}
                   onChange={(e) => setResetWishlist(e.target.checked)}
                 />
                 reset wishlist craft progress{' '}
-                <span className={styles.meta}>the race restarts; plans stay</span>
+                <span className={styles.meta}>the race restarts; plans stay — only if crafted gear was wiped</span>
               </label>
             </fieldset>
 

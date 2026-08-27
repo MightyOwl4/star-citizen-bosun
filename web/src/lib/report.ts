@@ -14,9 +14,11 @@ import * as Sentry from '@sentry/react';
 
 export type Ctx = { key?: string } & Record<string, string | number | boolean | null | undefined>;
 
-// read per call: vitest loads .env too, and tests stub the variable
+// read per call: vitest loads .env too, and tests stub the variables.
+// Production builds only — the dev server (HMR artifacts, half-saved
+// files) must never reach Sentry even with a DSN in web/.env (BOSUN-2)
 const dsn = (): string => import.meta.env.VITE_SENTRY_DSN ?? '';
-export const reportingEnabled = (): boolean => dsn() !== '';
+export const reportingEnabled = (): boolean => dsn() !== '' && import.meta.env.PROD;
 
 const seen = new Set<string>();
 

@@ -1064,6 +1064,7 @@ export function CraftingDetailPage() {
         <CraftItemDialog
           itemName={output.name}
           itemUuid={output.uuid}
+          blueprintUuid={bp?.uuid}
           productQuality={craftQuality}
           slots={craftSlots}
           holdings={holdings}

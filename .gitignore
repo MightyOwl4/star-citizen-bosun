@@ -8,3 +8,6 @@ sec.env
 
 # Supabase CLI state (functions deploy)
 supabase/.temp/
+
+# Sentry read token for Claude (host curl only; never VITE_-prefixed)
+.env.sentry

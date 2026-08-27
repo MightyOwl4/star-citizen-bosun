@@ -25,8 +25,15 @@ it('is disabled without a DSN and never reaches the SDK', () => {
   expect(sentry.captureMessage).not.toHaveBeenCalled();
 });
 
+it('a DSN alone is not enough outside a production build (dev server stays silent)', () => {
+  vi.stubEnv('VITE_SENTRY_DSN', 'https://k@o1.ingest.sentry.io/1');
+  vi.stubEnv('PROD', false);
+  expect(reportingEnabled()).toBe(false);
+});
+
 it('with a DSN an invariant becomes a tagged warning message, once per key', () => {
   vi.stubEnv('VITE_SENTRY_DSN', 'https://k@o1.ingest.sentry.io/1');
+  vi.stubEnv('PROD', true);
   expect(reportingEnabled()).toBe(true);
   reportInvariant('crafted-without-mix', { key: 'holding:200', holdingId: 200 });
   reportInvariant('crafted-without-mix', { key: 'holding:200', holdingId: 200 });

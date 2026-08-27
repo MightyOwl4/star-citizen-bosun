@@ -133,7 +133,13 @@ export function WishlistCraftDialog({
           quality: u.productQuality,
           locationUuid: location.uuid,
           recordedBuild,
-          slotQualities: u.slots.map((s) => ({ slotOrdinal: s.ordinal, quality: s.quality })),
+          // the material per slot comes from the entry's allocation (the
+          // unit plan only carries takes) — the craft log derives the recipe from it
+          slotQualities: u.slots.map((s) => ({
+            slotOrdinal: s.ordinal,
+            quality: s.quality,
+            materialUuid: entry.slots.find((x) => x.ordinal === s.ordinal)?.subjectUuid,
+          })),
           deductions: u.slots.flatMap((s) => s.takes),
           wishlistEntryId: entryId,
         });

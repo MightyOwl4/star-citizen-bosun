@@ -6,7 +6,9 @@ export function isAuthExpiry(err: unknown): boolean {
   const e = err as { status?: number; code?: string; message?: string } | null;
   if (!e) return false;
   if (e.status === 401 || e.code === 'PGRST301') return true;
-  return /jwt expired|invalid jwt|refresh token/i.test(e.message ?? '');
+  // any JWT complaint is the session, not the code: expired, invalid,
+  // "issued at future" (the visitor's clock is behind — BOSUN-3)
+  return /\bjwt\b|refresh token/i.test(e.message ?? '');
 }
 
 /** every failed read or write lands in one place (028) — the key
@@ -99,6 +101,7 @@ export const queryKeys = {
   integrations: (userId: string) => ['integrations', userId] as const,
   settings: (userId: string) => ['settings', userId] as const,
   wishlist: (userId: string) => ['wishlist', userId] as const,
+  craftLog: (userId: string) => ['craftLog', userId] as const,
   // RESERVED shapes for the parked Lenses/Orgs expansion (adopt-now #5,
   // docs/lenses-orgs-feasibility.md) — add the factories when the
   // features land, but nothing else may claim these prefixes:

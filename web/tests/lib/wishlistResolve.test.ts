@@ -59,7 +59,7 @@ describe('buildAllocEntries — fulfilment (00037)', () => {
   const wishlistWith = (count: number, crafted: number) => ({
     entries: [{
       id: 1, blueprint_uuid: 'bp', preset_id: null,
-      count, crafted_count: crafted, last_crafted_at: null,
+      count, crafted_count: crafted, last_crafted_at: null, archived_at: null,
       tier: 0, position: 0,
     }],
     offsets: [],

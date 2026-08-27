@@ -27,6 +27,8 @@ export interface WishlistEntryRow {
    * remaining = the entry is closed (the crafted log) */
   crafted_count: number;
   last_crafted_at: string | null;
+  /** 029: archived (fulfilled, moved to the craft log) — never on the wishlist */
+  archived_at: string | null;
   /** 0 must-have · 1 desired · 2 nice-to-have */
   tier: number;
   position: number;
@@ -54,8 +56,9 @@ export function useWishlist() {
       const entries = await fetchAllPages<WishlistEntryRow>((from, to) =>
         supabase
           .from('wishlist_entries')
-          .select('id, blueprint_uuid, preset_id, count, crafted_count, last_crafted_at, tier, position')
+          .select('id, blueprint_uuid, preset_id, count, crafted_count, last_crafted_at, archived_at, tier, position')
           .eq('user_id', userId)
+          .is('archived_at', null)
           .order('tier')
           .order('position')
           .order('id')
@@ -260,3 +263,4 @@ export function useSetWishlistOffset() {
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.wishlist(userId) }),
   });
 }
+
