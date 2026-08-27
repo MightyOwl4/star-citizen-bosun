@@ -44,7 +44,8 @@ export interface SharedShip {
   owner: string | null;
   loadout: Array<{
     slot_key: string;
-    item_uuid: string;
+    /** null = an explicitly empty port (030) */
+    item_uuid: string | null;
     quality: number | null;
     /** the crafted part's ingredient mix; null = uniform at `quality` */
     slots: SharedSlot[] | null;

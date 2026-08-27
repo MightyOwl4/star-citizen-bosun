@@ -9,8 +9,9 @@
 import { buildPlaceNames, placeLabel, type PlaceName } from '@/lib/locationNames';
 import { holdingLocationUnknown, unparsableBuild } from '@/lib/invariants';
 import { reportInvariant } from '@/lib/report';
-import { useFleet } from '@/lib/api/fleet';
+import { shipDisplayName, useFleet, useFleetLoadouts } from '@/lib/api/fleet';
 import { TierMark } from '@/components/TierMark/TierMark';
+import { HoldingEditor } from '@/components/HoldingEditor/HoldingEditor';
 import { Loading } from '@/components/Loading/Loading';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -79,17 +80,17 @@ function PinIcon() {
 function LocationsDialog({
   row,
   placeNames,
+  equippedOn,
   onClose,
 }: {
   row: StashRow;
   placeNames: Map<string, PlaceName>;
+  /** holding id → the ship it is equipped on (030) */
+  equippedOn: Map<number, string>;
   onClose: () => void;
 }) {
   const name = (uuid: string) => placeLabel(placeNames, uuid);
-  const byLocation = new Map<string, number>();
-  for (const e of row.entries) {
-    byLocation.set(e.locationUuid, (byLocation.get(e.locationUuid) ?? 0) + e.quantity);
-  }
+  const entries = [...row.entries].sort((a, b) => name(a.locationUuid).localeCompare(name(b.locationUuid)));
   return (
     <div className={styles.overlay} onClick={onClose}>
       <div
@@ -107,14 +108,17 @@ function LocationsDialog({
             ✕
           </button>
         </header>
-        {[...byLocation.entries()]
-          .sort(([a], [b]) => name(a).localeCompare(name(b)))
-          .map(([uuid, qty]) => (
-            <div key={uuid} className={styles.locRow}>
-              <span className={styles.locName}>{name(uuid)}</span>
-              <span className={styles.locCount}>× {formatQty(qty)}</span>
-            </div>
-          ))}
+        {/* one line per holding (030): edit the count, or delete */}
+        {entries.map((e) => (
+          <div key={e.holdingId} className={styles.locRow}>
+            <span className={styles.locName}>{name(e.locationUuid)}</span>
+            <HoldingEditor
+              holding={{ id: e.holdingId, quantity: e.quantity, quality: row.quality, unit: 'count' }}
+              label={`${row.name}${row.quality !== null ? ` q${row.quality}` : ''} at ${name(e.locationUuid)}`}
+              equippedOn={equippedOn.get(e.holdingId)}
+            />
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -158,6 +162,15 @@ export function StashPage() {
   // 027: holdings aboard a ship name the ship, not "(unknown location)"
   const { data: fleet = [] } = useFleet();
   const { data: vehicles = [] } = useVehicles(versionId);
+  // 030: a unit backing a port says which ship — deleting it empties the port
+  const { data: allLoadouts = [] } = useFleetLoadouts();
+  const equippedOn = useMemo(() => {
+    const shipName = new Map(fleet.map((s) => [s.id, shipDisplayName(s, vehicles.find((v) => v.uuid === s.vehicle_uuid))]));
+    const by = new Map<number, string>();
+    for (const l of allLoadouts) if (l.holding_id !== null) by.set(l.holding_id, shipName.get(l.ship_id) ?? 'a ship');
+    return by;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fleet, allLoadouts, vehicles]);
   const placeNames = useMemo(
     () => buildPlaceNames(locations, fleet, new Map(vehicles.map((v) => [v.uuid, v]))),
     [locations, fleet, vehicles],
@@ -397,6 +410,7 @@ export function StashPage() {
         <LocationsDialog
           row={dialogRow}
           placeNames={placeNames}
+          equippedOn={equippedOn}
           onClose={() => setDialogRow(null)}
         />
       )}

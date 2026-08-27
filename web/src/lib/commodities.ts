@@ -64,6 +64,13 @@ export interface CommodityLocationCell {
   quantity: number;
 }
 
+export interface CommodityEntry {
+  holdingId: number;
+  locationUuid: string;
+  quality: number | null;
+  quantity: number;
+}
+
 export interface CommodityStockRow {
   material: MaterialRow;
   unit: 'scu' | 'count';
@@ -73,6 +80,8 @@ export interface CommodityStockRow {
   /** qty DESC — each row orders its own locations */
   perLocation: CommodityLocationCell[];
   total: number;
+  /** the holdings behind the row (030: per-line edit/delete) */
+  entries: CommodityEntry[];
 }
 
 /**
@@ -88,9 +97,9 @@ export function aggregateCommodities(
   const rows = new Map<string, CommodityStockRow>();
   for (const m of materials) {
     if (isCommodity(m, rawFor)) {
-      rows.set(m.uuid, { material: m, unit: commodityUnit(m), scope: 'all', perLocation: [], total: 0 });
+      rows.set(m.uuid, { material: m, unit: commodityUnit(m), scope: 'all', perLocation: [], total: 0, entries: [] });
     } else if (isShopRefined(m, rawFor)) {
-      rows.set(m.uuid, { material: m, unit: 'scu', scope: 'shop', perLocation: [], total: 0 });
+      rows.set(m.uuid, { material: m, unit: 'scu', scope: 'shop', perLocation: [], total: 0, entries: [] });
     }
   }
 
@@ -100,6 +109,7 @@ export function aggregateCommodities(
     const row = rows.get(h.material_uuid);
     if (!row) continue;
     if (row.scope === 'shop' && h.quality !== SHOP_QUALITY) continue;
+    row.entries.push({ holdingId: h.id, locationUuid: h.location_uuid, quality: h.quality, quantity: Number(h.quantity) });
     const perLoc = sums.get(h.material_uuid) ?? new Map<string, number>();
     perLoc.set(
       h.location_uuid,

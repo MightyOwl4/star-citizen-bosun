@@ -74,7 +74,7 @@ export function FleetPage() {
         .filter((u): u is string => u !== null),
       ...loadouts
         .map((l) => l.item_uuid)
-        .filter((u) => itemsByUuid.get(u)?.type === 'WeaponMining'),
+        .filter((u): u is string => u !== null && itemsByUuid.get(u)?.type === 'WeaponMining'),
     ],
     [ports, loadouts, itemsByUuid],
   );

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ElementCard } from '@/components/ElementTile/ElementCard';
+import { HoldingEditor } from '@/components/HoldingEditor/HoldingEditor';
 import { ElementTile } from '@/components/ElementTile/ElementTile';
 import { TierTable, type TierCell, type TierTableRow } from '@/components/TierTable/TierTable';
 import type { CraftingMaterialRow } from '@/lib/api/materials';
@@ -237,6 +238,25 @@ function LocationsDialog({
         <p className={styles.dialogTotal}>
           {formatQty(row.total)} {unitLabel} total
         </p>
+        {/* the holdings behind the grid, one editable line each (030):
+            quantity and quality — a quality change merges server-side */}
+        <ul className={styles.holdingList}>
+          {[...row.entries]
+            .sort((a, b) =>
+              (locationsByUuid.get(a.locationUuid)?.name ?? '').localeCompare(locationsByUuid.get(b.locationUuid)?.name ?? '') ||
+              (b.quality ?? -1) - (a.quality ?? -1),
+            )
+            .map((e) => (
+              <li key={e.holdingId} className={styles.holdingLine}>
+                <span className={styles.holdingLoc}>{locationsByUuid.get(e.locationUuid)?.name ?? '(unknown location)'}</span>
+                <HoldingEditor
+                  holding={{ id: e.holdingId, quantity: e.quantity, quality: e.quality, unit: row.unit }}
+                  label={`${displayMaterialName(row.material.name)}${e.quality !== null ? ` q${e.quality}` : ''} at ${locationsByUuid.get(e.locationUuid)?.name ?? 'an unknown location'}`}
+                  allowQuality
+                />
+              </li>
+            ))}
+        </ul>
       </div>
     </div>
   );

@@ -13,6 +13,7 @@ import {
   type CommodityStockRow,
 } from '@/lib/commodities';
 import { displayMaterialName } from '@/lib/elementCodes';
+import { HoldingEditor } from '@/components/HoldingEditor/HoldingEditor';
 import { formatQty } from '@/lib/quantity';
 import type { LocationRow } from '@/types/crafting';
 import styles from './CommoditiesView.module.scss';
@@ -59,15 +60,20 @@ function LocationsDialog({
             ✕
           </button>
         </header>
-        {/* perLocation already carries the row's own qty-desc order */}
-        {row.perLocation.map((c) => (
-          <div key={c.locationUuid} className={styles.locRow}>
-            <span className={styles.locName}>{name(c.locationUuid)}</span>
-            <span className={styles.locCount}>
-              {formatQty(c.quantity)} {unitLabel(row.unit)}
-            </span>
-          </div>
-        ))}
+        {/* one line per holding, in the row's own qty-desc location order (030) */}
+        {row.perLocation.flatMap((c) =>
+          row.entries
+            .filter((e) => e.locationUuid === c.locationUuid)
+            .map((e) => (
+              <div key={e.holdingId} className={styles.locRow}>
+                <span className={styles.locName}>{name(c.locationUuid)}</span>
+                <HoldingEditor
+                  holding={{ id: e.holdingId, quantity: e.quantity, quality: e.quality, unit: row.unit }}
+                  label={`${displayMaterialName(row.material.name)} at ${name(c.locationUuid)}`}
+                />
+              </div>
+            )),
+        )}
         <div className={styles.dialogTotal}>
           <span>total</span>
           <span className={styles.locCount}>

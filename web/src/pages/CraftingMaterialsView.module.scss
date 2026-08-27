@@ -101,3 +101,27 @@
     display: none;
   }
 }
+
+// 030: the holdings behind the location grid, editable one by one
+.holdingList {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2) 0 0;
+  border-top: 1px dashed var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.holdingLine {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.holdingLoc {
+  min-width: 14em;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}

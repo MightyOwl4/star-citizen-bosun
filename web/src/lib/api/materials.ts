@@ -165,6 +165,24 @@ export function useUpsertHolding() {
   });
 }
 
+/** the one edit (030): quantity, and quality for material rows — a
+ * quality change merges into the row already at that key */
+export function useSetHolding() {
+  const userId = currentUserId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, quantity, quality }: { id: number; quantity: number; quality?: number | null }) => {
+      const { error } = await supabase.rpc('set_holding', {
+        p_id: id,
+        p_quantity: round2(quantity),
+        p_quality: quality ?? null,
+      });
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => holdingsChanged(qc, userId),
+  });
+}
+
 export function useSetHoldingQuantity() {
   const userId = currentUserId();
   const qc = useQueryClient();
@@ -189,7 +207,11 @@ export function useDeleteHolding() {
     mutationFn: async (id: number) => {
       unwrap(await supabase.from('holdings').delete().eq('id', id).select('id'));
     },
-    onSuccess: () => holdingsChanged(qc, userId),
+    onSuccess: () => {
+      holdingsChanged(qc, userId);
+      // 030: a linked unit's port is emptied by the DB trigger
+      void qc.invalidateQueries({ queryKey: ['fleet', userId] });
+    },
   });
 }
 
