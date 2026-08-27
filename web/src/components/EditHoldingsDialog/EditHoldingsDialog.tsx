@@ -183,7 +183,9 @@ export function EditHoldingsDialog({
                           disabled={busy}
                           onChange={(e) => setDraft(r.h.id, { q: e.target.value })}
                         >
-                          <option value="">—</option>
+                          {/* a banded material always has a quality: no "unset" choice;
+                              a row recorded without one keeps that only as what it is */}
+                          {r.h.quality === null && <option value="">—</option>}
                           {r.h.quality !== null && !qualityOptions.includes(r.h.quality) && (
                             <option value={String(r.h.quality)}>{r.h.quality} (off band)</option>
                           )}

@@ -37,7 +37,7 @@ it('a line goes dirty as you type, grows Save, and Save all wakes up; zero is no
 it('a quality off the band is offered only as what it already is', () => {
   render(<EditHoldingsDialog title="Iron" holdings={[{ id: 3, place: 'MIC-L5', quantity: 1.72, quality: 872, unit: 'scu' }]} allowQuality qualityOptions={[900, 874]} onClose={() => {}} />);
   const select = screen.getByLabelText('quality at MIC-L5') as HTMLSelectElement;
-  expect([...select.options].map((o) => o.textContent)).toEqual(['—', '872 (off band)', '900', '874']);
+  expect([...select.options].map((o) => o.textContent)).toEqual(['872 (off band)', '900', '874']);
   expect(select.value).toBe('872');
 });
 
