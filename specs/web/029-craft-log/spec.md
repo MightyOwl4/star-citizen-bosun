@@ -52,8 +52,10 @@ The product holding id is NOT stored — the log outlives the item.
   price is known, a rumour-voiced aUEC estimate.
 - Patch demarcation like the trade log. Filter: text over product and
   material names; patch chips.
-- Crafts from the same wishlist entry are visually grouped under the
-  entry's name when it is archived (a header row, not a batch entity).
+- **Batches are folded in the browser** (no DB entity): the crafts of
+  one wishlist entry, else the same recipe at the same slot mix on the
+  same day. A batch row reads `×N`; expand → totals invested across
+  the units and the units themselves, each undoable.
 
 ## Archive
 
@@ -63,8 +65,8 @@ The product holding id is NOT stored — the log outlives the item.
 - **Patch roll**: the wizard gains "archive fulfilled wishlist
   entries" (ticked by default). "Reset craft progress" stays for the
   wipe case; the two are mutually exclusive in the UI.
-- Reversible from the log: **Restore to wishlist** clears
-  `archived_at`.
+- Not reversible (user call 2026-08-27): wishing again is cheap; the
+  entry's crafts stay in the log regardless.
 
 ## Undo a craft
 

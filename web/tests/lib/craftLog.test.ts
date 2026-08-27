@@ -61,3 +61,23 @@ it('mix average and patch breaks', () => {
   // one patch only → no separators at all
   expect(withPatchBreaks(rows.slice(0, 2)).map((r) => r.patchBreak)).toEqual([null, null]);
 });
+
+it('batches: one wish = one batch; free crafts by recipe + mix + day; totals sum per material+quality', async () => {
+  const { batchCrafts, sumIngredients } = await import('@/lib/craftLog');
+  const base = { blueprint_uuid: BP, item_uuid: 'coda', quality: 900, location_uuid: null, recorded_build: '4.10', deducted: true, backfilled: false };
+  const rows = [
+    { ...base, id: 5, wishlist_entry_id: 7, slots: [{ ordinal: 0, quality: 900 }], crafted_at: '2026-08-27T12:00:00Z' },
+    { ...base, id: 4, wishlist_entry_id: null, slots: [{ ordinal: 0, quality: 900 }], crafted_at: '2026-08-27T11:00:00Z' },
+    { ...base, id: 3, wishlist_entry_id: 7, slots: [{ ordinal: 0, quality: 900 }], crafted_at: '2026-08-27T10:00:00Z' },
+    { ...base, id: 2, wishlist_entry_id: null, slots: [{ ordinal: 0, quality: 900 }], crafted_at: '2026-08-27T09:00:00Z' },
+    { ...base, id: 1, wishlist_entry_id: null, slots: [{ ordinal: 0, quality: 950 }], crafted_at: '2026-08-27T08:00:00Z' },
+  ];
+  const b = batchCrafts(rows);
+  expect(b.map((x) => [x.key, x.rows.map((r) => r.id)])).toEqual([
+    ['entry:7', [5, 3]],
+    [`free:${BP}|0:900:|2026-08-27`, [4, 2]],
+    [`free:${BP}|0:950:|2026-08-27`, [1]],
+  ]);
+  const line = (q: number, quantity: number) => ({ ordinal: 0, subjectUuid: 'iron', name: 'Iron', quality: q, quantity, unit: 'scu' as const });
+  expect(sumIngredients([[line(900, 0.5)], [line(900, 0.5)], [line(950, 0.25)]])).toEqual([line(950, 0.25), line(900, 1)]);
+});

@@ -83,3 +83,50 @@ export function withPatchBreaks<T extends Pick<CraftLogRow, 'recorded_build'>>(
     return { row, patchBreak: multi && p !== prev ? p : null };
   });
 }
+
+export interface CraftBatch {
+  key: string;
+  /** newest first, as listed */
+  rows: CraftLogRow[];
+}
+
+const dayOf = (iso: string): string => iso.slice(0, 10);
+const mixKey = (slots: readonly CraftLogSlot[]): string =>
+  [...slots]
+    .sort((a, b) => a.ordinal - b.ordinal)
+    .map((s) => `${s.ordinal}:${s.quality}:${s.material_uuid ?? ''}`)
+    .join(',');
+
+/**
+ * Fold crafts into batches in the browser (user call 2026-08-27: no
+ * batch entity in the DB). The crafts of one wishlist entry are one
+ * batch; free crafts batch by recipe + identical slot mix + day.
+ * Order follows the first (newest) row of each batch.
+ */
+export function batchCrafts(rows: readonly CraftLogRow[]): CraftBatch[] {
+  const by = new Map<string, CraftBatch>();
+  for (const r of rows) {
+    const key =
+      r.wishlist_entry_id !== null
+        ? `entry:${r.wishlist_entry_id}`
+        : `free:${r.blueprint_uuid}|${mixKey(r.slots)}|${dayOf(r.crafted_at)}`;
+    const b = by.get(key);
+    if (b) b.rows.push(r);
+    else by.set(key, { key, rows: [r] });
+  }
+  return [...by.values()];
+}
+
+/** totals per (subject, quality) across the units of a batch */
+export function sumIngredients(perUnit: readonly (readonly CraftIngredientLine[])[]): CraftIngredientLine[] {
+  const by = new Map<string, CraftIngredientLine>();
+  for (const lines of perUnit) {
+    for (const l of lines) {
+      const k = `${l.subjectUuid}:${l.quality}`;
+      const cur = by.get(k);
+      if (cur) cur.quantity = Math.round((cur.quantity + l.quantity) * 100) / 100;
+      else by.set(k, { ...l });
+    }
+  }
+  return [...by.values()].sort((a, b) => a.ordinal - b.ordinal || b.quality - a.quality);
+}

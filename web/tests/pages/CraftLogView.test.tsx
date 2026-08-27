@@ -12,13 +12,15 @@ const undo = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }));
 vi.mock('@/lib/api/craftLog', () => ({
   useCraftLog: () => ({
     data: [
+      // two units of the same wish → one batch ×2
+      { id: 3, blueprint_uuid: BP, item_uuid: CODA, quality: 907, slots: [{ ordinal: 0, quality: 850 }, { ordinal: 1, quality: 964, material_uuid: 'hadanite' }], location_uuid: 'loc-1', recorded_build: '4.10', wishlist_entry_id: 5, deducted: true, backfilled: false, crafted_at: '2026-08-27T11:00:00Z' },
       { id: 2, blueprint_uuid: BP, item_uuid: CODA, quality: 907, slots: [{ ordinal: 0, quality: 850 }, { ordinal: 1, quality: 964, material_uuid: 'hadanite' }], location_uuid: 'loc-1', recorded_build: '4.10', wishlist_entry_id: 5, deducted: true, backfilled: false, crafted_at: '2026-08-27T10:00:00Z' },
-      { id: 1, blueprint_uuid: BP, item_uuid: CODA, quality: 900, slots: [{ ordinal: 0, quality: 900 }], location_uuid: null, recorded_build: null, wishlist_entry_id: 5, deducted: true, backfilled: true, crafted_at: '2026-08-12T10:00:00Z' },
+      // a backfilled free craft, older patch → its own batch
+      { id: 1, blueprint_uuid: BP, item_uuid: CODA, quality: 900, slots: [{ ordinal: 0, quality: 900 }], location_uuid: null, recorded_build: null, wishlist_entry_id: null, deducted: true, backfilled: true, crafted_at: '2026-08-12T10:00:00Z' },
     ],
     isPending: false,
   }),
   useUndoCraft: () => undo,
-  useRestoreWishlistEntry: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
 const items = new Map<string, ItemRow>([[CODA, { uuid: CODA, name: 'Coda Pistol' } as ItemRow]]);
@@ -40,41 +42,41 @@ function wrapper({ children }: { children: ReactNode }) {
   );
 }
 
-it('lists crafts newest first, expands to the derived recipe, undo only on real rows', () => {
+it('folds crafts into batches, totals the recipe across units, undoes one unit at a time', () => {
   render(
     <CraftLogView
       itemsByUuid={items}
       materialsByUuid={materials}
       locationsByUuid={locations}
       options={options}
-      archivedEntries={[{ id: 5, blueprint_uuid: BP, preset_id: null, count: 2, crafted_count: 2, last_crafted_at: null, archived_at: '2026-08-27', tier: 0, position: 0 }]}
       book={buildPriceBook([], [], [])}
       buyUuids={(u) => [u]}
     />,
     { wrapper },
   );
-  expect(screen.getByText('2 crafts')).toBeInTheDocument();
-  // the archived wish heads its crafts once, with Restore
-  expect(screen.getByText(/archived wish · ×2 Coda Pistol/)).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Restore to wishlist' })).toBeInTheDocument();
+  expect(screen.getByText('3 crafts · 2 batches')).toBeInTheDocument();
+  expect(screen.getByText('×2')).toBeInTheDocument();
   // patch separators: 4.10 vs (unknown)
   expect(screen.getByText('4.10', { selector: 'div' })).toBeInTheDocument();
-  // the backfilled row is marked est.
   expect(screen.getByText('est.')).toBeInTheDocument();
-  // expand the real craft: recipe at the recorded qualities, the chosen gem
-  fireEvent.click(screen.getByText('q907'));
+  // expand the ×2 batch: totals are summed (2 × 0.5 SCU iron, 2 × 2 hadanite)
+  fireEvent.click(screen.getAllByText('q907')[0]);
   expect(screen.getByText('Hadanite')).toBeInTheDocument();
-  expect(screen.getByText('q964')).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Undo craft…' }));
+  expect(screen.getByText('4')).toBeInTheDocument();
+  expect(screen.getByText(/^1 SCU$/)).toBeInTheDocument();
+  // two units listed, each with its own undo; take the first
+  const undos = screen.getAllByRole('button', { name: 'Undo…' });
+  expect(undos).toHaveLength(2);
+  fireEvent.click(undos[0]);
   fireEvent.click(screen.getByRole('button', { name: 'Undo craft' }));
   expect(undo.mutate).toHaveBeenCalledWith(
-    { logId: 2, refunds: [
+    { logId: 3, refunds: [
       { materialUuid: 'iron', quality: 850, quantity: 0.5, unit: 'scu' },
       { materialUuid: 'hadanite', quality: 964, quantity: 2, unit: 'count' },
     ] },
     expect.anything(),
   );
-  // the backfilled row offers no undo
+  // the backfilled batch offers no undo
   fireEvent.click(screen.getByText('q900'));
-  expect(screen.queryByRole('button', { name: 'Undo craft…' })).toBeNull();
+  expect(screen.queryAllByRole('button', { name: 'Undo…' }).filter((b) => b.closest('li')?.textContent?.includes('est.'))).toHaveLength(0);
 });

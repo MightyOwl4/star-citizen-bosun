@@ -90,15 +90,16 @@ export function useUndoCraft() {
   });
 }
 
-/** archive (stamp) or restore (clear) a fulfilled wishlist entry */
-function useSetArchived(archived: boolean) {
+/** archive a fulfilled wishlist entry: it leaves the wishlist for
+ * good (user call 2026-08-27 — no restore; wishing again is cheap) */
+export function useArchiveWishlistEntry() {
   const userId = currentUserId();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (entryId: number): Promise<void> => {
       const r = await supabase
         .from('wishlist_entries')
-        .update({ archived_at: archived ? new Date().toISOString() : null })
+        .update({ archived_at: new Date().toISOString() })
         .eq('id', entryId)
         .eq('user_id', userId);
       if (r.error) throw new Error(r.error.message);
@@ -106,5 +107,3 @@ function useSetArchived(archived: boolean) {
     onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.wishlist(userId) }),
   });
 }
-export const useArchiveWishlistEntry = () => useSetArchived(true);
-export const useRestoreWishlistEntry = () => useSetArchived(false);

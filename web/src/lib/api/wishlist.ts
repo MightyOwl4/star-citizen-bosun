@@ -264,20 +264,3 @@ export function useSetWishlistOffset() {
   });
 }
 
-/** archived entries (029) — the craft log groups their crafts */
-export function useArchivedWishlist() {
-  const userId = currentUserId();
-  return useQuery({
-    queryKey: [...queryKeys.wishlist(userId), 'archived'] as const,
-    queryFn: (): Promise<WishlistEntryRow[]> =>
-      fetchAllPages((from, to) =>
-        supabase
-          .from('wishlist_entries')
-          .select('id, blueprint_uuid, preset_id, count, crafted_count, last_crafted_at, archived_at, tier, position')
-          .eq('user_id', userId)
-          .not('archived_at', 'is', null)
-          .order('archived_at', { ascending: false })
-          .range(from, to),
-      ),
-  });
-}

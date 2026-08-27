@@ -9,7 +9,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, NavLink, useParams } from 'react-router';
 import { useArchiveWishlistEntry } from '@/lib/api/craftLog';
-import { useArchivedWishlist } from '@/lib/api/wishlist';
 import { CraftLogView } from './CraftLogView';
 import { useGameVersion } from '@/app/gameVersion';
 import { Loading } from '@/components/Loading/Loading';
@@ -98,7 +97,6 @@ export function WishlistPage() {
   const commodityQ = useCommodityAverages();
   const estimatesQ = useMarketEstimates();
   const locationsQ = useLocations(versionId);
-  const archivedQ = useArchivedWishlist();
   const archive = useArchiveWishlistEntry();
   const blueprints = blueprintsQ.data ?? [];
   const items = itemsQ.data ?? [];
@@ -304,7 +302,6 @@ export function WishlistPage() {
           materialsByUuid={materialsByUuid}
           locationsByUuid={locationsByUuid}
           options={options}
-          archivedEntries={archivedQ.data ?? []}
           book={book}
           buyUuids={buyUuids}
         />

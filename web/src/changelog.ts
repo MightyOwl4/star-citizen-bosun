@@ -33,7 +33,8 @@ export const CHANGELOG: ChangelogEntry[] = [
         items: [
           'Every craft is now a fact of its own: the Wishlist gets a Craft log tab — product, quality achieved (the slot mix on hover), where, under which patch, when — independent of where the item went afterwards. Expand a row for what the recipe consumed at those qualities and a rumour-voiced aUEC figure.',
           'Undo craft: the unit leaves the stash, the materials come back at the recorded qualities (if they were taken), the wish counts one fewer — or it refuses, when the unit is no longer where it was made.',
-          'Fulfilled wishes can be archived: they leave the wishlist and group their crafts in the log; Restore brings one back. The patch-roll wizard archives fulfilled wishes by default.',
+          'Fulfilled wishes can be archived: they leave the wishlist for good (wishing again is one click); their crafts stay in the log. The patch-roll wizard archives fulfilled wishes by default.',
+          'Crafts fold into batches on the page — the crafts of one wish, or the same recipe at the same mix on the same day — with totals invested across the batch and the units listed beneath.',
           'Crafts made before the log existed are reconstructed from the wishlist at their preset qualities and marked "est." — nothing is invented as fact, and they cannot be undone.',
         ],
       },
