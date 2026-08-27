@@ -6,7 +6,9 @@ export function isAuthExpiry(err: unknown): boolean {
   const e = err as { status?: number; code?: string; message?: string } | null;
   if (!e) return false;
   if (e.status === 401 || e.code === 'PGRST301') return true;
-  return /jwt expired|invalid jwt|refresh token/i.test(e.message ?? '');
+  // any JWT complaint is the session, not the code: expired, invalid,
+  // "issued at future" (the visitor's clock is behind — BOSUN-3)
+  return /\bjwt\b|refresh token/i.test(e.message ?? '');
 }
 
 /** every failed read or write lands in one place (028) — the key

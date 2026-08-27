@@ -37,6 +37,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           'Crafts made before the log existed are reconstructed from the wishlist at their preset qualities and marked "est." — nothing is invented as fact, and they cannot be undone.',
         ],
       },
+      {
+        heading: 'Under the hood',
+        items: [
+          'Error reporting only speaks from production builds (the dev server was chatting about hot reloads), and a visitor whose clock is behind ("JWT issued at future") is a session hiccup, not a bug report.',
+        ],
+      },
     ],
   },
   {

@@ -19,6 +19,7 @@ it('reports failed queries with their key, skipping auth expiry', () => {
 it('recognises the session-state errors that are not bugs', () => {
   expect(isAuthExpiry(new Error('JWT expired'))).toBe(true);
   expect(isAuthExpiry({ status: 401, message: 'x' })).toBe(true);
+  expect(isAuthExpiry(new Error('JWT issued at future'))).toBe(true);
   expect(isAuthExpiry(new Error('row violates RLS'))).toBe(false);
 });
 
