@@ -33,11 +33,14 @@ do once you have pulled a component.
 
 ## Where
 
-- The three *by location* dialogs (Materials, Stash, Commodities) list
-  the holdings behind the row, one line each, with an inline editor:
-  quantity (+ quality for materials), Save, and ✕ → confirm popup.
-  A Stash line equipped on a ship says so ("equipped on <ship> — the
-  port will be left empty").
+- The *by location* dialogs stay read-only (they get crowded). Each
+  row gains a **pencil** next to the location pin → the **Edit
+  holdings** dialog: one line per holding (place · quantity, + quality
+  for materials), inline. A line goes dirty as you type and grows a
+  Save button (icon + "Save"); a bin icon per line is always there
+  (confirm popup). Footer: **Save all**, disabled until at least one
+  line is dirty. A Stash line equipped on a ship says so, and the
+  confirm warns the port will be left empty.
 - Quality edits merge: setting a material row to a quality that
   already exists at that location folds the two rows into one (the
   merge-on-entry key, server-side).

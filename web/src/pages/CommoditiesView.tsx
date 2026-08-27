@@ -13,7 +13,8 @@ import {
   type CommodityStockRow,
 } from '@/lib/commodities';
 import { displayMaterialName } from '@/lib/elementCodes';
-import { HoldingEditor } from '@/components/HoldingEditor/HoldingEditor';
+import { EditHoldingsDialog } from '@/components/EditHoldingsDialog/EditHoldingsDialog';
+import { PencilIcon } from '@/components/Icons/Icons';
 import { formatQty } from '@/lib/quantity';
 import type { LocationRow } from '@/types/crafting';
 import styles from './CommoditiesView.module.scss';
@@ -60,20 +61,15 @@ function LocationsDialog({
             ✕
           </button>
         </header>
-        {/* one line per holding, in the row's own qty-desc location order (030) */}
-        {row.perLocation.flatMap((c) =>
-          row.entries
-            .filter((e) => e.locationUuid === c.locationUuid)
-            .map((e) => (
-              <div key={e.holdingId} className={styles.locRow}>
-                <span className={styles.locName}>{name(c.locationUuid)}</span>
-                <HoldingEditor
-                  holding={{ id: e.holdingId, quantity: e.quantity, quality: e.quality, unit: row.unit }}
-                  label={`${displayMaterialName(row.material.name)} at ${name(c.locationUuid)}`}
-                />
-              </div>
-            )),
-        )}
+        {/* perLocation already carries the row's own qty-desc order */}
+        {row.perLocation.map((c) => (
+          <div key={c.locationUuid} className={styles.locRow}>
+            <span className={styles.locName}>{name(c.locationUuid)}</span>
+            <span className={styles.locCount}>
+              {formatQty(c.quantity)} {unitLabel(row.unit)}
+            </span>
+          </div>
+        ))}
         <div className={styles.dialogTotal}>
           <span>total</span>
           <span className={styles.locCount}>
@@ -93,6 +89,7 @@ export function CommoditiesView({
   locationsByUuid: Map<string, LocationRow>;
 }) {
   const [dialogRow, setDialogRow] = useState<CommodityStockRow | null>(null);
+  const [editRow, setEditRow] = useState<CommodityStockRow | null>(null);
   const name = (uuid: string) => locationsByUuid.get(uuid)?.name ?? '(unknown location)';
 
   return (
@@ -155,6 +152,14 @@ export function CommoditiesView({
                     >
                       <PinIcon />
                     </button>
+                    <button
+                      className={styles.listBtn}
+                      title="edit holdings"
+                      disabled={r.entries.length === 0}
+                      onClick={() => setEditRow(r)}
+                    >
+                      <PencilIcon size={16} />
+                    </button>
                   </td>
                 </tr>
               );
@@ -168,6 +173,15 @@ export function CommoditiesView({
           row={dialogRow}
           locationsByUuid={locationsByUuid}
           onClose={() => setDialogRow(null)}
+        />
+      )}
+      {editRow && (
+        <EditHoldingsDialog
+          title={displayMaterialName(editRow.material.name)}
+          holdings={(rows.find((r) => r.material.uuid === editRow.material.uuid) ?? editRow).entries.map((e) => ({
+            id: e.holdingId, place: name(e.locationUuid), quantity: e.quantity, quality: e.quality, unit: editRow.unit,
+          }))}
+          onClose={() => setEditRow(null)}
         />
       )}
     </>

@@ -158,3 +158,15 @@ export function CommunityIcon({ size = 24, className }: IconProps) {
     </svg>
   );
 }
+
+/** Pencil — edit the holdings behind an inventory row (030). */
+export function PencilIcon({ size = 24, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden className={className}>
+      <g {...strokeProps}>
+        <path d="M22,78 L26,60 L66,20 L80,34 L40,74 Z" />
+        <path d="M58,28 L72,42" />
+      </g>
+    </svg>
+  );
+}

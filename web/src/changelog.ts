@@ -31,7 +31,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       {
         heading: 'Storage',
         items: [
-          'Holdings can be edited and deleted at last — from the "by location" dialogs on Materials, Stash and Commodities, one line per holding. Edits stay small on purpose: quantity for items and commodities, quantity and quality for crafting materials (a quality change folds into the row already at that quality). Delete asks first.',
+          'Holdings can be edited and deleted at last: a pencil next to the location pin on Materials, Stash and Commodities opens the row\'s holdings, one line each. Change a value and the line grows a Save button; "Save all" wakes up in the footer; a bin icon (with a confirm) is always there. Edits stay small on purpose: quantity for items and commodities, quantity and quality for crafting materials (a quality change folds into the row already at that quality).',
           'Deleting a unit that sits on a ship\'s port empties that port — the dialog says which ship before you confirm.',
         ],
       },

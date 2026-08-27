@@ -2,10 +2,10 @@
 
 - [x] T01 Migration 00056: nullable `fleet_loadout.item_uuid` (= empty),
       `empty_ports_of_holding` trigger, `set_holding()` RPC. Prod + dev.
-- [x] T02 `useSetHolding`; `HoldingEditor` component (qty / qty+quality,
-      Save, ✕ + confirm, "on <ship>").
-- [x] T03 The three by-location dialogs list holdings with the editor;
-      commodity rows carry `entries`.
+- [x] T02 `useSetHolding`; `EditHoldingsDialog` (one line per holding,
+      dirty → Save, bin + confirm, Save all; "on <ship>").
+- [x] T03 Pencil next to the pin on the three views opens it; the
+      by-location dialogs stay read-only; commodity rows carry `entries`.
 - [x] T04 Fleet: unequip → empty row; equip dialog "Stock" restore;
       nullable item across loadout/share/ship pages; invariants skip empty.
 - [x] T05 Tests (loadout empty row, HoldingEditor, commodities fixture),

@@ -11,7 +11,8 @@ import { holdingLocationUnknown, unparsableBuild } from '@/lib/invariants';
 import { reportInvariant } from '@/lib/report';
 import { shipDisplayName, useFleet, useFleetLoadouts } from '@/lib/api/fleet';
 import { TierMark } from '@/components/TierMark/TierMark';
-import { HoldingEditor } from '@/components/HoldingEditor/HoldingEditor';
+import { EditHoldingsDialog } from '@/components/EditHoldingsDialog/EditHoldingsDialog';
+import { PencilIcon } from '@/components/Icons/Icons';
 import { Loading } from '@/components/Loading/Loading';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -80,17 +81,17 @@ function PinIcon() {
 function LocationsDialog({
   row,
   placeNames,
-  equippedOn,
   onClose,
 }: {
   row: StashRow;
   placeNames: Map<string, PlaceName>;
-  /** holding id → the ship it is equipped on (030) */
-  equippedOn: Map<number, string>;
   onClose: () => void;
 }) {
   const name = (uuid: string) => placeLabel(placeNames, uuid);
-  const entries = [...row.entries].sort((a, b) => name(a.locationUuid).localeCompare(name(b.locationUuid)));
+  const byLocation = new Map<string, number>();
+  for (const e of row.entries) {
+    byLocation.set(e.locationUuid, (byLocation.get(e.locationUuid) ?? 0) + e.quantity);
+  }
   return (
     <div className={styles.overlay} onClick={onClose}>
       <div
@@ -108,17 +109,14 @@ function LocationsDialog({
             ✕
           </button>
         </header>
-        {/* one line per holding (030): edit the count, or delete */}
-        {entries.map((e) => (
-          <div key={e.holdingId} className={styles.locRow}>
-            <span className={styles.locName}>{name(e.locationUuid)}</span>
-            <HoldingEditor
-              holding={{ id: e.holdingId, quantity: e.quantity, quality: row.quality, unit: 'count' }}
-              label={`${row.name}${row.quality !== null ? ` q${row.quality}` : ''} at ${name(e.locationUuid)}`}
-              equippedOn={equippedOn.get(e.holdingId)}
-            />
-          </div>
-        ))}
+        {[...byLocation.entries()]
+          .sort(([a], [b]) => name(a).localeCompare(name(b)))
+          .map(([uuid, qty]) => (
+            <div key={uuid} className={styles.locRow}>
+              <span className={styles.locName}>{name(uuid)}</span>
+              <span className={styles.locCount}>× {formatQty(qty)}</span>
+            </div>
+          ))}
       </div>
     </div>
   );
@@ -153,6 +151,7 @@ export function StashPage() {
   const navigate = useNavigate();
   const [bulkOpen, setBulkOpen] = useState(false);
   const [dialogRow, setDialogRow] = useState<StashRow | null>(null);
+  const [editRow, setEditRow] = useState<StashRow | null>(null);
 
   const rows = useMemo(
     () => aggregateStash(holdings, items, blueprints, slots, modifiers, properties, slotQualities),
@@ -376,6 +375,16 @@ export function StashPage() {
                     >
                       <PinIcon />
                     </button>
+                    <button
+                      className={styles.listBtn}
+                      title="edit holdings"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setEditRow(r);
+                      }}
+                    >
+                      <PencilIcon size={16} />
+                    </button>
                   </td>
                 </tr>
               ))}
@@ -410,8 +419,21 @@ export function StashPage() {
         <LocationsDialog
           row={dialogRow}
           placeNames={placeNames}
-          equippedOn={equippedOn}
           onClose={() => setDialogRow(null)}
+        />
+      )}
+      {editRow && (
+        <EditHoldingsDialog
+          title={`${editRow.name}${editRow.quality !== null ? ` · q${editRow.quality}` : ''}`}
+          holdings={(rows.find((r) => r.key === editRow.key) ?? editRow).entries.map((e) => ({
+            id: e.holdingId,
+            place: placeLabel(placeNames, e.locationUuid),
+            quantity: e.quantity,
+            quality: editRow.quality,
+            unit: 'count' as const,
+            equippedOn: equippedOn.get(e.holdingId),
+          }))}
+          onClose={() => setEditRow(null)}
         />
       )}
 
