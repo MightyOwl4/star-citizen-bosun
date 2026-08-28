@@ -93,10 +93,16 @@ export interface ScmdbCrafting {
 }
 
 /**
- * Fetch the current-version dumps. Returns null on any failure — the
- * wiki sync must never fail because scmdb is unreachable.
+ * Fetch the current-version dumps. Discovery goes through the documented
+ * manifest (`latest.json`, schema 2, per-channel file map — see
+ * scmdb.net/docs/sync-sink-schema.md §7); the pre-manifest
+ * `game-versions.json` stays as a fallback. Returns null on any failure —
+ * the wiki sync must never fail because scmdb is unreachable.
  */
-export async function fetchScmdbCrafting(base = BASE): Promise<ScmdbCrafting | null> {
+export async function fetchScmdbCrafting(
+  base = BASE,
+  channel: 'live' | 'ptu' = 'live',
+): Promise<ScmdbCrafting | null> {
   try {
     const get = async (url: string) => {
       const res = await fetch(url, {
@@ -105,16 +111,36 @@ export async function fetchScmdbCrafting(base = BASE): Promise<ScmdbCrafting | n
       if (!res.ok) throw new Error(`GET ${url} -> ${res.status}`);
       return res.json();
     };
-    const versions = z
-      .array(z.object({ version: z.string() }))
-      .parse(await get(`${base}/game-versions.json`));
-    const v = versions[0]?.version;
-    if (!v) return null;
+    let files: { blueprints: string; items: string } | null = null;
+    try {
+      const manifest = z
+        .object({
+          schema: z.number(),
+          channels: z.record(
+            z.string(),
+            z.object({
+              version: z.string(),
+              files: z.object({ crafting_blueprints: z.string(), crafting_items: z.string() }),
+            }),
+          ),
+        })
+        .parse(await get(`${base}/latest.json`));
+      const ch = manifest.channels[channel];
+      if (ch) files = { blueprints: ch.files.crafting_blueprints, items: ch.files.crafting_items };
+    } catch (e) {
+      console.warn(`[sync] scmdb manifest unavailable, trying legacy index: ${(e as Error).message}`);
+    }
+    if (!files) {
+      const versions = z
+        .array(z.object({ version: z.string() }))
+        .parse(await get(`${base}/game-versions.json`));
+      const v = versions[0]?.version;
+      if (!v) return null;
+      files = { blueprints: `crafting_blueprints-${v}.json`, items: `crafting_items-${v}.json` };
+    }
     return {
-      blueprints: scmdbBlueprintsSchema.parse(
-        await get(`${base}/crafting_blueprints-${v}.json`),
-      ),
-      items: scmdbItemsSchema.parse(await get(`${base}/crafting_items-${v}.json`)),
+      blueprints: scmdbBlueprintsSchema.parse(await get(`${base}/${files.blueprints}`)),
+      items: scmdbItemsSchema.parse(await get(`${base}/${files.items}`)),
     };
   } catch (e) {
     console.warn(`[sync] scmdb source unavailable, skipping: ${(e as Error).message}`);

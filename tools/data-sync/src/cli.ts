@@ -173,7 +173,7 @@ if (args['no-enrich']) {
   );
 
   console.log(`[sync] pulling scmdb crafting dumps…`);
-  const scmdb = await fetchScmdbCrafting();
+  const scmdb = await fetchScmdbCrafting(undefined, channel === 'PTU' ? 'ptu' : 'live');
   if (!scmdb) scmdbUnavailable = true;
   if (scmdb) {
     const dropped = extractCrafting(snapshot, scmdb);

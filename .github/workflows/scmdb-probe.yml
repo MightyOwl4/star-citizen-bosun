@@ -10,7 +10,8 @@ jobs:
     steps:
       - name: probe scmdb with three user agents
         run: |
-          U=https://scmdb.net/data/game-versions.json
+          for U in https://scmdb.net/data/latest.json https://scmdb.net/data/game-versions.json https://scmdb.net/data/crafting_blueprints-4.10.0-live.12519617.json; do
+          echo "=== $U"
           for ua in \
             'Bosun (github.com/MightyOwl4/star-citizen-bosun)' \
             'curl/8.5.0' \
@@ -19,5 +20,7 @@ jobs:
             code=$(curl -s -o /dev/null -w '%{http_code}' -A "$ua" -H 'accept: application/json' "$U")
             echo "$code  <- $ua"
           done
+          done
+          U=https://scmdb.net/data/latest.json
           echo "--- server headers (browser UA) ---"
           curl -s -D - -o /dev/null -A 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/128.0' "$U" | head -20
