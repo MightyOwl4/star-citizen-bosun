@@ -24,6 +24,26 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.6.7',
+    date: '2026-08-28',
+    title: 'Lost & found',
+    sections: [
+      {
+        heading: 'Storage',
+        items: [
+          'Storage gets a History tab: every change to an item holding, newest first, with why it happened as a chip (added, edited, trade, transit, crafted, craft undone, patch roll, equip, lost), a link to the deal, transit or craft behind it, and the note left on a write-off. Filter by item, by channel, or hit "Lost" for the MIA list; the clock icon on a Stash row opens the tab on that item. Materials and commodities are consumables and stay out of it.',
+          'Declare lost: the honest verb for gear the game took. Edit holdings on a Stash row now offers "Lost…" beside the bin (how many, and a note); a ship page with your parts aboard offers "Declare lost…" for all of them at once — the ports empty, the hull stays registered for insurance. Neither is a delete (a correction) nor a sale.',
+        ],
+      },
+      {
+        heading: 'Under the hood',
+        items: [
+          'The 4.10 dataset carries real 4.10 crafting data (ore pods, mining modules, the new armor sets). The recipe source blocks datacenter addresses, so the scheduled sync now carries crafting forward and a home-side refresh replaces it in place; a within-patch recipe tweak arrives the same way.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.6.6',
     date: '2026-08-27',
     title: 'Housekeeping',
