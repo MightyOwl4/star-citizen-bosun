@@ -67,6 +67,8 @@ export const queryKeys = {
       ['crafting', versionId, 'vehicle', vehicleUuid, 'stats'] as const,
   },
   fleet: (userId: string) => ['fleet', userId] as const,
+  // the holdings audit log read back for items (031)
+  history: (userId: string) => ['history', userId] as const,
   fleetLoadout: (userId: string, shipId: string) => ['fleet', userId, 'loadout', shipId] as const,
   fleetShare: (userId: string, shipId: string) => ['fleet', userId, 'share', shipId] as const,
   // the public view — keyed by slug alone, no user in sight

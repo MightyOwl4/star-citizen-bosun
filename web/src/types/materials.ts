@@ -1,5 +1,31 @@
 // Row shapes for feature 002 (supabase/migrations/00006).
 
+/** one audit row of the holdings log (00006; channel-decorated by 00057, 031) */
+export interface HoldingChangeRow {
+  id: number;
+  item_uuid: string | null;
+  location_uuid: string;
+  quality: number | null;
+  change: 'created' | 'updated' | 'deleted';
+  quantity_before: number | null;
+  quantity_after: number | null;
+  channel:
+    | 'added'
+    | 'edited'
+    | 'deleted'
+    | 'trade'
+    | 'transit'
+    | 'craft'
+    | 'uncraft'
+    | 'patch'
+    | 'equip'
+    | 'lost';
+  ref_kind: 'trade' | 'transit' | 'craft' | null;
+  ref_id: number | null;
+  note: string | null;
+  changed_at: string;
+}
+
 export interface HoldingRow {
   id: number;
   user_id: string;

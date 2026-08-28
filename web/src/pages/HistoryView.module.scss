@@ -1,0 +1,222 @@
+@use '../styles/mixins';
+
+.panel {
+  @include mixins.panel;
+
+  padding: var(--space-3) var(--space-4);
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.title {
+  @include mixins.section-label;
+
+  font-size: 0.92rem;
+}
+
+.meta,
+.hint {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.meta {
+  margin-inline-start: auto;
+  font-family: var(--font-mono);
+}
+
+.hint {
+  padding: var(--space-2);
+}
+
+.filterBar {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: var(--space-2);
+}
+
+.filterLabel {
+  @include mixins.section-label;
+}
+
+.search,
+.channelSelect {
+  @include mixins.control;
+
+  width: auto;
+  flex: 0 0 auto;
+}
+
+.search {
+  min-width: 14em;
+}
+
+.quick,
+.quickActive {
+  @include mixins.chip;
+
+  cursor: pointer;
+}
+
+.quickActive {
+  @include mixins.chip-active;
+}
+
+.quickCount {
+  margin-inline-start: 0.4em;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+.itemChip {
+  @include mixins.chip;
+  @include mixins.chip-active;
+
+  cursor: pointer;
+}
+
+.tableWrap {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+
+  th {
+    @include mixins.section-label;
+
+    text-align: left;
+    padding: var(--space-1) var(--space-2);
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  td {
+    padding: var(--space-1) var(--space-2);
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+    vertical-align: top;
+  }
+}
+
+.row:hover td {
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+}
+
+.whenCol {
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.itemBtn {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+
+  &:hover {
+    color: var(--accent);
+  }
+}
+
+.q {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+}
+
+.deltaCol {
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.deltaPlus {
+  color: var(--success);
+}
+
+.deltaMinus {
+  color: var(--danger);
+}
+
+.deltaZero,
+.after {
+  color: var(--text-secondary);
+}
+
+.after {
+  font-size: 0.78rem;
+}
+
+.chipNeutral,
+.chipTrade,
+.chipTransit,
+.chipCraft,
+.chipPatch,
+.chipEquip,
+.chipLost {
+  @include mixins.chip;
+
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.chipTrade {
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.chipTransit {
+  border-color: var(--accent-ledger);
+  color: var(--accent-ledger);
+}
+
+.chipCraft {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.chipPatch {
+  border-color: var(--warning);
+  color: var(--warning);
+}
+
+.chipEquip {
+  border-color: var(--text-secondary);
+}
+
+.chipLost {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.refLink {
+  margin-inline-start: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+
+  &:hover {
+    color: var(--accent);
+  }
+}
+
+.noteCol {
+  color: var(--text-secondary);
+  max-width: 28ch;
+}

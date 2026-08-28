@@ -27,6 +27,7 @@ import { SharedShipPage } from '@/pages/SharedShipPage';
 import { MaterialsPage } from '@/pages/MaterialsPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { RefinementPage } from '@/pages/RefinementPage';
+import { HistoryPage } from '@/pages/HistoryPage';
 import { CapturePage } from '@/pages/CapturePage';
 import { PrivacyPage } from '@/pages/PrivacyPage';
 import { TermsPage } from '@/pages/TermsPage';
@@ -68,6 +69,10 @@ export function App() {
         <Route
           path="/storage/refinement"
           element={<RequireAuth><RefinementPage /></RequireAuth>}
+        />
+        <Route
+          path="/storage/history"
+          element={<RequireAuth><HistoryPage /></RequireAuth>}
         />
         <Route
           path="/crafting"
