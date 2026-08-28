@@ -11,6 +11,7 @@ import { fetchAllPages } from '@/lib/api/paging';
 import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
 import { holdingsChanged } from '@/lib/api/holdingsMutations';
+import { withChannel, transitRef, type ChangeContext } from '@/lib/api/channel';
 import {
   cargoFromPicks,
   planHoldingDecrements,
@@ -89,8 +90,9 @@ async function insertTransit(
 export async function mergeCargoIntoHoldings(
   cargo: CargoDraft,
   locationUuid: string,
+  ctx: ChangeContext = { channel: 'added' },
 ): Promise<void> {
-  const { error } = await supabase.rpc('upsert_holding', {
+  const { error } = await withChannel(supabase.rpc('upsert_holding', {
     p_material_uuid: cargo.material_uuid,
     p_item_uuid: cargo.item_uuid,
     p_location_uuid: locationUuid,
@@ -98,7 +100,7 @@ export async function mergeCargoIntoHoldings(
     p_quantity: cargo.quantity,
     p_unit: cargo.unit,
     p_recorded_build: cargo.recorded_build,
-  });
+  }), ctx);
   if (error) throw new Error(error.message);
 }
 
@@ -121,7 +123,7 @@ export function useCreateTransit() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: CreateTransitInput) => {
-      await insertTransit(
+      const transitId = await insertTransit(
         userId,
         {
           means: input.means,
@@ -131,16 +133,16 @@ export function useCreateTransit() {
         },
         cargoFromPicks(input.picks),
       );
+      const ctx = transitRef(transitId);
       for (const d of planHoldingDecrements(input.picks)) {
         if (d.quantity === null) {
-          unwrap(await supabase.from('holdings').delete().eq('id', d.id).select('id'));
+          unwrap(await withChannel(supabase.from('holdings').delete().eq('id', d.id).select('id'), ctx));
         } else {
           unwrap(
-            await supabase
-              .from('holdings')
-              .update({ quantity: d.quantity })
-              .eq('id', d.id)
-              .select('id'),
+            await withChannel(
+              supabase.from('holdings').update({ quantity: d.quantity }).eq('id', d.id).select('id'),
+              ctx,
+            ),
           );
         }
       }
@@ -168,7 +170,7 @@ export function useCompleteTransit() {
   return useMutation({
     mutationFn: async (transit: Transit) => {
       for (const c of transit.cargo) {
-        await mergeCargoIntoHoldings(c, transit.destination_uuid);
+        await mergeCargoIntoHoldings(c, transit.destination_uuid, transitRef(transit.id));
       }
       unwrap(
         await supabase

@@ -8,6 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
 import { fetchAllPages } from '@/lib/api/paging';
 import { holdingsChanged } from '@/lib/api/holdingsMutations';
+import { withChannel } from '@/lib/api/channel';
 import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
 import type { CompositionRow, HoldingRow, QualityTierRow } from '@/types/materials';
@@ -150,7 +151,7 @@ export function useUpsertHolding() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: UpsertHoldingInput) => {
-      const { error } = await supabase.rpc('upsert_holding', {
+      const { error } = await withChannel(supabase.rpc('upsert_holding', {
         p_material_uuid: input.material_uuid,
         p_item_uuid: input.item_uuid,
         p_location_uuid: input.location_uuid,
@@ -158,7 +159,7 @@ export function useUpsertHolding() {
         p_quantity: round2(input.quantity),
         p_unit: input.unit,
         p_recorded_build: input.recorded_build,
-      });
+      }), { channel: 'added' });
       if (error) throw new Error(error.message);
     },
     onSuccess: () => holdingsChanged(qc, userId),
@@ -205,7 +206,7 @@ export function useDeleteHolding() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (id: number) => {
-      unwrap(await supabase.from('holdings').delete().eq('id', id).select('id'));
+      unwrap(await withChannel(supabase.from('holdings').delete().eq('id', id).select('id'), { channel: 'deleted' }));
     },
     onSuccess: () => {
       holdingsChanged(qc, userId);

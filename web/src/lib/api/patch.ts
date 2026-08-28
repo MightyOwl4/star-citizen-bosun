@@ -6,6 +6,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
+import { withChannel } from '@/lib/api/channel';
 import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
 
@@ -73,7 +74,7 @@ export function useRollPatch() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: RollPatchInput): Promise<RollPatchReceipt> => {
-      const { data, error } = await supabase.rpc('roll_patch', {
+      const { data, error } = await withChannel(supabase.rpc('roll_patch', {
         p_home_location: input.homeLocationUuid,
         p_delete_materials: input.deleteMaterials,
         p_delete_gems: input.deleteGems,
@@ -82,7 +83,7 @@ export function useRollPatch() {
         p_reset_wishlist: input.resetWishlist,
         p_parts_stay_aboard: input.partsStayAboard,
         p_archive_fulfilled: input.archiveFulfilled,
-      });
+      }), { channel: 'patch' });
       if (error) throw new Error(error.message);
       return data as RollPatchReceipt;
     },
