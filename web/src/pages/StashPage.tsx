@@ -9,8 +9,10 @@
 import { buildPlaceNames, placeLabel, type PlaceName } from '@/lib/locationNames';
 import { holdingLocationUnknown, unparsableBuild } from '@/lib/invariants';
 import { reportInvariant } from '@/lib/report';
-import { useFleet } from '@/lib/api/fleet';
+import { shipDisplayName, useFleet, useFleetLoadouts } from '@/lib/api/fleet';
 import { TierMark } from '@/components/TierMark/TierMark';
+import { EditHoldingsDialog } from '@/components/EditHoldingsDialog/EditHoldingsDialog';
+import { PencilIcon } from '@/components/Icons/Icons';
 import { Loading } from '@/components/Loading/Loading';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -149,6 +151,7 @@ export function StashPage() {
   const navigate = useNavigate();
   const [bulkOpen, setBulkOpen] = useState(false);
   const [dialogRow, setDialogRow] = useState<StashRow | null>(null);
+  const [editRow, setEditRow] = useState<StashRow | null>(null);
 
   const rows = useMemo(
     () => aggregateStash(holdings, items, blueprints, slots, modifiers, properties, slotQualities),
@@ -158,6 +161,15 @@ export function StashPage() {
   // 027: holdings aboard a ship name the ship, not "(unknown location)"
   const { data: fleet = [] } = useFleet();
   const { data: vehicles = [] } = useVehicles(versionId);
+  // 030: a unit backing a port says which ship — deleting it empties the port
+  const { data: allLoadouts = [] } = useFleetLoadouts();
+  const equippedOn = useMemo(() => {
+    const shipName = new Map(fleet.map((s) => [s.id, shipDisplayName(s, vehicles.find((v) => v.uuid === s.vehicle_uuid))]));
+    const by = new Map<number, string>();
+    for (const l of allLoadouts) if (l.holding_id !== null) by.set(l.holding_id, shipName.get(l.ship_id) ?? 'a ship');
+    return by;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fleet, allLoadouts, vehicles]);
   const placeNames = useMemo(
     () => buildPlaceNames(locations, fleet, new Map(vehicles.map((v) => [v.uuid, v]))),
     [locations, fleet, vehicles],
@@ -363,6 +375,16 @@ export function StashPage() {
                     >
                       <PinIcon />
                     </button>
+                    <button
+                      className={styles.listBtn}
+                      title="edit holdings"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setEditRow(r);
+                      }}
+                    >
+                      <PencilIcon size={16} />
+                    </button>
                   </td>
                 </tr>
               ))}
@@ -398,6 +420,21 @@ export function StashPage() {
           row={dialogRow}
           placeNames={placeNames}
           onClose={() => setDialogRow(null)}
+        />
+      )}
+      {editRow && (
+        <EditHoldingsDialog
+          title={editRow.name}
+          holdings={(rows.find((r) => r.key === editRow.key) ?? editRow).entries.map((e) => ({
+            id: e.holdingId,
+            item: `${editRow.name}${editRow.quality !== null ? ` q${editRow.quality}` : ''}`,
+            place: placeLabel(placeNames, e.locationUuid),
+            quantity: e.quantity,
+            quality: editRow.quality,
+            unit: 'count' as const,
+            equippedOn: equippedOn.get(e.holdingId),
+          }))}
+          onClose={() => setEditRow(null)}
         />
       )}
 

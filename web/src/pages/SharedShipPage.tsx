@@ -95,7 +95,7 @@ export function SharedShipPage() {
   const holderUuids = useMemo(
     () => [
       ...ports.map((p) => p.equipped_item_uuid).filter((u): u is string => u !== null),
-      ...loadout.map((l) => l.item_uuid),
+      ...loadout.map((l) => l.item_uuid).filter((u): u is string => u !== null),
     ],
     [ports, loadout],
   );

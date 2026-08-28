@@ -89,6 +89,15 @@ describe('loadoutView', () => {
     ]);
     expect(childViews(v, '10').map((c) => c.slot.key)).toEqual(['10/0', '10/1', '10/2']);
   });
+
+  it('a row without an item is an EMPTY port (030): bare, not stock — and its modules are gone', () => {
+    const empty: FleetLoadoutRow = { ship_id: SHIP, slot_key: '10', item_uuid: null, holding_id: null, quality: null, updated_at: '' };
+    const v = loadoutView(ports, [empty], items, itemPorts);
+    expect(v.map((x) => [x.slot.key, x.equipped?.source ?? null])).toEqual([
+      ['3', 'stock'],
+      ['10', null],
+    ]);
+  });
 });
 
 describe('candidates', () => {

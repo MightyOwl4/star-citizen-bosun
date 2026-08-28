@@ -1,5 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
+
+// the per-holding editor (030) mutates through these — no client here
+vi.mock('@/lib/api/materials', () => ({
+  useSetHolding: () => ({ mutate: vi.fn(), isPending: false }),
+  useDeleteHolding: () => ({ mutate: vi.fn(), isPending: false }),
+}));
 import { CommoditiesView } from '@/pages/CommoditiesView';
 import { LOCATION_CELL_CAP, type CommodityStockRow } from '@/lib/commodities';
 import type { LocationRow, MaterialRow } from '@/types/crafting';
@@ -36,6 +42,7 @@ const cells = (n: number) =>
 const row = (uuid: string, name: string, n: number, unit: 'scu' | 'count' = 'scu'): CommodityStockRow => ({
   material: mat(uuid, name),
   unit,
+  entries: cells(n).map((c, i) => ({ holdingId: i + 1, locationUuid: c.locationUuid, quality: null, quantity: c.quantity })),
   scope: 'all',
   perLocation: cells(n),
   total: (n * (n + 1)) / 2,
@@ -75,7 +82,7 @@ describe('CommoditiesView', () => {
   it('empty rows show a muted total and a disabled pin', () => {
     render(
       <CommoditiesView
-        rows={[{ material: mat('m-1', 'Argon (Gas)'), unit: 'scu', scope: 'all', perLocation: [], total: 0 }]}
+        rows={[{ material: mat('m-1', 'Argon (Gas)'), unit: 'scu', scope: 'all', perLocation: [], total: 0, entries: [] }]}
         locationsByUuid={LOCATIONS}
       />,
     );

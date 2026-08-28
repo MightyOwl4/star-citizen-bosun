@@ -166,8 +166,11 @@ export function loadoutView(
     stockName: string | null,
   ): SlotView['equipped'] => {
     const row = byKey.get(key);
+    // a row without an item is the port left EMPTY on purpose (030) —
+    // not the stock part, which only a missing row means
+    if (row && row.item_uuid === null) return null;
     if (row) {
-      const item = itemsByUuid.get(row.item_uuid) ?? null;
+      const item = itemsByUuid.get(row.item_uuid!) ?? null;
       return {
         item,
         name: item?.name ?? '(unknown item)',

@@ -19,11 +19,13 @@ export function slotLabel(view: SlotView): string {
 }
 
 export interface EquipPick {
-  item: ItemRow;
+  item?: ItemRow;
   /** set when drawn from the stash */
   holding?: HoldingRow;
   /** the unit is already on the ship — link it, move nothing */
   aboard?: boolean;
+  /** put the hull's stock part back (030) */
+  restoreStock?: boolean;
 }
 
 export function EquipDialog({
@@ -93,6 +95,22 @@ export function EquipDialog({
             ✕
           </button>
         </header>
+
+        {(view.slot.stock || view.slot.stockName) && view.equipped?.source !== 'stock' && (
+          <section className={styles.section}>
+            <h4 className={styles.sectionTitle}>Stock</h4>
+            <ul className={styles.list}>
+              <li>
+                <button className={styles.row} disabled={busy} onClick={() => void pick({ restoreStock: true })}>
+                  <span className={styles.rowName}>{view.slot.stock?.name ?? view.slot.stockName}</span>
+                  <span className={styles.rowMeta}>
+                    <span>the hull&apos;s default part — restore it</span>
+                  </span>
+                </button>
+              </li>
+            </ul>
+          </section>
+        )}
 
         <section className={styles.section}>
           <h4 className={styles.sectionTitle}>Your stash</h4>

@@ -13,6 +13,8 @@ import {
   type CommodityStockRow,
 } from '@/lib/commodities';
 import { displayMaterialName } from '@/lib/elementCodes';
+import { EditHoldingsDialog } from '@/components/EditHoldingsDialog/EditHoldingsDialog';
+import { PencilIcon } from '@/components/Icons/Icons';
 import { formatQty } from '@/lib/quantity';
 import type { LocationRow } from '@/types/crafting';
 import styles from './CommoditiesView.module.scss';
@@ -87,6 +89,7 @@ export function CommoditiesView({
   locationsByUuid: Map<string, LocationRow>;
 }) {
   const [dialogRow, setDialogRow] = useState<CommodityStockRow | null>(null);
+  const [editRow, setEditRow] = useState<CommodityStockRow | null>(null);
   const name = (uuid: string) => locationsByUuid.get(uuid)?.name ?? '(unknown location)';
 
   return (
@@ -149,6 +152,14 @@ export function CommoditiesView({
                     >
                       <PinIcon />
                     </button>
+                    <button
+                      className={styles.listBtn}
+                      title="edit holdings"
+                      disabled={r.entries.length === 0}
+                      onClick={() => setEditRow(r)}
+                    >
+                      <PencilIcon size={16} />
+                    </button>
                   </td>
                 </tr>
               );
@@ -162,6 +173,16 @@ export function CommoditiesView({
           row={dialogRow}
           locationsByUuid={locationsByUuid}
           onClose={() => setDialogRow(null)}
+        />
+      )}
+      {editRow && (
+        <EditHoldingsDialog
+          title={displayMaterialName(editRow.material.name)}
+          holdings={(rows.find((r) => r.material.uuid === editRow.material.uuid) ?? editRow).entries.map((e) => ({
+            id: e.holdingId,
+            item: displayMaterialName(editRow.material.name), place: name(e.locationUuid), quantity: e.quantity, quality: e.quality, unit: editRow.unit,
+          }))}
+          onClose={() => setEditRow(null)}
         />
       )}
     </>

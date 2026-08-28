@@ -91,7 +91,7 @@ export function ShipPage() {
   const holderUuids = useMemo(
     () => [
       ...ports.map((p) => p.equipped_item_uuid).filter((u): u is string => u !== null),
-      ...loadout.map((l) => l.item_uuid),
+      ...loadout.map((l) => l.item_uuid).filter((u): u is string => u !== null),
     ],
     [ports, loadout],
   );
@@ -137,12 +137,13 @@ export function ShipPage() {
     const slotted = new Set(modifiers.map((m) => m.blueprint_uuid));
     const bpByOutput = new Map(blueprints.map((b) => [b.output_item_uuid, b]));
     for (const l of loadout) {
+      if (l.item_uuid === null) continue; // an empty port links nothing
       const link = loadoutLinkBroken({
         shipId, slotKey: l.slot_key, holdingId: l.holding_id, holding: holdingsById.get(l.holding_id ?? -1),
       });
       if (link) reportInvariant(link.name, { key: link.key, ...link.ctx });
       if (l.holding_id === null) continue;
-      const bp = bpByOutput.get(l.item_uuid);
+      const bp = bpByOutput.get(l.item_uuid!);
       const mix = craftedWithoutMix({
         holdingId: l.holding_id,
         itemUuid: l.item_uuid,
@@ -379,10 +380,17 @@ export function ShipPage() {
           linksByHolding={linksByHolding(allLoadouts)}
           busy={equip.isPending}
           onPick={async (pick) => {
+            if (pick.restoreStock) {
+              await equip.mutateAsync({
+                shipId: ship.id, slotKey: equipPort.slot.key, itemUuid: '', quality: null, restoreStock: true,
+              });
+              setEquipPort(null);
+              return;
+            }
             await equip.mutateAsync({
               shipId: ship.id,
               slotKey: equipPort.slot.key,
-              itemUuid: pick.item.uuid,
+              itemUuid: pick.item!.uuid,
               quality: pick.holding?.quality ?? null,
               fromHoldingId: pick.holding?.id,
               alreadyAboard: pick.aboard === true,

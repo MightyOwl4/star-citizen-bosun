@@ -62,6 +62,7 @@ const AUTH_WRITE = new Set([
 // reviewed SECURITY DEFINER functions in public
 const SECDEF = new Set([
   'log_holding_change', // holdings audit trigger (00006)
+  'empty_ports_of_holding', // a deleted holding empties its ports (00056)
   'handle_new_auth_user', // profile-on-signup trigger (00016)
   'delete_account', // self-service deletion rpc (00018)
   'shared_ship', // public read of one shared ship by slug (00048)

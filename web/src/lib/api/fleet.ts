@@ -125,7 +125,8 @@ export interface FleetLoadoutRow {
   ship_id: string;
   /** "<port ordinal>" or "<port ordinal>/<item port ordinal>" (027b) */
   slot_key: string;
-  item_uuid: string;
+  /** null = the port is explicitly EMPTY (030); no row at all = stock */
+  item_uuid: string | null;
   holding_id: number | null;
   quality: number | null;
   updated_at: string;
@@ -192,7 +193,20 @@ export function useEquipPort() {
       fromHoldingId?: number;
       /** the holding already sits on the ship — link it, move nothing */
       alreadyAboard?: boolean;
+      /** put the hull's stock part back: the row goes away (030) */
+      restoreStock?: boolean;
     }) => {
+      if (input.restoreStock) {
+        unwrap(
+          await supabase
+            .from('fleet_loadout')
+            .delete()
+            .eq('ship_id', input.shipId)
+            .or(`slot_key.eq.${input.slotKey},slot_key.like.${input.slotKey}/%`)
+            .select('ship_id'),
+        );
+        return;
+      }
       let holdingId: number | null = null;
       if (input.fromHoldingId !== undefined) {
         holdingId = input.alreadyAboard
@@ -242,14 +256,31 @@ export function useUnequipPort() {
         if (!input.destination) throw new Error('pick where the part goes');
         await moveHolding(input.holdingId, 1, input.destination);
       }
-      // the slot and any module slots inside it (loose ones — linked
-      // modules block the unequip in the UI)
+      // module slots inside it go away (loose ones — linked modules
+      // block the unequip in the UI); the port itself stays as an
+      // explicitly EMPTY row (030) — the game does not refit stock
       unwrap(
         await supabase
           .from('fleet_loadout')
           .delete()
           .eq('ship_id', input.shipId)
-          .or(`slot_key.eq.${input.slotKey},slot_key.like.${input.slotKey}/%`)
+          .like('slot_key', `${input.slotKey}/%`)
+          .select('ship_id'),
+      );
+      unwrap(
+        await supabase
+          .from('fleet_loadout')
+          .upsert(
+            {
+              ship_id: input.shipId,
+              slot_key: input.slotKey,
+              item_uuid: null,
+              holding_id: null,
+              quality: null,
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: 'ship_id,slot_key' },
+          )
           .select('ship_id'),
       );
     },

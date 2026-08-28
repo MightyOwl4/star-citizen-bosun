@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ElementCard } from '@/components/ElementTile/ElementCard';
+import { EditHoldingsDialog } from '@/components/EditHoldingsDialog/EditHoldingsDialog';
+import { PencilIcon } from '@/components/Icons/Icons';
 import { ElementTile } from '@/components/ElementTile/ElementTile';
 import { TierTable, type TierCell, type TierTableRow } from '@/components/TierTable/TierTable';
 import type { CraftingMaterialRow } from '@/lib/api/materials';
@@ -33,6 +35,7 @@ export function CraftingMaterialsView({
   allTiers: QualityTierRow[];
 }) {
   const [dialogRow, setDialogRow] = useState<CraftingMaterialRow | null>(null);
+  const [editRow, setEditRow] = useState<CraftingMaterialRow | null>(null);
   const [cardMaterial, setCardMaterial] = useState<MaterialRow | null>(null);
   // refined uuid → its raw ore form (mining scalars live there)
   const rawByRefined = useMemo(
@@ -85,14 +88,24 @@ export function CraftingMaterialsView({
                 reservedTotal: r.reservedTotal,
                 unit: r.unit,
                 actions: (
-                  <button
-                    className={styles.listBtn}
-                    title="inventory per location"
-                    disabled={r.entries.length === 0}
-                    onClick={() => setDialogRow(r)}
-                  >
-                    <PinIcon />
-                  </button>
+                  <>
+                    <button
+                      className={styles.listBtn}
+                      title="inventory per location"
+                      disabled={r.entries.length === 0}
+                      onClick={() => setDialogRow(r)}
+                    >
+                      <PinIcon />
+                    </button>
+                    <button
+                      className={styles.listBtn}
+                      title="edit holdings"
+                      disabled={r.entries.length === 0}
+                      onClick={() => setEditRow(r)}
+                    >
+                      <PencilIcon size={16} />
+                    </button>
+                  </>
                 ),
               }))}
             />
@@ -105,6 +118,38 @@ export function CraftingMaterialsView({
           locationsByUuid={locationsByUuid}
           onOpenCard={() => setCardMaterial(dialogRow.material)}
           onClose={() => setDialogRow(null)}
+        />
+      )}
+      {editRow && (
+        <EditHoldingsDialog
+          title={displayMaterialName(editRow.material.name)}
+          holdings={[...(rows.find((r) => r.material.uuid === editRow.material.uuid) ?? editRow).entries]
+            .sort(
+              (a, b) =>
+                (locationsByUuid.get(a.locationUuid)?.name ?? '').localeCompare(locationsByUuid.get(b.locationUuid)?.name ?? '') ||
+                (b.quality ?? -1) - (a.quality ?? -1),
+            )
+            .map((e) => ({
+              id: e.holdingId,
+              item: displayMaterialName(editRow.material.name),
+              place: locationsByUuid.get(e.locationUuid)?.name ?? '(unknown location)',
+              quantity: e.quantity,
+              quality: e.quality,
+              unit: editRow.unit,
+            }))}
+          allowQuality
+          qualityOptions={(() => {
+            // the gradation ladder lives on the RAW ore form (as the
+            // element card resolves it); q0 shop stock is not a craft band
+            const raw = rawByRefined.get(editRow.material.uuid) ?? null;
+            const mine = allTiers.filter(
+              (t) =>
+                t.kind !== 'shop' &&
+                (t.material_uuid === editRow.material.uuid || (raw !== null && t.material_uuid === raw.uuid)),
+            );
+            return [...new Set(mine.map((t) => t.quality_value))].sort((a, b) => b - a);
+          })()}
+          onClose={() => setEditRow(null)}
         />
       )}
       {cardMaterial && (
@@ -237,6 +282,7 @@ function LocationsDialog({
         <p className={styles.dialogTotal}>
           {formatQty(row.total)} {unitLabel} total
         </p>
+
       </div>
     </div>
   );

@@ -24,6 +24,26 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.6.6',
+    date: '2026-08-27',
+    title: 'Housekeeping',
+    sections: [
+      {
+        heading: 'Storage',
+        items: [
+          'Holdings can be edited and deleted at last: a pencil next to the location pin on Materials, Stash and Commodities opens the row\'s holdings, one line each. Change a value and the line grows a Save button; "Save all" wakes up in the footer; a bin icon (with a confirm) is always there. Edits stay small on purpose: quantity for items and commodities, quantity and quality for crafting materials (a quality change folds into the row already at that quality).',
+          'Deleting a unit that sits on a ship\'s port empties that port — the dialog says which ship before you confirm.',
+        ],
+      },
+      {
+        heading: 'Fleet',
+        items: [
+          'Ports can be empty. Unequipping leaves the port bare, as the game does once you have pulled a component; the stock part is one click away in the equip dialog ("Stock") when you want it back.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.6.5',
     date: '2026-08-27',
     title: 'Paper Trail',

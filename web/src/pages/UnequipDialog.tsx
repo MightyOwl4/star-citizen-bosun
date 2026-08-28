@@ -55,7 +55,7 @@ export function UnequipDialog({
           <>
             <p className={styles.guide}>
               This part is from your stash. Where does it go? The unit moves there and the port
-              returns to stock.
+              is left empty.
             </p>
             <LocationPicker
               locations={locations}
@@ -65,7 +65,10 @@ export function UnequipDialog({
             />
           </>
         ) : (
-          <p className={styles.guide}>Loose part — clearing it changes nothing in your stash.</p>
+          <p className={styles.guide}>
+            Loose part — clearing it changes nothing in your stash. The port is left empty; the
+            equip dialog can put the stock part back.
+          </p>
         )}
         <footer className={base.foot}>
           {error && <span className={base.error}>{error}</span>}
