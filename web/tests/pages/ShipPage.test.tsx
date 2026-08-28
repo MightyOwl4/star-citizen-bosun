@@ -42,6 +42,7 @@ vi.mock('@/lib/api/crafting', () => ({
   useCraftingProperties: () => ({ data: [{ key: 'shield_maxhealth', name: 'Max. Shield Strength', unit: null, category: 'other' }] }),
 }));
 vi.mock('@/lib/api/stash', () => ({ useHoldingSlotQualities: () => ({ data: [], isSuccess: true }) }));
+vi.mock('@/lib/api/history', () => ({ useWriteOffShip: () => ({ mutate: vi.fn(), isPending: false }) }));
 vi.mock('@/lib/api/materials', () => ({
   useHoldings: () => ({
     data: [{ id: 7, user_id: 'user-1', material_uuid: null, item_uuid: FR66, location_uuid: SHIP, quality: 907, quantity: 1, unit: 'count', recorded_build: '4.9', updated_at: '' }],

@@ -170,6 +170,14 @@
   font-size: 0.82rem;
 }
 
+.lost {
+  @include mixins.btn-ghost;
+
+  padding: 2px var(--space-2);
+  font-size: 0.8rem;
+  color: var(--danger);
+}
+
 .del {
   background: transparent;
   border: 0;

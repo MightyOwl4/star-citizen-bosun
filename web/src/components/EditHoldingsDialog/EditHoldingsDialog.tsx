@@ -9,6 +9,8 @@
  */
 import { useEffect, useState } from 'react';
 import { useDeleteHolding, useSetHolding } from '@/lib/api/materials';
+import { useWriteOff } from '@/lib/api/history';
+import { LostDialog } from '@/components/LostDialog/LostDialog';
 import { formatQty } from '@/lib/quantity';
 import styles from './EditHoldingsDialog.module.scss';
 
@@ -49,6 +51,7 @@ export function EditHoldingsDialog({
   holdings,
   allowQuality = false,
   qualityOptions,
+  allowLost = false,
   onClose,
 }: {
   title: string;
@@ -59,10 +62,14 @@ export function EditHoldingsDialog({
    * specials): quality is quantized, so the field is a picker — a value
    * off the band stays selectable only as what it already is */
   qualityOptions?: number[];
+  /** items only (031): a unit the game took is declared lost, not deleted */
+  allowLost?: boolean;
   onClose: () => void;
 }) {
   const set = useSetHolding();
   const del = useDeleteHolding();
+  const writeOff = useWriteOff();
+  const [lost, setLost] = useState<EditableHolding | null>(null);
   const [drafts, setDrafts] = useState<Map<number, Draft>>(() => new Map(holdings.map((h) => [h.id, draftOf(h)])));
   const [confirm, setConfirm] = useState<EditableHolding | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -79,11 +86,11 @@ export function EditHoldingsDialog({
   }, [holdings]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !confirm) onClose();
+      if (e.key === 'Escape' && !confirm && !lost) onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, confirm]);
+  }, [onClose, confirm, lost]);
 
   const rows = holdings.map((h) => {
     const d = drafts.get(h.id) ?? draftOf(h);
@@ -91,7 +98,7 @@ export function EditHoldingsDialog({
   });
   const dirtyRows = rows.filter((r) => r.dirty);
   const canSaveAll = dirtyRows.length > 0 && dirtyRows.every((r) => r.valid);
-  const busy = set.isPending || del.isPending || savingAll;
+  const busy = set.isPending || del.isPending || writeOff.isPending || savingAll;
 
   const setDraft = (id: number, patch: Partial<Draft>) =>
     setDrafts((prev) => {
@@ -144,6 +151,7 @@ export function EditHoldingsDialog({
           {allowQuality
             ? 'Quality picks from the material’s known constants; one already held at that location folds the two rows into one.'
             : 'Quality is a fact of the item; moves happen in Logistics.'}
+          {allowLost && ' Lost… writes a unit off as lost (kept in History); delete is for corrections.'}
           {holdings.some((h) => h.equippedOn) && ' Deleting a unit equipped on a ship leaves its slot empty.'}
         </p>
 
@@ -220,6 +228,17 @@ export function EditHoldingsDialog({
                   )}
                 </span>
                 <span className={styles.actions}>
+                  {allowLost && !r.dirty && (
+                    <button
+                      className={styles.lost}
+                      title="declare lost — the game took it"
+                      aria-label={`lost ${r.h.place}`}
+                      disabled={busy}
+                      onClick={() => setLost(r.h)}
+                    >
+                      Lost…
+                    </button>
+                  )}
                   {r.dirty && (
                     <button className={styles.save} disabled={!r.valid || busy} onClick={() => void save(r)}>
                       <SaveIcon /> Save
@@ -247,6 +266,24 @@ export function EditHoldingsDialog({
           </button>
         </footer>
 
+        {lost && (
+          <LostDialog
+            title={`Declare lost — ${lost.item}`}
+            lines={[`${lost.item} · ${lost.place}`]}
+            maxQuantity={lost.quantity}
+            defaultNote={lost.equippedOn ? `with ${lost.equippedOn}` : ''}
+            pending={writeOff.isPending}
+            error={error}
+            onConfirm={(quantity, note) => {
+              setError(null);
+              writeOff.mutate(
+                { id: lost.id, quantity, note },
+                { onSuccess: () => setLost(null), onError: (e) => setError((e as Error).message) },
+              );
+            }}
+            onClose={() => setLost(null)}
+          />
+        )}
         {confirm && (
           <div className={styles.confirmOverlay} onClick={() => setConfirm(null)}>
             <div className={styles.confirm} role="alertdialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>

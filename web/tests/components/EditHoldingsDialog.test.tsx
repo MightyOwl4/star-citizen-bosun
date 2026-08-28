@@ -4,6 +4,8 @@ import { EditHoldingsDialog } from '@/components/EditHoldingsDialog/EditHoldings
 const set = vi.hoisted(() => ({ mutateAsync: vi.fn(async () => {}), isPending: false }));
 const del = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }));
 vi.mock('@/lib/api/materials', () => ({ useSetHolding: () => set, useDeleteHolding: () => del }));
+const lost = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }));
+vi.mock('@/lib/api/history', () => ({ useWriteOff: () => lost }));
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -56,4 +58,29 @@ it('items get no quality field; delete asks first and names the ship the unit si
   expect(del.mutate).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
   expect(del.mutate).toHaveBeenCalledWith(200, expect.anything());
+});
+
+it('Stash lines offer Lost…: quantity + note go to the write-off, never to delete', () => {
+  render(
+    <EditHoldingsDialog
+      title="Coda Pistol"
+      holdings={[{ id: 7, item: 'Coda Pistol q500', place: 'Everus Harbor', quantity: 3, quality: 500, unit: 'count' }]}
+      allowLost
+      onClose={() => {}}
+    />,
+  );
+  expect(screen.getByRole('dialog')).toHaveTextContent('Lost… writes a unit off as lost');
+  fireEvent.click(screen.getByRole('button', { name: 'lost Everus Harbor' }));
+  const dlg = screen.getByRole('alertdialog');
+  expect(dlg).toHaveTextContent('Coda Pistol q500 · Everus Harbor');
+  fireEvent.change(screen.getByLabelText('quantity lost'), { target: { value: '2' } });
+  fireEvent.change(screen.getByLabelText('note'), { target: { value: 'died at Ruin Station' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Declare lost' }));
+  expect(lost.mutate).toHaveBeenCalledWith({ id: 7, quantity: 2, note: 'died at Ruin Station' }, expect.anything());
+  expect(del.mutate).not.toHaveBeenCalled();
+});
+
+it('materials get no Lost… action', () => {
+  render(<EditHoldingsDialog title="Iron" holdings={IRON} allowQuality qualityOptions={[900, 874]} onClose={() => {}} />);
+  expect(screen.queryByRole('button', { name: /^lost / })).toBeNull();
 });
