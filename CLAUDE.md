@@ -26,6 +26,9 @@ mining → refinery → storage → transfer:
   into the DB as immutable per-(channel,build) snapshots. Commands (in
   that dir): `docker compose run --rm tools npm run test:run` / `... npm
   run sync -- --channel LIVE [--no-enrich] [--apply-migrations]`.
+  scmdb crafting dumps 403 datacenter IPs (Cloudflare challenge), so CI
+  carries crafting forward; `npm run sync:crafting` refreshes it in place
+  from this machine (`refresh-crafting.ps1` for Task Scheduler).
 - `docs/` — brand/design artifacts (palette.html — the four official
   themes, logo-prototypes.html).
 

@@ -8,13 +8,18 @@
 import pg from 'pg';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type {
-  EdgeRow,
-  LocationRow,
-  Snapshot,
-  VehiclePortRow,
-  VehicleStatRow,
+import {
+  normalize,
+  type BlueprintRow,
+  type EdgeRow,
+  type ItemRow,
+  type LocationRow,
+  type MaterialRow,
+  type Snapshot,
+  type VehiclePortRow,
+  type VehicleStatRow,
 } from './normalize.ts';
+import { extractCrafting, type ScmdbCrafting } from './scmdb.ts';
 
 export type Channel = 'LIVE' | 'PTU' | 'EPTU' | 'TECH-PREVIEW';
 export type Trigger = 'manual' | 'schedule';
@@ -410,6 +415,70 @@ export async function noopIfComplete(
   return id;
 }
 
+/**
+ * The crafting tables for one version, from the scmdb source (004).
+ * Shared by the full snapshot write and by the in-place crafting
+ * refresh (the dumps 403 datacenter ranges, so CI carries the previous
+ * build's crafting forward and a home-side job replaces it).
+ */
+export async function writeCraftingTables(
+  client: pg.PoolClient,
+  versionId: number,
+  snapshot: Snapshot,
+): Promise<void> {
+  // Crafting data from the scmdb source (004)
+  await insertRows(
+    client,
+    'crafting_properties',
+    ['game_version_id', 'key', 'name', 'unit', 'category'],
+    snapshot.craftingProperties.map((p) => [versionId, p.key, p.name, p.unit, p.category]),
+  );
+  await insertRows(
+    client,
+    'blueprint_slots',
+    ['game_version_id', 'blueprint_uuid', 'ordinal', 'name'],
+    snapshot.blueprintSlots.map((s) => [versionId, s.blueprint_uuid, s.ordinal, s.name]),
+  );
+  await insertRows(
+    client,
+    'blueprint_slot_options',
+    ['game_version_id', 'blueprint_uuid', 'slot_ordinal', 'ordinal', 'kind', 'material_uuid', 'item_uuid', 'quantity', 'min_quality'],
+    snapshot.slotOptions.map((o) => [
+      versionId, o.blueprint_uuid, o.slot_ordinal, o.ordinal, o.kind,
+      o.material_uuid, o.item_uuid, o.quantity, o.min_quality,
+    ]),
+  );
+  await insertRows(
+    client,
+    'blueprint_slot_modifiers',
+    ['game_version_id', 'blueprint_uuid', 'slot_ordinal', 'ordinal', 'property_key', 'start_quality', 'end_quality', 'modifier_at_start', 'modifier_at_end'],
+    snapshot.slotModifiers.map((m) => [
+      versionId, m.blueprint_uuid, m.slot_ordinal, m.ordinal, m.property_key,
+      m.start_quality, m.end_quality, m.modifier_at_start, m.modifier_at_end,
+    ]),
+  );
+  if (snapshot.craftingMeta) {
+    await insertRows(
+      client,
+      'crafting_meta',
+      ['game_version_id', 'scmdb_version', 'dismantle_efficiency', 'dismantle_time_seconds'],
+      [[versionId, snapshot.craftingMeta.scmdb_version, snapshot.craftingMeta.dismantle_efficiency, snapshot.craftingMeta.dismantle_time_seconds]],
+    );
+  }
+  await insertRows(
+    client,
+    'dismantle_blacklist',
+    ['game_version_id', 'material_uuid'],
+    snapshot.dismantleBlacklist.map((uuid) => [versionId, uuid]),
+  );
+  await insertRows(
+    client,
+    'item_stats',
+    ['game_version_id', 'item_uuid', 'grp', 'key', 'value_num', 'value_text'],
+    snapshot.itemStats.map((s) => [versionId, s.item_uuid, s.grp, s.key, s.num, s.text]),
+  );
+}
+
 export async function writeSnapshot(
   pool: pg.Pool,
   snapshot: Snapshot,
@@ -589,57 +658,7 @@ export async function writeSnapshot(
       snapshot.depositLocations.map((d) => [versionId, d.deposit_key, d.location_uuid]),
     );
 
-    // Crafting data from the scmdb source (004)
-    await insertRows(
-      client,
-      'crafting_properties',
-      ['game_version_id', 'key', 'name', 'unit', 'category'],
-      snapshot.craftingProperties.map((p) => [versionId, p.key, p.name, p.unit, p.category]),
-    );
-    await insertRows(
-      client,
-      'blueprint_slots',
-      ['game_version_id', 'blueprint_uuid', 'ordinal', 'name'],
-      snapshot.blueprintSlots.map((s) => [versionId, s.blueprint_uuid, s.ordinal, s.name]),
-    );
-    await insertRows(
-      client,
-      'blueprint_slot_options',
-      ['game_version_id', 'blueprint_uuid', 'slot_ordinal', 'ordinal', 'kind', 'material_uuid', 'item_uuid', 'quantity', 'min_quality'],
-      snapshot.slotOptions.map((o) => [
-        versionId, o.blueprint_uuid, o.slot_ordinal, o.ordinal, o.kind,
-        o.material_uuid, o.item_uuid, o.quantity, o.min_quality,
-      ]),
-    );
-    await insertRows(
-      client,
-      'blueprint_slot_modifiers',
-      ['game_version_id', 'blueprint_uuid', 'slot_ordinal', 'ordinal', 'property_key', 'start_quality', 'end_quality', 'modifier_at_start', 'modifier_at_end'],
-      snapshot.slotModifiers.map((m) => [
-        versionId, m.blueprint_uuid, m.slot_ordinal, m.ordinal, m.property_key,
-        m.start_quality, m.end_quality, m.modifier_at_start, m.modifier_at_end,
-      ]),
-    );
-    if (snapshot.craftingMeta) {
-      await insertRows(
-        client,
-        'crafting_meta',
-        ['game_version_id', 'scmdb_version', 'dismantle_efficiency', 'dismantle_time_seconds'],
-        [[versionId, snapshot.craftingMeta.scmdb_version, snapshot.craftingMeta.dismantle_efficiency, snapshot.craftingMeta.dismantle_time_seconds]],
-      );
-    }
-    await insertRows(
-      client,
-      'dismantle_blacklist',
-      ['game_version_id', 'material_uuid'],
-      snapshot.dismantleBlacklist.map((uuid) => [versionId, uuid]),
-    );
-    await insertRows(
-      client,
-      'item_stats',
-      ['game_version_id', 'item_uuid', 'grp', 'key', 'value_num', 'value_text'],
-      snapshot.itemStats.map((s) => [versionId, s.item_uuid, s.grp, s.key, s.num, s.text]),
-    );
+    await writeCraftingTables(client, versionId, snapshot);
 
     // scmdb was unreachable: clone the previous version's crafting
     // tables, filtered to blueprints/items/materials that still exist
@@ -712,6 +731,95 @@ export async function writeSnapshot(
   } catch (e) {
     await client.query('rollback');
     throw e;
+  } finally {
+    client.release();
+  }
+}
+
+export const CRAFTING_TABLES = [
+  'crafting_properties',
+  'blueprint_slots',
+  'blueprint_slot_options',
+  'blueprint_slot_modifiers',
+  'crafting_meta',
+  'dismantle_blacklist',
+  'item_stats',
+] as const;
+
+export interface RefreshCraftingResult {
+  versionId: number;
+  build: string;
+  scmdbBefore: string | null;
+  scmdbAfter: string;
+  counts: Record<string, { before: number; after: number }>;
+  dropped: ReturnType<typeof extractCrafting>;
+}
+
+/**
+ * Replace the crafting tables of the latest complete version in place
+ * with a fresh scmdb extraction, resolved against that version's own
+ * materials / items / blueprints. The snapshot stays pinned to its wiki
+ * build; crafting_meta.scmdb_version records which dump it carries.
+ * One transaction: a failure leaves the previous crafting intact.
+ */
+export async function refreshCrafting(
+  pool: pg.Pool,
+  channel: Channel,
+  scmdb: ScmdbCrafting,
+): Promise<RefreshCraftingResult | null> {
+  const client = await pool.connect();
+  try {
+    const v = await client.query(
+      `select id, build from game_versions
+        where channel = $1 and status = 'complete' order by id desc limit 1`,
+      [channel],
+    );
+    if (!v.rows[0]) return null;
+    const versionId: number = Number(v.rows[0].id);
+    const build: string = v.rows[0].build;
+
+    const snapshot = normalize(build, []);
+    const mats = await client.query('select * from materials where game_version_id = $1', [versionId]);
+    for (const m of mats.rows) snapshot.materials.set(m.uuid, m as MaterialRow);
+    const items = await client.query('select * from items where game_version_id = $1', [versionId]);
+    for (const i of items.rows) snapshot.items.set(i.uuid, i as ItemRow);
+    const bps = await client.query('select * from blueprints where game_version_id = $1', [versionId]);
+    snapshot.blueprints = bps.rows.map((b) => ({ ...(b as BlueprintRow), fab_type: null, fab_subtype: null }));
+    const dropped = extractCrafting(snapshot, scmdb);
+
+    const count = async (table: string) =>
+      Number((await client.query(`select count(*) from ${table} where game_version_id = $1`, [versionId])).rows[0].count);
+    const before: Record<string, number> = {};
+    for (const t of CRAFTING_TABLES) before[t] = await count(t);
+    const meta = await client.query('select scmdb_version from crafting_meta where game_version_id = $1', [versionId]);
+
+    await client.query('begin');
+    try {
+      for (const t of [...CRAFTING_TABLES].reverse()) {
+        await client.query(`delete from ${t} where game_version_id = $1`, [versionId]);
+      }
+      await writeCraftingTables(client, versionId, snapshot);
+      for (const b of snapshot.blueprints) {
+        await client.query(
+          'update blueprints set fab_type = $3, fab_subtype = $4 where game_version_id = $1 and uuid = $2',
+          [versionId, b.uuid, b.fab_type, b.fab_subtype],
+        );
+      }
+      await client.query('commit');
+    } catch (e) {
+      await client.query('rollback');
+      throw e;
+    }
+    const counts: Record<string, { before: number; after: number }> = {};
+    for (const t of CRAFTING_TABLES) counts[t] = { before: before[t], after: await count(t) };
+    return {
+      versionId,
+      build,
+      scmdbBefore: meta.rows[0]?.scmdb_version ?? null,
+      scmdbAfter: scmdb.blueprints.version,
+      counts,
+      dropped,
+    };
   } finally {
     client.release();
   }
