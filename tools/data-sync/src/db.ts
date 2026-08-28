@@ -672,6 +672,16 @@ export async function writeSnapshot(
         );
         console.log(`[sync] carried forward ${table}: ${res.rowCount} rows`);
       }
+      // fab_type / fab_subtype live ON blueprints (wiki rows, scmdb
+      // columns) — the table copies above cannot bring them along
+      const fab = await client.query(
+        `update blueprints b set fab_type = p.fab_type, fab_subtype = p.fab_subtype
+           from blueprints p
+          where b.game_version_id = $1 and p.game_version_id = $2 and p.uuid = b.uuid
+            and (p.fab_type is not null or p.fab_subtype is not null)`,
+        [versionId, carryForwardCraftingFrom],
+      );
+      console.log(`[sync] carried forward blueprint fab types: ${fab.rowCount} rows`);
     }
 
     const prevVersion = await client.query(
