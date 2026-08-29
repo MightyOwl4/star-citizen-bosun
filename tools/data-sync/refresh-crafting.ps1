@@ -1,5 +1,5 @@
-# Home-side crafting refresh — scmdb's dumps sit behind a Cloudflare
-# challenge for datacenter IPs, so this runs from a residential machine.
+# Crafting refresh between wiki builds (optional since the scmdb public
+# mirror feeds CI directly; keeps within-build recipe tweaks fresh).
 # Schedule (daily 07:30, runs only when the machine is on):
 #   schtasks /Create /TN "Bosun crafting refresh" /SC DAILY /ST 07:30 /RL LIMITED ^
 #     /TR "powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\user\src\star-citizen\tools\data-sync\refresh-crafting.ps1"

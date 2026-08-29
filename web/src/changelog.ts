@@ -38,7 +38,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       {
         heading: 'Under the hood',
         items: [
-          'The 4.10 dataset carries real 4.10 crafting data (ore pods, mining modules, the new armor sets). The recipe source blocks datacenter addresses, so the scheduled sync now carries crafting forward and a home-side refresh replaces it in place; a within-patch recipe tweak arrives the same way.',
+          'The 4.10 dataset carries real 4.10 crafting data (ore pods, mining modules, the new armor sets). The recipe source now comes from SCMDB's public data mirror (thanks, Krovax), so the scheduled sync sees new recipes on its own; a within-patch recipe tweak can be pulled in place without waiting for a wiki build.',
         ],
       },
     ],

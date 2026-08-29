@@ -1,13 +1,11 @@
 /**
  * In-place crafting refresh — `npm run sync:crafting [-- --channel LIVE]`.
  *
- * scmdb's dumps sit behind a Cloudflare managed challenge for datacenter
- * ranges (GitHub runners, AWS…), so the scheduled wiki sync in CI can only
- * carry the previous build's crafting forward. This job runs from a
- * residential machine, pulls the dumps, and replaces the crafting tables
- * of the latest complete version in one transaction — a minute, no wiki
- * traffic. It also catches scmdb re-dumps within a build (recipe tweaks
- * the wiki build number never reflects).
+ * Pulls the scmdb dumps (public mirror first) and replaces the crafting
+ * tables of the latest complete version in one transaction — a minute,
+ * no wiki traffic. Catches scmdb re-dumps within a build (recipe tweaks
+ * the wiki build number never reflects) without waiting for CI's next
+ * wiki snapshot; also the fallback if the mirror ever lags.
  */
 import { parseArgs } from 'node:util';
 import { makePool, refreshCrafting, type Channel } from '../src/db.ts';
@@ -18,7 +16,7 @@ const { values: args } = parseArgs({
 });
 const channel = args.channel as Channel;
 
-const scmdb = await fetchScmdbCrafting(undefined, channel === 'PTU' ? 'ptu' : 'live');
+const scmdb = await fetchScmdbCrafting(channel === 'PTU' ? 'ptu' : 'live');
 if (!scmdb) {
   console.error('[crafting] scmdb unreachable — nothing changed');
   process.exit(1);
