@@ -9,7 +9,19 @@
 import { z } from 'zod';
 import type { Snapshot } from './normalize.ts';
 
-const BASE = 'https://scmdb.net/data';
+/**
+ * Where the dumps come from, in order of preference. scmdb.net sits
+ * behind a Cloudflare managed challenge for datacenter ranges (GitHub
+ * runners, AWS — probed 2026-08-28, any UA), so Krovax mirrors the data
+ * directory to a public repo; the site stays as the fallback for a
+ * residential run. SCMDB_BASE overrides both (tests, emergencies).
+ */
+const SOURCES = process.env.SCMDB_BASE
+  ? [process.env.SCMDB_BASE]
+  : [
+      'https://raw.githubusercontent.com/KrovaxCode/SCMDB_DATA/main/data',
+      'https://scmdb.net/data',
+    ];
 const USER_AGENT = 'Bosun (github.com/MightyOwl4/star-citizen-bosun)';
 
 const modifierSchema = z.object({
@@ -93,10 +105,24 @@ export interface ScmdbCrafting {
 }
 
 /**
- * Fetch the current-version dumps. Returns null on any failure — the
- * wiki sync must never fail because scmdb is unreachable.
+ * Fetch the current-version dumps. Discovery goes through the documented
+ * manifest (`latest.json`, schema 2, per-channel file map — see
+ * scmdb.net/docs/sync-sink-schema.md §7); the pre-manifest
+ * `game-versions.json` stays as a fallback. Returns null on any failure —
+ * the wiki sync must never fail because scmdb is unreachable.
  */
-export async function fetchScmdbCrafting(base = BASE): Promise<ScmdbCrafting | null> {
+export async function fetchScmdbCrafting(
+  channel: 'live' | 'ptu' = 'live',
+  sources: readonly string[] = SOURCES,
+): Promise<ScmdbCrafting | null> {
+  for (const base of sources) {
+    const got = await fetchFrom(base, channel);
+    if (got) return got;
+  }
+  return null;
+}
+
+async function fetchFrom(base: string, channel: 'live' | 'ptu'): Promise<ScmdbCrafting | null> {
   try {
     const get = async (url: string) => {
       const res = await fetch(url, {
@@ -105,19 +131,41 @@ export async function fetchScmdbCrafting(base = BASE): Promise<ScmdbCrafting | n
       if (!res.ok) throw new Error(`GET ${url} -> ${res.status}`);
       return res.json();
     };
-    const versions = z
-      .array(z.object({ version: z.string() }))
-      .parse(await get(`${base}/game-versions.json`));
-    const v = versions[0]?.version;
-    if (!v) return null;
-    return {
-      blueprints: scmdbBlueprintsSchema.parse(
-        await get(`${base}/crafting_blueprints-${v}.json`),
-      ),
-      items: scmdbItemsSchema.parse(await get(`${base}/crafting_items-${v}.json`)),
+    let files: { blueprints: string; items: string } | null = null;
+    try {
+      const manifest = z
+        .object({
+          schema: z.number(),
+          channels: z.record(
+            z.string(),
+            z.object({
+              version: z.string(),
+              files: z.object({ crafting_blueprints: z.string(), crafting_items: z.string() }),
+            }),
+          ),
+        })
+        .parse(await get(`${base}/latest.json`));
+      const ch = manifest.channels[channel];
+      if (ch) files = { blueprints: ch.files.crafting_blueprints, items: ch.files.crafting_items };
+    } catch (e) {
+      console.warn(`[sync] scmdb manifest unavailable, trying legacy index: ${(e as Error).message}`);
+    }
+    if (!files) {
+      const versions = z
+        .array(z.object({ version: z.string() }))
+        .parse(await get(`${base}/game-versions.json`));
+      const v = versions[0]?.version;
+      if (!v) return null;
+      files = { blueprints: `crafting_blueprints-${v}.json`, items: `crafting_items-${v}.json` };
+    }
+    const out = {
+      blueprints: scmdbBlueprintsSchema.parse(await get(`${base}/${files.blueprints}`)),
+      items: scmdbItemsSchema.parse(await get(`${base}/${files.items}`)),
     };
+    console.log(`[sync] scmdb dumps from ${base}`);
+    return out;
   } catch (e) {
-    console.warn(`[sync] scmdb source unavailable, skipping: ${(e as Error).message}`);
+    console.warn(`[sync] scmdb source ${base} unavailable: ${(e as Error).message}`);
     return null;
   }
 }

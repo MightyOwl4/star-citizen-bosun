@@ -50,7 +50,7 @@
   // components only ever read var(--accent). The themes re-point
   // these at their own accents below.
   --accent-ledger: var(--sand);
-  --accent-pipeline: #7fb0bd;
+  --accent-pipeline: #7fb0bd; // no page voice at the moment (Trade moved to ledger)
   --accent-wishlist: #cf9542;
 
   // Status

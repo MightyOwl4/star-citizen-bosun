@@ -22,6 +22,7 @@ export function StorageTabs({ action }: { action?: ReactNode }) {
         { to: '/storage/commodities', label: 'Commodities' },
         { to: '/storage/logistics', label: 'Logistics', badge: active },
         { to: '/storage/refinement', label: 'Refinement log' },
+        { to: '/storage/history', label: 'History' },
       ]}
     />
   );

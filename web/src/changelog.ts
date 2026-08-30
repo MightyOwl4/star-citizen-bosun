@@ -25,12 +25,14 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     version: '0.6.6',
-    date: '2026-08-27',
-    title: 'Housekeeping',
+    date: '2026-08-30',
+    title: 'Lost & found',
     sections: [
       {
         heading: 'Storage',
         items: [
+          'Storage gets a History tab: every change to an item holding, newest first, with why it happened as a chip (added, edited, trade, transit, crafted, craft undone, patch roll, equip, lost), a link to the deal, transit or craft behind it, and the note left on a write-off. Filter by item, by channel, or hit "Lost" for the MIA list; the clock icon on a Stash row opens the tab on that item. Materials and commodities are consumables and stay out of it.',
+          'Declare lost: the honest verb for gear the game took. Edit holdings on a Stash row now offers "Lost…" beside the bin (how many, and a note); a ship page with your parts aboard offers "Declare lost…" for all of them at once — the ports empty, the hull stays registered for insurance. Neither is a delete (a correction) nor a sale.',
           'Holdings can be edited and deleted at last: a pencil next to the location pin on Materials, Stash and Commodities opens the row\'s holdings, one line each. Change a value and the line grows a Save button; "Save all" wakes up in the footer; a bin icon (with a confirm) is always there. Edits stay small on purpose: quantity for items and commodities, quantity and quality for crafting materials (a quality change folds into the row already at that quality).',
           'Deleting a unit that sits on a ship\'s port empties that port — the dialog says which ship before you confirm.',
         ],
@@ -39,6 +41,18 @@ export const CHANGELOG: ChangelogEntry[] = [
         heading: 'Fleet',
         items: [
           'Ports can be empty. Unequipping leaves the port bare, as the game does once you have pulled a component; the stock part is one click away in the equip dialog ("Stock") when you want it back.',
+        ],
+      },
+      {
+        heading: 'Everywhere',
+        items: [
+          'Sectioned pages remember their tab for the session: hop Stash to Trade and back and you land on Stash again, filters included. Storage, Trade, Wishlist and Settings; a fresh browser tab starts on the defaults.',
+        ],
+      },
+      {
+        heading: 'Under the hood',
+        items: [
+          'The 4.10 dataset carries real 4.10 crafting data (ore pods, mining modules, the new armor sets). The recipe source now comes from SCMDB\'s public data mirror (thanks, Krovax), so the scheduled sync sees new recipes on its own; a within-patch recipe tweak can be pulled in place without waiting for a wiki build.',
         ],
       },
     ],

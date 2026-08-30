@@ -10,4 +10,6 @@ import { queryKeys } from '@/lib/query';
 
 export function holdingsChanged(qc: QueryClient, userId: string): void {
   void qc.invalidateQueries({ queryKey: queryKeys.materials.holdings(userId) });
+  // every stock change is a history row (031)
+  void qc.invalidateQueries({ queryKey: queryKeys.history(userId) });
 }

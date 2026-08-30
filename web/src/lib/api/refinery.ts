@@ -7,6 +7,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
+import { withChannel } from '@/lib/api/channel';
 import { fetchAllPages } from '@/lib/api/paging';
 import { createTransitWithCargo } from '@/lib/api/logistics';
 import { holdingsChanged } from '@/lib/api/holdingsMutations';
@@ -185,7 +186,7 @@ export function useTransferOrder() {
     }) => {
       for (const y of input.order.yields) {
         // one atomic merge per yield row (upsert_holding, 00042)
-        const { error } = await supabase.rpc('upsert_holding', {
+        const { error } = await withChannel(supabase.rpc('upsert_holding', {
           p_material_uuid: y.material_uuid,
           p_item_uuid: null,
           p_location_uuid: input.destinationUuid,
@@ -193,7 +194,7 @@ export function useTransferOrder() {
           p_quantity: y.yield_cscu / 100,
           p_unit: 'scu',
           p_recorded_build: input.recordedBuild,
-        });
+        }), { channel: 'added' });
         if (error) throw new Error(error.message);
       }
       unwrap(

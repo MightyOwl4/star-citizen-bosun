@@ -14,6 +14,7 @@ import {
   type Transit,
 } from '@/lib/api/logistics';
 import { holdingsChanged } from '@/lib/api/holdingsMutations';
+import { withChannel, tradeRef } from '@/lib/api/channel';
 import { planHoldingDecrements, type TransitPick } from '@/lib/logistics';
 import { lineAmount, planCargoDecrements, type CargoPick } from '@/lib/trade';
 import { round2 } from '@/lib/quantity';
@@ -80,7 +81,7 @@ async function insertTrade(
     recorded_build: string;
   },
   lines: Array<Omit<TradeLineRow, 'id' | 'trade_id'>>,
-): Promise<void> {
+): Promise<number> {
   const [created] = unwrap<Array<{ id: number }>>(
     await supabase
       .from('trades')
@@ -101,6 +102,7 @@ async function insertTrade(
       .insert(lines.map((l) => ({ ...l, trade_id: created.id })))
       .select('id'),
   );
+  return created.id;
 }
 
 export type PricedHoldingPick = TransitPick & { unitPrice: number };
@@ -136,7 +138,7 @@ export function useRecordSell() {
               unit_price: p.unitPrice,
               amount: lineAmount(p.take, p.unitPrice),
             }));
-      await insertTrade(
+      const tradeId = await insertTrade(
         userId,
         {
           direction: 'sell',
@@ -150,16 +152,16 @@ export function useRecordSell() {
       );
 
       if (input.source === 'location') {
+        const ctx = tradeRef(tradeId);
         for (const d of planHoldingDecrements(input.picks)) {
           if (d.quantity === null) {
-            unwrap(await supabase.from('holdings').delete().eq('id', d.id).select('id'));
+            unwrap(await withChannel(supabase.from('holdings').delete().eq('id', d.id).select('id'), ctx));
           } else {
             unwrap(
-              await supabase
-                .from('holdings')
-                .update({ quantity: d.quantity })
-                .eq('id', d.id)
-                .select('id'),
+              await withChannel(
+                supabase.from('holdings').update({ quantity: d.quantity }).eq('id', d.id).select('id'),
+                ctx,
+              ),
             );
           }
         }
@@ -309,7 +311,7 @@ export function useRecordBuy() {
           })),
         );
       }
-      await insertTrade(
+      const tradeId = await insertTrade(
         userId,
         {
           direction: 'buy',
@@ -348,6 +350,7 @@ export function useRecordBuy() {
               recorded_build: input.recordedBuild,
             },
             dest.locationUuid,
+            tradeRef(tradeId),
           );
         } else if (dest.kind === 'transit') {
           await mergeIntoTransitCargo(dest.transitId, l, input.recordedBuild);
@@ -411,6 +414,7 @@ async function removeStock(userId: string, trade: Trade, l: TradeLineRow): Promi
       await matchTransitCargo(trade.transit_id, l),
       l,
       'the transit no longer carries this cargo — roll back manually',
+      trade.id,
     );
     return;
   }
@@ -433,6 +437,7 @@ async function removeStock(userId: string, trade: Trade, l: TradeLineRow): Promi
     rows,
     l,
     'the stock has moved from the original location — roll back manually',
+    trade.id,
   );
 }
 
@@ -463,18 +468,20 @@ async function decrementRows(
   rows: Array<{ id: number; quantity: number }>,
   l: TradeLineRow,
   movedMessage: string,
+  tradeId: number,
 ): Promise<void> {
   const have = rows.reduce((acc, r) => acc + Number(r.quantity), 0);
   const need = Number(l.quantity);
   if (have + 1e-9 < need) throw new Error(movedMessage);
   const row = rows[0];
   const rest = round2(Number(row.quantity) - need);
+  const ctx = tradeRef(tradeId);
   if (rest > 0) {
     unwrap(
-      await supabase.from(table).update({ quantity: rest }).eq('id', row.id).select('id'),
+      await withChannel(supabase.from(table).update({ quantity: rest }).eq('id', row.id).select('id'), ctx),
     );
   } else {
-    unwrap(await supabase.from(table).delete().eq('id', row.id).select('id'));
+    unwrap(await withChannel(supabase.from(table).delete().eq('id', row.id).select('id'), ctx));
   }
 }
 
@@ -512,5 +519,5 @@ async function returnStock(trade: Trade, l: TradeLineRow): Promise<void> {
   if (trade.location_uuid === null) {
     throw new Error('no original location on record — roll back manually');
   }
-  await mergeCargoIntoHoldings(draft, trade.location_uuid);
+  await mergeCargoIntoHoldings(draft, trade.location_uuid, tradeRef(trade.id));
 }

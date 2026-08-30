@@ -268,12 +268,12 @@ export function WishlistPage() {
     update.mutate({ id: r.row.id, tier, position: Math.max(-1, ...positions) + 1 });
   };
 
-  if (!(TABS as readonly string[]).includes(tab)) return <Navigate to="/wishlist" replace />;
+  if (!(TABS as readonly string[]).includes(tab)) return <Navigate to="/wishlist/plan" replace />;
   if (!version) return <p className={styles.hint}>No dataset synced yet.</p>;
 
   const tabs = (
     <nav className={styles.tabs}>
-      <NavLink to="/wishlist" end className={({ isActive }) => (isActive ? styles.tabActive : styles.tab)}>
+      <NavLink to="/wishlist/plan" className={({ isActive }) => (isActive ? styles.tabActive : styles.tab)}>
         Wishlist
       </NavLink>
       <NavLink to="/wishlist/log" className={({ isActive }) => (isActive ? styles.tabActive : styles.tab)}>

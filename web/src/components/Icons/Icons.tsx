@@ -170,3 +170,15 @@ export function PencilIcon({ size = 24, className }: IconProps) {
     </svg>
   );
 }
+
+/** History (031) — a clock face */
+export function ClockIcon({ size = 24, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" className={className} aria-hidden>
+      <g fill="none" stroke="currentColor" strokeWidth={8} strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="50" cy="50" r="36" />
+        <path d="M50,28 V52 L66,62" />
+      </g>
+    </svg>
+  );
+}

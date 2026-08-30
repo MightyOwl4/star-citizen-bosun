@@ -12,7 +12,7 @@ import { reportInvariant } from '@/lib/report';
 import { shipDisplayName, useFleet, useFleetLoadouts } from '@/lib/api/fleet';
 import { TierMark } from '@/components/TierMark/TierMark';
 import { EditHoldingsDialog } from '@/components/EditHoldingsDialog/EditHoldingsDialog';
-import { PencilIcon } from '@/components/Icons/Icons';
+import { ClockIcon, PencilIcon } from '@/components/Icons/Icons';
 import { Loading } from '@/components/Loading/Loading';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -385,6 +385,16 @@ export function StashPage() {
                     >
                       <PencilIcon size={16} />
                     </button>
+                    <button
+                      className={styles.listBtn}
+                      title="history of this item"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigate(`/storage/history?item=${r.itemUuid}`);
+                      }}
+                    >
+                      <ClockIcon size={16} />
+                    </button>
                   </td>
                 </tr>
               ))}
@@ -434,6 +444,7 @@ export function StashPage() {
             unit: 'count' as const,
             equippedOn: equippedOn.get(e.holdingId),
           }))}
+          allowLost
           onClose={() => setEditRow(null)}
         />
       )}

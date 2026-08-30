@@ -26,6 +26,7 @@ import { reportInvariant } from '@/lib/report';
 import { TierMark } from '@/components/TierMark/TierMark';
 import { useHoldings } from '@/lib/api/materials';
 import {
+  shipDisplayName,
   useEquipPort,
   useFleet,
   useFleetLoadouts,
@@ -48,6 +49,8 @@ import { EquipDialog } from './EquipDialog';
 import { ShareDialog } from './ShareDialog';
 import { UnequipDialog } from './UnequipDialog';
 import base from './AddShipDialog.module.scss';
+import { LostDialog } from '@/components/LostDialog/LostDialog';
+import { useWriteOffShip } from '@/lib/api/history';
 import styles from './ShipPage.module.scss';
 
 const GROUP_LABEL: Record<PortGroup, string> = {
@@ -82,6 +85,7 @@ export function ShipPage() {
   const { data: slotQualities = [], isSuccess: slotQOk } = useHoldingSlotQualities();
   const rename = useRenameShip();
   const remove = useRemoveShip();
+  const writeOffShip = useWriteOffShip();
   const equip = useEquipPort();
   const unequip = useUnequipPort();
 
@@ -169,6 +173,8 @@ export function ShipPage() {
   const [error, setError] = useState<string | null>(null);
   const [blocked, setBlocked] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [losing, setLosing] = useState(false);
+  const shipName = ship ? shipDisplayName(ship, vehicle) : '';
 
   if (!version) return <p className={styles.hint}>No dataset synced yet.</p>;
   if (fleetPending) return <p className={styles.hint}>loading…</p>;
@@ -274,6 +280,16 @@ export function ShipPage() {
           >
             {ship.name.trim() ? 'Edit title' : 'Add title'}
           </button>
+          {aboard.length > 0 && (
+            <button
+              className={styles.dangerBtn}
+              disabled={writeOffShip.isPending}
+              title="the ship went down with your parts aboard — write them off as lost; the hull stays (insurance)"
+              onClick={() => setLosing(true)}
+            >
+              Declare lost…
+            </button>
+          )}
           <button
             className={styles.dangerBtn}
             disabled={remove.isPending}
@@ -285,6 +301,26 @@ export function ShipPage() {
         </div>
       </header>
       {error && <p className={styles.error}>{error}</p>}
+      {losing && (
+        <LostDialog
+          title={`Declare lost — ${shipName}`}
+          lines={aboard.map((h) => {
+            const name = itemsByUuid.get(h.item_uuid ?? '')?.name ?? '(unknown item)';
+            return `${name}${h.quality !== null ? ` q${h.quality}` : ''} × ${h.quantity}`;
+          })}
+          defaultNote={`with ${shipName}`}
+          pending={writeOffShip.isPending}
+          error={error}
+          onConfirm={(_qty, note) => {
+            setError(null);
+            writeOffShip.mutate(
+              { shipId: ship.id, note },
+              { onSuccess: () => setLosing(false), onError: (e) => setError((e as Error).message) },
+            );
+          }}
+          onClose={() => setLosing(false)}
+        />
+      )}
       {blocked && (
         <div className={base.overlay} onClick={() => setBlocked(false)}>
           <div className={base.dialog} role="alertdialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>

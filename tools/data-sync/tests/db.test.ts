@@ -15,7 +15,7 @@ import {
   normalizeLocations,
   type Snapshot,
 } from '../src/normalize.ts';
-import { applyMigrations, makePool, noopIfComplete, writeSnapshot } from '../src/db.ts';
+import { applyMigrations, makePool, noopIfComplete, refreshCrafting, writeSnapshot } from '../src/db.ts';
 import { extractCrafting } from '../src/scmdb.ts';
 import { scmdbFixture } from './scmdb.test.ts';
 
@@ -253,5 +253,31 @@ describe('writeSnapshot', () => {
     expect(result.status).toBe('completed');
     // First PTU snapshot: no previous PTU build, so no changes reported
     expect(result.changes).toHaveLength(0);
+  });
+
+  it('refreshes crafting in place on the latest complete version', async () => {
+    const snap = await fixtureSnapshot();
+    const agricium = [...snap.materials.values()].find((m) => m.name.startsWith('Agricium'))!;
+    const dump = scmdbFixture(agricium.uuid);
+    dump.blueprints.version = '4.9.1-test';
+    dump.blueprints.blueprints[0].tiers[0].slots[0].modifiers![0].modifierAtEnd = 1.25;
+    const latest = await pool.query(
+      `select id from game_versions where channel = 'LIVE' and status = 'complete' order by id desc limit 1`,
+    );
+    const r = (await refreshCrafting(pool, 'LIVE', dump))!;
+    expect(r.versionId).toBe(Number(latest.rows[0].id));
+    expect(r.scmdbBefore).toBe('4.9.0-test');
+    expect(r.scmdbAfter).toBe('4.9.1-test');
+    for (const c of Object.values(r.counts)) expect(c.after).toBe(c.before);
+    const mod = await pool.query(
+      `select modifier_at_end from blueprint_slot_modifiers where game_version_id = $1 and slot_ordinal = 0`,
+      [r.versionId],
+    );
+    expect(Number(mod.rows[0].modifier_at_end)).toBe(1.25);
+    const fab = await pool.query(
+      `select fab_type from blueprints where game_version_id = $1 and uuid = $2`,
+      [r.versionId, snap.blueprints[0].uuid],
+    );
+    expect(fab.rows[0].fab_type).toBe('weapon');
   });
 });
