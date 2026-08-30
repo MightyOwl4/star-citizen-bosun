@@ -1,7 +1,9 @@
 @use '../styles/mixins';
 
 .page {
-  --accent: var(--accent-pipeline);
+  // a ledger page like Storage and Fleet — the same accent as the rest of
+  // the ledger (pipeline blue read as the odd one out, 2026-08-30)
+  --accent: var(--accent-ledger);
 
   display: flex;
   flex-direction: column;
