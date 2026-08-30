@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { setRoute } from '@/lib/report';
+import { rememberSection } from '@/lib/sectionMemory';
 import { AuthMenu } from '@/components/AuthMenu/AuthMenu';
 import { useAuth } from '@/lib/auth';
 import { AnvilIcon, GearIcon, ScalesIcon, ShipIcon, StarIcon, StorageIcon } from '@/components/Icons/Icons';
@@ -20,8 +21,10 @@ export function Layout() {
   const [menuOpen, setMenuOpen] = useState(false);
   const barRef = useRef<HTMLElement>(null);
   const { session } = useAuth();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   useEffect(() => setRoute(pathname), [pathname]);
+  // sectioned pages reopen on the tab you last had open (this session)
+  useEffect(() => rememberSection(pathname, search), [pathname, search]);
 
   useEffect(() => {
     if (!menuOpen) return;

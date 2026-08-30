@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { Layout } from '@/app/Layout';
+import { SectionRedirect } from '@/lib/sectionMemory';
 import { SignInGate } from '@/components/SignInGate/SignInGate';
 import { useAuth } from '@/lib/auth';
 
@@ -49,7 +50,7 @@ export function App() {
         {/* "Storage" (020, 2026-08-16) = the kiosk's own term — one
             section for everything the player holds. Each tab is its
             own route so only the mounted tab's data hooks run. */}
-        <Route path="/storage" element={<Navigate to="/storage/materials" replace />} />
+        <Route path="/storage" element={<SectionRedirect section="/storage" fallback="/storage/materials" />} />
         <Route
           path="/storage/materials"
           element={<RequireAuth><MaterialsPage /></RequireAuth>}
@@ -83,6 +84,7 @@ export function App() {
           element={<RequireAuth><CraftingDetailPage /></RequireAuth>}
         />
         {/* "Wishlist" = crafting plans with allocation + pricing (015) */}
+        <Route path="/wishlist" element={<SectionRedirect section="/wishlist" fallback="/wishlist/plan" />} />
         <Route
           path="/wishlist/:tab?"
           element={<RequireAuth><WishlistPage /></RequireAuth>}
@@ -99,14 +101,14 @@ export function App() {
         />
         {/* the public share view (027d) — no auth on purpose */}
         <Route path="/s/:slug" element={<SharedShipPage />} />
-        <Route path="/trade" element={<Navigate to="/trade/market" replace />} />
+        <Route path="/trade" element={<SectionRedirect section="/trade" fallback="/trade/market" />} />
         <Route
           path="/trade/:tab"
           element={<RequireAuth><TradePage /></RequireAuth>}
         />
         {/* second-tier navigation is router-based so it survives
             refresh/deep links */}
-        <Route path="/settings" element={<Navigate to="/settings/account" replace />} />
+        <Route path="/settings" element={<SectionRedirect section="/settings" fallback="/settings/account" />} />
         <Route
           path="/settings/integrations/scmdb"
           element={<RequireAuth><IntegrationScmdbPage /></RequireAuth>}

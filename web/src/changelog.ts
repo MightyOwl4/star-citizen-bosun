@@ -36,6 +36,12 @@ export const CHANGELOG: ChangelogEntry[] = [
         ],
       },
       {
+        heading: 'Everywhere',
+        items: [
+          'Sectioned pages remember their tab for the session: hop Stash to Trade and back and you land on Stash again, filters included. Storage, Trade, Wishlist and Settings; a fresh browser tab starts on the defaults.',
+        ],
+      },
+      {
         heading: 'Under the hood',
         items: [
           'The 4.10 dataset carries real 4.10 crafting data (ore pods, mining modules, the new armor sets). The recipe source now comes from SCMDB\'s public data mirror (thanks, Krovax), so the scheduled sync sees new recipes on its own; a within-patch recipe tweak can be pulled in place without waiting for a wiki build.',
