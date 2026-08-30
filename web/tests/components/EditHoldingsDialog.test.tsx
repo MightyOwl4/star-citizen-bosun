@@ -84,3 +84,20 @@ it('materials get no Lost… action', () => {
   render(<EditHoldingsDialog title="Iron" holdings={IRON} allowQuality qualityOptions={[900, 874]} onClose={() => {}} />);
   expect(screen.queryByRole('button', { name: /^lost / })).toBeNull();
 });
+
+it('a line follows its holding when it changes underneath (a write-off), unless the user has typed in it', () => {
+  const { rerender } = render(
+    <EditHoldingsDialog title="P8" holdings={[{ id: 9, item: 'P8-SC SMG q947', place: 'MIC-L5', quantity: 2, quality: 947, unit: 'count' }]} allowLost onClose={() => {}} />,
+  );
+  rerender(
+    <EditHoldingsDialog title="P8" holdings={[{ id: 9, item: 'P8-SC SMG q947', place: 'MIC-L5', quantity: 1, quality: 947, unit: 'count' }]} allowLost onClose={() => {}} />,
+  );
+  expect((screen.getByLabelText('quantity at MIC-L5') as HTMLInputElement).value).toBe('1');
+  expect(screen.queryByRole('button', { name: /^Save$/ })).toBeNull();
+
+  fireEvent.change(screen.getByLabelText('quantity at MIC-L5'), { target: { value: '5' } });
+  rerender(
+    <EditHoldingsDialog title="P8" holdings={[{ id: 9, item: 'P8-SC SMG q947', place: 'MIC-L5', quantity: 3, quality: 947, unit: 'count' }]} allowLost onClose={() => {}} />,
+  );
+  expect((screen.getByLabelText('quantity at MIC-L5') as HTMLInputElement).value).toBe('5');
+});

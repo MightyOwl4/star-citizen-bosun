@@ -7,7 +7,7 @@
  * moves (Logistics), no identity edits, no item quality (a crafted
  * part's quality is a fact).
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useDeleteHolding, useSetHolding } from '@/lib/api/materials';
 import { useWriteOff } from '@/lib/api/history';
 import { LostDialog } from '@/components/LostDialog/LostDialog';
@@ -75,12 +75,21 @@ export function EditHoldingsDialog({
   const [error, setError] = useState<string | null>(null);
   const [savingAll, setSavingAll] = useState(false);
 
-  // rows come and go under us (a merge, a delete): keep drafts for
-  // survivors, seed the newcomers
+  // rows come and go under us (a merge, a delete) and change underneath
+  // us (a write-off): keep a draft the user has typed in, re-seed one
+  // that still mirrors the holding as it was, seed the newcomers
+  const seen = useRef(new Map<number, Draft>());
   useEffect(() => {
     setDrafts((prev) => {
       const next = new Map<number, Draft>();
-      for (const h of holdings) next.set(h.id, prev.get(h.id) ?? draftOf(h));
+      for (const h of holdings) {
+        const fresh = draftOf(h);
+        const was = seen.current.get(h.id);
+        const d = prev.get(h.id);
+        const untouched = !d || !was || (d.qty === was.qty && d.q === was.q);
+        next.set(h.id, untouched ? fresh : d);
+      }
+      seen.current = new Map(holdings.map((h) => [h.id, draftOf(h)]));
       return next;
     });
   }, [holdings]);
