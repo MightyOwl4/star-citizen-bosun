@@ -61,8 +61,8 @@ const SECTIONS: Section[] = [
     Icon: ScalesIcon,
   },
   {
-    title: 'Character gear',
-    blurb: 'FPS loadouts — armor, weapons, undersuit: presets you can restock from your own gear, and what’s equipped where.',
+    title: 'FPS loadout',
+    blurb: 'Armor, weapons, undersuit: presets you can restock from your own gear, and what’s equipped where.',
     Icon: BackpackIcon,
     badge: 'roadmap',
     badgeTitle: 'planned — the Fleet twin for your character',
