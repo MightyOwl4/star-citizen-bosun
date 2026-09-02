@@ -2,7 +2,8 @@
 
 // devtools-style dock: fixed to a viewport corner, above page content
 // but under overlays. The top spots tuck just below the sticky menu
-// bar's separator line (~45px tall), so help lives in the same place
+// bar's separator line with the same breathing room as on the right
+// (the bar runs ~52px tall), so help lives in the same place
 // on every page.
 .dock {
   position: fixed;
@@ -25,12 +26,12 @@
 }
 
 .topRight {
-  top: 52px;
+  top: 62px;
   right: 10px;
 }
 
 .topLeft {
-  top: 52px;
+  top: 62px;
   left: 10px;
 }
 
