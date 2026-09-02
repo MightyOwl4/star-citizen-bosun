@@ -40,6 +40,11 @@ export function tierOf(itemType: string | null | undefined, propertyKey: string)
   return 'tertiary';
 }
 
+/** every primary key any curated type names (the library prefetches their stats) */
+export function allPrimaryKeys(): string[] {
+  return [...new Set(ENTRIES.flatMap(([, e]) => e.primary))];
+}
+
 /** primary keys in curated order; empty when the type has no entry */
 export function primaryKeys(itemType: string | null | undefined): string[] {
   return priorityEntry(itemType)?.primary ?? [];

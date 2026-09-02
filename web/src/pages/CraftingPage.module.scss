@@ -127,6 +127,21 @@
   white-space: nowrap;
 }
 
+// the primary's craftability under the item's name, led by its own
+// double chevron (which also indents it like a sub-line): realistic
+// q950 mats first, theoretical q1000 bracketed and subdued
+.readout {
+  display: block;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.readoutMax {
+  color: var(--text-secondary);
+}
+
 .na {
   color: var(--text-secondary);
   opacity: 0.55;
@@ -167,4 +182,37 @@
   color: var(--text-secondary);
   font-size: 0.9rem;
   padding: var(--space-2);
+}
+
+.helpText {
+  margin: 0;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.helpMark {
+  color: var(--accent);
+}
+
+// the sample line, dressed exactly like the real thing but larger
+.helpSample {
+  margin: 0;
+  align-self: center;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.helpList {
+  margin: 0;
+  padding-inline-start: 1.2em;
+  color: var(--text-secondary);
+  line-height: 1.5;
+
+  b {
+    font-family: var(--font-mono);
+    font-weight: 600;
+    color: var(--text-primary);
+  }
 }

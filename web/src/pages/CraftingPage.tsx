@@ -11,19 +11,35 @@ import {
   useBlueprintSlots,
   useCraftingProperties,
   useItems,
+  useItemStatsByKey,
   useMaterials,
   useSlotModifiers,
   useSlotOptions,
 } from '@/lib/api/crafting';
+import { PageHelp } from '@/components/PageHelp/PageHelp';
+import { TierMark } from '@/components/TierMark/TierMark';
+import { COMPONENT_STAT_MAP, primaryReadout, type PrimaryReadout } from '@/lib/componentStats';
 import { formatCraftTime } from '@/lib/craftQuality';
 import { displayMaterialName } from '@/lib/elementCodes';
 import { fuzzyScore, WORD_START_SCORE } from '@/lib/fuzzy';
+import { allPrimaryKeys, headlineKey, tierOf, type StatTier } from '@/lib/statPriority';
 import { PAGE_SIZE, useUrlTableState } from '@/lib/urlTableState';
 import type { SlotModifierRow, SlotOptionRow, SlotRow } from '@/types/crafting';
 import styles from './CraftingPage.module.scss';
 
 // the data tops out at 4 slots (31 sniper-rifle recipes; nothing has 5+)
 const INGREDIENT_COLUMNS = 4;
+
+// the base stats behind every curated primary (026) — one bulk read so
+// each row can say where its best craft lands
+const PRIMARY_STAT_KEYS = [
+  ...new Set(
+    allPrimaryKeys()
+      .map((k) => COMPONENT_STAT_MAP[k])
+      .filter((spec) => spec && !spec.deltaOnly)
+      .map((spec) => spec.stat.split('|')[1]),
+  ),
+];
 
 interface LibraryRow {
   bpUuid: string;
@@ -34,8 +50,12 @@ interface LibraryRow {
   grade: string;
   size: string;
   craftTime: number;
-  /** per slot: "Stileron 0.56 SCU" + affected property */
-  ingredients: Array<{ label: string; property: string | null }>;
+  /** per slot: "Stileron 0.56 SCU" + the headline property it moves, ranked (026) */
+  ingredients: Array<{ label: string; property: string | null; tier: StatTier }>;
+  /** the primary's craftability under the name: "+14% [+15%] → 45% [46%]" */
+  readout?: PrimaryReadout;
+  /** every material any slot option accepts (the material facet) */
+  materials: string[];
 }
 
 // '—' is the internal missing-value sentinel (kept out of the filter
@@ -51,6 +71,7 @@ const FACETS: Array<FacetDef<LibraryRow>> = [
   { key: 'class', all: 'all classes', get: (r) => r.classifier },
   { key: 'grade', all: 'all grades', get: (r) => r.grade },
   { key: 'size', all: 'all sizes', get: (r) => r.size, sort: (a, b) => Number(a) - Number(b) },
+  { key: 'mat', all: 'all materials', get: (r) => r.materials[0] ?? '—', values: (r) => r.materials },
 ];
 
 /** The Crafting Library (feature 004): every craftable as a table row. */
@@ -64,6 +85,7 @@ export function CraftingPage() {
   const { data: options = [], isPending: optsPending } = useSlotOptions(versionId);
   const { data: modifiers = [] } = useSlotModifiers(versionId);
   const { data: properties = [] } = useCraftingProperties(versionId);
+  const { data: statsByItem } = useItemStatsByKey(versionId, PRIMARY_STAT_KEYS);
   // the queries land WHOLE but at different times — rendering rows
   // before items arrive shows a page of "(unnamed)" (which sorts
   // first); hold the table until the identity data is in
@@ -101,10 +123,19 @@ export function CraftingPage() {
       const key = `${o.blueprint_uuid}|${o.slot_ordinal}`;
       if (!optionByKey.has(key)) optionByKey.set(key, o); // first option
     }
-    const modByKey = new Map<string, SlotModifierRow>();
+    // the material facet sees EVERY option a slot accepts, not just the shown one
+    const matsByBp = new Map<string, Set<string>>();
+    for (const o of options) {
+      if (!o.material_uuid) continue;
+      const set = matsByBp.get(o.blueprint_uuid) ?? new Set<string>();
+      set.add(displayMaterialName(materialsByUuid.get(o.material_uuid)?.name ?? '?'));
+      matsByBp.set(o.blueprint_uuid, set);
+    }
+    const modsByBp = new Map<string, SlotModifierRow[]>();
     for (const m of modifiers) {
-      const key = `${m.blueprint_uuid}|${m.slot_ordinal}`;
-      if (!modByKey.has(key)) modByKey.set(key, m);
+      const list = modsByBp.get(m.blueprint_uuid) ?? [];
+      list.push(m);
+      modsByBp.set(m.blueprint_uuid, list);
     }
 
     // dev-artifact outputs leak through the upstream data: blueprints
@@ -119,17 +150,24 @@ export function CraftingPage() {
       .map((bp) => {
         const item = itemsByUuid.get(bp.output_item_uuid);
         const bpSlots = (slotsByBp.get(bp.uuid) ?? []).sort((a, b) => a.ordinal - b.ordinal);
+        const mods = modsByBp.get(bp.uuid) ?? [];
+        const readout = primaryReadout(item?.type, mods, statsByItem?.get(bp.output_item_uuid));
         const ingredients = bpSlots.map((s) => {
           const o = optionByKey.get(`${bp.uuid}|${s.ordinal}`);
-          const m = modByKey.get(`${bp.uuid}|${s.ordinal}`);
-          if (!o) return { label: s.name ?? '—', property: null };
+          const key = headlineKey(
+            item?.type,
+            mods.filter((m) => m.slot_ordinal === s.ordinal).map((m) => m.property_key),
+          );
+          const tier: StatTier = key ? tierOf(item?.type, key) : 'tertiary';
+          if (!o) return { label: s.name ?? '—', property: null, tier };
           const subject = o.material_uuid
             ? displayMaterialName(materialsByUuid.get(o.material_uuid)?.name ?? '?')
             : (itemsByUuid.get(o.item_uuid ?? '')?.name ?? '?');
           const qty = o.kind === 'resource' ? `${o.quantity} SCU` : `×${o.quantity}`;
           return {
             label: `${subject} ${qty}`,
-            property: m ? (propName.get(m.property_key) ?? m.property_key) : null,
+            property: key ? (propName.get(key) ?? key) : null,
+            tier,
           };
         });
         return {
@@ -142,10 +180,12 @@ export function CraftingPage() {
           size: item?.size !== null && item?.size !== undefined ? String(item.size) : '—',
           craftTime: bp.craft_time_seconds,
           ingredients,
+          readout: readout ?? undefined,
+          materials: [...(matsByBp.get(bp.uuid) ?? [])].sort(),
         };
       })
       .sort((a, b) => a.name.localeCompare(b.name));
-  }, [blueprints, items, materials, slots, options, modifiers, properties]);
+  }, [blueprints, items, materials, slots, options, modifiers, properties, statsByItem]);
 
   // ---- filters + page, all URL-backed (?q=&type=&class=&grade=&size=
   // &page=) — see lib/urlTableState
@@ -192,6 +232,37 @@ export function CraftingPage() {
 
   return (
     <div className={styles.page}>
+      <PageHelp title="Reading a recipe row">
+        <p className={styles.helpText}>
+          The chevrons rank what a recipe moves, the same marks as the workbench:{' '}
+          <span className={styles.helpMark}><TierMark tier="primary" /></span> the stat that
+          matters for this kind of item, <span className={styles.helpMark}><TierMark tier="secondary" /></span>{' '}
+          a nice-to-have. Each ingredient is tagged with the stat it drives.
+        </p>
+        <p className={styles.helpSample}>
+          <TierMark tier="primary" />
+          +13.5% <span className={styles.readoutMax}>[+15%]</span> {'→'} 45%{' '}
+          <span className={styles.readoutMax}>[46%]</span>
+        </p>
+        <p className={styles.helpText}>
+          Under the name: how well the primary stat can be crafted.
+        </p>
+        <ul className={styles.helpList}>
+          <li>
+            <b>+13.5%</b> — the hard-but-realistic ceiling, crafted from <b>q950</b> materials
+            — high-tier drops you can farm or trade for.
+          </li>
+          <li>
+            <b className={styles.readoutMax}>[+15%]</b> — the maximum with perfect q1000
+            materials. They do drop — but so rarely that they are hard to obtain, so it
+            stays dimmed.
+          </li>
+          <li>
+            <b>{'→'} 45% [46%]</b> — where each lands the item&apos;s stat, from its base
+            (a 40% heavy core, in this example).
+          </li>
+        </ul>
+      </PageHelp>
       {signedIn && !integPending && integ === null && (
         <div className={styles.promo}>
           Hunting blueprints?{' '}
@@ -286,7 +357,27 @@ export function CraftingPage() {
                     </button>
                   </td>
                 )}
-                <td className={styles.nameCol}>{r.name}</td>
+                <td className={styles.nameCol}>
+                  {r.name}
+                  {r.readout && (
+                    <span className={styles.readout}>
+                      <TierMark tier="primary" />
+                      {r.readout.realistic}
+                      {r.readout.theoretical !== r.readout.realistic && (
+                        <span className={styles.readoutMax}>{` [${r.readout.theoretical}]`}</span>
+                      )}
+                      {r.readout.crafted && (
+                        <>
+                          {' → '}
+                          {r.readout.crafted.realistic}
+                          {r.readout.crafted.theoretical !== r.readout.crafted.realistic && (
+                            <span className={styles.readoutMax}>{` [${r.readout.crafted.theoretical}]`}</span>
+                          )}
+                        </>
+                      )}
+                    </span>
+                  )}
+                </td>
                 <td>{cell(r.type)}</td>
                 <td>{cell(r.subtype)}</td>
                 <td>{cell(r.classifier)}</td>
@@ -300,7 +391,10 @@ export function CraftingPage() {
                         <>
                           <span className={styles.ingLabel}>{cell(ing.label)}</span>
                           {ing.property && (
-                            <span className={styles.ingProperty}>{ing.property}</span>
+                            <span className={styles.ingProperty}>
+                              <TierMark tier={ing.tier} />
+                              {ing.property}
+                            </span>
                           )}
                         </>
                       ) : (
@@ -341,4 +435,3 @@ export function CraftingPage() {
     </div>
   );
 }
-

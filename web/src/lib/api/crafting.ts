@@ -302,6 +302,40 @@ export function useItemStats(versionId: number | null, itemUuid: string | null) 
 }
 
 
+/**
+ * One stat key across every item of the version (the library's
+ * primary-stat readout): a few hundred rows per key, keyed back by
+ * item. Keys are the raw `key` column — unique enough across groups.
+ */
+export function useItemStatsByKey(versionId: number | null, keys: readonly string[]) {
+  const sorted = [...keys].sort();
+  return useQuery({
+    staleTime: Infinity, // versioned snapshot — immutable; new data means a new version id (new key)
+    queryKey: queryKeys.crafting.itemStatsByKey(versionId ?? -1, sorted.join(',')),
+    enabled: versionId !== null && sorted.length > 0,
+    queryFn: async (): Promise<Map<string, Map<string, ItemStatRow>>> => {
+      const rows = await fetchAllPages<ItemStatRow>((from, to) =>
+        supabase
+          .from('item_stats')
+          .select('item_uuid, grp, key, value_num, value_text')
+          .eq('game_version_id', versionId)
+          .in('key', sorted)
+          .order('item_uuid')
+          .order('grp')
+          .order('key')
+          .range(from, to),
+      );
+      const byItem = new Map<string, Map<string, ItemStatRow>>();
+      for (const r of rows) {
+        const m = byItem.get(r.item_uuid) ?? new Map<string, ItemStatRow>();
+        m.set(`${r.grp}|${r.key}`, r);
+        byItem.set(r.item_uuid, m);
+      }
+      return byItem;
+    },
+  });
+}
+
 /** A vehicle's hardpoints (027), server-filtered — the loadout's slots. */
 export function useVehiclePorts(versionId: number | null, vehicleUuid: string | null) {
   return useQuery({

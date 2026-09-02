@@ -60,6 +60,8 @@ export const queryKeys = {
       ['crafting', versionId, 'dismantleBlacklist'] as const,
     itemStats: (versionId: number, itemUuid: string) =>
       ['crafting', versionId, 'item', itemUuid, 'stats'] as const,
+    itemStatsByKey: (versionId: number, keys: string) =>
+      ['crafting', versionId, 'itemStatsByKey', keys] as const,
     vehicles: (versionId: number) => ['crafting', versionId, 'vehicles'] as const,
     vehiclePorts: (versionId: number, vehicleUuid: string) =>
       ['crafting', versionId, 'vehicle', vehicleUuid, 'ports'] as const,
