@@ -104,6 +104,20 @@
   margin-inline-start: var(--space-2);
 }
 
+.filterRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.search {
+  @include mixins.control;
+
+  flex: 1;
+  min-width: 0;
+}
+
 .stock {
   display: flex;
   flex-direction: column;
@@ -124,6 +138,13 @@
   > * {
     min-width: 0;
   }
+}
+
+// under the last loaded-but-filtered-out row: loads pin above this line
+.pinnedSep {
+  grid-column: 1 / -1;
+  border-bottom: 1px dashed var(--border);
+  margin-block: var(--space-1);
 }
 
 .stockName {
