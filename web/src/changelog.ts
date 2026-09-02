@@ -24,6 +24,30 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.6.7',
+    date: '2026-09-02',
+    title: 'Best case',
+    sections: [
+      {
+        heading: 'Crafting',
+        items: [
+          'The library says what a recipe is for: each ingredient wears the same chevrons as the workbench (two = the stat that matters, one = secondary), and the primary’s ingredient adds the best craft and where it lands, e.g. "+13.5% [+15%] → 45% [46%]" on a heavy core that starts at 40% damage mitigation — the hard-but-realistic ceiling (q950 mats) up front, the theoretical q1000 bracketed and subdued.',
+          'Armor damage mitigation is a real stat now, not a bare percentage: the workbench shows the resistance (40%) and what a craft makes of it (44% at +10%), verified in-game.',
+        ],
+      },
+      {
+        heading: 'Crafting, small print',
+        items: [
+          'The library grew a material filter — every material a slot accepts counts, not just the one shown — and a floating ⓘ badge on the table explaining the chevrons and the readout.',
+        ],
+      },
+      {
+        heading: 'Under the hood',
+        items: ['The Stash unknown-location check waits for the fleet to load, so a ship as a place no longer trips it (a Sentry false positive).'],
+      },
+    ],
+  },
+  {
     version: '0.6.6',
     date: '2026-08-30',
     title: 'Lost & found',

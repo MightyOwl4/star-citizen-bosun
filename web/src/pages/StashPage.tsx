@@ -159,7 +159,7 @@ export function StashPage() {
   );
 
   // 027: holdings aboard a ship name the ship, not "(unknown location)"
-  const { data: fleet = [] } = useFleet();
+  const { data: fleet = [], isPending: fleetPending } = useFleet();
   const { data: vehicles = [] } = useVehicles(versionId);
   // 030: a unit backing a port says which ship — deleting it empties the port
   const { data: allLoadouts = [] } = useFleetLoadouts();
@@ -176,7 +176,9 @@ export function StashPage() {
   );
   // invariants (028): a holding nobody can place, a build nobody can parse
   useEffect(() => {
-    if (isPending || locations.length === 0) return;
+    // ships are places too: no verdict until the fleet is in (BOSUN-4 was
+    // a Deadbolt aboard a ship, judged before the fleet query answered)
+    if (isPending || fleetPending || locations.length === 0) return;
     for (const h of holdings) {
       if (h.item_uuid === null) continue;
       const where = holdingLocationUnknown({

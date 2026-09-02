@@ -17,6 +17,9 @@ export interface FacetDef<R> {
   all: string;
   /** value extractor; return MISSING when the row has none */
   get: (r: R) => string;
+  /** multi-valued rows (a recipe's materials): overrides `get` — the row
+   * matches when the selection is among them, and each becomes an option */
+  values?: (r: R) => string[];
   /** option ordering; defaults to localeCompare */
   sort?: (a: string, b: string) => number;
 }
@@ -27,7 +30,12 @@ const matchesExcept = <R,>(
   values: Record<string, string>,
   skip?: string,
 ): boolean =>
-  defs.every((d) => d.key === skip || !values[d.key] || d.get(row) === values[d.key]);
+  defs.every(
+    (d) =>
+      d.key === skip ||
+      !values[d.key] ||
+      (d.values ? d.values(row).includes(values[d.key]) : d.get(row) === values[d.key]),
+  );
 
 /** Does the row satisfy every active facet? */
 export function facetMatches<R>(
@@ -54,8 +62,9 @@ export function facetOptions<R>(
     const opts = new Set<string>();
     for (const row of rows) {
       if (!matchesExcept(row, defs, values, d.key)) continue;
-      const v = d.get(row);
-      if (v !== MISSING) opts.add(v);
+      for (const v of d.values ? d.values(row) : [d.get(row)]) {
+        if (v !== MISSING) opts.add(v);
+      }
     }
     if (values[d.key]) opts.add(values[d.key]);
     out.set(d.key, [...opts].sort(d.sort ?? ((a, b) => a.localeCompare(b))));

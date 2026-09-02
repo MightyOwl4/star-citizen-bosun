@@ -73,3 +73,26 @@ describe('facetMatches', () => {
     expect(facetMatches(ROWS[0], DEFS, values)).toBe(false); // wrong type
   });
 });
+
+describe('multi-valued facets', () => {
+  interface MRow {
+    name: string;
+    mats: string[];
+  }
+  const defs: Array<FacetDef<MRow>> = [
+    { key: 'name', all: 'all', get: (r) => r.name },
+    { key: 'mat', all: 'all materials', get: (r) => r.mats[0] ?? MISSING, values: (r) => r.mats },
+  ];
+  const rows: MRow[] = [
+    { name: 'core', mats: ['Stileron', 'Aslarite'] },
+    { name: 'helmet', mats: ['Ouratite'] },
+    { name: 'bag', mats: [] },
+  ];
+  it('a row offers all of its values and matches on any one of them', () => {
+    expect(facetOptions(rows, defs, {}).get('mat')).toEqual(['Aslarite', 'Ouratite', 'Stileron']);
+    expect(facetMatches(rows[0], defs, { mat: 'Aslarite' })).toBe(true);
+    expect(facetMatches(rows[1], defs, { mat: 'Aslarite' })).toBe(false);
+    expect(facetMatches(rows[2], defs, { mat: 'Aslarite' })).toBe(false);
+    expect(facetOptions(rows, defs, { mat: 'Stileron' }).get('name')).toEqual(['core']);
+  });
+});

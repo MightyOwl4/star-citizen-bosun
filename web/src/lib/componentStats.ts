@@ -5,9 +5,9 @@
  * moves, plus the base → crafted → delta arithmetic the weapon panel
  * already uses. Lines come out ordered by the curated tier.
  */
-import { isAdditiveProp } from '@/lib/craftQuality';
-import { orderByTier, tierOf, type StatTier } from '@/lib/statPriority';
-import type { ItemStatRow } from '@/types/crafting';
+import { evaluatePiecewise, formatDelta, isAdditiveProp, modifierDelta } from '@/lib/craftQuality';
+import { headlineKey, orderByTier, tierOf, type StatTier } from '@/lib/statPriority';
+import type { ItemStatRow, SlotModifierRow } from '@/types/crafting';
 
 export interface StatSpec {
   /** `grp|key` in item_stats */
@@ -21,6 +21,8 @@ export interface StatSpec {
   goodDown?: boolean;
   /** the base stat's relation to the property is unverified — show the % only */
   deltaOnly?: boolean;
+  /** the raw stat isn't the number players read: derive the base from it */
+  fromStat?: (raw: number) => number;
 }
 
 export const COMPONENT_STAT_MAP: Record<string, StatSpec> = {
@@ -54,8 +56,14 @@ export const COMPONENT_STAT_MAP: Record<string, StatSpec> = {
   armor_radiationdissipation: {
     stat: 'base|radiationResistance.dissipationRate', label: 'Radiation Dissipation', unit: ' mRem/s', digits: 2,
   },
-  // how the % maps onto damage_resistance.*.multiplier is unverified in-game
-  armor_damagemitigation: { stat: 'damage_resistance|physical.multiplier', label: 'Damage Mitigation', deltaOnly: true },
+  // the multiplier is damage TAKEN (0.6 → 40% resistance) and the crafted
+  // % scales the resistance, not the multiplier — in-game 2026-09-01:
+  // 40% heavy armor crafts to 44% at +10% and 46% at +15%. Physical is
+  // the headline; the other damage types carry their own multipliers.
+  armor_damagemitigation: {
+    stat: 'damage_resistance|physical.multiplier', label: 'Damage Mitigation',
+    unit: '%', digits: 0, fromStat: (raw) => (1 - raw) * 100,
+  },
 };
 
 export interface Delta {
@@ -89,6 +97,9 @@ export function craftedText(
   return d.min === d.max ? f(apply(d.min)) : `${f(apply(d.min))} – ${f(apply(d.max))}`;
 }
 
+const baseOf = (spec: StatSpec, raw: number | null): number | null =>
+  raw === null ? null : spec.fromStat ? spec.fromStat(raw) : raw;
+
 /**
  * One line per mapped property the blueprint moves, in tier order.
  * Properties without a base stat on this item produce no line (the
@@ -112,7 +123,7 @@ export function componentStatLines(
       lines.push({ key, tier, label, base: '—', delta: d, goodDown: spec.goodDown });
       continue;
     }
-    const base = statMap.get(spec.stat)?.value_num ?? null;
+    const base = baseOf(spec, statMap.get(spec.stat)?.value_num ?? null);
     if (base === null) continue;
     const f = (v: number) => `${fmtNum(v, spec.digits ?? 1)}${spec.unit ?? ''}`;
     lines.push({
@@ -126,4 +137,76 @@ export function componentStatLines(
     });
   }
   return orderByTier(itemType, lines, (l) => l.key);
+}
+
+/** q1000 needs perfect mats; the top real material tier sits at 950 */
+export const REALISTIC_QUALITY = 950;
+
+export interface PrimaryReadout {
+  key: string;
+  /** the delta at q950 mats — the hard-but-realistic ceiling */
+  realistic: string;
+  /** the delta at q1000 mats — the theoretical max (render subdued) */
+  theoretical: string;
+  /** where those deltas land the stat, when the output's base is known */
+  crafted?: { realistic: string; theoretical: string };
+}
+
+/**
+ * The library's one-line answer per recipe: the primary property's
+ * delta at the realistic ceiling (q950 mats, every slot summed — the
+ * detail-page rule) and at the theoretical q1000, plus where each
+ * lands the output's stat when its base is known. Null when the type
+ * has no primary or the recipe doesn't move it; delta-only /
+ * stat-less cases carry the %s alone.
+ */
+export function primaryReadout(
+  itemType: string | null | undefined,
+  mods: readonly SlotModifierRow[],
+  statMap: Map<string, ItemStatRow> | undefined,
+): PrimaryReadout | null {
+  const keys = [...new Set(mods.map((m) => m.property_key))];
+  const key = headlineKey(itemType, keys);
+  if (!key || tierOf(itemType, key) !== 'primary') return null;
+  const byKey = mods.filter((m) => m.property_key === key);
+  const ordinals = [...new Set(byKey.map((m) => m.slot_ordinal))];
+  const totalAt = (quality: number): number | null => {
+    let total = 0;
+    let any = false;
+    for (const ordinal of ordinals) {
+      const v = evaluatePiecewise(byKey.filter((m) => m.slot_ordinal === ordinal), quality);
+      if (v === null) continue;
+      total += modifierDelta(key, v);
+      any = true;
+    }
+    return any ? total : null;
+  };
+  const real = totalAt(REALISTIC_QUALITY);
+  const theo = totalAt(1000);
+  if (real === null || theo === null) return null;
+  // "+15%", not "+15.0%": the library is a glance, the detail page has the decimals
+  const fmtDelta = (t: number) => formatDelta(key, t, 1).replace(/\.0(?=%| )/, '');
+  const out: PrimaryReadout = { key, realistic: fmtDelta(real), theoretical: fmtDelta(theo) };
+  const spec = COMPONENT_STAT_MAP[key];
+  const base = spec && !spec.deltaOnly ? baseOf(spec, statMap?.get(spec.stat)?.value_num ?? null) : null;
+  if (spec && base !== null) {
+    const f = (t: number, digits: number) => {
+      const v = isAdditiveProp(key) ? base + t : base * (1 + t);
+      return `${fmtNum(v, digits)}${spec.unit ?? ''}`;
+    };
+    const digits = spec.digits ?? 1;
+    let realistic = f(real, digits);
+    let theoretical = f(theo, digits);
+    // one more decimal when rounding erases a real difference — 32.7 and
+    // 33.0 both printing "33%" would read as a missing theoretical max
+    if (realistic === theoretical && real !== theo) {
+      const finer = { r: f(real, digits + 1), t: f(theo, digits + 1) };
+      if (finer.r !== finer.t) {
+        realistic = finer.r;
+        theoretical = finer.t;
+      }
+    }
+    out.crafted = { realistic, theoretical };
+  }
+  return out;
 }

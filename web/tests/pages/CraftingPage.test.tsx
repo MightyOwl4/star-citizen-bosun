@@ -10,7 +10,7 @@ vi.mock('@/lib/supabase/client', () => {
   const chain = () => {
     const p: Record<string, unknown> = {};
     const self = () => p;
-    for (const m of ['select', 'eq', 'order', 'range']) p[m] = self;
+    for (const m of ['select', 'eq', 'in', 'order', 'range']) p[m] = self;
     p.then = (resolve: (v: unknown) => void) => resolve({ data: [], error: null });
     return p;
   };
