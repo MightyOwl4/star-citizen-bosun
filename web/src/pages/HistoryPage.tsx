@@ -1,12 +1,12 @@
 /**
- * Storage → History (031): the thin container — item catalog for
- * names, locations + fleet for places, and the audit log itself.
+ * Storage → History (031/032): the thin container — item and material
+ * catalogs for names, locations + fleet for places, and the audit log.
  */
 import { useMemo } from 'react';
 import { useGameVersion } from '@/app/gameVersion';
-import { useItems, useLocations, useVehicles } from '@/lib/api/crafting';
+import { useItems, useLocations, useMaterials, useVehicles } from '@/lib/api/crafting';
 import { useFleet } from '@/lib/api/fleet';
-import { useItemHistory } from '@/lib/api/history';
+import { useHoldingHistory } from '@/lib/api/history';
 import { historyRows } from '@/lib/history';
 import { buildPlaceNames } from '@/lib/locationNames';
 import { HistoryView } from './HistoryView';
@@ -17,17 +17,18 @@ export function HistoryPage() {
   const { selected: version } = useGameVersion();
   const versionId = version?.id ?? null;
   const { data: items = [] } = useItems(versionId);
+  const { data: materials = [] } = useMaterials(versionId);
   const { data: locations = [] } = useLocations(versionId);
   const { data: vehicles = [] } = useVehicles(versionId);
   const { data: fleet = [] } = useFleet();
-  const { data: changes = [], isPending } = useItemHistory();
+  const { data: changes = [], isPending } = useHoldingHistory();
 
   const itemsByUuid = useMemo(() => new Map(items.map((i) => [i.uuid, i])), [items]);
   const placeNames = useMemo(
     () => buildPlaceNames(locations, fleet, new Map(vehicles.map((v) => [v.uuid, v]))),
     [locations, fleet, vehicles],
   );
-  const rows = useMemo(() => historyRows(changes, itemsByUuid, placeNames), [changes, itemsByUuid, placeNames]);
+  const rows = useMemo(() => historyRows(changes, itemsByUuid, placeNames, materials), [changes, itemsByUuid, placeNames, materials]);
 
   if (!version) return <p className={styles.hint}>No dataset synced yet.</p>;
 

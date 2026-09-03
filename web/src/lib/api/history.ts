@@ -1,8 +1,10 @@
 /**
- * Item history (031): the holdings audit log (holding_changes, kept
- * since 00006, channel-decorated since 00057) read back for ITEM rows,
- * plus the write-offs — declaring a unit, or a whole ship's linked
- * parts, lost.
+ * Holding history (031, opened to materials and commodities in 032):
+ * the holdings audit log (holding_changes, kept since 00006,
+ * channel-decorated since 00057) read back whole, plus the write-offs
+ * — declaring a unit, or a whole ship's linked parts, lost. Material
+ * rows exist since 00057's go-live (2026-08-30); older material
+ * changes were never decorated and are absent by design.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
@@ -12,7 +14,7 @@ import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
 import type { HoldingChangeRow } from '@/types/materials';
 
-export function useItemHistory() {
+export function useHoldingHistory() {
   const userId = currentUserId();
   return useQuery({
     queryKey: queryKeys.history(userId),
@@ -21,10 +23,9 @@ export function useItemHistory() {
         supabase
           .from('holding_changes')
           .select(
-            'id, item_uuid, location_uuid, quality, change, quantity_before, quantity_after, channel, ref_kind, ref_id, note, changed_at',
+            'id, material_uuid, item_uuid, location_uuid, quality, change, quantity_before, quantity_after, channel, ref_kind, ref_id, note, changed_at',
           )
           .eq('user_id', userId)
-          .not('item_uuid', 'is', null)
           .order('changed_at', { ascending: false })
           .order('id', { ascending: false })
           .range(from, to),

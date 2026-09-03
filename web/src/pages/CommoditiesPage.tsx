@@ -11,7 +11,7 @@ import { useGameVersion } from '@/app/gameVersion';
 import { usePreferences } from '@/app/settings';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
 import { LocationPicker } from '@/components/LocationPicker/LocationPicker';
-import { useLocations, useMaterials } from '@/lib/api/crafting';
+import { useItems, useLocations, useMaterials } from '@/lib/api/crafting';
 import { useAllQualityTiers, useHoldings } from '@/lib/api/materials';
 import { aggregateCommodities } from '@/lib/commodities';
 import { useCurrentBuild } from '@/lib/currentBuild';
@@ -20,6 +20,7 @@ import { fuzzyFilter, fuzzyScore, WORD_START_SCORE } from '@/lib/fuzzy';
 import { storageLocationsOf } from '@/lib/locationPicker';
 import { SHOP_QUALITY } from '@/lib/specialTiers';
 import { BulkAddDialog } from './BulkAddDialog';
+import { NewTransitDialog } from './NewTransitDialog';
 import { CommoditiesView } from './CommoditiesView';
 import { StorageTabs } from './StorageTabs';
 import styles from './CommoditiesPage.module.scss';
@@ -29,11 +30,14 @@ export function CommoditiesPage() {
   const versionId = version?.id ?? null;
   const currentBuild = useCurrentBuild(version?.build);
   const { data: materials = [] } = useMaterials(versionId);
+  const { data: items = [] } = useItems(versionId);
   const { data: locations = [] } = useLocations(versionId);
   const { data: holdings = [], isPending } = useHoldings();
   const { data: allTiers = [] } = useAllQualityTiers(versionId);
 
   const locationsByUuid = useMemo(() => new Map(locations.map((l) => [l.uuid, l])), [locations]);
+  const materialsByUuid = useMemo(() => new Map(materials.map((m) => [m.uuid, m])), [materials]);
+  const itemsByUuid = useMemo(() => new Map(items.map((i) => [i.uuid, i])), [items]);
   const storageLocations = useMemo(() => storageLocationsOf(locations), [locations]);
   const rows = useMemo(() => aggregateCommodities(holdings, materials), [holdings, materials]);
   const commodityMaterials = useMemo(() => rows.map((r) => r.material), [rows]);
@@ -45,6 +49,7 @@ export function CommoditiesPage() {
   );
 
   const [addOpen, setAddOpen] = useState(false);
+  const [transitOpen, setTransitOpen] = useState(false);
   const [nameFilter, setNameFilter] = useState('');
   const [namePicked, setNamePicked] = useState<string | null>(null);
   const [filterLocUuid, setFilterLocUuid] = useState<string | null>(null);
@@ -92,6 +97,14 @@ export function CommoditiesPage() {
     <div className={styles.page}>
       <StorageTabs
         action={
+          <>
+          <button
+            className={styles.transferBtn}
+            title="move holdings between locations"
+            onClick={() => setTransitOpen(true)}
+          >
+            ⇄ Transfer
+          </button>
           <button
             className={styles.addBtn}
             title="Add commodities"
@@ -99,6 +112,7 @@ export function CommoditiesPage() {
           >
             + Add
           </button>
+          </>
         }
       />
 
@@ -171,6 +185,16 @@ export function CommoditiesPage() {
         )}
       </section>
 
+      {transitOpen && (
+        <NewTransitDialog
+          holdings={holdings}
+          storageLocations={storageLocations}
+          materialsByUuid={materialsByUuid}
+          itemsByUuid={itemsByUuid}
+          initialKind="commodity"
+          onClose={() => setTransitOpen(false)}
+        />
+      )}
       {addOpen && (
         <BulkAddDialog
           resources={commodityMaterials}

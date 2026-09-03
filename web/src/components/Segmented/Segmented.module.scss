@@ -1,0 +1,23 @@
+// the house segmented look, lifted from NewTransitDialog's meansSeg
+.group {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-1);
+  overflow: hidden;
+}
+
+.seg,
+.segActive {
+  background: transparent;
+  border: 0;
+  color: var(--text-secondary);
+  padding: var(--space-1) var(--space-2);
+  font-size: 0.82rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.segActive {
+  background: var(--accent-bg, var(--accent));
+  color: var(--on-accent, var(--bg));
+}

@@ -43,6 +43,7 @@ import { aggregateStash, type StashRow } from '@/lib/stash';
 import { uniqueItemByCommodity } from '@/lib/wishlistAllocation';
 import { PAGE_SIZE, useUrlTableState } from '@/lib/urlTableState';
 import { BulkAddDialog } from './BulkAddDialog';
+import { NewTransitDialog } from './NewTransitDialog';
 import styles from './StashPage.module.scss';
 
 // same ceiling as the Crafting library (nothing has 5+ slots)
@@ -150,6 +151,7 @@ export function StashPage() {
 
   const navigate = useNavigate();
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [transitOpen, setTransitOpen] = useState(false);
   const [dialogRow, setDialogRow] = useState<StashRow | null>(null);
   const [editRow, setEditRow] = useState<StashRow | null>(null);
 
@@ -236,12 +238,23 @@ export function StashPage() {
 
   // the strip renders during loading too — tab navigation must not be
   // trapped behind the stash query
+  const materialsByUuid = new Map(materials.map((m) => [m.uuid, m]));
+  const itemsByUuid = new Map(items.map((i) => [i.uuid, i]));
   const tabs = (
     <StorageTabs
       action={
-        <button className={styles.addBtn} onClick={() => setBulkOpen(true)}>
-          + Add loot
-        </button>
+        <>
+          <button
+            className={styles.transferBtn}
+            title="move holdings between locations"
+            onClick={() => setTransitOpen(true)}
+          >
+            ⇄ Transfer
+          </button>
+          <button className={styles.addBtn} onClick={() => setBulkOpen(true)}>
+            + Add loot
+          </button>
+        </>
       }
     />
   );
@@ -451,6 +464,16 @@ export function StashPage() {
         />
       )}
 
+      {transitOpen && (
+        <NewTransitDialog
+          holdings={holdings}
+          storageLocations={storageLocations}
+          materialsByUuid={materialsByUuid}
+          itemsByUuid={itemsByUuid}
+          initialKind="stash"
+          onClose={() => setTransitOpen(false)}
+        />
+      )}
       {bulkOpen && (
         // loot flow: unknown provenance counts as q500 (012) — no
         // quality asked, everything in pieces; crafted items arrive

@@ -6,9 +6,12 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { LocationPicker } from '@/components/LocationPicker/LocationPicker';
+import { Segmented } from '@/components/Segmented/Segmented';
 import { useCreateTransit } from '@/lib/api/logistics';
 import { pickValid, type TransitPick } from '@/lib/logistics';
 import { displayMaterialName } from '@/lib/elementCodes';
+import { fuzzyScore, WORD_START_SCORE } from '@/lib/fuzzy';
+import { buildKindContext, holdingKindOf, KIND_LABEL, KINDS, type HoldingKind } from '@/lib/holdingKind';
 import { formatQty } from '@/lib/quantity';
 import type { HoldingRow } from '@/types/materials';
 import type { ItemRow, LocationRow, MaterialRow } from '@/types/crafting';
@@ -19,12 +22,15 @@ export function NewTransitDialog({
   storageLocations,
   materialsByUuid,
   itemsByUuid,
+  initialKind = null,
   onClose,
 }: {
   holdings: HoldingRow[];
   storageLocations: LocationRow[];
   materialsByUuid: Map<string, MaterialRow>;
   itemsByUuid: Map<string, ItemRow>;
+  /** the storage section the box was opened from preselects the kind switch */
+  initialKind?: HoldingKind | null;
   onClose: () => void;
 }) {
   const create = useCreateTransit();
@@ -34,6 +40,8 @@ export function NewTransitDialog({
   const [dest, setDest] = useState<LocationRow | null>(null);
   /** holding id → take-quantity as typed ('' = not loaded) */
   const [takes, setTakes] = useState<Record<number, string>>({});
+  const [kind, setKind] = useState<HoldingKind | null>(initialKind);
+  const [nameQuery, setNameQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -65,6 +73,18 @@ export function NewTransitDialog({
       ? displayMaterialName(materialsByUuid.get(h.material_uuid)?.name ?? '(unknown)')
       : (itemsByUuid.get(h.item_uuid ?? '')?.name ?? '(unknown)');
   }
+
+  const kindCtx = useMemo(
+    () => buildKindContext(materialsByUuid.values(), itemsByUuid.values()),
+    [materialsByUuid, itemsByUuid],
+  );
+  const matches = (h: HoldingRow): boolean =>
+    (kind === null || holdingKindOf(h, kindCtx) === kind) &&
+    (nameQuery.trim() === '' || fuzzyScore(nameQuery, subjectName(h)) >= WORD_START_SCORE);
+  const visible = atOrigin.filter(matches);
+  // loaded rows a filter would hide pin above the list instead - a
+  // load never goes out of sight (and always submits; picks read takes)
+  const pinned = atOrigin.filter((h) => (takes[h.id] ?? '') !== '' && !matches(h));
 
   const picks: TransitPick[] = useMemo(
     () =>
@@ -164,13 +184,35 @@ export function NewTransitDialog({
         </div>
 
         {origin !== null && (
+          <>
+          <div className={styles.filterRow}>
+            <Segmented
+              options={KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] }))}
+              value={kind}
+              onChange={setKind}
+              allowEmpty
+              ariaLabel="kind"
+            />
+            <input
+              className={styles.search}
+              type="search"
+              placeholder="filter by name…"
+              aria-label="filter stock by name"
+              value={nameQuery}
+              onChange={(e) => setNameQuery(e.target.value)}
+            />
+          </div>
           <div className={styles.stock}>
             {atOrigin.length === 0 && (
               <p className={styles.hint}>nothing held at {origin.name}</p>
             )}
-            {atOrigin.map((h) => {
+            {atOrigin.length > 0 && pinned.length === 0 && visible.length === 0 && (
+              <p className={styles.hint}>nothing matches the filter</p>
+            )}
+            {[...pinned, ...visible].map((h, i) => {
               const take = takes[h.id] ?? '';
               const bad = take !== '' && !pickValid({ holding: h, take: Number(take) });
+              const lastPinned = pinned.length > 0 && visible.length > 0 && i === pinned.length - 1;
               return (
                 <div key={h.id} className={styles.stockRow}>
                   <span className={styles.stockName}>
@@ -204,10 +246,12 @@ export function NewTransitDialog({
                       setTakes((ts) => ({ ...ts, [h.id]: e.target.value }))
                     }
                   />
+                  {lastPinned && <div className={styles.pinnedSep} aria-hidden />}
                 </div>
               );
             })}
           </div>
+          </>
         )}
 
         <footer className={styles.foot}>

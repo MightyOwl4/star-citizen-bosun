@@ -24,6 +24,31 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.6.8',
+    date: '2026-09-03',
+    title: 'Sorted cargo',
+    sections: [
+      {
+        heading: 'Storage',
+        items: [
+          'Every shelf can start a transfer: Materials, Stash and Commodities carry a ⇄ Transfer button next to Add, opening the transfer box with that shelf preselected.',
+        ],
+      },
+      {
+        heading: 'Logistics',
+        items: [
+          'The transfer box got manners for busy locations: a Materials · Stash · Commodities switch (click the active one to see everything again) and a name filter. Anything you have already loaded stays on screen no matter what you filter — pinned above the line — and always ships.',
+        ],
+      },
+      {
+        heading: 'History',
+        items: [
+          'Materials and commodities join the History tab — every refinery yield, trade and transit of cargo, with SCU deltas — filterable by the same three-way switch. Recorded since 0.6.6 went live; older material changes predate the log’s memory.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.6.7',
     date: '2026-09-02',
     title: 'Best case',

@@ -11,6 +11,7 @@ import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
 import { LocationPicker } from '@/components/LocationPicker/LocationPicker';
 import { useRefineryOrders } from '@/lib/api/refinery';
 import { BulkAddDialog } from './BulkAddDialog';
+import { NewTransitDialog } from './NewTransitDialog';
 import { CraftingMaterialsView } from './CraftingMaterialsView';
 import { RefineryOrdersPanel } from './RefineryOrdersPanel';
 import { StorageTabs } from './StorageTabs';
@@ -39,6 +40,7 @@ export function MaterialsPage() {
   const reserved = useWishlistReservations(versionId);
   const locationsByUuid = useMemo(() => new Map(locations.map((l) => [l.uuid, l])), [locations]);
   const materialsByUuid = useMemo(() => new Map(materials.map((m) => [m.uuid, m])), [materials]);
+  const itemsByUuid = useMemo(() => new Map(items.map((i) => [i.uuid, i])), [items]);
   // Only places with actual inventory storage (hangars/pads/freight
   // elevators — 00012) are valid for holdings; clinics etc. stay out,
   // as do the source's junk records (see storageLocationsOf).
@@ -49,6 +51,7 @@ export function MaterialsPage() {
 
   // bulk add-holdings dialog (replaced the inline add form 2026-07-19)
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [transitOpen, setTransitOpen] = useState(false);
 
   // ---- filters (also scope the per-location dialog: it renders from
   // the filtered aggregation's entries)
@@ -138,6 +141,14 @@ export function MaterialsPage() {
     <div className={styles.page}>
       <StorageTabs
         action={
+          <>
+          <button
+            className={styles.transferBtn}
+            title="move holdings between locations"
+            onClick={() => setTransitOpen(true)}
+          >
+            ⇄ Transfer
+          </button>
           <button
             className={styles.addBtn}
             title="Add materials in bulk"
@@ -145,6 +156,7 @@ export function MaterialsPage() {
           >
             + Add
           </button>
+          </>
         }
       />
       <RefineryOrdersPanel
@@ -256,6 +268,16 @@ export function MaterialsPage() {
         )}
       </section>
 
+      {transitOpen && (
+        <NewTransitDialog
+          holdings={holdings}
+          storageLocations={storageLocations}
+          materialsByUuid={materialsByUuid}
+          itemsByUuid={itemsByUuid}
+          initialKind="material"
+          onClose={() => setTransitOpen(false)}
+        />
+      )}
       {bulkOpen && (
         <BulkAddDialog
           resources={craftingRows.map((r) => r.material)}

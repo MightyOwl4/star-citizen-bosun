@@ -3,6 +3,7 @@
 /** one audit row of the holdings log (00006; channel-decorated by 00057, 031) */
 export interface HoldingChangeRow {
   id: number;
+  material_uuid: string | null;
   item_uuid: string | null;
   location_uuid: string;
   quality: number | null;

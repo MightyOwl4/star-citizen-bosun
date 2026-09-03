@@ -10,6 +10,12 @@
   margin-inline: auto;
 }
 
+.transferBtn {
+  @include mixins.btn-ghost;
+
+  align-self: center;
+}
+
 .addBtn {
   @include mixins.btn-primary;
 

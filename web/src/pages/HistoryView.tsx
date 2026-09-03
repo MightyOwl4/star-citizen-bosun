@@ -1,12 +1,15 @@
 /**
- * Storage → History (031): what happened to the player's items — one
- * line per change to an item holding, newest first, with the channel
- * (why) as a chip, a link to the deal / transit / craft that caused it,
- * and the note left on a write-off. Materials never appear here.
+ * Storage → History (031, all kinds since 032): what happened to the
+ * player's holdings — one line per change, newest first, with the
+ * channel (why) as a chip, a link to the deal / transit / craft that
+ * caused it, and the note left on a write-off. The kind switch narrows
+ * to one storage shelf; nothing selected means all.
  */
 import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import { Segmented } from '@/components/Segmented/Segmented';
 import type { Channel } from '@/lib/api/channel';
+import { KIND_LABEL, KINDS, type HoldingKind } from '@/lib/holdingKind';
 import {
   CHANNEL_LABEL,
   CHANNELS,
@@ -34,6 +37,8 @@ const CHIP_CLASS: Record<Channel, string> = {
 export function HistoryView({ rows, isPending }: { rows: HistoryRow[]; isPending: boolean }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const item = searchParams.get('item');
+  const kindParam = searchParams.get('kind');
+  const kind = (KINDS as readonly string[]).includes(kindParam ?? '') ? (kindParam as HoldingKind) : null;
   const chParam = searchParams.get('ch');
   const channel = (CHANNELS as readonly string[]).includes(chParam ?? '') ? (chParam as Channel) : null;
   const query = searchParams.get('q') ?? '';
@@ -45,10 +50,10 @@ export function HistoryView({ rows, isPending }: { rows: HistoryRow[]; isPending
   };
 
   const filtered = useMemo(
-    () => filterHistory(rows, { item, channel, query }),
-    [rows, item, channel, query],
+    () => filterHistory(rows, { item, kind, channel, query }),
+    [rows, item, kind, channel, query],
   );
-  const itemName = item ? (rows.find((r) => r.itemUuid === item)?.itemName ?? null) : null;
+  const itemName = item ? (rows.find((r) => r.itemUuid === item)?.name ?? null) : null;
   const lostCount = useMemo(() => rows.filter((r) => r.channel === 'lost').length, [rows]);
 
   return (
@@ -61,6 +66,13 @@ export function HistoryView({ rows, isPending }: { rows: HistoryRow[]; isPending
       </div>
       <div className={styles.filterBar}>
         <span className={styles.filterLabel}>filter</span>
+        <Segmented
+          options={KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] }))}
+          value={kind}
+          onChange={(k) => setParam('kind', k)}
+          allowEmpty
+          ariaLabel="kind"
+        />
         <input
           className={styles.search}
           type="search"
@@ -100,7 +112,7 @@ export function HistoryView({ rows, isPending }: { rows: HistoryRow[]; isPending
         <p className={styles.hint}>loading…</p>
       ) : filtered.length === 0 ? (
         <p className={styles.hint}>
-          {rows.length === 0 ? 'No item changes on record yet.' : 'Nothing matches the filter.'}
+          {rows.length === 0 ? 'No changes on record yet.' : 'Nothing matches the filter.'}
         </p>
       ) : (
         <div className={styles.tableWrap}>
@@ -108,7 +120,7 @@ export function HistoryView({ rows, isPending }: { rows: HistoryRow[]; isPending
             <thead>
               <tr>
                 <th className={styles.whenCol}>When</th>
-                <th>Item</th>
+                <th>What</th>
                 <th>Location</th>
                 <th className={styles.deltaCol}>Δ</th>
                 <th>Channel</th>
@@ -122,13 +134,17 @@ export function HistoryView({ rows, isPending }: { rows: HistoryRow[]; isPending
                     {formatWhen(r.at)}
                   </td>
                   <td>
-                    <button
-                      className={styles.itemBtn}
-                      title="only this item"
-                      onClick={() => setParam('item', r.itemUuid)}
-                    >
-                      {r.itemName}
-                    </button>
+                    {r.itemUuid !== null ? (
+                      <button
+                        className={styles.itemBtn}
+                        title="only this item"
+                        onClick={() => setParam('item', r.itemUuid)}
+                      >
+                        {r.name}
+                      </button>
+                    ) : (
+                      r.name
+                    )}
                     {r.quality !== null && <span className={styles.q}> q{r.quality}</span>}
                   </td>
                   <td>{r.place}</td>
@@ -139,6 +155,7 @@ export function HistoryView({ rows, isPending }: { rows: HistoryRow[]; isPending
                       <span className={r.delta > 0 ? styles.deltaPlus : styles.deltaMinus}>
                         {r.delta > 0 ? '+' : '−'}
                         {formatQty(Math.abs(r.delta))}
+                        {r.unit === 'scu' ? ' SCU' : ''}
                       </span>
                     )}
                     {r.after !== null && r.delta !== null && (
