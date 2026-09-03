@@ -49,6 +49,17 @@ export function buildKindContext(
   };
 }
 
+/** the buy-picker split for catalog materials (033): 'commodity' is
+ * exactly the flat-shelf gate (isCommodity, always q0); everything
+ * else — pipeline rows, gems, raw ores — reads 'material', keeping
+ * quality a choice. Quality-independent, unlike holdingKindOf. */
+export function materialKindOf(
+  m: MaterialRow,
+  rawFor: Map<string, string>,
+): 'material' | 'commodity' {
+  return isCommodity(m, rawFor) ? 'commodity' : 'material';
+}
+
 export function holdingKindOf(
   h: { material_uuid: string | null; item_uuid: string | null; quality: number | null },
   ctx: KindContext,

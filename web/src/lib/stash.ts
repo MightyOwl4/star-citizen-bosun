@@ -128,6 +128,16 @@ export function planCraftDeductions(
   });
 }
 
+/** The item pool the player can add or trade (012/033): the catalog
+ * minus upstream dev artifacts and gem twins (gems live under
+ * Materials via their commodity form). */
+export function tradableItems(items: ItemRow[]): ItemRow[] {
+  const gems = new Set(uniqueItemByCommodity(items).values());
+  return items.filter(
+    (i) => i.name !== '(unnamed)' && !i.name.includes('PLACEHOLDER') && !gems.has(i.uuid),
+  );
+}
+
 export function aggregateStash(
   holdings: HoldingRow[],
   items: ItemRow[],

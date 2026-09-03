@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildKindContext, holdingKindOf, KINDS } from '@/lib/holdingKind';
+import { buildKindContext, holdingKindOf, KINDS, materialKindOf } from '@/lib/holdingKind';
+import { rawForMap } from '@/lib/materialFamily';
 import { SHOP_QUALITY } from '@/lib/specialTiers';
 import type { ItemRow, MaterialRow } from '@/types/crafting';
 
@@ -64,6 +65,14 @@ describe('holdingKindOf', () => {
   it('gem item rows resolve through their commodity material (Materials is their shelf)', () => {
     expect(of(null, 'i-hada-gem', null)).toBe('material');
     expect(of('m-hada', null, null)).toBe('material');
+  });
+
+  it('materialKindOf splits the buy pools: crafting shelf vs flat commodity (033)', () => {
+    const rawFor = rawForMap([AGRI_REF, AGRI_RAW, WIDOW, HADANITE]);
+    expect(materialKindOf(AGRI_REF, rawFor)).toBe('material');
+    expect(materialKindOf(AGRI_RAW, rawFor)).toBe('material');
+    expect(materialKindOf(HADANITE, rawFor)).toBe('material');
+    expect(materialKindOf(WIDOW, rawFor)).toBe('commodity');
   });
 
   it('an unknown material uuid degrades to material, and KINDS keeps the tab order', () => {
