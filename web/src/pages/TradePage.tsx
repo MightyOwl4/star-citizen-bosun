@@ -16,6 +16,7 @@ import {
 import { useTransits } from '@/lib/api/logistics';
 import { useWishlistReservations } from '@/lib/api/reservations';
 import { useCommodityAverages, useMarketAverages, useMarketEstimates } from '@/lib/api/prices';
+import { aggregateCommodities } from '@/lib/commodities';
 import { buildPriceBook } from '@/lib/trade';
 import { storageLocationsOf } from '@/lib/locationPicker';
 import { TradeDialog } from './TradeDialog';
@@ -69,6 +70,15 @@ export function TradePage() {
   const resources = useMemo(
     () => aggregateCraftingMaterials(holdings, materials, items, allTiers).map((r) => r.material),
     [holdings, materials, items, allTiers],
+  );
+  const commodityRows = useMemo(
+    () => aggregateCommodities(holdings, materials),
+    [holdings, materials],
+  );
+  const commodityMaterials = useMemo(() => commodityRows.map((r) => r.material), [commodityRows]);
+  const pieceUuids = useMemo(
+    () => new Set(commodityRows.filter((r) => r.unit === 'count').map((r) => r.material.uuid)),
+    [commodityRows],
   );
 
   if (!TABS.includes(tabParam as Tab)) {
@@ -128,13 +138,15 @@ export function TradePage() {
 
       {dialog !== null && (
         <TradeDialog
-          mode={dialog}
+          initialMode={dialog}
           holdings={holdings}
           transits={transits}
           storageLocations={storageLocations}
           locationsByUuid={locationsByUuid}
           materials={materials}
           resources={resources}
+          commodityMaterials={commodityMaterials}
+          pieceUuids={pieceUuids}
           materialsByUuid={materialsByUuid}
           itemsByUuid={itemsByUuid}
           commodityByItem={commodityByItem}

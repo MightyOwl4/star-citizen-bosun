@@ -1,0 +1,7 @@
+@use '../styles/mixins';
+
+.tradeBtn {
+  @include mixins.btn-ghost;
+
+  align-self: center;
+}

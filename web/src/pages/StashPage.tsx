@@ -39,11 +39,11 @@ import { fuzzyScore, WORD_START_SCORE } from '@/lib/fuzzy';
 import { formatQty } from '@/lib/quantity';
 import { storageLocationsOf } from '@/lib/locationPicker';
 import { tierIndexFor, tierTitle } from '@/lib/quality';
-import { aggregateStash, type StashRow } from '@/lib/stash';
-import { uniqueItemByCommodity } from '@/lib/wishlistAllocation';
+import { aggregateStash, tradableItems, type StashRow } from '@/lib/stash';
 import { PAGE_SIZE, useUrlTableState } from '@/lib/urlTableState';
 import { BulkAddDialog } from './BulkAddDialog';
 import { NewTransitDialog } from './NewTransitDialog';
+import { TradeLauncher } from './TradeLauncher';
 import styles from './StashPage.module.scss';
 
 // same ceiling as the Crafting library (nothing has 5+ slots)
@@ -196,12 +196,7 @@ export function StashPage() {
     [locations],
   );
   // the add dialog's item pool: no upstream dev artifacts, no gems
-  const addableItems = useMemo(() => {
-    const gems = new Set(uniqueItemByCommodity(items).values());
-    return items.filter(
-      (i) => i.name !== '(unnamed)' && !i.name.includes('PLACEHOLDER') && !gems.has(i.uuid),
-    );
-  }, [items]);
+  const addableItems = useMemo(() => tradableItems(items), [items]);
 
   const {
     searchParams, nameFilter, facetValues,
@@ -251,6 +246,7 @@ export function StashPage() {
           >
             ⇄ Transfer
           </button>
+          <TradeLauncher initialKind="stash" />
           <button className={styles.addBtn} onClick={() => setBulkOpen(true)}>
             + Add loot
           </button>

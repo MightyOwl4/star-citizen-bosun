@@ -21,6 +21,7 @@ import { storageLocationsOf } from '@/lib/locationPicker';
 import { SHOP_QUALITY } from '@/lib/specialTiers';
 import { BulkAddDialog } from './BulkAddDialog';
 import { NewTransitDialog } from './NewTransitDialog';
+import { TradeLauncher } from './TradeLauncher';
 import { CommoditiesView } from './CommoditiesView';
 import { StorageTabs } from './StorageTabs';
 import styles from './CommoditiesPage.module.scss';
@@ -105,6 +106,7 @@ export function CommoditiesPage() {
           >
             ⇄ Transfer
           </button>
+          <TradeLauncher initialKind="commodity" />
           <button
             className={styles.addBtn}
             title="Add commodities"
