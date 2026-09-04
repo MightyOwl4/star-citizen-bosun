@@ -246,3 +246,56 @@
   font-size: 0.78rem;
   margin-inline-start: var(--space-2);
 }
+
+// ---- 033: kind switch + name filter, pinned takes, the chooser ----
+.filterRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.search {
+  @include mixins.control;
+
+  flex: 1;
+  min-width: 0;
+}
+
+// under the last pinned row: entered takes pin above this line
+.pinnedSep {
+  grid-column: 1 / -1;
+  border-bottom: 1px dashed var(--border);
+  margin-block: var(--space-1);
+}
+
+// item lines buy at the fixed loot/shop quality
+.qFixed {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.choose {
+  display: flex;
+  gap: var(--space-3);
+  justify-content: center;
+  padding: var(--space-4) 0;
+}
+
+.chooseBtn {
+  @include mixins.btn-ghost;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 220px;
+  padding: var(--space-3) var(--space-4);
+  font-size: 1rem;
+}
+
+.chooseHint {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}

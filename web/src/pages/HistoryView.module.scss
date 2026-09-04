@@ -58,22 +58,6 @@
   min-width: 14em;
 }
 
-.quick,
-.quickActive {
-  @include mixins.chip;
-
-  cursor: pointer;
-}
-
-.quickActive {
-  @include mixins.chip-active;
-}
-
-.quickCount {
-  margin-inline-start: 0.4em;
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-}
 
 .itemChip {
   @include mixins.chip;
@@ -206,7 +190,7 @@
 }
 
 .refLink {
-  margin-inline-start: var(--space-1);
+  margin-inline-end: var(--space-2);
   font-family: var(--font-mono);
   font-size: 0.75rem;
   color: var(--text-secondary);

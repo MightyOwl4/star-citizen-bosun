@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { aggregateStash, planCraftDeductions } from '../../src/lib/stash';
+import { aggregateStash, planCraftDeductions, tradableItems } from '../../src/lib/stash';
 import type {
   BlueprintRow,
   CraftingPropertyRow,
@@ -246,5 +246,17 @@ describe('primary stat (026)', () => {
     expect(r.ingredients.map((i) => [i.propName, i.tier])).toEqual([
       ['Impact Force', 'primary'], ['Impact Force', 'primary'],
     ]);
+  });
+});
+
+describe('tradableItems', () => {
+  it('033: keeps real gear, drops dev artifacts and gem twins', () => {
+    const pool = tradableItems([
+      item({}),
+      item({ uuid: 'i-unnamed', name: '(unnamed)' }),
+      item({ uuid: 'i-ph', name: '<= PLACEHOLDER => Helmet' }),
+      item({ uuid: GEM, name: 'Hadanite', commodity_uuid: 'mat-hadanite' }),
+    ]);
+    expect(pool.map((i) => i.uuid)).toEqual([RIFLE]);
   });
 });

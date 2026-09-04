@@ -253,6 +253,15 @@ describe('filterTradeLog', () => {
     expect(got).toHaveLength(1);
   });
 
+  it('direction narrows to bought or sold; absent means both (033)', () => {
+    const trades = [t({ direction: 'buy' }), t({ direction: 'sell' }), t({ direction: 'sell' })];
+    const base = { from: null, to: null, facility: null, subjects: [] };
+    expect(filterTradeLog(trades, { ...base, direction: 'sell' })).toHaveLength(2);
+    expect(filterTradeLog(trades, { ...base, direction: 'buy' })).toHaveLength(1);
+    expect(filterTradeLog(trades, { ...base, direction: null })).toHaveLength(3);
+    expect(filterTradeLog(trades, base)).toHaveLength(3);
+  });
+
   it('resource filter keeps only matching lines of matching trades', () => {
     const trades = [
       t({}),

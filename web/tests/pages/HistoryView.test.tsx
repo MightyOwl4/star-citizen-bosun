@@ -21,7 +21,7 @@ const row = (over: Partial<HistoryRow>): HistoryRow => ({
   ...over,
 });
 
-it('lists changes with channel chips and links, and the Lost quick filter narrows to write-offs', () => {
+it('lists changes with channel chips and links, and the channel select narrows to write-offs', () => {
   render(
     <MemoryRouter>
       <HistoryView
@@ -37,7 +37,7 @@ it('lists changes with channel chips and links, and the Lost quick filter narrow
   expect(screen.getByRole('link', { name: 'trade #7' })).toHaveAttribute('href', '/trade/log');
   expect(screen.getByText('ship blew up')).toBeInTheDocument();
 
-  fireEvent.click(screen.getByRole('button', { name: /^Lost/ }));
+  fireEvent.change(screen.getByLabelText('channel'), { target: { value: 'lost' } });
   expect(screen.getByText('1 of 2 changes')).toBeInTheDocument();
   expect(screen.queryByRole('link', { name: 'trade #7' })).toBeNull();
 });

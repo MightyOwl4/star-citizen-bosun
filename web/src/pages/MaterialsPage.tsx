@@ -12,6 +12,7 @@ import { LocationPicker } from '@/components/LocationPicker/LocationPicker';
 import { useRefineryOrders } from '@/lib/api/refinery';
 import { BulkAddDialog } from './BulkAddDialog';
 import { NewTransitDialog } from './NewTransitDialog';
+import { TradeLauncher } from './TradeLauncher';
 import { CraftingMaterialsView } from './CraftingMaterialsView';
 import { RefineryOrdersPanel } from './RefineryOrdersPanel';
 import { StorageTabs } from './StorageTabs';
@@ -149,6 +150,7 @@ export function MaterialsPage() {
           >
             ⇄ Transfer
           </button>
+          <TradeLauncher initialKind="material" />
           <button
             className={styles.addBtn}
             title="Add materials in bulk"

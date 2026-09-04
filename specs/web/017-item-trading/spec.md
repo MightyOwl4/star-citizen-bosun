@@ -1,6 +1,9 @@
 # Feature 017 — Item trading (buy & sell crafted and looted items)
 
-**Scope:** web · **Status:** specified · **Created:** 2026-08-12
+**Scope:** web · **Status:** SUPERSEDED by 033-trade-round (2026-09-03:
+one kind-aware dialog instead of a separate tab; crafted-quality buy
+entry parked — item buys land at the q500 loot/shop convention) ·
+**Created:** 2026-08-12
 
 ## Why
 

@@ -24,6 +24,33 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.6.9',
+    date: '2026-09-04',
+    title: 'Open market',
+    sections: [
+      {
+        heading: 'Trade',
+        items: [
+          'The trade box covers the whole inventory now: sell any holding — gear included — and buy items and commodities, not just crafting materials. Bought items land at the q500 loot/shop convention (buying crafted gear at its real quality is a future step); commodities trade flat at q0, whatever the facility.',
+          'The sell list learned the transfer-box manners: the three-way kind switch, a name filter, and anything with a quantity entered stays pinned above the line — it sells no matter what you filter.',
+          'The log filters by direction too — bought · sold — beside the channel and location filters; the filter form moved above the log box (the storage pages’ pattern) and the standing “unreliable pricing” banner retired.',
+        ],
+      },
+      {
+        heading: 'Storage',
+        items: [
+          'Every shelf can start a deal: a Trade button beside ⇄ Transfer opens the box on a Buy-or-Sell chooser with that shelf preselected.',
+        ],
+      },
+      {
+        heading: 'History',
+        items: [
+          'Polish round: terse timestamps ("Aug 21, 23:54", 24h), the reference link moved into the Note column (the Channel chips stay uniform), and the Lost quick chip retired — the channel select covers it without shouting.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.6.8',
     date: '2026-09-03',
     title: 'Sorted cargo',

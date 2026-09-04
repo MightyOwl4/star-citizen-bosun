@@ -4,10 +4,18 @@
  * partial takes; unit prices prefill from the synced market data. Buy
  * is add-holding (strictly validated subject/quality) plus the trade
  * extras. Everything lands in the trade log.
+ *
+ * 033: both directions cover the whole inventory. The storage-kind
+ * switch + name filter narrow the sell stock (entered takes pin above
+ * the list); the buy pickers' pool follows the switch — crafting
+ * materials, flat-q0 commodities, items at the fixed q500 loot/shop
+ * convention (crafted-quality buys are parked). initialMode null
+ * renders the Buy-or-Sell chooser (shelf entry points).
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
 import { LocationPicker } from '@/components/LocationPicker/LocationPicker';
+import { Segmented } from '@/components/Segmented/Segmented';
 import { formatAuec, parseAuec } from '@/lib/auec';
 import { type Transit } from '@/lib/api/logistics';
 import {
@@ -18,8 +26,17 @@ import {
   type PricedHoldingPick,
 } from '@/lib/api/trade';
 import { displayMaterialName } from '@/lib/elementCodes';
-import { fuzzyFilter } from '@/lib/fuzzy';
+import { fuzzyFilter, fuzzyScore, WORD_START_SCORE } from '@/lib/fuzzy';
+import {
+  buildKindContext,
+  holdingKindOf,
+  materialKindOf,
+  KIND_LABEL,
+  KINDS,
+  type HoldingKind,
+} from '@/lib/holdingKind';
 import { pickValid } from '@/lib/logistics';
+import { tradableItems } from '@/lib/stash';
 import { formatQty } from '@/lib/quantity';
 import { freeQualityValid } from '@/lib/quality';
 import { makeQualityChoicesFor } from '@/lib/specialTiers';
@@ -33,13 +50,16 @@ type Facility = 'commodity' | 'uex' | 'discord';
 const MEANS_LABEL = { personal: 'personal', ship: 'ship' } as const;
 
 export function TradeDialog({
-  mode,
+  initialMode,
+  initialKind = null,
   holdings,
   transits,
   storageLocations,
   locationsByUuid,
   materials,
   resources,
+  commodityMaterials,
+  pieceUuids,
   materialsByUuid,
   itemsByUuid,
   commodityByItem,
@@ -48,7 +68,10 @@ export function TradeDialog({
   recordedBuild,
   onClose,
 }: {
-  mode: 'sell' | 'buy';
+  /** null opens the Buy-or-Sell chooser (the shelf entry points) */
+  initialMode: 'sell' | 'buy' | null;
+  /** the storage section the dialog was opened from preselects the kind switch */
+  initialKind?: HoldingKind | null;
   holdings: HoldingRow[];
   transits: Transit[];
   storageLocations: LocationRow[];
@@ -57,6 +80,10 @@ export function TradeDialog({
   materials: MaterialRow[];
   /** the curated buy universe (one row per manageable form) */
   resources: MaterialRow[];
+  /** the Commodities shelf's pool — flat q0 goods (033) */
+  commodityMaterials: MaterialRow[];
+  /** commodity uuids whose quantity means pieces, not SCU */
+  pieceUuids: Set<string>;
   materialsByUuid: Map<string, MaterialRow>;
   itemsByUuid: Map<string, ItemRow>;
   commodityByItem: Map<string, string>;
@@ -67,6 +94,7 @@ export function TradeDialog({
 }) {
   const sell = useRecordSell();
   const buy = useRecordBuy();
+  const [mode, setMode] = useState<'sell' | 'buy' | null>(initialMode);
   const [facility, setFacility] = useState<Facility>('commodity');
   const [peer, setPeer] = useState('');
   const [busy, setBusy] = useState(false);
@@ -99,6 +127,14 @@ export function TradeDialog({
     materialUuid
       ? [materialUuid]
       : [itemUuid!, ...(commodityByItem.has(itemUuid!) ? [commodityByItem.get(itemUuid!)!] : [])];
+
+  // 033: the storage-kind switch + name filter, shared by both modes
+  const [kind, setKind] = useState<HoldingKind | null>(initialKind);
+  const [nameQuery, setNameQuery] = useState('');
+  const kindCtx = useMemo(
+    () => buildKindContext(materialsByUuid.values(), itemsByUuid.values()),
+    [materialsByUuid, itemsByUuid],
+  );
 
   // Kiosk sells record a PER-SCU price: the kiosk's on-screen total is
   // untrustworthy — it sums only one of the box-size stacks (game bug,
@@ -168,6 +204,20 @@ export function TradeDialog({
     );
   }, [source, location, transit, holdings]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const sellMatches = (r: (typeof sellRows)[number]): boolean =>
+    (kind === null ||
+      holdingKindOf(
+        { material_uuid: r.materialUuid, item_uuid: r.itemUuid, quality: r.quality },
+        kindCtx,
+      ) === kind) &&
+    (nameQuery.trim() === '' ||
+      fuzzyScore(nameQuery, subjectName(r.materialUuid, r.itemUuid)) >= WORD_START_SCORE);
+  const sellVisible = sellRows.filter(sellMatches);
+  // a row with a take entered never leaves the screen — pinned above
+  // the list when a filter would hide it (it submits either way:
+  // sellPicks reads takes over the FULL row set)
+  const sellPinned = sellRows.filter((r) => (takes[r.id]?.take ?? '') !== '' && !sellMatches(r));
+
   const sellPicks = useMemo(
     () =>
       sellRows
@@ -213,8 +263,8 @@ export function TradeDialog({
       };
     });
 
-  // the kiosk dump-everything move
-  const sellAll = () => sellRows.forEach(fillRow);
+  // the kiosk dump-everything move (fills the FILTERED view)
+  const sellAll = () => sellVisible.forEach(fillRow);
 
   const canSell =
     sellPicks.length > 0 &&
@@ -271,13 +321,15 @@ export function TradeDialog({
     id: number;
     query: string;
     material: MaterialRow | null;
+    /** xor with material — an item line (033) */
+    item: ItemRow | null;
     quality: string;
     qty: string;
     price: string;
   }
   const [nextBuyId, setNextBuyId] = useState(1);
   const blankBuy = (id: number): BuyRow => ({
-    id, query: '', material: null, quality: '', qty: '', price: '',
+    id, query: '', material: null, item: null, quality: '', qty: '', price: '',
   });
   const [buyRows, setBuyRows] = useState<BuyRow[]>(() =>
     Array.from({ length: 3 }, (_, i) => blankBuy(i)),
@@ -302,10 +354,43 @@ export function TradeDialog({
     return (m: MaterialRow): number[] => choicesFor(m.uuid, m.name);
   }, [materials, allTiers]);
 
+  // 033: the pickers' pool follows the kind switch. Shop-refined
+  // metals live in both material and commodity pools — dedup keeps
+  // the material side (its ladder still offers q0).
+  interface BuyHit {
+    key: string;
+    label: string;
+    material: MaterialRow | null;
+    item: ItemRow | null;
+  }
+  const itemPool = useMemo(() => tradableItems([...itemsByUuid.values()]), [itemsByUuid]);
+  const buyPool: BuyHit[] = useMemo(() => {
+    const out: BuyHit[] = [];
+    const seen = new Set<string>();
+    const push = (h: BuyHit) => {
+      if (!seen.has(h.key)) {
+        seen.add(h.key);
+        out.push(h);
+      }
+    };
+    if (kind === null || kind === 'material')
+      for (const m of resources)
+        push({ key: m.uuid, label: displayMaterialName(m.name), material: m, item: null });
+    if (kind === null || kind === 'commodity')
+      for (const m of commodityMaterials)
+        push({ key: m.uuid, label: displayMaterialName(m.name), material: m, item: null });
+    if (kind === null || kind === 'stash')
+      for (const i of itemPool) push({ key: i.uuid, label: i.name, material: null, item: i });
+    return out;
+  }, [kind, resources, commodityMaterials, itemPool]);
+  // flat goods trade at q0, whatever the facility (023 shop quality)
+  const flatCommodity = (m: MaterialRow): boolean =>
+    materialKindOf(m, kindCtx.rawFor) === 'commodity';
+
   const patchBuy = (id: number, part: Partial<BuyRow>) =>
     setBuyRows((rs) => {
       const out = rs.map((r) => (r.id === id ? { ...r, ...part } : r));
-      if (out[out.length - 1].material !== null) {
+      if (out[out.length - 1].material !== null || out[out.length - 1].item !== null) {
         out.push(blankBuy(nextBuyId + 1000));
         setNextBuyId((n) => n + 1);
       }
@@ -316,10 +401,28 @@ export function TradeDialog({
     const lines: BuyLine[] = [];
     let incomplete = 0;
     for (const r of buyRows) {
-      const touched = r.material !== null || r.query !== '' || r.qty !== '' || r.price !== '';
+      const touched =
+        r.material !== null || r.item !== null || r.query !== '' || r.qty !== '' || r.price !== '';
       if (!touched) continue;
       const qty = Number(r.qty);
       const total = parseAuec(r.price);
+      // item lines: fixed q500 (the loot/shop convention — buying
+      // crafted at its real quality is parked), priced per piece
+      if (r.item !== null) {
+        if (!(qty > 0) || total === null) {
+          incomplete += 1;
+          continue;
+        }
+        lines.push({
+          material_uuid: null,
+          item_uuid: r.item.uuid,
+          quality: 500,
+          quantity: qty,
+          unit: 'count',
+          unitPrice: total / qty,
+        });
+        continue;
+      }
       const tiers = r.material ? tiersFor(r.material) : [];
       // r.quality '' would coerce to 0 — q0 is legal, empty is not.
       // Materials without synced tier data (orphan harvestables like
@@ -423,7 +526,10 @@ export function TradeDialog({
         onClick={(e) => e.stopPropagation()}
       >
         <header className={styles.head}>
-          <h3 className={styles.title}>{mode === 'sell' ? 'Sell' : 'Buy'}</h3>
+          <h3 className={styles.title}>
+            {mode === 'sell' ? 'Sell' : mode === 'buy' ? 'Buy' : 'Trade'}
+          </h3>
+          {mode !== null && (
           <span className={styles.seg}>
             {(['commodity', 'uex', 'discord'] as const).map((f) => (
               <button
@@ -453,12 +559,13 @@ export function TradeDialog({
               </button>
             ))}
           </span>
+          )}
           <button className={styles.close} title="close" onClick={onClose}>
             ✕
           </button>
         </header>
 
-        {facility !== 'commodity' && (
+        {mode !== null && facility !== 'commodity' && (
           <div className={styles.fieldRow}>
             <span className={styles.label}>Peer</span>
             <input
@@ -470,7 +577,22 @@ export function TradeDialog({
           </div>
         )}
 
-        {mode === 'sell' ? (
+        {mode === null ? (
+          <div className={styles.choose}>
+            <button className={styles.chooseBtn} onClick={() => setMode('buy')}>
+              Buy…
+              <span className={styles.chooseHint}>
+                record a purchase — the goods land in your storage
+              </span>
+            </button>
+            <button className={styles.chooseBtn} onClick={() => setMode('sell')}>
+              Sell…
+              <span className={styles.chooseHint}>
+                sell from stock at a location or a transit
+              </span>
+            </button>
+          </div>
+        ) : mode === 'sell' ? (
           <>
             <div className={styles.fieldRow}>
               <span className={styles.label}>From</span>
@@ -519,7 +641,27 @@ export function TradeDialog({
               )}
             </div>
 
+            <div className={styles.filterRow}>
+              <Segmented
+                options={KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] }))}
+                value={kind}
+                onChange={setKind}
+                allowEmpty
+                ariaLabel="kind"
+              />
+              <input
+                className={styles.search}
+                type="search"
+                placeholder="filter by name…"
+                aria-label="filter stock by name"
+                value={nameQuery}
+                onChange={(e) => setNameQuery(e.target.value)}
+              />
+            </div>
             <div className={styles.stock}>
+              {sellRows.length > 0 && sellPinned.length === 0 && sellVisible.length === 0 && (
+                <p className={styles.hint}>nothing matches the filter</p>
+              )}
               {sellRows.length === 0 && (
                 <p className={styles.hint}>
                   {source === 'location'
@@ -531,10 +673,12 @@ export function TradeDialog({
                       : 'pick a transit to list its cargo'}
                 </p>
               )}
-              {sellRows.map((r) => {
+              {[...sellPinned, ...sellVisible].map((r, i) => {
                 const t = takes[r.id] ?? { take: '', price: '' };
                 const badTake = t.take !== '' && !(Number(t.take) > 0 && Number(t.take) <= r.available + 0.005);
                 const badPrice = t.take !== '' && parseAuec(t.price) === null;
+                const lastPinned =
+                  sellPinned.length > 0 && sellVisible.length > 0 && i === sellPinned.length - 1;
                 return (
                   <div key={r.id} className={styles.stockRow}>
                     <span className={styles.stockName}>
@@ -585,6 +729,7 @@ export function TradeDialog({
                         setTakes((ts) => ({ ...ts, [r.id]: { ...t, price: e.target.value } }))
                       }
                     />
+                    {lastPinned && <div className={styles.pinnedSep} aria-hidden />}
                   </div>
                 );
               })}
@@ -691,46 +836,71 @@ export function TradeDialog({
               </>
             )}
 
+            <div className={styles.filterRow}>
+              <Segmented
+                options={KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] }))}
+                value={kind}
+                onChange={setKind}
+                allowEmpty
+                ariaLabel="kind"
+              />
+              <span className={styles.tip}>the pickers below offer this shelf</span>
+            </div>
             <div className={styles.stock}>
               {buyRows.map((r) => {
                 const tiers = r.material ? tiersFor(r.material) : [];
                 return (
                   <div key={r.id} className={styles.buyRow}>
-                    {r.material ? (
+                    {r.material || r.item ? (
                       <button
                         className={styles.picked}
-                        onClick={() => patchBuy(r.id, { material: null, query: '', quality: '' })}
+                        onClick={() =>
+                          patchBuy(r.id, { material: null, item: null, query: '', quality: '' })
+                        }
                       >
-                        {displayMaterialName(r.material.name)} ✕
+                        {r.item ? r.item.name : displayMaterialName(r.material!.name)} ✕
                       </button>
                     ) : (
                       <Autocomplete
-                        placeholder="Material…"
+                        placeholder={
+                          kind === 'stash'
+                            ? 'Item…'
+                            : kind !== null
+                              ? 'Material…'
+                              : 'Material or item…'
+                        }
                         query={r.query}
                         onQuery={(q) => patchBuy(r.id, { query: q })}
-                        hits={
-                          r.query
-                            ? fuzzyFilter(
-                                r.query,
-                                resources,
-                                (m) => displayMaterialName(m.name),
-                                6,
-                              )
-                            : []
+                        hits={r.query ? fuzzyFilter(r.query, buyPool, (h) => h.label, 6) : []}
+                        keyOf={(h) => h.key}
+                        onPick={(h) =>
+                          patchBuy(
+                            r.id,
+                            h.item !== null
+                              ? { item: h.item, material: null, query: '' }
+                              : {
+                                  material: h.material,
+                                  item: null,
+                                  query: '',
+                                  // kiosk stock and flat commodities are always q0
+                                  quality:
+                                    facility === 'commodity' || flatCommodity(h.material!)
+                                      ? '0'
+                                      : '',
+                                },
+                          )
                         }
-                        keyOf={(m) => m.uuid}
-                        onPick={(m) =>
-                          patchBuy(r.id, {
-                            material: m,
-                            query: '',
-                            // kiosk stock is always q0
-                            quality: facility === 'commodity' ? '0' : '',
-                          })
-                        }
-                        renderHit={(m) => displayMaterialName(m.name)}
+                        renderHit={(h) => h.label}
                       />
                     )}
-                    {r.material !== null && tiers.length === 0 ? (
+                    {r.item !== null ? (
+                      <span
+                        className={styles.qFixed}
+                        title="the loot/shop convention — buying crafted at its real quality is a future step"
+                      >
+                        q500
+                      </span>
+                    ) : r.material !== null && tiers.length === 0 ? (
                       // no synced tier constants (orphan harvestables:
                       // Sadaryx q797 exists in game) — free 0-1000
                       // entry, blank = quality-less
@@ -742,11 +912,16 @@ export function TradeDialog({
                         }
                         placeholder="q 0-1000"
                         inputMode="numeric"
-                        disabled={facility === 'commodity'}
+                        disabled={
+                          facility === 'commodity' ||
+                          (r.material !== null && flatCommodity(r.material))
+                        }
                         title={
                           facility === 'commodity'
                             ? 'kiosk stock is always q0'
-                            : 'tier constants for this material are not synced — enter the observed quality'
+                            : r.material !== null && flatCommodity(r.material)
+                              ? 'commodities trade flat at q0'
+                              : 'tier constants for this material are not synced — enter the observed quality'
                         }
                         value={r.quality}
                         onChange={(e) => patchBuy(r.id, { quality: e.target.value })}
@@ -754,8 +929,18 @@ export function TradeDialog({
                     ) : (
                       <select
                         className={styles.quality}
-                        disabled={r.material === null || facility === 'commodity'}
-                        title={facility === 'commodity' ? 'kiosk stock is always q0' : undefined}
+                        disabled={
+                          r.material === null ||
+                          facility === 'commodity' ||
+                          flatCommodity(r.material)
+                        }
+                        title={
+                          facility === 'commodity'
+                            ? 'kiosk stock is always q0'
+                            : r.material !== null && flatCommodity(r.material)
+                              ? 'commodities trade flat at q0'
+                              : undefined
+                        }
                         value={r.quality}
                         onChange={(e) => patchBuy(r.id, { quality: e.target.value })}
                       >
@@ -769,7 +954,12 @@ export function TradeDialog({
                     )}
                     <input
                       className={styles.input}
-                      placeholder="SCU"
+                      placeholder={
+                        r.item !== null ||
+                        (r.material !== null && pieceUuids.has(r.material.uuid))
+                          ? 'pcs'
+                          : 'SCU'
+                      }
                       inputMode="decimal"
                       value={r.qty}
                       onChange={(e) => patchBuy(r.id, { qty: e.target.value })}

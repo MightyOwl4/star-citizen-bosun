@@ -7,6 +7,7 @@
 import { Fragment, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
+import { Segmented } from '@/components/Segmented/Segmented';
 import { formatAuec } from '@/lib/auec';
 import { useDeleteTrade, useTrades, type Trade } from '@/lib/api/trade';
 import { filterTradeLog, tradeBalances, tradePatch } from '@/lib/trade';
@@ -46,7 +47,7 @@ export function TradeLogView({
       ? displayMaterialName(materialsByUuid.get(l.material_uuid)?.name ?? '(unknown)')
       : (itemsByUuid.get(l.item_uuid ?? '')?.name ?? '(unknown)');
 
-  // ---- search form, URL-backed (?from=&to=&ch=&res=uuid,uuid): the
+  // ---- search form, URL-backed (?from=&to=&ch=&dir=&loc=&res=uuid,uuid): the
   // balance recomputes over the filtered slice — refresh/share safe
   const [searchParams, setSearchParams] = useSearchParams();
   const from = searchParams.get('from');
@@ -55,6 +56,8 @@ export function TradeLogView({
   const facility = (FACILITIES as readonly string[]).includes(chParam ?? '')
     ? (chParam as (typeof FACILITIES)[number])
     : null;
+  const dirParam = searchParams.get('dir');
+  const direction = dirParam === 'buy' || dirParam === 'sell' ? dirParam : null;
   const subjects = (searchParams.get('res') ?? '').split(',').filter(Boolean);
   const loc = searchParams.get('loc');
   const setParam = (key: string, value: string | null) => {
@@ -104,8 +107,8 @@ export function TradeLogView({
   }, [trades, locationsByUuid]);
 
   const filtered = useMemo(
-    () => filterTradeLog(trades, { from, to, facility, subjects, location: loc }),
-    [trades, from, to, facility, subjects, loc],
+    () => filterTradeLog(trades, { from, to, facility, direction, subjects, location: loc }),
+    [trades, from, to, facility, direction, subjects, loc],
   );
   const total = (t: Trade) => t.lines.reduce((acc, l) => acc + Number(l.amount), 0);
   const balances = useMemo(() => tradeBalances(filtered), [filtered]);
@@ -120,24 +123,44 @@ export function TradeLogView({
   const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${formatAuec(Math.abs(n))}`;
 
   return (
-    <section className={styles.panel}>
-      <div className={styles.head}>
-        <h3 className={styles.title}>Trade log</h3>
-        <span
-          className={
-            balances.total > 0
-              ? styles.balancePlus
-              : balances.total < 0
-                ? styles.balanceMinus
-                : styles.balanceZero
-          }
-          title="all trades tracked via Bosun: sells earn, buys spend"
-        >
-          {signed(balances.total)} aUEC
-        </span>
-      </div>
+    <>
+      <div className={styles.filters}>
+      <span className={styles.filterLabel}>filter</span>
       <div className={styles.filterBar}>
-        <span className={styles.filterLabel}>filter</span>
+        <select
+          className={styles.channelSelect}
+          value={facility ?? ''}
+          onChange={(e) => setParam('ch', e.target.value || null)}
+        >
+          <option value="">all channels</option>
+          {FACILITIES.map((f) => (
+            <option key={f} value={f}>
+              {FACILITY_LABEL[f]}
+            </option>
+          ))}
+        </select>
+        <Segmented
+          options={[
+            { value: 'buy', label: 'bought' },
+            { value: 'sell', label: 'sold' },
+          ]}
+          value={direction}
+          onChange={(d) => setParam('dir', d)}
+          allowEmpty
+          ariaLabel="direction"
+        />
+        <select
+          className={styles.channelSelect}
+          value={loc ?? ''}
+          onChange={(e) => setParam('loc', e.target.value || null)}
+        >
+          <option value="">all locations</option>
+          {ledgerLocations.map((l) => (
+            <option key={l.uuid} value={l.uuid}>
+              {l.name}
+            </option>
+          ))}
+        </select>
         <input
           className={styles.dateInput}
           type="date"
@@ -151,45 +174,9 @@ export function TradeLogView({
           value={to ?? ''}
           onChange={(e) => setParam('to', e.target.value || null)}
         />
-        <select
-          className={styles.channelSelect}
-          value={facility ?? ''}
-          onChange={(e) => setParam('ch', e.target.value || null)}
-        >
-          <option value="">all channels</option>
-          {FACILITIES.map((f) => (
-            <option key={f} value={f}>
-              {FACILITY_LABEL[f]}
-            </option>
-          ))}
-        </select>
-        <select
-          className={styles.channelSelect}
-          value={loc ?? ''}
-          onChange={(e) => setParam('loc', e.target.value || null)}
-        >
-          <option value="">all locations</option>
-          {ledgerLocations.map((l) => (
-            <option key={l.uuid} value={l.uuid}>
-              {l.name}
-            </option>
-          ))}
-        </select>
-        {subjects.map((uuid) => (
-          <button
-            key={uuid}
-            className={styles.resChip}
-            title="remove from filter"
-            onClick={() =>
-              setParam('res', subjects.filter((s) => s !== uuid).join(',') || null)
-            }
-          >
-            {subjectName(uuid)} ✕
-          </button>
-        ))}
         <span className={styles.resPicker}>
           <Autocomplete
-            placeholder="+ resource…"
+            placeholder="+ material or item…"
             query={resQuery}
             onQuery={setResQuery}
             hits={resHits}
@@ -210,7 +197,41 @@ export function TradeLogView({
           </button>
         )}
       </div>
+      {/* picked goods tokens on their own row, aligned with the inputs */}
+      {subjects.length > 0 && (
+      <div className={styles.chipRow}>
+        {subjects.map((uuid) => (
+          <button
+            key={uuid}
+            className={styles.resChip}
+            title="remove from filter"
+            onClick={() =>
+              setParam('res', subjects.filter((s) => s !== uuid).join(',') || null)
+            }
+          >
+            {subjectName(uuid)} ✕
+          </button>
+        ))}
+      </div>
+      )}
+      </div>
 
+    <section className={styles.panel}>
+      <div className={styles.head}>
+        <h3 className={styles.title}>Trade log</h3>
+        <span
+          className={
+            balances.total > 0
+              ? styles.balancePlus
+              : balances.total < 0
+                ? styles.balanceMinus
+                : styles.balanceZero
+          }
+          title="all trades tracked via Bosun: sells earn, buys spend"
+        >
+          {signed(balances.total)} aUEC
+        </span>
+      </div>
       {deleteError && <p className={styles.deleteErrorLine}>{deleteError}</p>}
       {isPending && <p className={styles.hint}>loading trades…</p>}
       {!isPending && trades.length === 0 && (
@@ -307,5 +328,6 @@ export function TradeLogView({
         );
       })}
     </section>
+    </>
   );
 }

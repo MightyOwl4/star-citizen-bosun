@@ -54,7 +54,6 @@ export function HistoryView({ rows, isPending }: { rows: HistoryRow[]; isPending
     [rows, item, kind, channel, query],
   );
   const itemName = item ? (rows.find((r) => r.itemUuid === item)?.name ?? null) : null;
-  const lostCount = useMemo(() => rows.filter((r) => r.channel === 'lost').length, [rows]);
 
   return (
     <section className={styles.panel}>
@@ -94,14 +93,7 @@ export function HistoryView({ rows, isPending }: { rows: HistoryRow[]; isPending
             </option>
           ))}
         </select>
-        <button
-          className={channel === 'lost' ? styles.quickActive : styles.quick}
-          title="everything declared lost — the MIA list"
-          onClick={() => setParam('ch', channel === 'lost' ? null : 'lost')}
-        >
-          Lost{lostCount > 0 && <span className={styles.quickCount}>{lostCount}</span>}
-        </button>
-        {itemName && (
+{itemName && (
           <button className={styles.itemChip} title="clear the item filter" onClick={() => setParam('item', null)}>
             {itemName} ✕
           </button>
@@ -164,13 +156,16 @@ export function HistoryView({ rows, isPending }: { rows: HistoryRow[]; isPending
                   </td>
                   <td>
                     <span className={CHIP_CLASS[r.channel]}>{CHANNEL_LABEL[r.channel]}</span>
+                  </td>
+                  <td className={styles.noteCol}>
+                    {/* the reference is the note for its row (031: links, not prose) */}
                     {r.ref && (
                       <Link className={styles.refLink} to={refPath(r.ref)} title={`open the ${r.ref.kind}`}>
                         {refLabel(r.ref)}
                       </Link>
                     )}
+                    {r.note ?? ''}
                   </td>
-                  <td className={styles.noteCol}>{r.note ?? ''}</td>
                 </tr>
               ))}
             </tbody>
@@ -181,14 +176,17 @@ export function HistoryView({ rows, isPending }: { rows: HistoryRow[]; isPending
   );
 }
 
+// "Aug 21, 23:54" — terse; the year only when it isn't this one, and
+// the full timestamp stays on the cell's title
 function formatWhen(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString(undefined, {
-    year: 'numeric',
+  return d.toLocaleString('en-US', {
+    ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}),
     month: 'short',
-    day: '2-digit',
+    day: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
+    hourCycle: 'h23',
   });
 }

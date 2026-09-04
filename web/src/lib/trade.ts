@@ -388,6 +388,8 @@ export interface LogFilter {
   from: string | null;
   to: string | null;
   facility: 'commodity' | 'uex' | 'discord' | null;
+  /** bought or sold; null/absent = both */
+  direction?: 'buy' | 'sell' | null;
   /** material/item uuids; empty = all */
   subjects: string[];
   /** location uuid; transit-drawn sells carry no location and never
@@ -404,6 +406,7 @@ export interface LogFilter {
 export function filterTradeLog<
   T extends {
     facility: string;
+    direction?: string;
     traded_at: string;
     location_uuid: string | null;
     lines: Array<{ material_uuid: string | null; item_uuid: string | null }>;
@@ -418,6 +421,7 @@ export function filterTradeLog<
     if (fromMs !== null && ts < fromMs) continue;
     if (toMs !== null && ts > toMs) continue;
     if (f.facility !== null && t.facility !== f.facility) continue;
+    if (f.direction != null && t.direction !== f.direction) continue;
     if (f.location != null && t.location_uuid !== f.location) continue;
     if (subjects.size > 0) {
       const lines = t.lines.filter(
