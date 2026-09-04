@@ -25,7 +25,7 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     version: '0.6.9',
-    date: '2026-09-03',
+    date: '2026-09-04',
     title: 'Open market',
     sections: [
       {
@@ -40,6 +40,12 @@ export const CHANGELOG: ChangelogEntry[] = [
         heading: 'Storage',
         items: [
           'Every shelf can start a deal: a Trade button beside ⇄ Transfer opens the box on a Buy-or-Sell chooser with that shelf preselected.',
+        ],
+      },
+      {
+        heading: 'History',
+        items: [
+          'Polish round: terse timestamps ("Aug 21, 23:54", 24h), the reference link moved into the Note column (the Channel chips stay uniform), and the Lost quick chip retired — the channel select covers it without shouting.',
         ],
       },
     ],
