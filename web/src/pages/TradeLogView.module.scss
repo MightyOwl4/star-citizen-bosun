@@ -54,6 +54,15 @@
   margin-bottom: var(--space-2);
 }
 
+// picked goods tokens: tucked right under the filter row
+.chipRow {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  align-items: center;
+  margin: calc(-1 * var(--space-1)) 0 var(--space-2);
+}
+
 .filterLabel {
   @include mixins.section-label;
 }

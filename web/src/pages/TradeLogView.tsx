@@ -173,29 +173,6 @@ export function TradeLogView({
           value={to ?? ''}
           onChange={(e) => setParam('to', e.target.value || null)}
         />
-        {anyFilter && (
-          <button
-            className={styles.clearBtn}
-            onClick={() => setSearchParams({}, { replace: true })}
-          >
-            clear ✕
-          </button>
-        )}
-      </div>
-      {/* the goods filter gets its own row: picked tokens, then the picker */}
-      <div className={styles.filterBar}>
-        {subjects.map((uuid) => (
-          <button
-            key={uuid}
-            className={styles.resChip}
-            title="remove from filter"
-            onClick={() =>
-              setParam('res', subjects.filter((s) => s !== uuid).join(',') || null)
-            }
-          >
-            {subjectName(uuid)} ✕
-          </button>
-        ))}
         <span className={styles.resPicker}>
           <Autocomplete
             placeholder="+ material or item…"
@@ -210,7 +187,32 @@ export function TradeLogView({
             renderHit={(s) => s.name}
           />
         </span>
+        {anyFilter && (
+          <button
+            className={styles.clearBtn}
+            onClick={() => setSearchParams({}, { replace: true })}
+          >
+            clear ✕
+          </button>
+        )}
       </div>
+      {/* picked goods tokens on their own tighter row */}
+      {subjects.length > 0 && (
+      <div className={styles.chipRow}>
+        {subjects.map((uuid) => (
+          <button
+            key={uuid}
+            className={styles.resChip}
+            title="remove from filter"
+            onClick={() =>
+              setParam('res', subjects.filter((s) => s !== uuid).join(',') || null)
+            }
+          >
+            {subjectName(uuid)} ✕
+          </button>
+        ))}
+      </div>
+      )}
 
     <section className={styles.panel}>
       <div className={styles.head}>
