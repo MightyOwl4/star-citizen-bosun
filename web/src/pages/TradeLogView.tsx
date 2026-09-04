@@ -7,6 +7,7 @@
 import { Fragment, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
+import { Segmented } from '@/components/Segmented/Segmented';
 import { formatAuec } from '@/lib/auec';
 import { useDeleteTrade, useTrades, type Trade } from '@/lib/api/trade';
 import { filterTradeLog, tradeBalances, tradePatch } from '@/lib/trade';
@@ -55,6 +56,8 @@ export function TradeLogView({
   const facility = (FACILITIES as readonly string[]).includes(chParam ?? '')
     ? (chParam as (typeof FACILITIES)[number])
     : null;
+  const dirParam = searchParams.get('dir');
+  const direction = dirParam === 'buy' || dirParam === 'sell' ? dirParam : null;
   const subjects = (searchParams.get('res') ?? '').split(',').filter(Boolean);
   const loc = searchParams.get('loc');
   const setParam = (key: string, value: string | null) => {
@@ -104,8 +107,8 @@ export function TradeLogView({
   }, [trades, locationsByUuid]);
 
   const filtered = useMemo(
-    () => filterTradeLog(trades, { from, to, facility, subjects, location: loc }),
-    [trades, from, to, facility, subjects, loc],
+    () => filterTradeLog(trades, { from, to, facility, direction, subjects, location: loc }),
+    [trades, from, to, facility, direction, subjects, loc],
   );
   const total = (t: Trade) => t.lines.reduce((acc, l) => acc + Number(l.amount), 0);
   const balances = useMemo(() => tradeBalances(filtered), [filtered]);
@@ -163,6 +166,16 @@ export function TradeLogView({
             </option>
           ))}
         </select>
+        <Segmented
+          options={[
+            { value: 'buy', label: 'bought' },
+            { value: 'sell', label: 'sold' },
+          ]}
+          value={direction}
+          onChange={(d) => setParam('dir', d)}
+          allowEmpty
+          ariaLabel="direction"
+        />
         <select
           className={styles.channelSelect}
           value={loc ?? ''}
