@@ -182,9 +182,11 @@ export function TradeMarketView({
   };
 
   return (
-    <section className={styles.panel}>
-      <div className={styles.head}>
-        <h3 className={styles.title}>Stock evaluation</h3>
+    <>
+    {/* the filter form sits above the box, the storage pages' pattern;
+        the head keeps the title, the WTS action and the grand total */}
+    <div className={styles.filterBar}>
+      <span className={styles.filterLabel}>filter</span>
         <input
           className={styles.inputQ}
           placeholder="q ≥"
@@ -199,14 +201,6 @@ export function TradeMarketView({
           value={qMax}
           onChange={(e) => setQMax(e.target.value.replace(/\D/g, ''))}
         />
-        <button
-          className={styles.wtsBtn}
-          disabled={held.length === 0}
-          title="compose a Discord sell post from the visible stock"
-          onClick={() => setWtsOpen(true)}
-        >
-          WTS…
-        </button>
         <label
           className={styles.switchWrap}
           title="Subtract wishlist reservations — show only what is free to sell"
@@ -254,6 +248,19 @@ export function TradeMarketView({
             show unheld
           </label>
         )}
+    </div>
+
+    <section className={styles.panel}>
+      <div className={styles.head}>
+        <h3 className={styles.title}>Stock evaluation</h3>
+        <button
+          className={styles.wtsBtn}
+          disabled={held.length === 0}
+          title="compose a Discord sell post from the visible stock"
+          onClick={() => setWtsOpen(true)}
+        >
+          WTS…
+        </button>
         <span className={styles.grandTotal}>{formatAuec(totalValue)} aUEC</span>
       </div>
 
@@ -307,5 +314,6 @@ export function TradeMarketView({
         />
       )}
     </section>
+    </>
   );
 }

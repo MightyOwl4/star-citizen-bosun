@@ -6,6 +6,18 @@
   padding: var(--space-3) var(--space-4);
 }
 
+.filterBar {
+  display: flex;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: var(--space-2);
+}
+
+.filterLabel {
+  @include mixins.section-label;
+}
+
 .head {
   display: flex;
   align-items: baseline;
