@@ -105,11 +105,6 @@ export function TradePage() {
         </span>
       </nav>
 
-      <p className={styles.priceWarn}>
-        <strong>Unreliable pricing</strong> — the UEX integration is in
-        its early days. Read every aUEC figure as a rumour, not a quote.
-      </p>
-
       {!pricesSynced && (
         <p className={styles.hint}>
           No price data synced yet — the UEX price sync hasn&rsquo;t run.

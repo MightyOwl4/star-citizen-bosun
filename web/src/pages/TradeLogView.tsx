@@ -123,22 +123,7 @@ export function TradeLogView({
   const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${formatAuec(Math.abs(n))}`;
 
   return (
-    <section className={styles.panel}>
-      <div className={styles.head}>
-        <h3 className={styles.title}>Trade log</h3>
-        <span
-          className={
-            balances.total > 0
-              ? styles.balancePlus
-              : balances.total < 0
-                ? styles.balanceMinus
-                : styles.balanceZero
-          }
-          title="all trades tracked via Bosun: sells earn, buys spend"
-        >
-          {signed(balances.total)} aUEC
-        </span>
-      </div>
+    <>
       <div className={styles.filterBar}>
         <span className={styles.filterLabel}>filter</span>
         <select
@@ -227,6 +212,22 @@ export function TradeLogView({
         </span>
       </div>
 
+    <section className={styles.panel}>
+      <div className={styles.head}>
+        <h3 className={styles.title}>Trade log</h3>
+        <span
+          className={
+            balances.total > 0
+              ? styles.balancePlus
+              : balances.total < 0
+                ? styles.balanceMinus
+                : styles.balanceZero
+          }
+          title="all trades tracked via Bosun: sells earn, buys spend"
+        >
+          {signed(balances.total)} aUEC
+        </span>
+      </div>
       {deleteError && <p className={styles.deleteErrorLine}>{deleteError}</p>}
       {isPending && <p className={styles.hint}>loading trades…</p>}
       {!isPending && trades.length === 0 && (
@@ -323,5 +324,6 @@ export function TradeLogView({
         );
       })}
     </section>
+    </>
   );
 }

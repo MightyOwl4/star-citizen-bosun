@@ -33,7 +33,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         items: [
           'The trade box covers the whole inventory now: sell any holding — gear included — and buy items and commodities, not just crafting materials. Bought items land at the q500 loot/shop convention (buying crafted gear at its real quality is a future step); commodities trade flat at q0, whatever the facility.',
           'The sell list learned the transfer-box manners: the three-way kind switch, a name filter, and anything with a quantity entered stays pinned above the line — it sells no matter what you filter.',
-          'The log filters by direction too — bought · sold — beside the channel and location filters.',
+          'The log filters by direction too — bought · sold — beside the channel and location filters; the filter form moved above the log box (the storage pages’ pattern) and the standing “unreliable pricing” banner retired.',
         ],
       },
       {
