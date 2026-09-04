@@ -16,6 +16,7 @@ import {
   useSlotModifiers,
   useSlotOptions,
 } from '@/lib/api/crafting';
+import { Loading } from '@/components/Loading/Loading';
 import { PageHelp } from '@/components/PageHelp/PageHelp';
 import { TierMark } from '@/components/TierMark/TierMark';
 import { COMPONENT_STAT_MAP, primaryReadout, type PrimaryReadout } from '@/lib/componentStats';
@@ -302,7 +303,7 @@ export function CraftingPage() {
         count={{ visible: visible.length, total: rows.length }}
       />
 
-      {isPending && <p className={styles.hint}>loading dataset…</p>}
+      {isPending && <Loading label="loading dataset …" />}
 
       {!isPending && (
       <div className={styles.scroll}>
