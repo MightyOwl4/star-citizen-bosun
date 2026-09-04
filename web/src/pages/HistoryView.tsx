@@ -156,13 +156,16 @@ export function HistoryView({ rows, isPending }: { rows: HistoryRow[]; isPending
                   </td>
                   <td>
                     <span className={CHIP_CLASS[r.channel]}>{CHANNEL_LABEL[r.channel]}</span>
+                  </td>
+                  <td className={styles.noteCol}>
+                    {/* the reference is the note for its row (031: links, not prose) */}
                     {r.ref && (
                       <Link className={styles.refLink} to={refPath(r.ref)} title={`open the ${r.ref.kind}`}>
                         {refLabel(r.ref)}
                       </Link>
                     )}
+                    {r.note ?? ''}
                   </td>
-                  <td className={styles.noteCol}>{r.note ?? ''}</td>
                 </tr>
               ))}
             </tbody>
