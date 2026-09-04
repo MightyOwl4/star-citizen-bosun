@@ -47,7 +47,7 @@ export function TradeLogView({
       ? displayMaterialName(materialsByUuid.get(l.material_uuid)?.name ?? '(unknown)')
       : (itemsByUuid.get(l.item_uuid ?? '')?.name ?? '(unknown)');
 
-  // ---- search form, URL-backed (?from=&to=&ch=&res=uuid,uuid): the
+  // ---- search form, URL-backed (?from=&to=&ch=&dir=&loc=&res=uuid,uuid): the
   // balance recomputes over the filtered slice — refresh/share safe
   const [searchParams, setSearchParams] = useSearchParams();
   const from = searchParams.get('from');
@@ -141,19 +141,6 @@ export function TradeLogView({
       </div>
       <div className={styles.filterBar}>
         <span className={styles.filterLabel}>filter</span>
-        <input
-          className={styles.dateInput}
-          type="date"
-          value={from ?? ''}
-          onChange={(e) => setParam('from', e.target.value || null)}
-        />
-        <span className={styles.filterDash}>–</span>
-        <input
-          className={styles.dateInput}
-          type="date"
-          value={to ?? ''}
-          onChange={(e) => setParam('to', e.target.value || null)}
-        />
         <select
           className={styles.channelSelect}
           value={facility ?? ''}
@@ -188,6 +175,30 @@ export function TradeLogView({
             </option>
           ))}
         </select>
+        <input
+          className={styles.dateInput}
+          type="date"
+          value={from ?? ''}
+          onChange={(e) => setParam('from', e.target.value || null)}
+        />
+        <span className={styles.filterDash}>–</span>
+        <input
+          className={styles.dateInput}
+          type="date"
+          value={to ?? ''}
+          onChange={(e) => setParam('to', e.target.value || null)}
+        />
+        {anyFilter && (
+          <button
+            className={styles.clearBtn}
+            onClick={() => setSearchParams({}, { replace: true })}
+          >
+            clear ✕
+          </button>
+        )}
+      </div>
+      {/* the goods filter gets its own row: picked tokens, then the picker */}
+      <div className={styles.filterBar}>
         {subjects.map((uuid) => (
           <button
             key={uuid}
@@ -202,7 +213,7 @@ export function TradeLogView({
         ))}
         <span className={styles.resPicker}>
           <Autocomplete
-            placeholder="+ resource…"
+            placeholder="+ material or item…"
             query={resQuery}
             onQuery={setResQuery}
             hits={resHits}
@@ -214,14 +225,6 @@ export function TradeLogView({
             renderHit={(s) => s.name}
           />
         </span>
-        {anyFilter && (
-          <button
-            className={styles.clearBtn}
-            onClick={() => setSearchParams({}, { replace: true })}
-          >
-            clear ✕
-          </button>
-        )}
       </div>
 
       {deleteError && <p className={styles.deleteErrorLine}>{deleteError}</p>}
