@@ -52,12 +52,15 @@ const INGREDIENT_COLUMNS = 4;
 const na = <span className={styles.na}>n/a</span>;
 
 // classification is filter-only here — the columns stay lean
-const FACETS: Array<FacetDef<StashRow>> = [
+type PlacedRow = StashRow & { places: string[] };
+const FACETS: Array<FacetDef<PlacedRow>> = [
   { key: 'type', all: 'all types', get: (r) => r.type },
   { key: 'sub', all: 'all subtypes', get: (r) => r.subtype },
   { key: 'class', all: 'all classes', get: (r) => r.classifier },
   { key: 'grade', all: 'all grades', get: (r) => r.grade },
   { key: 'size', all: 'all sizes', get: (r) => r.size, sort: (a, b) => Number(a) - Number(b) },
+  // every place a row's units sit — ships included (multi-valued, 032)
+  { key: 'loc', all: 'all places', get: (r) => r.places[0] ?? '—', values: (r) => r.places },
   // 016: which patch the stock was recorded under; merged rows
   // spanning patches show as "mixed"
   {
@@ -176,6 +179,15 @@ export function StashPage() {
     () => buildPlaceNames(locations, fleet, new Map(vehicles.map((v) => [v.uuid, v]))),
     [locations, fleet, vehicles],
   );
+  // rows dressed for the place facet
+  const placedRows = useMemo<PlacedRow[]>(
+    () =>
+      rows.map((r) => ({
+        ...r,
+        places: [...new Set(r.entries.map((e) => placeLabel(placeNames, e.locationUuid)))],
+      })),
+    [rows, placeNames],
+  );
   // invariants (028): a holding nobody can place, a build nobody can parse
   useEffect(() => {
     // ships are places too: no verdict until the fleet is in (BOSUN-4 was
@@ -204,20 +216,20 @@ export function StashPage() {
   } = useUrlTableState(FACETS.map((f) => f.key));
 
   const facetOpts = useMemo(
-    () => facetOptions(rows, FACETS, facetValues),
+    () => facetOptions(placedRows, FACETS, facetValues),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- facetValues is rebuilt each render; searchParams is its identity
-    [rows, searchParams],
+    [placedRows, searchParams],
   );
 
   const visible = useMemo(
     () =>
-      rows.filter((r) => {
+      placedRows.filter((r) => {
         if (nameFilter.trim() && fuzzyScore(nameFilter, r.name) < WORD_START_SCORE)
           return false;
         return facetMatches(r, FACETS, facetValues);
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- facetValues is rebuilt each render; searchParams is its identity
-    [rows, nameFilter, searchParams],
+    [placedRows, nameFilter, searchParams],
   );
 
   const anyFilter = nameFilter !== '' || Object.values(facetValues).some(Boolean);
