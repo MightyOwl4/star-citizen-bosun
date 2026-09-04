@@ -54,7 +54,6 @@ export function HistoryView({ rows, isPending }: { rows: HistoryRow[]; isPending
     [rows, item, kind, channel, query],
   );
   const itemName = item ? (rows.find((r) => r.itemUuid === item)?.name ?? null) : null;
-  const lostCount = useMemo(() => rows.filter((r) => r.channel === 'lost').length, [rows]);
 
   return (
     <section className={styles.panel}>
@@ -94,14 +93,7 @@ export function HistoryView({ rows, isPending }: { rows: HistoryRow[]; isPending
             </option>
           ))}
         </select>
-        <button
-          className={channel === 'lost' ? styles.quickActive : styles.quick}
-          title="everything declared lost — the MIA list"
-          onClick={() => setParam('ch', channel === 'lost' ? null : 'lost')}
-        >
-          Lost{lostCount > 0 && <span className={styles.quickCount}>{lostCount}</span>}
-        </button>
-        {itemName && (
+{itemName && (
           <button className={styles.itemChip} title="clear the item filter" onClick={() => setParam('item', null)}>
             {itemName} ✕
           </button>
