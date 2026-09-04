@@ -505,21 +505,4 @@
 }
 
 // full-page gate while the allocation inputs load — one paint, no waves
-// the home page's alpha-warning box, verbatim
-.priceWarn {
-  max-width: 34rem;
-  padding: var(--space-2) var(--space-4);
-  border: 1px dashed var(--warning);
-  border-radius: var(--radius-1);
-  color: var(--text-secondary);
-  font-size: 0.85rem;
-  line-height: 1.5;
-  align-self: center;
 
-  strong {
-    color: var(--warning);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    font-size: 0.8rem;
-  }
-}

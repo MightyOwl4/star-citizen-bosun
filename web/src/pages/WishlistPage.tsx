@@ -312,10 +312,6 @@ export function WishlistPage() {
   return (
     <div className={styles.page}>
       {tabs}
-      <p className={styles.priceWarn}>
-        <strong>Unreliable pricing</strong> — the UEX integration is in
-        its early days. Read every aUEC figure as a rumour, not a quote.
-      </p>
       {resolved.length === 0 && (
         <p className={styles.hint}>
           Nothing planned yet. Open a blueprint in Crafting, dial in the

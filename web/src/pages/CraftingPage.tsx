@@ -83,13 +83,16 @@ export function CraftingPage() {
   const { data: materials = [], isPending: matsPending } = useMaterials(versionId);
   const { data: slots = [], isPending: slotsPending } = useBlueprintSlots(versionId);
   const { data: options = [], isPending: optsPending } = useSlotOptions(versionId);
-  const { data: modifiers = [] } = useSlotModifiers(versionId);
-  const { data: properties = [] } = useCraftingProperties(versionId);
-  const { data: statsByItem } = useItemStatsByKey(versionId, PRIMARY_STAT_KEYS);
-  // the queries land WHOLE but at different times — rendering rows
-  // before items arrive shows a page of "(unnamed)" (which sorts
-  // first); hold the table until the identity data is in
-  const isPending = itemsPending || bpsPending || matsPending || slotsPending || optsPending;
+  const { data: modifiers = [], isPending: modsPending } = useSlotModifiers(versionId);
+  const { data: properties = [], isPending: propsPending } = useCraftingProperties(versionId);
+  const { data: statsByItem, isPending: statsPending } = useItemStatsByKey(versionId, PRIMARY_STAT_KEYS);
+  // the queries land WHOLE but at different times — a partial render
+  // shows "(unnamed)" rows or chevrons/readouts popping in late; hold
+  // the table until everything it draws is in (paging fetches the big
+  // tables in parallel batches, so the wait is round-trips, not rows)
+  const isPending =
+    itemsPending || bpsPending || matsPending || slotsPending || optsPending ||
+    modsPending || propsPending || statsPending;
   const navigate = useNavigate();
 
   // favorite/owned marks (scmdb-style) are signed-in-only
