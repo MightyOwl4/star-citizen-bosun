@@ -124,8 +124,9 @@ export function TradeLogView({
 
   return (
     <>
+      <div className={styles.filters}>
+      <span className={styles.filterLabel}>filter</span>
       <div className={styles.filterBar}>
-        <span className={styles.filterLabel}>filter</span>
         <select
           className={styles.channelSelect}
           value={facility ?? ''}
@@ -196,7 +197,7 @@ export function TradeLogView({
           </button>
         )}
       </div>
-      {/* picked goods tokens on their own tighter row */}
+      {/* picked goods tokens on their own row, aligned with the inputs */}
       {subjects.length > 0 && (
       <div className={styles.chipRow}>
         {subjects.map((uuid) => (
@@ -213,6 +214,7 @@ export function TradeLogView({
         ))}
       </div>
       )}
+      </div>
 
     <section className={styles.panel}>
       <div className={styles.head}>

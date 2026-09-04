@@ -46,21 +46,30 @@
   color: var(--danger);
 }
 
+// the whole filter block: the FILTER label leads both rows from its
+// own column, so the chip row lines up with the first input
+.filters {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--space-2);
+  row-gap: var(--space-1);
+  align-items: center;
+}
+
 .filterBar {
   display: flex;
   gap: var(--space-2);
   flex-wrap: wrap;
   align-items: center;
-  margin-bottom: var(--space-2);
 }
 
-// picked goods tokens: tucked right under the filter row
+// picked goods tokens: second grid row, input column
 .chipRow {
+  grid-column: 2;
   display: flex;
   gap: var(--space-2);
   flex-wrap: wrap;
   align-items: center;
-  margin: calc(-1 * var(--space-1)) 0 var(--space-2);
 }
 
 .filterLabel {
