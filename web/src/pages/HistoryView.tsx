@@ -176,14 +176,17 @@ export function HistoryView({ rows, isPending }: { rows: HistoryRow[]; isPending
   );
 }
 
+// "Aug 21, 23:54" — terse; the year only when it isn't this one, and
+// the full timestamp stays on the cell's title
 function formatWhen(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString(undefined, {
-    year: 'numeric',
+  return d.toLocaleString('en-US', {
+    ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}),
     month: 'short',
-    day: '2-digit',
+    day: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
+    hourCycle: 'h23',
   });
 }
