@@ -9,6 +9,7 @@ import pg from 'pg';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
+  extractItemPorts,
   normalize,
   type BlueprintRow,
   type EdgeRow,
@@ -20,6 +21,7 @@ import {
   type VehicleStatRow,
 } from './normalize.ts';
 import { extractCrafting, type ScmdbCrafting } from './scmdb.ts';
+import type { ItemDetail } from './source.ts';
 
 export type Channel = 'LIVE' | 'PTU' | 'EPTU' | 'TECH-PREVIEW';
 export type Trigger = 'manual' | 'schedule';
@@ -731,6 +733,55 @@ export async function writeSnapshot(
   } catch (e) {
     await client.query('rollback');
     throw e;
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Replace item_ports rows for the given item details in place — the
+ * gear-port backfill (034). Only items whose detail was actually
+ * fetched are touched: a failed fetch keeps its existing rows instead
+ * of losing them to a blanket delete.
+ */
+export async function refreshItemPorts(
+  pool: pg.Pool,
+  versionId: number,
+  details: Map<string, ItemDetail>,
+): Promise<{ before: number; after: number }> {
+  const client = await pool.connect();
+  try {
+    const ports = extractItemPorts([...details.values()]);
+    const count = async () =>
+      Number(
+        (
+          await client.query('select count(*) from item_ports where game_version_id = $1', [
+            versionId,
+          ])
+        ).rows[0].count,
+      );
+    const before = await count();
+    await client.query('begin');
+    try {
+      await client.query(
+        'delete from item_ports where game_version_id = $1 and item_uuid = any($2::uuid[])',
+        [versionId, [...details.keys()]],
+      );
+      await insertRows(
+        client,
+        'item_ports',
+        ['game_version_id', 'item_uuid', 'ordinal', 'name', 'port_type', 'sub_type', 'size_min', 'size_max', 'editable'],
+        ports.map((p) => [
+          versionId, p.item_uuid, p.ordinal, p.name, p.port_type, p.sub_type,
+          p.size_min, p.size_max, p.editable,
+        ]),
+      );
+      await client.query('commit');
+    } catch (e) {
+      await client.query('rollback');
+      throw e;
+    }
+    return { before, after: await count() };
   } finally {
     client.release();
   }

@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   blueprintPageSchema,
   commodityDetailResponseSchema,
+  itemDetailSchema,
   locationPageSchema,
 } from '../src/source.ts';
 import {
@@ -15,7 +16,7 @@ import {
   normalizeLocations,
   type Snapshot,
 } from '../src/normalize.ts';
-import { applyMigrations, makePool, noopIfComplete, refreshCrafting, writeSnapshot } from '../src/db.ts';
+import { applyMigrations, makePool, noopIfComplete, refreshCrafting, refreshItemPorts, writeSnapshot } from '../src/db.ts';
 import { extractCrafting } from '../src/scmdb.ts';
 import { scmdbFixture } from './scmdb.test.ts';
 
@@ -279,5 +280,48 @@ describe('writeSnapshot', () => {
       [r.versionId, snap.blueprints[0].uuid],
     );
     expect(fab.rows[0].fab_type).toBe('weapon');
+  });
+
+  it('backfills gear ports in place, touching only fetched items', async () => {
+    const v = await pool.query(
+      `select id from game_versions where channel = 'LIVE' and status = 'complete'
+        order by id desc limit 1`,
+    );
+    const versionId = Number(v.rows[0].id);
+    const picked = await pool.query(
+      'select uuid from items where game_version_id = $1 order by uuid limit 2',
+      [versionId],
+    );
+    const [a, b] = picked.rows.map((r: { uuid: string }) => r.uuid);
+    const detail = (uuid: string, ports: unknown[]) =>
+      itemDetailSchema.parse({ data: { uuid, name: 'X', ports } }).data;
+    const port = (name: string) => ({
+      name, type: 'WeaponPersonal', sub_type: 'Medium', sizes: { min: 2, max: 4 },
+    });
+
+    // seed both items; the untyped port is dropped (a bone, not a slot)
+    const first = await refreshItemPorts(
+      pool, versionId,
+      new Map([
+        [a, detail(a, [port('wep_1'), { name: 'untyped_bone' }])],
+        [b, detail(b, [port('wep_b')])],
+      ]),
+    );
+    expect(first).toEqual({ before: 0, after: 2 });
+
+    // second pass fetched only item a — b's rows must survive the swap
+    const second = await refreshItemPorts(
+      pool, versionId, new Map([[a, detail(a, [port('wep_2')])]]),
+    );
+    expect(second).toEqual({ before: 2, after: 2 });
+    const rows = await pool.query(
+      `select item_uuid, name, port_type, size_max, editable from item_ports
+        where game_version_id = $1 order by item_uuid`,
+      [versionId],
+    );
+    expect(rows.rows).toEqual([
+      { item_uuid: a, name: 'wep_2', port_type: 'WeaponPersonal', size_max: 4, editable: false },
+      { item_uuid: b, name: 'wep_b', port_type: 'WeaponPersonal', size_max: 4, editable: false },
+    ]);
   });
 });
