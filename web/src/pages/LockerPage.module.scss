@@ -1,0 +1,123 @@
+@use '../styles/mixins';
+
+.page {
+  --accent: var(--accent-ledger);
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+  gap: var(--space-4);
+  align-items: start;
+
+  @media (width <= 900px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.panel {
+  @include mixins.panel;
+
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.panelTitle {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.hint {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.85rem;
+}
+
+.slotLine {
+  display: grid;
+  grid-template-columns: minmax(96px, 140px) minmax(0, 1fr);
+  align-items: center;
+}
+
+.slotName {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.d0 {
+  font-weight: 600;
+}
+
+.d1 {
+  padding-left: var(--space-3);
+}
+
+.d2 {
+  padding-left: calc(2 * var(--space-3));
+}
+
+.kitList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.kitCard {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2);
+  padding: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.kitHead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.kitName {
+  font-size: 0.95rem;
+}
+
+.kitMeta {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+
+.kitActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.ghostBtn {
+  @include mixins.btn-ghost;
+
+  font-size: 0.8rem;
+}
+
+.stowBtn {
+  @include mixins.btn-ghost;
+
+  align-self: flex-start;
+}
+
+.nameInput {
+  @include mixins.control;
+
+  width: 100%;
+}

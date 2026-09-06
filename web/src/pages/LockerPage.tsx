@@ -1,0 +1,337 @@
+/**
+ * Locker (035): the Fleet twin for the character. Left — the WORN
+ * loadout: six body slots, each worn piece opening its manageable
+ * mounts, a stowed gun its rails. Right — named kits stored at
+ * locations: equip one whole, stow what you wear into an empty one.
+ */
+import { useEffect, useMemo, useState } from 'react';
+import { useGameVersion } from '@/app/gameVersion';
+import { useItemPortsFor, useItems, useLocations, useVehicles } from '@/lib/api/crafting';
+import { useFleet, useFleetLoadouts } from '@/lib/api/fleet';
+import { useHoldings } from '@/lib/api/materials';
+import {
+  useCreateKit,
+  useDeleteKit,
+  useEquipGearSlot,
+  useEquipKit,
+  useLockerKits,
+  useLockerSlots,
+  useRenameKit,
+  useStowWorn,
+  useUnequipGearSlot,
+  wornKitOf,
+  type LockerKitRow,
+} from '@/lib/api/locker';
+import { loadoutLinkBroken } from '@/lib/invariants';
+import { childViews, linksByHolding, type SlotView } from '@/lib/loadout';
+import { lockerView, portHolderUuids } from '@/lib/locker';
+import { buildPlaceNames } from '@/lib/locationNames';
+import { storageLocationsOf } from '@/lib/locationPicker';
+import { reportInvariant } from '@/lib/report';
+import { tradableItems } from '@/lib/stash';
+import { Loading } from '@/components/Loading/Loading';
+import { EquipDialog } from './EquipDialog';
+import { SlotRow } from './ShipPage';
+import { StowKitDialog } from './StowKitDialog';
+import { UnequipDialog } from './UnequipDialog';
+import styles from './LockerPage.module.scss';
+
+export function LockerPage() {
+  const { selected: version } = useGameVersion();
+  const versionId = version?.id ?? null;
+  const { data: items = [], isPending: itemsPending } = useItems(versionId);
+  const { data: locations = [], isPending: locsPending } = useLocations(versionId);
+  const { data: vehicles = [] } = useVehicles(versionId);
+  const { data: fleet = [] } = useFleet();
+  const { data: holdings = [], isPending: holdingsPending } = useHoldings();
+  const { data: kits = [], isPending: kitsPending } = useLockerKits();
+  const { data: lockerSlots = [], isPending: slotsPending } = useLockerSlots();
+  const { data: allLoadouts = [] } = useFleetLoadouts();
+
+  const wornKit = wornKitOf(kits);
+  const wornRows = useMemo(
+    () => lockerSlots.filter((s) => s.kit_id === wornKit?.id),
+    [lockerSlots, wornKit?.id],
+  );
+  const holderUuids = useMemo(() => portHolderUuids(wornRows), [wornRows]);
+  const { data: itemPorts = [] } = useItemPortsFor(versionId, holderUuids);
+
+  const itemsByUuid = useMemo(() => new Map(items.map((i) => [i.uuid, i])), [items]);
+  const itemPortsByItem = useMemo(() => {
+    const by = new Map<string, typeof itemPorts>();
+    for (const p of itemPorts) by.set(p.item_uuid, [...(by.get(p.item_uuid) ?? []), p]);
+    return by;
+  }, [itemPorts]);
+  const views = useMemo(
+    () => lockerView(wornRows, itemsByUuid, itemPortsByItem),
+    [wornRows, itemsByUuid, itemPortsByItem],
+  );
+  const gearLibrary = useMemo(() => tradableItems(items), [items]);
+  const storageLocations = useMemo(() => storageLocationsOf(locations), [locations]);
+  const placeNames = useMemo(() => {
+    const names = buildPlaceNames(
+      locations, fleet, new Map(vehicles.map((v) => [v.uuid, v])), wornKit?.id,
+    );
+    return new Map([...names].map(([k, v]) => [k, v.kind === 'ship' ? `aboard ${v.name}` : v.name]));
+  }, [locations, fleet, vehicles, wornKit?.id]);
+  const links = useMemo(
+    () => linksByHolding([...allLoadouts, ...lockerSlots]),
+    [allLoadouts, lockerSlots],
+  );
+
+  const equip = useEquipGearSlot();
+  const unequip = useUnequipGearSlot();
+  const createKit = useCreateKit();
+  const stowWorn = useStowWorn();
+  const equipKit = useEquipKit();
+  const renameKit = useRenameKit();
+  const deleteKit = useDeleteKit();
+
+  const [equipSlot, setEquipSlot] = useState<SlotView | null>(null);
+  const [unequipSlot, setUnequipSlot] = useState<SlotView | null>(null);
+  const [stowing, setStowing] = useState(false);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameText, setRenameText] = useState('');
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const isPending = itemsPending || locsPending || holdingsPending || kitsPending || slotsPending;
+
+  // a worn row must link a unit that actually sits at worn (028)
+  useEffect(() => {
+    if (isPending || !wornKit) return;
+    const byId = new Map(holdings.map((h) => [h.id, h]));
+    for (const r of wornRows) {
+      const breach = loadoutLinkBroken({
+        shipId: wornKit.id,
+        slotKey: r.slot_key,
+        holdingId: r.holding_id,
+        holding: r.holding_id !== null ? byId.get(r.holding_id) : undefined,
+      });
+      if (breach) reportInvariant(breach.name, { key: breach.key, ...breach.ctx });
+    }
+  }, [isPending, wornKit, wornRows, holdings]);
+
+  if (!version) return <p className={styles.hint}>No dataset synced yet.</p>;
+  if (isPending) {
+    return (
+      <div className={styles.page}>
+        <Loading label="loading the locker …" />
+      </div>
+    );
+  }
+
+  /** a piece whose mounts hold stash-linked gear must be emptied first */
+  const blockedBy = (view: SlotView): string | null =>
+    childViews(views, view.slot.key).some((c) => c.equipped?.holdingId != null)
+      ? 'linked gear sits on it — unequip that first'
+      : null;
+
+  const namedKits = kits.filter((k) => k.location_uuid !== null);
+  const kitCount = (kit: LockerKitRow) => lockerSlots.filter((s) => s.kit_id === kit.id).length;
+  const worn = wornRows.length;
+
+  return (
+    <div className={styles.page}>
+      <div className={styles.grid}>
+        <section className={styles.panel}>
+          <h3 className={styles.panelTitle}>Worn</h3>
+          <p className={styles.hint}>
+            what your character carries — equipping from Stash moves the unit onto you
+          </p>
+          {error && <p className={styles.error}>{error}</p>}
+          <div>
+            {views.map((v) => (
+              <div key={v.slot.key} className={styles.slotLine}>
+                {/* SlotRow names nothing on leaf rows (ships lean on the
+                    kind icon) — gear slots carry their label here */}
+                <span className={`${styles.slotName} ${styles[`d${v.slot.depth}`]}`}>
+                  {v.slot.name}
+                </span>
+                <SlotRow
+                  view={v}
+                  crafted={[]}
+                  blocked={blockedBy(v)}
+                  onEquip={() => {
+                    const blocked = blockedBy(v);
+                    if (blocked) {
+                      setError(`${v.slot.name}: ${blocked}`);
+                      return;
+                    }
+                    setError(null);
+                    setEquipSlot(v);
+                  }}
+                  onUnequip={() => {
+                    setError(null);
+                    setUnequipSlot(v);
+                  }}
+                />
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className={styles.panel}>
+          <h3 className={styles.panelTitle}>Kits</h3>
+          <p className={styles.hint}>named gear sets stored at a location, equipped as one</p>
+          <div className={styles.kitList}>
+            {namedKits.length === 0 && <p className={styles.hint}>no kits yet</p>}
+            {namedKits.map((kit) => (
+              <div key={kit.id} className={styles.kitCard}>
+                {renamingId === kit.id ? (
+                  <span className={styles.kitHead}>
+                    <input
+                      className={styles.nameInput}
+                      value={renameText}
+                      autoFocus
+                      onChange={(e) => setRenameText(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && renameText.trim()) {
+                          renameKit.mutate({ id: kit.id, name: renameText });
+                          setRenamingId(null);
+                        }
+                        if (e.key === 'Escape') setRenamingId(null);
+                      }}
+                    />
+                  </span>
+                ) : (
+                  <span className={styles.kitHead}>
+                    <strong className={styles.kitName}>{kit.name || '(unnamed kit)'}</strong>
+                    <span className={styles.kitMeta}>
+                      {placeNames.get(kit.location_uuid!) ?? '(unknown location)'} ·{' '}
+                      {kitCount(kit) === 0
+                        ? 'empty'
+                        : `${kitCount(kit)} piece${kitCount(kit) === 1 ? '' : 's'}`}
+                    </span>
+                  </span>
+                )}
+                <span className={styles.kitActions}>
+                  {deletingId === kit.id ? (
+                    <>
+                      <button
+                        className={styles.ghostBtn}
+                        onClick={() => {
+                          deleteKit.mutate(kit.id);
+                          setDeletingId(null);
+                        }}
+                      >
+                        sure — delete
+                      </button>
+                      <button className={styles.ghostBtn} onClick={() => setDeletingId(null)}>
+                        keep
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      {kitCount(kit) > 0 && (
+                        <button
+                          className={styles.ghostBtn}
+                          disabled={equipKit.isPending}
+                          title="wear this kit; what you wear now lands loose at its location"
+                          onClick={() => {
+                            setError(null);
+                            equipKit.mutate(kit.id, { onError: (e) => setError(e.message) });
+                          }}
+                        >
+                          Equip
+                        </button>
+                      )}
+                      {kitCount(kit) === 0 && worn > 0 && (
+                        <button
+                          className={styles.ghostBtn}
+                          disabled={stowWorn.isPending}
+                          title="your worn gear moves into this kit, at its location"
+                          onClick={() => {
+                            setError(null);
+                            stowWorn.mutate(kit.id, { onError: (e) => setError(e.message) });
+                          }}
+                        >
+                          Stow worn here
+                        </button>
+                      )}
+                      <button
+                        className={styles.ghostBtn}
+                        onClick={() => {
+                          setRenamingId(kit.id);
+                          setRenameText(kit.name);
+                        }}
+                      >
+                        Rename
+                      </button>
+                      <button className={styles.ghostBtn} onClick={() => setDeletingId(kit.id)}>
+                        Delete
+                      </button>
+                    </>
+                  )}
+                </span>
+              </div>
+            ))}
+            {worn > 0 && (
+              <button className={styles.stowBtn} onClick={() => setStowing(true)}>
+                Stow worn as a new kit…
+              </button>
+            )}
+          </div>
+        </section>
+      </div>
+
+      {stowing && (
+        <StowKitDialog
+          locations={storageLocations}
+          busy={createKit.isPending || stowWorn.isPending}
+          onConfirm={async (name, locationUuid) => {
+            const kitId = await createKit.mutateAsync({ name, locationUuid });
+            await stowWorn.mutateAsync(kitId);
+            setStowing(false);
+          }}
+          onClose={() => setStowing(false)}
+        />
+      )}
+      {equipSlot && (
+        <EquipDialog
+          placeId={wornKit?.id ?? ''}
+          view={equipSlot}
+          holdings={holdings}
+          items={gearLibrary}
+          itemsByUuid={itemsByUuid}
+          locationNames={placeNames}
+          linksByHolding={links}
+          busy={equip.isPending}
+          aboardLabel="already worn"
+          noun="slot"
+          tip="stash picks move the unit onto your character and link it; library picks are loose — nothing tracked"
+          onPick={async (pick) => {
+            await equip.mutateAsync({
+              slotKey: equipSlot.slot.key,
+              itemUuid: pick.item!.uuid,
+              quality: pick.holding?.quality ?? null,
+              fromHoldingId: pick.holding?.id,
+              alreadyWorn: pick.aboard === true,
+            });
+            setEquipSlot(null);
+          }}
+          onClose={() => setEquipSlot(null)}
+        />
+      )}
+      {unequipSlot && unequipSlot.equipped && wornKit && (
+        <UnequipDialog
+          view={unequipSlot}
+          locations={storageLocations}
+          busy={unequip.isPending}
+          guideLinked="This piece is from your stash. Where does it go? The unit moves there and the slot is left empty."
+          guideLoose="Loose pick — clearing it changes nothing in your stash. The slot is left empty."
+          onConfirm={async (destination) => {
+            await unequip.mutateAsync({
+              wornKitId: wornKit.id,
+              slotKey: unequipSlot.slot.key,
+              holdingId: unequipSlot.equipped!.holdingId,
+              destination,
+            });
+            setUnequipSlot(null);
+          }}
+          onClose={() => setUnequipSlot(null)}
+        />
+      )}
+    </div>
+  );
+}

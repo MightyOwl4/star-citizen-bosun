@@ -21,6 +21,7 @@ import { ChangelogPage } from '@/pages/ChangelogPage';
 import { CommoditiesPage } from '@/pages/CommoditiesPage';
 import { CraftingPage } from '@/pages/CraftingPage';
 import { CraftingDetailPage } from '@/pages/CraftingDetailPage';
+import { LockerPage } from '@/pages/LockerPage';
 import { LogisticsPage } from '@/pages/LogisticsPage';
 import { FleetPage } from '@/pages/FleetPage';
 import { ShipPage } from '@/pages/ShipPage';
@@ -98,6 +99,12 @@ export function App() {
         <Route
           path="/fleet/:shipId"
           element={<RequireAuth><ShipPage /></RequireAuth>}
+        />
+        {/* "Locker" = the character's gear (035): the worn loadout +
+            kits; the worn kit's uuid doubles as a storage key too */}
+        <Route
+          path="/locker"
+          element={<RequireAuth><LockerPage /></RequireAuth>}
         />
         {/* the public share view (027d) — no auth on purpose */}
         <Route path="/s/:slug" element={<SharedShipPage />} />
