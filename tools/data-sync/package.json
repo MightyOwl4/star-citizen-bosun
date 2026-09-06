@@ -7,6 +7,7 @@
     "sync": "tsx src/cli.ts",
     "sync:crafting": "tsx scripts/refresh-crafting.mts",
     "sync:item-ports": "tsx scripts/backfill-item-ports.mts",
+    "sync:catalog-items": "tsx scripts/backfill-catalog-items.mts",
     "sync:prices": "tsx scripts/sync-prices.mts",
     "sync:market": "tsx scripts/sync-market.mts",
     "migrate": "tsx scripts/apply-migrations.mts",

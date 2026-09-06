@@ -739,6 +739,73 @@ export async function writeSnapshot(
 }
 
 /**
+ * Merge catalog items into an existing complete version in place — the
+ * 035 retrofit for newly cataloged types (FPS gear). Items the version
+ * already has keep their rows untouched; missing ones are inserted
+ * (classified, image-measured by the caller), and item_ports are
+ * replaced per-item for EVERY record given, since catalog list
+ * payloads are authoritative for ports. One transaction.
+ */
+export async function mergeCatalogItemsInPlace(
+  pool: pg.Pool,
+  versionId: number,
+  snapshot: Snapshot,
+): Promise<{ itemsAdded: number; portsBefore: number; portsAfter: number }> {
+  const client = await pool.connect();
+  try {
+    const existing = new Set(
+      (
+        await client.query('select uuid from items where game_version_id = $1', [versionId])
+      ).rows.map((r: { uuid: string }) => r.uuid),
+    );
+    const fresh = [...snapshot.items.values()].filter((i) => !existing.has(i.uuid));
+    const count = async () =>
+      Number(
+        (
+          await client.query('select count(*) from item_ports where game_version_id = $1', [
+            versionId,
+          ])
+        ).rows[0].count,
+      );
+    const portsBefore = await count();
+    await client.query('begin');
+    try {
+      await insertRows(
+        client,
+        'items',
+        ['game_version_id', 'uuid', 'name', 'class', 'type', 'sub_type', 'grade', 'rarity', 'commodity_uuid', 'size', 'classifier', 'type_label', 'sub_type_label', 'image_url', 'image_width', 'image_height', 'image_mime', 'source', 'fetched_at'],
+        fresh.map((i) => [
+          versionId, i.uuid, i.name, i.class, i.type, i.sub_type, i.grade, i.rarity,
+          i.commodity_uuid, i.size, i.classifier, i.type_label, i.sub_type_label,
+          i.image_url, i.image_width, i.image_height, i.image_mime,
+          'sc-wiki-api', new Date(),
+        ]),
+      );
+      await client.query(
+        'delete from item_ports where game_version_id = $1 and item_uuid = any($2::uuid[])',
+        [versionId, [...snapshot.items.keys()]],
+      );
+      await insertRows(
+        client,
+        'item_ports',
+        ['game_version_id', 'item_uuid', 'ordinal', 'name', 'port_type', 'sub_type', 'size_min', 'size_max', 'editable'],
+        snapshot.itemPorts.map((p) => [
+          versionId, p.item_uuid, p.ordinal, p.name, p.port_type, p.sub_type,
+          p.size_min, p.size_max, p.editable,
+        ]),
+      );
+      await client.query('commit');
+    } catch (e) {
+      await client.query('rollback');
+      throw e;
+    }
+    return { itemsAdded: fresh.length, portsBefore, portsAfter: await count() };
+  } finally {
+    client.release();
+  }
+}
+
+/**
  * Replace item_ports rows for the given item details in place — the
  * gear-port backfill (034). Only items whose detail was actually
  * fetched are touched: a failed fetch keeps its existing rows instead

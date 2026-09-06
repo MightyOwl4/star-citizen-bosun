@@ -819,7 +819,8 @@ export function classifyItems(snapshot: Snapshot): Map<string, number> {
       row.classifier =
         clean(row.weapon_class ?? null)?.replace(/^Energy \((.+)\)$/, '$1') ?? null;
     } else if (t === 'WeaponAttachment') {
-      // FPS accessories; sub_type names the kind (all magazines today)
+      // FPS accessories; sub_type names the kind (magazines, sights,
+      // barrels, underbarrels — the full set since the 035 catalog pass)
       row.type_label = 'Weapon';
       row.sub_type_label = subType ? unCamel(subType) : 'Attachment';
       row.classifier = null;
@@ -836,6 +837,11 @@ export function classifyItems(snapshot: Snapshot): Map<string, number> {
       row.type_label = 'Ship Component';
       row.sub_type_label = SHIP_COMPONENT[t];
       row.classifier = clean(row.classifier); // Civilian/Military/… kept
+    } else if (t === 'Gadget') {
+      // FPS utility tools (mining/salvage handhelds, 035)
+      row.type_label = 'Gadget';
+      row.sub_type_label = subType ? unCamel(subType) : null;
+      row.classifier = clean(row.classifier);
     } else if (t === 'Misc') {
       row.type_label = 'Misc';
       row.sub_type_label = subType ? unCamel(subType) : null;
@@ -847,11 +853,17 @@ export function classifyItems(snapshot: Snapshot): Map<string, number> {
   return unmapped;
 }
 
-/** Ship-component types the loadout (027) can equip — the catalog pass
- * pulls every item of these types so the "game library" is complete. */
+/** Types the loadouts can equip — the catalog pass pulls every item of
+ * these types so the "game library" is complete. Ship components since
+ * 027; FPS gear since 035 (Locker) — the blueprint pass only ever saw
+ * craftable gear, which missed every sight, barrel, gadget and knife
+ * and roughly half the armor catalog. */
 export const CATALOG_ITEM_TYPES: readonly string[] = [
   'Shield', 'Cooler', 'PowerPlant', 'QuantumDrive', 'Radar', 'WeaponGun',
   'WeaponMining', 'MiningModifier', 'JumpDrive', 'QuantumInterdictionGenerator',
+  'Char_Armor_Helmet', 'Char_Armor_Torso', 'Char_Armor_Arms', 'Char_Armor_Legs',
+  'Char_Armor_Undersuit', 'Char_Armor_Backpack', 'WeaponPersonal',
+  'WeaponAttachment', 'Gadget',
 ];
 
 /** a slot on an item (027b): a mining laser's module ports */
