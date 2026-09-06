@@ -16,3 +16,11 @@ it('names catalog locations and ships from one map', () => {
   expect(placeLabel(names, 'ship-2')).toBe('aboard MISC Prospector · Mining Alt');
   expect(placeLabel(names, 'nope')).toBe('(unknown location)');
 });
+
+it('the worn locker kit is a place too — labeled plainly "worn" (035)', () => {
+  const names = buildPlaceNames([], [], new Map(), 'worn-kit-1');
+  expect(placeLabel(names, 'worn-kit-1')).toBe('worn');
+  expect(names.get('worn-kit-1')?.kind).toBe('worn');
+  // absent id (locker never used) adds nothing
+  expect(buildPlaceNames([], [], new Map(), null).size).toBe(0);
+});

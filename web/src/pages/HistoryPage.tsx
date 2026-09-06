@@ -6,6 +6,7 @@ import { useMemo } from 'react';
 import { useGameVersion } from '@/app/gameVersion';
 import { useItems, useLocations, useMaterials, useVehicles } from '@/lib/api/crafting';
 import { useFleet } from '@/lib/api/fleet';
+import { useLockerKits, wornKitOf } from '@/lib/api/locker';
 import { useHoldingHistory } from '@/lib/api/history';
 import { historyRows } from '@/lib/history';
 import { buildPlaceNames } from '@/lib/locationNames';
@@ -21,12 +22,14 @@ export function HistoryPage() {
   const { data: locations = [] } = useLocations(versionId);
   const { data: vehicles = [] } = useVehicles(versionId);
   const { data: fleet = [] } = useFleet();
+  const { data: lockerKits = [] } = useLockerKits();
   const { data: changes = [], isPending } = useHoldingHistory();
 
   const itemsByUuid = useMemo(() => new Map(items.map((i) => [i.uuid, i])), [items]);
+  const wornKitId = wornKitOf(lockerKits)?.id;
   const placeNames = useMemo(
-    () => buildPlaceNames(locations, fleet, new Map(vehicles.map((v) => [v.uuid, v]))),
-    [locations, fleet, vehicles],
+    () => buildPlaceNames(locations, fleet, new Map(vehicles.map((v) => [v.uuid, v])), wornKitId),
+    [locations, fleet, vehicles, wornKitId],
   );
   const rows = useMemo(() => historyRows(changes, itemsByUuid, placeNames, materials), [changes, itemsByUuid, placeNames, materials]);
 

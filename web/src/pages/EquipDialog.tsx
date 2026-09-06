@@ -29,7 +29,7 @@ export interface EquipPick {
 }
 
 export function EquipDialog({
-  shipId,
+  placeId,
   view,
   holdings,
   items,
@@ -39,18 +39,26 @@ export function EquipDialog({
   busy,
   onPick,
   onClose,
+  aboardLabel = 'already aboard',
+  noun = 'port',
+  tip = 'stash picks move the unit aboard and link it; library picks are loose — nothing tracked',
 }: {
-  shipId: string;
+  /** the place equipped units live at: a ship id, or the worn kit id (035) */
+  placeId: string;
   view: SlotView;
   holdings: HoldingRow[];
   items: ItemRow[];
   itemsByUuid: Map<string, ItemRow>;
   locationNames: Map<string, string>;
-  /** links per holding id across this ship's slots */
+  /** links per holding id across every loadout (fleet AND locker) */
   linksByHolding: ReadonlyMap<number, number>;
   busy: boolean;
   onPick: (pick: EquipPick) => Promise<void>;
   onClose: () => void;
+  /** shown on units already at the place ("already worn" in the Locker) */
+  aboardLabel?: string;
+  noun?: string;
+  tip?: string;
 }) {
   const [query, setQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -63,8 +71,8 @@ export function EquipDialog({
   }, [onClose]);
 
   const fromStash = useMemo(
-    () => stashCandidates(view.slot, holdings, itemsByUuid, shipId, linksByHolding),
-    [view.slot, holdings, itemsByUuid, shipId, linksByHolding],
+    () => stashCandidates(view.slot, holdings, itemsByUuid, placeId, linksByHolding),
+    [view.slot, holdings, itemsByUuid, placeId, linksByHolding],
   );
   const library = useMemo(() => catalogCandidates(view.slot, items), [view.slot, items]);
   const hits = useMemo(
@@ -115,7 +123,7 @@ export function EquipDialog({
         <section className={styles.section}>
           <h4 className={styles.sectionTitle}>Your stash</h4>
           {fromStash.length === 0 ? (
-            <p className={styles.empty}>nothing in your stash fits this port</p>
+            <p className={styles.empty}>nothing in your stash fits this {noun}</p>
           ) : (
             <ul className={styles.list}>
               {fromStash.map((c) => (
@@ -129,7 +137,7 @@ export function EquipDialog({
                     <span className={styles.rowMeta}>
                       {c.holding.quality !== null && <span className={styles.q}>q{c.holding.quality}</span>}
                       {Number(c.holding.quantity) > 1 && <span>×{Number(c.holding.quantity)}</span>}
-                      <span>{c.aboard ? 'already aboard' : (locationNames.get(c.holding.location_uuid) ?? '(unknown location)')}</span>
+                      <span>{c.aboard ? aboardLabel : (locationNames.get(c.holding.location_uuid) ?? '(unknown location)')}</span>
                     </span>
                   </button>
                 </li>
@@ -147,7 +155,7 @@ export function EquipDialog({
             onChange={(e) => setQuery(e.target.value)}
           />
           {library.length === 0 ? (
-            <p className={styles.empty}>no catalog parts fit this port</p>
+            <p className={styles.empty}>no catalog parts fit this {noun}</p>
           ) : (
             <ul className={styles.list}>
               {hits.map((i) => (
@@ -168,9 +176,7 @@ export function EquipDialog({
 
         <footer className={base.foot}>
           <span className={base.footLeft}>
-            <span className={base.tip}>
-              stash picks move the unit aboard and link it; library picks are loose — nothing tracked
-            </span>
+            <span className={base.tip}>{tip}</span>
           </span>
           {error && <span className={base.error}>{error}</span>}
         </footer>

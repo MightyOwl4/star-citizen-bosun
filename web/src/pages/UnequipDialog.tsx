@@ -15,12 +15,16 @@ export function UnequipDialog({
   busy,
   onConfirm,
   onClose,
+  guideLinked = 'This part is from your stash. Where does it go? The unit moves there and the port is left empty.',
+  guideLoose = 'Loose part — clearing it changes nothing in your stash. The port is left empty; the equip dialog can put the stock part back.',
 }: {
   view: SlotView;
   locations: LocationRow[];
   busy: boolean;
   onConfirm: (destination: string | undefined) => Promise<void>;
   onClose: () => void;
+  guideLinked?: string;
+  guideLoose?: string;
 }) {
   const linked = view.equipped?.holdingId !== null && view.equipped?.holdingId !== undefined;
   const [location, setLocation] = useState<LocationRow | null>(null);
@@ -53,10 +57,7 @@ export function UnequipDialog({
         </header>
         {linked ? (
           <>
-            <p className={styles.guide}>
-              This part is from your stash. Where does it go? The unit moves there and the port
-              is left empty.
-            </p>
+            <p className={styles.guide}>{guideLinked}</p>
             <LocationPicker
               locations={locations}
               picked={location}
@@ -65,10 +66,7 @@ export function UnequipDialog({
             />
           </>
         ) : (
-          <p className={styles.guide}>
-            Loose part — clearing it changes nothing in your stash. The port is left empty; the
-            equip dialog can put the stock part back.
-          </p>
+          <p className={styles.guide}>{guideLoose}</p>
         )}
         <footer className={base.foot}>
           {error && <span className={base.error}>{error}</span>}

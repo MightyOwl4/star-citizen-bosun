@@ -23,7 +23,7 @@ export interface EditableHolding {
   quantity: number;
   quality: number | null;
   unit: 'scu' | 'count';
-  /** the ship this unit is equipped on, when it is */
+  /** where this unit is equipped, when it is: a ship, or the locker (035) */
   equippedOn?: string;
 }
 
@@ -161,7 +161,7 @@ export function EditHoldingsDialog({
             ? 'Quality picks from the material’s known constants; one already held at that location folds the two rows into one.'
             : 'Quality is a fact of the item; moves happen in Logistics.'}
           {allowLost && ' Lost… writes a unit off as lost (kept in History); delete is for corrections.'}
-          {holdings.some((h) => h.equippedOn) && ' Deleting a unit equipped on a ship leaves its slot empty.'}
+          {holdings.some((h) => h.equippedOn) && ' Deleting an equipped unit leaves its slot empty.'}
         </p>
 
         {holdings.length === 0 ? (
@@ -177,7 +177,7 @@ export function EditHoldingsDialog({
             {rows.map((r) => (
               <li key={r.h.id} className={r.dirty ? styles.rowDirty : styles.row}>
                 <span className={styles.item}>{r.h.item}</span>
-                <span className={styles.place} title={r.h.equippedOn ? 'equipped — the ship is its location' : undefined}>
+                <span className={styles.place} title={r.h.equippedOn ? 'equipped — where it sits IS its location' : undefined}>
                   {r.h.place}
                 </span>
                 <span className={styles.fields}>
@@ -301,7 +301,7 @@ export function EditHoldingsDialog({
                 {title} at {confirm.place} — {formatQty(confirm.quantity)}{' '}
                 {confirm.unit === 'scu' ? 'SCU' : 'unit(s)'} gone from the ledger.{' '}
                 {confirm.equippedOn
-                  ? `It is equipped on ${confirm.equippedOn}: the port will be left empty.`
+                  ? `It is equipped (${confirm.equippedOn}): the slot will be left empty.`
                   : 'This does not touch the game — only what Bosun believes you hold.'}
               </span>
               <span className={styles.confirmFoot}>

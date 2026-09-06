@@ -10,6 +10,7 @@ import { buildPlaceNames, placeLabel, type PlaceName } from '@/lib/locationNames
 import { holdingLocationUnknown, unparsableBuild } from '@/lib/invariants';
 import { reportInvariant } from '@/lib/report';
 import { shipDisplayName, useFleet, useFleetLoadouts } from '@/lib/api/fleet';
+import { useLockerKits, useLockerSlots, wornKitOf } from '@/lib/api/locker';
 import { TierMark } from '@/components/TierMark/TierMark';
 import { EditHoldingsDialog } from '@/components/EditHoldingsDialog/EditHoldingsDialog';
 import { ClockIcon, PencilIcon } from '@/components/Icons/Icons';
@@ -168,16 +169,22 @@ export function StashPage() {
   const { data: vehicles = [] } = useVehicles(versionId);
   // 030: a unit backing a port says which ship — deleting it empties the port
   const { data: allLoadouts = [] } = useFleetLoadouts();
+  // 035: worn gear and kit links are the locker's version of the same
+  const { data: lockerKits = [], isPending: kitsPending } = useLockerKits();
+  const { data: lockerSlots = [] } = useLockerSlots();
+  const wornKit = wornKitOf(lockerKits);
   const equippedOn = useMemo(() => {
     const shipName = new Map(fleet.map((s) => [s.id, shipDisplayName(s, vehicles.find((v) => v.uuid === s.vehicle_uuid))]));
     const by = new Map<number, string>();
     for (const l of allLoadouts) if (l.holding_id !== null) by.set(l.holding_id, shipName.get(l.ship_id) ?? 'a ship');
+    const kitName = new Map(lockerKits.map((k) => [k.id, k.location_uuid === null ? 'your worn gear' : `kit “${k.name || '(unnamed)'}”`]));
+    for (const s of lockerSlots) if (s.holding_id !== null) by.set(s.holding_id, kitName.get(s.kit_id) ?? 'the locker');
     return by;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fleet, allLoadouts, vehicles]);
+  }, [fleet, allLoadouts, vehicles, lockerKits, lockerSlots]);
   const placeNames = useMemo(
-    () => buildPlaceNames(locations, fleet, new Map(vehicles.map((v) => [v.uuid, v]))),
-    [locations, fleet, vehicles],
+    () => buildPlaceNames(locations, fleet, new Map(vehicles.map((v) => [v.uuid, v])), wornKit?.id),
+    [locations, fleet, vehicles, wornKit?.id],
   );
   // rows dressed for the place facet
   const placedRows = useMemo<PlacedRow[]>(
@@ -191,8 +198,9 @@ export function StashPage() {
   // invariants (028): a holding nobody can place, a build nobody can parse
   useEffect(() => {
     // ships are places too: no verdict until the fleet is in (BOSUN-4 was
-    // a Deadbolt aboard a ship, judged before the fleet query answered)
-    if (isPending || fleetPending || locations.length === 0) return;
+    // a Deadbolt aboard a ship, judged before the fleet query answered) —
+    // and since 035 the worn kit is a place, so the locker gates too
+    if (isPending || fleetPending || kitsPending || locations.length === 0) return;
     for (const h of holdings) {
       if (h.item_uuid === null) continue;
       const where = holdingLocationUnknown({
@@ -202,7 +210,7 @@ export function StashPage() {
       const build = unparsableBuild({ holdingId: h.id, build: h.recorded_build });
       if (build) reportInvariant(build.name, { key: build.key, ...build.ctx });
     }
-  }, [isPending, holdings, placeNames, locations.length]);
+  }, [isPending, fleetPending, kitsPending, holdings, placeNames, locations.length]);
   const storageLocations = useMemo(
     () => storageLocationsOf(locations),
     [locations],
