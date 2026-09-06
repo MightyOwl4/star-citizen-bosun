@@ -124,6 +124,9 @@ export interface Slot {
   /** the stock item (ship ports only), when the catalog knows it */
   stock: ItemRow | null;
   stockName: string | null;
+  /** when set, the item's sub_type must match too (gear slots, 035:
+   * an IronSight rail must not offer barrels) — ship slots never set it */
+  subTypes?: readonly (string | null)[];
 }
 
 export type EquipSource = 'stash' | 'loose' | 'stock';
@@ -139,9 +142,14 @@ export interface SlotView {
   } | null;
 }
 
-/** type match and size inside the slot's range (unknown sizes pass) */
-export function slotAccepts(slot: Pick<Slot, 'itemType' | 'sizeMin' | 'sizeMax'>, item: ItemRow): boolean {
+/** type match (and sub_type, when the slot narrows it) and size inside
+ * the slot's range (unknown sizes pass) */
+export function slotAccepts(
+  slot: Pick<Slot, 'itemType' | 'sizeMin' | 'sizeMax' | 'subTypes'>,
+  item: ItemRow,
+): boolean {
   if (item.type !== slot.itemType) return false;
+  if (slot.subTypes && !slot.subTypes.includes(item.sub_type)) return false;
   if (item.size === null) return true;
   if (slot.sizeMin !== null && item.size < slot.sizeMin) return false;
   if (slot.sizeMax !== null && item.size > slot.sizeMax) return false;
@@ -292,30 +300,30 @@ export function loadoutView(
 export interface StashCandidate {
   holding: HoldingRow;
   item: ItemRow;
-  /** already sitting on this ship (unlinked) — equipping links without a move */
+  /** already sitting at this place (unlinked) — equipping links without a move */
   aboard: boolean;
 }
 
 /**
- * Item holdings that fit the slot. Units already aboard but not linked
- * to any slot (pre-027 "equipment aboard", or a slot that went away)
- * are offered first — linking them moves nothing.
+ * Item holdings that fit the slot. Units already at the owning place —
+ * a ship, or the worn loadout (035) — but not linked to any slot are
+ * offered first: linking them moves nothing.
  */
 export function stashCandidates(
   slot: Slot,
   holdings: readonly HoldingRow[],
   itemsByUuid: Map<string, ItemRow>,
-  shipId: string,
-  /** links per holding id across ALL ships' slots (useFleetLoadouts) */
+  placeId: string,
+  /** links per holding id across ALL ships' AND locker slots */
   linksByHolding: ReadonlyMap<number, number> = new Map(),
 ): StashCandidate[] {
   const out: StashCandidate[] = [];
   for (const h of holdings) {
     if (h.item_uuid === null || Number(h.quantity) <= 0) continue;
-    const aboard = h.location_uuid === shipId;
+    const aboard = h.location_uuid === placeId;
     // a merged holding of quantity n backs n links — anywhere in the
-    // fleet. Fully linked = nothing free: a unit equipped on ANOTHER
-    // ship must not be offered (equipping would quietly strip it).
+    // fleet or the locker. Fully linked = nothing free: a unit equipped
+    // elsewhere must not be offered (equipping would quietly strip it).
     if ((linksByHolding.get(h.id) ?? 0) >= Number(h.quantity)) continue;
     const item = itemsByUuid.get(h.item_uuid);
     if (!item || !slotAccepts(slot, item)) continue;
@@ -335,8 +343,11 @@ export function catalogCandidates(slot: Slot, items: readonly ItemRow[]): ItemRo
   return items.filter((i) => slotAccepts(slot, i)).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** how many slots each holding backs */
-export function linksByHolding(loadout: readonly FleetLoadoutRow[]): Map<number, number> {
+/** how many slots each holding backs — feed it BOTH fleet and locker
+ * rows so a unit equipped anywhere is never offered twice (035) */
+export function linksByHolding(
+  loadout: readonly { holding_id: number | null }[],
+): Map<number, number> {
   const by = new Map<number, number>();
   for (const l of loadout) if (l.holding_id !== null) by.set(l.holding_id, (by.get(l.holding_id) ?? 0) + 1);
   return by;

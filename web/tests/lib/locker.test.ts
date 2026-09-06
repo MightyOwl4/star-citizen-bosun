@@ -1,0 +1,143 @@
+/**
+ * The Locker model (035): six body roots always render, the mount
+ * whitelist keeps consumable-class slots out, rails nest two deep
+ * under a stowed gun, and the torso's class gates the backpack slot.
+ */
+import { describe, expect, it } from 'vitest';
+import {
+  BODY_SLOTS,
+  backpackGate,
+  gearPortRule,
+  lockerView,
+  portHolderUuids,
+  type LockerSlotRow,
+} from '@/lib/locker';
+import { slotAccepts } from '@/lib/loadout';
+import type { ItemPortRow, ItemRow } from '@/types/crafting';
+
+const item = (over: Partial<ItemRow> & { uuid: string; name: string }): ItemRow =>
+  ({ type: 'Char_Armor_Torso', sub_type: null, grade: null, size: null, classifier: null, commodity_uuid: null, image_url: null, ...over }) as ItemRow;
+
+const port = (
+  item_uuid: string,
+  ordinal: number,
+  port_type: string,
+  sub_type: string | null = null,
+  size_min: number | null = 1,
+  size_max: number | null = 1,
+): ItemPortRow => ({
+  item_uuid, ordinal, name: `bone_${ordinal}`, port_type, sub_type, size_min, size_max, editable: true,
+});
+
+const TORSO = item({ uuid: 'adp', name: 'ADP Core', sub_type: 'Heavy' });
+const LEGS = item({ uuid: 'adp-legs', name: 'ADP Legs', type: 'Char_Armor_Legs' });
+const RIFLE = item({ uuid: 'karna', name: 'Karna', type: 'WeaponPersonal', sub_type: 'Medium', size: 3 });
+const KNIFE = item({ uuid: 'fang', name: 'Demon Fang', type: 'WeaponPersonal', sub_type: 'Knife', size: 1 });
+const SIGHT = item({ uuid: 'gm-x', name: 'Gamma Plus', type: 'WeaponAttachment', sub_type: 'IronSight', size: 2 });
+const items = new Map([TORSO, LEGS, RIFLE, KNIFE, SIGHT].map((i) => [i.uuid, i]));
+
+// the ADP-style torso: 2 gun slots, magazines/grenades (ignored),
+// gadget, and the heavy-class backpack port (gate, not a slot)
+const torsoPorts: ItemPortRow[] = [
+  port('adp', 0, 'WeaponPersonal', 'Medium', 2, 4),
+  port('adp', 1, 'WeaponPersonal', 'Medium', 2, 5),
+  port('adp', 2, 'WeaponAttachment', 'Magazine'),
+  port('adp', 3, 'WeaponPersonal', 'Grenade'),
+  port('adp', 4, 'Gadget', null, 1, 2),
+  port('adp', 5, 'Char_Armor_Backpack', null, 1, 3),
+];
+const riflePorts: ItemPortRow[] = [
+  port('karna', 0, 'WeaponAttachment', 'Magazine'),
+  port('karna', 1, 'WeaponAttachment', 'IronSight', 1, 3),
+  port('karna', 2, 'WeaponAttachment', 'BottomAttachment', 1, 2),
+];
+const itemPorts = new Map<string, ItemPortRow[]>([
+  ['adp', torsoPorts],
+  ['karna', riflePorts],
+]);
+
+const row = (slot_key: string, item_uuid: string, holding_id: number | null = null): LockerSlotRow =>
+  ({ kit_id: 'worn', slot_key, item_uuid, holding_id, quality: null, updated_at: '' });
+
+describe('gearPortRule', () => {
+  it('keeps weapons, knife, gadgets and rails; drops the consumable class', () => {
+    expect(gearPortRule({ port_type: 'WeaponPersonal', sub_type: 'Medium' })?.label).toBe('stowed weapon');
+    expect(gearPortRule({ port_type: 'WeaponPersonal', sub_type: 'Small' })?.label).toBe('sidearm');
+    expect(gearPortRule({ port_type: 'WeaponPersonal', sub_type: 'Knife' })?.subTypes).toEqual(['Knife']);
+    expect(gearPortRule({ port_type: 'Gadget', sub_type: null })?.itemType).toBe('Gadget');
+    expect(gearPortRule({ port_type: 'WeaponAttachment', sub_type: 'IronSight' })?.label).toBe('optics');
+    expect(gearPortRule({ port_type: 'WeaponAttachment', sub_type: 'BottomAttachment' })?.subTypes).toContain('Utility');
+    for (const ignored of [
+      { port_type: 'WeaponAttachment', sub_type: 'Magazine' },
+      { port_type: 'WeaponPersonal', sub_type: 'Grenade' },
+      { port_type: 'FPS_Consumable', sub_type: null },
+      { port_type: 'FPS_Radar', sub_type: null },
+      { port_type: 'Display', sub_type: null },
+      { port_type: 'Char_Flair', sub_type: null },
+      { port_type: 'Char_Clothing_Hat', sub_type: null },
+      { port_type: 'AttachedPart', sub_type: null },
+      { port_type: 'Char_Armor_Helmet', sub_type: null }, // hardsuit ports: v2
+      { port_type: 'Char_Armor_Backpack', sub_type: null }, // the gate, not a slot
+    ]) {
+      expect(gearPortRule(ignored)).toBeNull();
+    }
+  });
+
+  it('gun slots refuse knives (sub gate), knife slots refuse guns', () => {
+    const gunRule = gearPortRule({ port_type: 'WeaponPersonal', sub_type: 'Medium' })!;
+    const gunSlot = { itemType: gunRule.itemType, sizeMin: 2, sizeMax: 4, subTypes: gunRule.subTypes };
+    expect(slotAccepts(gunSlot, RIFLE)).toBe(true);
+    expect(slotAccepts(gunSlot, KNIFE)).toBe(false);
+    const knifeRule = gearPortRule({ port_type: 'WeaponPersonal', sub_type: 'Knife' })!;
+    const knifeSlot = { itemType: knifeRule.itemType, sizeMin: 1, sizeMax: 1, subTypes: knifeRule.subTypes };
+    expect(slotAccepts(knifeSlot, KNIFE)).toBe(true);
+    expect(slotAccepts(knifeSlot, RIFLE)).toBe(false);
+  });
+});
+
+describe('lockerView', () => {
+  it('all six body roots render even when nothing is worn', () => {
+    const views = lockerView([], items, itemPorts);
+    expect(views.map((v) => v.slot.key)).toEqual(BODY_SLOTS.map((d) => d.key));
+    expect(views.every((v) => v.equipped === null)).toBe(true);
+  });
+
+  it('a worn torso opens its manageable mounts only; a stowed gun opens rails', () => {
+    const views = lockerView(
+      [row('torso', 'adp', 11), row('torso/0', 'karna', 12), row('torso/0/1', 'gm-x')],
+      items,
+      itemPorts,
+    );
+    expect(views.map((v) => v.slot.key)).toEqual([
+      'helmet', 'undersuit',
+      'torso', 'torso/0', 'torso/0/1', 'torso/0/2', 'torso/1', 'torso/4',
+      'arms', 'legs', 'backpack',
+    ]);
+    const gun = views.find((v) => v.slot.key === 'torso/0')!;
+    expect(gun.slot.depth).toBe(1);
+    expect(gun.equipped).toMatchObject({ name: 'Karna', source: 'stash', holdingId: 12 });
+    const optics = views.find((v) => v.slot.key === 'torso/0/1')!;
+    expect(optics.slot.depth).toBe(2);
+    expect(optics.slot.name).toBe('optics');
+    expect(optics.equipped).toMatchObject({ name: 'Gamma Plus', source: 'loose', holdingId: null });
+    // the magazine rail and grenade slots never became rows
+    expect(views.find((v) => v.slot.key === 'torso/0/0')).toBeUndefined();
+    expect(views.find((v) => v.slot.key === 'torso/3')).toBeUndefined();
+  });
+
+  it('the torso class gates the backpack slot; no torso = ungated', () => {
+    const gated = lockerView([row('torso', 'adp')], items, itemPorts);
+    const backpack = gated.find((v) => v.slot.key === 'backpack')!;
+    expect(backpack.slot.sizeMax).toBe(3);
+    const bare = lockerView([], items, itemPorts);
+    expect(bare.find((v) => v.slot.key === 'backpack')!.slot.sizeMax).toBeNull();
+    expect(backpackGate(torsoPorts)).toEqual({ sizeMin: 1, sizeMax: 3 });
+    expect(backpackGate(undefined)).toEqual({ sizeMin: null, sizeMax: null });
+  });
+
+  it('portHolderUuids covers pieces and stowed guns alike', () => {
+    expect(
+      portHolderUuids([row('torso', 'adp'), row('torso/0', 'karna'), row('legs', 'adp-legs')]).sort(),
+    ).toEqual(['adp', 'adp-legs', 'karna']);
+  });
+});
