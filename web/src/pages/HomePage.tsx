@@ -61,11 +61,10 @@ const SECTIONS: Section[] = [
     Icon: ScalesIcon,
   },
   {
-    title: 'FPS loadout',
-    blurb: 'Armor, weapons, undersuit: presets you can restock from your own gear, and what’s equipped where.',
+    to: '/locker',
+    title: 'Locker',
+    blurb: 'The Fleet twin for your character — what you wear slot by slot, and whole kits stowed at a location, equipped in one step.',
     Icon: BackpackIcon,
-    badge: 'roadmap',
-    badgeTitle: 'planned — the Fleet twin for your character',
   },
   {
     title: 'Orgs',

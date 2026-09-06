@@ -19,15 +19,16 @@ it('renders the app title and section links', () => {
     '/wishlist',
   );
   expect(screen.getByRole('link', { name: /^fleet/i })).toHaveAttribute('href', '/fleet');
+  // Locker shipped (035): a real card now
+  expect(screen.getByRole('link', { name: /^locker/i })).toHaveAttribute('href', '/locker');
   // the community card leaves the app
   expect(screen.getByRole('link', { name: /^community/i })).toHaveAttribute(
     'href',
     'https://discord.gg/T8fceZxsze',
   );
   // roadmap teasers are cards, not links — nine cards in all
-  expect(screen.queryByRole('link', { name: /^kit/i })).not.toBeInTheDocument();
   expect(screen.queryByRole('link', { name: /^orgs/i })).not.toBeInTheDocument();
-  expect(screen.getAllByText('roadmap')).toHaveLength(2);
+  expect(screen.getAllByText('roadmap')).toHaveLength(1);
   expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(9 + 1); // + the why-section
   // merged into Storage (020) — no standalone cards
   expect(screen.queryByRole('link', { name: /^materials/i })).not.toBeInTheDocument();

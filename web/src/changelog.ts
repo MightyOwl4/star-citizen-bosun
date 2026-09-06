@@ -24,6 +24,34 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.7.0',
+    date: '2026-09-06',
+    title: 'The Locker',
+    sections: [
+      {
+        heading: 'Locker',
+        items: [
+          'A new section — the Fleet twin for your character. Six body slots (helmet, undersuit, torso, arms, legs, backpack), each worn piece opening its real mounts from the game data: stowed-weapon slots, the sidearm holster, knife and gadget loops — and every stowed gun its optics, barrel and underbarrel rails. Magazines, grenades and medpen slots are deliberately left alone.',
+          'Worn gear is storage too: equipping from Stash moves the unit onto your character — it reads “worn” in every place list — and heavier torso armor takes bigger backpacks, the size gate coming straight from the armor’s own ports.',
+          'Kits: stow everything you wear as a named set at a location, then equip a kit in one step — what you had on lands loose at that location and the empty kit stays, ready to be refilled. Swaps run server-side: whole, or not at all.',
+          'The gear library is finally complete: the catalog sync learned every non-craftable sight, barrel, underbarrel, gadget, knife and shop armor piece — about 1,900 items the blueprint data never met — mounts included.',
+        ],
+      },
+      {
+        heading: 'Crafting',
+        items: [
+          'The library arrives whole on a cold visit: bulk reads fetch in parallel batches (the modifier table alone is 6,500 rows), the grid waits for every column, and the wishlist’s spinner marks the wait.',
+        ],
+      },
+      {
+        heading: 'Storage',
+        items: [
+          'Stash gained a place facet — filter rows by where their units sit, ships and (now) your character included.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.6.9',
     date: '2026-09-04',
     title: 'Open market',
