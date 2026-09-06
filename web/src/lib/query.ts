@@ -106,6 +106,12 @@ export const queryKeys = {
   settings: (userId: string) => ['settings', userId] as const,
   wishlist: (userId: string) => ['wishlist', userId] as const,
   craftLog: (userId: string) => ['craftLog', userId] as const,
+  // Locker (035): the worn loadout is a kit row; slots covers every
+  // kit's rows in one read (RLS-scoped), the page slices it
+  locker: {
+    kits: (userId: string) => ['locker', userId, 'kits'] as const,
+    slots: (userId: string) => ['locker', userId, 'slots'] as const,
+  },
   // RESERVED shapes for the parked Lenses/Orgs expansion (adopt-now #5,
   // docs/lenses-orgs-feasibility.md) — add the factories when the
   // features land, but nothing else may claim these prefixes:
