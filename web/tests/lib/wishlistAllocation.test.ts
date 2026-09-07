@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   allocateWishlist,
+  bestFulfillableQuality,
   clickStops,
   craftAtLocation,
   dynamicStep,
@@ -559,5 +560,27 @@ describe('craft picks (036) — the operator chooses a slot quality', () => {
     const [u] = planCraftBatch(entry({ slots }), stock, 1, new Map([[0, 912]]));
     expect(u.slots.find((s) => s.ordinal === 0)!.quality).toBe(912);
     expect(u.slots.find((s) => s.ordinal === 1)!.quality).toBe(960);
+  });
+});
+
+describe('bestFulfillableQuality — the value after the property name', () => {
+  const def = slot({ min: 747, max: 1000, stops: [747, 907, 1000], qtyPerUnit: 1 });
+
+  it('a full mix answers with its blend', () => {
+    const stock = [row(IRON, 960, 0.5), row(IRON, 912, 0.5)];
+    const [a] = allocateWishlist([entry({ slots: [def] })], stock);
+    expect(bestFulfillableQuality(def, a.slots[0])).toBe(936);
+  });
+
+  it('a single pile on a stop answers with the highest covered stop', () => {
+    const stock = [row(IRON, 907, 2)];
+    const [a] = allocateWishlist([entry({ slots: [def] })], stock);
+    expect(bestFulfillableQuality(def, a.slots[0])).toBe(907);
+  });
+
+  it('short stock answers null — nothing is fulfillable yet', () => {
+    const stock = [row(IRON, 960, 0.4)];
+    const [a] = allocateWishlist([entry({ slots: [def] })], stock);
+    expect(bestFulfillableQuality(def, a.slots[0])).toBeNull();
   });
 });

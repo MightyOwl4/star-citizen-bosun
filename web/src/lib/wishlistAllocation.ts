@@ -411,6 +411,21 @@ function projectClicks(entry: AllocEntry, slots: SlotAllocation[]): ClickProject
 }
 
 /**
+ * The best FULFILLABLE quality of a slot right now: the full mix's
+ * blend when everything required is reserved, else the highest snap
+ * stop the stock covers outright, else null. What the card shows
+ * after the property name (QoL, 2026-09-07).
+ */
+export function bestFulfillableQuality(def: AllocSlot, alloc: SlotAllocation): number | null {
+  const dyn = dynamicStep(def, alloc);
+  if (dyn !== null && dyn.coverage >= 1) return dyn.quality;
+  const covered = slotSteps(def, alloc)
+    .filter((st) => st.missing <= 0)
+    .map((st) => st.quality);
+  return covered.length > 0 ? Math.max(...covered) : null;
+}
+
+/**
  * The kiosk runs 2 work orders and queues 4 (field-observed
  * 2026-08-11) — a batch of ×N splits into N orders, so ×6 is the
  * largest single fab job and the largest batch one blend can cover.

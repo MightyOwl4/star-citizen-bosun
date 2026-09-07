@@ -49,6 +49,7 @@ import {
 } from '@/lib/trade';
 import {
   allocateWishlist,
+  bestFulfillableQuality,
   dynamicStep,
   slotSteps,
   type AllocEntry,
@@ -511,6 +512,9 @@ function EntryCard({
 }) {
   const cost = missingCost(alloc);
   const value = productValue(r, alloc.productQuality);
+  // the property value shown after the name follows the hovered
+  // chevron; at rest it sits on the best fulfillable tier
+  const [hoverStep, setHoverStep] = useState<{ ordinal: number; quality: number } | null>(null);
   const totalValue = value === null ? null : value * r.row.count;
   // per-unit craft gap vs buying the item outright
   const buyBeats =
@@ -627,28 +631,44 @@ function EntryCard({
         {alloc.slots.map((s) => {
           const def = r.alloc.slots.find((d) => d.ordinal === s.ordinal)!;
           const meta = r.slotMeta.get(s.ordinal);
-          const nameCell = (
-            <span className={styles.slotName}>
-              {s.name}
-              {meta?.propName && (
-                <span className={styles.slotProp}>
-                  {' / '}
-                  <TierMark tier={meta.tier} />
-                  {meta.propName}
-                </span>
-              )}
-            </span>
-          );
           // property value at a quality, as "+7.3%"
           const pctAt = (quality: number): string | null => {
             if (!meta || meta.segs.length === 0) return null;
             const m = evaluatePiecewise(meta.segs, quality);
             return m === null ? null : formatDelta(meta.key, modifierDelta(meta.key, m), 1);
           };
+          // the calculated value after the property name (QoL,
+          // 2026-09-07): the best fulfillable tier's number at rest,
+          // the hovered chevron's while pointing — keyed so the flash
+          // animation replays on every transition
+          const nameCellFor = (valQ: number | null, hovered: boolean) => {
+            const pct = valQ !== null ? pctAt(valQ) : null;
+            return (
+              <span className={styles.slotName}>
+                {s.name}
+                {meta?.propName && (
+                  <span className={styles.slotProp}>
+                    {' / '}
+                    <TierMark tier={meta.tier} />
+                    {meta.propName}
+                  </span>
+                )}
+                {pct !== null && (
+                  <span
+                    key={`${valQ}|${hovered}`}
+                    className={hovered ? styles.propValHover : styles.propVal}
+                    title={hovered ? `at q${valQ}` : `at q${valQ} — the best fulfillable tier`}
+                  >
+                    {pct}
+                  </span>
+                )}
+              </span>
+            );
+          };
           if (def.max <= def.min) {
             return (
               <div key={s.ordinal} className={styles.slotRow}>
-                {nameCell}
+                {nameCellFor(s.missing > 0 ? null : s.targetQuality, false)}
                 <span className={styles.slotTarget}>q{s.targetQuality}</span>
                 <span className={styles.slotHave}>
                   {fmt(s.reservedTotal, s.unit)} / {fmt(s.required, s.unit)}
@@ -668,16 +688,23 @@ function EntryCard({
           // chevron is the fabricator's calculated mix — the blend
           // quality of the reserved pile, sorted into place.
           const dyn = dynamicStep(def, s);
+          const steps = slotSteps(def, s);
           const ladder: Array<
             | { kind: 'stop'; quality: number; st: SlotStep }
             | { kind: 'calc'; quality: number; dyn: DynamicStep }
           > = [
-            ...slotSteps(def, s).map((st) => ({ kind: 'stop' as const, quality: st.quality, st })),
+            ...steps.map((st) => ({ kind: 'stop' as const, quality: st.quality, st })),
             ...(dyn ? [{ kind: 'calc' as const, quality: dyn.quality, dyn }] : []),
           ].sort((a, b) => a.quality - b.quality || (a.kind === 'calc' ? 1 : -1));
+          const bestQ = bestFulfillableQuality(def, s);
+          const hovered = hoverStep !== null && hoverStep.ordinal === s.ordinal;
+          const hoverFor = (quality: number) => ({
+            onMouseEnter: () => setHoverStep({ ordinal: s.ordinal, quality }),
+            onMouseLeave: () => setHoverStep(null),
+          });
           return (
             <div key={s.ordinal} className={styles.slotRowRange}>
-              {nameCell}
+              {nameCellFor(hovered ? hoverStep.quality : bestQ, hovered)}
               <span className={styles.steps}>
                 {ladder.map((step) => {
                   if (step.kind === 'calc') {
@@ -694,6 +721,7 @@ function EntryCard({
                       <span key="calc" className={styles.step}>
                         <span
                           className={full ? styles.stepNow : styles.stepPart}
+                          {...hoverFor(d.quality)}
                           title={
                             (mixed
                               ? `calculated — the fabricator averages the reserved mix: ${mixText} → q${d.quality}`
@@ -740,6 +768,7 @@ function EntryCard({
                               ? styles.stepPart
                               : styles.stepMiss
                         }
+                        {...hoverFor(st.quality)}
                         title={
                           covered
                             ? st.anchored

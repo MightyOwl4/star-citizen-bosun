@@ -355,6 +355,36 @@
   font-size: 0.8em;
 }
 
+// the calculated property value after the name: the best fulfillable
+// tier's number at rest, the hovered chevron's while pointing — the
+// key change re-mounts it, so the flash replays on every transition
+.propVal {
+  margin-inline-start: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--accent);
+  border-radius: var(--radius-1);
+  padding: 0 4px;
+  animation: prop-flash 0.45s ease-out;
+}
+
+.propValHover {
+  margin-inline-start: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--accent);
+  border-radius: var(--radius-1);
+  padding: 0 4px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  animation: prop-flash 0.45s ease-out;
+}
+
+@keyframes prop-flash {
+  from {
+    background: color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+}
+
 .slotHave {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
