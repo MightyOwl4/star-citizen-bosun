@@ -66,8 +66,7 @@
 }
 
 .groupLabel {
-  margin: var(--space-2) 0 0;
-  font-size: 0.72rem;
+  margin: var(--space-3) 0 0;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -128,8 +127,8 @@
 }
 
 .railBody {
-  width: 112px;
-  height: 64px;
+  width: 158px;
+  height: 90px;
   display: flex;
   align-items: center;
   justify-content: center;
