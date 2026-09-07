@@ -32,6 +32,13 @@ ship's locker where gear hangs.
   loops, helmet internals (FPS_Radar / Display / Char_Flair /
   Char_Clothing_Hat), AttachedPart. Hardsuit undersuits' own
   `Char_Armor_*` ports are v2.
+- **Port names are character-level points** (user smoke, 2026-09-07):
+  backpack, torso and undersuit all OFFER `wep_stocked_2/3` and
+  `gadget_attach_1`; legs and undersuit both offer `wep_sidearm` and
+  the utility loops. One name = one slot: an occupied point silences
+  its empty twins, an all-empty group renders only the outermost
+  piece's slot (backpack > torso > arms > legs > undersuit > helmet) —
+  never four big-weapon slots from torso + backpack.
 - **Weapon rails in v1**: a stowed gun opens IronSight ("optics"),
   Barrel, BottomAttachment ("underbarrel", also takes Utility items);
   the magazine rail stays ignored. Rail slots match item sub_type,

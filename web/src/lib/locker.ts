@@ -131,6 +131,40 @@ export function lockerView(
   const torsoItem = torso ? itemsByUuid.get(torso.item_uuid) : undefined;
   const gate = backpackGate(torsoItem ? itemPortsByItem.get(torsoItem.uuid) : undefined);
 
+  // Port names are CHARACTER-level attachment points, not per-piece
+  // slots: backpack, torso and undersuit all offer wep_stocked_2/3 and
+  // gadget_attach_1; legs and undersuit both offer wep_sidearm and the
+  // utility loops. The character has ONE of each point, so a point
+  // occupied anywhere silences its empty twins, and an all-empty group
+  // keeps only the outermost piece's slot — where the game hangs it.
+  const PROVIDER_ORDER: readonly BodySlotKey[] = [
+    'backpack', 'torso', 'arms', 'legs', 'undersuit', 'helmet',
+  ];
+  const byPointName = new Map<string, { key: string; provider: BodySlotKey; occupied: boolean }[]>();
+  for (const def of BODY_SLOTS) {
+    const row = byKey.get(def.key);
+    const piece = row ? itemsByUuid.get(row.item_uuid) : undefined;
+    for (const ip of piece ? (itemPortsByItem.get(piece.uuid) ?? []) : []) {
+      if (!ip.editable || !gearPortRule(ip)) continue;
+      const key = `${def.key}/${ip.ordinal}`;
+      const list = byPointName.get(ip.name) ?? [];
+      list.push({ key, provider: def.key, occupied: byKey.has(key) });
+      byPointName.set(ip.name, list);
+    }
+  }
+  const shownMounts = new Set<string>();
+  for (const group of byPointName.values()) {
+    const occupied = group.filter((c) => c.occupied);
+    if (occupied.length > 0) {
+      for (const c of occupied) shownMounts.add(c.key);
+    } else {
+      const top = [...group].sort(
+        (a, b) => PROVIDER_ORDER.indexOf(a.provider) - PROVIDER_ORDER.indexOf(b.provider),
+      )[0];
+      shownMounts.add(top.key);
+    }
+  }
+
   const views: SlotView[] = [];
   for (const def of BODY_SLOTS) {
     const slot: Slot = {
@@ -155,6 +189,8 @@ export function lockerView(
       if (!ip.editable) continue;
       const rule = gearPortRule(ip);
       if (!rule) continue;
+      // this piece offers the point, but another worn piece provides it
+      if (!shownMounts.has(`${def.key}/${ip.ordinal}`)) continue;
       const child: Slot = {
         key: `${def.key}/${ip.ordinal}`,
         name: rule.label,

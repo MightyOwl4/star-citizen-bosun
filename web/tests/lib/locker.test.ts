@@ -25,8 +25,9 @@ const port = (
   sub_type: string | null = null,
   size_min: number | null = 1,
   size_max: number | null = 1,
+  name = `bone_${ordinal}`,
 ): ItemPortRow => ({
-  item_uuid, ordinal, name: `bone_${ordinal}`, port_type, sub_type, size_min, size_max, editable: true,
+  item_uuid, ordinal, name, port_type, sub_type, size_min, size_max, editable: true,
 });
 
 const TORSO = item({ uuid: 'adp', name: 'ADP Core', sub_type: 'Heavy' });
@@ -133,6 +134,44 @@ describe('lockerView', () => {
     expect(bare.find((v) => v.slot.key === 'backpack')!.slot.sizeMax).toBeNull();
     expect(backpackGate(torsoPorts)).toEqual({ sizeMin: 1, sizeMax: 3 });
     expect(backpackGate(undefined)).toEqual({ sizeMin: null, sizeMax: null });
+  });
+
+  it('shared points: an occupied point silences its twins; empties go to the outermost piece', () => {
+    // torso and backpack both OFFER wep_stocked_2/3 and gadget_attach_1
+    // — the character has one of each point (the phantom-4-weapons bug)
+    const BP = item({ uuid: 'zeus-bp', name: 'Zeus Pack', type: 'Char_Armor_Backpack', size: 3 });
+    const shared = new Map<string, ItemPortRow[]>([
+      ['adp', [
+        port('adp', 0, 'WeaponPersonal', 'Medium', 2, 4, 'wep_stocked_2'),
+        port('adp', 1, 'WeaponPersonal', 'Medium', 2, 5, 'wep_stocked_3'),
+        port('adp', 4, 'Gadget', null, 1, 2, 'gadget_attach_1'),
+      ]],
+      ['zeus-bp', [
+        port('zeus-bp', 0, 'WeaponPersonal', 'Medium', 2, 4, 'wep_stocked_2'),
+        port('zeus-bp', 1, 'WeaponPersonal', 'Medium', 2, 5, 'wep_stocked_3'),
+        port('zeus-bp', 2, 'Gadget', null, 1, 2, 'gadget_attach_1'),
+      ]],
+      ['karna', riflePorts],
+    ]);
+    const allItems = new Map(items);
+    allItems.set(BP.uuid, BP);
+    const views = lockerView(
+      [row('torso', 'adp', 11), row('torso/0', 'karna', 12), row('backpack', 'zeus-bp')],
+      allItems,
+      shared,
+    );
+    const keys = views.map((v) => v.slot.key);
+    // the gun on the torso keeps its point (+ rails); the torso's other
+    // offers are silenced — the backpack provides the empty twins
+    expect(keys).toEqual([
+      'helmet', 'undersuit',
+      'torso', 'torso/0', 'torso/0/1', 'torso/0/2',
+      'arms', 'legs',
+      'backpack', 'backpack/1', 'backpack/2',
+    ]);
+    // total big-weapon slots on screen: the stowed gun + ONE empty — never four
+    const weaponSlots = views.filter((v) => v.slot.itemType === 'WeaponPersonal');
+    expect(weaponSlots).toHaveLength(2);
   });
 
   it('portHolderUuids covers pieces and stowed guns alike', () => {
