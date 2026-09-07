@@ -4,7 +4,7 @@
  * mounts, a stowed gun its rails. Right — named kits stored at
  * locations: equip one whole, stow what you wear into an empty one.
  */
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useGameVersion } from '@/app/gameVersion';
 import { useItemPortsFor, useItems, useLocations, useVehicles } from '@/lib/api/crafting';
 import { useFleet, useFleetLoadouts } from '@/lib/api/fleet';
@@ -156,6 +156,7 @@ function GearRow({
   blocked,
   onEquip,
   onUnequip,
+  children,
 }: {
   view: SlotView;
   /** loadout name ("Weapon 1") overriding the slot's plumbing name */
@@ -163,6 +164,8 @@ function GearRow({
   blocked: string | null;
   onEquip: () => void;
   onUnequip: () => void;
+  /** the rail-tile strip, rendered inside the card under the name */
+  children?: ReactNode;
 }) {
   const { slot, equipped } = view;
   const item = equipped?.item ?? null;
@@ -172,7 +175,7 @@ function GearRow({
         {item?.image_url ? (
           <img className={styles.photo} src={item.image_url} alt="" loading="lazy" />
         ) : (
-          <ComponentIcon kind={slot.kind} size={22} className={styles.photoIcon} />
+          <ComponentIcon kind={slot.kind} size={26} className={styles.photoIcon} />
         )}
       </span>
       <span className={styles.gearMain}>
@@ -197,6 +200,7 @@ function GearRow({
         ) : (
           <span className={styles.gearEmpty}>empty</span>
         )}
+        {children}
       </span>
       <span className={styles.gearActions}>
         <button className={styles.ghostBtn} onClick={onEquip}>
@@ -390,14 +394,14 @@ export function LockerPage() {
               <p className={styles.hint}>weapon points appear as you wear armor</p>
             )}
             {weaponRows.map(({ view: v, label }) => (
-              <Fragment key={v.slot.key}>
-                <GearRow
-                  view={v}
-                  label={label}
-                  blocked={blockedBy(v)}
-                  onEquip={() => openEquip(v)}
-                  onUnequip={() => openUnequip(v)}
-                />
+              <GearRow
+                key={v.slot.key}
+                view={v}
+                label={label}
+                blocked={blockedBy(v)}
+                onEquip={() => openEquip(v)}
+                onUnequip={() => openUnequip(v)}
+              >
                 {railsOf(v.slot.key).length > 0 && (
                   <span className={styles.railStrip}>
                     {railsOf(v.slot.key).map((rail) => (
@@ -410,7 +414,7 @@ export function LockerPage() {
                     ))}
                   </span>
                 )}
-              </Fragment>
+              </GearRow>
             ))}
           </div>
           {utilityRows.length > 0 && (
@@ -418,14 +422,14 @@ export function LockerPage() {
               <h4 className={styles.groupLabel}>Utility</h4>
               <div className={styles.gearList}>
                 {utilityRows.map(({ view: v, label }) => (
-                  <Fragment key={v.slot.key}>
-                    <GearRow
-                      view={v}
-                      label={label}
-                      blocked={blockedBy(v)}
-                      onEquip={() => openEquip(v)}
-                      onUnequip={() => openUnequip(v)}
-                    />
+                  <GearRow
+                    key={v.slot.key}
+                    view={v}
+                    label={label}
+                    blocked={blockedBy(v)}
+                    onEquip={() => openEquip(v)}
+                    onUnequip={() => openUnequip(v)}
+                  >
                     {/* a multitool here opens its head slot */}
                     {railsOf(v.slot.key).length > 0 && (
                       <span className={styles.railStrip}>
@@ -439,7 +443,7 @@ export function LockerPage() {
                         ))}
                       </span>
                     )}
-                  </Fragment>
+                  </GearRow>
                 ))}
               </div>
             </>
