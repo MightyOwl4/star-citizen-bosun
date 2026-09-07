@@ -171,6 +171,8 @@ function GearRow({
   const item = equipped?.item ?? null;
   return (
     <div className={styles.gearRow}>
+      {/* the slot's folder-tab label, top-right corner */}
+      <span className={styles.slotTab}>{label ?? slot.name}</span>
       <span className={styles.photoBox}>
         {item?.image_url ? (
           <img className={styles.photo} src={item.image_url} alt="" loading="lazy" />
@@ -179,7 +181,6 @@ function GearRow({
         )}
       </span>
       <span className={styles.gearMain}>
-        <span className={styles.gearSlotLabel}>{label ?? slot.name}</span>
         {equipped ? (
           <span className={styles.gearName}>
             <span className={styles.gearItemName}>{equipped.name}</span>

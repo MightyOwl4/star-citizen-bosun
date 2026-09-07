@@ -80,11 +80,13 @@
   gap: var(--space-2);
 }
 
-// a banner card per weapon/tool: photo left, name and rail tiles in
-// the middle, actions right (the user's mock, 2026-09-08)
+// a banner card per weapon/tool: the slot's folder-tab label in the
+// top-right corner, photo left, the name flush with the photo's top,
+// rail tiles riding its bottom edge, actions bottom-right
 .gearRow {
+  position: relative;
   display: flex;
-  align-items: center;
+  align-items: stretch;
   gap: var(--space-3);
   padding: var(--space-2);
   border: 1px solid var(--border);
@@ -96,13 +98,29 @@
   }
 }
 
+.slotTab {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 2px 12px 3px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  border-left: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  border-radius: 0 var(--radius-2) 0 var(--radius-1);
+}
+
 // the game's gun-panel borrow: attachment tiles in a strip under the
 // weapon — the slot name inside while empty, the item shot when mounted
 .railStrip {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
-  margin-top: var(--space-1);
+  margin-top: auto; // pin to the photo's lower edge
 }
 
 .railTile {
@@ -110,8 +128,8 @@
 }
 
 .railBody {
-  width: 104px;
-  height: 46px;
+  width: 112px;
+  height: 64px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -249,6 +267,15 @@
   display: flex;
   flex-direction: column;
   gap: 1px;
+}
+
+// inside the banner card the main column stretches with the photo
+.gearRow .gearMain {
+  align-self: stretch;
+}
+
+.gearRow .gearActions {
+  align-self: flex-end;
 }
 
 .gearSlotLabel {
