@@ -107,42 +107,27 @@
   justify-self: end;
 }
 
-// the quality cell doubles as the chooser toggle (036)
-.slotQBtn {
-  @include mixins.btn-ghost;
-
-  font-family: var(--font-mono);
-  font-size: 0.82rem;
-  padding: 0 6px;
-  justify-self: end;
-}
-
-.slotQPicked {
-  @include mixins.btn-ghost;
-
-  font-family: var(--font-mono);
-  font-size: 0.82rem;
-  padding: 0 6px;
-  justify-self: end;
-  color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
-}
-
-// the chooser: mix + one chip per quality held at the location
+// the chooser (036): always visible when there is a real choice —
+// the mix chip plus one chip per quality held at the location
 .pickRow {
   grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
-  padding: var(--space-1) 0;
+  padding-bottom: var(--space-1);
 }
 
 .pickChip {
   @include mixins.chip;
+
+  font-family: var(--font-mono);
 }
 
 .pickChipActive {
+  @include mixins.chip;
   @include mixins.chip-active;
+
+  font-family: var(--font-mono);
 }
 
 .pickQty {

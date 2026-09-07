@@ -64,22 +64,21 @@ function mount() {
       onClose={() => {}}
     />,
   );
-  fireEvent.click(screen.getByText('Storage location…')); // pick MIC-L5
 }
 
 beforeEach(() => craftSpy.mockClear());
 
 it('picking an exact quality reshapes the plan; mix restores the blend', async () => {
   mount();
+  // the stocked location is auto-picked — the dialog opens craftable
+  expect(screen.getByText('MIC-L5')).toBeInTheDocument();
   // greedy default: 0.03 q960 + 0.03 q912 → blend q936
   expect(screen.getByText(/products:/)).toHaveTextContent('q936 ×1');
-  fireEvent.click(screen.getByRole('button', { name: /q936/ }));
-  // the chooser offers the Σ mix and each held quality with its stock
+  // the chooser is right there: the Σ mix and each held quality
   expect(screen.getByRole('button', { name: /mix Σq936/ })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /q912\s*1/ }));
   // all-q912 now: blend, product and the single deduction line follow
   expect(screen.getByText(/products:/)).toHaveTextContent('q912 ×1');
-  expect(screen.getByRole('button', { name: /q912 ▾/ })).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: /Craft ×1/ }));
   await vi.waitFor(() => expect(craftSpy).toHaveBeenCalledTimes(1));
@@ -94,13 +93,11 @@ it('picking an exact quality reshapes the plan; mix restores the blend', async (
 
 it('a pick the location cannot cover says so instead of blanking the grid', () => {
   mount();
-  fireEvent.click(screen.getByRole('button', { name: /q936/ }));
   fireEvent.click(screen.getByRole('button', { name: /q960/ })); // only 0.03 held, 0.06 needed
   expect(screen.getByText('not enough at this quality here')).toBeInTheDocument();
   expect(screen.getByText(/products:/)).toHaveTextContent('—');
   expect(screen.getByRole('button', { name: /Craft ×0/ })).toBeDisabled();
-  // back to the mix — the chooser reopens from the shortfall row
-  fireEvent.click(screen.getByRole('button', { name: /q960 ▾/ }));
+  // the chips stay put — back to the mix restores the blend
   fireEvent.click(screen.getByRole('button', { name: /mix/ }));
   expect(screen.getByText(/products:/)).toHaveTextContent('q936 ×1');
 });

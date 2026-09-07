@@ -52,12 +52,27 @@ export function WishlistCraftDialog({
   // holdings, which would replan the live props mid-batch under the
   // running loop — the snapshot is what the user confirmed
   const [frozen] = useState({ entry, stockByLocation });
-  const [location, setLocation] = useState<LocationRow | null>(null);
+  // open on the best place: the location whose stock crafts the most,
+  // so the dialog shows the wishlist's max-achievable straight away
+  const [location, setLocation] = useState<LocationRow | null>(() => {
+    let best: LocationRow | null = null;
+    let bestN = 0;
+    for (const [uuid, rows] of stockByLocation) {
+      const n = maxCraftable(entry, rows);
+      if (n > bestN) {
+        const loc = storageLocations.find((l) => l.uuid === uuid);
+        if (loc) {
+          best = loc;
+          bestN = n;
+        }
+      }
+    }
+    return best;
+  });
   // operator picks (036): slot ordinal → the ONE exact quality that
   // slot may consume ("don't burn the q960"); absent = the calculated
   // mix, today's default. Reset on location change — different stock.
   const [picks, setPicks] = useState<ReadonlyMap<number, number>>(new Map());
-  const [choosing, setChoosing] = useState<number | null>(null);
   const locStock = useMemo(
     () => (location ? (frozen.stockByLocation.get(location.uuid) ?? []) : []),
     [frozen, location],
@@ -220,6 +235,22 @@ export function WishlistCraftDialog({
           </button>
         </header>
 
+        <div className={styles.locationRow}>
+          <span className={styles.label}>Location</span>
+          <LocationPicker
+            locations={storageLocations}
+            picked={location}
+            placeholder="Storage location…"
+            disabled={busy}
+            onPick={(l) => {
+              setLocation(l);
+              // picks are per-location stock — a new place starts clean
+              setPicks(new Map());
+              if (l !== null) setCount(-1); // resync to the new location's plan below
+            }}
+          />
+        </div>
+
         <p className={styles.products}>
           products:{' '}
           {productMix.size > 0
@@ -234,7 +265,8 @@ export function WishlistCraftDialog({
               const ing = ingredients.find((x) => x.ordinal === def.ordinal);
               const pick = picks.get(def.ordinal);
               const avail = availBySlot.get(def.ordinal) ?? [];
-              const open = choosing === def.ordinal;
+              // one held quality = nothing to choose; the mix IS it
+              const choosable = avail.length >= 2;
               return (
                 <Fragment key={def.ordinal}>
                   {gi > 0 && <span className={styles.rule} />}
@@ -243,18 +275,7 @@ export function WishlistCraftDialog({
                       <Fragment key={t.quality}>
                         {i > 0 && <span className={styles.rule} />}
                         <span className={styles.slotName}>{i === 0 ? ing.name : ''}</span>
-                        {i === 0 ? (
-                          <button
-                            className={pick !== undefined ? styles.slotQPicked : styles.slotQBtn}
-                            disabled={busy || location === null}
-                            title="choose which quality this slot consumes"
-                            onClick={() => setChoosing(open ? null : def.ordinal)}
-                          >
-                            q{t.quality} ▾
-                          </button>
-                        ) : (
-                          <span className={styles.slotQ}>q{t.quality}</span>
-                        )}
+                        <span className={styles.slotQ}>q{t.quality}</span>
                         <span className={styles.slotQtyNum}>{formatQty(t.qty)}</span>
                         <span className={styles.slotUnit}>
                           {ing.unit === 'scu' ? 'SCU' : 'pcs'}
@@ -266,13 +287,7 @@ export function WishlistCraftDialog({
                     // say so instead of blanking the grid
                     <>
                       <span className={styles.slotName}>{def.name}</span>
-                      <button
-                        className={pick !== undefined ? styles.slotQPicked : styles.slotQBtn}
-                        disabled={busy || location === null}
-                        onClick={() => setChoosing(open ? null : def.ordinal)}
-                      >
-                        {pick !== undefined ? `q${pick} ▾` : '— ▾'}
-                      </button>
+                      <span className={styles.slotQ}>{pick !== undefined ? `q${pick}` : '—'}</span>
                       <span className={styles.shortNote}>
                         {location === null
                           ? ''
@@ -283,16 +298,15 @@ export function WishlistCraftDialog({
                       <span className={styles.slotUnit} />
                     </>
                   )}
-                  {open && (
+                  {choosable && (
                     <span className={styles.pickRow}>
                       <button
                         className={pick === undefined ? styles.pickChipActive : styles.pickChip}
                         disabled={busy}
                         title="the calculated best mix — the wishlist's Σ blend"
-                        onClick={() => {
-                          setPicks(new Map([...picks].filter(([o]) => o !== def.ordinal)));
-                          setChoosing(null);
-                        }}
+                        onClick={() =>
+                          setPicks(new Map([...picks].filter(([o]) => o !== def.ordinal)))
+                        }
                       >
                         mix{mixQBySlot.has(def.ordinal) ? ` Σq${mixQBySlot.get(def.ordinal)}` : ''}
                       </button>
@@ -302,10 +316,7 @@ export function WishlistCraftDialog({
                           className={pick === quality ? styles.pickChipActive : styles.pickChip}
                           disabled={busy}
                           title={`use ONLY q${quality} for this slot`}
-                          onClick={() => {
-                            setPicks(new Map([...picks, [def.ordinal, quality]]));
-                            setChoosing(null);
-                          }}
+                          onClick={() => setPicks(new Map([...picks, [def.ordinal, quality]]))}
                         >
                           q{quality}
                           <small className={styles.pickQty}>{formatQty(qty)}</small>
@@ -316,23 +327,6 @@ export function WishlistCraftDialog({
                 </Fragment>
               );
             })}
-        </div>
-
-        <div className={styles.locationRow}>
-          <span className={styles.label}>Stash to</span>
-          <LocationPicker
-            locations={storageLocations}
-            picked={location}
-            placeholder="Storage location…"
-            disabled={busy}
-            onPick={(l) => {
-              setLocation(l);
-              // picks are per-location stock — a new place starts clean
-              setPicks(new Map());
-              setChoosing(null);
-              if (l !== null) setCount(-1); // resync to the new location's plan below
-            }}
-          />
         </div>
 
         <footer className={styles.foot}>
