@@ -134,7 +134,9 @@ it('an empty batch plan diagnoses per slot — the covered twin keeps its number
   expect(screen.getByText(/products:/)).toHaveTextContent('—');
   expect(screen.getByText('Ouratite A')).toBeInTheDocument();
   expect(screen.getAllByText('q912').length).toBeGreaterThanOrEqual(1);
-  // back to the mix on the starved slot heals the whole plan
-  fireEvent.click(screen.getAllByRole('button', { name: /mix/ })[1]);
+  // both slots' unconstrained mixes are single-quality, so no mix chip
+  // renders — re-clicking the selected chip releases the pick instead
+  expect(screen.queryByRole('button', { name: /mix/ })).toBeNull();
+  fireEvent.click(q912Chips()[1]);
   expect(screen.getByText(/products:/)).not.toHaveTextContent('—');
 });

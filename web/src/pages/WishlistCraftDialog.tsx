@@ -102,12 +102,25 @@ export function WishlistCraftDialog({
     [frozen, location, locStock, effectiveCount, picks],
   );
   // the unconstrained plan: labels the chooser's "mix" chip with the
-  // same Σ blend the wishlist chevrons show
-  const mixQBySlot = useMemo(() => {
-    if (!location) return new Map<number, number>();
+  // same Σ blend the wishlist chevrons show — and knows whether the
+  // mix actually BLENDS, because a pure single-quality "mix" is just
+  // that quality's chip wearing a second hat
+  const mixBySlot = useMemo(() => {
+    if (!location) return new Map<number, { q: number; single: boolean }>();
     const size = Math.min(Math.max(effectiveCount, 1), maxCraftable(frozen.entry, locStock));
     const base = planCraftBatch(frozen.entry, locStock, size);
-    return new Map(base[0]?.slots.map((s) => [s.ordinal, s.quality]) ?? []);
+    const qualityOf = new Map(locStock.map((r) => [r.id, r.quality]));
+    const out = new Map<number, { q: number; sources: Set<number | null> }>();
+    for (const u of base) {
+      for (const s of u.slots) {
+        const rec = out.get(s.ordinal) ?? { q: s.quality, sources: new Set<number | null>() };
+        for (const t of s.takes) rec.sources.add(qualityOf.get(t.holdingId) ?? null);
+        out.set(s.ordinal, rec);
+      }
+    }
+    return new Map(
+      [...out].map(([ordinal, r]) => [ordinal, { q: r.q, single: r.sources.size <= 1 }]),
+    );
   }, [frozen, location, locStock, effectiveCount]);
   // what the location holds per slot — the chooser's quality chips.
   // A pile too small to fill even ONE unit is never offered as an
@@ -287,13 +300,11 @@ export function WishlistCraftDialog({
               const ing = ingredients.find((x) => x.ordinal === def.ordinal);
               const pick = picks.get(def.ordinal);
               const avail = availBySlot.get(def.ordinal) ?? [];
-              // a choice exists with 2+ pickable qualities, or when the
-              // mix blends crumbs the single pickable quality doesn't —
-              // one pile that IS the mix leaves nothing to choose
-              const mixQ = mixQBySlot.get(def.ordinal);
-              const choosable =
-                avail.length >= 2 ||
-                (avail.length === 1 && mixQ !== undefined && mixQ !== avail[0].quality);
+              // the mix chip earns its place only when the mix BLENDS;
+              // a choice exists with 2+ pickable qualities or a real mix
+              const mix = mixBySlot.get(def.ordinal);
+              const showMix = mix !== undefined && !mix.single;
+              const choosable = avail.length >= 2 || showMix;
               return (
                 <Fragment key={def.ordinal}>
                   {gi > 0 && <span className={styles.rule} />}
@@ -355,28 +366,44 @@ export function WishlistCraftDialog({
                   )}
                   {choosable && (
                     <span className={styles.pickRow}>
-                      <button
-                        className={pick === undefined ? styles.pickChipActive : styles.pickChip}
-                        disabled={busy}
-                        title="the calculated best mix — the wishlist's Σ blend"
-                        onClick={() =>
-                          setPicks(new Map([...picks].filter(([o]) => o !== def.ordinal)))
-                        }
-                      >
-                        mix{mixQBySlot.has(def.ordinal) ? ` Σq${mixQBySlot.get(def.ordinal)}` : ''}
-                      </button>
-                      {avail.map(({ quality, qty }) => (
+                      {showMix && (
                         <button
-                          key={quality}
-                          className={pick === quality ? styles.pickChipActive : styles.pickChip}
+                          className={pick === undefined ? styles.pickChipActive : styles.pickChip}
                           disabled={busy}
-                          title={`use ONLY q${quality} for this slot`}
-                          onClick={() => setPicks(new Map([...picks, [def.ordinal, quality]]))}
+                          title="the calculated best mix — the wishlist's Σ blend"
+                          onClick={() =>
+                            setPicks(new Map([...picks].filter(([o]) => o !== def.ordinal)))
+                          }
                         >
-                          q{quality}
-                          <small className={styles.pickQty}>{formatQty(qty)}</small>
+                          mix Σq{mix.q}
                         </button>
-                      ))}
+                      )}
+                      {avail.map(({ quality, qty }) => {
+                        // with no pick set, a pure single-quality mix
+                        // means its quality chip is the effective choice
+                        const active =
+                          pick === quality ||
+                          (pick === undefined && mix?.single === true && mix.q === quality);
+                        return (
+                          <button
+                            key={quality}
+                            className={active ? styles.pickChipActive : styles.pickChip}
+                            disabled={busy}
+                            title={`use ONLY q${quality} for this slot — click again to release`}
+                            onClick={() =>
+                              // clicking the selected chip releases the pick
+                              setPicks(
+                                pick === quality
+                                  ? new Map([...picks].filter(([o]) => o !== def.ordinal))
+                                  : new Map([...picks, [def.ordinal, quality]]),
+                              )
+                            }
+                          >
+                            q{quality}
+                            <small className={styles.pickQty}>{formatQty(qty)}</small>
+                          </button>
+                        );
+                      })}
                     </span>
                   )}
                 </Fragment>
