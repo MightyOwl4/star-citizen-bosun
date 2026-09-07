@@ -12,10 +12,12 @@
 - [x] T08 LockerPage worn panel + route/nav + smoke test.
 - [x] T09 Kits rail + StowKitDialog + RPC wiring.
 - [x] T10 Home card, changelog 0.7.0, spec docs.
-- [ ] T11 Full web suite + tsc green (done 2026-09-06: 62 files, 334
-      tests); user smoke: equip pieces from
-      stash (worn shows in the Stash place facet), mounts open per
-      piece, rails on a stowed gun, backpack gate follows torso class,
-      stow worn as a kit, equip it back (old gear lands loose at the
-      kit's location), double-equip blocked across ship/locker,
-      deleting a worn-linked holding empties its slot.
+- [x] T11 Full web suite + tsc green (2026-09-06: 62 files, 334
+      tests); user smoke FIELD-VERIFIED 2026-09-07/08 against the
+      in-game equipment screen — and it taught the model things the
+      checklist never dreamed of: character-level weapon points, tools
+      riding weapon slots, the knife slot as second utility, the
+      multitool's mandatory head. View re-prototyped from the user's
+      mocks (armor rack, banner cards, attachment tiles, folder tabs).
+- [x] T12 (0.7.0 pack, 2026-09-08) changelog finalized; released via
+      the dev → main PR + release ceremony.

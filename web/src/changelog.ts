@@ -25,22 +25,24 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     version: '0.7.0',
-    date: '2026-09-06',
+    date: '2026-09-08',
     title: 'The Locker',
     sections: [
       {
         heading: 'Locker',
         items: [
-          'A new section — the Fleet twin for your character. Six body slots (helmet, undersuit, torso, arms, legs, backpack), each worn piece opening its real mounts from the game data: stowed-weapon slots, the sidearm holster, knife and gadget loops — and every stowed gun its optics, barrel and underbarrel rails. Magazines, grenades and medpen slots are deliberately left alone.',
+          'A new section — the Fleet twin for your character. The armor rack lines up your six pieces with their wiki shots; weapons and tools sit in banner cards named the way you think (Weapon 1/2, Sidearm, Utility, Gadget), each stowed gun opening its optics, barrel and underbarrel as game-style attachment tiles. Magazines, grenades and medpen loops are deliberately not managed.',
+          'The slots follow the game’s real rules, field-verified: weapon points are character-level (wearing a backpack takes over the torso’s back mounts — never four rifle slots), handheld tools ride weapon slots too (a MaxLift stows on the back, a medgun holsters as the sidearm), the “knife” slot is really the second utility slot, and a multitool opens its head slot — the tool is inert without an OreBit, LifeGuard, SRT or tractor head.',
           'Worn gear is storage too: equipping from Stash moves the unit onto your character — it reads “worn” in every place list — and heavier torso armor takes bigger backpacks, the size gate coming straight from the armor’s own ports.',
           'Kits: stow everything you wear as a named set at a location, then equip a kit in one step — what you had on lands loose at that location and the empty kit stays, ready to be refilled. Swaps run server-side: whole, or not at all.',
-          'The gear library is finally complete: the catalog sync learned every non-craftable sight, barrel, underbarrel, gadget, knife and shop armor piece — about 1,900 items the blueprint data never met — mounts included.',
+          'The gear library is finally complete: the catalog sync learned every non-craftable sight, barrel, underbarrel, gadget, knife and shop armor piece — about 1,900 items the blueprint data never met — mounts included. Pickers collapse the wiki’s same-name ghosts (a multitool listed once per pre-fitted head, recolors sharing a label) to one entry each.',
         ],
       },
       {
         heading: 'Crafting',
         items: [
-          'The craft box lets you choose what each slot consumes: click a material line and pick the calculated mix or one exact quality you hold — so a breakpoint build can go all-q912 instead of burning the last crumbs of a scarce q960 stack for no gain.',
+          'The craft box lets you choose what each slot consumes: chips under every material offer the calculated mix or one exact quality you hold — so a breakpoint build can go all-q912 instead of burning the last crumbs of a scarce q960 stack. Crumbs too small for a whole craft only ever serve the mix, and the box opens on the location that crafts the most.',
+          'Wishlist rows now say what a slot’s property actually achieves: the value rides right after the property name — the best fulfillable tier at rest, the hovered chevron’s value while you point.',
           'The library arrives whole on a cold visit: bulk reads fetch in parallel batches (the modifier table alone is 6,500 rows), the grid waits for every column, and the wishlist’s spinner marks the wait.',
           'Undoing a craft whose product was the last unit of its stack works again (it used to trip the quantity guard and undo nothing).',
         ],
