@@ -24,7 +24,7 @@ import {
 } from '@/lib/api/locker';
 import { loadoutLinkBroken } from '@/lib/invariants';
 import { childViews, linksByHolding, type SlotView } from '@/lib/loadout';
-import { BODY_SLOTS, lockerView, portHolderUuids } from '@/lib/locker';
+import { lockerView, portHolderUuids } from '@/lib/locker';
 import { buildPlaceNames } from '@/lib/locationNames';
 import { storageLocationsOf } from '@/lib/locationPicker';
 import { reportInvariant } from '@/lib/report';
@@ -38,22 +38,20 @@ import styles from './LockerPage.module.scss';
 
 /**
  * One gear point, photo-led (prototype 2026-09-07): the wiki's item
- * shot when there is one, the kind glyph otherwise; the slot label
- * (with its providing piece for gathered weapon/gadget points), the
- * equipped name with quality and source, and the usual actions.
+ * shot when there is one, the kind glyph otherwise; the loadout-named
+ * slot label, the equipped name with quality and source, actions.
  */
 function GearRow({
   view,
-  context,
+  label,
   blocked,
   compact = false,
   onEquip,
   onUnequip,
 }: {
   view: SlotView;
-  /** the providing body slot ("backpack") for points gathered away
-   * from their piece; null under Armor where the label says it all */
-  context: string | null;
+  /** loadout name ("Weapon 1") overriding the slot's plumbing name */
+  label?: string;
   blocked: string | null;
   /** rails: smaller photo, indented under their gun */
   compact?: boolean;
@@ -72,10 +70,7 @@ function GearRow({
         )}
       </span>
       <span className={styles.gearMain}>
-        <span className={styles.gearSlotLabel}>
-          {slot.name}
-          {context && <span className={styles.gearContext}> · {context}</span>}
-        </span>
+        <span className={styles.gearSlotLabel}>{label ?? slot.name}</span>
         {equipped ? (
           <span className={styles.gearName}>
             <span className={styles.gearItemName}>{equipped.name}</span>
@@ -221,14 +216,32 @@ export function LockerPage() {
   };
 
   // the grouped worn view: armor pieces, every weapon point in one
-  // place (rails riding under their gun), gadgets last
+  // place (rails riding under their gun), gadgets last. The providing
+  // piece is plumbing nobody cares about — points get loadout names,
+  // mains first (the sidearm mostly carries a medgun these days)
   const armorViews = views.filter((v) => v.slot.depth === 0);
-  const weaponViews = views.filter((v) => v.slot.depth === 1 && v.slot.kind === 'gun');
-  const gadgetViews = views.filter((v) => v.slot.itemType === 'Gadget');
+  const weaponRank = (v: SlotView) =>
+    v.slot.name === 'stowed weapon' ? 0 : v.slot.name === 'sidearm' ? 1 : 2;
+  const weaponRows = (() => {
+    let mains = 0;
+    return views
+      .filter((v) => v.slot.depth === 1 && v.slot.kind === 'gun')
+      .sort((a, b) => weaponRank(a) - weaponRank(b))
+      .map((view) => ({
+        view,
+        label:
+          view.slot.name === 'stowed weapon'
+            ? `Weapon ${++mains}`
+            : view.slot.name === 'sidearm'
+              ? 'Sidearm'
+              : 'Knife',
+      }));
+  })();
+  const gadgetRows = views
+    .filter((v) => v.slot.itemType === 'Gadget')
+    .map((view, i, all) => ({ view, label: all.length > 1 ? `Gadget ${i + 1}` : 'Gadget' }));
   const railsOf = (gunKey: string) =>
     views.filter((v) => v.slot.depth === 2 && v.slot.key.startsWith(`${gunKey}/`));
-  const bodyLabelOf = (key: string) =>
-    BODY_SLOTS.find((d) => d.key === key.split('/')[0])?.label.toLowerCase() ?? '';
 
   const namedKits = kits.filter((k) => k.location_uuid !== null);
   const kitCount = (kit: LockerKitRow) => lockerSlots.filter((s) => s.kit_id === kit.id).length;
@@ -252,7 +265,6 @@ export function LockerPage() {
               <GearRow
                 key={v.slot.key}
                 view={v}
-                context={null}
                 blocked={blockedBy(v)}
                 onEquip={() => openEquip(v)}
                 onUnequip={() => openUnequip(v)}
@@ -261,14 +273,14 @@ export function LockerPage() {
           </div>
           <h4 className={styles.groupLabel}>Weapons</h4>
           <div className={styles.gearList}>
-            {weaponViews.length === 0 && (
+            {weaponRows.length === 0 && (
               <p className={styles.hint}>weapon points appear as you wear armor</p>
             )}
-            {weaponViews.map((v) => (
+            {weaponRows.map(({ view: v, label }) => (
               <Fragment key={v.slot.key}>
                 <GearRow
                   view={v}
-                  context={bodyLabelOf(v.slot.key)}
+                  label={label}
                   blocked={blockedBy(v)}
                   onEquip={() => openEquip(v)}
                   onUnequip={() => openUnequip(v)}
@@ -277,7 +289,6 @@ export function LockerPage() {
                   <GearRow
                     key={rail.slot.key}
                     view={rail}
-                    context={null}
                     compact
                     blocked={null}
                     onEquip={() => openEquip(rail)}
@@ -287,15 +298,15 @@ export function LockerPage() {
               </Fragment>
             ))}
           </div>
-          {gadgetViews.length > 0 && (
+          {gadgetRows.length > 0 && (
             <>
               <h4 className={styles.groupLabel}>Gadgets</h4>
               <div className={styles.gearList}>
-                {gadgetViews.map((v) => (
+                {gadgetRows.map(({ view: v, label }) => (
                   <GearRow
                     key={v.slot.key}
                     view={v}
-                    context={bodyLabelOf(v.slot.key)}
+                    label={label}
                     blocked={null}
                     onEquip={() => openEquip(v)}
                     onUnequip={() => openUnequip(v)}

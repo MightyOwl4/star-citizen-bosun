@@ -97,9 +97,12 @@ it('renders the worn loadout, its mounts, and the kits rail', () => {
   // 8 changeable rows: six body roots + the torso's gun mount + the
   // gun's optics rail (magazines and the backpack gate never render)
   expect(screen.getAllByRole('button', { name: 'Change…' })).toHaveLength(8);
-  // grouped: armor first, weapon points gathered after
+  // grouped: armor first, weapon points gathered after with loadout
+  // names — mains numbered, no providing-piece plumbing
   expect(screen.getByText('Armor')).toBeInTheDocument();
   expect(screen.getByText('Weapons')).toBeInTheDocument();
+  expect(screen.getByText('Weapon 1')).toBeInTheDocument();
+  expect(screen.queryByText(/· torso/)).toBeNull();
   // the worn piece shows its wiki shot
   expect(document.querySelector('img[src="https://x/adp.png"]')).not.toBeNull();
   expect(screen.getByText('ADP Core')).toBeInTheDocument();
