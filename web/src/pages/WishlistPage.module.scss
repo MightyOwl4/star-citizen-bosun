@@ -205,9 +205,15 @@
 
 .slotName {
   min-width: 0;
+  display: flex;
+  align-items: baseline;
+  white-space: nowrap;
+}
+
+.slotNameText {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .slotTarget {
@@ -220,7 +226,7 @@
 // per-stop state, so no trailing status badge
 .slotRowRange {
   display: grid;
-  grid-template-columns: minmax(0, 0.55fr) minmax(0, 2fr) 170px;
+  grid-template-columns: minmax(0, 0.7fr) minmax(0, 2fr) 170px;
   gap: var(--space-2);
   align-items: center;
   font-size: 0.85rem;
@@ -359,6 +365,7 @@
 // tier's number at rest, the hovered chevron's while pointing — the
 // key change re-mounts it, so the flash replays on every transition
 .propVal {
+  flex-shrink: 0;
   margin-inline-start: var(--space-1);
   font-family: var(--font-mono);
   font-size: 0.78rem;
@@ -369,6 +376,7 @@
 }
 
 .propValHover {
+  flex-shrink: 0;
   margin-inline-start: var(--space-1);
   font-family: var(--font-mono);
   font-size: 0.78rem;

@@ -645,14 +645,17 @@ function EntryCard({
             const pct = valQ !== null ? pctAt(valQ) : null;
             return (
               <span className={styles.slotName}>
-                {s.name}
-                {meta?.propName && (
-                  <span className={styles.slotProp}>
-                    {' / '}
-                    <TierMark tier={meta.tier} />
-                    {meta.propName}
-                  </span>
-                )}
+                {/* the NAME may ellipsize under pressure; the value never */}
+                <span className={styles.slotNameText}>
+                  {s.name}
+                  {meta?.propName && (
+                    <span className={styles.slotProp}>
+                      {' / '}
+                      <TierMark tier={meta.tier} />
+                      {meta.propName}
+                    </span>
+                  )}
+                </span>
                 {pct !== null && (
                   <span
                     key={`${valQ}|${hovered}`}
