@@ -238,7 +238,9 @@ export function LockerPage() {
       }));
   })();
   const gadgetRows = views
-    .filter((v) => v.slot.itemType === 'Gadget')
+    // the Gadget loops plus the utility tool loops — one group, as
+    // players read them
+    .filter((v) => v.slot.itemType === 'Gadget' || v.slot.name === 'utility')
     .map((view, i, all) => ({ view, label: all.length > 1 ? `Gadget ${i + 1}` : 'Gadget' }));
   const railsOf = (gunKey: string) =>
     views.filter((v) => v.slot.depth === 2 && v.slot.key.startsWith(`${gunKey}/`));

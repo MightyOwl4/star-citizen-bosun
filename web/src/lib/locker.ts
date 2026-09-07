@@ -64,13 +64,18 @@ export function gearPortRule(
         case 'Knife':
           return { itemType: 'WeaponPersonal', subTypes: ['Knife'], kind: 'gun', label: 'knife' };
         case 'Gadget':
-          return { itemType: 'Gadget', kind: 'module', label: 'gadget' };
+          // the utility loop (legs/undersuit): handheld TOOLS — the
+          // multitool, the medgun — which are WeaponPersonal/Gadget
+          // items, not the mining gadgets of the Gadget loops
+          return { itemType: 'WeaponPersonal', subTypes: ['Gadget'], kind: 'module', label: 'utility' };
         default:
           // Small (holster) / Medium / Large stowed-weapon slots; the
-          // size range gates guns, the subTypes keep knives out
+          // size range gates, the subTypes keep knives out — but the
+          // handheld tools ride weapon slots too (a MaxLift stows on
+          // the back, a medgun holsters as the sidearm)
           return {
             itemType: 'WeaponPersonal',
-            subTypes: ['Small', 'Medium', 'Large'],
+            subTypes: ['Small', 'Medium', 'Large', 'Gadget'],
             kind: 'gun',
             label: ip.sub_type === 'Small' ? 'sidearm' : 'stowed weapon',
           };

@@ -94,6 +94,27 @@ describe('gearPortRule', () => {
     expect(slotAccepts(knifeSlot, KNIFE)).toBe(true);
     expect(slotAccepts(knifeSlot, RIFLE)).toBe(false);
   });
+
+  it('handheld tools ride weapon slots; the utility loop takes tools, not mining gadgets', () => {
+    // WeaponPersonal/Gadget items: MaxLift (s2), multitool/medgun (s1)
+    const MAXLIFT = item({ uuid: 'maxlift', name: 'MaxLift', type: 'WeaponPersonal', sub_type: 'Gadget', size: 2 });
+    const MEDGUN = item({ uuid: 'medgun', name: 'ParaMed', type: 'WeaponPersonal', sub_type: 'Gadget', size: 1 });
+    const OREBOT = item({ uuid: 'orebot', name: 'OreBot', type: 'Gadget', sub_type: null, size: 1 });
+    const gunRule = gearPortRule({ port_type: 'WeaponPersonal', sub_type: 'Medium' })!;
+    const gunSlot = { itemType: gunRule.itemType, sizeMin: 2, sizeMax: 4, subTypes: gunRule.subTypes };
+    expect(slotAccepts(gunSlot, MAXLIFT)).toBe(true); // stows on the back
+    expect(slotAccepts(gunSlot, MEDGUN)).toBe(false); // size 1 under the 2–4 gate
+    const sidearmRule = gearPortRule({ port_type: 'WeaponPersonal', sub_type: 'Small' })!;
+    const holster = { itemType: sidearmRule.itemType, sizeMin: 1, sizeMax: 1, subTypes: sidearmRule.subTypes };
+    expect(slotAccepts(holster, MEDGUN)).toBe(true); // the medgun-as-sidearm read
+    const utilRule = gearPortRule({ port_type: 'WeaponPersonal', sub_type: 'Gadget' })!;
+    expect(utilRule).toMatchObject({ itemType: 'WeaponPersonal', subTypes: ['Gadget'], label: 'utility' });
+    const loop = { itemType: utilRule.itemType, sizeMin: 1, sizeMax: 1, subTypes: utilRule.subTypes };
+    expect(slotAccepts(loop, MEDGUN)).toBe(true);
+    expect(slotAccepts(loop, OREBOT)).toBe(false); // mining gadgets go on Gadget loops
+    const gadgetLoop = gearPortRule({ port_type: 'Gadget', sub_type: null })!;
+    expect(slotAccepts({ itemType: gadgetLoop.itemType, sizeMin: 1, sizeMax: 2, subTypes: gadgetLoop.subTypes }, OREBOT)).toBe(true);
+  });
 });
 
 describe('lockerView', () => {
