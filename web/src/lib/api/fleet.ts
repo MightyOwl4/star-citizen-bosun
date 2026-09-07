@@ -6,10 +6,9 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
-import { withChannel } from '@/lib/api/channel';
 import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
-import { holdingsChanged } from '@/lib/api/holdingsMutations';
+import { holdingsChanged, moveHolding } from '@/lib/api/holdingsMutations';
 import type { VehicleRow } from '@/types/crafting';
 
 function unwrap<T>(result: { data: T | null; error: { message: string } | null }): T {
@@ -163,19 +162,6 @@ export function useFleetLoadouts() {
           .order('slot_key'),
       ),
   });
-}
-
-async function moveHolding(holdingId: number, quantity: number, locationUuid: string): Promise<number> {
-  const { data, error } = await withChannel(
-    supabase.rpc('move_holding', {
-      p_holding_id: holdingId,
-      p_quantity: quantity,
-      p_location_uuid: locationUuid,
-    }),
-    { channel: 'equip' },
-  );
-  if (error) throw new Error(error.message);
-  return Number(data);
 }
 
 /**

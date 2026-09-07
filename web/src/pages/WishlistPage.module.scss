@@ -205,9 +205,15 @@
 
 .slotName {
   min-width: 0;
+  display: flex;
+  align-items: baseline;
+  white-space: nowrap;
+}
+
+.slotNameText {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .slotTarget {
@@ -220,7 +226,7 @@
 // per-stop state, so no trailing status badge
 .slotRowRange {
   display: grid;
-  grid-template-columns: minmax(0, 0.55fr) minmax(0, 2fr) 170px;
+  grid-template-columns: minmax(0, 0.7fr) minmax(0, 2fr) 170px;
   gap: var(--space-2);
   align-items: center;
   font-size: 0.85rem;
@@ -353,6 +359,38 @@
 .slotProp {
   color: var(--text-secondary);
   font-size: 0.8em;
+}
+
+// the calculated property value after the name: the best fulfillable
+// tier's number at rest, the hovered chevron's while pointing — the
+// key change re-mounts it, so the flash replays on every transition
+.propVal {
+  flex-shrink: 0;
+  margin-inline-start: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--accent);
+  border-radius: var(--radius-1);
+  padding: 0 4px;
+  animation: prop-flash 0.45s ease-out;
+}
+
+.propValHover {
+  flex-shrink: 0;
+  margin-inline-start: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--accent);
+  border-radius: var(--radius-1);
+  padding: 0 4px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  animation: prop-flash 0.45s ease-out;
+}
+
+@keyframes prop-flash {
+  from {
+    background: color-mix(in srgb, var(--accent) 35%, transparent);
+  }
 }
 
 .slotHave {
@@ -505,21 +543,4 @@
 }
 
 // full-page gate while the allocation inputs load — one paint, no waves
-// the home page's alpha-warning box, verbatim
-.priceWarn {
-  max-width: 34rem;
-  padding: var(--space-2) var(--space-4);
-  border: 1px dashed var(--warning);
-  border-radius: var(--radius-1);
-  color: var(--text-secondary);
-  font-size: 0.85rem;
-  line-height: 1.5;
-  align-self: center;
 
-  strong {
-    color: var(--warning);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    font-size: 0.8rem;
-  }
-}

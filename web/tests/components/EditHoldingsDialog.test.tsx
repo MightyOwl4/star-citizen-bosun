@@ -52,9 +52,9 @@ it('items get no quality field; delete asks first and names the ship the unit si
     />,
   );
   expect(screen.queryByLabelText(/quality at/)).toBeNull();
-  expect(screen.getByRole('dialog')).toHaveTextContent('Deleting a unit equipped on a ship leaves its slot empty.');
+  expect(screen.getByRole('dialog')).toHaveTextContent('Deleting an equipped unit leaves its slot empty.');
   fireEvent.click(screen.getByRole('button', { name: 'delete aboard MOLE · Digger' }));
-  expect(screen.getByRole('alertdialog')).toHaveTextContent('equipped on MOLE · Digger: the port will be left empty');
+  expect(screen.getByRole('alertdialog')).toHaveTextContent('equipped (MOLE · Digger): the slot will be left empty');
   expect(del.mutate).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
   expect(del.mutate).toHaveBeenCalledWith(200, expect.anything());

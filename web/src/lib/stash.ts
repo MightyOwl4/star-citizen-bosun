@@ -130,12 +130,24 @@ export function planCraftDeductions(
 
 /** The item pool the player can add or trade (012/033): the catalog
  * minus upstream dev artifacts and gem twins (gems live under
- * Materials via their commodity form). */
+ * Materials via their commodity form). Same-name variants collapse to
+ * ONE representative (the wiki lists a multitool once per pre-fitted
+ * head, recolors share their label — the Wikelo rule): the
+ * image-bearing row wins, then the shortest class (the base variant).
+ * Held units on other uuids still render — only pickers shrink. */
 export function tradableItems(items: ItemRow[]): ItemRow[] {
   const gems = new Set(uniqueItemByCommodity(items).values());
-  return items.filter(
-    (i) => i.name !== '(unnamed)' && !i.name.includes('PLACEHOLDER') && !gems.has(i.uuid),
-  );
+  const better = (a: ItemRow, b: ItemRow): boolean => {
+    if ((a.image_url !== null) !== (b.image_url !== null)) return a.image_url !== null;
+    return (a.class ?? '').length < (b.class ?? '').length;
+  };
+  const byName = new Map<string, ItemRow>();
+  for (const i of items) {
+    if (i.name === '(unnamed)' || i.name.includes('PLACEHOLDER') || gems.has(i.uuid)) continue;
+    const cur = byName.get(i.name);
+    if (!cur || better(i, cur)) byName.set(i.name, i);
+  }
+  return [...byName.values()];
 }
 
 export function aggregateStash(

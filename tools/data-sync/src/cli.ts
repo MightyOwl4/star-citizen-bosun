@@ -153,7 +153,16 @@ if (args['no-enrich']) {
     fetchItemDetail,
   );
   enrich(snapshot, items);
-  console.log(`[sync] enriched: ${items.size} items`);
+  // gear ports (034): armor mounts, weapon rails, backpack slots — the
+  // detail payloads carry ports for every item, not just ship
+  // components. Catalog-covered uuids are excluded: their list payloads
+  // contributed ports above and (item, ordinal) is a primary key.
+  const portCovered = new Set(catalogRecords.map((r) => r.uuid));
+  const gearPorts = extractItemPorts(
+    [...items.values()].filter((d) => !portCovered.has(d.uuid)),
+  );
+  snapshot.itemPorts.push(...gearPorts);
+  console.log(`[sync] enriched: ${items.size} items (+${gearPorts.length} gear ports)`);
 
   // Amenities (→ has_storage) only exist on detail payloads; asteroids
   // and nav points never have them, so only real places get fetched.

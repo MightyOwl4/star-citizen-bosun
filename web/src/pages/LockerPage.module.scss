@@ -1,0 +1,384 @@
+@use '../styles/mixins';
+
+.page {
+  --accent: var(--accent-ledger);
+  --gear-photo-w: 240px; // the banner card's photo (mock, 2026-09-08)
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+  gap: var(--space-4);
+  align-items: start;
+
+  @media (width <= 900px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.panel {
+  @include mixins.panel;
+
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.panelTitle {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.hint {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.85rem;
+}
+
+// the house alpha-warning box (the UEX pricing banner's shape)
+.earlyWarn {
+  max-width: 34rem;
+  padding: var(--space-2) var(--space-4);
+  border: 1px dashed var(--warning);
+  border-radius: var(--radius-1);
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  line-height: 1.5;
+  align-self: center;
+
+  strong {
+    color: var(--warning);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-size: 0.8rem;
+  }
+}
+
+.groupLabel {
+  margin: var(--space-3) 0 0;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-secondary);
+}
+
+.gearList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+// a banner card per weapon/tool: the slot's folder-tab label in the
+// top-right corner, photo left, the name flush with the photo's top,
+// rail tiles riding its bottom edge, actions bottom-right
+.gearRow {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-3);
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2);
+  background: color-mix(in srgb, var(--accent) 3%, transparent);
+
+  &:hover {
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  }
+}
+
+.slotTab {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 2px 12px 3px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  border-left: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  border-radius: 0 var(--radius-2) 0 var(--radius-1);
+}
+
+// the game's gun-panel borrow: attachment tiles in a strip under the
+// weapon — the slot name inside while empty, the item shot when mounted
+.railStrip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-top: auto; // pin to the photo's lower edge
+}
+
+.railTile {
+  position: relative;
+}
+
+.railBody {
+  width: 158px;
+  height: 90px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-1);
+  background: color-mix(in srgb, var(--accent) 4%, transparent);
+  color: inherit;
+  cursor: pointer;
+  overflow: hidden;
+
+  &:hover {
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  }
+}
+
+.railPhoto {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.railLabel {
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+}
+
+.railName {
+  font-size: 0.66rem;
+  line-height: 1.2;
+  text-align: center;
+  overflow: hidden;
+}
+
+.railClear {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  background: var(--bg-raised);
+  color: var(--text-secondary);
+  font-size: 0.6rem;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--danger);
+    border-color: var(--danger);
+  }
+}
+
+.photoBox {
+  flex-shrink: 0;
+  width: var(--gear-photo-w);
+  height: auto;
+  aspect-ratio: 16 / 9; // gun shots run landscape
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-1);
+  background: color-mix(in srgb, var(--accent) 4%, transparent);
+  overflow: hidden;
+}
+
+// COVER, not contain: the wiki shots come in every aspect, and
+// letterboxing made the thumbs read as different sizes
+.photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+// armor lines up in ONE full-width row of cards — six shares, the
+// shots get all the real estate the panel has
+.armorGrid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-2);
+
+  @media (width <= 1100px) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  @media (width <= 560px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.armorCard {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2);
+  padding: var(--space-1);
+
+  &:hover {
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  }
+}
+
+.armorPhoto {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 4; // armor shots are mostly portrait
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-1);
+  background: color-mix(in srgb, var(--accent) 4%, transparent);
+  overflow: hidden;
+}
+
+.armorActions {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.photoIcon {
+  color: var(--text-secondary);
+  opacity: 0.6;
+}
+
+.gearMain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+// inside the banner card the main column stretches with the photo
+.gearRow .gearMain {
+  align-self: stretch;
+}
+
+.gearRow .gearActions {
+  align-self: flex-end;
+}
+
+.gearSlotLabel {
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+}
+
+.gearName {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.gearItemName {
+  font-size: 0.9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gearQ {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--accent);
+}
+
+.srcStash,
+.srcLoose {
+  flex-shrink: 0;
+  font-size: 0.66rem;
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  padding: 0 6px;
+  color: var(--text-secondary);
+}
+
+.srcStash {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+
+.gearEmpty {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  font-style: italic;
+}
+
+.gearActions {
+  flex-shrink: 0;
+  display: flex;
+  gap: var(--space-1);
+}
+
+.kitList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.kitCard {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2);
+  padding: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.kitHead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.kitName {
+  font-size: 0.95rem;
+}
+
+.kitMeta {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+
+.kitActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.ghostBtn {
+  @include mixins.btn-ghost;
+
+  font-size: 0.8rem;
+}
+
+.stowBtn {
+  @include mixins.btn-ghost;
+
+  align-self: flex-start;
+}
+
+.nameInput {
+  @include mixins.control;
+
+  width: 100%;
+}

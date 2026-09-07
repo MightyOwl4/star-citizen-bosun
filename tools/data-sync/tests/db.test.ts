@@ -4,18 +4,22 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   blueprintPageSchema,
   commodityDetailResponseSchema,
+  itemDetailSchema,
   locationPageSchema,
 } from '../src/source.ts';
 import {
   applyCommodityCatalog,
+  classifyItems,
+  extractItemPorts,
   extractMiningData,
   extractQualityTiers,
   extractSpecialQualityTiers,
+  mergeCatalogItems,
   normalize,
   normalizeLocations,
   type Snapshot,
 } from '../src/normalize.ts';
-import { applyMigrations, makePool, noopIfComplete, refreshCrafting, writeSnapshot } from '../src/db.ts';
+import { applyMigrations, makePool, mergeCatalogItemsInPlace, noopIfComplete, refreshCrafting, refreshItemPorts, writeSnapshot } from '../src/db.ts';
 import { extractCrafting } from '../src/scmdb.ts';
 import { scmdbFixture } from './scmdb.test.ts';
 
@@ -279,5 +283,99 @@ describe('writeSnapshot', () => {
       [r.versionId, snap.blueprints[0].uuid],
     );
     expect(fab.rows[0].fab_type).toBe('weapon');
+  });
+
+  it('backfills gear ports in place, touching only fetched items', async () => {
+    const v = await pool.query(
+      `select id from game_versions where channel = 'LIVE' and status = 'complete'
+        order by id desc limit 1`,
+    );
+    const versionId = Number(v.rows[0].id);
+    const picked = await pool.query(
+      'select uuid from items where game_version_id = $1 order by uuid limit 2',
+      [versionId],
+    );
+    const [a, b] = picked.rows.map((r: { uuid: string }) => r.uuid);
+    const detail = (uuid: string, ports: unknown[]) =>
+      itemDetailSchema.parse({ data: { uuid, name: 'X', ports } }).data;
+    const port = (name: string) => ({
+      name, type: 'WeaponPersonal', sub_type: 'Medium', sizes: { min: 2, max: 4 },
+    });
+
+    // seed both items; the untyped port is dropped (a bone, not a slot)
+    const first = await refreshItemPorts(
+      pool, versionId,
+      new Map([
+        [a, detail(a, [port('wep_1'), { name: 'untyped_bone' }])],
+        [b, detail(b, [port('wep_b')])],
+      ]),
+    );
+    expect(first).toEqual({ before: 0, after: 2 });
+
+    // second pass fetched only item a — b's rows must survive the swap
+    const second = await refreshItemPorts(
+      pool, versionId, new Map([[a, detail(a, [port('wep_2')])]]),
+    );
+    expect(second).toEqual({ before: 2, after: 2 });
+    const rows = await pool.query(
+      `select item_uuid, name, port_type, size_max, editable from item_ports
+        where game_version_id = $1 order by item_uuid`,
+      [versionId],
+    );
+    expect(rows.rows).toEqual([
+      { item_uuid: a, name: 'wep_2', port_type: 'WeaponPersonal', size_max: 4, editable: false },
+      { item_uuid: b, name: 'wep_b', port_type: 'WeaponPersonal', size_max: 4, editable: false },
+    ]);
+  });
+
+  it('merges new catalog items in place; existing rows stay untouched', async () => {
+    const v = await pool.query(
+      `select id from game_versions where channel = 'LIVE' and status = 'complete'
+        order by id desc limit 1`,
+    );
+    const versionId = Number(v.rows[0].id);
+    const ex = (
+      await pool.query(
+        'select uuid, name from items where game_version_id = $1 order by uuid limit 1',
+        [versionId],
+      )
+    ).rows[0];
+    const NEW = '99999999-9999-4999-8999-999999999999';
+    const detail = (uuid: string, name: string) =>
+      itemDetailSchema.parse({
+        data: {
+          uuid, name, type: 'Char_Armor_Torso', sub_type: 'Heavy',
+          ports: [{ name: 'gadget_attach_1', type: 'Gadget', sizes: { min: 1, max: 2 } }],
+        },
+      }).data;
+    const records = [detail(ex.uuid, 'Imposter Rename'), detail(NEW, 'Fresh Torso')];
+    const snap = normalize('merge-test', []);
+    mergeCatalogItems(snap, records);
+    snap.itemPorts = extractItemPorts(records);
+    classifyItems(snap);
+
+    const r = await mergeCatalogItemsInPlace(pool, versionId, snap);
+    expect(r.itemsAdded).toBe(1);
+    // the existing item kept its row (no rename), the new one landed classified
+    const names = await pool.query(
+      'select uuid, name, type_label, sub_type_label, classifier from items where game_version_id = $1 and uuid = any($2::uuid[]) order by uuid',
+      [versionId, [ex.uuid, NEW]],
+    );
+    expect(names.rows.find((x: { uuid: string }) => x.uuid === ex.uuid)!.name).toBe(ex.name);
+    expect(names.rows.find((x: { uuid: string }) => x.uuid === NEW)).toMatchObject({
+      name: 'Fresh Torso', type_label: 'Armor', sub_type_label: 'Torso', classifier: 'Heavy',
+    });
+    // ports replaced for BOTH records (catalog payloads are authoritative)
+    const ports = await pool.query(
+      'select item_uuid, name from item_ports where game_version_id = $1 and item_uuid = any($2::uuid[]) order by item_uuid',
+      [versionId, [ex.uuid, NEW]],
+    );
+    expect(ports.rows.map((x: { name: string }) => x.name)).toEqual([
+      'gadget_attach_1', 'gadget_attach_1',
+    ]);
+    // re-running is a no-op for items and stable for ports
+    const again = await mergeCatalogItemsInPlace(pool, versionId, snap);
+    expect(again.itemsAdded).toBe(0);
+    expect(again.portsAfter).toBe(r.portsAfter);
   });
 });

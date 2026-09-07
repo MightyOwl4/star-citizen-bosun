@@ -36,6 +36,7 @@ import {
   useUnequipPort,
 } from '@/lib/api/fleet';
 import { heroImageCandidates } from '@/lib/heroImage';
+import { useLockerKits, useLockerSlots, wornKitOf } from '@/lib/api/locker';
 import { shipStatLines } from '@/lib/shipStats';
 import { buildPlaceNames } from '@/lib/locationNames';
 import { manufacturerShort } from '@/lib/manufacturers';
@@ -76,8 +77,11 @@ export function ShipPage() {
   const { data: locations = [] } = useLocations(versionId);
   const { data: loadout = [] } = useLoadout(ship?.id ?? null);
   // every ship's links — the equip dialog must not offer a unit that
-  // is already equipped on another ship
+  // is already equipped on another ship, or worn in the Locker (035)
   const { data: allLoadouts = [] } = useFleetLoadouts();
+  const { data: lockerSlots = [] } = useLockerSlots();
+  const { data: lockerKits = [] } = useLockerKits();
+  const wornKitId = wornKitOf(lockerKits)?.id;
   // crafted stash parts show their live properties after the name
   const { data: blueprints = [] } = useBlueprints(versionId);
   const { data: modifiers = [] } = useSlotModifiers(versionId);
@@ -159,12 +163,13 @@ export function ShipPage() {
   }, [holdingsOk, slotQOk, holdings, loadout, blueprints, modifiers, slotQByHolding, shipId]);
   const aboard = useMemo(() => aboardHoldings(shipId, holdings), [shipId, holdings]);
   const storageLocations = useMemo(() => storageLocationsOf(locations), [locations]);
-  // "aboard <ship>" for units parked on other ships — never "(unknown location)"
+  // "aboard <ship>" for units parked on other ships, "worn" for gear
+  // on the character — never "(unknown location)"
   const placeNames = useMemo(() => {
     const vehiclesByUuid = new Map(vehicles.map((v) => [v.uuid, v]));
-    const names = buildPlaceNames(locations, fleet, vehiclesByUuid);
+    const names = buildPlaceNames(locations, fleet, vehiclesByUuid, wornKitId);
     return new Map([...names].map(([k, v]) => [k, v.kind === 'ship' ? `aboard ${v.name}` : v.name]));
-  }, [locations, fleet, vehicles]);
+  }, [locations, fleet, vehicles, wornKitId]);
 
   const [renaming, setRenaming] = useState(false);
   const [title, setTitle] = useState('');
@@ -407,13 +412,13 @@ export function ShipPage() {
       {sharing && <ShareDialog shipId={ship.id} onClose={() => setSharing(false)} />}
       {equipPort && (
         <EquipDialog
-          shipId={ship.id}
+          placeId={ship.id}
           view={equipPort}
           holdings={holdings}
           items={items}
           itemsByUuid={itemsByUuid}
           locationNames={placeNames}
-          linksByHolding={linksByHolding(allLoadouts)}
+          linksByHolding={linksByHolding([...allLoadouts, ...lockerSlots])}
           busy={equip.isPending}
           onPick={async (pick) => {
             if (pick.restoreStock) {

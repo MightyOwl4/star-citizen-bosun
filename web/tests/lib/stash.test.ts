@@ -259,4 +259,20 @@ describe('tradableItems', () => {
     ]);
     expect(pool.map((i) => i.uuid)).toEqual([RIFLE]);
   });
+
+  it('same-name variants collapse to one: image wins, else the shortest class', () => {
+    const pool = tradableItems([
+      item({ uuid: 'mt-cutter', name: 'Pyro RYT Multi-Tool', class: 'grin_multitool_01_default_cutter' }),
+      item({ uuid: 'mt-base', name: 'Pyro RYT Multi-Tool', class: 'grin_multitool_01' }),
+      item({ uuid: 'mt-heal', name: 'Pyro RYT Multi-Tool', class: 'grin_multitool_01_default_healing', image_url: 'https://x/ryt.webp' }),
+      // named variants differ — they stay their own entries
+      item({ uuid: 'mt-qv', name: 'Pyro RYT "QV" Multi-Tool', class: 'grin_multitool_01_qv' }),
+    ]);
+    expect(pool.map((i) => i.uuid)).toEqual(['mt-heal', 'mt-qv']);
+    const noImage = tradableItems([
+      item({ uuid: 'mt-cutter', name: 'Pyro RYT Multi-Tool', class: 'grin_multitool_01_default_cutter' }),
+      item({ uuid: 'mt-base', name: 'Pyro RYT Multi-Tool', class: 'grin_multitool_01' }),
+    ]);
+    expect(noImage.map((i) => i.uuid)).toEqual(['mt-base']);
+  });
 });

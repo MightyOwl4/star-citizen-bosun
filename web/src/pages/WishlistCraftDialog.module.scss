@@ -107,6 +107,58 @@
   justify-self: end;
 }
 
+// the chooser (036): always visible when there is a real choice —
+// the mix chip plus one chip per quality held at the location
+.pickRow {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding-bottom: var(--space-1);
+}
+
+.pickChip {
+  @include mixins.chip;
+
+  font-family: var(--font-mono);
+}
+
+.pickChipActive {
+  @include mixins.chip;
+  @include mixins.chip-active;
+
+  font-family: var(--font-mono);
+}
+
+.pickQty {
+  margin-inline-start: 4px;
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+}
+
+.shortNote {
+  grid-column: 3 / 5;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-style: italic;
+}
+
+// the ×1 diagnosis when the batch plan is empty: real tiers, muted
+.slotQDim {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  justify-self: end;
+}
+
+.slotQtyDim {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+  justify-self: end;
+}
+
 .slotQtyNum {
   font-family: var(--font-mono);
   font-size: 0.82rem;

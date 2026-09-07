@@ -54,6 +54,8 @@ const AUTH_WRITE = new Set([
   'fleet',
   'fleet_loadout', // per-port equipment, own rows via the parent ship (00045)
   'fleet_share', // public ship links, own rows; anon reads via shared_ship() only (00048)
+  'locker_kits', // the worn loadout + named gear kits, own rows (00058)
+  'locker_slots', // per-slot gear, own rows via the parent kit (00058)
   'user_settings',
   'wishlist_entries',
   'wishlist_material_offsets',

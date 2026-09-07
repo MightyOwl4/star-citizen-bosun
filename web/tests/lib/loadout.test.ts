@@ -3,6 +3,7 @@ import {
   catalogCandidates,
   childViews,
   isLoadoutPort,
+  linksByHolding,
   loadoutView,
   slotAccepts,
   stashCandidates,
@@ -57,6 +58,26 @@ describe('ports → slots', () => {
     expect(slotAccepts(s, FR66)).toBe(true);
     expect(slotAccepts(s, BIG)).toBe(false);
     expect(slotAccepts(s, COOLER)).toBe(false);
+  });
+  it('linksByHolding sums links across mixed fleet and locker rows (035)', () => {
+    const by = linksByHolding([
+      { holding_id: 7 }, // a fleet row
+      { holding_id: 7 }, // a locker row backing the same merged stack
+      { holding_id: null },
+      { holding_id: 9 },
+    ]);
+    expect(by.get(7)).toBe(2);
+    expect(by.get(9)).toBe(1);
+    expect(by.has(0)).toBe(false);
+  });
+  it('a slot with subTypes narrows to matching item sub_types (035 gear rails)', () => {
+    const sight = item({ uuid: 'gm-x', name: 'Gamma Max', type: 'WeaponAttachment', sub_type: 'IronSight', size: 2 });
+    const barrel = item({ uuid: 'tac', name: 'Tacit Suppressor', type: 'WeaponAttachment', sub_type: 'Barrel', size: 2 });
+    const rail = { itemType: 'WeaponAttachment', sizeMin: 1, sizeMax: 3, subTypes: ['IronSight'] };
+    expect(slotAccepts(rail, sight)).toBe(true);
+    expect(slotAccepts(rail, barrel)).toBe(false);
+    // fleet slots never set subTypes — behavior unchanged
+    expect(slotAccepts({ itemType: 'Shield', sizeMin: 1, sizeMax: 1 }, FR66)).toBe(true);
   });
 });
 

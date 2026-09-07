@@ -204,6 +204,49 @@ describe('holdings', () => {
       }
     });
 
+    it('undo_craft removes a LONE unit by delete, not a decrement to zero (00059)', async () => {
+      const MAT = '66666666-6666-4666-8666-666666666666';
+      const BP = '77777777-7777-4777-8777-777777777777';
+      // the product: exactly ONE unit at the crafting location — the
+      // shape that used to trip holdings_quantity_check on undo
+      await pool.query(
+        `insert into holdings (user_id, item_uuid, location_uuid, quality, quantity, unit, recorded_build)
+         values ($1, $2, $3, 907, 1, 'count', '4.10.0-TEST')`,
+        [TEST_USER, ITEM, LOC],
+      );
+      const log = await pool.query(
+        `insert into craft_log (user_id, blueprint_uuid, item_uuid, quality, location_uuid, recorded_build, deducted)
+         values ($1, $2, $3, 907, $4, '4.10.0-TEST', true) returning id`,
+        [TEST_USER, BP, ITEM, LOC],
+      );
+      const client = await pool.connect();
+      try {
+        await client.query('begin');
+        await client.query(`select set_config('request.jwt.claim.sub', $1, true)`, [TEST_USER]);
+        const r = await client.query('select undo_craft($1, $2::jsonb) as out', [
+          log.rows[0].id,
+          JSON.stringify([{ material_uuid: MAT, quality: 854, quantity: 0.02, unit: 'scu' }]),
+        ]);
+        await client.query('commit');
+        expect(r.rows[0].out).toEqual({ unit_removed: true, refunded: 1 });
+      } finally {
+        client.release();
+      }
+      const left = await pool.query(
+        `select material_uuid, item_uuid, quantity from holdings
+          where user_id = $1 and location_uuid = $2 and quality in (907, 854) order by quality`,
+        [TEST_USER, LOC],
+      );
+      // the lone product row is GONE; the refund landed
+      expect(left.rows).toEqual([
+        { material_uuid: MAT, item_uuid: null, quantity: '0.02' },
+      ]);
+      expect(
+        (await pool.query('select 1 from craft_log where id = $1', [log.rows[0].id])).rows,
+      ).toEqual([]);
+      await pool.query('delete from holdings where user_id = $1 and material_uuid = $2', [TEST_USER, MAT]);
+    });
+
     it('write_off_ship takes every linked part aboard and empties its port', async () => {
       const ship = (
         await pool.query(

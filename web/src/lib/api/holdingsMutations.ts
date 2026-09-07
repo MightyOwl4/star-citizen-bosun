@@ -6,10 +6,32 @@
  * onSuccess handlers.
  */
 import type { QueryClient } from '@tanstack/react-query';
+import { supabase } from '@/lib/supabase/client';
+import { withChannel } from '@/lib/api/channel';
 import { queryKeys } from '@/lib/query';
 
 export function holdingsChanged(qc: QueryClient, userId: string): void {
   void qc.invalidateQueries({ queryKey: queryKeys.materials.holdings(userId) });
   // every stock change is a history row (031)
   void qc.invalidateQueries({ queryKey: queryKeys.history(userId) });
+}
+
+/** THE unit mover (00045/00050): split-or-merge one subject across
+ * places under the 'equip' channel. Shared by fleet and locker (035);
+ * returns the DESTINATION holding id — that is what gets linked. */
+export async function moveHolding(
+  holdingId: number,
+  quantity: number,
+  locationUuid: string,
+): Promise<number> {
+  const { data, error } = await withChannel(
+    supabase.rpc('move_holding', {
+      p_holding_id: holdingId,
+      p_quantity: quantity,
+      p_location_uuid: locationUuid,
+    }),
+    { channel: 'equip' },
+  );
+  if (error) throw new Error(error.message);
+  return Number(data);
 }
