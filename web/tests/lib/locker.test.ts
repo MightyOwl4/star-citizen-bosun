@@ -64,7 +64,7 @@ describe('gearPortRule', () => {
   it('keeps weapons, knife, gadgets and rails; drops the consumable class', () => {
     expect(gearPortRule({ port_type: 'WeaponPersonal', sub_type: 'Medium' })?.label).toBe('stowed weapon');
     expect(gearPortRule({ port_type: 'WeaponPersonal', sub_type: 'Small' })?.label).toBe('sidearm');
-    expect(gearPortRule({ port_type: 'WeaponPersonal', sub_type: 'Knife' })?.subTypes).toEqual(['Knife']);
+    expect(gearPortRule({ port_type: 'WeaponPersonal', sub_type: 'Knife' })?.subTypes).toEqual(['Knife', 'Gadget']);
     expect(gearPortRule({ port_type: 'Gadget', sub_type: null })?.itemType).toBe('Gadget');
     expect(gearPortRule({ port_type: 'WeaponAttachment', sub_type: 'IronSight' })?.label).toBe('optics');
     expect(gearPortRule({ port_type: 'WeaponAttachment', sub_type: 'BottomAttachment' })?.subTypes).toContain('Utility');
@@ -93,6 +93,10 @@ describe('gearPortRule', () => {
     const knifeSlot = { itemType: knifeRule.itemType, sizeMin: 1, sizeMax: 1, subTypes: knifeRule.subTypes };
     expect(slotAccepts(knifeSlot, KNIFE)).toBe(true);
     expect(slotAccepts(knifeSlot, RIFLE)).toBe(false);
+    // field-verified: the knife slot is the second UTILITY slot — a
+    // rangefinder or another multitool rides it as readily as the blade
+    const RANGEFINDER = item({ uuid: 'xdl', name: 'XDL Rangefinder', type: 'WeaponPersonal', sub_type: 'Gadget', size: 1 });
+    expect(slotAccepts(knifeSlot, RANGEFINDER)).toBe(true);
   });
 
   it('handheld tools ride weapon slots; the utility loop takes tools, not mining gadgets', () => {

@@ -220,28 +220,28 @@ export function LockerPage() {
   // piece is plumbing nobody cares about — points get loadout names,
   // mains first (the sidearm mostly carries a medgun these days)
   const armorViews = views.filter((v) => v.slot.depth === 0);
-  const weaponRank = (v: SlotView) =>
-    v.slot.name === 'stowed weapon' ? 0 : v.slot.name === 'sidearm' ? 1 : 2;
   const weaponRows = (() => {
     let mains = 0;
     return views
       .filter((v) => v.slot.depth === 1 && v.slot.kind === 'gun')
-      .sort((a, b) => weaponRank(a) - weaponRank(b))
+      .sort((a, b) => Number(a.slot.name !== 'stowed weapon') - Number(b.slot.name !== 'stowed weapon'))
       .map((view) => ({
         view,
-        label:
-          view.slot.name === 'stowed weapon'
-            ? `Weapon ${++mains}`
-            : view.slot.name === 'sidearm'
-              ? 'Sidearm'
-              : 'Knife',
+        label: view.slot.name === 'stowed weapon' ? `Weapon ${++mains}` : 'Sidearm',
       }));
   })();
-  const gadgetRows = views
-    // the Gadget loops plus the utility tool loops — one group, as
-    // players read them
-    .filter((v) => v.slot.itemType === 'Gadget' || v.slot.name === 'utility')
-    .map((view, i, all) => ({ view, label: all.length > 1 ? `Gadget ${i + 1}` : 'Gadget' }));
+  // the utility slots (knife/rangefinder/second multitool) lead, the
+  // mining-gadget loop trails — the game's own panel order
+  const utilityRows = (() => {
+    let utils = 0;
+    return views
+      .filter((v) => v.slot.itemType === 'Gadget' || v.slot.name === 'utility')
+      .sort((a, b) => Number(a.slot.itemType === 'Gadget') - Number(b.slot.itemType === 'Gadget'))
+      .map((view) => ({
+        view,
+        label: view.slot.itemType === 'Gadget' ? 'Gadget' : `Utility ${++utils}`,
+      }));
+  })();
   const railsOf = (gunKey: string) =>
     views.filter((v) => v.slot.depth === 2 && v.slot.key.startsWith(`${gunKey}/`));
 
@@ -305,11 +305,11 @@ export function LockerPage() {
               </Fragment>
             ))}
           </div>
-          {gadgetRows.length > 0 && (
+          {utilityRows.length > 0 && (
             <>
-              <h4 className={styles.groupLabel}>Gadgets</h4>
+              <h4 className={styles.groupLabel}>Utility</h4>
               <div className={styles.gearList}>
-                {gadgetRows.map(({ view: v, label }) => (
+                {utilityRows.map(({ view: v, label }) => (
                   <Fragment key={v.slot.key}>
                     <GearRow
                       view={v}

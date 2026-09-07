@@ -62,7 +62,10 @@ export function gearPortRule(
         case 'Grenade':
           return null;
         case 'Knife':
-          return { itemType: 'WeaponPersonal', subTypes: ['Knife'], kind: 'gun', label: 'knife' };
+          // field-verified (2026-09-07): the "knife" slot is the second
+          // utility slot — it holds a rangefinder or another multitool
+          // as readily as the blade
+          return { itemType: 'WeaponPersonal', subTypes: ['Knife', 'Gadget'], kind: 'module', label: 'utility' };
         case 'Gadget':
           // the utility loop (legs/undersuit): handheld TOOLS — the
           // multitool, the medgun — which are WeaponPersonal/Gadget
