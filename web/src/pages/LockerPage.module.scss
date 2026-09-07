@@ -91,17 +91,75 @@
   }
 }
 
-// rails: indented under their gun, smaller shot
-.gearRowCompact {
+// the game's gun-panel borrow: attachment tiles in a strip under the
+// weapon — the slot name inside while empty, the item shot when mounted
+.railStrip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 2px 0 var(--space-1) calc(52px + var(--space-2));
+}
+
+.railTile {
+  position: relative;
+}
+
+.railBody {
+  width: 104px;
+  height: 46px;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  padding: 2px var(--space-1);
-  margin-inline-start: calc(52px + var(--space-2));
+  justify-content: center;
+  padding: 3px;
+  border: 1px solid var(--border);
   border-radius: var(--radius-1);
+  background: color-mix(in srgb, var(--accent) 4%, transparent);
+  color: inherit;
+  cursor: pointer;
+  overflow: hidden;
 
   &:hover {
-    background: color-mix(in srgb, var(--accent) 6%, transparent);
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  }
+}
+
+.railPhoto {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.railLabel {
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+}
+
+.railName {
+  font-size: 0.66rem;
+  line-height: 1.2;
+  text-align: center;
+  overflow: hidden;
+}
+
+.railClear {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  background: var(--bg-raised);
+  color: var(--text-secondary);
+  font-size: 0.6rem;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--danger);
+    border-color: var(--danger);
   }
 }
 
@@ -109,19 +167,6 @@
   flex-shrink: 0;
   width: 52px;
   height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-1);
-  background: color-mix(in srgb, var(--accent) 4%, transparent);
-  overflow: hidden;
-}
-
-.photoBoxSm {
-  flex-shrink: 0;
-  width: 36px;
-  height: 28px;
   display: flex;
   align-items: center;
   justify-content: center;

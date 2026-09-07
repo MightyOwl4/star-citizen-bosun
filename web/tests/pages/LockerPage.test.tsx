@@ -94,9 +94,11 @@ function wrapper({ children }: { children: ReactNode }) {
 
 it('renders the worn loadout, its mounts, and the kits rail', () => {
   render(<LockerPage />, { wrapper });
-  // 8 changeable rows: six body roots + the torso's gun mount + the
-  // gun's optics rail (magazines and the backpack gate never render)
-  expect(screen.getAllByRole('button', { name: 'Change…' })).toHaveLength(8);
+  // 7 changeable rows: six body roots + the torso's gun mount — the
+  // gun's optics rail is a TILE now (magazines and the backpack gate
+  // never render)
+  expect(screen.getAllByRole('button', { name: 'Change…' })).toHaveLength(7);
+  expect(screen.getByRole('button', { name: 'optics' })).toBeInTheDocument();
   // grouped: armor first, weapon points gathered after with loadout
   // names — mains numbered, no providing-piece plumbing
   expect(screen.getByText('Armor')).toBeInTheDocument();

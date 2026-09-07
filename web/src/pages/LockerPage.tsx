@@ -37,6 +37,48 @@ import { UnequipDialog } from './UnequipDialog';
 import styles from './LockerPage.module.scss';
 
 /**
+ * One attachment point as a game-style tile (the mobiGlas gun panel
+ * borrow, 2026-09-07): the slot name inside while empty, the item's
+ * shot once something is mounted; click to change, ✕ to unequip.
+ */
+function RailTile({
+  view,
+  onEquip,
+  onUnequip,
+}: {
+  view: SlotView;
+  onEquip: () => void;
+  onUnequip: () => void;
+}) {
+  const { slot, equipped } = view;
+  const item = equipped?.item ?? null;
+  return (
+    <span className={styles.railTile}>
+      <button
+        className={styles.railBody}
+        title={equipped ? `${slot.name} — ${equipped.name}` : `${slot.name} — empty, click to mount`}
+        onClick={onEquip}
+      >
+        {equipped ? (
+          item?.image_url ? (
+            <img className={styles.railPhoto} src={item.image_url} alt="" loading="lazy" />
+          ) : (
+            <span className={styles.railName}>{equipped.name}</span>
+          )
+        ) : (
+          <span className={styles.railLabel}>{slot.name}</span>
+        )}
+      </button>
+      {equipped && (
+        <button className={styles.railClear} title={`unequip ${equipped.name}`} onClick={onUnequip}>
+          ✕
+        </button>
+      )}
+    </span>
+  );
+}
+
+/**
  * One gear point, photo-led (prototype 2026-09-07): the wiki's item
  * shot when there is one, the kind glyph otherwise; the loadout-named
  * slot label, the equipped name with quality and source, actions.
@@ -45,7 +87,6 @@ function GearRow({
   view,
   label,
   blocked,
-  compact = false,
   onEquip,
   onUnequip,
 }: {
@@ -53,20 +94,18 @@ function GearRow({
   /** loadout name ("Weapon 1") overriding the slot's plumbing name */
   label?: string;
   blocked: string | null;
-  /** rails: smaller photo, indented under their gun */
-  compact?: boolean;
   onEquip: () => void;
   onUnequip: () => void;
 }) {
   const { slot, equipped } = view;
   const item = equipped?.item ?? null;
   return (
-    <div className={compact ? styles.gearRowCompact : styles.gearRow}>
-      <span className={compact ? styles.photoBoxSm : styles.photoBox}>
+    <div className={styles.gearRow}>
+      <span className={styles.photoBox}>
         {item?.image_url ? (
           <img className={styles.photo} src={item.image_url} alt="" loading="lazy" />
         ) : (
-          <ComponentIcon kind={slot.kind} size={compact ? 16 : 22} className={styles.photoIcon} />
+          <ComponentIcon kind={slot.kind} size={22} className={styles.photoIcon} />
         )}
       </span>
       <span className={styles.gearMain}>
@@ -292,16 +331,18 @@ export function LockerPage() {
                   onEquip={() => openEquip(v)}
                   onUnequip={() => openUnequip(v)}
                 />
-                {railsOf(v.slot.key).map((rail) => (
-                  <GearRow
-                    key={rail.slot.key}
-                    view={rail}
-                    compact
-                    blocked={null}
-                    onEquip={() => openEquip(rail)}
-                    onUnequip={() => openUnequip(rail)}
-                  />
-                ))}
+                {railsOf(v.slot.key).length > 0 && (
+                  <span className={styles.railStrip}>
+                    {railsOf(v.slot.key).map((rail) => (
+                      <RailTile
+                        key={rail.slot.key}
+                        view={rail}
+                        onEquip={() => openEquip(rail)}
+                        onUnequip={() => openUnequip(rail)}
+                      />
+                    ))}
+                  </span>
+                )}
               </Fragment>
             ))}
           </div>
@@ -319,16 +360,18 @@ export function LockerPage() {
                       onUnequip={() => openUnequip(v)}
                     />
                     {/* a multitool here opens its head slot */}
-                    {railsOf(v.slot.key).map((rail) => (
-                      <GearRow
-                        key={rail.slot.key}
-                        view={rail}
-                        compact
-                        blocked={null}
-                        onEquip={() => openEquip(rail)}
-                        onUnequip={() => openUnequip(rail)}
-                      />
-                    ))}
+                    {railsOf(v.slot.key).length > 0 && (
+                      <span className={styles.railStrip}>
+                        {railsOf(v.slot.key).map((rail) => (
+                          <RailTile
+                            key={rail.slot.key}
+                            view={rail}
+                            onEquip={() => openEquip(rail)}
+                            onUnequip={() => openUnequip(rail)}
+                          />
+                        ))}
+                      </span>
+                    )}
                   </Fragment>
                 ))}
               </div>
