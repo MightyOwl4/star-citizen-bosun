@@ -16,12 +16,22 @@ import { LocationPicker } from '@/components/LocationPicker/LocationPicker';
 import { useCraftItem } from '@/lib/api/stash';
 import { formatQty, round2 } from '@/lib/quantity';
 import {
+  allocateWishlist,
   FAB_BATCH_LIMIT,
   maxCraftable,
   planCraftBatch,
   type AllocEntry,
   type StockRow,
 } from '@/lib/wishlistAllocation';
+
+/** reserved lines → display tiers, one per quality, best first */
+function foldReserved(reserved: readonly { quality: number; qty: number }[]) {
+  const perQ = new Map<number, number>();
+  for (const r of reserved) perQ.set(r.quality, round2((perQ.get(r.quality) ?? 0) + r.qty));
+  return [...perQ.entries()]
+    .map(([quality, qty]) => ({ quality, qty }))
+    .sort((a, b) => b.quality - a.quality);
+}
 import type { LocationRow } from '@/types/crafting';
 import styles from './WishlistCraftDialog.module.scss';
 
@@ -99,7 +109,10 @@ export function WishlistCraftDialog({
     const base = planCraftBatch(frozen.entry, locStock, size);
     return new Map(base[0]?.slots.map((s) => [s.ordinal, s.quality]) ?? []);
   }, [frozen, location, locStock, effectiveCount]);
-  // what the location holds per slot — the chooser's quality chips
+  // what the location holds per slot — the chooser's quality chips.
+  // A pile too small to fill even ONE unit is never offered as an
+  // exact pick (crumbs are what the mix is for); it would only zero
+  // the plan and falsely blank the other slots.
   const availBySlot = useMemo(() => {
     const by = new Map<number, { quality: number; qty: number }[]>();
     for (const def of frozen.entry.slots) {
@@ -112,11 +125,20 @@ export function WishlistCraftDialog({
         def.ordinal,
         [...perQ.entries()]
           .map(([quality, qty]) => ({ quality, qty }))
+          .filter(({ qty }) => qty + 1e-9 >= def.qtyPerUnit)
           .sort((a, b) => b.quality - a.quality),
       );
     }
     return by;
   }, [frozen, locStock]);
+  // when the all-or-nothing batch plan comes back empty, diagnose
+  // per slot at ×1 so the other rows keep their honest numbers
+  // instead of a blanket "nothing usable here"
+  const diag = useMemo(() => {
+    if (!location || plan.length > 0) return null;
+    const [a] = allocateWishlist([{ ...frozen.entry, count: 1 }], locStock, picks);
+    return new Map(a.slots.map((s) => [s.ordinal, s]));
+  }, [frozen, location, locStock, picks, plan.length]);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -265,8 +287,13 @@ export function WishlistCraftDialog({
               const ing = ingredients.find((x) => x.ordinal === def.ordinal);
               const pick = picks.get(def.ordinal);
               const avail = availBySlot.get(def.ordinal) ?? [];
-              // one held quality = nothing to choose; the mix IS it
-              const choosable = avail.length >= 2;
+              // a choice exists with 2+ pickable qualities, or when the
+              // mix blends crumbs the single pickable quality doesn't —
+              // one pile that IS the mix leaves nothing to choose
+              const mixQ = mixQBySlot.get(def.ordinal);
+              const choosable =
+                avail.length >= 2 ||
+                (avail.length === 1 && mixQ !== undefined && mixQ !== avail[0].quality);
               return (
                 <Fragment key={def.ordinal}>
                   {gi > 0 && <span className={styles.rule} />}
@@ -283,20 +310,48 @@ export function WishlistCraftDialog({
                       </Fragment>
                     ))
                   ) : (
-                    // the pick over-constrains this location's stock —
-                    // say so instead of blanking the grid
-                    <>
-                      <span className={styles.slotName}>{def.name}</span>
-                      <span className={styles.slotQ}>{pick !== undefined ? `q${pick}` : '—'}</span>
-                      <span className={styles.shortNote}>
-                        {location === null
-                          ? ''
-                          : pick !== undefined
-                            ? 'not enough at this quality here'
-                            : 'nothing usable here'}
-                      </span>
-                      <span className={styles.slotUnit} />
-                    </>
+                    // the batch plan is all-or-nothing; when it comes
+                    // back empty, show this slot's ×1 diagnosis — its
+                    // real reservable tiers, dimmed, plus what's short
+                    (() => {
+                      const d = diag?.get(def.ordinal);
+                      const tiers = d ? foldReserved(d.reserved) : [];
+                      const short = d !== undefined && d.missing > 0;
+                      return (
+                        <>
+                          {tiers.map((t, i) => (
+                            <Fragment key={t.quality}>
+                              {i > 0 && <span className={styles.rule} />}
+                              <span className={styles.slotName}>{i === 0 ? def.name : ''}</span>
+                              <span className={styles.slotQDim}>q{t.quality}</span>
+                              <span className={styles.slotQtyDim}>{formatQty(t.qty)}</span>
+                              <span className={styles.slotUnit}>
+                                {def.unit === 'scu' ? 'SCU' : 'pcs'}
+                              </span>
+                            </Fragment>
+                          ))}
+                          {(tiers.length === 0 || short) && (
+                            <>
+                              {tiers.length > 0 && <span className={styles.rule} />}
+                              <span className={styles.slotName}>
+                                {tiers.length === 0 ? def.name : ''}
+                              </span>
+                              <span className={styles.slotQDim}>
+                                {tiers.length === 0 && pick !== undefined ? `q${pick}` : '—'}
+                              </span>
+                              <span className={styles.shortNote}>
+                                {location === null || !short
+                                  ? ''
+                                  : pick !== undefined
+                                    ? 'not enough at this quality here'
+                                    : `short ${formatQty(d.missing)} ${def.unit === 'scu' ? 'SCU' : 'pcs'}`}
+                              </span>
+                              <span className={styles.slotUnit} />
+                            </>
+                          )}
+                        </>
+                      );
+                    })()
                   )}
                   {choosable && (
                     <span className={styles.pickRow}>

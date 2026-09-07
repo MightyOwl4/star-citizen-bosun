@@ -74,8 +74,11 @@ it('picking an exact quality reshapes the plan; mix restores the blend', async (
   expect(screen.getByText('MIC-L5')).toBeInTheDocument();
   // greedy default: 0.03 q960 + 0.03 q912 → blend q936
   expect(screen.getByText(/products:/)).toHaveTextContent('q936 ×1');
-  // the chooser is right there: the Σ mix and each held quality
+  // the chooser is right there: the Σ mix and each held quality —
+  // but the q960 CRUMB (0.03 < one unit's 0.06) is never offered as
+  // an exact pick; it only serves the mix
   expect(screen.getByRole('button', { name: /mix Σq936/ })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /q960/ })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: /q912\s*1/ }));
   // all-q912 now: blend, product and the single deduction line follow
   expect(screen.getByText(/products:/)).toHaveTextContent('q912 ×1');
@@ -91,13 +94,47 @@ it('picking an exact quality reshapes the plan; mix restores the blend', async (
   expect(input.deductions).toEqual([{ holdingId: 2, take: 0.06 }]);
 });
 
-it('a pick the location cannot cover says so instead of blanking the grid', () => {
-  mount();
-  fireEvent.click(screen.getByRole('button', { name: /q960/ })); // only 0.03 held, 0.06 needed
+it('an empty batch plan diagnoses per slot — the covered twin keeps its numbers', () => {
+  // two slots share Ouratite; only 0.06 of q912 exists, so picking
+  // q912 on BOTH starves the second slot — the first must NOT blank
+  const TWIN: AllocEntry = {
+    id: 8, tier: 0, position: 0, count: 1,
+    slots: [0, 1].map((ordinal) => ({
+      ordinal, subjectUuid: OURATITE, name: ordinal === 0 ? 'Ouratite A' : 'Ouratite B',
+      qtyPerUnit: 0.06, unit: 'scu' as const, min: 747, max: 1000,
+      stops: [747, 907, 1000], offset: 0,
+    })),
+  };
+  const twinStock: StockRow[] = [
+    { id: 1, subjectUuid: OURATITE, quality: 912, quantity: 0.06 },
+    { id: 2, subjectUuid: OURATITE, quality: 800, quantity: 5 },
+  ];
+  render(
+    <WishlistCraftDialog
+      entryId={8}
+      itemName="Twin"
+      itemUuid="i-twin"
+      entry={TWIN}
+      stockByLocation={new Map([[LOC.uuid, twinStock]])}
+      storageLocations={[LOC]}
+      recordedBuild="4.10"
+      onClose={() => {}}
+    />,
+  );
+  // anchored: slot A's default mix labels itself "mix Σq912" too
+  const q912Chips = () => screen.getAllByRole('button', { name: /^q912/ });
+  expect(q912Chips()).toHaveLength(2); // one per slot's chooser
+  fireEvent.click(q912Chips()[0]);
+  expect(screen.getByText(/products:/)).not.toHaveTextContent('—'); // twin fell back to q800
+  fireEvent.click(q912Chips()[1]);
+  // now over-constrained: ×0, the starved slot says so, the covered
+  // slot still shows its real (dimmed) q912 line — no blanket blank
+  expect(screen.getByRole('button', { name: /Craft ×0/ })).toBeDisabled();
   expect(screen.getByText('not enough at this quality here')).toBeInTheDocument();
   expect(screen.getByText(/products:/)).toHaveTextContent('—');
-  expect(screen.getByRole('button', { name: /Craft ×0/ })).toBeDisabled();
-  // the chips stay put — back to the mix restores the blend
-  fireEvent.click(screen.getByRole('button', { name: /mix/ }));
-  expect(screen.getByText(/products:/)).toHaveTextContent('q936 ×1');
+  expect(screen.getByText('Ouratite A')).toBeInTheDocument();
+  expect(screen.getAllByText('q912').length).toBeGreaterThanOrEqual(1);
+  // back to the mix on the starved slot heals the whole plan
+  fireEvent.click(screen.getAllByRole('button', { name: /mix/ })[1]);
+  expect(screen.getByText(/products:/)).not.toHaveTextContent('—');
 });

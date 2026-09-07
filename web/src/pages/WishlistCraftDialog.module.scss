@@ -143,6 +143,22 @@
   font-style: italic;
 }
 
+// the ×1 diagnosis when the batch plan is empty: real tiers, muted
+.slotQDim {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  justify-self: end;
+}
+
+.slotQtyDim {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+  justify-self: end;
+}
+
 .slotQtyNum {
   font-family: var(--font-mono);
   font-size: 0.82rem;
