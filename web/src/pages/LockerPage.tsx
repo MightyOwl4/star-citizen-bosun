@@ -79,6 +79,73 @@ function RailTile({
 }
 
 /**
+ * An armor piece as a card (2026-09-08): armor lines up in a row so
+ * the wiki shots get real estate — big cover photo, slot label, the
+ * piece's name and source, actions at the foot.
+ */
+function ArmorCard({
+  view,
+  blocked,
+  onEquip,
+  onUnequip,
+}: {
+  view: SlotView;
+  blocked: string | null;
+  onEquip: () => void;
+  onUnequip: () => void;
+}) {
+  const { slot, equipped } = view;
+  const item = equipped?.item ?? null;
+  return (
+    <div className={styles.armorCard}>
+      <span className={styles.armorPhoto}>
+        {item?.image_url ? (
+          <img className={styles.photo} src={item.image_url} alt="" loading="lazy" />
+        ) : (
+          <ComponentIcon kind={slot.kind} size={30} className={styles.photoIcon} />
+        )}
+      </span>
+      <span className={styles.gearSlotLabel}>{slot.name}</span>
+      {equipped ? (
+        <span className={styles.gearName}>
+          <span className={styles.gearItemName} title={equipped.name}>
+            {equipped.name}
+          </span>
+          {equipped.quality !== null && <span className={styles.gearQ}>q{equipped.quality}</span>}
+          <span
+            className={equipped.source === 'stash' ? styles.srcStash : styles.srcLoose}
+            title={
+              equipped.source === 'stash'
+                ? 'a unit from your stash is worn and linked'
+                : 'a loose pick — nothing tracked'
+            }
+          >
+            {equipped.source}
+          </span>
+        </span>
+      ) : (
+        <span className={styles.gearEmpty}>empty</span>
+      )}
+      <span className={styles.armorActions}>
+        <button className={styles.ghostBtn} onClick={onEquip}>
+          Change…
+        </button>
+        {equipped && (
+          <button
+            className={styles.ghostBtn}
+            disabled={blocked !== null}
+            title={blocked ?? undefined}
+            onClick={onUnequip}
+          >
+            Unequip
+          </button>
+        )}
+      </span>
+    </div>
+  );
+}
+
+/**
  * One gear point, photo-led (prototype 2026-09-07): the wiki's item
  * shot when there is one, the kind glyph otherwise; the loadout-named
  * slot label, the equipped name with quality and source, actions.
@@ -306,9 +373,9 @@ export function LockerPage() {
               every weapon point gathered in one place, then gadgets —
               instead of mounts scattered under their pieces */}
           <h4 className={styles.groupLabel}>Armor</h4>
-          <div className={styles.gearList}>
+          <div className={styles.armorGrid}>
             {armorViews.map((v) => (
-              <GearRow
+              <ArmorCard
                 key={v.slot.key}
                 view={v}
                 blocked={blockedBy(v)}
