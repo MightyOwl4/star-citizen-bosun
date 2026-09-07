@@ -310,14 +310,26 @@ export function LockerPage() {
               <h4 className={styles.groupLabel}>Gadgets</h4>
               <div className={styles.gearList}>
                 {gadgetRows.map(({ view: v, label }) => (
-                  <GearRow
-                    key={v.slot.key}
-                    view={v}
-                    label={label}
-                    blocked={null}
-                    onEquip={() => openEquip(v)}
-                    onUnequip={() => openUnequip(v)}
-                  />
+                  <Fragment key={v.slot.key}>
+                    <GearRow
+                      view={v}
+                      label={label}
+                      blocked={blockedBy(v)}
+                      onEquip={() => openEquip(v)}
+                      onUnequip={() => openUnequip(v)}
+                    />
+                    {/* a multitool here opens its head slot */}
+                    {railsOf(v.slot.key).map((rail) => (
+                      <GearRow
+                        key={rail.slot.key}
+                        view={rail}
+                        compact
+                        blocked={null}
+                        onEquip={() => openEquip(rail)}
+                        onUnequip={() => openUnequip(rail)}
+                      />
+                    ))}
+                  </Fragment>
                 ))}
               </div>
             </>

@@ -91,8 +91,12 @@ export function gearPortRule(
         case 'BottomAttachment':
           // underbarrel rails take utility attachments too (flashlights)
           return { itemType: 'WeaponAttachment', subTypes: ['BottomAttachment', 'Utility'], kind: 'module', label: 'underbarrel' };
+        case 'Utility':
+          // the multitool's head slot (module_attach): without an
+          // OreBit / LifeGuard / SRT / tractor head the tool is inert
+          return { itemType: 'WeaponAttachment', subTypes: ['Utility'], kind: 'module', label: 'attachment' };
         default:
-          return null; // magazines
+          return null; // magazines and canisters
       }
     default:
       return null;

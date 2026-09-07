@@ -115,6 +115,16 @@ describe('gearPortRule', () => {
     const gadgetLoop = gearPortRule({ port_type: 'Gadget', sub_type: null })!;
     expect(slotAccepts({ itemType: gadgetLoop.itemType, sizeMin: 1, sizeMax: 2, subTypes: gadgetLoop.subTypes }, OREBOT)).toBe(true);
   });
+
+  it("the multitool's head slot renders; its canisters never do", () => {
+    // module_attach takes the OreBit/LifeGuard/SRT heads — without one
+    // the tool is inert; magazine_attach and canister_attach stay out
+    const head = gearPortRule({ port_type: 'WeaponAttachment', sub_type: 'Utility' })!;
+    expect(head).toMatchObject({ itemType: 'WeaponAttachment', subTypes: ['Utility'], label: 'attachment' });
+    const OREBIT = item({ uuid: 'orebit', name: 'OreBit Mining Attachment', type: 'WeaponAttachment', sub_type: 'Utility', size: 1 });
+    expect(slotAccepts({ itemType: head.itemType, sizeMin: 1, sizeMax: 1, subTypes: head.subTypes }, OREBIT)).toBe(true);
+    expect(gearPortRule({ port_type: 'WeaponAttachment', sub_type: 'Personal' })).toBeNull();
+  });
 });
 
 describe('lockerView', () => {
