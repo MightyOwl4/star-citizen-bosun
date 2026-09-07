@@ -18,11 +18,14 @@ import {
   useBlueprintSlots,
   useCraftingProperties,
   useItems,
+  useItemStatsByKey,
   useLocations,
   useMaterials,
   useSlotModifiers,
   useSlotOptions,
 } from '@/lib/api/crafting';
+import { MAPPED_STAT_KEYS, statTextAt } from '@/lib/componentStats';
+import type { ItemStatRow } from '@/types/crafting';
 import { evaluatePiecewise, formatDelta, modifierDelta } from '@/lib/craftQuality';
 import { buildSlotMeta, type SlotMeta } from '@/lib/slotMeta';
 import { TierMark } from '@/components/TierMark/TierMark';
@@ -90,6 +93,9 @@ export function WishlistPage() {
   const optionsQ = useSlotOptions(versionId);
   const modifiersQ = useSlotModifiers(versionId);
   const propertiesQ = useCraftingProperties(versionId);
+  // the output items' base stats — the per-slot value can then say
+  // what the piece ACTUALLY does (46% DR, 128 °C), not just the delta
+  const { data: statsByItem } = useItemStatsByKey(versionId, MAPPED_STAT_KEYS);
   const tiersQ = useAllQualityTiers(versionId);
   const holdingsQ = useHoldings();
   const wishlistQ = useWishlist();
@@ -353,6 +359,7 @@ export function WishlistPage() {
                 missingCost={missingCost}
                 productValue={productValue}
                 slotBuyPrice={slotBuyPrice}
+                statMap={statsByItem?.get(r.outputItemUuid)}
                 onCraft={() => setCraftFor(r.row.id)}
                 bpMissing={bpFlags !== undefined && bpFlags.get(r.row.blueprint_uuid)?.owned !== true}
               />
@@ -486,6 +493,7 @@ function EntryCard({
   missingCost,
   productValue,
   slotBuyPrice,
+  statMap,
   onCraft,
   bpMissing,
 }: {
@@ -506,6 +514,8 @@ function EntryCard({
   ) => { total: number; unknown: boolean };
   productValue: (r: ResolvedEntry, quality: number) => number | null;
   slotBuyPrice: (subjectUuid: string, quality: number) => number | null;
+  /** the output item's base stats (grp|key → row) — absolute values */
+  statMap: Map<string, ItemStatRow> | undefined;
   onCraft: () => void;
   /** the blueprint is not marked Owned — you cannot start this craft */
   bpMissing: boolean;
@@ -637,12 +647,42 @@ function EntryCard({
             const m = evaluatePiecewise(meta.segs, quality);
             return m === null ? null : formatDelta(meta.key, modifierDelta(meta.key, m), 1);
           };
+          // the item's ACTUAL stat with THIS slot at q and every sibling
+          // moving the same property at its own fulfillable tier — two
+          // slots can share a property (the A03's Recoil Kick), so the
+          // real number is the sum, applied to the output's base stat
+          const deltaTotalAt = (q: number): number | null => {
+            if (!meta) return null;
+            let total = 0;
+            for (const sib of alloc.slots) {
+              const sm = r.slotMeta.get(sib.ordinal);
+              if (!sm || sm.key !== meta.key || sm.segs.length === 0) continue;
+              const sibDef = r.alloc.slots.find((d) => d.ordinal === sib.ordinal)!;
+              const refQ =
+                sib.ordinal === s.ordinal
+                  ? q
+                  : (bestFulfillableQuality(sibDef, sib) ?? sib.blendedQuality);
+              const m = evaluatePiecewise(sm.segs, refQ);
+              if (m === null) return null;
+              total += modifierDelta(sm.key, m);
+            }
+            return total;
+          };
+          const statAt = (q: number): string | null => {
+            if (!meta || meta.key === null) return null;
+            const total = deltaTotalAt(q);
+            return total === null ? null : statTextAt(meta.key, statMap, total);
+          };
           // the calculated value after the property name (QoL,
           // 2026-09-07): the best fulfillable tier's number at rest,
           // the hovered chevron's while pointing — keyed so the flash
           // animation replays on every transition
           const nameCellFor = (valQ: number | null, hovered: boolean) => {
             const pct = valQ !== null ? pctAt(valQ) : null;
+            // the absolute stat leads when the base is mapped (46%,
+            // 128 °C); the bare delta is the fallback
+            const abs = valQ !== null ? statAt(valQ) : null;
+            const shown = abs ?? pct;
             return (
               <span className={styles.slotName}>
                 {/* the NAME may ellipsize under pressure; the value never */}
@@ -656,13 +696,16 @@ function EntryCard({
                     </span>
                   )}
                 </span>
-                {pct !== null && (
+                {shown !== null && (
                   <span
                     key={`${valQ}|${hovered}`}
                     className={hovered ? styles.propValHover : styles.propVal}
-                    title={hovered ? `at q${valQ}` : `at q${valQ} — the best fulfillable tier`}
+                    title={
+                      (hovered ? `at q${valQ}` : `at q${valQ} — the best fulfillable tier`) +
+                      (abs !== null && pct !== null ? ` · Δ ${pct}` : '')
+                    }
                   >
-                    {pct}
+                    {shown}
                   </span>
                 )}
               </span>

@@ -100,6 +100,30 @@ export function craftedText(
 const baseOf = (spec: StatSpec, raw: number | null): number | null =>
   raw === null ? null : spec.fromStat ? spec.fromStat(raw) : raw;
 
+/** every raw item_stats key the stat map reads — for useItemStatsByKey */
+export const MAPPED_STAT_KEYS: readonly string[] = [
+  ...new Set(Object.values(COMPONENT_STAT_MAP).map((s) => s.stat.split('|')[1])),
+];
+
+/**
+ * The stat the item ACTUALLY shows once the summed delta lands —
+ * "46%", "128 °C" — or null when the property has no verified base
+ * mapping on this item (delta-only props, missing stats): the caller
+ * falls back to the bare %.
+ */
+export function statTextAt(
+  key: string,
+  statMap: Map<string, ItemStatRow> | undefined,
+  totalDelta: number,
+): string | null {
+  const spec = COMPONENT_STAT_MAP[key];
+  if (!spec || spec.deltaOnly) return null;
+  const base = baseOf(spec, statMap?.get(spec.stat)?.value_num ?? null);
+  if (base === null) return null;
+  const v = isAdditiveProp(key) ? base + totalDelta : base * (1 + totalDelta);
+  return `${fmtNum(v, spec.digits ?? 1)}${spec.unit ?? ''}`;
+}
+
 /**
  * One line per mapped property the blueprint moves, in tier order.
  * Properties without a base stat on this item produce no line (the

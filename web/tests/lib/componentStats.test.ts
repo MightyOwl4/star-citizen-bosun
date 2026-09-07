@@ -1,4 +1,4 @@
-import { componentStatLines, craftedText, primaryReadout } from '@/lib/componentStats';
+import { componentStatLines, craftedText, primaryReadout, statTextAt, MAPPED_STAT_KEYS } from '@/lib/componentStats';
 import type { ItemStatRow, SlotModifierRow } from '@/types/crafting';
 
 const stat = (grp: string, key: string, value_num: number): [string, ItemStatRow] => [
@@ -85,5 +85,26 @@ describe('primaryReadout', () => {
       theoretical: '+2 pips',
       crafted: { realistic: '11.8', theoretical: '12' },
     });
+  });
+});
+
+describe('statTextAt — the wishlist’s absolute value (2026-09-08)', () => {
+  it('damage mitigation derives resistance from the multiplier and scales it', () => {
+    // 0.6 damage taken = 40% resistance; +15% crafts to 46% (in-game verified rule)
+    const armor = new Map([stat('damage_resistance', 'physical.multiplier', 0.6)]);
+    expect(statTextAt('armor_damagemitigation', armor, 0.15)).toBe('46%');
+    expect(statTextAt('armor_damagemitigation', armor, 0)).toBe('40%');
+  });
+  it('temperature lands in degrees; unknown keys and missing stats fall back to null', () => {
+    const armor = new Map([stat('base', 'temperatureResistance.max', 105)]);
+    expect(statTextAt('armor_temperaturemax', armor, 0.1)).toBe('116 °C');
+    expect(statTextAt('armor_temperaturemax', new Map(), 0.1)).toBeNull();
+    expect(statTextAt('weapon_damage', armor, 0.1)).toBeNull(); // deltaOnly by design
+    expect(statTextAt('no_such_prop', armor, 0.1)).toBeNull();
+  });
+  it('every mapped stat key is exported for the by-key fetch', () => {
+    expect(MAPPED_STAT_KEYS).toContain('physical.multiplier');
+    expect(MAPPED_STAT_KEYS).toContain('temperatureResistance.max');
+    expect(new Set(MAPPED_STAT_KEYS).size).toBe(MAPPED_STAT_KEYS.length);
   });
 });
