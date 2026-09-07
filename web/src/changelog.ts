@@ -40,7 +40,9 @@ export const CHANGELOG: ChangelogEntry[] = [
       {
         heading: 'Crafting',
         items: [
+          'The craft box lets you choose what each slot consumes: click a material line and pick the calculated mix or one exact quality you hold — so a breakpoint build can go all-q912 instead of burning the last crumbs of a scarce q960 stack for no gain.',
           'The library arrives whole on a cold visit: bulk reads fetch in parallel batches (the modifier table alone is 6,500 rows), the grid waits for every column, and the wishlist’s spinner marks the wait.',
+          'Undoing a craft whose product was the last unit of its stack works again (it used to trip the quantity guard and undo nothing).',
         ],
       },
       {

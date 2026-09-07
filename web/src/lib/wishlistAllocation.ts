@@ -278,6 +278,10 @@ export function uniqueItemByCommodity(
 export function allocateWishlist(
   entries: AllocEntry[],
   stock: StockRow[] | StockPool,
+  /** craft-dialog picks (036): slot ordinal → the ONE exact quality
+   * that slot may consume — the operator's "don't burn the q960".
+   * Single-entry planning machinery; multi-entry callers pass none. */
+  picks?: ReadonlyMap<number, number>,
 ): EntryAllocation[] {
   // a passed-in pool persists its drain across calls; an array is a
   // fresh single-use pool (the classic call shape)
@@ -302,17 +306,23 @@ export function allocateWishlist(
     const rows = bySubject.get(subject) ?? [];
     for (const { entry, slot } of list) {
       const required = round2(slot.qtyPerUnit * entry.count);
-      const eligible = isRange(slot)
-        ? // the range is the GOAL, not a filter — best-first over all
-          // specified stock; the blend reports what the mix yields
-          rows
-            .filter((r) => r.quality !== null)
-            .sort((a, b) => b.quality! - a.quality!)
-        : // precise: exact quality; null-quality (item loot) counts as
-          // the target, consumed after specified stock
-          rows
-            .filter((r) => r.quality === slot.min || r.quality === null)
-            .sort((a, b) => Number(a.quality === null) - Number(b.quality === null));
+      const pick = picks?.get(slot.ordinal);
+      const eligible =
+        pick !== undefined
+          ? // an operator's pick (036): ONLY that exact quality —
+            // materials always carry one, so no null-loot rule here
+            rows.filter((r) => r.quality === pick)
+          : isRange(slot)
+            ? // the range is the GOAL, not a filter — best-first over all
+              // specified stock; the blend reports what the mix yields
+              rows
+                .filter((r) => r.quality !== null)
+                .sort((a, b) => b.quality! - a.quality!)
+            : // precise: exact quality; null-quality (item loot) counts as
+              // the target, consumed after specified stock
+              rows
+                .filter((r) => r.quality === slot.min || r.quality === null)
+                .sort((a, b) => Number(a.quality === null) - Number(b.quality === null));
       const reserved: Reservation[] = [];
       let need = required;
       for (const r of eligible) {
@@ -441,9 +451,11 @@ export function planCraftBatch(
   entry: AllocEntry,
   stock: StockRow[],
   size: number,
+  /** per-slot exact-quality picks (036) — see allocateWishlist */
+  picks?: ReadonlyMap<number, number>,
 ): CraftUnit[] {
   if (size <= 0 || size > FAB_BATCH_LIMIT) return [];
-  const [alloc] = allocateWishlist([{ ...entry, count: size }], stock);
+  const [alloc] = allocateWishlist([{ ...entry, count: size }], stock, picks);
   if (alloc.slots.some((s) => s.missing > 0)) return [];
   const perSlot = entry.slots.map((def) => {
     const sa = alloc.slots.find((s) => s.ordinal === def.ordinal)!;
@@ -482,9 +494,15 @@ export function planCraftBatch(
  * wish and by the fab's queue. Linear scan down — feasibility is
  * monotone in the batch size and the cap keeps it ≤ 6 anyway.
  */
-export function maxCraftable(entry: AllocEntry, stock: StockRow[]): number {
+export function maxCraftable(
+  entry: AllocEntry,
+  stock: StockRow[],
+  /** must match the picks given to planCraftBatch, or the ± counter
+   * and the plan disagree (an empty plan blanks the ingredient grid) */
+  picks?: ReadonlyMap<number, number>,
+): number {
   for (let n = Math.min(entry.count, FAB_BATCH_LIMIT); n >= 1; n--) {
-    const [alloc] = allocateWishlist([{ ...entry, count: n }], stock);
+    const [alloc] = allocateWishlist([{ ...entry, count: n }], stock, picks);
     if (alloc.slots.every((s) => s.missing === 0)) return n;
   }
   return 0;

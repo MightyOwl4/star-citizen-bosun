@@ -521,3 +521,43 @@ describe('makeStockPool — a pool that outlives one pass', () => {
     expect(fresh.slots[0].missing).toBe(0);
   });
 });
+
+describe('craft picks (036) — the operator chooses a slot quality', () => {
+  it('a picked slot consumes ONLY that quality; unpicked slots stay greedy', () => {
+    const slots = [
+      slot({ ordinal: 0, min: 747, max: 1000 }),
+      slot({ ordinal: 1, subjectUuid: TIN, name: 'Tin', min: 747, max: 1000 }),
+    ];
+    const stock = [row(IRON, 960, 5), row(IRON, 912, 5), row(TIN, 960, 5), row(TIN, 912, 5)];
+    const [u] = planCraftBatch(entry({ slots }), stock, 1, new Map([[0, 912]]));
+    const iron = u.slots.find((s) => s.ordinal === 0)!;
+    const tin = u.slots.find((s) => s.ordinal === 1)!;
+    expect(iron.quality).toBe(912); // all-912, the q960 stack untouched
+    expect(iron.takes).toHaveLength(1);
+    expect(tin.quality).toBe(960); // greedy best-first as ever
+  });
+
+  it('shortfall at the picked quality drops maxCraftable — to zero when dry', () => {
+    const e = entry({ count: 6, slots: [slot({ min: 747, max: 1000 })] });
+    const stock = [row(IRON, 960, 10), row(IRON, 912, 2)];
+    expect(maxCraftable(e, stock)).toBe(6);
+    expect(maxCraftable(e, stock, new Map([[0, 912]]))).toBe(2);
+    expect(maxCraftable(e, stock, new Map([[0, 860]]))).toBe(0);
+    // the plan agrees with the counter: over-asking yields [] outright
+    expect(planCraftBatch(e, stock, 3, new Map([[0, 912]]))).toEqual([]);
+    const batch = planCraftBatch(e, stock, 2, new Map([[0, 912]]));
+    expect(batch).toHaveLength(2);
+    for (const u of batch) expect(u.slots[0].quality).toBe(912);
+  });
+
+  it('twin slots sharing a material: the pick claims its quality, the twin keeps the rest', () => {
+    const slots = [
+      slot({ ordinal: 0, min: 747, max: 1000 }),
+      slot({ ordinal: 1, min: 747, max: 1000, name: 'Iron B' }),
+    ];
+    const stock = [row(IRON, 960, 1), row(IRON, 912, 1)];
+    const [u] = planCraftBatch(entry({ slots }), stock, 1, new Map([[0, 912]]));
+    expect(u.slots.find((s) => s.ordinal === 0)!.quality).toBe(912);
+    expect(u.slots.find((s) => s.ordinal === 1)!.quality).toBe(960);
+  });
+});
