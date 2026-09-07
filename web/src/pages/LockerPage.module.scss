@@ -2,6 +2,7 @@
 
 .page {
   --accent: var(--accent-ledger);
+  --gear-photo-w: 190px; // ≈ an armor card's share of the panel
 
   display: flex;
   flex-direction: column;
@@ -97,7 +98,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
-  margin: 2px 0 var(--space-1) calc(52px + var(--space-2));
+  margin: 2px 0 var(--space-1) calc(var(--gear-photo-w) + var(--space-2));
 }
 
 .railTile {
@@ -165,8 +166,9 @@
 
 .photoBox {
   flex-shrink: 0;
-  width: 52px;
-  height: 40px;
+  width: var(--gear-photo-w);
+  height: auto;
+  aspect-ratio: 16 / 9; // gun shots run landscape
   display: flex;
   align-items: center;
   justify-content: center;
