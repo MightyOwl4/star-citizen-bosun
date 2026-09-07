@@ -4,7 +4,7 @@
  * mounts, a stowed gun its rails. Right — named kits stored at
  * locations: equip one whole, stow what you wear into an empty one.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useGameVersion } from '@/app/gameVersion';
 import { useItemPortsFor, useItems, useLocations, useVehicles } from '@/lib/api/crafting';
 import { useFleet, useFleetLoadouts } from '@/lib/api/fleet';
@@ -24,17 +24,97 @@ import {
 } from '@/lib/api/locker';
 import { loadoutLinkBroken } from '@/lib/invariants';
 import { childViews, linksByHolding, type SlotView } from '@/lib/loadout';
-import { lockerView, portHolderUuids } from '@/lib/locker';
+import { BODY_SLOTS, lockerView, portHolderUuids } from '@/lib/locker';
 import { buildPlaceNames } from '@/lib/locationNames';
 import { storageLocationsOf } from '@/lib/locationPicker';
 import { reportInvariant } from '@/lib/report';
 import { tradableItems } from '@/lib/stash';
+import { ComponentIcon } from '@/components/ComponentIcon/ComponentIcon';
 import { Loading } from '@/components/Loading/Loading';
 import { EquipDialog } from './EquipDialog';
-import { SlotRow } from './ShipPage';
 import { StowKitDialog } from './StowKitDialog';
 import { UnequipDialog } from './UnequipDialog';
 import styles from './LockerPage.module.scss';
+
+/**
+ * One gear point, photo-led (prototype 2026-09-07): the wiki's item
+ * shot when there is one, the kind glyph otherwise; the slot label
+ * (with its providing piece for gathered weapon/gadget points), the
+ * equipped name with quality and source, and the usual actions.
+ */
+function GearRow({
+  view,
+  context,
+  blocked,
+  compact = false,
+  onEquip,
+  onUnequip,
+}: {
+  view: SlotView;
+  /** the providing body slot ("backpack") for points gathered away
+   * from their piece; null under Armor where the label says it all */
+  context: string | null;
+  blocked: string | null;
+  /** rails: smaller photo, indented under their gun */
+  compact?: boolean;
+  onEquip: () => void;
+  onUnequip: () => void;
+}) {
+  const { slot, equipped } = view;
+  const item = equipped?.item ?? null;
+  return (
+    <div className={compact ? styles.gearRowCompact : styles.gearRow}>
+      <span className={compact ? styles.photoBoxSm : styles.photoBox}>
+        {item?.image_url ? (
+          <img className={styles.photo} src={item.image_url} alt="" loading="lazy" />
+        ) : (
+          <ComponentIcon kind={slot.kind} size={compact ? 16 : 22} className={styles.photoIcon} />
+        )}
+      </span>
+      <span className={styles.gearMain}>
+        <span className={styles.gearSlotLabel}>
+          {slot.name}
+          {context && <span className={styles.gearContext}> · {context}</span>}
+        </span>
+        {equipped ? (
+          <span className={styles.gearName}>
+            <span className={styles.gearItemName}>{equipped.name}</span>
+            {equipped.quality !== null && (
+              <span className={styles.gearQ}>q{equipped.quality}</span>
+            )}
+            <span
+              className={equipped.source === 'stash' ? styles.srcStash : styles.srcLoose}
+              title={
+                equipped.source === 'stash'
+                  ? 'a unit from your stash is worn and linked'
+                  : 'a loose pick — nothing tracked'
+              }
+            >
+              {equipped.source}
+            </span>
+          </span>
+        ) : (
+          <span className={styles.gearEmpty}>empty</span>
+        )}
+      </span>
+      <span className={styles.gearActions}>
+        <button className={styles.ghostBtn} onClick={onEquip}>
+          Change…
+        </button>
+        {equipped && (
+          <button
+            className={styles.ghostBtn}
+            disabled={blocked !== null}
+            title={blocked ?? undefined}
+            onClick={onUnequip}
+          >
+            Unequip
+          </button>
+        )}
+      </span>
+    </div>
+  );
+}
 
 export function LockerPage() {
   const { selected: version } = useGameVersion();
@@ -126,6 +206,29 @@ export function LockerPage() {
     childViews(views, view.slot.key).some((c) => c.equipped?.holdingId != null)
       ? 'linked gear sits on it — unequip that first'
       : null;
+  const openEquip = (v: SlotView) => {
+    const blocked = blockedBy(v);
+    if (blocked) {
+      setError(`${v.slot.name}: ${blocked}`);
+      return;
+    }
+    setError(null);
+    setEquipSlot(v);
+  };
+  const openUnequip = (v: SlotView) => {
+    setError(null);
+    setUnequipSlot(v);
+  };
+
+  // the grouped worn view: armor pieces, every weapon point in one
+  // place (rails riding under their gun), gadgets last
+  const armorViews = views.filter((v) => v.slot.depth === 0);
+  const weaponViews = views.filter((v) => v.slot.depth === 1 && v.slot.kind === 'gun');
+  const gadgetViews = views.filter((v) => v.slot.itemType === 'Gadget');
+  const railsOf = (gunKey: string) =>
+    views.filter((v) => v.slot.depth === 2 && v.slot.key.startsWith(`${gunKey}/`));
+  const bodyLabelOf = (key: string) =>
+    BODY_SLOTS.find((d) => d.key === key.split('/')[0])?.label.toLowerCase() ?? '';
 
   const namedKits = kits.filter((k) => k.location_uuid !== null);
   const kitCount = (kit: LockerKitRow) => lockerSlots.filter((s) => s.kit_id === kit.id).length;
@@ -140,35 +243,67 @@ export function LockerPage() {
             what your character carries — equipping from Stash moves the unit onto you
           </p>
           {error && <p className={styles.error}>{error}</p>}
-          <div>
-            {views.map((v) => (
-              <div key={v.slot.key} className={styles.slotLine}>
-                {/* SlotRow names nothing on leaf rows (ships lean on the
-                    kind icon) — gear slots carry their label here */}
-                <span className={`${styles.slotName} ${styles[`d${v.slot.depth}`]}`}>
-                  {v.slot.name}
-                </span>
-                <SlotRow
-                  view={v}
-                  crafted={[]}
-                  blocked={blockedBy(v)}
-                  onEquip={() => {
-                    const blocked = blockedBy(v);
-                    if (blocked) {
-                      setError(`${v.slot.name}: ${blocked}`);
-                      return;
-                    }
-                    setError(null);
-                    setEquipSlot(v);
-                  }}
-                  onUnequip={() => {
-                    setError(null);
-                    setUnequipSlot(v);
-                  }}
-                />
-              </div>
+          {/* grouped view (user, 2026-09-07): the armor you wear, then
+              every weapon point gathered in one place, then gadgets —
+              instead of mounts scattered under their pieces */}
+          <h4 className={styles.groupLabel}>Armor</h4>
+          <div className={styles.gearList}>
+            {armorViews.map((v) => (
+              <GearRow
+                key={v.slot.key}
+                view={v}
+                context={null}
+                blocked={blockedBy(v)}
+                onEquip={() => openEquip(v)}
+                onUnequip={() => openUnequip(v)}
+              />
             ))}
           </div>
+          <h4 className={styles.groupLabel}>Weapons</h4>
+          <div className={styles.gearList}>
+            {weaponViews.length === 0 && (
+              <p className={styles.hint}>weapon points appear as you wear armor</p>
+            )}
+            {weaponViews.map((v) => (
+              <Fragment key={v.slot.key}>
+                <GearRow
+                  view={v}
+                  context={bodyLabelOf(v.slot.key)}
+                  blocked={blockedBy(v)}
+                  onEquip={() => openEquip(v)}
+                  onUnequip={() => openUnequip(v)}
+                />
+                {railsOf(v.slot.key).map((rail) => (
+                  <GearRow
+                    key={rail.slot.key}
+                    view={rail}
+                    context={null}
+                    compact
+                    blocked={null}
+                    onEquip={() => openEquip(rail)}
+                    onUnequip={() => openUnequip(rail)}
+                  />
+                ))}
+              </Fragment>
+            ))}
+          </div>
+          {gadgetViews.length > 0 && (
+            <>
+              <h4 className={styles.groupLabel}>Gadgets</h4>
+              <div className={styles.gearList}>
+                {gadgetViews.map((v) => (
+                  <GearRow
+                    key={v.slot.key}
+                    view={v}
+                    context={bodyLabelOf(v.slot.key)}
+                    blocked={null}
+                    onEquip={() => openEquip(v)}
+                    onUnequip={() => openUnequip(v)}
+                  />
+                ))}
+              </div>
+            </>
+          )}
         </section>
 
         <section className={styles.panel}>

@@ -24,7 +24,7 @@ vi.mock('@/lib/report', () => report);
 vi.mock('@/lib/api/crafting', () => ({
   useItems: () => ({
     data: [
-      { uuid: ADP, name: 'ADP Core', type: 'Char_Armor_Torso', sub_type: 'Heavy', classifier: 'Heavy', grade: null, size: null },
+      { uuid: ADP, name: 'ADP Core', type: 'Char_Armor_Torso', sub_type: 'Heavy', classifier: 'Heavy', grade: null, size: null, image_url: 'https://x/adp.png' },
       { uuid: KARNA, name: 'Karna Rifle', type: 'WeaponPersonal', sub_type: 'Medium', classifier: 'Ballistic', grade: null, size: 3 },
     ],
     isPending: false,
@@ -97,6 +97,11 @@ it('renders the worn loadout, its mounts, and the kits rail', () => {
   // 8 changeable rows: six body roots + the torso's gun mount + the
   // gun's optics rail (magazines and the backpack gate never render)
   expect(screen.getAllByRole('button', { name: 'Change…' })).toHaveLength(8);
+  // grouped: armor first, weapon points gathered after
+  expect(screen.getByText('Armor')).toBeInTheDocument();
+  expect(screen.getByText('Weapons')).toBeInTheDocument();
+  // the worn piece shows its wiki shot
+  expect(document.querySelector('img[src="https://x/adp.png"]')).not.toBeNull();
   expect(screen.getByText('ADP Core')).toBeInTheDocument();
   expect(screen.getByText('Karna Rifle')).toBeInTheDocument();
   // the gun's optics rail renders; the magazine rail never does
