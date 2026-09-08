@@ -1,4 +1,4 @@
-import { componentStatLines, craftedText, primaryReadout, statTextAt, MAPPED_STAT_KEYS } from '@/lib/componentStats';
+import { componentStatLines, craftedText, primaryReadout, statTextAt, statTextFor, MAPPED_STAT_KEYS } from '@/lib/componentStats';
 import type { ItemStatRow, SlotModifierRow } from '@/types/crafting';
 
 const stat = (grp: string, key: string, value_num: number): [string, ItemStatRow] => [
@@ -105,6 +105,54 @@ describe('statTextAt — the wishlist’s absolute value (2026-09-08)', () => {
   it('every mapped stat key is exported for the by-key fetch', () => {
     expect(MAPPED_STAT_KEYS).toContain('physical.multiplier');
     expect(MAPPED_STAT_KEYS).toContain('temperatureResistance.max');
+    expect(new Set(MAPPED_STAT_KEYS).size).toBe(MAPPED_STAT_KEYS.length);
+  });
+});
+
+describe('statTextFor — guns speak their own language (2026-09-08)', () => {
+  // the Karna Rifle, digit-for-digit from item_stats and scmdb
+  const karna = new Map([
+    stat('ammo', 'damage.physical', 0),
+    stat('ammo', 'damage.energy', 17.5),
+    stat('fire_modes', '0.pelletCount', 1),
+    stat('fire_modes', '0.damageMultiplier', 1),
+    stat('fire_modes', '0.fireRate', 600),
+    stat('fire_modes', '0.recoil.pitchMaxDeg', 0.345),
+    stat('fire_modes', '0.recoil.yawMaxDeg', 0.05),
+    stat('fire_modes', '0.recoil.smoothTime', 0.09),
+  ]);
+
+  it('damage picks the dominant type; fire rate lands in RPM; recoil in degrees', () => {
+    expect(statTextFor('WeaponPersonal', 'weapon_damage', karna, 0.0334)).toBe('18.1 dmg');
+    expect(statTextFor('WeaponPersonal', 'weapon_firerate', karna, 0.0521)).toBe('631 RPM');
+    expect(statTextFor('WeaponPersonal', 'weapon_recoil_kick', karna, -0.1944)).toBe('0.278°');
+    expect(statTextFor('WeaponPersonal', 'weapon_recoil_handling', karna, -0.1944)).toBe('0.04°');
+    expect(statTextFor('WeaponPersonal', 'weapon_recoil_smoothness', karna, -0.1944)).toBe('0.073s');
+  });
+
+  it('ship guns fall back to the sequenceEntries fire rate; pellets multiply damage', () => {
+    const shipGun = new Map([
+      stat('ammo', 'damage.physical', 20),
+      stat('fire_modes', '0.pelletCount', 5),
+      stat('fire_modes', '0.damageMultiplier', 1),
+      stat('fire_modes', '0.sequenceEntries.0.fireRate', 200),
+    ]);
+    expect(statTextFor('WeaponGun', 'weapon_damage', shipGun, 0)).toBe('100 dmg');
+    expect(statTextFor('WeaponGun', 'weapon_firerate', shipGun, 0.1)).toBe('220 RPM');
+  });
+
+  it('mining lasers stay delta-only; armor flows through unchanged', () => {
+    expect(statTextFor('WeaponMining', 'weapon_damage', karna, 0.1)).toBeNull();
+    const armor = new Map([stat('damage_resistance', 'physical.multiplier', 0.6)]);
+    expect(statTextFor('Char_Armor_Torso', 'armor_damagemitigation', armor, 0.15)).toBe('46%');
+    // a gun with no damage rows answers null, not zero
+    expect(statTextFor('WeaponPersonal', 'weapon_damage', new Map(), 0.1)).toBeNull();
+  });
+
+  it('the by-key fetch covers the gun stats', () => {
+    for (const k of ['damage.energy', '0.fireRate', '0.sequenceEntries.0.fireRate', '0.recoil.pitchMaxDeg']) {
+      expect(MAPPED_STAT_KEYS).toContain(k);
+    }
     expect(new Set(MAPPED_STAT_KEYS).size).toBe(MAPPED_STAT_KEYS.length);
   });
 });

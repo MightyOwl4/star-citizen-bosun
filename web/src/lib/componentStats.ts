@@ -100,9 +100,22 @@ export function craftedText(
 const baseOf = (spec: StatSpec, raw: number | null): number | null =>
   raw === null ? null : spec.fromStat ? spec.fromStat(raw) : raw;
 
-/** every raw item_stats key the stat map reads — for useItemStatsByKey */
+const DAMAGE_TYPES = ['physical', 'energy', 'distortion', 'thermal', 'biochemical', 'stun'] as const;
+
+// the gun raw keys statTextFor reads (mirrors the detail page's
+// WeaponStats wiring; ship guns wrap fire modes in sequenceEntries)
+const GUN_STAT_KEYS = [
+  ...DAMAGE_TYPES.map((t) => `damage.${t}`),
+  '0.fireRate', '0.sequenceEntries.0.fireRate', '0.pelletCount', '0.damageMultiplier',
+  '0.recoil.pitchMaxDeg', '0.recoil.yawMaxDeg', '0.recoil.smoothTime',
+];
+
+/** every raw item_stats key the stat maps read — for useItemStatsByKey */
 export const MAPPED_STAT_KEYS: readonly string[] = [
-  ...new Set(Object.values(COMPONENT_STAT_MAP).map((s) => s.stat.split('|')[1])),
+  ...new Set([
+    ...Object.values(COMPONENT_STAT_MAP).map((s) => s.stat.split('|')[1]),
+    ...GUN_STAT_KEYS,
+  ]),
 ];
 
 /**
@@ -122,6 +135,54 @@ export function statTextAt(
   if (base === null) return null;
   const v = isAdditiveProp(key) ? base + totalDelta : base * (1 + totalDelta);
   return `${fmtNum(v, spec.digits ?? 1)}${spec.unit ?? ''}`;
+}
+
+const num = (statMap: Map<string, ItemStatRow> | undefined, k: string): number | null =>
+  statMap?.get(k)?.value_num ?? null;
+
+/**
+ * Item-type-aware value resolution: `weapon_damage` alone is
+ * ambiguous — a mining laser's beam, a ship gun's shot, a rifle's
+ * round — so guns resolve their keys against the fire-mode/ammo stats
+ * (the detail page's WeaponStats wiring, scmdb-checked 2026-09-08:
+ * Karna 17.5 → 18.1 dmg, 600 → 631 RPM, pitch 0.345° → 0.278°) and
+ * everything else falls through to the component map.
+ */
+export function statTextFor(
+  itemType: string | null | undefined,
+  key: string,
+  statMap: Map<string, ItemStatRow> | undefined,
+  totalDelta: number,
+): string | null {
+  if (itemType === 'WeaponPersonal' || itemType === 'WeaponGun') {
+    const at = (v: number | null, digits: number, unit: string): string | null =>
+      v === null ? null : `${fmtNum(v * (1 + totalDelta), digits)}${unit}`;
+    switch (key) {
+      case 'weapon_damage': {
+        // the dominant damage type per shot — energy guns deal energy
+        const perHit = DAMAGE_TYPES.map((t) => num(statMap, `ammo|damage.${t}`) ?? 0);
+        const top = Math.max(...perHit);
+        if (top <= 0) return null;
+        const pellets = num(statMap, 'fire_modes|0.pelletCount') ?? 1;
+        const mult = num(statMap, 'fire_modes|0.damageMultiplier') ?? 1;
+        return at(top * pellets * mult, 1, ' dmg');
+      }
+      case 'weapon_firerate':
+        return at(
+          num(statMap, 'fire_modes|0.fireRate') ??
+            num(statMap, 'fire_modes|0.sequenceEntries.0.fireRate'),
+          0,
+          ' RPM',
+        );
+      case 'weapon_recoil_kick':
+        return at(num(statMap, 'fire_modes|0.recoil.pitchMaxDeg'), 3, '°');
+      case 'weapon_recoil_handling':
+        return at(num(statMap, 'fire_modes|0.recoil.yawMaxDeg'), 3, '°');
+      case 'weapon_recoil_smoothness':
+        return at(num(statMap, 'fire_modes|0.recoil.smoothTime'), 3, 's');
+    }
+  }
+  return statTextAt(key, statMap, totalDelta);
 }
 
 /**

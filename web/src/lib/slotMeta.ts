@@ -18,6 +18,9 @@ export interface SlotMeta {
   tier: StatTier;
   /** that property's modifier segments — the value curve */
   segs: SlotModifierRow[];
+  /** how many DISTINCT properties the slot moves (a Riccite frame
+   * moves all three recoil axes) — >1 earns the wishlist's * mark */
+  movedKeyCount: number;
 }
 
 export function buildSlotMeta(
@@ -39,6 +42,7 @@ export function buildSlotMeta(
       propName: key ? (propNameByKey.get(key) ?? key) : null,
       tier: key ? tierOf(outputType, key) : 'tertiary',
       segs: key ? mods.filter((m) => m.property_key === key) : [],
+      movedKeyCount: new Set(mods.map((m) => m.property_key)).size,
     });
   }
   return meta;

@@ -24,7 +24,7 @@ import {
   useSlotModifiers,
   useSlotOptions,
 } from '@/lib/api/crafting';
-import { MAPPED_STAT_KEYS, statTextAt } from '@/lib/componentStats';
+import { MAPPED_STAT_KEYS, statTextFor } from '@/lib/componentStats';
 import type { ItemStatRow } from '@/types/crafting';
 import { evaluatePiecewise, formatDelta, modifierDelta } from '@/lib/craftQuality';
 import { buildSlotMeta, type SlotMeta } from '@/lib/slotMeta';
@@ -360,6 +360,7 @@ export function WishlistPage() {
                 productValue={productValue}
                 slotBuyPrice={slotBuyPrice}
                 statMap={statsByItem?.get(r.outputItemUuid)}
+                outputType={itemsByUuid.get(r.outputItemUuid)?.type ?? null}
                 onCraft={() => setCraftFor(r.row.id)}
                 bpMissing={bpFlags !== undefined && bpFlags.get(r.row.blueprint_uuid)?.owned !== true}
               />
@@ -494,6 +495,7 @@ function EntryCard({
   productValue,
   slotBuyPrice,
   statMap,
+  outputType,
   onCraft,
   bpMissing,
 }: {
@@ -516,6 +518,8 @@ function EntryCard({
   slotBuyPrice: (subjectUuid: string, quality: number) => number | null;
   /** the output item's base stats (grp|key → row) — absolute values */
   statMap: Map<string, ItemStatRow> | undefined;
+  /** the output item's raw type — guns resolve their keys differently */
+  outputType: string | null;
   onCraft: () => void;
   /** the blueprint is not marked Owned — you cannot start this craft */
   bpMissing: boolean;
@@ -671,8 +675,22 @@ function EntryCard({
           const statAt = (q: number): string | null => {
             if (!meta || meta.key === null) return null;
             const total = deltaTotalAt(q);
-            return total === null ? null : statTextAt(meta.key, statMap, total);
+            return total === null ? null : statTextFor(outputType, meta.key, statMap, total);
           };
+          // the * mark: this value hides more than it shows — the slot
+          // moves several stats (a Riccite frame turns all three recoil
+          // axes) or several materials move this one stat (item total)
+          const multiEffect = (meta?.movedKeyCount ?? 0) > 1;
+          const sharedProp =
+            meta !== undefined &&
+            meta.key !== null &&
+            alloc.slots.filter((x) => r.slotMeta.get(x.ordinal)?.key === meta.key).length > 1;
+          const markNote = [
+            ...(multiEffect
+              ? ['this material moves more than one stat — open the blueprint in Crafting for the full picture']
+              : []),
+            ...(sharedProp ? ['item total — more than one material moves this stat'] : []),
+          ].join('; ');
           // the calculated value after the property name (QoL,
           // 2026-09-07): the best fulfillable tier's number at rest,
           // the hovered chevron's while pointing — keyed so the flash
@@ -702,10 +720,12 @@ function EntryCard({
                     className={hovered ? styles.propValHover : styles.propVal}
                     title={
                       (hovered ? `at q${valQ}` : `at q${valQ} — the best fulfillable tier`) +
-                      (abs !== null && pct !== null ? ` · Δ ${pct}` : '')
+                      (abs !== null && pct !== null ? ` · Δ ${pct}` : '') +
+                      (markNote ? ` · ${markNote}` : '')
                     }
                   >
                     {shown}
+                    {markNote && <sup className={styles.propMark}>*</sup>}
                   </span>
                 )}
               </span>

@@ -387,6 +387,14 @@
   animation: prop-flash 0.45s ease-out;
 }
 
+// the value hides more than it shows (multi-effect material, or an
+// item total across slots) — the tooltip explains
+.propMark {
+  color: var(--text-secondary);
+  font-size: 0.7em;
+  margin-inline-start: 1px;
+}
+
 @keyframes prop-flash {
   from {
     background: color-mix(in srgb, var(--accent) 35%, transparent);
