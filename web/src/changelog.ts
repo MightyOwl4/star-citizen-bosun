@@ -24,6 +24,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.7.1',
+    date: '2026-09-09',
+    title: 'Numbers that mean something',
+    sections: [
+      {
+        heading: 'Crafting',
+        items: [
+          'The wishlist’s per-property value now speaks each item’s language: armor answers in resulting stats (46% mitigation, 116 °C), guns in theirs — fire rate in RPM, damage per shot in the weapon’s dominant type, recoil in degrees and seconds — matching the crafting configurator digit for digit. The value follows the chevron you hover, as before.',
+          'A small * marks values that hide more than they show — a material moving several stats at once (a frame turning all three recoil axes), or a total summed across materials; the tooltip points at the crafting configurator for the full picture.',
+          'Editing a preset now reaches the wishlist without a full reload — a precise ↔ range flip reshapes the ladders the moment you look.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.7.0',
     date: '2026-09-08',
     title: 'The Locker',
