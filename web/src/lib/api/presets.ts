@@ -9,6 +9,18 @@ import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
 import type { CraftPresetRow, CraftPresetValueRow } from '@/types/materials';
 
+/** presets feed two caches: the configurator's per-item read and the
+ * wishlist's all-presets read — every mutation refreshes both (a mode
+ * flip must reshape the wishlist ladders without a full reload) */
+function presetsChanged(
+  qc: import('@tanstack/react-query').QueryClient,
+  userId: string,
+  itemUuid: string,
+): void {
+  void qc.invalidateQueries({ queryKey: queryKeys.presets(userId, itemUuid) });
+  void qc.invalidateQueries({ queryKey: queryKeys.wishlistPresets(userId) });
+}
+
 function unwrap<T>(result: { data: T | null; error: { message: string } | null }): T {
   if (result.error) throw new Error(result.error.message);
   if (result.data === null) throw new Error('empty response');
@@ -148,7 +160,7 @@ export function useSavePreset() {
       return presetId;
     },
     onSuccess: (_d, input) =>
-      qc.invalidateQueries({ queryKey: queryKeys.presets(userId, input.itemUuid) }),
+      presetsChanged(qc, userId, input.itemUuid),
   });
 }
 
@@ -167,7 +179,7 @@ export function useRenamePreset() {
       );
     },
     onSuccess: (_d, input) =>
-      qc.invalidateQueries({ queryKey: queryKeys.presets(userId, input.itemUuid) }),
+      presetsChanged(qc, userId, input.itemUuid),
   });
 }
 
@@ -197,7 +209,7 @@ export function useSetDefaultPreset() {
       }
     },
     onSuccess: (_d, input) =>
-      qc.invalidateQueries({ queryKey: queryKeys.presets(userId, input.itemUuid) }),
+      presetsChanged(qc, userId, input.itemUuid),
   });
 }
 
@@ -211,6 +223,6 @@ export function useDeletePreset() {
       );
     },
     onSuccess: (_d, input) =>
-      qc.invalidateQueries({ queryKey: queryKeys.presets(userId, input.itemUuid) }),
+      presetsChanged(qc, userId, input.itemUuid),
   });
 }
