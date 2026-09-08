@@ -93,7 +93,7 @@ export interface WishlistPreset {
 export function useAllPresets() {
   const userId = currentUserId();
   return useQuery({
-    queryKey: [...queryKeys.wishlist(userId), 'presets'] as const,
+    queryKey: queryKeys.wishlistPresets(userId),
     queryFn: async (): Promise<WishlistPreset[]> => {
       const heads = await fetchAllPages<{
         id: number;

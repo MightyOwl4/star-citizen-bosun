@@ -105,6 +105,9 @@ export const queryKeys = {
   integrations: (userId: string) => ['integrations', userId] as const,
   settings: (userId: string) => ['settings', userId] as const,
   wishlist: (userId: string) => ['wishlist', userId] as const,
+  // every preset with values, the wishlist's one read — preset
+  // mutations must invalidate BOTH this and their per-item key
+  wishlistPresets: (userId: string) => ['wishlist', userId, 'presets'] as const,
   craftLog: (userId: string) => ['craftLog', userId] as const,
   // Locker (035): the worn loadout is a kit row; slots covers every
   // kit's rows in one read (RLS-scoped), the page slices it
