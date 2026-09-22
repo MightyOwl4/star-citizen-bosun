@@ -10,7 +10,7 @@ import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
 import { Segmented } from '@/components/Segmented/Segmented';
 import { formatAuec } from '@/lib/auec';
 import { useDeleteTrade, useTrades, type Trade } from '@/lib/api/trade';
-import { filterTradeLog, tradeBalances, tradePatch } from '@/lib/trade';
+import { filterTradeLog, peerAliases, tradeBalances, tradePatch } from '@/lib/trade';
 import { displayMaterialName } from '@/lib/elementCodes';
 import { fuzzyFilter } from '@/lib/fuzzy';
 import type { ItemRow, LocationRow, MaterialRow } from '@/types/crafting';
@@ -30,6 +30,11 @@ export function TradeLogView({
   locationsByUuid: Map<string, LocationRow>;
 }) {
   const { data: trades = [], isPending } = useTrades();
+  // screenshot mode: real handles swap for stable "Trader N" aliases
+  const [anonymize, setAnonymize] = useState(false);
+  const aliases = useMemo(() => peerAliases(trades), [trades]);
+  const peerShown = (handle: string) =>
+    anonymize ? (aliases.get(handle) ?? 'Trader ?') : handle;
   const del = useDeleteTrade();
   const [deleteFor, setDeleteFor] = useState<number | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -219,6 +224,14 @@ export function TradeLogView({
     <section className={styles.panel}>
       <div className={styles.head}>
         <h3 className={styles.title}>Trade log</h3>
+        <button
+          className={anonymize ? styles.anonBtnOn : styles.anonBtn}
+          title="hide trading partners' handles — screenshot-safe"
+          aria-pressed={anonymize}
+          onClick={() => setAnonymize((v) => !v)}
+        >
+          🕶 anonymize
+        </button>
         <span
           className={
             balances.total > 0
@@ -268,7 +281,7 @@ export function TradeLogView({
             </span>
             <span className={styles.facility}>
               {FACILITY_LABEL[t.facility]}
-              {t.peer_handle && <span className={styles.peer}>{t.peer_handle}</span>}
+              {t.peer_handle && <span className={styles.peer}>{peerShown(t.peer_handle)}</span>}
             </span>
             {t.location_uuid && (
               <span className={styles.place}>
