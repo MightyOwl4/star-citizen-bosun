@@ -11,16 +11,19 @@ import styles from './EquipDialog.module.scss';
 
 export function StowKitDialog({
   locations,
+  initialName = '',
   busy,
   onConfirm,
   onClose,
 }: {
   locations: LocationRow[];
+  /** the worn outfit's name, when it has one — the kit inherits it */
+  initialName?: string;
   busy: boolean;
   onConfirm: (name: string, locationUuid: string) => Promise<void>;
   onClose: () => void;
 }) {
-  const [name, setName] = useState('');
+  const [name, setName] = useState(initialName);
   const [location, setLocation] = useState<LocationRow | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
