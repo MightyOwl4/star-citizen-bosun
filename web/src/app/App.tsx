@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { Layout } from '@/app/Layout';
+import { focusRevalidate } from '@/lib/query';
 import { SectionRedirect } from '@/lib/sectionMemory';
 import { SignInGate } from '@/components/SignInGate/SignInGate';
 import { useAuth } from '@/lib/auth';
@@ -44,6 +45,19 @@ export function App() {
   // Re-key the whole route tree on the acting user so every mounted
   // page re-reads currentUserId() after sign-in/out.
   const { userId } = useAuth();
+  // another tab may have edited user data while this one napped —
+  // regaining focus revalidates everything user-scoped
+  useEffect(() => {
+    const onFocus = () => {
+      if (document.visibilityState === 'visible') focusRevalidate();
+    };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onFocus);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onFocus);
+    };
+  }, []);
   return (
     <Routes key={userId}>
       <Route element={<Layout />}>

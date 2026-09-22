@@ -34,6 +34,31 @@ export const queryClient = new QueryClient({
   },
 });
 
+// ---- cross-tab freshness (2026-09-16) -------------------------------
+// User data can change from ANOTHER tab (a preset delete on the
+// crafting page cascading into wishes) and staleTime would sit on the
+// stale view for a minute. On tab focus every user-scoped cache is
+// marked stale and active queries refetch; versioned snapshots and
+// cron-written globals stay put. Structural sharing keeps unchanged
+// payloads referentially identical, so views can tell a real change
+// from a mere refetch — the wishlist's refresh pulse keys off this.
+const STATIC_ROOTS = new Set(['crafting', 'gameVersions', 'prices', 'puVersions', 'sharedShip']);
+let focusSyncAt = 0;
+
+/** ms since the last focus revalidation — Infinity before the first */
+export function sinceFocusSync(): number {
+  return focusSyncAt === 0 ? Infinity : Date.now() - focusSyncAt;
+}
+
+/** call on window focus / tab becoming visible */
+export function focusRevalidate(): void {
+  if (Date.now() - focusSyncAt < 10_000) return; // gentle throttle
+  focusSyncAt = Date.now();
+  void queryClient.invalidateQueries({
+    predicate: (q) => !STATIC_ROOTS.has(String(q.queryKey[0])),
+  });
+}
+
 /**
  * Central query-key factory — never hand-write a key array in a hook.
  * Crafting keys are version-scoped (FR-012/013): the selected game

@@ -32,6 +32,9 @@ export interface WishlistEntryRow {
   /** 0 must-have · 1 desired · 2 nice-to-have */
   tier: number;
   position: number;
+  /** entries born together from the armor-set fan-out share one id
+   * (00060) — the delete-the-set offer keys off it */
+  set_group: string | null;
 }
 
 export interface WishlistOffsetRow {
@@ -56,7 +59,7 @@ export function useWishlist() {
       const entries = await fetchAllPages<WishlistEntryRow>((from, to) =>
         supabase
           .from('wishlist_entries')
-          .select('id, blueprint_uuid, preset_id, count, crafted_count, last_crafted_at, archived_at, tier, position')
+          .select('id, blueprint_uuid, preset_id, count, crafted_count, last_crafted_at, archived_at, tier, position, set_group')
           .eq('user_id', userId)
           .is('archived_at', null)
           .order('tier')
@@ -140,7 +143,12 @@ export function useAddWishlistEntry() {
   const userId = currentUserId();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { blueprintUuid: string; presetId: number | null }) => {
+    mutationFn: async (input: {
+      blueprintUuid: string;
+      presetId: number | null;
+      /** stamp for entries created together by the set fan-out */
+      setGroup?: string;
+    }) => {
       // append at the end of the default tier (desired)
       const last = unwrap<Array<{ position: number }>>(
         await supabase
@@ -160,6 +168,7 @@ export function useAddWishlistEntry() {
             preset_id: input.presetId,
             tier: 1,
             position: (last[0]?.position ?? -1) + 1,
+            set_group: input.setGroup ?? null,
           })
           .select('id'),
       );

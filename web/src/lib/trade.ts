@@ -436,6 +436,26 @@ export function filterTradeLog<
   return out;
 }
 
+// ---- peer anonymization ---------------------------------------------
+
+/**
+ * Screenshot mode: every distinct peer handle becomes "Trader N",
+ * numbered by first appearance in the given order. Build it over the
+ * FULL ledger, not the filtered slice, so filters never renumber a
+ * peer mid-session.
+ */
+export function peerAliases(
+  trades: Array<{ peer_handle: string | null }>,
+): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const t of trades) {
+    if (t.peer_handle && !out.has(t.peer_handle)) {
+      out.set(t.peer_handle, `Trader ${out.size + 1}`);
+    }
+  }
+  return out;
+}
+
 // ---- trade balance --------------------------------------------------
 
 export interface BalanceTrade {

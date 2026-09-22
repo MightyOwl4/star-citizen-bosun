@@ -16,12 +16,15 @@ import {
   useSlotOptions,
 } from '@/lib/api/crafting';
 import { useBlueprintFlags, useSetBlueprintFlags } from '@/lib/api/blueprintFlags';
-import { useAddWishlistEntry } from '@/lib/api/wishlist';
+import { useAddWishlistEntry, useWishlist } from '@/lib/api/wishlist';
 import { useIntegration } from '@/lib/api/integrations';
 import { useAllQualityTiers, useHoldings } from '@/lib/api/materials';
 import { uniqueItemByCommodity } from '@/lib/wishlistAllocation';
+import { mapPresetToSibling, setSiblingsOf } from '@/lib/armorSet';
 import { storageLocationsOf } from '@/lib/locationPicker';
 import { CraftItemDialog, type CraftSlotLine } from './CraftItemDialog';
+import { WishlistSetDialog, type SetPieceRow } from './WishlistSetDialog';
+import { PresetDeleteDialog } from './PresetDeleteDialog';
 import {
   useCraftPresets,
   useDeletePreset,
@@ -218,6 +221,37 @@ export function CraftingDetailPage() {
   // after its preset lands
   const addToWishlist = useAddWishlistEntry();
   const [wishlistedIds, setWishlistedIds] = useState<ReadonlySet<number>>(new Set());
+  // a preset targeted by open wishes can't just vanish (00060) — the
+  // delete flow shows the blast radius and takes the wishes down first
+  const { data: wishlistData } = useWishlist();
+  const [presetDelete, setPresetDelete] = useState<CraftPreset | null>(null);
+
+  // armor-set fan-out: the same key family = the suit's pieces
+  const setSize = useMemo(
+    () => (bp ? setSiblingsOf(bp, blueprints).length : 0),
+    [bp, blueprints],
+  );
+  const [setDialog, setSetDialog] = useState<{
+    preset: CraftPreset;
+    pieces: SetPieceRow[];
+  } | null>(null);
+  const openSetDialog = (p: CraftPreset) => {
+    if (!bp) return;
+    const optionsOf = (uuid: string) => options.filter((o) => o.blueprint_uuid === uuid);
+    const src = optionsOf(bp.uuid);
+    const pieces = setSiblingsOf(bp, blueprints).flatMap((sib): SetPieceRow[] => {
+      const item = itemsByUuid.get(sib.output_item_uuid);
+      if (!item) return [];
+      const isSource = sib.uuid === bp.uuid;
+      return [{
+        bp: sib,
+        item,
+        values: isSource ? p.values : mapPresetToSibling(p.values, src, optionsOf(sib.uuid)),
+        isSource,
+      }];
+    });
+    setSetDialog({ preset: p, pieces });
+  };
   const initializedFor = useRef<string | null>(null);
 
   // Baseline = the T3 constant (bracket 700–799): reasonably accessible
@@ -1012,12 +1046,30 @@ export function CraftingDetailPage() {
                 >
                   {wishlistedIds.has(p.id) ? '✓ wishlisted' : '+ Wishlist'}
                 </button>
+                {setSize > 1 && (
+                  <button
+                    className={styles.presetBtn}
+                    title="wishlist every piece of this armor set — the preset carries onto each"
+                    onClick={() => openSetDialog(p)}
+                  >
+                    + Set…
+                  </button>
+                )}
                 <button
                   className={styles.presetDelete}
                   title="delete preset"
                   onClick={() => {
-                    deletePreset.mutate({ itemUuid: output.uuid, presetId: p.id });
-                    if (isLinked) setLinkedId(null);
+                    const openRefs = (wishlistData?.entries ?? []).filter(
+                      (e) => e.preset_id === p.id && e.crafted_count < e.count,
+                    );
+                    if (wishlistData !== undefined && openRefs.length === 0) {
+                      deletePreset.mutate({ itemUuid: output.uuid, presetId: p.id });
+                      if (isLinked) setLinkedId(null);
+                    } else {
+                      // open wishes target it (or the list is still
+                      // loading) — the dialog spells out the cost
+                      setPresetDelete(p);
+                    }
                   }}
                 >
                   ✕
@@ -1060,6 +1112,24 @@ export function CraftingDetailPage() {
       </aside>
       </div>
 
+      {presetDelete && (
+        <PresetDeleteDialog
+          preset={presetDelete}
+          blueprints={blueprints}
+          itemsByUuid={itemsByUuid}
+          onDeleted={() => {
+            if (linkedId === presetDelete.id) setLinkedId(null);
+          }}
+          onClose={() => setPresetDelete(null)}
+        />
+      )}
+      {setDialog && (
+        <WishlistSetDialog
+          preset={setDialog.preset}
+          pieces={setDialog.pieces}
+          onClose={() => setSetDialog(null)}
+        />
+      )}
       {craftOpen && (
         <CraftItemDialog
           itemName={output.name}

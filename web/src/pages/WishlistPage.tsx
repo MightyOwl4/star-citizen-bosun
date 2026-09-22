@@ -6,7 +6,8 @@
  * and pricing answers both "what does the gap cost to buy" and "what
  * is the product worth", per click for range presets.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { sinceFocusSync } from '@/lib/query';
 import { Link, Navigate, NavLink, useParams } from 'react-router';
 import { useArchiveWishlistEntry } from '@/lib/api/craftLog';
 import { CraftLogView } from './CraftLogView';
@@ -105,6 +106,29 @@ export function WishlistPage() {
   const estimatesQ = useMarketEstimates();
   const locationsQ = useLocations(versionId);
   const archive = useArchiveWishlistEntry();
+
+  // a focus revalidation that actually changed something announces
+  // itself — structural sharing means a NEW reference IS a real
+  // change, and only changes landing right after a tab focus pulse
+  // (own in-page mutations stay quiet)
+  const [refreshPulse, setRefreshPulse] = useState(false);
+  const seenData = useRef<{ w: unknown; p: unknown; h: unknown } | null>(null);
+  useEffect(() => {
+    const now = { w: wishlistQ.data, p: presetsQ.data, h: holdingsQ.data };
+    const prev = seenData.current;
+    seenData.current = now;
+    if (prev === null) return;
+    const changed = (['w', 'p', 'h'] as const).some(
+      (k) => prev[k] !== undefined && now[k] !== undefined && prev[k] !== now[k],
+    );
+    if (changed && sinceFocusSync() < 5_000) setRefreshPulse(true);
+  }, [wishlistQ.data, presetsQ.data, holdingsQ.data]);
+  useEffect(() => {
+    if (!refreshPulse) return;
+    const t = setTimeout(() => setRefreshPulse(false), 1200);
+    return () => clearTimeout(t);
+  }, [refreshPulse]);
+  const pageClass = refreshPulse ? `${styles.page} ${styles.pageRefreshed}` : styles.page;
   const blueprints = blueprintsQ.data ?? [];
   const items = itemsQ.data ?? [];
   const materials = materialsQ.data ?? [];
@@ -291,7 +315,7 @@ export function WishlistPage() {
 
   if (calculating) {
     return (
-      <div className={styles.page}>
+      <div className={pageClass}>
         {tabs}
         <Loading label="calculating …" />
       </div>
@@ -302,7 +326,7 @@ export function WishlistPage() {
     const locationsByUuid = new Map((locationsQ.data ?? []).map((l) => [l.uuid, l]));
     const materialsByUuid = new Map(materials.map((m) => [m.uuid, m]));
     return (
-      <div className={styles.page}>
+      <div className={pageClass}>
         {tabs}
         <CraftLogView
           itemsByUuid={itemsByUuid}
@@ -317,7 +341,7 @@ export function WishlistPage() {
   }
 
   return (
-    <div className={styles.page}>
+    <div className={pageClass}>
       {tabs}
       {resolved.length === 0 && (
         <p className={styles.hint}>

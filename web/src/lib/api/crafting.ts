@@ -108,7 +108,7 @@ export function useBlueprints(versionId: number | null) {
         supabase
           .from('blueprints')
           .select(
-            'uuid, output_item_uuid, craft_time_seconds, is_available_by_default, unlocking_missions_count, fab_type, fab_subtype',
+            'uuid, key, output_item_uuid, craft_time_seconds, is_available_by_default, unlocking_missions_count, fab_type, fab_subtype',
           )
           .eq('game_version_id', versionId)
           .order('uuid')

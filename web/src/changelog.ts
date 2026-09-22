@@ -24,6 +24,34 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.7.2',
+    date: '2026-09-22',
+    title: 'Suit up',
+    sections: [
+      {
+        heading: 'Crafting',
+        items: [
+          'Wishlist a whole armor set in one click: “+ Set…” on any saved preset finds the suit’s pieces (paint variants stay separate sets), carries the preset onto each, and adds the entries together — pieces already planned under the same preset name sit unchecked, while the same set under a different preset counts as a new build.',
+          'Deleting a preset can no longer silently retarget a wish: a preset that is the live target of open wishes now asks first and takes those wishes with it — including the offer to take a whole set’s wishes and presets down in one confirmed sweep. The guard lives in the database, not just the UI.',
+          'The wishlist keeps up across browser tabs: coming back to the tab revalidates your data, and a soft wash over the page marks the moment something actually changed elsewhere.',
+        ],
+      },
+      {
+        heading: 'Locker',
+        items: [
+          'Attachment tiles introduce themselves: the photo rides the top of the tile with the attachment’s name underneath — no more telling suppressors apart by silhouette.',
+          'The outfit you wear can carry a name without being stowed anywhere — name it right beside the Worn title. Stowing it later inherits the name, and equipping a kit stamps the kit’s name onto what you now wear.',
+        ],
+      },
+      {
+        heading: 'Trade',
+        items: [
+          'An anonymize switch on the trade log: partners show as “Trader 1, Trader 2, …” — stable across filters — so a screenshot exposes no handles.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.7.1',
     date: '2026-09-09',
     title: 'Numbers that mean something',

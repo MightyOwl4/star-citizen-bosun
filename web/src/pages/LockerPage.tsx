@@ -60,11 +60,12 @@ function RailTile({
         onClick={onEquip}
       >
         {equipped ? (
-          item?.image_url ? (
-            <img className={styles.railPhoto} src={item.image_url} alt="" loading="lazy" />
-          ) : (
+          <>
+            {item?.image_url && (
+              <img className={styles.railPhoto} src={item.image_url} alt="" loading="lazy" />
+            )}
             <span className={styles.railName}>{equipped.name}</span>
-          )
+          </>
         ) : (
           <span className={styles.railLabel}>{slot.name}</span>
         )}
@@ -276,6 +277,9 @@ export function LockerPage() {
   const [equipSlot, setEquipSlot] = useState<SlotView | null>(null);
   const [unequipSlot, setUnequipSlot] = useState<SlotView | null>(null);
   const [stowing, setStowing] = useState(false);
+  // the worn outfit takes a name in place — no stowing required
+  const [wornNaming, setWornNaming] = useState(false);
+  const [wornNameText, setWornNameText] = useState('');
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameText, setRenameText] = useState('');
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -369,7 +373,37 @@ export function LockerPage() {
       </p>
       <div className={styles.grid}>
         <section className={styles.panel}>
-          <h3 className={styles.panelTitle}>Worn</h3>
+          <div className={styles.wornHead}>
+            <h3 className={styles.panelTitle}>Worn</h3>
+            {wornKit && wornNaming ? (
+              <input
+                className={styles.wornNameInput}
+                value={wornNameText}
+                autoFocus
+                placeholder="outfit name — “bunker heavy”… (empty clears)"
+                onChange={(e) => setWornNameText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    renameKit.mutate({ id: wornKit.id, name: wornNameText });
+                    setWornNaming(false);
+                  }
+                  if (e.key === 'Escape') setWornNaming(false);
+                }}
+                onBlur={() => setWornNaming(false)}
+              />
+            ) : wornKit && (wornKit.name !== '' || worn > 0) ? (
+              <button
+                className={wornKit.name ? styles.wornName : styles.wornNameGhost}
+                title="name what you wear — no stowing needed; stowing it later carries the name over"
+                onClick={() => {
+                  setWornNameText(wornKit.name);
+                  setWornNaming(true);
+                }}
+              >
+                {wornKit.name ? `“${wornKit.name}”` : 'name this outfit…'}
+              </button>
+            ) : null}
+          </div>
           <p className={styles.hint}>
             what your character carries — equipping from Stash moves the unit onto you
           </p>
@@ -510,7 +544,13 @@ export function LockerPage() {
                           title="wear this kit; what you wear now lands loose at its location"
                           onClick={() => {
                             setError(null);
-                            equipKit.mutate(kit.id, { onError: (e) => setError(e.message) });
+                            equipKit.mutate(kit.id, {
+                              // the worn outfit now IS this kit — take its name
+                              onSuccess: () => {
+                                if (wornKit) renameKit.mutate({ id: wornKit.id, name: kit.name });
+                              },
+                              onError: (e) => setError(e.message),
+                            });
                           }}
                         >
                           Equip
@@ -523,7 +563,13 @@ export function LockerPage() {
                           title="your worn gear moves into this kit, at its location"
                           onClick={() => {
                             setError(null);
-                            stowWorn.mutate(kit.id, { onError: (e) => setError(e.message) });
+                            stowWorn.mutate(kit.id, {
+                              // the set moved into a kit with its own name
+                              onSuccess: () => {
+                                if (wornKit?.name) renameKit.mutate({ id: wornKit.id, name: '' });
+                              },
+                              onError: (e) => setError(e.message),
+                            });
                           }}
                         >
                           Stow worn here
@@ -558,10 +604,13 @@ export function LockerPage() {
       {stowing && (
         <StowKitDialog
           locations={storageLocations}
+          initialName={wornKit?.name ?? ''}
           busy={createKit.isPending || stowWorn.isPending}
           onConfirm={async (name, locationUuid) => {
             const kitId = await createKit.mutateAsync({ name, locationUuid });
             await stowWorn.mutateAsync(kitId);
+            // the name traveled into the kit — worn is bare again
+            if (wornKit?.name) await renameKit.mutateAsync({ id: wornKit.id, name: '' });
             setStowing(false);
           }}
           onClose={() => setStowing(false)}

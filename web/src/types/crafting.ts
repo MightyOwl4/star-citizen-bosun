@@ -96,6 +96,9 @@ export interface ItemRow {
 
 export interface BlueprintRow {
   uuid: string;
+  /** the game's blueprint key — encodes the armor-set family
+   * (BP_CRAFT_<family>_<piece>_<variant>), see lib/armorSet.ts */
+  key: string;
   output_item_uuid: string;
   craft_time_seconds: number;
   is_available_by_default: boolean;

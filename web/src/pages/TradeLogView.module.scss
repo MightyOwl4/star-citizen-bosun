@@ -19,6 +19,16 @@
   font-size: 0.92rem;
 }
 
+// screenshot mode: while on, peers render as "Trader N"
+.anonBtn,
+.anonBtnOn {
+  @include mixins.chip;
+}
+
+.anonBtnOn {
+  @include mixins.chip-active;
+}
+
 .balancePlus,
 .balanceMinus,
 .balanceZero {

@@ -5,6 +5,7 @@ import {
   cargoPickValid,
   lineAmount,
   filterTradeLog,
+  peerAliases,
   planCargoDecrements,
   resolveBuyPrice,
   resolveSellPrice,
@@ -289,6 +290,24 @@ describe('filterTradeLog', () => {
     expect(
       filterTradeLog(trades, { from: null, to: null, facility: null, subjects: [] }),
     ).toHaveLength(3);
+  });
+});
+
+describe('peerAliases', () => {
+  it('numbers distinct handles by first appearance, repeats keep their alias', () => {
+    const m = peerAliases([
+      { peer_handle: 'Xeno_Hauler' },
+      { peer_handle: null },
+      { peer_handle: 'OreBaron' },
+      { peer_handle: 'Xeno_Hauler' },
+    ]);
+    expect(m.get('Xeno_Hauler')).toBe('Trader 1');
+    expect(m.get('OreBaron')).toBe('Trader 2');
+    expect(m.size).toBe(2);
+  });
+
+  it('empty ledger yields an empty map', () => {
+    expect(peerAliases([]).size).toBe(0);
   });
 });
 
