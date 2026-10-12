@@ -1,13 +1,15 @@
 /**
- * The patch-roll wizard (016, tightened 2026-08-13). A minor SC
- * version wipes part of the player's possessions and consolidates the
- * rest at the chosen home location; this dialog mirrors that in one
- * confirmed transaction (roll_patch). The target patch is NOT a
- * choice — the roll always moves the profile to the LIVE version the
- * feed reported; the only entry point is the patch banner. Defaults
- * follow game reality — materials lost, gems and items survive — but
- * every group is a checkbox, because the game's edges are buggy and
- * Bosun records what actually happened.
+ * The patch-roll wizard (016, tightened 2026-08-13; any-version
+ * 2026-10-12). An SC version bump — point releases included — may
+ * wipe part of the player's possessions and consolidate the rest at
+ * the chosen home location; this dialog mirrors that in one confirmed
+ * transaction (roll_patch). The target version is NOT a choice — the
+ * roll always moves the profile to the LIVE version the feed
+ * reported; entry points are the patch banner and Settings › Patch
+ * day. Every group is a checkbox because wipes vary by patch (4.10
+ * took the ore, 4.10.2 left it but ate crafted guns) — Bosun records
+ * what actually happened. "Leave as is" adopts the version without
+ * touching a single row, for patches that changed nothing.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { LocationPicker } from '@/components/LocationPicker/LocationPicker';
@@ -46,7 +48,9 @@ export function PatchRollDialog({
   const roll = useRollPatch();
 
   const [home, setHome] = useState<LocationRow | null>(null);
-  const [deleteMaterials, setDeleteMaterials] = useState(true);
+  // unchecked by default since 4.10.2 proved point patches can spare
+  // the ore — the operator ticks what the patch actually took
+  const [deleteMaterials, setDeleteMaterials] = useState(false);
   const [deleteGems, setDeleteGems] = useState(false);
   const [resetWishlist, setResetWishlist] = useState(false);
   const [partsStayAboard, setPartsStayAboard] = useState(true);
@@ -98,6 +102,13 @@ export function PatchRollDialog({
     [holdings, shipIds],
   );
   const activeTransits = transits.filter((t) => t.status === 'in_transit').length;
+
+  // the opt-out: the profile adopts the version, no row is touched —
+  // for patches that left this player's possessions alone
+  const leaveAsIs = () => {
+    setPref('currentPatch', toPatch);
+    onClose();
+  };
 
   const submit = async () => {
     if (!home) return;
@@ -175,15 +186,22 @@ export function PatchRollDialog({
         ) : (
           <>
             <p className={styles.note}>
-              A minor SC version wipes consumables and ores and consolidates every
-              survivor at your chosen home location. Nothing changes until you confirm.
+              A patch may wipe part of your possessions and consolidates every
+              survivor at your chosen home location. Every step below is optional —
+              nothing changes until you confirm.
             </p>
 
             <div className={styles.row}>
               <span className={styles.label}>Patch</span>
-              <span className={styles.mono}>{fromPatch}</span>
-              <span className={styles.arrow}>→</span>
-              <span className={styles.mono}>{toPatch}</span>
+              {fromPatch !== toPatch ? (
+                <>
+                  <span className={styles.mono}>{fromPatch}</span>
+                  <span className={styles.arrow}>→</span>
+                  <span className={styles.mono}>{toPatch}</span>
+                </>
+              ) : (
+                <span className={styles.mono}>{toPatch}</span>
+              )}
             </div>
 
             <div className={styles.row}>
@@ -205,7 +223,9 @@ export function PatchRollDialog({
                   onChange={(e) => setDeleteMaterials(e.target.checked)}
                 />
                 materials are lost{' '}
-                <span className={styles.meta}>ores and refined — the patch takes them</span>
+                <span className={styles.meta}>
+                  ores and refined — 4.10 took them, 4.10.2 didn&apos;t; tick if yours vanished
+                </span>
               </label>
               <label className={styles.check}>
                 <input
@@ -281,6 +301,11 @@ export function PatchRollDialog({
                 <span className={styles.note}>
                   every change lands in the holdings audit log
                 </span>
+              )}
+              {fromPatch !== toPatch && (
+                <button className={styles.leaveBtn} disabled={busy} onClick={leaveAsIs}>
+                  Leave as is
+                </button>
               )}
               <button
                 className={styles.primaryBtn}

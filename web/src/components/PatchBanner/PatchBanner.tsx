@@ -1,19 +1,21 @@
 /**
- * The patch gate (016, tightened 2026-08-13): the user's tracked
- * patch is ASSIGNED — a new profile silently adopts the current LIVE
- * version, and from then on the only way it moves is the roll. When
- * the feed shows a newer LIVE version, a site-wide warning appears
- * and stays until the user rolls (the roll doubles as "yes, I logged
- * in and picked my home location"). No dismissal, no free-text patch,
- * no Settings backdoor. Signed-out visitors have no profile to roll,
- * so the banner stays quiet.
+ * The patch gate (016, tightened 2026-08-13; any-version 2026-10-12):
+ * the user's tracked version is ASSIGNED — a new profile silently
+ * adopts the current LIVE version, and from then on it only moves
+ * through the roll dialog. The gate fires on ANY version bump, point
+ * releases included — 4.10.2 wiped like a major while the old
+ * major.minor gate stayed shut. The banner stays until the user
+ * either rolls or picks "Leave as is" in the dialog (a recorded
+ * choice, not a snooze); Settings › Patch day reopens the wizard
+ * after the fact. No free-text patch. Signed-out visitors have no
+ * profile to roll, so the banner stays quiet.
  */
 import { useEffect, useState } from 'react';
 import { WarnTriangleIcon } from '@/components/Icons/Icons';
 import { usePreferences, useSettings } from '@/app/settings';
 import { usePuVersions } from '@/lib/api/patch';
 import { useAuth } from '@/lib/auth';
-import { patchNewer, patchOf } from '@/lib/patch';
+import { buildNewer } from '@/lib/patch';
 import { PatchRollDialog } from '@/pages/PatchRollDialog';
 import styles from './PatchBanner.module.scss';
 
@@ -24,18 +26,19 @@ export function PatchBanner() {
   const { data: feed } = usePuVersions();
   const [open, setOpen] = useState(false);
 
-  const livePatch = feed?.current ? patchOf(feed.current.version) : '';
+  // the FULL feed version ("4.10.2") — point releases wipe too
+  const liveVersion = feed?.current?.version.trim() ?? '';
   const tracked = prefs.currentPatch;
 
-  // a new profile adopts the current patch — assignment, not choice
+  // a new profile adopts the current version — assignment, not choice
   useEffect(() => {
-    if (!session || !livePatch || tracked !== '') return;
-    setPref('currentPatch', livePatch);
+    if (!session || !liveVersion || tracked !== '') return;
+    setPref('currentPatch', liveVersion);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- setPref is stable enough; re-running on its identity would re-assign
-  }, [session, livePatch, tracked]);
+  }, [session, liveVersion, tracked]);
 
-  if (!session || !livePatch || !tracked) return null;
-  if (!patchNewer(livePatch, tracked)) return null;
+  if (!session || !liveVersion || !tracked) return null;
+  if (!buildNewer(liveVersion, tracked)) return null;
 
   const since = feed?.current?.seen_at
     ? new Date(feed.current.seen_at).toLocaleDateString()
@@ -46,7 +49,7 @@ export function PatchBanner() {
       <div className={styles.banner}>
         <WarnTriangleIcon size={22} className={styles.warnIcon} />
         <span className={styles.text}>
-          Patch <span className={styles.mono}>{livePatch}</span> is live
+          Patch <span className={styles.mono}>{liveVersion}</span> is live
           {since && ` (since ${since})`} — roll your Bosun profile to catch up.
         </span>
         <button className={styles.rollBtn} onClick={() => setOpen(true)}>
@@ -56,7 +59,7 @@ export function PatchBanner() {
       {open && (
         <PatchRollDialog
           fromPatch={tracked}
-          toPatch={livePatch}
+          toPatch={liveVersion}
           onClose={() => setOpen(false)}
         />
       )}

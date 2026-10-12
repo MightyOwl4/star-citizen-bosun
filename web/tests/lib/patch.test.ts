@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { CRAFTING_SINCE, patchNewer, patchOf, patchRange, samePatch } from '@/lib/patch';
+import {
+  CRAFTING_SINCE,
+  buildNewer,
+  patchNewer,
+  patchOf,
+  patchRange,
+  samePatch,
+} from '@/lib/patch';
 
 describe('patchOf — patch identity is the short version', () => {
   it('extracts the short version from a full build string', () => {
@@ -52,6 +59,34 @@ describe('patchNewer — the banner only fires forward', () => {
   it('junk raises nothing', () => {
     expect(patchNewer('EPTU-weird', '4.9')).toBe(false);
     expect(patchNewer('4.10', '')).toBe(false);
+  });
+});
+
+describe('buildNewer — the gate fires on ANY version bump', () => {
+  it('a point release is newer (4.10.2 wiped like a major)', () => {
+    expect(buildNewer('4.10.2', '4.10.1')).toBe(true);
+    expect(buildNewer('4.10.2', '4.10')).toBe(true); // legacy short pref
+    expect(buildNewer('4.10.1', '4.10.2')).toBe(false);
+  });
+
+  it('same version is not newer', () => {
+    expect(buildNewer('4.10.2', '4.10.2')).toBe(false);
+  });
+
+  it('majors and minors still count, numerically', () => {
+    expect(buildNewer('4.11', '4.10.2')).toBe(true);
+    expect(buildNewer('5.0', '4.10.2')).toBe(true);
+    expect(buildNewer('4.10', '4.9.1')).toBe(true); // lexical would say false
+  });
+
+  it('full build strings compare by their version prefix', () => {
+    expect(buildNewer('4.10.2', '4.10.1-LIVE.12660092')).toBe(true);
+    expect(buildNewer('4.10.2', '4.10.2-LIVE.12775000')).toBe(false);
+  });
+
+  it('junk raises nothing', () => {
+    expect(buildNewer('EPTU-weird', '4.10.1')).toBe(false);
+    expect(buildNewer('4.10.2', '')).toBe(false);
   });
 });
 

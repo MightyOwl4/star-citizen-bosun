@@ -16,6 +16,16 @@ describe('currentBuildFor — what recorded_build stamps', () => {
     expect(currentBuildFor('4.9.0-LIVE.12232306', '4.10')).toBe('4.10');
   });
 
+  it('point-release day: snapshot a point behind → stamp the tracked version', () => {
+    expect(currentBuildFor('4.10.1-LIVE.12660092', '4.10.2')).toBe('4.10.2');
+  });
+
+  it('point release synced: the full snapshot build wins again', () => {
+    expect(currentBuildFor('4.10.2-LIVE.12775000', '4.10.2')).toBe(
+      '4.10.2-LIVE.12775000',
+    );
+  });
+
   it('no snapshot at all → the preference still stamps', () => {
     expect(currentBuildFor('', '4.10')).toBe('4.10');
   });
