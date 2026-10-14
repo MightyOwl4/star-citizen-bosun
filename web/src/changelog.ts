@@ -24,6 +24,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.7.3',
+    date: '2026-10-14',
+    title: 'Point taken',
+    sections: [
+      {
+        heading: 'Patch day',
+        items: [
+          'The patch banner now watches every version bump, point releases included — 4.10.2 forced a full reset while the old gate only woke for 4.11-sized jumps. Your profile tracks the exact version it rolled to; the ledger still counts 4.10.x as one economy.',
+          'The roll wizard stops presuming: wipes vary per patch (4.10 took the ore, 4.10.2 left it), so “materials are lost” now starts unchecked and every step is optional — tick what the patch actually did.',
+          '“Leave as is”: a patch that spared you is one click to acknowledge — your profile adopts the new version and not a single row moves.',
+          'Settings grew a Patch day section: re-run the roll whenever you need — for the banner you clicked away, or the wipe Bosun never noticed.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.7.2',
     date: '2026-09-22',
     title: 'Suit up',
