@@ -7,10 +7,13 @@ import { useState } from 'react';
 import { Navigate, NavLink, useNavigate, useParams } from 'react-router';
 import { formatAuec, parseAuec } from '@/lib/auec';
 import { useIntegration } from '@/lib/api/integrations';
+import { usePuVersions } from '@/lib/api/patch';
+import { buildNewer } from '@/lib/patch';
 import { supabase } from '@/lib/supabase/client';
 import { displayHandle, useAuth } from '@/lib/auth';
 import { useSettings } from '@/app/settings';
 import { type FontScale } from '@/lib/preferences';
+import { PatchRollDialog } from '@/pages/PatchRollDialog';
 import styles from './SettingsPage.module.scss';
 
 const PROVIDER_LABEL: Record<string, string> = {
@@ -38,6 +41,8 @@ export function SettingsPage() {
   // free-typed M/k amount ("2.5M") — committed when it parses
   const [gainText, setGainText] = useState(() => formatAuec(prefs.uexMinGainAuec));
   const { data: scmdb } = useIntegration('scmdb');
+  const { data: feed } = usePuVersions();
+  const [rolling, setRolling] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
@@ -51,6 +56,14 @@ export function SettingsPage() {
   if (!session) return null; // route is gated; belt and braces
   const handle = displayHandle(session);
   const identities = session.user.identities ?? [];
+
+  // the roll's fixed target: the feed's LIVE version when it's ahead,
+  // the tracked one otherwise (a re-run after "Leave as is" or a
+  // mid-patch surprise wipe rolls in place)
+  const liveVersion = feed?.current?.version.trim() ?? '';
+  const rollTarget = buildNewer(liveVersion, prefs.currentPatch)
+    ? liveVersion
+    : prefs.currentPatch || liveVersion;
 
   const deleteAccount = async () => {
     setBusy(true);
@@ -262,6 +275,37 @@ export function SettingsPage() {
           to this account automatically.
         </p>
       </section>
+
+      <section className={styles.card}>
+        <h2 className={styles.section}>Patch day</h2>
+        <div className={styles.row}>
+          <span className={styles.prefText}>
+            <span className={styles.prefName}>
+              Tracked version{' '}
+              <span className={styles.meta}>{prefs.currentPatch || 'not set'}</span>
+            </span>
+            <span className={styles.prefHint}>
+              The game wiped or moved things and Bosun missed it — or you clicked
+              the banner away? Re-run the wizard: pick a home location, tick only
+              what actually happened.
+            </span>
+          </span>
+          <button
+            className={styles.rollBtn}
+            disabled={!rollTarget}
+            onClick={() => setRolling(true)}
+          >
+            Roll the patch…
+          </button>
+        </div>
+      </section>
+      {rolling && (
+        <PatchRollDialog
+          fromPatch={prefs.currentPatch || rollTarget}
+          toPatch={rollTarget}
+          onClose={() => setRolling(false)}
+        />
+      )}
 
       <section className={styles.dangerCard}>
         <h2 className={styles.section}>Danger zone</h2>

@@ -146,6 +146,19 @@
   font-size: 0.82rem;
 }
 
+.leaveBtn {
+  @include mixins.btn-ghost;
+
+  // first of the two footer buttons: this margin pulls the pair right
+  margin-inline-start: auto;
+  white-space: nowrap;
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+}
+
 .primaryBtn {
   @include mixins.btn-primary;
 

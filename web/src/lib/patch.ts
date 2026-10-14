@@ -22,6 +22,22 @@ const numericPatch = (s: string): number[] | null => {
   return /^\d+(\.\d+)*$/.test(p) ? p.split('.').map(Number) : null;
 };
 
+/** the leading dotted-number run of a version/build string:
+ * "4.10.1-LIVE.12660092" → [4,10,1]; junk → null */
+const numericBuild = (s: string): number[] | null => {
+  const m = /^\d+(\.\d+)*/.exec(s.trim());
+  return m ? m[0].split('.').map(Number) : null;
+};
+
+const newer = (a: number[], b: number[]): boolean => {
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const da = a[i] ?? 0;
+    const db = b[i] ?? 0;
+    if (da !== db) return da > db;
+  }
+  return false;
+};
+
 /** Is `a` a strictly newer patch than `b`? Non-numeric identities are
  * never "newer" — a junk feed value must not raise the banner. */
 /**
@@ -46,11 +62,15 @@ export function patchRange(since: string, current: string): string[] {
 export function patchNewer(a: string, b: string): boolean {
   const pa = numericPatch(a);
   const pb = numericPatch(b);
-  if (pa === null || pb === null) return false;
-  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
-    const da = pa[i] ?? 0;
-    const db = pb[i] ?? 0;
-    if (da !== db) return da > db;
-  }
-  return false;
+  return pa !== null && pb !== null && newer(pa, pb);
+}
+
+/** Is `a` a strictly newer VERSION than `b` — full precision, where
+ * patchNewer compares patch identity. A point release counts: 4.10.2
+ * is newer than 4.10.1 (and than a bare "4.10"), because CIG wipes on
+ * point releases too (4.10.2, 2026-10). Junk is never "newer". */
+export function buildNewer(a: string, b: string): boolean {
+  const pa = numericBuild(a);
+  const pb = numericBuild(b);
+  return pa !== null && pb !== null && newer(pa, pb);
 }

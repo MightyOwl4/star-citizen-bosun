@@ -5,17 +5,22 @@
  * = trust the snapshot (pre-016 behavior, and the sane default).
  */
 import { usePreferences } from '@/app/settings';
-import { patchOf, samePatch } from '@/lib/patch';
+import { buildNewer, patchOf, samePatch } from '@/lib/patch';
 
 /**
  * Prefer the snapshot's FULL build string whenever it belongs to the
- * current patch (more precise than the short version); fall back to
- * the preference when the snapshot is behind (patch day: stamp
- * "4.10" until the sync catches up).
+ * current patch AND isn't behind the tracked version (more precise
+ * than the bare version); fall back to the preference when the
+ * snapshot lags (patch day: stamp "4.10.2" until the sync catches up).
  */
 export function currentBuildFor(snapshotBuild: string, currentPatch: string): string {
   if (!currentPatch) return snapshotBuild;
-  if (snapshotBuild && samePatch(snapshotBuild, currentPatch)) return snapshotBuild;
+  if (
+    snapshotBuild &&
+    samePatch(snapshotBuild, currentPatch) &&
+    !buildNewer(currentPatch, snapshotBuild)
+  )
+    return snapshotBuild;
   return currentPatch;
 }
 
