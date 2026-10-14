@@ -1,9 +1,21 @@
-# Patch feed (feature 016): poll the UEX game_versions endpoint
-# hourly and append newly-seen LIVE versions to pu_versions (an
-# append-only rollout history; PTU is deliberately ignored).
-# Deliberately no npm — curl + psql keeps the job at seconds per run,
-# so hourly cadence costs ~5 Actions-minutes a day. The web client
-# reads the table, never UEX: browser traffic stays Supabase-only.
+# Patch feed (feature 016): poll the UEX game_versions endpoint and
+# append newly-seen LIVE versions to pu_versions (an append-only
+# rollout history; PTU is deliberately ignored).
+# The schedule OVERSAMPLES as an experiment: GitHub sheds cron slots
+# on this repo so hard that nominal cadence barely matters — observed
+# Oct 2026, this hourly cron fired every ~6-7h and data-sync's 6h
+# cron every ~7-9h, both converging on the same ~7h effective
+# interval. Platform-wide Actions scheduler degradation through 2026,
+# all tiers (github.com/orgs/community/discussions/156282). Four
+# slots an hour tests whether extra occurrences survive; shed slots
+# bill nothing (only fired runs count, seconds each, min-billed
+# 1 min). If the effective rate stays ~7h, the fix is off-GitHub
+# scheduling: pg_cron + pg_net on the Supabase project itself for
+# this poll, or an external workflow_dispatch trigger (the proven
+# workaround in that thread) for the npm-shaped crons.
+# Deliberately no npm — curl + psql keeps the job at seconds per run.
+# The web client reads the table, never UEX: browser traffic stays
+# Supabase-only.
 # Host + auth mirror the prices sync (tools/data-sync uex.ts): the
 # api.uexcorp.uk host with the bearer token — api.uexcorp.space is
 # Cloudflare-walled against anonymous datacenter traffic, which made
