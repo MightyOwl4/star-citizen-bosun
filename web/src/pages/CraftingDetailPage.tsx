@@ -293,6 +293,28 @@ export function CraftingDetailPage() {
       return;
     if (initializedFor.current === bp.uuid) return;
     initializedFor.current = bp.uuid;
+    // arriving from an OWNED unit (a Stash row or craft-log entry)
+    // pre-loads its slot mix — the page then describes the item in
+    // hand, not a default build; beats even the starred preset,
+    // unlinked like any hand-set values (the reset button is the way
+    // back to defaults)
+    const unit = location.state as {
+      unitQualities?: Array<[number, number]>;
+      unitQuality?: number | null;
+    } | null;
+    if (unit?.unitQualities?.length || typeof unit?.unitQuality === 'number') {
+      const mix = new Map(unit.unitQualities ?? []);
+      const next: Record<number, number> = {};
+      for (const s of slotViews) {
+        const q = mix.get(s.ordinal) ?? unit.unitQuality ?? defaultQuality(s);
+        next[s.ordinal] = Math.min(1000, Math.max(s.minQuality, q));
+      }
+      setRangeMode(false);
+      setQualities(next);
+      setQualitiesMax({ ...next });
+      setLinkedId(null);
+      return;
+    }
     const def = presets.find((p) => p.is_default);
     if (def) {
       applyPreset(def); // the starred preset auto-loads AND arrives linked
