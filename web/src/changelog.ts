@@ -24,6 +24,20 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.7.4',
+    date: '2026-10-22',
+    title: 'As built',
+    sections: [
+      {
+        heading: 'Crafting',
+        items: [
+          'Clicking a crafted item in the Stash opens its configurator at the unit’s own slot mix — the page describes the item in your hand, not a default build. The reset button is the way back to baselines.',
+          'Craft-log entries lead the same way: a batch’s recorded mix rides into the configurator with the link.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.7.3',
     date: '2026-10-14',
     title: 'Point taken',
