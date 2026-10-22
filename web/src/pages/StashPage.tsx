@@ -331,7 +331,15 @@ export function StashPage() {
                   key={r.key}
                   className={styles.row}
                   onClick={() => {
-                    if (r.bpUuid) navigate(`/crafting/${r.bpUuid}`);
+                    if (!r.bpUuid) return;
+                    // the configurator opens AT this unit's slot mix —
+                    // stored per-slot qualities, the row's own as filler
+                    const mix = r.ingredients
+                      .filter((i) => i.quality !== null)
+                      .map((i) => [i.slotOrdinal, i.quality] as [number, number]);
+                    navigate(`/crafting/${r.bpUuid}`, {
+                      state: { unitQualities: mix, unitQuality: r.quality },
+                    });
                   }}
                 >
                   <td className={styles.nameCol}>

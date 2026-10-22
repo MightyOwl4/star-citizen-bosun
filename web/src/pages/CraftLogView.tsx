@@ -158,6 +158,12 @@ export function CraftLogView({
                       <Link
                         className={styles.name}
                         to={`/crafting/${head.blueprint_uuid}`}
+                        // the configurator opens AT this craft's recorded
+                        // mix — same preload as a Stash row's
+                        state={{
+                          unitQualities: head.slots.map((s) => [s.ordinal, s.quality]),
+                          unitQuality: head.quality,
+                        }}
                         onClick={(e) => e.stopPropagation()}
                       >
                         {nameOf(head)}
