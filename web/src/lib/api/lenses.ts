@@ -8,11 +8,17 @@
  */
 import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useItems } from '@/lib/api/crafting';
+import { useItems, useMaterials } from '@/lib/api/crafting';
 import { useHoldings } from '@/lib/api/materials';
 import { fetchAllPages } from '@/lib/api/paging';
 import { useWishlistReservations } from '@/lib/api/reservations';
-import { freeStock, lensExposure, type LensExposure, type LensRuleSpec } from '@/lib/lensExposure';
+import {
+  freeStock,
+  lensExposure,
+  materialsLensStock,
+  type LensExposure,
+  type LensRuleSpec,
+} from '@/lib/lensExposure';
 import { queryKeys } from '@/lib/query';
 import { round2 } from '@/lib/quantity';
 import { currentUserId } from '@/lib/session';
@@ -21,9 +27,14 @@ import { supabase } from '@/lib/supabase/client';
 export const MAX_LENSES = 5;
 export const MAX_RULES = 30;
 
+/** one lens, one shelf (00063): the UI builds materials lenses only
+ * for now — the other kinds are model seams, not features yet */
+export type LensKind = 'materials' | 'commodities' | 'items';
+
 export interface LensRow {
   id: number;
   name: string;
+  kind: LensKind;
   /** display order only — org drain order is 022's business */
   position: number;
   created_at: string;
@@ -60,7 +71,7 @@ export function useLenses() {
       const lenses = await fetchAllPages<LensRow>((from, to) =>
         supabase
           .from('lenses')
-          .select('id, name, position, created_at')
+          .select('id, name, kind, position, created_at')
           .order('position')
           .order('id')
           .range(from, to),
@@ -87,8 +98,10 @@ export function useCreateLens() {
       unwrap(
         await supabase
           .from('lenses')
+          // kind rides the DB default ('materials') until the UI
+          // builds the other shelves' lenses
           .insert({ user_id: userId, name, position })
-          .select('id, name, position, created_at')
+          .select('id, name, kind, position, created_at')
           .single(),
       ),
     onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.lenses(userId) }),
@@ -188,12 +201,15 @@ export function toRuleSpecs(rules: LensRuleRow[], lensId: number): LensRuleSpec[
     }));
 }
 
-/** what one lens exposes right now — free stock through its rules */
+/** what one lens exposes right now — free stock through its rules.
+ * Every lens is a materials lens today, so the stock is scoped to the
+ * crafting shelf here; when other kinds arrive this takes the kind. */
 export function useLensExposure(
   rules: LensRuleSpec[] | null,
   versionId: number | null,
 ): LensExposure {
   const { data: holdings = [] } = useHoldings();
+  const { data: materials = [] } = useMaterials(versionId);
   const { data: items = [] } = useItems(versionId);
   const reserved = useWishlistReservations(versionId);
   return useMemo(() => {
@@ -201,6 +217,7 @@ export function useLensExposure(
     const itemCommodity = new Map(
       items.filter((i) => i.commodity_uuid !== null).map((i) => [i.uuid, i.commodity_uuid!]),
     );
-    return lensExposure(rules, freeStock(holdings, reserved), itemCommodity);
-  }, [rules, holdings, items, reserved]);
+    const stock = materialsLensStock(freeStock(holdings, reserved), materials, itemCommodity);
+    return lensExposure(rules, stock, itemCommodity);
+  }, [rules, holdings, materials, items, reserved]);
 }

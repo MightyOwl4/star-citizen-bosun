@@ -14,9 +14,12 @@
  * rule matches stays private: a new lens exposes NOTHING until it
  * gets an include.
  */
+import { craftingFamilyFor, isShopRefined, rawForMap } from '@/lib/materialFamily';
 import { tierIndexFor } from '@/lib/quality';
 import { round2 } from '@/lib/quantity';
+import { SHOP_QUALITY } from '@/lib/specialTiers';
 import type { WtsRow } from '@/lib/wts';
+import type { MaterialRow } from '@/types/crafting';
 import type { HoldingRow } from '@/types/materials';
 
 export interface LensRuleSpec {
@@ -71,6 +74,28 @@ export function freeStock(
         unit: h.unit,
       },
     ];
+  });
+}
+
+/**
+ * A MATERIALS lens (00063 kinds) sees only the crafting shelf — the
+ * same gates the Materials tab applies: crafting-family materials
+ * (gem items ride in via the item↔commodity bridge), minus q0 shop
+ * stock of shop-refined metals (that's Commodities' row, 023b).
+ * Crafted items, plain commodities and everything else never reach a
+ * materials lens's rules — other shelves get their own lens kinds.
+ */
+export function materialsLensStock(
+  stock: FreeStockRow[],
+  materials: MaterialRow[],
+  itemCommodity: Map<string, string>,
+): FreeStockRow[] {
+  const rawFor = rawForMap(materials);
+  const byUuid = new Map(materials.map((m) => [m.uuid, m]));
+  return stock.filter((row) => {
+    const material = byUuid.get(itemCommodity.get(row.subjectUuid) ?? row.subjectUuid);
+    if (!material || craftingFamilyFor(material, rawFor) === null) return false;
+    return !(row.quality === SHOP_QUALITY && isShopRefined(material, rawFor));
   });
 }
 

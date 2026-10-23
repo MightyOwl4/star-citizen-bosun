@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   freeStock,
   lensExposure,
+  materialsLensStock,
   type FreeStockRow,
   type LensRuleSpec,
 } from '@/lib/lensExposure';
+import type { MaterialRow } from '@/types/crafting';
 import type { HoldingRow } from '@/types/materials';
 
 const IRON = 'iron-uuid';
@@ -152,6 +154,62 @@ describe('lensExposure — subjects and qualities', () => {
     const stock = [row(IRON, 970, 1), row(IRON, 970, 2)];
     const { exposed } = lensExposure([rule('include')], stock, NO_BRIDGE);
     expect(exposed).toEqual([{ subjectUuid: IRON, quality: 970, quantity: 3, unit: 'scu' }]);
+  });
+});
+
+describe('materialsLensStock — the materials-shelf gate (00063)', () => {
+  const IRON_RAW = 'iron-raw-uuid';
+  const RANTA = 'ranta-uuid';
+  const CRAFTED = 'rifle-item-uuid';
+  const mat = (uuid: string, over: Partial<MaterialRow> = {}): MaterialRow => ({
+    uuid,
+    name: uuid,
+    kind: 'refined',
+    unit: 'scu',
+    tier: null,
+    category: 'Metal',
+    refines_to_uuid: null,
+    has_ship_mineables: false,
+    has_ground_vehicle_mineables: false,
+    has_harvestables: false,
+    has_fps_mineables: false,
+    density_g_per_cc: null,
+    instability: null,
+    resistance: null,
+    volatility: null,
+    volatility_health_decay: null,
+    signature: null,
+    image_url: null,
+    ...over,
+  });
+  // Iron is a shop-refined mineral (a raw ore refines into it); the
+  // gem commodity is a harvestable; Ranta Dung is plain cargo
+  const mats = [
+    mat(IRON),
+    mat(IRON_RAW, { kind: 'raw_resource', category: 'Ore', refines_to_uuid: IRON }),
+    mat(GEM_COMMODITY, { kind: 'gem', category: 'Mineral' }),
+    mat(RANTA, { category: 'Organic' }),
+  ];
+
+  it('keeps crafting materials and bridged gem items, drops the rest', () => {
+    const stock = [
+      row(IRON, 970, 1.7),
+      row(GEM_ITEM, 965, 4, 'count'),
+      row(RANTA, 0, 1), // a commodity — the Commodities shelf's business
+      row(CRAFTED, 963, 3, 'count'), // a crafted item — no lens kind yet
+    ];
+    const kept = materialsLensStock(stock, mats, BRIDGE);
+    expect(kept.map((s) => s.subjectUuid)).toEqual([IRON, GEM_ITEM]);
+  });
+
+  it('drops q0 shop stock of shop-refined metals (the Commodities row, 023b)', () => {
+    const stock = [row(IRON, 0, 300), row(IRON, 970, 1.7), row(GEM_COMMODITY, 0, 1)];
+    const kept = materialsLensStock(stock, mats, BRIDGE);
+    // gem q0 survives — only SHOP-REFINED metals wear a q0 shop row
+    expect(kept.map((s) => `${s.subjectUuid}:${s.quality}`)).toEqual([
+      `${IRON}:970`,
+      `${GEM_COMMODITY}:0`,
+    ]);
   });
 });
 
