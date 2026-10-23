@@ -141,14 +141,15 @@
 .inputQ {
   @include mixins.control;
 
-  width: 4.5ch;
+  // room for the full quality range (4 digits) plus the padding
+  width: 7.5ch;
   text-align: right;
 }
 
 .inputCap {
   @include mixins.control;
 
-  width: 6ch;
+  width: 8.5ch;
   text-align: right;
 }
 
