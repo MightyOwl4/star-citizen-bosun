@@ -183,7 +183,14 @@ export function SharedLensPage() {
             {snapshotTime}.
           </p>
         )}
-        {bundle.description && <p className={styles.description}>{bundle.description}</p>}
+        {bundle.description && (
+          <blockquote className={styles.note}>
+            <p className={styles.noteText}>{bundle.description}</p>
+            <cite className={styles.noteCite}>
+              — {bundle.discord?.name ?? bundle.owner ?? 'the owner'}, note to visitors
+            </cite>
+          </blockquote>
+        )}
         {bundle.one_off && (
           <p className={styles.burnNote}>
             <strong>One-time link</strong>
