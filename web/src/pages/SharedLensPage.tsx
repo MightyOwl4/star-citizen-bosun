@@ -69,6 +69,20 @@ export function SharedLensPage() {
         <h2 className={styles.title}>{bundle.name}</h2>
         <p className={styles.meta}>
           shared stock{bundle.owner ? ` by ${bundle.owner}` : ''}
+          {bundle.discord && (
+            <>
+              {' · '}
+              <a
+                className={styles.discordLink}
+                href={`https://discord.com/users/${bundle.discord.id}`}
+                target="_blank"
+                rel="noreferrer"
+                title="contact the owner on Discord"
+              >
+                @{bundle.discord.name} on Discord
+              </a>
+            </>
+          )}
           <span
             className={styles.snapshotMeta}
             title={pinned ? `names resolved against the ${pinned.channel} ${pinned.build} catalog` : undefined}

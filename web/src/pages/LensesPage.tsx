@@ -11,6 +11,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useGameVersion } from '@/app/gameVersion';
+import { discordIdentity, useAuth } from '@/lib/auth';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
 import { ApertureIcon } from '@/components/Icons/Icons';
 import { PageHelp } from '@/components/PageHelp/PageHelp';
@@ -226,10 +227,15 @@ function ShareDialog({
   const createShare = useCreateLensShare();
   const updateShare = useUpdateLensShare();
   const deleteShare = useDeleteLensShare();
+  const { session } = useAuth();
+  // the linked Discord identity, offered as an opt-in contact on the
+  // public page — default ON when the account has one (00066)
+  const discord = session ? discordIdentity(session) : null;
   const [shareName, setShareName] = useState(share?.name ?? '');
   const [desc, setDesc] = useState(share?.description ?? '');
   const [live, setLive] = useState(share?.live ?? true);
   const [oneOff, setOneOff] = useState(share?.one_off ?? false);
+  const [withDiscord, setWithDiscord] = useState(share ? share.discord_id !== null : true);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [copied, setCopied] = useState(false);
   const burned = share !== null && share.consumed_at !== null;
@@ -249,7 +255,16 @@ function ShareDialog({
     if (n === '') return;
     if (share === null) {
       createShare.mutate(
-        { lensId, name: n, description: desc.trim() || null, live, oneOff, versionId, payload },
+        {
+          lensId,
+          name: n,
+          description: desc.trim() || null,
+          live,
+          oneOff,
+          discord: withDiscord && discord ? discord : null,
+          versionId,
+          payload,
+        },
         { onSuccess: onClose },
       );
     } else {
@@ -261,6 +276,13 @@ function ShareDialog({
             description: desc.trim() || null,
             live,
             one_off: oneOff,
+            // on: refresh from the live identity (keep stored values
+            // if the identity is gone) · off: scrub the contact
+            ...(withDiscord
+              ? discord
+                ? { discord_id: discord.id, discord_name: discord.name }
+                : {}
+              : { discord_id: null, discord_name: null }),
             // turning live off freezes the link at what the saved
             // lens exposes right now
             ...(share.live && !live
@@ -343,6 +365,23 @@ function ShareDialog({
           </span>
           one-off — burns after the first outside open
         </label>
+        {(discord !== null || (share !== null && share.discord_id !== null)) && (
+          <label
+            className={styles.switchWrap}
+            title="show your Discord on the public page so visitors can reach you about the stock"
+          >
+            <input
+              type="checkbox"
+              className={styles.switchInput}
+              checked={withDiscord}
+              onChange={(e) => setWithDiscord(e.target.checked)}
+            />
+            <span className={styles.switchTrack}>
+              <span className={styles.switchKnob} />
+            </span>
+            Discord contact on the page{discord ? ` — @${discord.name}` : ''}
+          </label>
+        )}
 
         {share !== null && (
           <div className={styles.linkRow}>
