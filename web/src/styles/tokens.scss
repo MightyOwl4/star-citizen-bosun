@@ -39,6 +39,11 @@
   // Text
   --text-primary: #ece1c8;
   --text-secondary: #b7ab90;
+  // the midpoint voice (promoted 2026-10-23, born in the lens chain
+  // dialog): quieter than primary, firmer than secondary. Derived
+  // from the two tokens, so every theme gets its own blend — themes
+  // override on <html> (= :root), where this resolves.
+  --text-mid: color-mix(in srgb, var(--text-primary) 55%, var(--text-secondary));
 
   // Accent — default voice of the app: sand
   --accent: var(--sand); // accent-as-text

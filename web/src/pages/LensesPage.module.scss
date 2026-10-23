@@ -356,12 +356,10 @@
   opacity: 0.45;
 }
 
-// the rule label sits between the two text tokens (no mid token in
-// the palette, and a hardcoded hex would break the other themes);
-// the EFFECT carries the verdict color, so the line that did
-// something still leads
+// the rule label wears the midpoint voice; the EFFECT carries the
+// verdict color, so the line that did something still leads
 .chainRule {
-  color: color-mix(in srgb, var(--text-primary) 55%, var(--text-secondary));
+  color: var(--text-mid);
 }
 
 .toneKeep {
