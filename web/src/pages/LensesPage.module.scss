@@ -524,7 +524,10 @@
   align-items: center;
   border: 0;
   min-width: 0;
-  padding-inline-start: 2px; // the mode badge carries its own air
+  // slim on both sides: the badges carry their own air, and the
+  // trailing padding would inset the subgrid's 1× column off its
+  // right edge
+  padding-inline: 2px;
 }
 
 .shareLabel {
