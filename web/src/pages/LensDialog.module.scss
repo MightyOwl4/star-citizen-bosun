@@ -1,0 +1,283 @@
+@use '../styles/mixins';
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgb(0 0 0 / 45%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+}
+
+.dialog {
+  @include mixins.panel;
+
+  width: min(880px, 100%);
+  max-height: 90vh;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.subtitle {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  flex: 1;
+}
+
+.close {
+  @include mixins.btn-ghost;
+
+  border: 0;
+  padding: var(--space-1);
+}
+
+.columns {
+  display: flex;
+  gap: var(--space-3);
+  align-items: stretch;
+
+  @media (max-width: mixins.$compact) {
+    flex-direction: column;
+  }
+}
+
+.list {
+  flex: 0 0 180px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.lensRow {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-1);
+}
+
+.lensRowActive {
+  composes: lensRow;
+  border-color: var(--accent);
+  background: var(--bg-raised);
+}
+
+.lensName {
+  @include mixins.list-row;
+
+  flex: 1;
+  border: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tinyBtn {
+  @include mixins.btn-ghost;
+
+  border: 0;
+  padding: 2px var(--space-1);
+  font-size: 0.8rem;
+
+  &:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+}
+
+.newBtn {
+  @include mixins.btn-ghost;
+
+  margin-top: var(--space-1);
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+}
+
+.editor {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.nameRow {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.nameInput {
+  @include mixins.control;
+
+  flex: 1;
+  font-weight: 600;
+}
+
+.dangerBtn {
+  @include mixins.btn-ghost;
+
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.rules {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.ruleRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.kind {
+  @include mixins.control;
+
+  flex: 0 0 auto;
+}
+
+.subject {
+  flex: 1;
+  min-width: 0;
+}
+
+.picked {
+  @include mixins.chip;
+  @include mixins.chip-active;
+
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inputQ {
+  @include mixins.control;
+
+  width: 4.5ch;
+  text-align: right;
+}
+
+.inputCap {
+  @include mixins.control;
+
+  width: 6ch;
+  text-align: right;
+}
+
+.unit {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  width: 2.2em;
+}
+
+.addRow {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  margin-top: var(--space-1);
+}
+
+.addBtn {
+  @include mixins.btn-ghost;
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+}
+
+.hint {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  margin: 0;
+}
+
+.preview {
+  @include mixins.panel;
+
+  padding: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.previewTitle {
+  @include mixins.section-label;
+
+  margin: 0;
+}
+
+.previewTable {
+  @include mixins.inline-table;
+}
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.withheld {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  margin: 0;
+}
+
+.shareRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.ghostBtn {
+  @include mixins.btn-ghost;
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+}
+
+.shareMeta {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.error {
+  color: var(--danger);
+  font-size: 0.85rem;
+}
+
+.saveBtn {
+  @include mixins.btn-primary;
+}

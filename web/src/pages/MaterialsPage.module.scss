@@ -167,3 +167,34 @@
   font-size: 0.9rem;
   padding: var(--space-2);
 }
+
+// ---- lenses (021): the view-through strip above the filters --------
+
+.lensBar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.lensChip {
+  @include mixins.chip;
+}
+
+.lensChipActive {
+  @include mixins.chip;
+  @include mixins.chip-active;
+}
+
+.lensManage {
+  @include mixins.btn-ghost;
+
+  padding: 2px var(--space-2);
+  font-size: 0.75rem;
+}
+
+.lensNote {
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+}
