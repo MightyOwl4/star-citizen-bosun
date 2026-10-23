@@ -818,19 +818,17 @@ export function LensesPage() {
                           setShareEdit(s);
                         }}
                       >
-                        <span className={styles.shareBadges}>
-                          <span className={s.live ? styles.badgeLive : styles.badgeSnap}>
-                            {s.live ? 'live' : 'snap'}
-                          </span>
-                          {s.one_off && (
-                            <span className={s.consumed_at ? styles.badgeBurned : styles.badgeOnce}>
-                              1×
-                            </span>
-                          )}
+                        <span className={s.live ? styles.badgeLive : styles.badgeSnap}>
+                          {s.live ? 'live' : 'snap'}
                         </span>
                         <span className={s.consumed_at ? styles.shareLabelBurned : styles.shareLabel}>
                           {s.name}
                         </span>
+                        {s.one_off && (
+                          <span className={s.consumed_at ? styles.badgeBurned : styles.badgeOnce}>
+                            1×
+                          </span>
+                        )}
                       </button>
                       <button
                         className={styles.tinyBtn}
