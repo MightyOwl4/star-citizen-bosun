@@ -259,12 +259,11 @@ function ShareDialog({
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  // a one-off is the quick, throwaway flow: no name typed → it wears
-  // the lens's own name
-  const fallbackName = lensName.slice(0, MAX_SHARE_NAME).trim() || 'one-off';
+  // the name is optional: empty wears the lens's own name (the
+  // placeholder says so by BEING it)
+  const fallbackName = lensName.slice(0, MAX_SHARE_NAME).trim() || 'share';
   const submit = () => {
-    const n = shareName.trim() || (oneOff ? fallbackName : '');
-    if (n === '') return;
+    const n = shareName.trim() || fallbackName;
     if (share === null) {
       createShare.mutate(
         {
@@ -338,14 +337,14 @@ function ShareDialog({
         <input
           className={styles.nameInput}
           placeholder={fallbackName}
-          title={oneOff ? 'optional — empty takes the lens name' : 'the link’s name in the side column'}
+          title="the link’s name in the side column — optional, empty takes the lens name"
           maxLength={MAX_SHARE_NAME}
           value={shareName}
           onChange={(e) => setShareName(e.target.value)}
         />
         <textarea
           className={styles.descInput}
-          placeholder="description (optional) — shown to whoever opens the link"
+          placeholder="note to visitors (optional) — timezone, availability, trade minimums…"
           maxLength={500}
           rows={2}
           value={desc}
@@ -457,11 +456,7 @@ function ShareDialog({
             ))}
           <span className={styles.spacer} />
           {err && <span className={styles.error}>{(err as Error).message}</span>}
-          <button
-            className={styles.saveBtn}
-            disabled={busy || (shareName.trim() === '' && !oneOff)}
-            onClick={submit}
-          >
+          <button className={styles.saveBtn} disabled={busy} onClick={submit}>
             {share === null ? 'Create link' : 'Save'}
           </button>
         </div>
