@@ -189,6 +189,12 @@
 
 .group {
   margin-bottom: var(--space-4);
+
+  // the last table hands over to the footer directly — its trailing
+  // margin stacked on the page gap left the footer floating
+  &:last-of-type {
+    margin-bottom: 0;
+  }
 }
 
 .groupTitle {
