@@ -43,10 +43,19 @@
   font-size: 0.88rem;
 }
 
+// the home page's .alphaWarning block, same voice (user call)
 .burnNote {
-  margin: 0;
-  color: var(--warning);
-  font-size: 0.82rem;
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2) var(--space-4);
+  border: 1px dashed var(--warning);
+  border-radius: var(--radius-1);
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  line-height: 1.5;
+
+  strong {
+    color: var(--warning);
+  }
 }
 
 // ---- the Materials filter bar, public cut (no location, no

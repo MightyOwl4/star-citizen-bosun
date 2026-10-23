@@ -169,9 +169,10 @@ export function SharedLensPage() {
         {bundle.description && <p className={styles.description}>{bundle.description}</p>}
         {bundle.one_off && (
           <p className={styles.burnNote}>
+            <strong>One-time link</strong>
             {bundle.owner_view
-              ? '⚠ one-time link — your own opens don’t burn it; it burns on the first read by anyone else.'
-              : '⚠ one-time link — it has now been read and will not open again. Copy what you need before closing this page.'}
+              ? ' — your own opens don’t burn it; it burns on the first read by anyone else.'
+              : ' — it has now been read and will not open again. Copy what you need before closing this page.'}
           </p>
         )}
       </header>
