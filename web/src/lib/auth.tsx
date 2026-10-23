@@ -80,6 +80,35 @@ export function useOptionalAuth(): AuthState | null {
   return useContext(AuthContext);
 }
 
+export interface DiscordIdentity {
+  /** the Discord snowflake — digits only, URL built by the consumer */
+  id: string;
+  name: string;
+}
+
+/** The session's linked Discord identity, if the user signed in with
+ * Discord (021 share links offer it as an opt-in contact). */
+export function discordIdentity(session: Session): DiscordIdentity | null {
+  const ident = session.user.identities?.find((i) => i.provider === 'discord');
+  if (!ident) return null;
+  const d = (ident.identity_data ?? {}) as Record<string, unknown>;
+  const id =
+    (typeof d.provider_id === 'string' && d.provider_id) ||
+    (typeof ident.id === 'string' && ident.id) ||
+    '';
+  if (!/^\d{5,32}$/.test(id)) return null;
+  const claims =
+    d.custom_claims && typeof d.custom_claims === 'object'
+      ? (d.custom_claims as Record<string, unknown>)
+      : {};
+  const name =
+    (typeof claims.global_name === 'string' && claims.global_name) ||
+    (typeof d.name === 'string' && d.name) ||
+    (typeof d.full_name === 'string' && d.full_name) ||
+    'Discord';
+  return { id, name: name.slice(0, 64) };
+}
+
 /** Display name for the signed-in user (provider metadata, id tail last). */
 export function displayHandle(session: Session): string {
   const meta = session.user.user_metadata as Record<string, unknown>;

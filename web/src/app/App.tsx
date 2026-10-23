@@ -17,6 +17,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
   if (!session) return <SignInGate />;
   return <>{children}</>;
 }
+import { LensShareSync } from '@/app/LensShareSync';
 import { HomePage } from '@/pages/HomePage';
 import { ChangelogPage } from '@/pages/ChangelogPage';
 import { CommoditiesPage } from '@/pages/CommoditiesPage';
@@ -27,6 +28,8 @@ import { LogisticsPage } from '@/pages/LogisticsPage';
 import { FleetPage } from '@/pages/FleetPage';
 import { ShipPage } from '@/pages/ShipPage';
 import { SharedShipPage } from '@/pages/SharedShipPage';
+import { SharedLensPage } from '@/pages/SharedLensPage';
+import { LensesPage } from '@/pages/LensesPage';
 import { MaterialsPage } from '@/pages/MaterialsPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { RefinementPage } from '@/pages/RefinementPage';
@@ -59,6 +62,11 @@ export function App() {
     };
   }, []);
   return (
+    <>
+      {/* signed in, the client keeps LIVE lens share links fresh —
+          the engine is TS-only, so the owner's session is the one
+          place a live payload can be computed (00065) */}
+      {userId && <LensShareSync key={`sync-${userId}`} />}
     <Routes key={userId}>
       <Route element={<Layout />}>
         <Route path="/" element={<HomePage />} />
@@ -91,6 +99,10 @@ export function App() {
           element={<RequireAuth><HistoryPage /></RequireAuth>}
         />
         <Route
+          path="/storage/lenses"
+          element={<RequireAuth><LensesPage /></RequireAuth>}
+        />
+        <Route
           path="/crafting"
           element={<RequireAuth><CraftingPage /></RequireAuth>}
         />
@@ -120,8 +132,9 @@ export function App() {
           path="/locker"
           element={<RequireAuth><LockerPage /></RequireAuth>}
         />
-        {/* the public share view (027d) — no auth on purpose */}
+        {/* the public share views (027d, 021) — no auth on purpose */}
         <Route path="/s/:slug" element={<SharedShipPage />} />
+        <Route path="/l/:slug" element={<SharedLensPage />} />
         <Route path="/trade" element={<SectionRedirect section="/trade" fallback="/trade/market" />} />
         <Route
           path="/trade/:tab"
@@ -160,5 +173,6 @@ export function App() {
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
+    </>
   );
 }

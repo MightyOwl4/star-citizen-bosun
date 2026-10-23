@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
 import { useItems, useLocations, useMaterials } from '@/lib/api/crafting';
 import {
@@ -7,9 +8,12 @@ import {
   useHoldings,
 } from '@/lib/api/materials';
 import { useWishlistReservations } from '@/lib/api/reservations';
+import { toRuleSpecs, useLenses, useLensExposure } from '@/lib/api/lenses';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
 import { LocationPicker } from '@/components/LocationPicker/LocationPicker';
 import { useRefineryOrders } from '@/lib/api/refinery';
+import type { HoldingRow } from '@/types/materials';
+import { ApertureIcon } from '@/components/Icons/Icons';
 import { BulkAddDialog } from './BulkAddDialog';
 import { NewTransitDialog } from './NewTransitDialog';
 import { TradeLauncher } from './TradeLauncher';
@@ -54,6 +58,36 @@ export function MaterialsPage() {
   const [bulkOpen, setBulkOpen] = useState(false);
   const [transitOpen, setTransitOpen] = useState(false);
 
+  // ---- lenses (021): view the table THROUGH a lens — free stock its
+  // rules expose, wishlist already subtracted, locations aggregated
+  // away. Managing lenses lives on its own tab (/storage/lenses);
+  // here they are strictly a view filter.
+  const [activeLensId, setActiveLensId] = useState<number | null>(null);
+  const { data: lensData } = useLenses();
+  const activeLens = lensData?.lenses.find((l) => l.id === activeLensId) ?? null;
+  const lensSpecs = useMemo(
+    () => (activeLens && lensData ? toRuleSpecs(lensData.rules, activeLens.id) : null),
+    [lensData, activeLens],
+  );
+  const lensView = useLensExposure(lensSpecs, versionId);
+  const lensHoldings = useMemo<HoldingRow[]>(
+    () =>
+      lensView.exposed.map((l, i) => ({
+        // synthetic rows: negative ids never collide with real holdings
+        id: -1 - i,
+        user_id: '',
+        material_uuid: materialsByUuid.has(l.subjectUuid) ? l.subjectUuid : null,
+        item_uuid: materialsByUuid.has(l.subjectUuid) ? null : l.subjectUuid,
+        location_uuid: '',
+        quality: l.quality,
+        quantity: l.quantity,
+        unit: l.unit,
+        recorded_build: '',
+        updated_at: '',
+      })),
+    [lensView, materialsByUuid],
+  );
+
   // ---- filters (also scope the per-location dialog: it renders from
   // the filtered aggregation's entries)
   const [nameFilter, setNameFilter] = useState('');
@@ -76,8 +110,11 @@ export function MaterialsPage() {
   const filteredHoldings = useMemo(() => {
     const min = qMin === '' ? null : Number(qMin);
     const max = qMax === '' ? null : Number(qMax);
-    return holdings.filter((h) => {
-      if (filterLocUuid && h.location_uuid !== filterLocUuid) return false;
+    // through a lens the rows are synthetic and location-less — the
+    // location filter is hidden in that mode, never silently empty
+    const source = activeLens ? lensHoldings : holdings;
+    return source.filter((h) => {
+      if (!activeLens && filterLocUuid && h.location_uuid !== filterLocUuid) return false;
       if (min !== null || max !== null) {
         // a quality range never matches quality-less holdings
         if (h.quality === null) return false;
@@ -86,9 +123,16 @@ export function MaterialsPage() {
       }
       return true;
     });
-  }, [holdings, filterLocUuid, qMin, qMax]);
+  }, [holdings, lensHoldings, activeLens, filterLocUuid, qMin, qMax]);
 
   const craftingRows = useMemo(() => {
+    if (activeLens) {
+      // lens view: already free stock through the lens; entries carry
+      // no locations, so the per-location and edit affordances disable
+      return aggregateCraftingMaterials(filteredHoldings, materials, items, allTiers).map(
+        (r) => ({ ...r, entries: [] }),
+      );
+    }
     if (!excludeReserved) {
       return aggregateCraftingMaterials(filteredHoldings, materials, items, allTiers, reserved);
     }
@@ -97,7 +141,7 @@ export function MaterialsPage() {
       return left > 0 ? [{ ...h, quantity: left }] : [];
     });
     return aggregateCraftingMaterials(net, materials, items, allTiers);
-  }, [filteredHoldings, materials, items, allTiers, reserved, excludeReserved]);
+  }, [filteredHoldings, materials, items, allTiers, reserved, excludeReserved, activeLens]);
   // gems count in pieces — the dialog must not ask for SCU or apply
   // the cSCU divisor to them
   const pieceMaterials = useMemo(
@@ -198,16 +242,18 @@ export function MaterialsPage() {
               />
             )}
           </div>
-          <div className={styles.field}>
-            <LocationPicker
-              locations={storageLocations}
-              picked={
-                filterLocUuid ? (locationsByUuid.get(filterLocUuid) ?? null) : null
-              }
-              onPick={(l) => setFilterLocUuid(l?.uuid ?? null)}
-              placeholder="Location…"
-            />
-          </div>
+          {!activeLens && (
+            <div className={styles.field}>
+              <LocationPicker
+                locations={storageLocations}
+                picked={
+                  filterLocUuid ? (locationsByUuid.get(filterLocUuid) ?? null) : null
+                }
+                onPick={(l) => setFilterLocUuid(l?.uuid ?? null)}
+                placeholder="Location…"
+              />
+            </div>
+          )}
           <input
             className={styles.inputQ}
             placeholder="q ≥"
@@ -242,21 +288,56 @@ export function MaterialsPage() {
             </span>
             meaningful rows only
           </label>
-          <label
-            className={styles.switchWrap}
-            title="Subtract wishlist reservations — show only what is free to spend"
-          >
-            <input
-              type="checkbox"
-              className={styles.switchInput}
-              checked={excludeReserved}
-              onChange={(e) => setExcludeReserved(e.target.checked)}
-            />
-            <span className={styles.switchTrack}>
-              <span className={styles.switchKnob} />
+          {!activeLens && (
+            <label
+              className={styles.switchWrap}
+              title="Subtract wishlist reservations — show only what is free to spend"
+            >
+              <input
+                type="checkbox"
+                className={styles.switchInput}
+                checked={excludeReserved}
+                onChange={(e) => setExcludeReserved(e.target.checked)}
+              />
+              <span className={styles.switchTrack}>
+                <span className={styles.switchKnob} />
+              </span>
+              free stock only
+            </label>
+          )}
+        </div>
+
+        {/* the lens row rides the grid's title line, right side: view
+            your stock through a saved lens — management is a tab away */}
+        <div className={styles.lensRow}>
+          {activeLens && (
+            <span className={styles.lensNote}>
+              what “{activeLens.name}” exposes — free stock only, all locations
             </span>
-            free stock only
-          </label>
+          )}
+          {(lensData?.lenses ?? []).length === 0 ? (
+            <span className={styles.lensNote}>
+              define lenses in the <Link to="/storage/lenses">Lenses tab</Link>
+            </span>
+          ) : (
+            (lensData?.lenses ?? []).map((l) => (
+              <button
+                key={l.id}
+                className={l.id === activeLensId ? styles.lensChipActive : styles.lensChip}
+                title="view your stock through this lens"
+                onClick={() => setActiveLensId(activeLensId === l.id ? null : l.id)}
+              >
+                {l.name}
+              </button>
+            ))
+          )}
+          <Link
+            className={styles.lensIcon}
+            to="/storage/lenses"
+            title="Lenses — what of yours the world may see"
+          >
+            <ApertureIcon size={18} />
+          </Link>
         </div>
 
         {isPending && <p className={styles.hint}>loading holdings…</p>}

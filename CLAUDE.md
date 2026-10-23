@@ -53,7 +53,9 @@ implement — but **not** its tooling. Guide the process manually:
   language wins — once a user-facing term is adopted it is used
   everywhere (routes, components, files, query keys, specs). E.g. the
   holdings context is **Materials** (was "inventory"), the game-data
-  browser is **Catalog**. Renames follow the language, not vice versa.
+  browser is **Catalog**, a **Lens** is a named outbound filter over
+  one's own stock (021 — never use "lens" loosely for views).
+  Renames follow the language, not vice versa.
 - **Do not run `.specify/scripts/`** and do not invoke the `/speckit-*`
   skills unless the user explicitly asks. The templates in
   `.specify/templates/` are fine as starting points for spec/plan/tasks

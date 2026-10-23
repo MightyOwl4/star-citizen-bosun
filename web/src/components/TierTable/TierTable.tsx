@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { ApertureIcon } from '@/components/Icons/Icons';
 import { formatAuecShort } from '@/lib/auec';
 import { QUALITY_BRACKETS, tierTitle } from '@/lib/quality';
 import { formatQty, round2 } from '@/lib/quantity';
@@ -13,6 +14,11 @@ export interface TierCell {
   /** wishlist-reserved amount inside `quantity` — renders as a locked
    * second line under the primary quantity */
   reserved?: number;
+  /** verdict mark (021 lens preview): a solid aperture glyph in the
+   * cell's corner — 'full' green, 'none' red, 'part' amber. */
+  verdict?: 'full' | 'none' | 'part';
+  /** tooltip for the cell (explains the verdict: "exposes 1.2 of 1.7") */
+  hint?: string;
   /** kiosk vs UEX bucket totals + the user's worth-the-trip verdict.
    * With `quantity` 0 the cell is a priced, empty bucket: it renders
    * the per-SCU pair instead of totals (024). `unreliable` draws the
@@ -122,14 +128,25 @@ export function TierTable({
                       key={t}
                       className={styles.cell}
                       data-clickable={clickable || undefined}
+                      title={cell?.hint}
                       onClick={clickable ? () => onCellClick(row, t) : undefined}
                     >
                       {cell ? (
                         <>
+                          {cell.verdict && (
+                            <span className={styles.lensMark} data-verdict={cell.verdict}>
+                              <ApertureIcon size={20} />
+                            </span>
+                          )}
                           {cell.quantity > 0 ? (
                             <span className={styles.qty}>{formatQty(cell.quantity)}</span>
                           ) : (
-                            <span className={styles.zero} title="nothing held — market price only">
+                            <span
+                              className={styles.zero}
+                              // the phrasing belongs to 024's priced empty
+                              // buckets; elsewhere the cell's own hint speaks
+                              title={cell.trade ? 'nothing held — market price only' : undefined}
+                            >
                               ·
                             </span>
                           )}

@@ -54,6 +54,9 @@ const AUTH_WRITE = new Set([
   'fleet',
   'fleet_loadout', // per-port equipment, own rows via the parent ship (00045)
   'fleet_share', // public ship links, own rows; anon reads via shared_ship() only (00048)
+  'lenses', // named outbound stock filters, own rows (00062)
+  'lens_rules', // include/exclude/reserve rows, own rows via the parent lens (00062)
+  'lens_shares', // named public lens links, own rows; anon reads via shared_lens() only (00065)
   'locker_kits', // the worn loadout + named gear kits, own rows (00058)
   'locker_slots', // per-slot gear, own rows via the parent kit (00058)
   'user_settings',
@@ -68,6 +71,7 @@ const SECDEF = new Set([
   'handle_new_auth_user', // profile-on-signup trigger (00016)
   'delete_account', // self-service deletion rpc (00018)
   'shared_ship', // public read of one shared ship by slug (00048)
+  'shared_lens', // public read of one shared lens snapshot by slug (00062)
 ]);
 
 describe('RLS audit', () => {
@@ -147,14 +151,18 @@ describe('RLS audit', () => {
     `);
     for (const f of r.rows) {
       expect(f.pinned, `${f.proname} must pin search_path`).toBe(true);
-      // shared_ship is the one intentional anon RPC (00048): the only
-      // public read of a shared ship — RPC-only keeps slugs unenumerable
+      // shared_ship (00048) and shared_lens (00062) are the intentional
+      // anon RPCs: the only public reads of a share — RPC-only keeps
+      // slugs unenumerable
       expect(f.anon_exec, `anon EXECUTE on ${f.proname}`).toBe(
-        f.proname === 'shared_ship',
+        f.proname === 'shared_ship' || f.proname === 'shared_lens',
       );
-      // delete_account and shared_ship are the intentional authenticated RPCs
+      // delete_account and the share reads are the intentional
+      // authenticated RPCs
       expect(f.auth_exec, `authenticated EXECUTE on ${f.proname}`).toBe(
-        f.proname === 'delete_account' || f.proname === 'shared_ship',
+        f.proname === 'delete_account' ||
+          f.proname === 'shared_ship' ||
+          f.proname === 'shared_lens',
       );
     }
   });

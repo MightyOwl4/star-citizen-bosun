@@ -24,6 +24,32 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.8.0',
+    date: '2026-10-24',
+    title: 'Through the lens',
+    sections: [
+      {
+        heading: 'Lenses',
+        items: [
+          'A new Storage tab: Lenses — named outbound filters over your own materials. “Iron 900+, but keep 1 SCU for me” becomes a saved, reusable selection; a lens exposes nothing until a rule opens it, and lenses never interact with each other.',
+          'Four rule kinds: keep (held back for you — always runs first), expose, hide, and cap (a ceiling on how much leaves). The chain reads top to bottom with every rule reshaping the result; a rule marked “break” settles its stock early. The wishlist outranks everything — lenses only ever divide your free stock.',
+          'The preview is your Materials grid lit by the lens: a green aperture marks a fully exposed cell, red hidden, amber partial — and clicking any cell opens its decision chain, every rule’s touch spelled out in order. A switch flips the numbers between what leaves and what you hold.',
+          'On Materials, lenses ride the grid’s title row as view-through chips behind the aperture icon — pick one and the table shows exactly what that lens exposes.',
+          'Sell post: what a lens exposes pastes straight into the Discord WTS composer.',
+        ],
+      },
+      {
+        heading: 'Share links',
+        items: [
+          'Up to ten named links per lens. A live link follows your stock — your app keeps it fresh while you are signed in; a snapshot stays frozen until you refresh it. Deleting a link kills its URL for good.',
+          'One-off links burn on the first read by anyone but you — the page warns the reader to copy what they need before closing. Your own opens never spend them.',
+          'Opt-in Discord contact: the public page can name you as @you on Discord, linking your profile so visitors can actually reach you.',
+          'The public page wears the Materials grid, filters included, says plainly whether it is live or frozen (and since when, in the visitor’s own timezone) — and advertises the game patch your inventory is on, not the dataset build.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.7.4',
     date: '2026-10-22',
     title: 'As built',

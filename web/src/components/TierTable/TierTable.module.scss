@@ -91,6 +91,41 @@ th.tierCol,
   &[data-clickable] {
     cursor: pointer;
   }
+
+  // a marked cell reserves the icon's lane so centered numbers never
+  // slide under it
+  &:has(.lensMark) {
+    padding-inline-start: 28px;
+  }
+}
+
+// verdict marks (021 lens preview): a solid-colored aperture pinned
+// to the cell's START edge, vertically centered — a straight icon
+// column no matter how wide the quantity is (empty hidden cells were
+// breaking the line when the mark flowed inline)
+.lensMark {
+  position: absolute;
+  inset-inline-start: 4px;
+  top: 50%;
+  translate: 0 -50%;
+  line-height: 0;
+
+  // the section-icon stroke (5/100) vanishes this small — thicken it
+  g {
+    stroke-width: 8;
+  }
+
+  &[data-verdict='full'] {
+    color: var(--success);
+  }
+
+  &[data-verdict='none'] {
+    color: var(--danger);
+  }
+
+  &[data-verdict='part'] {
+    color: var(--warning);
+  }
 }
 
 // one centered line, baseline-aligned: `2.5 q354` — sizes/colors keep

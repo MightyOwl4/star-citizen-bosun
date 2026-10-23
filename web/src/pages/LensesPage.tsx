@@ -1,0 +1,1197 @@
+/**
+ * Storage → Lenses (021): the lens manager as its own tab — create,
+ * order and edit lenses, each a self-contained outbound filter over
+ * the MATERIALS shelf (other shelves get their own lens kinds later,
+ * 00063). Rules read top to bottom, first match decides, reserves
+ * always first, nothing exposed until an expose rule says so. The
+ * preview is the Materials tier grid lit by the lens: green cells
+ * fully exposed, red hidden, amber partial. WTS copy and the share
+ * link work from the saved lens (sharing is disabled while edits are
+ * unsaved, so the link never diverges from what the editor shows).
+ */
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { useGameVersion } from '@/app/gameVersion';
+import { discordIdentity, useAuth } from '@/lib/auth';
+import { useCurrentBuild } from '@/lib/currentBuild';
+import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
+import { ApertureIcon } from '@/components/Icons/Icons';
+import { PageHelp } from '@/components/PageHelp/PageHelp';
+import { TierTable, type TierTableRow } from '@/components/TierTable/TierTable';
+import { useItems, useMaterials } from '@/lib/api/crafting';
+import { aggregateCraftingMaterials, useAllQualityTiers, useHoldings } from '@/lib/api/materials';
+import { useWishlistReservations } from '@/lib/api/reservations';
+import {
+  MAX_LENSES,
+  MAX_RULES,
+  toRuleSpecs,
+  useCreateLens,
+  useDeleteLens,
+  useLenses,
+  useLensExposure,
+  useSaveLens,
+  useSwapLenses,
+  type LensRuleRow,
+  type NewLensRule,
+} from '@/lib/api/lenses';
+import {
+  MAX_SHARES,
+  MAX_SHARE_NAME,
+  lensShareUrl,
+  rowsPayload,
+  useCreateLensShare,
+  useDeleteLensShare,
+  useLensShares,
+  useUpdateLensShare,
+  type LensShareRow,
+  type SharedLensPayload,
+} from '@/lib/api/lensShare';
+import { displayMaterialName } from '@/lib/elementCodes';
+import { fuzzyFilter } from '@/lib/fuzzy';
+import {
+  exposureToWtsRows,
+  freeStock,
+  materialsLensStock,
+  type LensTraceStep,
+} from '@/lib/lensExposure';
+import { craftingFamilyFor, rawForMap } from '@/lib/materialFamily';
+import { tierIndexFor } from '@/lib/quality';
+import { formatQty, round2 } from '@/lib/quantity';
+import type { HoldingRow } from '@/types/materials';
+import { StorageTabs } from './StorageTabs';
+import { WtsDialog } from './WtsDialog';
+import styles from './LensesPage.module.scss';
+
+interface SubjectPick {
+  uuid: string;
+  name: string;
+  unit: 'scu' | 'count';
+}
+
+interface EditRule {
+  key: number;
+  kind: 'include' | 'exclude' | 'reserve' | 'cap';
+  subjectUuid: string | null;
+  subjectName: string | null;
+  unit: 'scu' | 'count' | null;
+  qMin: string;
+  qMax: string;
+  cap: string;
+  final: boolean;
+  query: string;
+}
+
+const KIND_LABEL = { include: 'expose', exclude: 'hide', reserve: 'keep', cap: 'cap' } as const;
+const KIND_HINT = {
+  include: 'let the matching private stock out (best quality first, up to the budget)',
+  exclude: 'pull the matching exposed stock back',
+  reserve: 'keep this much back for yourself — runs before the chain',
+  cap: 'at most this much of the matching stock leaves the lens (best quality kept)',
+} as const;
+const KINDS = ['include', 'exclude', 'reserve', 'cap'] as const;
+
+const num = (s: string): number | null => (s.trim() === '' ? null : Number(s));
+
+type StepTone = 'keep' | 'out' | 'back' | 'trim' | 'quiet';
+
+/** one trace step's effect, told in the editor's own vocabulary —
+ * the tone picks the verdict color so the line that DID something
+ * stands out from the matched-but-idle ones */
+function effectOf(s: LensTraceStep, unit: string): { text: string; tone: StepTone } {
+  const qty = `${formatQty(s.quantity)} ${unit}`;
+  if (s.action === 'withheld') return { text: `kept ${qty} back for you`, tone: 'keep' };
+  if (s.action === 'exposed')
+    return s.quantity > 0
+      ? { text: `let ${qty} out`, tone: 'out' }
+      : { text: 'matched — nothing left to let out', tone: 'quiet' };
+  if (s.action === 'hidden')
+    return s.quantity > 0
+      ? { text: `pulled ${qty} back`, tone: 'back' }
+      : { text: 'matched — nothing was out', tone: 'quiet' };
+  if (s.action === 'trimmed')
+    return s.quantity > 0
+      ? { text: `trimmed ${qty} off the exposure`, tone: 'trim' }
+      : { text: 'matched — within the ceiling', tone: 'quiet' };
+  return { text: `${qty} stays private`, tone: 'quiet' };
+}
+
+const TONE_CLASS: Record<StepTone, string> = {
+  keep: styles.toneKeep,
+  out: styles.toneOut,
+  back: styles.toneBack,
+  trim: styles.toneTrim,
+  quiet: styles.toneQuiet,
+};
+
+function StepLine({ label, step, unit }: { label: string | null; step: LensTraceStep; unit: string }) {
+  const e = effectOf(step, unit);
+  return (
+    <>
+      {label !== null && (
+        <>
+          <span className={styles.chainRule}>{label}</span>
+          {' — '}
+        </>
+      )}
+      <span className={TONE_CLASS[e.tone]}>{e.text}</span>
+      {step.broke && <span className={styles.chainBreak}> · break — the chain stopped here</span>}
+    </>
+  );
+}
+
+// the Materials page's own split — same groups, same order, so the
+// preview never scrambles the muscle memory built on that grid
+const GROUPS = [
+  { key: 'mineral', title: 'Minerals (refined ship-mining output)' },
+  { key: 'hand', title: 'Harvestables (hand & ROC)' },
+] as const;
+
+function fromRows(rows: LensRuleRow[], nameOf: (uuid: string) => string, keyFrom: number): EditRule[] {
+  return rows.map((r, i) => ({
+    key: keyFrom + i,
+    kind: r.kind,
+    subjectUuid: r.subject_uuid,
+    subjectName: r.subject_uuid ? nameOf(r.subject_uuid) : null,
+    unit: r.unit,
+    qMin: r.quality_min === null ? '' : String(r.quality_min),
+    qMax: r.quality_max === null ? '' : String(r.quality_max),
+    cap: r.max_quantity === null ? '' : String(Number(r.max_quantity)),
+    final: r.is_final,
+    query: '',
+  }));
+}
+
+/** what Save would write — also the dirty-check fingerprint */
+function toNewRules(rules: EditRule[]): NewLensRule[] {
+  return rules.map((r) => ({
+    kind: r.kind,
+    subject_uuid: r.subjectUuid,
+    quality_min: num(r.qMin),
+    quality_max: num(r.qMax),
+    max_quantity: num(r.cap),
+    unit: r.unit,
+    is_final: r.final,
+  }));
+}
+
+/** The lens basics, told once — the empty-state notice and the help
+ * dialog share it so the two never drift apart. */
+function LensPrimer() {
+  return (
+    <>
+      <p className={styles.helpText}>
+        A <strong>lens</strong> is a saved selection over your own materials — “Iron up to
+        q900, all Aluminum, keep 0.5 of the q970 for me” — for viewing, sell posts and
+        share links. Each lens is an independent window: lenses never interact, and a new
+        lens exposes <strong>nothing</strong> until an expose rule opens it.
+      </p>
+      <p className={styles.helpText}>What a lens sees, in order:</p>
+      <ol className={styles.helpList}>
+        <li>
+          <strong>Wishlist first</strong> — amounts your crafting plans reserved never
+          reach any lens. A lens filters free stock only.
+        </li>
+        <li>
+          <strong>“keep” rules</strong> run next — each holds its quantity back for you,
+          best quality first within its window.
+        </li>
+        <li>
+          <strong>The chain</strong> — “expose”, “hide” and “cap” rules apply top to
+          bottom, each reshaping the result: expose lets matching stock out (best quality
+          first, up to its budget), hide pulls it back, cap ceilings how much of the
+          matching stock may leave. The chain always runs to the end; what stands then is
+          what the lens exposes. A rule marked <strong>break</strong> ends the chain early
+          for the stock it matches.
+        </li>
+      </ol>
+    </>
+  );
+}
+
+/** Create or edit one share link (00065). Live links follow the
+ * saved lens (the app refreshes them while the owner is signed in);
+ * snapshots freeze what the lens exposes right now; a one-off burns
+ * on its first open by anyone but the owner. Delete wipes the link
+ * for good — slugs are never reused. */
+function ShareDialog({
+  lensId,
+  lensName,
+  share,
+  payload,
+  versionId,
+  recordedBuild,
+  onClose,
+}: {
+  lensId: number;
+  lensName: string;
+  share: LensShareRow | null;
+  payload: SharedLensPayload;
+  versionId: number | null;
+  /** the owner's inventory patch (currentBuild) — stamped with every
+   * payload write so the public footer can advertise the right patch */
+  recordedBuild: string;
+  onClose: () => void;
+}) {
+  const createShare = useCreateLensShare();
+  const updateShare = useUpdateLensShare();
+  const deleteShare = useDeleteLensShare();
+  const { session } = useAuth();
+  // the linked Discord identity, offered as an opt-in contact on the
+  // public page — default ON when the account has one (00066)
+  const discord = session ? discordIdentity(session) : null;
+  const [shareName, setShareName] = useState(share?.name ?? '');
+  const [desc, setDesc] = useState(share?.description ?? '');
+  const [live, setLive] = useState(share?.live ?? true);
+  const [oneOff, setOneOff] = useState(share?.one_off ?? false);
+  const [withDiscord, setWithDiscord] = useState(share ? share.discord_id !== null : true);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const burned = share !== null && share.consumed_at !== null;
+  const busy = createShare.isPending || updateShare.isPending || deleteShare.isPending;
+  const err = createShare.error ?? updateShare.error ?? deleteShare.error;
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  // a one-off is the quick, throwaway flow: no name typed → it wears
+  // the lens's own name
+  const fallbackName = lensName.slice(0, MAX_SHARE_NAME).trim() || 'one-off';
+  const submit = () => {
+    const n = shareName.trim() || (oneOff ? fallbackName : '');
+    if (n === '') return;
+    if (share === null) {
+      createShare.mutate(
+        {
+          lensId,
+          name: n,
+          description: desc.trim() || null,
+          live,
+          oneOff,
+          discord: withDiscord && discord ? discord : null,
+          versionId,
+          recordedBuild,
+          payload,
+        },
+        { onSuccess: onClose },
+      );
+    } else {
+      updateShare.mutate(
+        {
+          id: share.id,
+          patch: {
+            name: n,
+            description: desc.trim() || null,
+            live,
+            one_off: oneOff,
+            // on: refresh from the live identity (keep stored values
+            // if the identity is gone) · off: scrub the contact
+            ...(withDiscord
+              ? discord
+                ? { discord_id: discord.id, discord_name: discord.name }
+                : {}
+              : { discord_id: null, discord_name: null }),
+            // turning live off freezes the link at what the saved
+            // lens exposes right now
+            ...(share.live && !live
+              ? {
+                  payload,
+                  snapshot_at: new Date().toISOString(),
+                  game_version_id: versionId,
+                  recorded_build: recordedBuild || null,
+                }
+              : {}),
+          },
+        },
+        { onSuccess: onClose },
+      );
+    }
+  };
+
+  const copyLink = async () => {
+    if (!share) return;
+    await navigator.clipboard.writeText(lensShareUrl(share.slug));
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1600);
+  };
+
+  return (
+    <div className={styles.chainOverlay} onClick={onClose}>
+      <div
+        className={styles.chainDialog}
+        role="dialog"
+        aria-modal="true"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h4 className={styles.chainTitle}>
+          <span>{share === null ? 'New share link' : 'Share link'}</span>
+          <button className={styles.tinyBtn} title="close" onClick={onClose}>
+            ✕
+          </button>
+        </h4>
+
+        <input
+          className={styles.nameInput}
+          placeholder={fallbackName}
+          title={oneOff ? 'optional — empty takes the lens name' : 'the link’s name in the side column'}
+          maxLength={MAX_SHARE_NAME}
+          value={shareName}
+          onChange={(e) => setShareName(e.target.value)}
+        />
+        <textarea
+          className={styles.descInput}
+          placeholder="description (optional) — shown to whoever opens the link"
+          maxLength={500}
+          rows={2}
+          value={desc}
+          onChange={(e) => setDesc(e.target.value)}
+        />
+
+        <label
+          className={styles.switchWrap}
+          title="on: the link follows your stock — your app keeps it fresh while you are signed in · off: a snapshot frozen until you refresh it"
+        >
+          <input
+            type="checkbox"
+            className={styles.switchInput}
+            checked={live}
+            disabled={burned}
+            onChange={(e) => setLive(e.target.checked)}
+          />
+          <span className={styles.switchTrack}>
+            <span className={styles.switchKnob} />
+          </span>
+          live — follows your stock (off: frozen snapshot)
+        </label>
+        <label
+          className={styles.switchWrap}
+          title="the link burns on its first open by anyone but you — a burned link cannot be reshared"
+        >
+          <input
+            type="checkbox"
+            className={styles.switchInput}
+            checked={oneOff}
+            disabled={burned}
+            onChange={(e) => setOneOff(e.target.checked)}
+          />
+          <span className={styles.switchTrack}>
+            <span className={styles.switchKnob} />
+          </span>
+          one-off — burns after the first outside open
+        </label>
+        {(discord !== null || (share !== null && share.discord_id !== null)) && (
+          <label
+            className={styles.switchWrap}
+            title="show your Discord on the public page so visitors can reach you about the stock"
+          >
+            <input
+              type="checkbox"
+              className={styles.switchInput}
+              checked={withDiscord}
+              onChange={(e) => setWithDiscord(e.target.checked)}
+            />
+            <span className={styles.switchTrack}>
+              <span className={styles.switchKnob} />
+            </span>
+            Discord contact on the page{discord ? ` — @${discord.name}` : ''}
+          </label>
+        )}
+
+        {share !== null && (
+          <div className={styles.linkRow}>
+            <code className={styles.linkText}>{lensShareUrl(share.slug)}</code>
+            <button
+              className={styles.ghostBtn}
+              disabled={burned || copied}
+              onClick={() => void copyLink()}
+            >
+              {copied ? 'Copied ✓' : 'Copy'}
+            </button>
+          </div>
+        )}
+        {burned && (
+          <p className={styles.hint}>
+            burned {new Date(share.consumed_at!).toLocaleString()} — a one-off can’t be
+            reshared; delete it and make a new link
+          </p>
+        )}
+        {share !== null && !share.live && !burned && (
+          <button
+            className={styles.ghostBtn}
+            disabled={busy}
+            onClick={() =>
+              updateShare.mutate({
+                id: share.id,
+                patch: {
+                  payload,
+                  snapshot_at: new Date().toISOString(),
+                  game_version_id: versionId,
+                  recorded_build: recordedBuild || null,
+                },
+              })
+            }
+          >
+            Refresh snapshot now
+          </button>
+        )}
+
+        <div className={styles.shareRow}>
+          {share !== null &&
+            (confirmDelete ? (
+              <button
+                className={styles.dangerBtn}
+                disabled={busy}
+                onClick={() => deleteShare.mutate(share.id, { onSuccess: onClose })}
+              >
+                delete for sure — the link dies
+              </button>
+            ) : (
+              <button className={styles.tinyBtn} onClick={() => setConfirmDelete(true)}>
+                ✕ delete
+              </button>
+            ))}
+          <span className={styles.spacer} />
+          {err && <span className={styles.error}>{(err as Error).message}</span>}
+          <button
+            className={styles.saveBtn}
+            disabled={busy || (shareName.trim() === '' && !oneOff)}
+            onClick={submit}
+          >
+            {share === null ? 'Create link' : 'Save'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function LensesPage() {
+  const { selected: version } = useGameVersion();
+  const versionId = version?.id ?? null;
+  const currentBuild = useCurrentBuild(version?.build);
+  const { data: materials = [] } = useMaterials(versionId);
+  const { data: items = [] } = useItems(versionId);
+  const { data: holdings = [] } = useHoldings();
+  const { data: allTiers = [] } = useAllQualityTiers(versionId);
+  const reserved = useWishlistReservations(versionId);
+
+  const { data } = useLenses();
+  const lenses = data?.lenses ?? [];
+  const createLens = useCreateLens();
+  const deleteLens = useDeleteLens();
+  const swapLenses = useSwapLenses();
+  const saveLens = useSaveLens();
+  const { data: allShares = [] } = useLensShares();
+
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [name, setName] = useState('');
+  const [rules, setRules] = useState<EditRule[]>([]);
+  const [baseline, setBaseline] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  // preview quantities: on = what the lens exposes, off = your stock
+  const [showFiltered, setShowFiltered] = useState(true);
+  // the clicked preview cell whose decision chain is on display
+  const [chainCell, setChainCell] = useState<{ uuid: string; tier: number } | null>(null);
+  const [wtsOpen, setWtsOpen] = useState(false);
+  // the share side section: the row being edited, or create mode
+  const [shareEdit, setShareEdit] = useState<LensShareRow | null>(null);
+  const [shareCreate, setShareCreate] = useState(false);
+  const [copiedId, setCopiedId] = useState<number | null>(null);
+  const nextKey = useRef(1);
+
+  const materialsByUuid = useMemo(() => new Map(materials.map((m) => [m.uuid, m])), [materials]);
+  const itemsByUuid = useMemo(() => new Map(items.map((i) => [i.uuid, i])), [items]);
+  const itemCommodity = useMemo(
+    () =>
+      new Map(items.filter((i) => i.commodity_uuid !== null).map((i) => [i.uuid, i.commodity_uuid!])),
+    [items],
+  );
+  const nameOf = (uuid: string): string => {
+    const m = materialsByUuid.get(uuid);
+    if (m) return displayMaterialName(m.name);
+    return itemsByUuid.get(uuid)?.name ?? '(unknown)';
+  };
+
+  // the page lands on the first lens; a deleted selection falls back
+  const selected = lenses.find((l) => l.id === selectedId) ?? lenses[0] ?? null;
+  const storedRules = useMemo(
+    () => (data?.rules ?? []).filter((r) => r.lens_id === selected?.id),
+    [data, selected],
+  );
+
+  // (re)load the editor when the selection changes — never while the
+  // user is mid-edit on the same lens (refetches must not clobber)
+  const loadedFor = useRef<number | null>(null);
+  useEffect(() => {
+    if (selected === null || loadedFor.current === selected.id) return;
+    loadedFor.current = selected.id;
+    const edit = fromRows(storedRules, nameOf, nextKey.current);
+    nextKey.current += edit.length;
+    setName(selected.name);
+    setRules(edit);
+    setBaseline(JSON.stringify({ name: selected.name, rules: toNewRules(edit) }));
+    setConfirmDelete(false);
+    setShareEdit(null);
+    setShareCreate(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected, storedRules]);
+
+  const dirty =
+    selected !== null && JSON.stringify({ name, rules: toNewRules(rules) }) !== baseline;
+
+  // live preview: free stock through the rules AS EDITED
+  const specs = useMemo(
+    () => (selected ? toRuleSpecs(
+      toNewRules(rules).map((r, i) => ({ ...r, id: i, lens_id: selected.id, position: i })),
+      selected.id,
+    ) : null),
+    [rules, selected],
+  );
+  const exposure = useLensExposure(specs, versionId);
+
+  const lensShares = allShares.filter((s) => s.lens_id === selected?.id);
+  const copyShareLink = async (s: LensShareRow) => {
+    await navigator.clipboard.writeText(lensShareUrl(s.slug));
+    setCopiedId(s.id);
+    window.setTimeout(() => setCopiedId(null), 1600);
+  };
+
+  // subject candidates: the materials shelf only (00063 — these are
+  // materials lenses); gem commodities count in pieces, and gem items
+  // are reachable through their commodity spelling
+  const candidates = useMemo<SubjectPick[]>(() => {
+    const rawFor = rawForMap(materials);
+    const gemCommodities = new Set(itemCommodity.values());
+    return materials
+      .filter((m) => craftingFamilyFor(m, rawFor) !== null)
+      .map((m) => ({
+        uuid: m.uuid,
+        name: displayMaterialName(m.name),
+        unit: gemCommodities.has(m.uuid) ? ('count' as const) : ('scu' as const),
+      }));
+  }, [materials, itemCommodity]);
+
+  // ---- the preview grid: the Materials layout lit by the lens ------
+  // held = free stock on the materials shelf (what the lens gets to
+  // decide about), exposed = what the edited rules let through
+  const heldRows = useMemo(() => {
+    const stock = materialsLensStock(freeStock(holdings, reserved), materials, itemCommodity);
+    const synthetic: HoldingRow[] = stock.map((s, i) => ({
+      id: -1 - i,
+      user_id: '',
+      material_uuid: materialsByUuid.has(s.subjectUuid) ? s.subjectUuid : null,
+      item_uuid: materialsByUuid.has(s.subjectUuid) ? null : s.subjectUuid,
+      location_uuid: '',
+      quality: s.quality,
+      quantity: s.quantity,
+      unit: s.unit,
+      recorded_build: '',
+      updated_at: '',
+    }));
+    return aggregateCraftingMaterials(synthetic, materials, items, allTiers).filter(
+      (r) => r.total > 0,
+    );
+  }, [holdings, reserved, materials, items, allTiers, materialsByUuid, itemCommodity]);
+
+  const previewRows = useMemo<Array<{ group: 'mineral' | 'hand'; row: TierTableRow }>>(() => {
+    // exposed quantities folded onto the same (material, tier) cells
+    const exposedByCell = new Map<string, number>();
+    const exposedByMaterial = new Map<string, number>();
+    for (const l of exposure.exposed) {
+      const uuid = itemCommodity.get(l.subjectUuid) ?? l.subjectUuid;
+      exposedByMaterial.set(uuid, (exposedByMaterial.get(uuid) ?? 0) + l.quantity);
+      if (l.quality === null) continue;
+      const tier = tierIndexFor(l.quality);
+      if (tier === -1) continue;
+      const key = `${uuid}:${tier}`;
+      exposedByCell.set(key, (exposedByCell.get(key) ?? 0) + l.quantity);
+    }
+    return heldRows.map((r) => ({
+      group: r.group,
+      row: {
+        key: r.material.uuid,
+        header: displayMaterialName(r.material.name),
+        perTier: r.perTier.map((cell, tier) => {
+          if (cell === null) return null;
+          const exposed = round2(exposedByCell.get(`${r.material.uuid}:${tier}`) ?? 0);
+          const held = round2(cell.quantity);
+          const verdict = exposed <= 0 ? 'none' : exposed >= held ? 'full' : 'part';
+          return {
+            // the switch flips what the numbers mean; the verdict
+            // marks stay either way
+            quantity: showFiltered ? exposed : held,
+            qualityValue: cell.qualityValue,
+            verdict,
+            hint:
+              verdict === 'full'
+                ? 'fully exposed'
+                : verdict === 'none'
+                  ? 'hidden from this lens'
+                  : `exposes ${formatQty(exposed)} of ${formatQty(held)}`,
+          };
+        }),
+        total: showFiltered
+          ? round2(exposedByMaterial.get(r.material.uuid) ?? 0)
+          : round2(r.total),
+        unit: r.unit,
+      },
+    }));
+  }, [heldRows, exposure, itemCommodity, showFiltered]);
+
+  // unspecified-quality exposure has no tier column — footnote it
+  const offGrid = exposure.exposed.filter(
+    (l) => l.quality === null || tierIndexFor(l.quality) === -1,
+  );
+
+  // the clicked cell's stock rows, straight from the engine's trace
+  const chainRows = useMemo(() => {
+    if (!chainCell) return [];
+    return exposure.trace.filter((t) => {
+      const uuid = itemCommodity.get(t.row.subjectUuid) ?? t.row.subjectUuid;
+      return (
+        uuid === chainCell.uuid &&
+        t.row.quality !== null &&
+        tierIndexFor(t.row.quality) === chainCell.tier
+      );
+    });
+  }, [chainCell, exposure, itemCommodity]);
+
+  // trace rule indexes line up with the edited rule list (toRuleSpecs
+  // keeps order), so the chain can speak in the editor's own rows
+  const ruleName = (i: number): string => {
+    const r = rules[i];
+    if (!r) return `#${i + 1}`;
+    const bits = [`#${i + 1}`, KIND_LABEL[r.kind], r.subjectName ?? 'everything'];
+    if (r.qMin !== '') bits.push(`q≥${r.qMin}`);
+    if (r.qMax !== '') bits.push(`q≤${r.qMax}`);
+    if (r.cap !== '') bits.push(`×${r.cap}`);
+    return bits.join(' ');
+  };
+
+  const patch = (key: number, p: Partial<EditRule>) =>
+    setRules((rs) => rs.map((r) => (r.key === key ? { ...r, ...p } : r)));
+  const addRule = (kind: EditRule['kind']) =>
+    setRules((rs) => [
+      ...rs,
+      {
+        key: nextKey.current++,
+        kind,
+        subjectUuid: null,
+        subjectName: null,
+        unit: null,
+        qMin: '',
+        qMax: '',
+        cap: '',
+        final: false,
+        query: '',
+      },
+    ]);
+  const moveRule = (key: number, dir: -1 | 1) =>
+    setRules((rs) => {
+      const i = rs.findIndex((r) => r.key === key);
+      const j = i + dir;
+      if (i < 0 || j < 0 || j >= rs.length) return rs;
+      const next = [...rs];
+      [next[i], next[j]] = [next[j], next[i]];
+      return next;
+    });
+
+  const save = () => {
+    if (!selected) return;
+    saveLens.mutate(
+      {
+        lensId: selected.id,
+        name: name.trim() || selected.name,
+        rules: toNewRules(rules),
+        oldRuleIds: storedRules.map((r) => r.id),
+      },
+      {
+        onSuccess: () =>
+          setBaseline(JSON.stringify({ name: name.trim() || selected.name, rules: toNewRules(rules) })),
+      },
+    );
+  };
+
+  const err = saveLens.error ?? createLens.error ?? deleteLens.error;
+
+  if (!version) return <p className={styles.hint}>No dataset synced yet.</p>;
+
+  const newLensBtn = (
+    <button
+      className={styles.newBtn}
+      disabled={lenses.length >= MAX_LENSES || createLens.isPending}
+      title={lenses.length >= MAX_LENSES ? `up to ${MAX_LENSES} lenses` : undefined}
+      onClick={() =>
+        createLens.mutate(
+          { name: 'New lens', position: lenses.length },
+          { onSuccess: (row) => setSelectedId(row.id) },
+        )
+      }
+    >
+      + New lens
+    </button>
+  );
+
+  return (
+    <div className={styles.page}>
+      <StorageTabs />
+      <PageHelp title="Lenses — what of yours the world may see">
+        <LensPrimer />
+        <p className={styles.helpText}>
+          Preview legend — your free stock, each cell marked by the lens glyph:
+        </p>
+        <ul className={styles.helpList}>
+          <li>
+            <span className={`${styles.mark} ${styles.markFull}`}><ApertureIcon size={12} /></span>{' '}
+            fully exposed
+          </li>
+          <li>
+            <span className={`${styles.mark} ${styles.markNone}`}><ApertureIcon size={12} /></span>{' '}
+            hidden
+          </li>
+          <li>
+            <span className={`${styles.mark} ${styles.markPart}`}><ApertureIcon size={12} /></span>{' '}
+            partially exposed (hover for how much)
+          </li>
+        </ul>
+        <p className={styles.helpText}>
+          The Total column sums what the lens exposes per material. Click any stocked
+          preview cell to see its decision chain — what every rule did to that stock,
+          step by step. On the Materials tab, the lens row under the filters views your
+          stock through a saved lens.
+        </p>
+      </PageHelp>
+
+      {lenses.length === 0 ? (
+        <section className={styles.notice}>
+          <h3 className={styles.noticeTitle}>No lenses yet</h3>
+          <LensPrimer />
+          <p className={styles.helpText}>
+            Lenses live outside any org too: post a sell list to Discord, or publish
+            share links — live ones that follow your stock, frozen snapshots, even
+            one-off links that burn after a single read. Start with one:
+          </p>
+          {newLensBtn}
+        </section>
+      ) : (
+        <div className={styles.columns}>
+          <aside className={styles.list}>
+            {lenses.map((l, i) => (
+              <div key={l.id} className={l.id === selected?.id ? styles.lensRowActive : styles.lensRow}>
+                <button className={styles.lensName} onClick={() => setSelectedId(l.id)}>
+                  {l.name}
+                </button>
+                <button
+                  className={styles.tinyBtn}
+                  title="move up"
+                  disabled={i === 0 || swapLenses.isPending}
+                  onClick={() => swapLenses.mutate([l, lenses[i - 1]])}
+                >
+                  ↑
+                </button>
+                <button
+                  className={styles.tinyBtn}
+                  title="move down"
+                  disabled={i === lenses.length - 1 || swapLenses.isPending}
+                  onClick={() => swapLenses.mutate([l, lenses[i + 1]])}
+                >
+                  ↓
+                </button>
+              </div>
+            ))}
+            {newLensBtn}
+
+            {selected !== null && (
+              <section className={styles.sideSection}>
+                <h4 className={styles.sideTitle}>Shares</h4>
+                <div className={styles.sharesGrid}>
+                  {lensShares.map((s) => (
+                    <Fragment key={s.id}>
+                      <button
+                        className={styles.shareBtn}
+                        title={`${s.live ? 'live — follows your stock' : `snapshot ${new Date(s.snapshot_at).toLocaleDateString()}`}${s.one_off ? (s.consumed_at ? ' · one-off, burned' : ' · one-off') : ''} — click to edit`}
+                        onClick={() => {
+                          setShareCreate(false);
+                          setShareEdit(s);
+                        }}
+                      >
+                        <span className={s.live ? styles.badgeLive : styles.badgeSnap}>
+                          {s.live ? 'live' : 'snap'}
+                        </span>
+                        <span className={s.consumed_at ? styles.shareLabelBurned : styles.shareLabel}>
+                          {s.name}
+                        </span>
+                        {s.one_off && (
+                          <span className={s.consumed_at ? styles.badgeBurned : styles.badgeOnce}>
+                            1×
+                          </span>
+                        )}
+                      </button>
+                      <button
+                        className={styles.tinyBtn}
+                        title={s.consumed_at ? 'burned — the link is dead' : 'copy link'}
+                        disabled={s.consumed_at !== null}
+                        onClick={() => void copyShareLink(s)}
+                      >
+                        {copiedId === s.id ? '✓' : '⧉'}
+                      </button>
+                    </Fragment>
+                  ))}
+                </div>
+                <button
+                  className={styles.newBtn}
+                  disabled={lensShares.length >= MAX_SHARES || dirty}
+                  title={
+                    dirty
+                      ? 'save first — links share the saved lens'
+                      : lensShares.length >= MAX_SHARES
+                        ? `up to ${MAX_SHARES} links per lens`
+                        : 'publish a link to what this lens exposes'
+                  }
+                  onClick={() => {
+                    setShareEdit(null);
+                    setShareCreate(true);
+                  }}
+                >
+                  + Share…
+                </button>
+              </section>
+            )}
+          </aside>
+
+          {selected !== null && (
+            <section className={styles.editor}>
+              <div className={styles.nameRow}>
+                <input
+                  className={styles.nameInput}
+                  value={name}
+                  maxLength={80}
+                  onChange={(e) => setName(e.target.value)}
+                />
+                {confirmDelete ? (
+                  <button
+                    className={styles.dangerBtn}
+                    onClick={() => {
+                      deleteLens.mutate(selected.id);
+                      loadedFor.current = null;
+                      setSelectedId(null);
+                    }}
+                  >
+                    delete for sure
+                  </button>
+                ) : (
+                  <button className={styles.tinyBtn} title="delete this lens" onClick={() => setConfirmDelete(true)}>
+                    ✕ delete
+                  </button>
+                )}
+              </div>
+
+              <div className={styles.rules}>
+                {rules.length === 0 && (
+                  <p className={styles.hint}>
+                    A new lens exposes nothing. Add an “expose” rule to open the window.
+                  </p>
+                )}
+                {rules.map((r, i) => (
+                  <div key={r.key} className={styles.ruleRow}>
+                    <select
+                      className={styles.kind}
+                      title={KIND_HINT[r.kind]}
+                      value={r.kind}
+                      onChange={(e) => patch(r.key, { kind: e.target.value as EditRule['kind'] })}
+                    >
+                      {KINDS.map((k) => (
+                        <option key={k} value={k}>
+                          {KIND_LABEL[k]}
+                        </option>
+                      ))}
+                    </select>
+                    <div className={styles.subject}>
+                      {r.subjectUuid !== null ? (
+                        <button
+                          className={styles.picked}
+                          title="match everything instead"
+                          onClick={() =>
+                            patch(r.key, { subjectUuid: null, subjectName: null, unit: null, query: '' })
+                          }
+                        >
+                          {r.subjectName} ✕
+                        </button>
+                      ) : (
+                        <Autocomplete
+                          placeholder="every material…"
+                          query={r.query}
+                          onQuery={(q) => patch(r.key, { query: q })}
+                          hits={r.query.trim() ? fuzzyFilter(r.query, candidates, (c) => c.name, 8) : []}
+                          keyOf={(c) => c.uuid}
+                          renderHit={(c) => c.name}
+                          onPick={(c) =>
+                            patch(r.key, {
+                              subjectUuid: c.uuid,
+                              subjectName: c.name,
+                              unit: c.unit,
+                              query: '',
+                            })
+                          }
+                        />
+                      )}
+                    </div>
+                    <input
+                      className={styles.inputQ}
+                      placeholder="q ≥"
+                      inputMode="numeric"
+                      value={r.qMin}
+                      onChange={(e) => patch(r.key, { qMin: e.target.value.replace(/\D/g, '') })}
+                    />
+                    <input
+                      className={styles.inputQ}
+                      placeholder="q ≤"
+                      inputMode="numeric"
+                      value={r.qMax}
+                      onChange={(e) => patch(r.key, { qMax: e.target.value.replace(/\D/g, '') })}
+                    />
+                    <input
+                      className={styles.inputCap}
+                      placeholder={r.kind === 'reserve' ? 'qty' : r.kind === 'cap' ? 'max' : 'budget'}
+                      inputMode="decimal"
+                      title={
+                        r.kind === 'reserve'
+                          ? 'how much to keep back (empty = all it matches)'
+                          : r.kind === 'cap'
+                            ? 'the output ceiling — at most this much leaves (empty = no-op)'
+                            : 'at most this much let out by this rule (empty = no limit)'
+                      }
+                      value={r.cap}
+                      onChange={(e) => patch(r.key, { cap: e.target.value.replace(/[^\d.]/g, '') })}
+                    />
+                    <span className={styles.unit}>{r.unit === 'count' ? 'pcs' : r.unit === 'scu' ? 'SCU' : ''}</span>
+                    {r.kind === 'reserve' ? (
+                      <span className={styles.breakSpacer} />
+                    ) : (
+                      <button
+                        className={r.final ? styles.breakBtnOn : styles.breakBtn}
+                        title="break: stock this rule matches is decided here — rules below never touch it"
+                        onClick={() => patch(r.key, { final: !r.final })}
+                      >
+                        break
+                      </button>
+                    )}
+                    <button className={styles.orderUp} title="earlier" disabled={i === 0} onClick={() => moveRule(r.key, -1)}>
+                      ↑
+                    </button>
+                    <button
+                      className={styles.tinyBtn}
+                      title="later"
+                      disabled={i === rules.length - 1}
+                      onClick={() => moveRule(r.key, 1)}
+                    >
+                      ↓
+                    </button>
+                    <button
+                      className={styles.tinyBtn}
+                      title="remove rule"
+                      onClick={() => setRules((rs) => rs.filter((x) => x.key !== r.key))}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                ))}
+                <div className={styles.addRow}>
+                  {KINDS.map((k) => (
+                    <button
+                      key={k}
+                      className={styles.addBtn}
+                      title={KIND_HINT[k]}
+                      disabled={rules.length >= MAX_RULES}
+                      onClick={() => addRule(k)}
+                    >
+                      + {KIND_LABEL[k]}
+                    </button>
+                  ))}
+                  {rules.length >= MAX_RULES && (
+                    <span className={styles.hint}>up to {MAX_RULES} rules per lens</span>
+                  )}
+                </div>
+              </div>
+
+              <div className={styles.preview}>
+                <h4 className={styles.previewTitle}>
+                  Preview{dirty ? ' (as edited — unsaved)' : ''}
+                  <span className={styles.previewLegend}>
+                    <span className={`${styles.mark} ${styles.markFull}`}><ApertureIcon size={13} /></span> exposed
+                    <span className={`${styles.mark} ${styles.markNone}`}><ApertureIcon size={13} /></span> hidden
+                    <span className={`${styles.mark} ${styles.markPart}`}><ApertureIcon size={13} /></span> partial
+                  </span>
+                  <label
+                    className={styles.switchWrap}
+                    title="on: quantities as the lens exposes them · off: your free stock"
+                  >
+                    <input
+                      type="checkbox"
+                      className={styles.switchInput}
+                      checked={showFiltered}
+                      onChange={(e) => setShowFiltered(e.target.checked)}
+                    />
+                    <span className={styles.switchTrack}>
+                      <span className={styles.switchKnob} />
+                    </span>
+                    filtered quantities
+                  </label>
+                </h4>
+                {heldRows.length === 0 ? (
+                  <p className={styles.hint}>no free materials stock to filter</p>
+                ) : (
+                  GROUPS.map((g) => {
+                    const rows = previewRows.filter((p) => p.group === g.key).map((p) => p.row);
+                    if (rows.length === 0) return null;
+                    return (
+                      <section key={g.key} className={styles.group}>
+                        <h5 className={styles.groupTitle}>{g.title}</h5>
+                        <TierTable
+                          headerLabel="Material"
+                          headerLabelCompact="Mat."
+                          rows={rows}
+                          onCellClick={(trow, tier) => setChainCell({ uuid: trow.key, tier })}
+                        />
+                      </section>
+                    );
+                  })
+                )}
+                {exposure.exposed.length === 0 && heldRows.length > 0 && (
+                  <p className={styles.hint}>the window is shut — nothing exposed yet</p>
+                )}
+                {offGrid.length > 0 && (
+                  <p className={styles.withheld}>
+                    also exposed (no quality tier):{' '}
+                    {offGrid
+                      .map(
+                        (l) =>
+                          `${nameOf(l.subjectUuid)} ${formatQty(l.quantity)} ${l.unit === 'scu' ? 'SCU' : 'pcs'}`,
+                      )
+                      .join(' · ')}
+                  </p>
+                )}
+                {exposure.withheld.length > 0 && (
+                  <p className={styles.withheld}>
+                    kept for you:{' '}
+                    {exposure.withheld
+                      .map(
+                        (l) =>
+                          `${nameOf(l.subjectUuid)} ${l.quality === null ? '' : `q${l.quality} `}${formatQty(l.quantity)} ${l.unit === 'scu' ? 'SCU' : 'pcs'}`,
+                      )
+                      .join(' · ')}
+                  </p>
+                )}
+              </div>
+
+              <div className={styles.shareRow}>
+                <button
+                  className={styles.ghostBtn}
+                  disabled={exposure.exposed.length === 0}
+                  onClick={() => setWtsOpen(true)}
+                >
+                  Sell post…
+                </button>
+                <span className={styles.spacer} />
+                {err && <span className={styles.error}>{(err as Error).message}</span>}
+                <button className={styles.saveBtn} disabled={!dirty || saveLens.isPending} onClick={save}>
+                  {saveLens.isPending ? 'Saving…' : 'Save lens'}
+                </button>
+              </div>
+            </section>
+          )}
+        </div>
+      )}
+
+      {wtsOpen && (
+        <WtsDialog rows={exposureToWtsRows(exposure.exposed, nameOf)} onClose={() => setWtsOpen(false)} />
+      )}
+
+      {selected !== null && (shareCreate || shareEdit !== null) && (
+        <ShareDialog
+          lensId={selected.id}
+          lensName={selected.name}
+          share={shareEdit}
+          payload={rowsPayload(exposure.exposed)}
+          versionId={versionId}
+          recordedBuild={currentBuild}
+          onClose={() => {
+            setShareCreate(false);
+            setShareEdit(null);
+          }}
+        />
+      )}
+
+      {chainCell && (
+        <div className={styles.chainOverlay} onClick={() => setChainCell(null)}>
+          <div
+            className={styles.chainDialog}
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h4 className={styles.chainTitle}>
+              <span>
+                {nameOf(chainCell.uuid)} · T{chainCell.tier} — decision chain
+              </span>
+              <button className={styles.tinyBtn} title="close" onClick={() => setChainCell(null)}>
+                ✕
+              </button>
+            </h4>
+            {chainRows.length === 0 ? (
+              <p className={styles.hint}>no free stock in this cell</p>
+            ) : (
+              chainRows.map((t) => {
+                const unit = t.row.unit === 'scu' ? 'SCU' : 'pcs';
+                // every rule gets its line in defined order — the
+                // trace fills the ones that touched this stock
+                const stepByRule = new Map(
+                  t.steps.filter((s) => s.ruleIndex !== null).map((s) => [s.ruleIndex!, s]),
+                );
+                const brokeAt = t.steps.find((s) => s.broke)?.ruleIndex ?? null;
+                const tail = t.steps.filter((s) => s.ruleIndex === null);
+                return (
+                  <div key={t.row.holdingId} className={styles.chainRow}>
+                    <strong className={styles.chainHead}>
+                      q{t.row.quality} · {formatQty(t.row.quantity)} {unit} free
+                    </strong>
+                    <ul className={styles.chainSteps}>
+                      {rules.map((r, i) => {
+                        const s = stepByRule.get(i);
+                        if (s)
+                          return (
+                            <li key={r.key}>
+                              <StepLine label={ruleName(i)} step={s} unit={unit} />
+                            </li>
+                          );
+                        const skipped =
+                          brokeAt !== null && i > brokeAt && r.kind !== 'reserve';
+                        return (
+                          <li key={r.key} className={styles.chainMiss}>
+                            <span className={styles.chainRule}>{ruleName(i)}</span> —{' '}
+                            {skipped ? 'skipped (break above)' : 'does not match'}
+                          </li>
+                        );
+                      })}
+                      {tail.map((s, i) => (
+                        <li key={`tail-${i}`}>
+                          <StepLine label={null} step={s} unit={unit} />
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })
+            )}
+            <p className={styles.chainFoot}>
+              rules as edited · keeps run first · the chain reads top to bottom
+            </p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

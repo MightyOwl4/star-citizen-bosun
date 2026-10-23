@@ -1,0 +1,235 @@
+@use '../styles/mixins';
+
+// the Materials grid's public twin: same width, same ledger voice
+.page {
+  --accent: var(--accent-ledger);
+
+  max-width: 1200px;
+  margin-inline: auto;
+  padding: var(--space-4) var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.title {
+  margin: 0;
+  font-size: 1.3rem;
+}
+
+.meta {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.discordLink {
+  color: var(--accent);
+}
+
+// live vs snapshot, said out loud: the burn note's block shape, the
+// lead colored by mode — green follows, neutral freezes
+.modeNote {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-1);
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.modeLive {
+  composes: modeNote;
+  border-color: color-mix(in srgb, var(--success) 55%, transparent);
+
+  strong {
+    color: var(--success);
+  }
+}
+
+.modeSnap {
+  composes: modeNote;
+
+  strong {
+    color: var(--text-primary);
+  }
+}
+
+.description {
+  margin: 0;
+  color: var(--text-mid);
+  font-size: 0.88rem;
+}
+
+// the home page's .alphaWarning block, same voice (user call)
+.burnNote {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2) var(--space-4);
+  border: 1px dashed var(--warning);
+  border-radius: var(--radius-1);
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  line-height: 1.5;
+
+  strong {
+    color: var(--warning);
+  }
+}
+
+// ---- the Materials filter bar, public cut (no location, no
+// reserved toggle — a share has neither) ----
+
+.filterBar {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  align-items: flex-start;
+  margin-bottom: var(--space-3);
+
+  .field {
+    flex: 0 1 220px;
+  }
+}
+
+.filterLabel {
+  @include mixins.section-label;
+
+  align-self: center;
+}
+
+.field {
+  position: relative;
+}
+
+.inputQ,
+.picked {
+  @include mixins.control;
+}
+
+.inputQ {
+  width: 76px;
+  flex: 0 0 auto;
+}
+
+.picked {
+  width: 100%;
+  cursor: pointer;
+  border-color: var(--accent);
+  text-align: left;
+}
+
+.clearBtn {
+  @include mixins.btn-ghost;
+
+  align-self: center;
+}
+
+.switchWrap {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  align-self: center;
+  margin-inline-start: auto;
+  cursor: pointer;
+  user-select: none;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  white-space: nowrap;
+
+  &:hover {
+    color: var(--text-primary);
+  }
+}
+
+.switchInput {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.switchTrack {
+  width: 34px;
+  height: 18px;
+  border-radius: 9px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  position: relative;
+  flex-shrink: 0;
+  transition: background 0.15s ease, border-color 0.15s ease;
+
+  .switchInput:checked + & {
+    background: var(--accent-bg);
+    border-color: var(--accent);
+  }
+}
+
+.switchKnob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--text-secondary);
+  transition: transform 0.15s ease, background 0.15s ease;
+
+  .switchInput:checked + .switchTrack & {
+    transform: translateX(16px);
+    background: var(--on-accent);
+  }
+}
+
+.group {
+  margin-bottom: var(--space-4);
+
+  // the last table hands over to the footer directly — its trailing
+  // margin stacked on the page gap left the footer floating
+  &:last-of-type {
+    margin-bottom: 0;
+  }
+}
+
+.groupTitle {
+  @include mixins.section-label;
+
+  font-size: 0.92rem;
+  margin-bottom: var(--space-2);
+}
+
+.hint {
+  color: var(--text-secondary);
+  padding: var(--space-4);
+  text-align: center;
+}
+
+.foot {
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  margin: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+
+  // the app footer's link voice (Layout .footer)
+  a {
+    color: var(--accent);
+  }
+}
+
+.footPatch {
+  white-space: nowrap;
+
+  strong {
+    color: var(--accent);
+  }
+}
