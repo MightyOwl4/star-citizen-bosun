@@ -42,7 +42,7 @@ export const queryClient = new QueryClient({
 // cron-written globals stay put. Structural sharing keeps unchanged
 // payloads referentially identical, so views can tell a real change
 // from a mere refetch — the wishlist's refresh pulse keys off this.
-const STATIC_ROOTS = new Set(['crafting', 'gameVersions', 'prices', 'puVersions', 'sharedShip']);
+const STATIC_ROOTS = new Set(['crafting', 'gameVersions', 'prices', 'puVersions', 'sharedShip', 'sharedLens']);
 let focusSyncAt = 0;
 
 /** ms since the last focus revalidation — Infinity before the first */
@@ -140,9 +140,13 @@ export const queryKeys = {
     kits: (userId: string) => ['locker', userId, 'kits'] as const,
     slots: (userId: string) => ['locker', userId, 'slots'] as const,
   },
-  // RESERVED shapes for the parked Lenses/Orgs expansion (adopt-now #5,
+  // Lenses (021): lenses + rules in one user-scoped read; the share
+  // row per lens; the public view keyed by slug alone, no user in sight
+  lenses: (userId: string) => ['lenses', userId] as const,
+  lensShare: (userId: string, lensId: number) => ['lenses', userId, 'share', lensId] as const,
+  sharedLens: (slug: string) => ['sharedLens', slug] as const,
+  // RESERVED shape for the parked Orgs expansion (adopt-now #5,
   // docs/lenses-orgs-feasibility.md) — add the factories when the
-  // features land, but nothing else may claim these prefixes:
-  //   lens data, user-scoped:  ['lenses', userId]
+  // feature lands, but nothing else may claim this prefix:
   //   org data, ORG-scoped:    ['org', orgId, 'members' | 'contributions' | 'wishlist']
 } as const;
