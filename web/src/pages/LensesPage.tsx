@@ -76,6 +76,13 @@ const KIND_HINT = {
 
 const num = (s: string): number | null => (s.trim() === '' ? null : Number(s));
 
+// the Materials page's own split — same groups, same order, so the
+// preview never scrambles the muscle memory built on that grid
+const GROUPS = [
+  { key: 'mineral', title: 'Minerals (refined ship-mining output)' },
+  { key: 'hand', title: 'Harvestables (hand & ROC)' },
+] as const;
+
 function fromRows(rows: LensRuleRow[], nameOf: (uuid: string) => string, keyFrom: number): EditRule[] {
   return rows.map((r, i) => ({
     key: keyFrom + i,
@@ -155,6 +162,8 @@ export function LensesPage() {
   const [rules, setRules] = useState<EditRule[]>([]);
   const [baseline, setBaseline] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // preview quantities: on = what the lens exposes, off = your stock
+  const [showFiltered, setShowFiltered] = useState(true);
   const [wtsOpen, setWtsOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const nextKey = useRef(1);
@@ -246,7 +255,7 @@ export function LensesPage() {
     );
   }, [holdings, reserved, materials, items, allTiers, materialsByUuid, itemCommodity]);
 
-  const previewRows = useMemo<TierTableRow[]>(() => {
+  const previewRows = useMemo<Array<{ group: 'mineral' | 'hand'; row: TierTableRow }>>(() => {
     // exposed quantities folded onto the same (material, tier) cells
     const exposedByCell = new Map<string, number>();
     const exposedByMaterial = new Map<string, number>();
@@ -260,30 +269,36 @@ export function LensesPage() {
       exposedByCell.set(key, (exposedByCell.get(key) ?? 0) + l.quantity);
     }
     return heldRows.map((r) => ({
-      key: r.material.uuid,
-      header: displayMaterialName(r.material.name),
-      perTier: r.perTier.map((cell, tier) => {
-        if (cell === null) return null;
-        const exposed = round2(exposedByCell.get(`${r.material.uuid}:${tier}`) ?? 0);
-        const held = round2(cell.quantity);
-        const verdict = exposed <= 0 ? 'none' : exposed >= held ? 'full' : 'part';
-        return {
-          quantity: held,
-          qualityValue: cell.qualityValue,
-          verdict,
-          hint:
-            verdict === 'full'
-              ? 'fully exposed'
-              : verdict === 'none'
-                ? 'hidden from this lens'
-                : `exposes ${formatQty(exposed)} of ${formatQty(held)}`,
-        };
-      }),
-      // the Total column answers the lens question: how much goes out
-      total: round2(exposedByMaterial.get(r.material.uuid) ?? 0),
-      unit: r.unit,
+      group: r.group,
+      row: {
+        key: r.material.uuid,
+        header: displayMaterialName(r.material.name),
+        perTier: r.perTier.map((cell, tier) => {
+          if (cell === null) return null;
+          const exposed = round2(exposedByCell.get(`${r.material.uuid}:${tier}`) ?? 0);
+          const held = round2(cell.quantity);
+          const verdict = exposed <= 0 ? 'none' : exposed >= held ? 'full' : 'part';
+          return {
+            // the switch flips what the numbers mean; the verdict
+            // marks stay either way
+            quantity: showFiltered ? exposed : held,
+            qualityValue: cell.qualityValue,
+            verdict,
+            hint:
+              verdict === 'full'
+                ? 'fully exposed'
+                : verdict === 'none'
+                  ? 'hidden from this lens'
+                  : `exposes ${formatQty(exposed)} of ${formatQty(held)}`,
+          };
+        }),
+        total: showFiltered
+          ? round2(exposedByMaterial.get(r.material.uuid) ?? 0)
+          : round2(r.total),
+        unit: r.unit,
+      },
     }));
-  }, [heldRows, exposure, itemCommodity]);
+  }, [heldRows, exposure, itemCommodity, showFiltered]);
 
   // unspecified-quality exposure has no tier column — footnote it
   const offGrid = exposure.exposed.filter(
@@ -569,15 +584,39 @@ export function LensesPage() {
                 <h4 className={styles.previewTitle}>
                   Preview{dirty ? ' (as edited — unsaved)' : ''}
                   <span className={styles.previewLegend}>
-                    <span className={`${styles.mark} ${styles.markFull}`}><ApertureIcon size={11} /></span> exposed
-                    <span className={`${styles.mark} ${styles.markNone}`}><ApertureIcon size={11} /></span> hidden
-                    <span className={`${styles.mark} ${styles.markPart}`}><ApertureIcon size={11} /></span> partial
+                    <span className={`${styles.mark} ${styles.markFull}`}><ApertureIcon size={13} /></span> exposed
+                    <span className={`${styles.mark} ${styles.markNone}`}><ApertureIcon size={13} /></span> hidden
+                    <span className={`${styles.mark} ${styles.markPart}`}><ApertureIcon size={13} /></span> partial
                   </span>
+                  <label
+                    className={styles.switchWrap}
+                    title="on: quantities as the lens exposes them · off: your free stock"
+                  >
+                    <input
+                      type="checkbox"
+                      className={styles.switchInput}
+                      checked={showFiltered}
+                      onChange={(e) => setShowFiltered(e.target.checked)}
+                    />
+                    <span className={styles.switchTrack}>
+                      <span className={styles.switchKnob} />
+                    </span>
+                    filtered quantities
+                  </label>
                 </h4>
                 {heldRows.length === 0 ? (
                   <p className={styles.hint}>no free materials stock to filter</p>
                 ) : (
-                  <TierTable headerLabel="Material" headerLabelCompact="Mat." rows={previewRows} />
+                  GROUPS.map((g) => {
+                    const rows = previewRows.filter((p) => p.group === g.key).map((p) => p.row);
+                    if (rows.length === 0) return null;
+                    return (
+                      <section key={g.key} className={styles.group}>
+                        <h5 className={styles.groupTitle}>{g.title}</h5>
+                        <TierTable headerLabel="Material" headerLabelCompact="Mat." rows={rows} />
+                      </section>
+                    );
+                  })
                 )}
                 {exposure.exposed.length === 0 && heldRows.length > 0 && (
                   <p className={styles.hint}>the window is shut — nothing exposed yet</p>

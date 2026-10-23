@@ -99,12 +99,12 @@ th.tierCol,
 .lensMark {
   position: absolute;
   top: 1px;
-  right: 2px;
+  right: 1px;
   line-height: 0;
 
-  // the section-icon stroke (5/100) vanishes at 10px — thicken it
+  // the section-icon stroke (5/100) vanishes this small — thicken it
   g {
-    stroke-width: 11;
+    stroke-width: 9;
   }
 
   &[data-verdict='full'] {

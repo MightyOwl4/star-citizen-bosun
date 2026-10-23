@@ -128,8 +128,11 @@ First build was "functionality top, UI underwhelming". Reworked:
    a solid-colored aperture glyph in its corner (second round, same
    day: background tints drowned in the theme): green = fully
    exposed, red = hidden, amber = partially exposed (hover tells
-   how much); legend in the preview header + help. The Total column
-   sums what the lens exposes.
+   how much); legend in the preview header + help. Third round, same
+   day: the preview splits into the Materials groups in the same
+   order (muscle memory), and a "filtered quantities" switch (on by
+   default) flips the numbers between what the lens exposes and the
+   underlying free stock — the marks stay either way.
 4. **Lens kinds baked into the model (00063)**: a lens specializes
    per the inventory nomenclature — `materials` / `commodities` /
    `items` — so a lens never mixes shelves (first build leaked

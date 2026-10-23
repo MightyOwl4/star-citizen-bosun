@@ -195,7 +195,19 @@
   margin: 0;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+.group {
+  margin-bottom: var(--space-2);
+}
+
+.groupTitle {
+  @include mixins.section-label;
+
+  font-size: 0.8rem;
+  margin: 0 0 var(--space-1);
 }
 
 .previewLegend {
@@ -232,6 +244,64 @@
 
 .markPart {
   color: var(--warning);
+}
+
+// the filtered/stock flip (the Materials toggles' switch, local copy)
+.switchWrap {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: pointer;
+  user-select: none;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+  white-space: nowrap;
+
+  &:hover {
+    color: var(--text-primary);
+  }
+}
+
+.switchInput {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.switchTrack {
+  width: 34px;
+  height: 18px;
+  border-radius: 9px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  position: relative;
+  flex-shrink: 0;
+  transition: background 0.15s ease, border-color 0.15s ease;
+
+  .switchInput:checked + & {
+    background: var(--accent-bg);
+    border-color: var(--accent);
+  }
+}
+
+.switchKnob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--text-secondary);
+  transition: transform 0.15s ease, background 0.15s ease;
+
+  .switchInput:checked + .switchTrack & {
+    transform: translateX(16px);
+    background: var(--on-accent);
+  }
 }
 
 .withheld {

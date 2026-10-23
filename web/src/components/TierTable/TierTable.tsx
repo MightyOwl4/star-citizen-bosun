@@ -135,13 +135,18 @@ export function TierTable({
                         <>
                           {cell.verdict && (
                             <span className={styles.lensMark} data-verdict={cell.verdict}>
-                              <ApertureIcon size={10} />
+                              <ApertureIcon size={15} />
                             </span>
                           )}
                           {cell.quantity > 0 ? (
                             <span className={styles.qty}>{formatQty(cell.quantity)}</span>
                           ) : (
-                            <span className={styles.zero} title="nothing held — market price only">
+                            <span
+                              className={styles.zero}
+                              // the phrasing belongs to 024's priced empty
+                              // buckets; elsewhere the cell's own hint speaks
+                              title={cell.trade ? 'nothing held — market price only' : undefined}
+                            >
                               ·
                             </span>
                           )}
