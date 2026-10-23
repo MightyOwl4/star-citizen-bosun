@@ -338,17 +338,57 @@
 }
 
 .chainSteps {
-  margin: 0;
+  //margin: 0 0 0 6px;
   padding: 0;
   list-style: none; // the rule names carry their own #N
   color: var(--text-secondary);
-  font-size: 0.83rem;
-  line-height: 1.55;
+  font-size: 0.90rem;
+  line-height: 1.65;
   font-variant-numeric: tabular-nums;
+
+
+  & li:hover {
+    background: color-mix(in srgb, var(--accent) 9%, transparent);
+  }
 }
 
 .chainMiss {
-  opacity: 0.5;
+  opacity: 0.45;
+}
+
+// the rule label stays quiet; the EFFECT carries the verdict color,
+// so the line that did something reads at a glance
+.chainRule {
+  color: var(--text-secondary);
+}
+
+.toneKeep {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.toneOut {
+  color: var(--success);
+  font-weight: 600;
+}
+
+.toneBack {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.toneTrim {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+.toneQuiet {
+  color: var(--text-secondary);
+}
+
+.chainBreak {
+  color: var(--accent);
+  font-size: 0.78rem;
 }
 
 .chainFoot {

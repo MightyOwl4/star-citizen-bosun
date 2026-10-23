@@ -84,26 +84,51 @@ const KINDS = ['include', 'exclude', 'reserve', 'cap'] as const;
 
 const num = (s: string): number | null => (s.trim() === '' ? null : Number(s));
 
-/** one trace step, told in the editor's own vocabulary */
-function stepText(s: LensTraceStep, ruleName: (i: number) => string, unit: string): string {
+type StepTone = 'keep' | 'out' | 'back' | 'trim' | 'quiet';
+
+/** one trace step's effect, told in the editor's own vocabulary —
+ * the tone picks the verdict color so the line that DID something
+ * stands out from the matched-but-idle ones */
+function effectOf(s: LensTraceStep, unit: string): { text: string; tone: StepTone } {
   const qty = `${formatQty(s.quantity)} ${unit}`;
-  const base =
-    s.action === 'withheld'
-      ? `${ruleName(s.ruleIndex!)} — kept ${qty} back for you`
-      : s.action === 'exposed'
-        ? s.quantity > 0
-          ? `${ruleName(s.ruleIndex!)} — let ${qty} out`
-          : `${ruleName(s.ruleIndex!)} — matched, nothing left to let out`
-        : s.action === 'hidden'
-          ? s.quantity > 0
-            ? `${ruleName(s.ruleIndex!)} — pulled ${qty} back`
-            : `${ruleName(s.ruleIndex!)} — matched, nothing was out`
-          : s.action === 'trimmed'
-            ? s.quantity > 0
-              ? `${ruleName(s.ruleIndex!)} — trimmed ${qty} off the exposure`
-              : `${ruleName(s.ruleIndex!)} — matched, within the ceiling`
-            : `${qty} stays private`;
-  return s.broke ? `${base} · break — the chain stopped here` : base;
+  if (s.action === 'withheld') return { text: `kept ${qty} back for you`, tone: 'keep' };
+  if (s.action === 'exposed')
+    return s.quantity > 0
+      ? { text: `let ${qty} out`, tone: 'out' }
+      : { text: 'matched — nothing left to let out', tone: 'quiet' };
+  if (s.action === 'hidden')
+    return s.quantity > 0
+      ? { text: `pulled ${qty} back`, tone: 'back' }
+      : { text: 'matched — nothing was out', tone: 'quiet' };
+  if (s.action === 'trimmed')
+    return s.quantity > 0
+      ? { text: `trimmed ${qty} off the exposure`, tone: 'trim' }
+      : { text: 'matched — within the ceiling', tone: 'quiet' };
+  return { text: `${qty} stays private`, tone: 'quiet' };
+}
+
+const TONE_CLASS: Record<StepTone, string> = {
+  keep: styles.toneKeep,
+  out: styles.toneOut,
+  back: styles.toneBack,
+  trim: styles.toneTrim,
+  quiet: styles.toneQuiet,
+};
+
+function StepLine({ label, step, unit }: { label: string | null; step: LensTraceStep; unit: string }) {
+  const e = effectOf(step, unit);
+  return (
+    <>
+      {label !== null && (
+        <>
+          <span className={styles.chainRule}>{label}</span>
+          {' — '}
+        </>
+      )}
+      <span className={TONE_CLASS[e.tone]}>{e.text}</span>
+      {step.broke && <span className={styles.chainBreak}> · break — the chain stopped here</span>}
+    </>
+  );
 }
 
 // the Materials page's own split — same groups, same order, so the
@@ -838,17 +863,25 @@ export function LensesPage() {
                     <ul className={styles.chainSteps}>
                       {rules.map((r, i) => {
                         const s = stepByRule.get(i);
-                        if (s) return <li key={r.key}>{stepText(s, ruleName, unit)}</li>;
+                        if (s)
+                          return (
+                            <li key={r.key}>
+                              <StepLine label={ruleName(i)} step={s} unit={unit} />
+                            </li>
+                          );
                         const skipped =
                           brokeAt !== null && i > brokeAt && r.kind !== 'reserve';
                         return (
                           <li key={r.key} className={styles.chainMiss}>
-                            {ruleName(i)} — {skipped ? 'skipped (break above)' : 'does not match'}
+                            <span className={styles.chainRule}>{ruleName(i)}</span> —{' '}
+                            {skipped ? 'skipped (break above)' : 'does not match'}
                           </li>
                         );
                       })}
                       {tail.map((s, i) => (
-                        <li key={`tail-${i}`}>{stepText(s, ruleName, unit)}</li>
+                        <li key={`tail-${i}`}>
+                          <StepLine label={null} step={s} unit={unit} />
+                        </li>
                       ))}
                     </ul>
                   </div>
