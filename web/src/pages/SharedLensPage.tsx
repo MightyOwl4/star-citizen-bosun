@@ -1,22 +1,33 @@
 /**
  * The public lens view (021, link shapes per 00065): what a share
  * link shows — the owner's advert of "what I can spare", read-only,
- * resolved against the catalog version the owner shared with. A
- * LIVE link follows the owner's stock (their app refreshes it); a
+ * resolved against the catalog version the owner shared with. Worn
+ * as the Materials grid (the drill is known): the tier layout, the
+ * name/quality filters, meaningful rows only by default. A LIVE
+ * link follows the owner's stock (their app refreshes it); a
  * snapshot is frozen; a one-off burns on this very read, so the
  * page says so out loud. Anonymous by design; the shared_lens RPC
  * is the only thing it asks the backend for besides the public
  * catalog snapshot.
  */
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
+import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
 import { Loading } from '@/components/Loading/Loading';
+import { TierTable } from '@/components/TierTable/TierTable';
 import { useItems, useMaterials } from '@/lib/api/crafting';
 import { useSharedLens } from '@/lib/api/lensShare';
+import { aggregateCraftingMaterials, useAllQualityTiers } from '@/lib/api/materials';
 import { displayMaterialName } from '@/lib/elementCodes';
-import { formatQty } from '@/lib/quantity';
+import { fuzzyFilter, fuzzyScore, WORD_START_SCORE } from '@/lib/fuzzy';
+import type { HoldingRow } from '@/types/materials';
 import styles from './SharedLensPage.module.scss';
+
+const GROUPS = [
+  { key: 'mineral', title: 'Minerals (refined ship-mining output)' },
+  { key: 'hand', title: 'Harvestables (hand & ROC)' },
+] as const;
 
 export function SharedLensPage() {
   const { slug = '' } = useParams<{ slug: string }>();
@@ -29,12 +40,79 @@ export function SharedLensPage() {
   const versionId = version?.id ?? null;
   const { data: materials = [] } = useMaterials(versionId);
   const { data: items = [] } = useItems(versionId);
+  const { data: allTiers = [] } = useAllQualityTiers(versionId);
   const materialsByUuid = useMemo(() => new Map(materials.map((m) => [m.uuid, m])), [materials]);
-  const itemsByUuid = useMemo(() => new Map(items.map((i) => [i.uuid, i])), [items]);
-  const nameOf = (uuid: string): string => {
-    const m = materialsByUuid.get(uuid);
-    if (m) return displayMaterialName(m.name);
-    return itemsByUuid.get(uuid)?.name ?? '(not in this dataset)';
+
+  // ---- the Materials filter drill: name, quality window, meaningful
+  const [nameFilter, setNameFilter] = useState('');
+  const [namePicked, setNamePicked] = useState<string | null>(null);
+  const [qMin, setQMin] = useState('');
+  const [qMax, setQMax] = useState('');
+  const [meaningfulOnly, setMeaningfulOnly] = useState(true);
+
+  // the shared rows as synthetic location-less holdings — the same
+  // conversion the Materials lens view makes
+  const syntheticHoldings = useMemo<HoldingRow[]>(
+    () =>
+      (bundle?.rows ?? []).map((r, i) => ({
+        id: -1 - i,
+        user_id: '',
+        material_uuid: materialsByUuid.has(r.subject_uuid) ? r.subject_uuid : null,
+        item_uuid: materialsByUuid.has(r.subject_uuid) ? null : r.subject_uuid,
+        location_uuid: '',
+        quality: r.quality,
+        quantity: r.quantity,
+        unit: r.unit,
+        recorded_build: '',
+        updated_at: '',
+      })),
+    [bundle, materialsByUuid],
+  );
+
+  const filteredHoldings = useMemo(() => {
+    const min = qMin === '' ? null : Number(qMin);
+    const max = qMax === '' ? null : Number(qMax);
+    return syntheticHoldings.filter((h) => {
+      if (min !== null || max !== null) {
+        // a quality range never matches quality-less lines
+        if (h.quality === null) return false;
+        if (min !== null && h.quality < min) return false;
+        if (max !== null && h.quality > max) return false;
+      }
+      return true;
+    });
+  }, [syntheticHoldings, qMin, qMax]);
+
+  const craftingRows = useMemo(
+    () => aggregateCraftingMaterials(filteredHoldings, materials, items, allTiers),
+    [filteredHoldings, materials, items, allTiers],
+  );
+
+  const visibleRows = useMemo(() => {
+    let rows = nameFilter.trim()
+      ? craftingRows.filter(
+          (r) =>
+            fuzzyScore(nameFilter, displayMaterialName(r.material.name)) >= WORD_START_SCORE,
+        )
+      : craftingRows;
+    if (meaningfulOnly) rows = rows.filter((r) => r.total > 0);
+    return rows;
+  }, [craftingRows, nameFilter, meaningfulOnly]);
+
+  const nameSuggestions = useMemo(() => {
+    if (!nameFilter.trim()) return [];
+    const names = [...new Set(craftingRows.map((r) => displayMaterialName(r.material.name)))];
+    return fuzzyFilter(nameFilter, names, (n) => n, 8, WORD_START_SCORE).filter(
+      (n) => n.toLowerCase() !== nameFilter.trim().toLowerCase(),
+    );
+  }, [craftingRows, nameFilter]);
+
+  const anyFilter = nameFilter !== '' || qMin !== '' || qMax !== '';
+  const clearFilters = () => {
+    setNameFilter('');
+    setNamePicked(null);
+    setQMin('');
+    setQMax('');
   };
 
   if (isPending) return <Loading label="loading the list …" />;
@@ -53,15 +131,11 @@ export function SharedLensPage() {
     );
   }
 
-  const rows = [...bundle.rows].sort(
-    (a, b) =>
-      nameOf(a.subject_uuid).localeCompare(nameOf(b.subject_uuid)) ||
-      (b.quality ?? -1) - (a.quality ?? -1),
-  );
   const snapshotAt = new Date(bundle.snapshot_at).toLocaleDateString('en-GB', {
     dateStyle: 'medium',
   });
   const pinned = bundle.game_version;
+  const anyVisible = GROUPS.some((g) => visibleRows.some((r) => r.group === g.key));
 
   return (
     <div className={styles.page}>
@@ -102,22 +176,99 @@ export function SharedLensPage() {
         )}
       </header>
 
-      {rows.length === 0 ? (
+      {bundle.rows.length === 0 ? (
         <p className={styles.hint}>Nothing on the shelf right now.</p>
       ) : (
-        <table className={styles.table}>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={`${r.subject_uuid}:${r.quality ?? 'x'}`}>
-                <td>{nameOf(r.subject_uuid)}</td>
-                <td className={styles.num}>{r.quality === null ? '—' : `q${r.quality}`}</td>
-                <td className={styles.num}>
-                  {formatQty(r.quantity)} {r.unit === 'scu' ? 'SCU' : 'pcs'}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <section>
+          <div className={styles.filterBar}>
+            <span className={styles.filterLabel}>filter</span>
+            <div className={styles.field}>
+              {namePicked ? (
+                <button
+                  className={styles.picked}
+                  onClick={() => {
+                    setNamePicked(null);
+                    setNameFilter('');
+                  }}
+                >
+                  {namePicked} ✕
+                </button>
+              ) : (
+                <Autocomplete
+                  placeholder="Material name…"
+                  query={nameFilter}
+                  onQuery={setNameFilter}
+                  hits={nameSuggestions}
+                  keyOf={(n) => n}
+                  onPick={(n) => {
+                    setNameFilter(n);
+                    setNamePicked(n);
+                  }}
+                  renderHit={(n) => n}
+                />
+              )}
+            </div>
+            <input
+              className={styles.inputQ}
+              placeholder="q ≥"
+              inputMode="numeric"
+              value={qMin}
+              onChange={(e) => setQMin(e.target.value.replace(/\D/g, ''))}
+            />
+            <input
+              className={styles.inputQ}
+              placeholder="q ≤"
+              inputMode="numeric"
+              value={qMax}
+              onChange={(e) => setQMax(e.target.value.replace(/\D/g, ''))}
+            />
+            {anyFilter && (
+              <button className={styles.clearBtn} onClick={clearFilters}>
+                clear ✕
+              </button>
+            )}
+            <label
+              className={styles.switchWrap}
+              title="Hide materials with nothing shared under the current filters"
+            >
+              <input
+                type="checkbox"
+                className={styles.switchInput}
+                checked={meaningfulOnly}
+                onChange={(e) => setMeaningfulOnly(e.target.checked)}
+              />
+              <span className={styles.switchTrack}>
+                <span className={styles.switchKnob} />
+              </span>
+              meaningful rows only
+            </label>
+          </div>
+
+          {!anyVisible ? (
+            <p className={styles.hint}>nothing matches the filters</p>
+          ) : (
+            GROUPS.map((g) => {
+              const groupRows = visibleRows.filter((r) => r.group === g.key);
+              if (groupRows.length === 0) return null;
+              return (
+                <section key={g.key} className={styles.group}>
+                  <h3 className={styles.groupTitle}>{g.title}</h3>
+                  <TierTable
+                    headerLabel="Material"
+                    headerLabelCompact="Mat."
+                    rows={groupRows.map((r) => ({
+                      key: r.material.uuid,
+                      header: displayMaterialName(r.material.name),
+                      perTier: r.perTier,
+                      total: r.total,
+                      unit: r.unit,
+                    }))}
+                  />
+                </section>
+              );
+            })
+          )}
+        </section>
       )}
 
       <p className={styles.foot}>

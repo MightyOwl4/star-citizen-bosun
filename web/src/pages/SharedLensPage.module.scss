@@ -1,8 +1,11 @@
 @use '../styles/mixins';
 
+// the Materials grid's public twin: same width, same ledger voice
 .page {
-  max-width: 560px;
-  margin: 0 auto;
+  --accent: var(--accent-ledger);
+
+  max-width: 1200px;
+  margin-inline: auto;
   padding: var(--space-4) var(--space-3);
   display: flex;
   flex-direction: column;
@@ -46,14 +49,119 @@
   font-size: 0.82rem;
 }
 
-.table {
-  @include mixins.data-table;
+// ---- the Materials filter bar, public cut (no location, no
+// reserved toggle — a share has neither) ----
+
+.filterBar {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  align-items: flex-start;
+  margin-bottom: var(--space-3);
+
+  .field {
+    flex: 0 1 220px;
+  }
 }
 
-.num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
+.filterLabel {
+  @include mixins.section-label;
+
+  align-self: center;
+}
+
+.field {
+  position: relative;
+}
+
+.inputQ,
+.picked {
+  @include mixins.control;
+}
+
+.inputQ {
+  width: 76px;
+  flex: 0 0 auto;
+}
+
+.picked {
+  width: 100%;
+  cursor: pointer;
+  border-color: var(--accent);
+  text-align: left;
+}
+
+.clearBtn {
+  @include mixins.btn-ghost;
+
+  align-self: center;
+}
+
+.switchWrap {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  align-self: center;
+  margin-inline-start: auto;
+  cursor: pointer;
+  user-select: none;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
   white-space: nowrap;
+
+  &:hover {
+    color: var(--text-primary);
+  }
+}
+
+.switchInput {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.switchTrack {
+  width: 34px;
+  height: 18px;
+  border-radius: 9px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  position: relative;
+  flex-shrink: 0;
+  transition: background 0.15s ease, border-color 0.15s ease;
+
+  .switchInput:checked + & {
+    background: var(--accent-bg);
+    border-color: var(--accent);
+  }
+}
+
+.switchKnob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--text-secondary);
+  transition: transform 0.15s ease, background 0.15s ease;
+
+  .switchInput:checked + .switchTrack & {
+    transform: translateX(16px);
+    background: var(--on-accent);
+  }
+}
+
+.group {
+  margin-bottom: var(--space-4);
+}
+
+.groupTitle {
+  @include mixins.section-label;
+
+  font-size: 0.92rem;
+  margin-bottom: var(--space-2);
 }
 
 .hint {
