@@ -142,10 +142,12 @@ export function SharedLensPage() {
       <header className={styles.head}>
         <h2 className={styles.title}>{bundle.name}</h2>
         <p className={styles.meta}>
-          shared stock{bundle.owner ? ` by ${bundle.owner}` : ''}
-          {bundle.discord && (
+          shared stock
+          {/* one name only: the Discord contact (when offered) IS the
+              owner's name here; the handle covers the rest */}
+          {bundle.discord ? (
             <>
-              {' · '}
+              {' by '}
               <a
                 className={styles.discordLink}
                 href={`https://discord.com/users/${bundle.discord.id}`}
@@ -156,6 +158,8 @@ export function SharedLensPage() {
                 @{bundle.discord.name} on Discord
               </a>
             </>
+          ) : (
+            bundle.owner ? ` by ${bundle.owner}` : ''
           )}
           <span
             className={styles.snapshotMeta}
