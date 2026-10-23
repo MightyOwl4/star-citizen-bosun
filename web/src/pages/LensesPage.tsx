@@ -625,7 +625,7 @@ export function LensesPage() {
                         break
                       </button>
                     )}
-                    <button className={styles.tinyBtn} title="earlier" disabled={i === 0} onClick={() => moveRule(r.key, -1)}>
+                    <button className={styles.orderUp} title="earlier" disabled={i === 0} onClick={() => moveRule(r.key, -1)}>
                       ↑
                     </button>
                     <button
