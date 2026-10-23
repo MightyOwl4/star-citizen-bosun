@@ -131,8 +131,13 @@ export function SharedLensPage() {
     );
   }
 
-  const snapshotAt = new Date(bundle.snapshot_at).toLocaleDateString('en-GB', {
-    dateStyle: 'medium',
+  const snapDate = new Date(bundle.snapshot_at);
+  const snapshotAt = snapDate.toLocaleDateString('en-GB', { dateStyle: 'medium' });
+  // HH:mm in the visitor's own timezone
+  const snapshotTime = snapDate.toLocaleTimeString(undefined, {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
   });
   const pinned = bundle.game_version;
   const anyVisible = GROUPS.some((g) => visibleRows.some((r) => r.group === g.key));
@@ -161,15 +166,18 @@ export function SharedLensPage() {
           ) : (
             bundle.owner ? ` by ${bundle.owner}` : ''
           )}
-          <span
-            className={styles.snapshotMeta}
-            title={pinned ? `names resolved against the ${pinned.channel} ${pinned.build} catalog` : undefined}
-          >
-            {' '}
-            · {bundle.live ? `live — as of ${snapshotAt}` : `snapshot ${snapshotAt}`}
-            {pinned ? ` · ${pinned.channel} ${pinned.build}` : ''}
-          </span>
         </p>
+        {bundle.live ? (
+          <p className={styles.modeLive}>
+            <strong>Live snapshot!</strong> This snapshot is up to date with the owner’s
+            inventory and updates as changes happen.
+          </p>
+        ) : (
+          <p className={styles.modeSnap}>
+            <strong>Inventory snapshot!</strong> This snapshot was valid at {snapshotAt}{' '}
+            {snapshotTime}.
+          </p>
+        )}
         {bundle.description && <p className={styles.description}>{bundle.description}</p>}
         {bundle.one_off && (
           <p className={styles.burnNote}>
@@ -277,8 +285,18 @@ export function SharedLensPage() {
       )}
 
       <p className={styles.foot}>
-        a <Link to="/">SC Bosun</Link> lens — what the owner chose to show
-        {bundle.live ? ', kept fresh by their app' : ', frozen at the snapshot'}
+        <span>
+          a <Link to="/">SC Bosun</Link> lens — what the owner chose to show
+          {bundle.live ? ', kept fresh by their app' : ', frozen at the snapshot'}
+        </span>
+        {pinned && (
+          <span
+            className={styles.footPatch}
+            title={`names resolved against the ${pinned.channel} ${pinned.build} catalog`}
+          >
+            Inventory for patch: {pinned.channel} {pinned.build}
+          </span>
+        )}
       </p>
     </div>
   );

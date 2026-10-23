@@ -29,12 +29,37 @@
   font-size: 0.85rem;
 }
 
-.snapshotMeta {
-  font-size: 0.78rem;
-}
-
 .discordLink {
   color: var(--accent);
+}
+
+// live vs snapshot, said out loud: the burn note's block shape, the
+// lead colored by mode — green follows, neutral freezes
+.modeNote {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-1);
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.modeLive {
+  composes: modeNote;
+  border-color: color-mix(in srgb, var(--success) 55%, transparent);
+
+  strong {
+    color: var(--success);
+  }
+}
+
+.modeSnap {
+  composes: modeNote;
+
+  strong {
+    color: var(--text-primary);
+  }
 }
 
 .description {
@@ -45,7 +70,7 @@
 
 // the home page's .alphaWarning block, same voice (user call)
 .burnNote {
-  margin: var(--space-2) 0 0;
+  margin: var(--space-4) 0;
   padding: var(--space-2) var(--space-4);
   border: 1px dashed var(--warning);
   border-radius: var(--radius-1);
@@ -183,4 +208,13 @@
   color: var(--text-secondary);
   font-size: 0.78rem;
   margin: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.footPatch {
+  white-space: nowrap;
 }
