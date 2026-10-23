@@ -9,7 +9,7 @@
  * link work from the saved lens (sharing is disabled while edits are
  * unsaved, so the link never diverges from what the editor shows).
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useGameVersion } from '@/app/gameVersion';
 import { discordIdentity, useAuth } from '@/lib/auth';
 import { useCurrentBuild } from '@/lib/currentBuild';
@@ -807,38 +807,42 @@ export function LensesPage() {
             {selected !== null && (
               <section className={styles.sideSection}>
                 <h4 className={styles.sideTitle}>Shares</h4>
-                {lensShares.map((s) => (
-                  <div key={s.id} className={styles.shareItem}>
-                    <button
-                      className={styles.shareName}
-                      title={`${s.live ? 'live — follows your stock' : `snapshot ${new Date(s.snapshot_at).toLocaleDateString()}`}${s.one_off ? (s.consumed_at ? ' · one-off, burned' : ' · one-off') : ''} — click to edit`}
-                      onClick={() => {
-                        setShareCreate(false);
-                        setShareEdit(s);
-                      }}
-                    >
-                      <span className={s.live ? styles.badgeLive : styles.badgeSnap}>
-                        {s.live ? 'live' : 'snap'}
-                      </span>
-                      {s.one_off && (
-                        <span className={s.consumed_at ? styles.badgeBurned : styles.badgeOnce}>
-                          1×
+                <div className={styles.sharesGrid}>
+                  {lensShares.map((s) => (
+                    <Fragment key={s.id}>
+                      <button
+                        className={styles.shareBtn}
+                        title={`${s.live ? 'live — follows your stock' : `snapshot ${new Date(s.snapshot_at).toLocaleDateString()}`}${s.one_off ? (s.consumed_at ? ' · one-off, burned' : ' · one-off') : ''} — click to edit`}
+                        onClick={() => {
+                          setShareCreate(false);
+                          setShareEdit(s);
+                        }}
+                      >
+                        <span className={styles.shareBadges}>
+                          <span className={s.live ? styles.badgeLive : styles.badgeSnap}>
+                            {s.live ? 'live' : 'snap'}
+                          </span>
+                          {s.one_off && (
+                            <span className={s.consumed_at ? styles.badgeBurned : styles.badgeOnce}>
+                              1×
+                            </span>
+                          )}
                         </span>
-                      )}
-                      <span className={s.consumed_at ? styles.shareLabelBurned : styles.shareLabel}>
-                        {s.name}
-                      </span>
-                    </button>
-                    <button
-                      className={styles.tinyBtn}
-                      title={s.consumed_at ? 'burned — the link is dead' : 'copy link'}
-                      disabled={s.consumed_at !== null}
-                      onClick={() => void copyShareLink(s)}
-                    >
-                      {copiedId === s.id ? '✓' : '⧉'}
-                    </button>
-                  </div>
-                ))}
+                        <span className={s.consumed_at ? styles.shareLabelBurned : styles.shareLabel}>
+                          {s.name}
+                        </span>
+                      </button>
+                      <button
+                        className={styles.tinyBtn}
+                        title={s.consumed_at ? 'burned — the link is dead' : 'copy link'}
+                        disabled={s.consumed_at !== null}
+                        onClick={() => void copyShareLink(s)}
+                      >
+                        {copiedId === s.id ? '✓' : '⧉'}
+                      </button>
+                    </Fragment>
+                  ))}
+                </div>
                 <button
                   className={styles.newBtn}
                   disabled={lensShares.length >= MAX_SHARES || dirty}
