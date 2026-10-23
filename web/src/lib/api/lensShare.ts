@@ -44,6 +44,9 @@ export interface LensShareRow {
   /** opt-in Discord contact shown on the public page (00066) */
   discord_id: string | null;
   discord_name: string | null;
+  /** the owner's inventory patch at the last payload write (00067) —
+   * the holdings idiom, NOT the dataset build */
+  recorded_build: string | null;
   created_at: string;
 }
 
@@ -63,6 +66,8 @@ export interface SharedLens extends SharedLensPayload {
   owner: string | null;
   /** the owner's opt-in Discord contact (00066) */
   discord: { id: string; name: string } | null;
+  /** the owner's inventory patch (00067) — what the footer advertises */
+  recorded_build: string | null;
   snapshot_at: string;
   game_version: { id: number; channel: string; build: string } | null;
 }
@@ -83,7 +88,7 @@ export function rowsPayload(exposed: ExposureLine[]): SharedLensPayload {
 }
 
 const SHARE_COLS =
-  'id, lens_id, name, description, live, one_off, slug, payload, snapshot_at, game_version_id, consumed_at, discord_id, discord_name, created_at';
+  'id, lens_id, name, description, live, one_off, slug, payload, snapshot_at, game_version_id, consumed_at, discord_id, discord_name, recorded_build, created_at';
 
 /** every share link of the user, all lenses — one read serves the
  * manager's side column and the live reconciler alike */
@@ -111,6 +116,7 @@ export interface NewLensShare {
   oneOff: boolean;
   discord: { id: string; name: string } | null;
   versionId: number | null;
+  recordedBuild: string;
   payload: SharedLensPayload;
 }
 
@@ -132,6 +138,7 @@ export function useCreateLensShare() {
           slug: makeSlug(),
           payload: input.payload,
           game_version_id: input.versionId,
+          recorded_build: input.recordedBuild || null,
         })
         .select(SHARE_COLS)
         .single();
@@ -152,6 +159,7 @@ export interface LensSharePatch {
   payload?: SharedLensPayload;
   snapshot_at?: string;
   game_version_id?: number | null;
+  recorded_build?: string | null;
 }
 
 export function useUpdateLensShare() {

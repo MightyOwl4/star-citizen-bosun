@@ -21,6 +21,7 @@ import { useSharedLens } from '@/lib/api/lensShare';
 import { aggregateCraftingMaterials, useAllQualityTiers } from '@/lib/api/materials';
 import { displayMaterialName } from '@/lib/elementCodes';
 import { fuzzyFilter, fuzzyScore, WORD_START_SCORE } from '@/lib/fuzzy';
+import { patchOf } from '@/lib/patch';
 import type { HoldingRow } from '@/types/materials';
 import styles from './SharedLensPage.module.scss';
 
@@ -140,6 +141,10 @@ export function SharedLensPage() {
     hour12: false,
   });
   const pinned = bundle.game_version;
+  // the OWNER'S inventory patch (their rolled profile, stamped with
+  // the payload), clean of build noise; the dataset build is only a
+  // name-resolution detail and stays in the tooltip
+  const inventoryPatch = patchOf(bundle.recorded_build ?? pinned?.build ?? '');
   const anyVisible = GROUPS.some((g) => visibleRows.some((r) => r.group === g.key));
 
   return (
@@ -289,12 +294,12 @@ export function SharedLensPage() {
           a <Link to="/">SC Bosun</Link> lens — what the owner chose to show
           {bundle.live ? ', kept fresh by their app' : ', frozen at the snapshot'}
         </span>
-        {pinned && (
+        {inventoryPatch && (
           <span
             className={styles.footPatch}
-            title={`names resolved against the ${pinned.channel} ${pinned.build} catalog`}
+            title={pinned ? `names resolved against the ${pinned.channel} ${pinned.build} catalog` : undefined}
           >
-            Inventory for patch: {pinned.channel} {pinned.build}
+            Inventory for patch: {inventoryPatch}
           </span>
         )}
       </p>

@@ -18,6 +18,7 @@
 import { useEffect, useMemo } from 'react';
 import { useGameVersion } from '@/app/gameVersion';
 import { useItems, useMaterials } from '@/lib/api/crafting';
+import { useCurrentBuild } from '@/lib/currentBuild';
 import { toRuleSpecs, useLenses } from '@/lib/api/lenses';
 import {
   rowsPayload,
@@ -40,6 +41,7 @@ export function LensShareSync() {
 function LiveShareSync({ shares }: { shares: LensShareRow[] }) {
   const { selected: version } = useGameVersion();
   const versionId = version?.id ?? null;
+  const currentBuild = useCurrentBuild(version?.build);
   const { data: lensData } = useLenses();
   const { data: holdings } = useHoldings();
   const { data: materials } = useMaterials(versionId);
@@ -57,10 +59,12 @@ function LiveShareSync({ shares }: { shares: LensShareRow[] }) {
     return shares.flatMap((s) => {
       const specs = toRuleSpecs(lensData.rules, s.lens_id);
       const payload = rowsPayload(lensExposure(specs, stock, itemCommodity).exposed);
-      const stored = JSON.stringify(s.payload?.rows ?? []);
-      return JSON.stringify(payload.rows) === stored ? [] : [{ id: s.id, payload }];
+      const sameRows = JSON.stringify(payload.rows) === JSON.stringify(s.payload?.rows ?? []);
+      // a patch roll must reach the link even when the rows survive it
+      const samePatch = (s.recorded_build ?? '') === (currentBuild || '');
+      return sameRows && samePatch ? [] : [{ id: s.id, payload }];
     });
-  }, [lensData, shares, holdings, materials, items, reserved]);
+  }, [lensData, shares, holdings, materials, items, reserved, currentBuild]);
 
   useEffect(() => {
     if (!drifted || drifted.length === 0 || update.isPending) return;
@@ -72,6 +76,7 @@ function LiveShareSync({ shares }: { shares: LensShareRow[] }) {
             payload: d.payload,
             snapshot_at: new Date().toISOString(),
             game_version_id: versionId,
+            recorded_build: currentBuild || null,
           },
         });
       }
@@ -80,7 +85,7 @@ function LiveShareSync({ shares }: { shares: LensShareRow[] }) {
     // the mutation's invalidation refetches the shares, the next pass
     // sees no drift, and the loop rests
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [drifted, versionId]);
+  }, [drifted, versionId, currentBuild]);
 
   return null;
 }

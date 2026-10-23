@@ -12,6 +12,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useGameVersion } from '@/app/gameVersion';
 import { discordIdentity, useAuth } from '@/lib/auth';
+import { useCurrentBuild } from '@/lib/currentBuild';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
 import { ApertureIcon } from '@/components/Icons/Icons';
 import { PageHelp } from '@/components/PageHelp/PageHelp';
@@ -217,6 +218,7 @@ function ShareDialog({
   share,
   payload,
   versionId,
+  recordedBuild,
   onClose,
 }: {
   lensId: number;
@@ -224,6 +226,9 @@ function ShareDialog({
   share: LensShareRow | null;
   payload: SharedLensPayload;
   versionId: number | null;
+  /** the owner's inventory patch (currentBuild) — stamped with every
+   * payload write so the public footer can advertise the right patch */
+  recordedBuild: string;
   onClose: () => void;
 }) {
   const createShare = useCreateLensShare();
@@ -268,6 +273,7 @@ function ShareDialog({
           oneOff,
           discord: withDiscord && discord ? discord : null,
           versionId,
+          recordedBuild,
           payload,
         },
         { onSuccess: onClose },
@@ -291,7 +297,12 @@ function ShareDialog({
             // turning live off freezes the link at what the saved
             // lens exposes right now
             ...(share.live && !live
-              ? { payload, snapshot_at: new Date().toISOString(), game_version_id: versionId }
+              ? {
+                  payload,
+                  snapshot_at: new Date().toISOString(),
+                  game_version_id: versionId,
+                  recorded_build: recordedBuild || null,
+                }
               : {}),
           },
         },
@@ -418,6 +429,7 @@ function ShareDialog({
                   payload,
                   snapshot_at: new Date().toISOString(),
                   game_version_id: versionId,
+                  recorded_build: recordedBuild || null,
                 },
               })
             }
@@ -459,6 +471,7 @@ function ShareDialog({
 export function LensesPage() {
   const { selected: version } = useGameVersion();
   const versionId = version?.id ?? null;
+  const currentBuild = useCurrentBuild(version?.build);
   const { data: materials = [] } = useMaterials(versionId);
   const { data: items = [] } = useItems(versionId);
   const { data: holdings = [] } = useHoldings();
@@ -1102,6 +1115,7 @@ export function LensesPage() {
           share={shareEdit}
           payload={rowsPayload(exposure.exposed)}
           versionId={versionId}
+          recordedBuild={currentBuild}
           onClose={() => {
             setShareCreate(false);
             setShareEdit(null);
