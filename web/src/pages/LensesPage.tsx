@@ -201,7 +201,8 @@ function LensPrimer() {
           first, up to its budget), hide pulls it back, cap ceilings how much of the
           matching stock may leave. The chain always runs to the end; what stands then is
           what the lens exposes. A rule marked <strong>break</strong> ends the chain early
-          for the stock it matches.
+          for the stock it matches — and gates everything below it, “keep” rules
+          included, despite their queue-jumping.
         </li>
       </ol>
     </>
@@ -1170,8 +1171,8 @@ export function LensesPage() {
                               <StepLine label={ruleName(i)} step={s} unit={unit} />
                             </li>
                           );
-                        const skipped =
-                          brokeAt !== null && i > brokeAt && r.kind !== 'reserve';
+                        // break gates keeps below it too (2026-10-24)
+                        const skipped = brokeAt !== null && i > brokeAt;
                         return (
                           <li key={r.key} className={styles.chainMiss}>
                             <span className={styles.chainRule}>{ruleName(i)}</span> —{' '}
@@ -1190,7 +1191,8 @@ export function LensesPage() {
               })
             )}
             <p className={styles.chainFoot}>
-              rules as edited · keeps run first · the chain reads top to bottom
+              rules as edited · keeps run first · break gates all below it · the chain
+              reads top to bottom
             </p>
           </div>
         </div>

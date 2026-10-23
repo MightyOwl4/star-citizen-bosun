@@ -124,6 +124,30 @@ describe('lensExposure — break (final rules)', () => {
       { subjectUuid: IRON, quality: 970, quantity: 1.7, unit: 'scu' },
     ]);
   });
+
+  it('break gates a LATER keep too — queue-jumping stops at the break', () => {
+    // the field bug (2026-10-24): expose-and-stop, with a keep below —
+    // the keep must not hollow the exposure out from under the break
+    const rules = [rule('include', IRON, null, null, null, true), rule('reserve', IRON)];
+    const { exposed, withheld } = lensExposure(rules, shelf(), NO_BRIDGE);
+    expect(withheld).toEqual([]);
+    expect(exposed).toEqual([
+      { subjectUuid: IRON, quality: 1000, quantity: 0.3, unit: 'scu' },
+      { subjectUuid: IRON, quality: 970, quantity: 1.7, unit: 'scu' },
+    ]);
+  });
+
+  it('a keep ABOVE the break still runs first', () => {
+    const rules = [
+      rule('reserve', IRON, null, null, 0.5),
+      rule('include', IRON, null, null, null, true),
+      rule('exclude'),
+    ];
+    const { exposed, withheld } = lensExposure(rules, shelf(), NO_BRIDGE);
+    expect(withheld.reduce((a, l) => a + l.quantity, 0)).toBe(0.5);
+    // best 0.5 kept (all of q1000, 0.2 of q970); the rest exposed
+    expect(exposed).toEqual([{ subjectUuid: IRON, quality: 970, quantity: 1.5, unit: 'scu' }]);
+  });
 });
 
 describe('lensExposure — keeps and caps (the two reservation tools)', () => {
