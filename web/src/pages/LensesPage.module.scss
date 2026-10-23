@@ -210,25 +210,28 @@
   color: var(--text-secondary);
 }
 
-.swatch {
-  display: inline-block;
-  width: 0.85em;
-  height: 0.85em;
-  border-radius: 2px;
-  border: 1px solid var(--border);
-  vertical-align: -1px;
+// the verdict glyph, legend-sized — same thickened stroke as the
+// in-cell marks (TierTable .lensMark)
+.mark {
+  display: inline-flex;
+  line-height: 0;
+  vertical-align: -2px;
+
+  g {
+    stroke-width: 11;
+  }
 }
 
-.swatchFull {
-  background: color-mix(in srgb, var(--success) 28%, transparent);
+.markFull {
+  color: var(--success);
 }
 
-.swatchNone {
-  background: color-mix(in srgb, var(--danger) 24%, transparent);
+.markNone {
+  color: var(--danger);
 }
 
-.swatchPart {
-  background: color-mix(in srgb, var(--warning) 28%, transparent);
+.markPart {
+  color: var(--warning);
 }
 
 .withheld {

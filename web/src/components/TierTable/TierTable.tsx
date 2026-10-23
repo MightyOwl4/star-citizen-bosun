@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { ApertureIcon } from '@/components/Icons/Icons';
 import { formatAuecShort } from '@/lib/auec';
 import { QUALITY_BRACKETS, tierTitle } from '@/lib/quality';
 import { formatQty, round2 } from '@/lib/quantity';
@@ -13,10 +14,10 @@ export interface TierCell {
   /** wishlist-reserved amount inside `quantity` — renders as a locked
    * second line under the primary quantity */
   reserved?: number;
-  /** verdict tint (021 lens preview): a slight background wash —
-   * 'full' green, 'none' red, 'part' amber. Absent = no wash. */
-  tint?: 'full' | 'none' | 'part';
-  /** tooltip for the cell (explains the tint: "exposes 1.2 of 1.7") */
+  /** verdict mark (021 lens preview): a solid aperture glyph in the
+   * cell's corner — 'full' green, 'none' red, 'part' amber. */
+  verdict?: 'full' | 'none' | 'part';
+  /** tooltip for the cell (explains the verdict: "exposes 1.2 of 1.7") */
   hint?: string;
   /** kiosk vs UEX bucket totals + the user's worth-the-trip verdict.
    * With `quantity` 0 the cell is a priced, empty bucket: it renders
@@ -127,12 +128,16 @@ export function TierTable({
                       key={t}
                       className={styles.cell}
                       data-clickable={clickable || undefined}
-                      data-tint={cell?.tint}
                       title={cell?.hint}
                       onClick={clickable ? () => onCellClick(row, t) : undefined}
                     >
                       {cell ? (
                         <>
+                          {cell.verdict && (
+                            <span className={styles.lensMark} data-verdict={cell.verdict}>
+                              <ApertureIcon size={10} />
+                            </span>
+                          )}
                           {cell.quantity > 0 ? (
                             <span className={styles.qty}>{formatQty(cell.quantity)}</span>
                           ) : (

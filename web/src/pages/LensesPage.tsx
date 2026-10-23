@@ -12,6 +12,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useGameVersion } from '@/app/gameVersion';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
+import { ApertureIcon } from '@/components/Icons/Icons';
 import { PageHelp } from '@/components/PageHelp/PageHelp';
 import { TierTable, type TierTableRow } from '@/components/TierTable/TierTable';
 import { useItems, useMaterials } from '@/lib/api/crafting';
@@ -265,15 +266,15 @@ export function LensesPage() {
         if (cell === null) return null;
         const exposed = round2(exposedByCell.get(`${r.material.uuid}:${tier}`) ?? 0);
         const held = round2(cell.quantity);
-        const tint = exposed <= 0 ? 'none' : exposed >= held ? 'full' : 'part';
+        const verdict = exposed <= 0 ? 'none' : exposed >= held ? 'full' : 'part';
         return {
           quantity: held,
           qualityValue: cell.qualityValue,
-          tint,
+          verdict,
           hint:
-            tint === 'full'
+            verdict === 'full'
               ? 'fully exposed'
-              : tint === 'none'
+              : verdict === 'none'
                 ? 'hidden from this lens'
                 : `exposes ${formatQty(exposed)} of ${formatQty(held)}`,
         };
@@ -364,17 +365,21 @@ export function LensesPage() {
       <StorageTabs />
       <PageHelp title="Lenses — what of yours the world may see">
         <LensPrimer />
-        <p className={styles.helpText}>Preview legend — your free stock, lit by the lens:</p>
+        <p className={styles.helpText}>
+          Preview legend — your free stock, each cell marked by the lens glyph:
+        </p>
         <ul className={styles.helpList}>
           <li>
-            <span className={`${styles.swatch} ${styles.swatchFull}`} /> fully exposed
+            <span className={`${styles.mark} ${styles.markFull}`}><ApertureIcon size={12} /></span>{' '}
+            fully exposed
           </li>
           <li>
-            <span className={`${styles.swatch} ${styles.swatchNone}`} /> hidden
+            <span className={`${styles.mark} ${styles.markNone}`}><ApertureIcon size={12} /></span>{' '}
+            hidden
           </li>
           <li>
-            <span className={`${styles.swatch} ${styles.swatchPart}`} /> partially exposed
-            (hover for how much)
+            <span className={`${styles.mark} ${styles.markPart}`}><ApertureIcon size={12} /></span>{' '}
+            partially exposed (hover for how much)
           </li>
         </ul>
         <p className={styles.helpText}>
@@ -564,9 +569,9 @@ export function LensesPage() {
                 <h4 className={styles.previewTitle}>
                   Preview{dirty ? ' (as edited — unsaved)' : ''}
                   <span className={styles.previewLegend}>
-                    <span className={`${styles.swatch} ${styles.swatchFull}`} /> exposed
-                    <span className={`${styles.swatch} ${styles.swatchNone}`} /> hidden
-                    <span className={`${styles.swatch} ${styles.swatchPart}`} /> partial
+                    <span className={`${styles.mark} ${styles.markFull}`}><ApertureIcon size={11} /></span> exposed
+                    <span className={`${styles.mark} ${styles.markNone}`}><ApertureIcon size={11} /></span> hidden
+                    <span className={`${styles.mark} ${styles.markPart}`}><ApertureIcon size={11} /></span> partial
                   </span>
                 </h4>
                 {heldRows.length === 0 ? (

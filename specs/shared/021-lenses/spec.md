@@ -124,10 +124,12 @@ First build was "functionality top, UI underwhelming". Reworked:
    not a magnifier). With no lenses defined: a call-to-action link
    to the Lenses tab.
 3. **The editor preview reuses the Materials layout** — row per
-   material, column per quality tier — lit by the lens: green tint =
-   cell fully exposed, red = hidden, amber = partially exposed
-   (hover tells how much); legend in the preview header + help. The
-   Total column sums what the lens exposes.
+   material, column per quality tier — each stocked cell marked by
+   a solid-colored aperture glyph in its corner (second round, same
+   day: background tints drowned in the theme): green = fully
+   exposed, red = hidden, amber = partially exposed (hover tells
+   how much); legend in the preview header + help. The Total column
+   sums what the lens exposes.
 4. **Lens kinds baked into the model (00063)**: a lens specializes
    per the inventory nomenclature — `materials` / `commodities` /
    `items` — so a lens never mixes shelves (first build leaked
