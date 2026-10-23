@@ -56,7 +56,7 @@ const AUTH_WRITE = new Set([
   'fleet_share', // public ship links, own rows; anon reads via shared_ship() only (00048)
   'lenses', // named outbound stock filters, own rows (00062)
   'lens_rules', // include/exclude/reserve rows, own rows via the parent lens (00062)
-  'lens_share', // public lens links, own rows; anon reads via shared_lens() only (00062)
+  'lens_shares', // named public lens links, own rows; anon reads via shared_lens() only (00065)
   'locker_kits', // the worn loadout + named gear kits, own rows (00058)
   'locker_slots', // per-slot gear, own rows via the parent kit (00058)
   'user_settings',

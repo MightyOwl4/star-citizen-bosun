@@ -140,10 +140,12 @@ export const queryKeys = {
     kits: (userId: string) => ['locker', userId, 'kits'] as const,
     slots: (userId: string) => ['locker', userId, 'slots'] as const,
   },
-  // Lenses (021): lenses + rules in one user-scoped read; the share
-  // row per lens; the public view keyed by slug alone, no user in sight
+  // Lenses (021): lenses + rules in one user-scoped read; ALL the
+  // user's share links in one read (00065 — the live reconciler
+  // watches every lens at once); the public view keyed by slug
+  // alone, no user in sight
   lenses: (userId: string) => ['lenses', userId] as const,
-  lensShare: (userId: string, lensId: number) => ['lenses', userId, 'share', lensId] as const,
+  lensShares: (userId: string) => ['lenses', userId, 'shares'] as const,
   sharedLens: (slug: string) => ['sharedLens', slug] as const,
   // RESERVED shape for the parked Orgs expansion (adopt-now #5,
   // docs/lenses-orgs-feasibility.md) — add the factories when the

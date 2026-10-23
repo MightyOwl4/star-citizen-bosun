@@ -155,6 +155,39 @@ First build was "functionality top, UI underwhelming". Reworked:
    via the commodity bridge, minus q0 shop stock of shop-refined
    metals — the 023b gate).
 
+## Share links v2 (user session 2026-10-24, migration 00065)
+
+The single tombstoned snapshot per lens is replaced. The user's
+reasoning: for lenses (unlike ship loadouts) LIVE is the natural
+mode — "the times I'd like a snapshot I'd rather screenshot".
+Snapshots stay anyway (let the user cook), one-offs join:
+
+1. **Up to 10 named links per lens** (name ≤ 20 chars — it lives in
+   the manager's side column — plus an optional description shown
+   to the visitor). Managed in a "Shares" side section under the
+   lens list: create pops a dialog (name, description, live
+   switch, one-off switch); clicking a listed link edits the same
+   dialog with update + delete.
+2. **Live links**: the payload is kept fresh by the OWNER'S CLIENT
+   (`app/LensShareSync` — recompute on drift, debounced; the 022
+   org-contribution reconciler pattern, since the engine is TS-only
+   by architecture). A viewer sees the latest the owner's signed-in
+   app pushed. Snapshot links freeze at creation, refresh on
+   demand; flipping live→snapshot freezes at the saved exposure.
+3. **One-off links** (combine with either mode): burn atomically in
+   `shared_lens()` on the first read by anyone but the owner — the
+   owner's own opens never burn (checking ≠ spending), and the
+   response says which case the reader is in (`owner_view`). The
+   public page warns the burning reader to copy what they need.
+   Burned links cannot be reshared; the row stays so the owner sees
+   when it was read.
+4. **Delete wipes**: slugs are never reused as tokens, so revoke =
+   hard delete — the 00062 tombstone/revive idiom retires.
+
+Also mused and parked: a per-row "trade" quick-share on Materials
+(the UEX someone-asks-in-chat case) — the user redirected it toward
+a future row-level affordance, not a link; not built.
+
 ## Out of scope for 021 (→ 022)
 
 Orgs, memberships, invite codes, the `org_contributions` reconciler,

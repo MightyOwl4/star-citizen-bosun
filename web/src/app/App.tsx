@@ -17,6 +17,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
   if (!session) return <SignInGate />;
   return <>{children}</>;
 }
+import { LensShareSync } from '@/app/LensShareSync';
 import { HomePage } from '@/pages/HomePage';
 import { ChangelogPage } from '@/pages/ChangelogPage';
 import { CommoditiesPage } from '@/pages/CommoditiesPage';
@@ -61,6 +62,11 @@ export function App() {
     };
   }, []);
   return (
+    <>
+      {/* signed in, the client keeps LIVE lens share links fresh —
+          the engine is TS-only, so the owner's session is the one
+          place a live payload can be computed (00065) */}
+      {userId && <LensShareSync key={`sync-${userId}`} />}
     <Routes key={userId}>
       <Route element={<Layout />}>
         <Route path="/" element={<HomePage />} />
@@ -167,5 +173,6 @@ export function App() {
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
+    </>
   );
 }

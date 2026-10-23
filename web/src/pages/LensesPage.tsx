@@ -32,11 +32,16 @@ import {
   type NewLensRule,
 } from '@/lib/api/lenses';
 import {
-  exposureToPayload,
+  MAX_SHARES,
+  MAX_SHARE_NAME,
   lensShareUrl,
-  useLensShare,
-  useShareLens,
-  useStopSharingLens,
+  rowsPayload,
+  useCreateLensShare,
+  useDeleteLensShare,
+  useLensShares,
+  useUpdateLensShare,
+  type LensShareRow,
+  type SharedLensPayload,
 } from '@/lib/api/lensShare';
 import { displayMaterialName } from '@/lib/elementCodes';
 import { fuzzyFilter } from '@/lib/fuzzy';
@@ -200,6 +205,212 @@ function LensPrimer() {
   );
 }
 
+/** Create or edit one share link (00065). Live links follow the
+ * saved lens (the app refreshes them while the owner is signed in);
+ * snapshots freeze what the lens exposes right now; a one-off burns
+ * on its first open by anyone but the owner. Delete wipes the link
+ * for good — slugs are never reused. */
+function ShareDialog({
+  lensId,
+  share,
+  payload,
+  versionId,
+  onClose,
+}: {
+  lensId: number;
+  share: LensShareRow | null;
+  payload: SharedLensPayload;
+  versionId: number | null;
+  onClose: () => void;
+}) {
+  const createShare = useCreateLensShare();
+  const updateShare = useUpdateLensShare();
+  const deleteShare = useDeleteLensShare();
+  const [shareName, setShareName] = useState(share?.name ?? '');
+  const [desc, setDesc] = useState(share?.description ?? '');
+  const [live, setLive] = useState(share?.live ?? true);
+  const [oneOff, setOneOff] = useState(share?.one_off ?? false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const burned = share !== null && share.consumed_at !== null;
+  const busy = createShare.isPending || updateShare.isPending || deleteShare.isPending;
+  const err = createShare.error ?? updateShare.error ?? deleteShare.error;
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const submit = () => {
+    const n = shareName.trim();
+    if (n === '') return;
+    if (share === null) {
+      createShare.mutate(
+        { lensId, name: n, description: desc.trim() || null, live, oneOff, versionId, payload },
+        { onSuccess: onClose },
+      );
+    } else {
+      updateShare.mutate(
+        {
+          id: share.id,
+          patch: {
+            name: n,
+            description: desc.trim() || null,
+            live,
+            one_off: oneOff,
+            // turning live off freezes the link at what the saved
+            // lens exposes right now
+            ...(share.live && !live
+              ? { payload, snapshot_at: new Date().toISOString(), game_version_id: versionId }
+              : {}),
+          },
+        },
+        { onSuccess: onClose },
+      );
+    }
+  };
+
+  const copyLink = async () => {
+    if (!share) return;
+    await navigator.clipboard.writeText(lensShareUrl(share.slug));
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1600);
+  };
+
+  return (
+    <div className={styles.chainOverlay} onClick={onClose}>
+      <div
+        className={styles.chainDialog}
+        role="dialog"
+        aria-modal="true"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h4 className={styles.chainTitle}>
+          <span>{share === null ? 'New share link' : 'Share link'}</span>
+          <button className={styles.tinyBtn} title="close" onClick={onClose}>
+            ✕
+          </button>
+        </h4>
+
+        <input
+          className={styles.nameInput}
+          placeholder="name — fits the side column"
+          maxLength={MAX_SHARE_NAME}
+          value={shareName}
+          onChange={(e) => setShareName(e.target.value)}
+        />
+        <textarea
+          className={styles.descInput}
+          placeholder="description (optional) — shown to whoever opens the link"
+          maxLength={500}
+          rows={2}
+          value={desc}
+          onChange={(e) => setDesc(e.target.value)}
+        />
+
+        <label
+          className={styles.switchWrap}
+          title="on: the link follows your stock — your app keeps it fresh while you are signed in · off: a snapshot frozen until you refresh it"
+        >
+          <input
+            type="checkbox"
+            className={styles.switchInput}
+            checked={live}
+            disabled={burned}
+            onChange={(e) => setLive(e.target.checked)}
+          />
+          <span className={styles.switchTrack}>
+            <span className={styles.switchKnob} />
+          </span>
+          live — follows your stock (off: frozen snapshot)
+        </label>
+        <label
+          className={styles.switchWrap}
+          title="the link burns on its first open by anyone but you — a burned link cannot be reshared"
+        >
+          <input
+            type="checkbox"
+            className={styles.switchInput}
+            checked={oneOff}
+            disabled={burned}
+            onChange={(e) => setOneOff(e.target.checked)}
+          />
+          <span className={styles.switchTrack}>
+            <span className={styles.switchKnob} />
+          </span>
+          one-off — burns after the first outside open
+        </label>
+
+        {share !== null && (
+          <div className={styles.linkRow}>
+            <code className={styles.linkText}>{lensShareUrl(share.slug)}</code>
+            <button
+              className={styles.ghostBtn}
+              disabled={burned || copied}
+              onClick={() => void copyLink()}
+            >
+              {copied ? 'Copied ✓' : 'Copy'}
+            </button>
+          </div>
+        )}
+        {burned && (
+          <p className={styles.hint}>
+            burned {new Date(share.consumed_at!).toLocaleString()} — a one-off can’t be
+            reshared; delete it and make a new link
+          </p>
+        )}
+        {share !== null && !share.live && !burned && (
+          <button
+            className={styles.ghostBtn}
+            disabled={busy}
+            onClick={() =>
+              updateShare.mutate({
+                id: share.id,
+                patch: {
+                  payload,
+                  snapshot_at: new Date().toISOString(),
+                  game_version_id: versionId,
+                },
+              })
+            }
+          >
+            Refresh snapshot now
+          </button>
+        )}
+
+        <div className={styles.shareRow}>
+          {share !== null &&
+            (confirmDelete ? (
+              <button
+                className={styles.dangerBtn}
+                disabled={busy}
+                onClick={() => deleteShare.mutate(share.id, { onSuccess: onClose })}
+              >
+                delete for sure — the link dies
+              </button>
+            ) : (
+              <button className={styles.tinyBtn} onClick={() => setConfirmDelete(true)}>
+                ✕ delete
+              </button>
+            ))}
+          <span className={styles.spacer} />
+          {err && <span className={styles.error}>{(err as Error).message}</span>}
+          <button
+            className={styles.saveBtn}
+            disabled={busy || shareName.trim() === ''}
+            onClick={submit}
+          >
+            {share === null ? 'Create link' : 'Save'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function LensesPage() {
   const { selected: version } = useGameVersion();
   const versionId = version?.id ?? null;
@@ -215,8 +426,7 @@ export function LensesPage() {
   const deleteLens = useDeleteLens();
   const swapLenses = useSwapLenses();
   const saveLens = useSaveLens();
-  const shareLens = useShareLens();
-  const stopSharing = useStopSharingLens();
+  const { data: allShares = [] } = useLensShares();
 
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [name, setName] = useState('');
@@ -228,7 +438,10 @@ export function LensesPage() {
   // the clicked preview cell whose decision chain is on display
   const [chainCell, setChainCell] = useState<{ uuid: string; tier: number } | null>(null);
   const [wtsOpen, setWtsOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
+  // the share side section: the row being edited, or create mode
+  const [shareEdit, setShareEdit] = useState<LensShareRow | null>(null);
+  const [shareCreate, setShareCreate] = useState(false);
+  const [copiedId, setCopiedId] = useState<number | null>(null);
   const nextKey = useRef(1);
 
   const materialsByUuid = useMemo(() => new Map(materials.map((m) => [m.uuid, m])), [materials]);
@@ -263,6 +476,8 @@ export function LensesPage() {
     setRules(edit);
     setBaseline(JSON.stringify({ name: selected.name, rules: toNewRules(edit) }));
     setConfirmDelete(false);
+    setShareEdit(null);
+    setShareCreate(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected, storedRules]);
 
@@ -279,7 +494,12 @@ export function LensesPage() {
   );
   const exposure = useLensExposure(specs, versionId);
 
-  const { data: share } = useLensShare(selected?.id ?? null);
+  const lensShares = allShares.filter((s) => s.lens_id === selected?.id);
+  const copyShareLink = async (s: LensShareRow) => {
+    await navigator.clipboard.writeText(lensShareUrl(s.slug));
+    setCopiedId(s.id);
+    window.setTimeout(() => setCopiedId(null), 1600);
+  };
 
   // subject candidates: the materials shelf only (00063 — these are
   // materials lenses); gem commodities count in pieces, and gem items
@@ -437,14 +657,7 @@ export function LensesPage() {
     );
   };
 
-  const copyLink = async (slug: string) => {
-    await navigator.clipboard.writeText(lensShareUrl(slug));
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1600);
-  };
-
-  const err =
-    saveLens.error ?? createLens.error ?? deleteLens.error ?? shareLens.error ?? stopSharing.error;
+  const err = saveLens.error ?? createLens.error ?? deleteLens.error;
 
   if (!version) return <p className={styles.hint}>No dataset synced yet.</p>;
 
@@ -499,8 +712,9 @@ export function LensesPage() {
           <h3 className={styles.noticeTitle}>No lenses yet</h3>
           <LensPrimer />
           <p className={styles.helpText}>
-            Lenses live outside any org too: post a sell list to Discord, or publish a
-            frozen snapshot at a share link. Start with one:
+            Lenses live outside any org too: post a sell list to Discord, or publish
+            share links — live ones that follow your stock, frozen snapshots, even
+            one-off links that burn after a single read. Start with one:
           </p>
           {newLensBtn}
         </section>
@@ -531,6 +745,61 @@ export function LensesPage() {
               </div>
             ))}
             {newLensBtn}
+
+            {selected !== null && (
+              <section className={styles.sideSection}>
+                <h4 className={styles.sideTitle}>Shares</h4>
+                {lensShares.map((s) => (
+                  <div key={s.id} className={styles.shareItem}>
+                    <button
+                      className={styles.shareName}
+                      title={`${s.live ? 'live — follows your stock' : `snapshot ${new Date(s.snapshot_at).toLocaleDateString()}`}${s.one_off ? (s.consumed_at ? ' · one-off, burned' : ' · one-off') : ''} — click to edit`}
+                      onClick={() => {
+                        setShareCreate(false);
+                        setShareEdit(s);
+                      }}
+                    >
+                      <span className={s.live ? styles.badgeLive : styles.badgeSnap}>
+                        {s.live ? 'live' : 'snap'}
+                      </span>
+                      {s.one_off && (
+                        <span className={s.consumed_at ? styles.badgeBurned : styles.badgeOnce}>
+                          1×
+                        </span>
+                      )}
+                      <span className={s.consumed_at ? styles.shareLabelBurned : styles.shareLabel}>
+                        {s.name}
+                      </span>
+                    </button>
+                    <button
+                      className={styles.tinyBtn}
+                      title={s.consumed_at ? 'burned — the link is dead' : 'copy link'}
+                      disabled={s.consumed_at !== null}
+                      onClick={() => void copyShareLink(s)}
+                    >
+                      {copiedId === s.id ? '✓' : '⧉'}
+                    </button>
+                  </div>
+                ))}
+                <button
+                  className={styles.newBtn}
+                  disabled={lensShares.length >= MAX_SHARES || dirty}
+                  title={
+                    dirty
+                      ? 'save first — links share the saved lens'
+                      : lensShares.length >= MAX_SHARES
+                        ? `up to ${MAX_SHARES} links per lens`
+                        : 'publish a link to what this lens exposes'
+                  }
+                  onClick={() => {
+                    setShareEdit(null);
+                    setShareCreate(true);
+                  }}
+                >
+                  + Share…
+                </button>
+              </section>
+            )}
           </aside>
 
           {selected !== null && (
@@ -766,52 +1035,6 @@ export function LensesPage() {
                 >
                   Sell post…
                 </button>
-                {share && share.revoked_at === null ? (
-                  <>
-                    <button className={styles.ghostBtn} disabled={copied} onClick={() => void copyLink(share.slug)}>
-                      {copied ? 'Copied ✓' : 'Copy link'}
-                    </button>
-                    <button
-                      className={styles.ghostBtn}
-                      disabled={dirty || shareLens.isPending}
-                      title={dirty ? 'save first — the link shares the saved lens' : 'freeze a fresh snapshot into the same link'}
-                      onClick={() =>
-                        shareLens.mutate({
-                          lensId: selected.id,
-                          versionId,
-                          payload: exposureToPayload(name.trim() || selected.name, exposure.exposed),
-                        })
-                      }
-                    >
-                      Refresh snapshot
-                    </button>
-                    <button className={styles.ghostBtn} onClick={() => stopSharing.mutate(selected.id)}>
-                      Stop sharing
-                    </button>
-                    <span className={styles.shareMeta}>
-                      snapshot {new Date(share.snapshot_at).toLocaleDateString()}
-                    </span>
-                  </>
-                ) : (
-                  <button
-                    className={styles.ghostBtn}
-                    disabled={dirty || shareLens.isPending}
-                    title={
-                      dirty
-                        ? 'save first — the link shares the saved lens'
-                        : 'publish a frozen snapshot of what this lens exposes at a public link'
-                    }
-                    onClick={() =>
-                      shareLens.mutate({
-                        lensId: selected.id,
-                        versionId,
-                        payload: exposureToPayload(name.trim() || selected.name, exposure.exposed),
-                      })
-                    }
-                  >
-                    {share && share.revoked_at !== null ? 'Share again (same link)' : 'Share link…'}
-                  </button>
-                )}
                 <span className={styles.spacer} />
                 {err && <span className={styles.error}>{(err as Error).message}</span>}
                 <button className={styles.saveBtn} disabled={!dirty || saveLens.isPending} onClick={save}>
@@ -825,6 +1048,19 @@ export function LensesPage() {
 
       {wtsOpen && (
         <WtsDialog rows={exposureToWtsRows(exposure.exposed, nameOf)} onClose={() => setWtsOpen(false)} />
+      )}
+
+      {selected !== null && (shareCreate || shareEdit !== null) && (
+        <ShareDialog
+          lensId={selected.id}
+          share={shareEdit}
+          payload={rowsPayload(exposure.exposed)}
+          versionId={versionId}
+          onClose={() => {
+            setShareCreate(false);
+            setShareEdit(null);
+          }}
+        />
       )}
 
       {chainCell && (

@@ -1,9 +1,12 @@
 /**
- * The public lens view (021): what a lens share link shows — the
- * owner's frozen advert of "what I can spare", read-only, resolved
- * against the catalog version the owner shared with. Anonymous by
- * design; the shared_lens RPC is the only thing it asks the backend
- * for besides the public catalog snapshot.
+ * The public lens view (021, link shapes per 00065): what a share
+ * link shows — the owner's advert of "what I can spare", read-only,
+ * resolved against the catalog version the owner shared with. A
+ * LIVE link follows the owner's stock (their app refreshes it); a
+ * snapshot is frozen; a one-off burns on this very read, so the
+ * page says so out loud. Anonymous by design; the shared_lens RPC
+ * is the only thing it asks the backend for besides the public
+ * catalog snapshot.
  */
 import { useMemo } from 'react';
 import { Link, useParams } from 'react-router';
@@ -19,8 +22,8 @@ export function SharedLensPage() {
   const { slug = '' } = useParams<{ slug: string }>();
   const { selected: fallbackVersion } = useGameVersion();
   const { data: answer, isPending } = useSharedLens(slug);
-  const tombstone = answer?.revoked ? answer : null;
-  const bundle = answer && !answer.revoked ? answer : null;
+  const consumed = answer?.consumed ? answer : null;
+  const bundle = answer && !answer.consumed ? answer : null;
   // the pinned catalog wins; the visitor's own selection is a fallback
   const version = bundle?.game_version ?? fallbackVersion;
   const versionId = version?.id ?? null;
@@ -35,10 +38,10 @@ export function SharedLensPage() {
   };
 
   if (isPending) return <Loading label="loading the list …" />;
-  if (tombstone) {
+  if (consumed) {
     return (
       <p className={styles.hint}>
-        This list is no longer shared. <Link to="/">SC Bosun</Link>
+        This was a one-time link, and it has already been read. <Link to="/">SC Bosun</Link>
       </p>
     );
   }
@@ -63,7 +66,7 @@ export function SharedLensPage() {
   return (
     <div className={styles.page}>
       <header className={styles.head}>
-        <h2 className={styles.title}>{bundle.lens.name}</h2>
+        <h2 className={styles.title}>{bundle.name}</h2>
         <p className={styles.meta}>
           shared stock{bundle.owner ? ` by ${bundle.owner}` : ''}
           <span
@@ -71,10 +74,18 @@ export function SharedLensPage() {
             title={pinned ? `names resolved against the ${pinned.channel} ${pinned.build} catalog` : undefined}
           >
             {' '}
-            · snapshot {snapshotAt}
+            · {bundle.live ? `live — as of ${snapshotAt}` : `snapshot ${snapshotAt}`}
             {pinned ? ` · ${pinned.channel} ${pinned.build}` : ''}
           </span>
         </p>
+        {bundle.description && <p className={styles.description}>{bundle.description}</p>}
+        {bundle.one_off && (
+          <p className={styles.burnNote}>
+            {bundle.owner_view
+              ? '⚠ one-time link — your own opens don’t burn it; it burns on the first read by anyone else.'
+              : '⚠ one-time link — it has now been read and will not open again. Copy what you need before closing this page.'}
+          </p>
+        )}
       </header>
 
       {rows.length === 0 ? (
@@ -96,8 +107,8 @@ export function SharedLensPage() {
       )}
 
       <p className={styles.foot}>
-        a <Link to="/">SC Bosun</Link> lens — what the owner chose to show, frozen at the
-        snapshot
+        a <Link to="/">SC Bosun</Link> lens — what the owner chose to show
+        {bundle.live ? ', kept fresh by their app' : ', frozen at the snapshot'}
       </p>
     </div>
   );

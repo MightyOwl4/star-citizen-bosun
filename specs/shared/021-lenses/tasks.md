@@ -56,7 +56,18 @@
   per-row trace; clicking a stocked preview cell opens that cell's
   chain dialog (every rule's touch, in the editor's vocabulary);
   verdict mark now 20px, centered, leading the cell.
-- [ ] **T10 — User smoke** (on the reworked UI): two lenses with
+- [x] **T18 — Share links v2 (00065, 2026-10-24)**: `lens_shares`
+  replaces `lens_share` — up to 10 named links per lens (live /
+  snapshot / one-off), hard-delete revocation, `shared_lens()` now
+  volatile (burns one-offs atomically, owner opens never burn);
+  `LensShareSync` reconciler keeps live payloads fresh from the
+  owner's session; Shares side section + dialog on the Lenses tab;
+  public page shows name/description, live vs snapshot, the burn
+  warning. Applied hosted dev + prod.
+- [ ] **T10 — User smoke** (now incl. shares: live link follows a
+  holding edit; snapshot stays frozen until refreshed; one-off
+  burns for a logged-out read but not for your own; delete kills
+  the URL): two lenses with
   overlapping includes each expose the full stock independently (no
   interaction); a reserve rule withholds from its own lens only,
   best-first within the floor; preview tints match expectations

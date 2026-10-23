@@ -481,9 +481,110 @@
   }
 }
 
-.shareMeta {
+// ---- the Shares side section (00065): named links per lens -------
+
+.sideSection {
+  margin-top: var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.sideTitle {
+  @include mixins.section-label;
+
+  margin: 0 0 var(--space-1);
+}
+
+.shareItem {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.shareName {
+  @include mixins.list-row;
+
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.shareLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shareLabelBurned {
+  composes: shareLabel;
+  text-decoration: line-through;
+  opacity: 0.55;
+}
+
+%share-badge {
+  flex: 0 0 auto;
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-radius: 999px;
+  padding: 0 6px;
+  border: 1px solid currentcolor;
+}
+
+.badgeLive {
+  @extend %share-badge;
+
+  color: var(--success);
+}
+
+.badgeSnap {
+  @extend %share-badge;
+
   color: var(--text-secondary);
-  font-size: 0.75rem;
+}
+
+.badgeOnce {
+  @extend %share-badge;
+
+  color: var(--warning);
+}
+
+.badgeBurned {
+  @extend %share-badge;
+
+  color: var(--danger);
+}
+
+.descInput {
+  @include mixins.control;
+
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+.linkRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.linkText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.78rem;
+  color: var(--text-mid);
 }
 
 .error {
