@@ -70,8 +70,10 @@ interface SubjectPick {
 interface EditRule {
   key: number;
   kind: 'include' | 'exclude' | 'reserve' | 'cap';
+  // the uuid only — the NAME resolves at render time, because baking
+  // it at load froze "(unknown)" whenever the lenses query beat the
+  // catalog queries to the editor (direct-landing race)
   subjectUuid: string | null;
-  subjectName: string | null;
   unit: 'scu' | 'count' | null;
   qMin: string;
   qMax: string;
@@ -145,12 +147,11 @@ const GROUPS = [
   { key: 'hand', title: 'Harvestables (hand & ROC)' },
 ] as const;
 
-function fromRows(rows: LensRuleRow[], nameOf: (uuid: string) => string, keyFrom: number): EditRule[] {
+function fromRows(rows: LensRuleRow[], keyFrom: number): EditRule[] {
   return rows.map((r, i) => ({
     key: keyFrom + i,
     kind: r.kind,
     subjectUuid: r.subject_uuid,
-    subjectName: r.subject_uuid ? nameOf(r.subject_uuid) : null,
     unit: r.unit,
     qMin: r.quality_min === null ? '' : String(r.quality_min),
     qMax: r.quality_max === null ? '' : String(r.quality_max),
@@ -528,7 +529,7 @@ export function LensesPage() {
   useEffect(() => {
     if (selected === null || loadedFor.current === selected.id) return;
     loadedFor.current = selected.id;
-    const edit = fromRows(storedRules, nameOf, nextKey.current);
+    const edit = fromRows(storedRules, nextKey.current);
     nextKey.current += edit.length;
     setName(selected.name);
     setRules(edit);
@@ -664,7 +665,11 @@ export function LensesPage() {
   const ruleName = (i: number): string => {
     const r = rules[i];
     if (!r) return `#${i + 1}`;
-    const bits = [`#${i + 1}`, KIND_LABEL[r.kind], r.subjectName ?? 'everything'];
+    const bits = [
+      `#${i + 1}`,
+      KIND_LABEL[r.kind],
+      r.subjectUuid ? nameOf(r.subjectUuid) : 'everything',
+    ];
     if (r.qMin !== '') bits.push(`q≥${r.qMin}`);
     if (r.qMax !== '') bits.push(`q≤${r.qMax}`);
     if (r.cap !== '') bits.push(`×${r.cap}`);
@@ -680,7 +685,6 @@ export function LensesPage() {
         key: nextKey.current++,
         kind,
         subjectUuid: null,
-        subjectName: null,
         unit: null,
         qMin: '',
         qMax: '',
@@ -915,10 +919,10 @@ export function LensesPage() {
                           className={styles.picked}
                           title="match everything instead"
                           onClick={() =>
-                            patch(r.key, { subjectUuid: null, subjectName: null, unit: null, query: '' })
+                            patch(r.key, { subjectUuid: null, unit: null, query: '' })
                           }
                         >
-                          {r.subjectName} ✕
+                          {nameOf(r.subjectUuid)} ✕
                         </button>
                       ) : (
                         <Autocomplete
@@ -931,7 +935,6 @@ export function LensesPage() {
                           onPick={(c) =>
                             patch(r.key, {
                               subjectUuid: c.uuid,
-                              subjectName: c.name,
                               unit: c.unit,
                               query: '',
                             })
