@@ -153,8 +153,9 @@ remodeling.
   "undercover" advanced detail, not primary UI; display quality = mean
   of composition when present. Source corroboration: item payloads
   model gems as resource containers with weighted default_composition.
-- **FR-011** (added 2026-07-18, user feedback): The inventory's primary
-  lens is a **Crafting Materials view**: ship & hand mineables (from
+- **FR-011** (added 2026-07-18, user feedback; reworded 2026-10-23 —
+  "Lens" is 021's claimed term now): The inventory's primary view is
+  a **Crafting Materials view**: ship & hand mineables (from
   synced has_ship_mineables / has_fps_mineables flags; gem items join
   via the item↔commodity link) as rows, per-tier quantities with each
   tier's quality value, aggregated across ALL locations; per-location
