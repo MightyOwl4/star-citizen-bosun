@@ -114,7 +114,7 @@
 
 // a real grid, one shared template (user call 2026-10-23): precise
 // columns at full table width — kind · subject (stretches) · q≥ ·
-// q≤ · amount · unit · break · breather · ↑ ↓ ✕
+// q≤ · amount · unit · breather · break · ↑ ↓ ✕
 .ruleRow {
   display: grid;
   grid-template-columns:
@@ -166,9 +166,12 @@
 // the break toggle: a tiny chip that turns accent when the rule ends
 // the chain for whatever it matches; keeps get a spacer twin so the
 // reorder buttons stay in one column
+// break sits in column 8 — the breather (7) comes BEFORE it, so the
+// toggle keeps its distance from the amount boxes
 .breakBtn {
   @include mixins.btn-ghost;
 
+  grid-column: 8;
   width: 100%;
   padding: 2px 0;
   font-size: 0.7rem;
@@ -178,6 +181,7 @@
 .breakBtnOn {
   @include mixins.btn-ghost;
 
+  grid-column: 8;
   width: 100%;
   padding: 2px 0;
   font-size: 0.7rem;
@@ -187,6 +191,7 @@
 }
 
 .breakSpacer {
+  grid-column: 8;
   width: 100%;
 }
 
