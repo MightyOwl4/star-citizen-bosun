@@ -135,7 +135,7 @@ export function TierTable({
                         <>
                           {cell.verdict && (
                             <span className={styles.lensMark} data-verdict={cell.verdict}>
-                              <ApertureIcon size={15} />
+                              <ApertureIcon size={20} />
                             </span>
                           )}
                           {cell.quantity > 0 ? (

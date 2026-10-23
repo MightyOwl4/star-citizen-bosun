@@ -5,14 +5,20 @@
  * independent window onto the same shelf, so "why is this visible"
  * is always answerable by reading ONE lens's rules top to bottom.
  *
- * Model: reserve rules ALWAYS run first — each withholds matching
- * stock best-quality-first within its window, up to its quantity
- * (uncapped = everything it matches). Then include/exclude rules run
- * in position order and the FIRST rule matching a stock row decides
- * it: include exposes (best quality first, up to the rule's cap — a
- * cap-exhausted remainder stays private), exclude hides. A row no
- * rule matches stays private: a new lens exposes NOTHING until it
- * gets an include.
+ * Model (chain semantics since 00064): `keep` (reserve) rules always
+ * run first — each withholds matching stock best-quality-first
+ * within its window, up to its quantity (uncapped = everything it
+ * matches). Then the chain: expose/hide/cap rules apply IN ORDER and
+ * each matching rule transforms the row's running state — expose
+ * moves private stock out (best quality first, up to the rule's own
+ * budget), hide pulls exposed stock back, cap trims the matching
+ * exposed total down to its ceiling (best quality kept). The chain
+ * runs to the END; what stands when it finishes is what the lens
+ * exposes. A rule flagged `final` breaks the chain for the stock it
+ * matched — the targeted early decision, and no deeper rule-engine
+ * machinery than that. A row nothing touches stays private: a new
+ * lens exposes NOTHING until an expose rule opens it. Every touch is
+ * recorded in `trace` — the preview's per-cell decision chain.
  */
 import { craftingFamilyFor, isShopRefined, rawForMap } from '@/lib/materialFamily';
 import { tierIndexFor } from '@/lib/quality';
@@ -23,13 +29,17 @@ import type { MaterialRow } from '@/types/crafting';
 import type { HoldingRow } from '@/types/materials';
 
 export interface LensRuleSpec {
-  kind: 'include' | 'exclude' | 'reserve';
+  kind: 'include' | 'exclude' | 'reserve' | 'cap';
   /** material-or-item; null = everything */
   subjectUuid: string | null;
   qualityMin: number | null;
   qualityMax: number | null;
-  /** include: exposure cap · reserve: withheld qty · null = uncapped */
+  /** include: exposure budget · reserve: withheld qty · cap: output
+   * ceiling · null = uncapped (a cap rule without one is a no-op) */
   maxQuantity: number | null;
+  /** chain rules only: break — stop evaluating further rules for
+   * stock this rule matches */
+  final?: boolean;
 }
 
 export interface FreeStockRow {
@@ -48,11 +58,29 @@ export interface ExposureLine {
   unit: 'scu' | 'count';
 }
 
+export interface LensTraceStep {
+  /** index into the lens's rule list; null = the implicit tail */
+  ruleIndex: number | null;
+  kind: LensRuleSpec['kind'] | 'rest';
+  action: 'withheld' | 'exposed' | 'hidden' | 'trimmed' | 'private';
+  quantity: number;
+  /** the rule broke the chain here — nothing below touched this row */
+  broke?: boolean;
+}
+
+/** one free-stock row's walk through the lens */
+export interface LensRowTrace {
+  row: FreeStockRow;
+  steps: LensTraceStep[];
+}
+
 export interface LensExposure {
   /** what the lens shows, aggregated across locations */
   exposed: ExposureLine[];
-  /** what its reserve rules held back (for the preview) */
+  /** what its keep rules held back (for the preview) */
   withheld: ExposureLine[];
+  /** the decision chain per stock row — the preview's debug view */
+  trace: LensRowTrace[];
 }
 
 /** Holdings → free stock: wishlist reservations come off first, rows
@@ -127,9 +155,18 @@ export function lensExposure(
     inWindow(r, row.quality);
 
   // deterministic working order: subject, best quality first (nulls
-  // last), then holding id — caps and reserves drain in this order
+  // last), then holding id — budgets and ceilings drain in this order
   const rows = stock
-    .map((s) => ({ ...s, left: s.quantity, decided: false }))
+    .map((s) => ({
+      ...s,
+      /** still private (and free to expose) */
+      left: s.quantity,
+      /** currently exposed by the chain so far */
+      out: 0,
+      /** a final rule matched — the chain is done with this row */
+      done: false,
+      steps: [] as LensTraceStep[],
+    }))
     .sort(
       (a, b) =>
         canon(a.subjectUuid).localeCompare(canon(b.subjectUuid)) ||
@@ -137,9 +174,62 @@ export function lensExposure(
         a.holdingId - b.holdingId,
     );
 
-  const withheld = new Map<string, ExposureLine>();
-  const exposed = new Map<string, ExposureLine>();
+  // keeps first, in their own document order
+  rules.forEach((r, ri) => {
+    if (r.kind !== 'reserve') return;
+    let want = r.maxQuantity ?? Infinity;
+    for (const row of rows) {
+      if (want <= 0) break;
+      if (row.left <= 0 || !matches(r, row)) continue;
+      const take = Math.min(row.left, want);
+      row.left = round2(row.left - take);
+      want -= take;
+      row.steps.push({ ruleIndex: ri, kind: 'reserve', action: 'withheld', quantity: round2(take) });
+    }
+  });
+
+  // the chain: every expose/hide/cap applies in order, transforming
+  // the running state; the LAST standing state is the exposure
+  rules.forEach((r, ri) => {
+    if (r.kind === 'reserve') return;
+    let budget = r.maxQuantity ?? Infinity;
+    for (const row of rows) {
+      if (row.done || !matches(r, row)) continue;
+      if (r.kind === 'include') {
+        const take = Math.min(row.left, budget);
+        row.left = round2(row.left - take);
+        row.out = round2(row.out + take);
+        budget -= take;
+        row.steps.push({ ruleIndex: ri, kind: 'include', action: 'exposed', quantity: round2(take) });
+      } else if (r.kind === 'exclude') {
+        const back = row.out;
+        row.out = 0;
+        row.left = round2(row.left + back);
+        row.steps.push({ ruleIndex: ri, kind: 'exclude', action: 'hidden', quantity: round2(back) });
+      } else {
+        // cap: the matching exposed total may not exceed the ceiling —
+        // best quality survives (row order), the excess back to private
+        if (r.maxQuantity === null) continue; // uncapped cap = no-op
+        const keep = Math.min(row.out, budget);
+        const trim = round2(row.out - keep);
+        budget = round2(budget - keep);
+        if (trim > 0) {
+          row.out = round2(keep);
+          row.left = round2(row.left + trim);
+        }
+        row.steps.push({ ruleIndex: ri, kind: 'cap', action: 'trimmed', quantity: trim });
+      }
+      if (r.final) {
+        row.done = true;
+        row.steps[row.steps.length - 1].broke = true;
+      }
+    }
+  });
+
+  const withheldLines = new Map<string, ExposureLine>();
+  const exposedLines = new Map<string, ExposureLine>();
   const add = (into: Map<string, ExposureLine>, row: FreeStockRow, qty: number) => {
+    if (qty <= 0) return;
     const key = `${row.subjectUuid}:${row.quality ?? 'x'}:${row.unit}`;
     const line = into.get(key) ?? {
       subjectUuid: row.subjectUuid,
@@ -151,40 +241,22 @@ export function lensExposure(
     into.set(key, line);
   };
 
-  // reserves first, in their own document order
-  for (const r of rules) {
-    if (r.kind !== 'reserve') continue;
-    let want = r.maxQuantity ?? Infinity;
-    for (const row of rows) {
-      if (want <= 0) break;
-      if (row.left <= 0 || !matches(r, row)) continue;
-      const take = Math.min(row.left, want);
-      row.left = round2(row.left - take);
-      want -= take;
-      add(withheld, row, take);
+  const trace: LensRowTrace[] = [];
+  for (const row of rows) {
+    const { left, out, done: _d, steps, ...bare } = row;
+    add(exposedLines, bare, out);
+    for (const s of steps) if (s.action === 'withheld') add(withheldLines, bare, s.quantity);
+    if (left > 0) {
+      steps.push({ ruleIndex: null, kind: 'rest', action: 'private', quantity: round2(left) });
     }
-  }
-
-  // then include/exclude: first match decides the row
-  for (const r of rules) {
-    if (r.kind === 'reserve') continue;
-    let cap = r.maxQuantity ?? Infinity;
-    for (const row of rows) {
-      if (row.decided || row.left <= 0 || !matches(r, row)) continue;
-      row.decided = true;
-      if (r.kind === 'exclude') continue;
-      const take = Math.min(row.left, cap);
-      if (take <= 0) continue;
-      cap -= take;
-      add(exposed, row, take);
-    }
+    trace.push({ row: bare, steps });
   }
 
   const finish = (m: Map<string, ExposureLine>): ExposureLine[] =>
     [...m.values()]
       .map((l) => ({ ...l, quantity: round2(l.quantity) }))
       .filter((l) => l.quantity > 0);
-  return { exposed: finish(exposed), withheld: finish(withheld) };
+  return { exposed: finish(exposedLines), withheld: finish(withheldLines), trace };
 }
 
 /** exposure lines → the WTS composer's rows (lens-scoped sell post);

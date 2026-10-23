@@ -93,18 +93,18 @@ th.tierCol,
   }
 }
 
-// verdict marks (021 lens preview): a solid-colored aperture pinned
-// to the cell's top-right corner — the chevron-checkmark voice, not a
+// verdict marks (021 lens preview): a solid-colored aperture leading
+// the cell, vertically centered — the chevron-checkmark voice, not a
 // wash (washes drowned in the theme, user call 2026-10-23)
 .lensMark {
-  position: absolute;
-  top: 1px;
-  right: 1px;
+  display: inline-flex;
+  vertical-align: middle;
+  margin-inline-end: 4px;
   line-height: 0;
 
   // the section-icon stroke (5/100) vanishes this small — thicken it
   g {
-    stroke-width: 9;
+    stroke-width: 8;
   }
 
   &[data-verdict='full'] {

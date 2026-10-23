@@ -43,12 +43,14 @@ export interface LensRow {
 export interface LensRuleRow {
   id: number;
   lens_id: number;
-  kind: 'include' | 'exclude' | 'reserve';
+  kind: 'include' | 'exclude' | 'reserve' | 'cap';
   subject_uuid: string | null;
   quality_min: number | null;
   quality_max: number | null;
   max_quantity: number | null;
   unit: 'scu' | 'count' | null;
+  /** break (00064): stop the chain for stock this rule matches */
+  is_final: boolean;
   position: number;
 }
 
@@ -79,7 +81,7 @@ export function useLenses() {
       const rules = await fetchAllPages<LensRuleRow>((from, to) =>
         supabase
           .from('lens_rules')
-          .select('id, lens_id, kind, subject_uuid, quality_min, quality_max, max_quantity, unit, position')
+          .select('id, lens_id, kind, subject_uuid, quality_min, quality_max, max_quantity, unit, is_final, position')
           .order('lens_id')
           .order('position')
           .order('id')
@@ -143,12 +145,13 @@ export function useSwapLenses() {
 }
 
 export interface NewLensRule {
-  kind: 'include' | 'exclude' | 'reserve';
+  kind: 'include' | 'exclude' | 'reserve' | 'cap';
   subject_uuid: string | null;
   quality_min: number | null;
   quality_max: number | null;
   max_quantity: number | null;
   unit: 'scu' | 'count' | null;
+  is_final: boolean;
 }
 
 /** the editor saves a lens whole: rename + replace the rule list
@@ -198,6 +201,7 @@ export function toRuleSpecs(rules: LensRuleRow[], lensId: number): LensRuleSpec[
       qualityMin: r.quality_min,
       qualityMax: r.quality_max,
       maxQuantity: r.max_quantity === null ? null : round2(Number(r.max_quantity)),
+      final: r.is_final,
     }));
 }
 
@@ -213,7 +217,7 @@ export function useLensExposure(
   const { data: items = [] } = useItems(versionId);
   const reserved = useWishlistReservations(versionId);
   return useMemo(() => {
-    if (!rules) return { exposed: [], withheld: [] };
+    if (!rules) return { exposed: [], withheld: [], trace: [] };
     const itemCommodity = new Map(
       items.filter((i) => i.commodity_uuid !== null).map((i) => [i.uuid, i.commodity_uuid!]),
     );

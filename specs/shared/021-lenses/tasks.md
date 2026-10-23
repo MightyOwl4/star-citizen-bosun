@@ -47,6 +47,15 @@
 - [x] **T15 — Materials slimmed**: lens strip off the filter bar;
   view-through chips + aperture icon on the grid title row's right
   (under the free-stock toggle); no lenses → CTA link to the tab.
+- [x] **T16 — Chain semantics (00064)**: engine revised from
+  first-match-decides to an accumulating chain (expose lets out /
+  hide pulls back / new `cap` kind ceilings the output; keeps still
+  first; `is_final` = break). Migration applied hosted dev + prod;
+  fixtures rewritten (q907 deadbolt case included).
+- [x] **T17 — Decision chain in the preview**: engine emits a
+  per-row trace; clicking a stocked preview cell opens that cell's
+  chain dialog (every rule's touch, in the editor's vocabulary);
+  verdict mark now 20px, centered, leading the cell.
 - [ ] **T10 — User smoke** (on the reworked UI): two lenses with
   overlapping includes each expose the full stock independently (no
   interaction); a reserve rule withholds from its own lens only,

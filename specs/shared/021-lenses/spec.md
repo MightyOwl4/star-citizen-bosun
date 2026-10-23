@@ -48,20 +48,33 @@ surface exists:
    Materials/Trade — the player keeps free use of it.
 4. **Free Supabase tier is the design floor.**
 
-## Rule vocabulary (user-facing)
+## Rule vocabulary (user-facing; chain semantics since 00064)
 
-A lens is an ordered list of rules, three kinds:
+A lens is an ordered list of rules, four kinds. **Keep** (reserve)
+rules always run first — each withholds up to N of its subject from
+*this lens*, best quality first within its window ("keep 0.5 of the
+q970 for me"). Then the **chain**: expose/hide/cap rules apply top
+to bottom, each one transforming the running result — the chain
+always evaluates to the END, and what stands then is what the lens
+exposes (revised 2026-10-23 from first-match-decides, user call:
+tracing accumulates, otherwise every carve-out forces hyper-specific
+rules against the 30-rule cap):
 
-- **Include** — a material/item (or "everything"), optional quality
-  window, optional quantity cap.
-- **Exclude** — carves a hole out of a broader include (e.g. include
-  all metals, exclude Quantainium).
-- **Reserve** — withhold up to N of a subject (optionally "best
-  above quality X") from *this lens* — "expose the rest, keep 0.5
-  of the q970 for me".
+- **Expose** (include) — lets matching private stock out, best
+  quality first, up to the rule's own budget.
+- **Hide** (exclude) — pulls matching exposed stock back.
+- **Cap** — an output ceiling: at most N of the matching stock
+  leaves the lens, best quality kept, the excess back to private.
+  With keep this forms the two reservation tools — the real-life
+  case: 10 SCU q907 Iron → keep 1 for deadbolts, share up to 2
+  with the org, trade the rest through another lens.
+- **break** (a flag on any chain rule) — the targeted early exit:
+  stock the flagged rule matches is decided there; rules below never
+  touch it. No deeper rule-engine machinery than this, ever.
 
-Rules are relational rows, not freeform text; precedence within a
-lens is rule order.
+Rules are relational rows, not freeform text. Every touch is
+recorded in the engine's `trace` — clicking a preview cell shows
+that cell's decision chain (the built-in "debug mode").
 
 ### A lens is a pure outbound filter (brainstormed 2026-10-23)
 

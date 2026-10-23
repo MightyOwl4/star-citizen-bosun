@@ -30,7 +30,8 @@ const rule = (
   qualityMin: number | null = null,
   qualityMax: number | null = null,
   maxQuantity: number | null = null,
-): LensRuleSpec => ({ kind, subjectUuid, qualityMin, qualityMax, maxQuantity });
+  final = false,
+): LensRuleSpec => ({ kind, subjectUuid, qualityMin, qualityMax, maxQuantity, final });
 
 // the field scenario (2026-10-23 brainstorm): 0.3 of q1000 Iron and
 // 1.7 of q970 Iron, plus some Aluminum
@@ -40,22 +41,22 @@ const shelf = () => [
   row(ALU, 600, 10),
 ];
 
-describe('lensExposure — include / exclude', () => {
+describe('lensExposure — the chain accumulates (00064)', () => {
   it('a lens with no rules exposes nothing (privacy by default)', () => {
     expect(lensExposure([], shelf(), NO_BRIDGE).exposed).toEqual([]);
   });
 
-  it('include-everything exposes the whole shelf', () => {
+  it('expose-everything exposes the whole shelf', () => {
     const { exposed } = lensExposure([rule('include')], shelf(), NO_BRIDGE);
     expect(exposed).toHaveLength(3);
     expect(exposed.reduce((a, l) => a + l.quantity, 0)).toBe(12);
   });
 
-  it('the org lens: exclude q1000, keep 0.5 of the q970, expose the rest', () => {
+  it('the org lens: keep 0.5 of the q970, expose all, hide the q1000', () => {
     const rules = [
       rule('reserve', IRON, 970, 970, 0.5),
-      rule('exclude', IRON, 1000, null),
       rule('include'),
+      rule('exclude', IRON, 1000, null),
     ];
     const { exposed, withheld } = lensExposure(rules, shelf(), NO_BRIDGE);
     expect(exposed).toEqual([
@@ -67,17 +68,34 @@ describe('lensExposure — include / exclude', () => {
     ]);
   });
 
-  it('exclude carves a hole out of a broader include (first match decides)', () => {
-    const rules = [rule('exclude', IRON, 900, null), rule('include')];
+  it('a later hide pulls back what an earlier expose let out', () => {
+    const rules = [rule('include'), rule('exclude', IRON, 900, null)];
     const { exposed } = lensExposure(rules, shelf(), NO_BRIDGE);
     expect(exposed).toEqual([{ subjectUuid: ALU, quality: 600, quantity: 10, unit: 'scu' }]);
   });
 
-  it('an include cap drains best quality first; the remainder stays private', () => {
+  it('a later expose reopens what an earlier hide pulled back', () => {
+    // hide first touches nothing (nothing is exposed yet); the broad
+    // expose then lets everything out — the chain runs to the end
+    const rules = [rule('exclude', IRON), rule('include')];
+    const { exposed } = lensExposure(rules, shelf(), NO_BRIDGE);
+    expect(exposed.reduce((a, l) => a + l.quantity, 0)).toBe(12);
+  });
+
+  it('an expose budget drains best quality first; the remainder stays private', () => {
     const { exposed } = lensExposure([rule('include', IRON, null, null, 1)], shelf(), NO_BRIDGE);
     expect(exposed).toEqual([
       { subjectUuid: IRON, quality: 1000, quantity: 0.3, unit: 'scu' },
       { subjectUuid: IRON, quality: 970, quantity: 0.7, unit: 'scu' },
+    ]);
+  });
+
+  it('two capped exposes accumulate — the second takes where the first stopped', () => {
+    const rules = [rule('include', IRON, null, null, 1), rule('include', IRON, null, null, 1)];
+    const { exposed } = lensExposure(rules, shelf(), NO_BRIDGE);
+    expect(exposed).toEqual([
+      { subjectUuid: IRON, quality: 1000, quantity: 0.3, unit: 'scu' },
+      { subjectUuid: IRON, quality: 970, quantity: 1.7, unit: 'scu' },
     ]);
   });
 
@@ -87,16 +105,36 @@ describe('lensExposure — include / exclude', () => {
   });
 });
 
-describe('lensExposure — reserves', () => {
-  it('an uncapped reserve withholds everything it matches', () => {
+describe('lensExposure — break (final rules)', () => {
+  it('a final expose shields its stock from everything below', () => {
+    const rules = [rule('include', IRON, null, null, null, true), rule('exclude')];
+    const { exposed } = lensExposure(rules, shelf(), NO_BRIDGE);
+    // iron was decided at the break; the blanket hide only reaches ALU
+    expect(exposed).toEqual([
+      { subjectUuid: IRON, quality: 1000, quantity: 0.3, unit: 'scu' },
+      { subjectUuid: IRON, quality: 970, quantity: 1.7, unit: 'scu' },
+    ]);
+  });
+
+  it('a final hide keeps later broad exposes away from its stock', () => {
+    const rules = [rule('exclude', IRON, 1000, null, null, true), rule('include')];
+    const { exposed } = lensExposure(rules, shelf(), NO_BRIDGE);
+    expect(exposed).toEqual([
+      { subjectUuid: ALU, quality: 600, quantity: 10, unit: 'scu' },
+      { subjectUuid: IRON, quality: 970, quantity: 1.7, unit: 'scu' },
+    ]);
+  });
+});
+
+describe('lensExposure — keeps and caps (the two reservation tools)', () => {
+  it('an uncapped keep withholds everything it matches', () => {
     const rules = [rule('reserve', IRON), rule('include')];
     const { exposed, withheld } = lensExposure(rules, shelf(), NO_BRIDGE);
     expect(exposed).toEqual([{ subjectUuid: ALU, quality: 600, quantity: 10, unit: 'scu' }]);
     expect(withheld.reduce((a, l) => a + l.quantity, 0)).toBe(2);
   });
 
-  it('a reserve with a floor withholds best quality first', () => {
-    // keep the best SCU of 950+: the q1000 goes first, then q970
+  it('a keep with a floor withholds best quality first', () => {
     const rules = [rule('reserve', IRON, 950, null, 1), rule('include')];
     const { withheld } = lensExposure(rules, shelf(), NO_BRIDGE);
     expect(withheld).toEqual([
@@ -105,17 +143,53 @@ describe('lensExposure — reserves', () => {
     ]);
   });
 
-  it('reserves run before includes regardless of document order', () => {
+  it('keeps run before the chain regardless of document order', () => {
     const rules = [rule('include'), rule('reserve', IRON, null, null, 2)];
     const { exposed } = lensExposure(rules, shelf(), NO_BRIDGE);
     expect(exposed).toEqual([{ subjectUuid: ALU, quality: 600, quantity: 10, unit: 'scu' }]);
+  });
+
+  it('a cap ceilings the lens output, best quality kept, excess back private', () => {
+    const rules = [rule('include'), rule('cap', IRON, null, null, 1)];
+    const { exposed } = lensExposure(rules, shelf(), NO_BRIDGE);
+    expect(exposed).toEqual([
+      { subjectUuid: ALU, quality: 600, quantity: 10, unit: 'scu' },
+      { subjectUuid: IRON, quality: 1000, quantity: 0.3, unit: 'scu' },
+      { subjectUuid: IRON, quality: 970, quantity: 0.7, unit: 'scu' },
+    ]);
+  });
+
+  it('an uncapped cap rule is a no-op', () => {
+    const rules = [rule('include'), rule('cap', IRON)];
+    const { exposed } = lensExposure(rules, shelf(), NO_BRIDGE);
+    expect(exposed.reduce((a, l) => a + l.quantity, 0)).toBe(12);
+  });
+
+  it('the q907 deadbolt case: keep 1, share up to 2, the rest stays mine', () => {
+    const stock = [row(IRON, 907, 10)];
+    const rules = [
+      rule('reserve', IRON, 900, null, 1),
+      rule('include', IRON, 900, null),
+      rule('cap', IRON, 900, null, 2),
+    ];
+    const { exposed, withheld, trace } = lensExposure(rules, stock, NO_BRIDGE);
+    expect(withheld).toEqual([{ subjectUuid: IRON, quality: 907, quantity: 1, unit: 'scu' }]);
+    expect(exposed).toEqual([{ subjectUuid: IRON, quality: 907, quantity: 2, unit: 'scu' }]);
+    // the decision chain tells the whole story, private tail included
+    expect(trace).toHaveLength(1);
+    expect(trace[0].steps).toEqual([
+      { ruleIndex: 0, kind: 'reserve', action: 'withheld', quantity: 1 },
+      { ruleIndex: 1, kind: 'include', action: 'exposed', quantity: 9 },
+      { ruleIndex: 2, kind: 'cap', action: 'trimmed', quantity: 7 },
+      { ruleIndex: null, kind: 'rest', action: 'private', quantity: 7 },
+    ]);
   });
 });
 
 describe('lensExposure — independence and determinism', () => {
   it('two lenses expose the same stock independently — no interaction', () => {
     const stock = shelf();
-    const a = lensExposure([rule('exclude', IRON), rule('include')], stock, NO_BRIDGE);
+    const a = lensExposure([rule('include'), rule('exclude', IRON)], stock, NO_BRIDGE);
     const b = lensExposure([rule('include')], stock, NO_BRIDGE);
     expect(a.exposed).toEqual([{ subjectUuid: ALU, quality: 600, quantity: 10, unit: 'scu' }]);
     // lens B still sees every unit lens A hid
@@ -124,8 +198,11 @@ describe('lensExposure — independence and determinism', () => {
 
   it('the same input twice gives identical output', () => {
     const rules = [rule('reserve', IRON, 950, null, 0.5), rule('include', null, null, null, 5)];
-    const one = lensExposure(rules, shelf(), NO_BRIDGE);
-    const two = lensExposure(rules, shelf(), NO_BRIDGE);
+    // one shelf, run twice — the trace carries holding ids, so a fresh
+    // shelf would differ by id alone (and the engine never mutates it)
+    const stock = shelf();
+    const one = lensExposure(rules, stock, NO_BRIDGE);
+    const two = lensExposure(rules, stock, NO_BRIDGE);
     expect(two).toEqual(one);
   });
 });
@@ -240,7 +317,7 @@ describe('freeStock — the wishlist always claims first', () => {
     ]);
   });
 
-  it('a fully exposed shelf round-trips: reserve nothing, include all', () => {
+  it('a fully exposed shelf round-trips: keep nothing, expose all', () => {
     const stock = freeStock([holding(1, 2), holding(2, 1, 1000)], new Map());
     const { exposed } = lensExposure([rule('include')], stock, NO_BRIDGE);
     expect(exposed.reduce((a, l) => a + l.quantity, 0)).toBe(3);

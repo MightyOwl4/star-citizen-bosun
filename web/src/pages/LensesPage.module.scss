@@ -159,6 +159,34 @@
   width: 2.2em;
 }
 
+// the break toggle: a tiny chip that turns accent when the rule ends
+// the chain for whatever it matches; keeps get a spacer twin so the
+// reorder buttons stay in one column
+.breakBtn {
+  @include mixins.btn-ghost;
+
+  width: 3.6em;
+  padding: 2px 0;
+  font-size: 0.7rem;
+  opacity: 0.6;
+}
+
+.breakBtnOn {
+  @include mixins.btn-ghost;
+
+  width: 3.6em;
+  padding: 2px 0;
+  font-size: 0.7rem;
+  color: var(--accent);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+.breakSpacer {
+  width: 3.6em;
+  flex: 0 0 auto;
+}
+
 .addRow {
   display: flex;
   gap: var(--space-1);
@@ -245,6 +273,65 @@
 
 .markPart {
   color: var(--warning);
+}
+
+// ---- the decision-chain dialog (cell click on the preview) --------
+
+.chainOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgb(0 0 0 / 45%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+}
+
+.chainDialog {
+  @include mixins.panel;
+
+  width: min(520px, 100%);
+  max-height: 80vh;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.chainTitle {
+  margin: 0;
+  font-size: 0.95rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.chainRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.chainHead {
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.chainSteps {
+  margin: 0;
+  padding-left: 1.5em;
+  color: var(--text-secondary);
+  font-size: 0.83rem;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+
+.chainFoot {
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  margin: 0;
 }
 
 // the filtered/stock flip (the Materials toggles' switch, local copy)

@@ -40,7 +40,12 @@ import {
 } from '@/lib/api/lensShare';
 import { displayMaterialName } from '@/lib/elementCodes';
 import { fuzzyFilter } from '@/lib/fuzzy';
-import { exposureToWtsRows, freeStock, materialsLensStock } from '@/lib/lensExposure';
+import {
+  exposureToWtsRows,
+  freeStock,
+  materialsLensStock,
+  type LensTraceStep,
+} from '@/lib/lensExposure';
 import { craftingFamilyFor, rawForMap } from '@/lib/materialFamily';
 import { tierIndexFor } from '@/lib/quality';
 import { formatQty, round2 } from '@/lib/quantity';
@@ -57,24 +62,49 @@ interface SubjectPick {
 
 interface EditRule {
   key: number;
-  kind: 'include' | 'exclude' | 'reserve';
+  kind: 'include' | 'exclude' | 'reserve' | 'cap';
   subjectUuid: string | null;
   subjectName: string | null;
   unit: 'scu' | 'count' | null;
   qMin: string;
   qMax: string;
   cap: string;
+  final: boolean;
   query: string;
 }
 
-const KIND_LABEL = { include: 'expose', exclude: 'hide', reserve: 'keep' } as const;
+const KIND_LABEL = { include: 'expose', exclude: 'hide', reserve: 'keep', cap: 'cap' } as const;
 const KIND_HINT = {
-  include: 'expose the matching stock (up to the cap, best quality first)',
-  exclude: 'hide the matching stock from this lens',
-  reserve: 'keep this much back for yourself — runs before everything else',
+  include: 'let the matching private stock out (best quality first, up to the budget)',
+  exclude: 'pull the matching exposed stock back',
+  reserve: 'keep this much back for yourself — runs before the chain',
+  cap: 'at most this much of the matching stock leaves the lens (best quality kept)',
 } as const;
+const KINDS = ['include', 'exclude', 'reserve', 'cap'] as const;
 
 const num = (s: string): number | null => (s.trim() === '' ? null : Number(s));
+
+/** one trace step, told in the editor's own vocabulary */
+function stepText(s: LensTraceStep, ruleName: (i: number) => string, unit: string): string {
+  const qty = `${formatQty(s.quantity)} ${unit}`;
+  const base =
+    s.action === 'withheld'
+      ? `${ruleName(s.ruleIndex!)} — kept ${qty} back for you`
+      : s.action === 'exposed'
+        ? s.quantity > 0
+          ? `${ruleName(s.ruleIndex!)} — let ${qty} out`
+          : `${ruleName(s.ruleIndex!)} — matched, nothing left to let out`
+        : s.action === 'hidden'
+          ? s.quantity > 0
+            ? `${ruleName(s.ruleIndex!)} — pulled ${qty} back`
+            : `${ruleName(s.ruleIndex!)} — matched, nothing was out`
+          : s.action === 'trimmed'
+            ? s.quantity > 0
+              ? `${ruleName(s.ruleIndex!)} — trimmed ${qty} off the exposure`
+              : `${ruleName(s.ruleIndex!)} — matched, within the ceiling`
+            : `${qty} stays private`;
+  return s.broke ? `${base} · break — the chain stopped here` : base;
+}
 
 // the Materials page's own split — same groups, same order, so the
 // preview never scrambles the muscle memory built on that grid
@@ -93,6 +123,7 @@ function fromRows(rows: LensRuleRow[], nameOf: (uuid: string) => string, keyFrom
     qMin: r.quality_min === null ? '' : String(r.quality_min),
     qMax: r.quality_max === null ? '' : String(r.quality_max),
     cap: r.max_quantity === null ? '' : String(Number(r.max_quantity)),
+    final: r.is_final,
     query: '',
   }));
 }
@@ -106,6 +137,7 @@ function toNewRules(rules: EditRule[]): NewLensRule[] {
     quality_max: num(r.qMax),
     max_quantity: num(r.cap),
     unit: r.unit,
+    is_final: r.final,
   }));
 }
 
@@ -131,8 +163,12 @@ function LensPrimer() {
           best quality first within its window.
         </li>
         <li>
-          <strong>“expose” / “hide” rules</strong> then read top to bottom; the first rule
-          matching a stock row decides it. Expose caps drain best quality first.
+          <strong>The chain</strong> — “expose”, “hide” and “cap” rules apply top to
+          bottom, each reshaping the result: expose lets matching stock out (best quality
+          first, up to its budget), hide pulls it back, cap ceilings how much of the
+          matching stock may leave. The chain always runs to the end; what stands then is
+          what the lens exposes. A rule marked <strong>break</strong> ends the chain early
+          for the stock it matches.
         </li>
       </ol>
     </>
@@ -164,6 +200,8 @@ export function LensesPage() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   // preview quantities: on = what the lens exposes, off = your stock
   const [showFiltered, setShowFiltered] = useState(true);
+  // the clicked preview cell whose decision chain is on display
+  const [chainCell, setChainCell] = useState<{ uuid: string; tier: number } | null>(null);
   const [wtsOpen, setWtsOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const nextKey = useRef(1);
@@ -305,6 +343,31 @@ export function LensesPage() {
     (l) => l.quality === null || tierIndexFor(l.quality) === -1,
   );
 
+  // the clicked cell's stock rows, straight from the engine's trace
+  const chainRows = useMemo(() => {
+    if (!chainCell) return [];
+    return exposure.trace.filter((t) => {
+      const uuid = itemCommodity.get(t.row.subjectUuid) ?? t.row.subjectUuid;
+      return (
+        uuid === chainCell.uuid &&
+        t.row.quality !== null &&
+        tierIndexFor(t.row.quality) === chainCell.tier
+      );
+    });
+  }, [chainCell, exposure, itemCommodity]);
+
+  // trace rule indexes line up with the edited rule list (toRuleSpecs
+  // keeps order), so the chain can speak in the editor's own rows
+  const ruleName = (i: number): string => {
+    const r = rules[i];
+    if (!r) return `#${i + 1}`;
+    const bits = [`#${i + 1}`, KIND_LABEL[r.kind], r.subjectName ?? 'everything'];
+    if (r.qMin !== '') bits.push(`q≥${r.qMin}`);
+    if (r.qMax !== '') bits.push(`q≤${r.qMax}`);
+    if (r.cap !== '') bits.push(`×${r.cap}`);
+    return bits.join(' ');
+  };
+
   const patch = (key: number, p: Partial<EditRule>) =>
     setRules((rs) => rs.map((r) => (r.key === key ? { ...r, ...p } : r)));
   const addRule = (kind: EditRule['kind']) =>
@@ -319,6 +382,7 @@ export function LensesPage() {
         qMin: '',
         qMax: '',
         cap: '',
+        final: false,
         query: '',
       },
     ]);
@@ -398,8 +462,10 @@ export function LensesPage() {
           </li>
         </ul>
         <p className={styles.helpText}>
-          The Total column sums what the lens exposes per material. On the Materials tab,
-          the lens row under the filters views your stock through a saved lens.
+          The Total column sums what the lens exposes per material. Click any stocked
+          preview cell to see its decision chain — what every rule did to that stock,
+          step by step. On the Materials tab, the lens row under the filters views your
+          stock through a saved lens.
         </p>
       </PageHelp>
 
@@ -483,7 +549,7 @@ export function LensesPage() {
                       value={r.kind}
                       onChange={(e) => patch(r.key, { kind: e.target.value as EditRule['kind'] })}
                     >
-                      {(['include', 'exclude', 'reserve'] as const).map((k) => (
+                      {KINDS.map((k) => (
                         <option key={k} value={k}>
                           {KIND_LABEL[k]}
                         </option>
@@ -535,13 +601,30 @@ export function LensesPage() {
                     />
                     <input
                       className={styles.inputCap}
-                      placeholder={r.kind === 'reserve' ? 'qty' : 'cap'}
+                      placeholder={r.kind === 'reserve' ? 'qty' : r.kind === 'cap' ? 'max' : 'budget'}
                       inputMode="decimal"
-                      title={r.kind === 'reserve' ? 'how much to keep back (empty = all it matches)' : 'at most this much exposed (empty = no cap)'}
+                      title={
+                        r.kind === 'reserve'
+                          ? 'how much to keep back (empty = all it matches)'
+                          : r.kind === 'cap'
+                            ? 'the output ceiling — at most this much leaves (empty = no-op)'
+                            : 'at most this much let out by this rule (empty = no limit)'
+                      }
                       value={r.cap}
                       onChange={(e) => patch(r.key, { cap: e.target.value.replace(/[^\d.]/g, '') })}
                     />
                     <span className={styles.unit}>{r.unit === 'count' ? 'pcs' : r.unit === 'scu' ? 'SCU' : ''}</span>
+                    {r.kind === 'reserve' ? (
+                      <span className={styles.breakSpacer} />
+                    ) : (
+                      <button
+                        className={r.final ? styles.breakBtnOn : styles.breakBtn}
+                        title="break: stock this rule matches is decided here — rules below never touch it"
+                        onClick={() => patch(r.key, { final: !r.final })}
+                      >
+                        break
+                      </button>
+                    )}
                     <button className={styles.tinyBtn} title="earlier" disabled={i === 0} onClick={() => moveRule(r.key, -1)}>
                       ↑
                     </button>
@@ -563,7 +646,7 @@ export function LensesPage() {
                   </div>
                 ))}
                 <div className={styles.addRow}>
-                  {(['include', 'exclude', 'reserve'] as const).map((k) => (
+                  {KINDS.map((k) => (
                     <button
                       key={k}
                       className={styles.addBtn}
@@ -613,7 +696,12 @@ export function LensesPage() {
                     return (
                       <section key={g.key} className={styles.group}>
                         <h5 className={styles.groupTitle}>{g.title}</h5>
-                        <TierTable headerLabel="Material" headerLabelCompact="Mat." rows={rows} />
+                        <TierTable
+                          headerLabel="Material"
+                          headerLabelCompact="Mat."
+                          rows={rows}
+                          onCellClick={(trow, tier) => setChainCell({ uuid: trow.key, tier })}
+                        />
                       </section>
                     );
                   })
@@ -712,6 +800,46 @@ export function LensesPage() {
 
       {wtsOpen && (
         <WtsDialog rows={exposureToWtsRows(exposure.exposed, nameOf)} onClose={() => setWtsOpen(false)} />
+      )}
+
+      {chainCell && (
+        <div className={styles.chainOverlay} onClick={() => setChainCell(null)}>
+          <div
+            className={styles.chainDialog}
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h4 className={styles.chainTitle}>
+              <span>
+                {nameOf(chainCell.uuid)} · T{chainCell.tier} — decision chain
+              </span>
+              <button className={styles.tinyBtn} title="close" onClick={() => setChainCell(null)}>
+                ✕
+              </button>
+            </h4>
+            {chainRows.length === 0 ? (
+              <p className={styles.hint}>no free stock in this cell</p>
+            ) : (
+              chainRows.map((t) => (
+                <div key={t.row.holdingId} className={styles.chainRow}>
+                  <strong className={styles.chainHead}>
+                    q{t.row.quality} · {formatQty(t.row.quantity)}{' '}
+                    {t.row.unit === 'scu' ? 'SCU' : 'pcs'} free
+                  </strong>
+                  <ol className={styles.chainSteps}>
+                    {t.steps.map((s, i) => (
+                      <li key={i}>{stepText(s, ruleName, t.row.unit === 'scu' ? 'SCU' : 'pcs')}</li>
+                    ))}
+                  </ol>
+                </div>
+              ))
+            )}
+            <p className={styles.chainFoot}>
+              rules as edited · keeps run first · the chain reads top to bottom
+            </p>
+          </div>
+        </div>
       )}
     </div>
   );
