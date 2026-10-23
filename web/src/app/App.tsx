@@ -28,6 +28,7 @@ import { FleetPage } from '@/pages/FleetPage';
 import { ShipPage } from '@/pages/ShipPage';
 import { SharedShipPage } from '@/pages/SharedShipPage';
 import { SharedLensPage } from '@/pages/SharedLensPage';
+import { LensesPage } from '@/pages/LensesPage';
 import { MaterialsPage } from '@/pages/MaterialsPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { RefinementPage } from '@/pages/RefinementPage';
@@ -90,6 +91,10 @@ export function App() {
         <Route
           path="/storage/history"
           element={<RequireAuth><HistoryPage /></RequireAuth>}
+        />
+        <Route
+          path="/storage/lenses"
+          element={<RequireAuth><LensesPage /></RequireAuth>}
         />
         <Route
           path="/crafting"

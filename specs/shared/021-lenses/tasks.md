@@ -27,9 +27,32 @@
   catalog-pinned names, age line, tombstone/not-found.
 - [x] **T09 — Language**: claim **Lens** in the glossary; retitle
   spec 002's casual use if it collides.
-- [ ] **T10 — User smoke**: two lenses with overlapping includes
-  each expose the full stock independently (no interaction); a
-  reserve rule withholds from its own lens only, best-first within
-  the floor; WTS text matches the preview; share link shows the
-  snapshot anonymously, stop leaves the tombstone, re-share revives
-  the same URL; wishlist reservations unchanged everywhere.
+- [x] **T11 — Migration 00063_lens_kinds.sql** (UI-rework round,
+  2026-10-23): `lenses.kind` in materials/commodities/items,
+  default materials — shelf segregation baked into the model, only
+  materials lenses buildable. Applied to hosted dev + prod.
+- [x] **T12 — Materials-shelf gate**: `materialsLensStock()` in the
+  engine lib — a materials lens sees crafting families + bridged
+  gem items only, minus q0 shop-refined stock (023b gate);
+  `useLensExposure` scopes with it; editor subject autocomplete
+  offers materials only. Fixtures added (18 total).
+- [x] **T13 — Storage → Lenses tab**: `/storage/lenses` route +
+  `LensesPage` (manager/editor out of the dialog; dialog deleted);
+  empty-state primer notice + PageHelp with the same primer and
+  the tint legend.
+- [x] **T14 — Tinted tier-grid preview**: TierTable grows optional
+  per-cell `tint`/`hint`; preview = free materials stock per tier,
+  green fully exposed / red hidden / amber partial, Total column =
+  exposed sum; off-grid (quality-less) exposure footnoted.
+- [x] **T15 — Materials slimmed**: lens strip off the filter bar;
+  view-through chips + aperture icon on the grid title row's right
+  (under the free-stock toggle); no lenses → CTA link to the tab.
+- [ ] **T10 — User smoke** (on the reworked UI): two lenses with
+  overlapping includes each expose the full stock independently (no
+  interaction); a reserve rule withholds from its own lens only,
+  best-first within the floor; preview tints match expectations
+  (green/red/amber); crafted items and commodities stay out of
+  lens previews and rules; WTS text matches the preview; share link
+  shows the snapshot anonymously, stop leaves the tombstone,
+  re-share revives the same URL; wishlist reservations unchanged
+  everywhere.

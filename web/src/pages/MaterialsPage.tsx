@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
 import { useItems, useLocations, useMaterials } from '@/lib/api/crafting';
 import {
@@ -12,8 +13,8 @@ import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
 import { LocationPicker } from '@/components/LocationPicker/LocationPicker';
 import { useRefineryOrders } from '@/lib/api/refinery';
 import type { HoldingRow } from '@/types/materials';
+import { ApertureIcon } from '@/components/Icons/Icons';
 import { BulkAddDialog } from './BulkAddDialog';
-import { LensDialog } from './LensDialog';
 import { NewTransitDialog } from './NewTransitDialog';
 import { TradeLauncher } from './TradeLauncher';
 import { CraftingMaterialsView } from './CraftingMaterialsView';
@@ -58,8 +59,9 @@ export function MaterialsPage() {
   const [transitOpen, setTransitOpen] = useState(false);
 
   // ---- lenses (021): view the table THROUGH a lens — free stock its
-  // rules expose, wishlist already subtracted, locations aggregated away
-  const [lensOpen, setLensOpen] = useState(false);
+  // rules expose, wishlist already subtracted, locations aggregated
+  // away. Managing lenses lives on its own tab (/storage/lenses);
+  // here they are strictly a view filter.
   const [activeLensId, setActiveLensId] = useState<number | null>(null);
   const { data: lensData } = useLenses();
   const activeLens = lensData?.lenses.find((l) => l.id === activeLensId) ?? null;
@@ -212,31 +214,6 @@ export function MaterialsPage() {
       />
 
       <section>
-        <div className={styles.lensBar}>
-          <span className={styles.filterLabel}>lens</span>
-          {(lensData?.lenses ?? []).map((l) => (
-            <button
-              key={l.id}
-              className={l.id === activeLensId ? styles.lensChipActive : styles.lensChip}
-              title="view your stock through this lens"
-              onClick={() => setActiveLensId(activeLensId === l.id ? null : l.id)}
-            >
-              {l.name}
-            </button>
-          ))}
-          <button
-            className={styles.lensManage}
-            title="create and edit lenses — saved outbound filters with sell posts and share links"
-            onClick={() => setLensOpen(true)}
-          >
-            Lenses…
-          </button>
-          {activeLens && (
-            <span className={styles.lensNote}>
-              what “{activeLens.name}” exposes — free stock only, all locations
-            </span>
-          )}
-        </div>
         <div className={styles.filterBar}>
           <span className={styles.filterLabel}>filter</span>
           <div className={styles.field}>
@@ -330,6 +307,39 @@ export function MaterialsPage() {
           )}
         </div>
 
+        {/* the lens row rides the grid's title line, right side: view
+            your stock through a saved lens — management is a tab away */}
+        <div className={styles.lensRow}>
+          {activeLens && (
+            <span className={styles.lensNote}>
+              what “{activeLens.name}” exposes — free stock only, all locations
+            </span>
+          )}
+          {(lensData?.lenses ?? []).length === 0 ? (
+            <span className={styles.lensNote}>
+              define lenses in the <Link to="/storage/lenses">Lenses tab</Link>
+            </span>
+          ) : (
+            (lensData?.lenses ?? []).map((l) => (
+              <button
+                key={l.id}
+                className={l.id === activeLensId ? styles.lensChipActive : styles.lensChip}
+                title="view your stock through this lens"
+                onClick={() => setActiveLensId(activeLensId === l.id ? null : l.id)}
+              >
+                {l.name}
+              </button>
+            ))
+          )}
+          <Link
+            className={styles.lensIcon}
+            to="/storage/lenses"
+            title="Lenses — what of yours the world may see"
+          >
+            <ApertureIcon size={18} />
+          </Link>
+        </div>
+
         {isPending && <p className={styles.hint}>loading holdings…</p>}
         {!isPending && (
           <CraftingMaterialsView
@@ -349,15 +359,6 @@ export function MaterialsPage() {
           itemsByUuid={itemsByUuid}
           initialKind="material"
           onClose={() => setTransitOpen(false)}
-        />
-      )}
-      {lensOpen && (
-        <LensDialog
-          versionId={versionId}
-          materials={materials}
-          items={items}
-          initialLensId={activeLensId}
-          onClose={() => setLensOpen(false)}
         />
       )}
       {bulkOpen && (

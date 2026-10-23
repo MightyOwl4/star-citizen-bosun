@@ -91,6 +91,19 @@ th.tierCol,
   &[data-clickable] {
     cursor: pointer;
   }
+
+  // verdict washes (021 lens preview): visible / blocked / partial
+  &[data-tint='full'] {
+    background: color-mix(in srgb, var(--success) 14%, transparent);
+  }
+
+  &[data-tint='none'] {
+    background: color-mix(in srgb, var(--danger) 12%, transparent);
+  }
+
+  &[data-tint='part'] {
+    background: color-mix(in srgb, var(--warning) 14%, transparent);
+  }
 }
 
 // one centered line, baseline-aligned: `2.5 q354` — sizes/colors keep

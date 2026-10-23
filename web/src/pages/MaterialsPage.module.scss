@@ -168,14 +168,18 @@
   padding: var(--space-2);
 }
 
-// ---- lenses (021): the view-through strip above the filters --------
+// ---- lenses (021): the view-through row on the grid's title line,
+// right-aligned under the free-stock toggle; management lives on the
+// Lenses tab — the aperture marks the spot
 
-.lensBar {
+.lensRow {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   flex-wrap: wrap;
   gap: var(--space-2);
-  margin-bottom: var(--space-2);
+  margin-top: var(--space-1);
+  min-height: 24px;
 }
 
 .lensChip {
@@ -187,14 +191,21 @@
   @include mixins.chip-active;
 }
 
-.lensManage {
-  @include mixins.btn-ghost;
-
-  padding: 2px var(--space-2);
-  font-size: 0.75rem;
-}
-
 .lensNote {
   color: var(--text-secondary);
   font-size: 0.78rem;
+
+  a {
+    color: var(--accent);
+  }
+}
+
+.lensIcon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-secondary);
+
+  &:hover {
+    color: var(--accent);
+  }
 }

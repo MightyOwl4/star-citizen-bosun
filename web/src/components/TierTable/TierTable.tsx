@@ -13,6 +13,11 @@ export interface TierCell {
   /** wishlist-reserved amount inside `quantity` — renders as a locked
    * second line under the primary quantity */
   reserved?: number;
+  /** verdict tint (021 lens preview): a slight background wash —
+   * 'full' green, 'none' red, 'part' amber. Absent = no wash. */
+  tint?: 'full' | 'none' | 'part';
+  /** tooltip for the cell (explains the tint: "exposes 1.2 of 1.7") */
+  hint?: string;
   /** kiosk vs UEX bucket totals + the user's worth-the-trip verdict.
    * With `quantity` 0 the cell is a priced, empty bucket: it renders
    * the per-SCU pair instead of totals (024). `unreliable` draws the
@@ -122,6 +127,8 @@ export function TierTable({
                       key={t}
                       className={styles.cell}
                       data-clickable={clickable || undefined}
+                      data-tint={cell?.tint}
+                      title={cell?.hint}
                       onClick={clickable ? () => onCellClick(row, t) : undefined}
                     >
                       {cell ? (

@@ -113,3 +113,15 @@ Trade (deferred by spec), desktop, all org tables,
 Docker `tsc -b` with `TSC_EXIT` echo; targeted vitest files
 (`lensAllocation.test.ts`, existing `wishlistAllocation` suite must
 stay green); `rls-audit` in tools/data-sync after the migration.
+
+## Addendum — UI rework + kinds (2026-10-23, same day)
+
+Per user feedback on the first build (spec §"UI rework + lens kinds"):
+migration 00063 adds `lenses.kind` (materials-only buildable);
+`materialsLensStock()` gates the engine's input to the crafting
+shelf; `LensesPage` (route `/storage/lenses`, Storage tab after
+History) replaces `LensDialog` as the management home, with the
+empty-state primer, PageHelp, and a tinted TierTable preview
+(TierTable grew optional per-cell `tint`/`hint`); MaterialsPage
+keeps only the view-through chips + aperture icon on the grid title
+row, CTA link when no lenses exist.

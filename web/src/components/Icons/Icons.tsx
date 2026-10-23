@@ -193,3 +193,21 @@ export function ClockIcon({ size = 24, className }: IconProps) {
     </svg>
   );
 }
+
+/** Camera aperture — the Lenses affordances (021). Deliberately not a
+ * magnifier: a lens here frames what others get to see. */
+export function ApertureIcon({ size = 24, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" className={className} aria-hidden>
+      <g {...strokeProps}>
+        <circle cx="50" cy="50" r="36" />
+        <path d="M58.3,35.6 L79,71.4" />
+        <path d="M41.7,35.6 L83,35.6" />
+        <path d="M33.4,50 L54,14.2" />
+        <path d="M41.7,64.4 L21,28.6" />
+        <path d="M58.3,64.4 L17,64.4" />
+        <path d="M66.6,50 L46,85.8" />
+      </g>
+    </svg>
+  );
+}

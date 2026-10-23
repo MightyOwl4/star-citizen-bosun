@@ -1,16 +1,22 @@
 /**
- * The lens manager (021): create, order and edit lenses — each a
- * self-contained outbound filter, rules read top to bottom, first
- * match decides, reserves always first, nothing exposed until an
- * include says so. The preview answers "what does this lens expose
- * RIGHT NOW" live while editing; WTS copy and the share link work
- * from the saved lens (sharing is disabled while edits are unsaved,
- * so the link never diverges from what the editor shows).
+ * Storage → Lenses (021): the lens manager as its own tab — create,
+ * order and edit lenses, each a self-contained outbound filter over
+ * the MATERIALS shelf (other shelves get their own lens kinds later,
+ * 00063). Rules read top to bottom, first match decides, reserves
+ * always first, nothing exposed until an expose rule says so. The
+ * preview is the Materials tier grid lit by the lens: green cells
+ * fully exposed, red hidden, amber partial. WTS copy and the share
+ * link work from the saved lens (sharing is disabled while edits are
+ * unsaved, so the link never diverges from what the editor shows).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useGameVersion } from '@/app/gameVersion';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
-import { displayMaterialName } from '@/lib/elementCodes';
-import { fuzzyFilter } from '@/lib/fuzzy';
+import { PageHelp } from '@/components/PageHelp/PageHelp';
+import { TierTable, type TierTableRow } from '@/components/TierTable/TierTable';
+import { useItems, useMaterials } from '@/lib/api/crafting';
+import { aggregateCraftingMaterials, useAllQualityTiers, useHoldings } from '@/lib/api/materials';
+import { useWishlistReservations } from '@/lib/api/reservations';
 import {
   MAX_LENSES,
   MAX_RULES,
@@ -31,11 +37,16 @@ import {
   useShareLens,
   useStopSharingLens,
 } from '@/lib/api/lensShare';
-import { exposureToWtsRows } from '@/lib/lensExposure';
-import { formatQty } from '@/lib/quantity';
-import type { ItemRow, MaterialRow } from '@/types/crafting';
+import { displayMaterialName } from '@/lib/elementCodes';
+import { fuzzyFilter } from '@/lib/fuzzy';
+import { exposureToWtsRows, freeStock, materialsLensStock } from '@/lib/lensExposure';
+import { craftingFamilyFor, rawForMap } from '@/lib/materialFamily';
+import { tierIndexFor } from '@/lib/quality';
+import { formatQty, round2 } from '@/lib/quantity';
+import type { HoldingRow } from '@/types/materials';
+import { StorageTabs } from './StorageTabs';
 import { WtsDialog } from './WtsDialog';
-import styles from './LensDialog.module.scss';
+import styles from './LensesPage.module.scss';
 
 interface SubjectPick {
   uuid: string;
@@ -90,19 +101,45 @@ function toNewRules(rules: EditRule[]): NewLensRule[] {
   }));
 }
 
-export function LensDialog({
-  versionId,
-  materials,
-  items,
-  initialLensId,
-  onClose,
-}: {
-  versionId: number | null;
-  materials: MaterialRow[];
-  items: ItemRow[];
-  initialLensId: number | null;
-  onClose: () => void;
-}) {
+/** The lens basics, told once — the empty-state notice and the help
+ * dialog share it so the two never drift apart. */
+function LensPrimer() {
+  return (
+    <>
+      <p className={styles.helpText}>
+        A <strong>lens</strong> is a saved selection over your own materials — “Iron up to
+        q900, all Aluminum, keep 0.5 of the q970 for me” — for viewing, sell posts and
+        share links. Each lens is an independent window: lenses never interact, and a new
+        lens exposes <strong>nothing</strong> until an expose rule opens it.
+      </p>
+      <p className={styles.helpText}>What a lens sees, in order:</p>
+      <ol className={styles.helpList}>
+        <li>
+          <strong>Wishlist first</strong> — amounts your crafting plans reserved never
+          reach any lens. A lens filters free stock only.
+        </li>
+        <li>
+          <strong>“keep” rules</strong> run next — each holds its quantity back for you,
+          best quality first within its window.
+        </li>
+        <li>
+          <strong>“expose” / “hide” rules</strong> then read top to bottom; the first rule
+          matching a stock row decides it. Expose caps drain best quality first.
+        </li>
+      </ol>
+    </>
+  );
+}
+
+export function LensesPage() {
+  const { selected: version } = useGameVersion();
+  const versionId = version?.id ?? null;
+  const { data: materials = [] } = useMaterials(versionId);
+  const { data: items = [] } = useItems(versionId);
+  const { data: holdings = [] } = useHoldings();
+  const { data: allTiers = [] } = useAllQualityTiers(versionId);
+  const reserved = useWishlistReservations(versionId);
+
   const { data } = useLenses();
   const lenses = data?.lenses ?? [];
   const createLens = useCreateLens();
@@ -112,7 +149,7 @@ export function LensDialog({
   const shareLens = useShareLens();
   const stopSharing = useStopSharingLens();
 
-  const [selectedId, setSelectedId] = useState<number | null>(initialLensId);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
   const [name, setName] = useState('');
   const [rules, setRules] = useState<EditRule[]>([]);
   const [baseline, setBaseline] = useState('');
@@ -123,16 +160,22 @@ export function LensDialog({
 
   const materialsByUuid = useMemo(() => new Map(materials.map((m) => [m.uuid, m])), [materials]);
   const itemsByUuid = useMemo(() => new Map(items.map((i) => [i.uuid, i])), [items]);
+  const itemCommodity = useMemo(
+    () =>
+      new Map(items.filter((i) => i.commodity_uuid !== null).map((i) => [i.uuid, i.commodity_uuid!])),
+    [items],
+  );
   const nameOf = (uuid: string): string => {
     const m = materialsByUuid.get(uuid);
     if (m) return displayMaterialName(m.name);
     return itemsByUuid.get(uuid)?.name ?? '(unknown)';
   };
 
-  const selected = lenses.find((l) => l.id === selectedId) ?? null;
+  // the page lands on the first lens; a deleted selection falls back
+  const selected = lenses.find((l) => l.id === selectedId) ?? lenses[0] ?? null;
   const storedRules = useMemo(
-    () => (data?.rules ?? []).filter((r) => r.lens_id === selectedId),
-    [data, selectedId],
+    () => (data?.rules ?? []).filter((r) => r.lens_id === selected?.id),
+    [data, selected],
   );
 
   // (re)load the editor when the selection changes — never while the
@@ -163,31 +206,88 @@ export function LensDialog({
   );
   const exposure = useLensExposure(specs, versionId);
 
-  const { data: share } = useLensShare(selectedId);
+  const { data: share } = useLensShare(selected?.id ?? null);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
-  // subject candidates: every material (gems count in pieces) and
-  // every item — stash items are shareable stock too
+  // subject candidates: the materials shelf only (00063 — these are
+  // materials lenses); gem commodities count in pieces, and gem items
+  // are reachable through their commodity spelling
   const candidates = useMemo<SubjectPick[]>(() => {
-    const gemCommodities = new Set(
-      items.filter((i) => i.commodity_uuid !== null).map((i) => i.commodity_uuid!),
-    );
-    return [
-      ...materials.map((m) => ({
+    const rawFor = rawForMap(materials);
+    const gemCommodities = new Set(itemCommodity.values());
+    return materials
+      .filter((m) => craftingFamilyFor(m, rawFor) !== null)
+      .map((m) => ({
         uuid: m.uuid,
         name: displayMaterialName(m.name),
         unit: gemCommodities.has(m.uuid) ? ('count' as const) : ('scu' as const),
-      })),
-      ...items.map((i) => ({ uuid: i.uuid, name: i.name, unit: 'count' as const })),
-    ];
-  }, [materials, items]);
+      }));
+  }, [materials, itemCommodity]);
+
+  // ---- the preview grid: the Materials layout lit by the lens ------
+  // held = free stock on the materials shelf (what the lens gets to
+  // decide about), exposed = what the edited rules let through
+  const heldRows = useMemo(() => {
+    const stock = materialsLensStock(freeStock(holdings, reserved), materials, itemCommodity);
+    const synthetic: HoldingRow[] = stock.map((s, i) => ({
+      id: -1 - i,
+      user_id: '',
+      material_uuid: materialsByUuid.has(s.subjectUuid) ? s.subjectUuid : null,
+      item_uuid: materialsByUuid.has(s.subjectUuid) ? null : s.subjectUuid,
+      location_uuid: '',
+      quality: s.quality,
+      quantity: s.quantity,
+      unit: s.unit,
+      recorded_build: '',
+      updated_at: '',
+    }));
+    return aggregateCraftingMaterials(synthetic, materials, items, allTiers).filter(
+      (r) => r.total > 0,
+    );
+  }, [holdings, reserved, materials, items, allTiers, materialsByUuid, itemCommodity]);
+
+  const previewRows = useMemo<TierTableRow[]>(() => {
+    // exposed quantities folded onto the same (material, tier) cells
+    const exposedByCell = new Map<string, number>();
+    const exposedByMaterial = new Map<string, number>();
+    for (const l of exposure.exposed) {
+      const uuid = itemCommodity.get(l.subjectUuid) ?? l.subjectUuid;
+      exposedByMaterial.set(uuid, (exposedByMaterial.get(uuid) ?? 0) + l.quantity);
+      if (l.quality === null) continue;
+      const tier = tierIndexFor(l.quality);
+      if (tier === -1) continue;
+      const key = `${uuid}:${tier}`;
+      exposedByCell.set(key, (exposedByCell.get(key) ?? 0) + l.quantity);
+    }
+    return heldRows.map((r) => ({
+      key: r.material.uuid,
+      header: displayMaterialName(r.material.name),
+      perTier: r.perTier.map((cell, tier) => {
+        if (cell === null) return null;
+        const exposed = round2(exposedByCell.get(`${r.material.uuid}:${tier}`) ?? 0);
+        const held = round2(cell.quantity);
+        const tint = exposed <= 0 ? 'none' : exposed >= held ? 'full' : 'part';
+        return {
+          quantity: held,
+          qualityValue: cell.qualityValue,
+          tint,
+          hint:
+            tint === 'full'
+              ? 'fully exposed'
+              : tint === 'none'
+                ? 'hidden from this lens'
+                : `exposes ${formatQty(exposed)} of ${formatQty(held)}`,
+        };
+      }),
+      // the Total column answers the lens question: how much goes out
+      total: round2(exposedByMaterial.get(r.material.uuid) ?? 0),
+      unit: r.unit,
+    }));
+  }, [heldRows, exposure, itemCommodity]);
+
+  // unspecified-quality exposure has no tier column — footnote it
+  const offGrid = exposure.exposed.filter(
+    (l) => l.quality === null || tierIndexFor(l.quality) === -1,
+  );
 
   const patch = (key: number, p: Partial<EditRule>) =>
     setRules((rs) => rs.map((r) => (r.key === key ? { ...r, ...p } : r)));
@@ -241,23 +341,63 @@ export function LensDialog({
   const err =
     saveLens.error ?? createLens.error ?? deleteLens.error ?? shareLens.error ?? stopSharing.error;
 
-  return (
-    <div className={styles.overlay} onClick={onClose}>
-      <div className={styles.dialog} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-        <header className={styles.head}>
-          <h3 className={styles.title}>Lenses</h3>
-          <span className={styles.subtitle}>
-            what of yours the world may see — each lens an independent window
-          </span>
-          <button className={styles.close} title="close" onClick={onClose}>
-            ✕
-          </button>
-        </header>
+  if (!version) return <p className={styles.hint}>No dataset synced yet.</p>;
 
+  const newLensBtn = (
+    <button
+      className={styles.newBtn}
+      disabled={lenses.length >= MAX_LENSES || createLens.isPending}
+      title={lenses.length >= MAX_LENSES ? `up to ${MAX_LENSES} lenses` : undefined}
+      onClick={() =>
+        createLens.mutate(
+          { name: 'New lens', position: lenses.length },
+          { onSuccess: (row) => setSelectedId(row.id) },
+        )
+      }
+    >
+      + New lens
+    </button>
+  );
+
+  return (
+    <div className={styles.page}>
+      <StorageTabs />
+      <PageHelp title="Lenses — what of yours the world may see">
+        <LensPrimer />
+        <p className={styles.helpText}>Preview legend — your free stock, lit by the lens:</p>
+        <ul className={styles.helpList}>
+          <li>
+            <span className={`${styles.swatch} ${styles.swatchFull}`} /> fully exposed
+          </li>
+          <li>
+            <span className={`${styles.swatch} ${styles.swatchNone}`} /> hidden
+          </li>
+          <li>
+            <span className={`${styles.swatch} ${styles.swatchPart}`} /> partially exposed
+            (hover for how much)
+          </li>
+        </ul>
+        <p className={styles.helpText}>
+          The Total column sums what the lens exposes per material. On the Materials tab,
+          the lens row under the filters views your stock through a saved lens.
+        </p>
+      </PageHelp>
+
+      {lenses.length === 0 ? (
+        <section className={styles.notice}>
+          <h3 className={styles.noticeTitle}>No lenses yet</h3>
+          <LensPrimer />
+          <p className={styles.helpText}>
+            Lenses live outside any org too: post a sell list to Discord, or publish a
+            frozen snapshot at a share link. Start with one:
+          </p>
+          {newLensBtn}
+        </section>
+      ) : (
         <div className={styles.columns}>
           <aside className={styles.list}>
             {lenses.map((l, i) => (
-              <div key={l.id} className={l.id === selectedId ? styles.lensRowActive : styles.lensRow}>
+              <div key={l.id} className={l.id === selected?.id ? styles.lensRowActive : styles.lensRow}>
                 <button className={styles.lensName} onClick={() => setSelectedId(l.id)}>
                   {l.name}
                 </button>
@@ -279,30 +419,10 @@ export function LensDialog({
                 </button>
               </div>
             ))}
-            <button
-              className={styles.newBtn}
-              disabled={lenses.length >= MAX_LENSES || createLens.isPending}
-              title={lenses.length >= MAX_LENSES ? `up to ${MAX_LENSES} lenses` : undefined}
-              onClick={() =>
-                createLens.mutate(
-                  { name: 'New lens', position: lenses.length },
-                  { onSuccess: (row) => setSelectedId(row.id) },
-                )
-              }
-            >
-              + New lens
-            </button>
+            {newLensBtn}
           </aside>
 
-          {selected === null ? (
-            <section className={styles.editor}>
-              <p className={styles.hint}>
-                {lenses.length === 0
-                  ? 'No lenses yet. A lens is a saved selection over your own stock — “Iron up to q900, all Aluminum, keep 0.5 of the q970 for me” — for viewing, sell posts and share links.'
-                  : 'Pick a lens on the left.'}
-              </p>
-            </section>
-          ) : (
+          {selected !== null && (
             <section className={styles.editor}>
               <div className={styles.nameRow}>
                 <input
@@ -362,7 +482,7 @@ export function LensDialog({
                         </button>
                       ) : (
                         <Autocomplete
-                          placeholder="everything…"
+                          placeholder="every material…"
                           query={r.query}
                           onQuery={(q) => patch(r.key, { query: q })}
                           hits={r.query.trim() ? fuzzyFilter(r.query, candidates, (c) => c.name, 8) : []}
@@ -442,26 +562,31 @@ export function LensDialog({
 
               <div className={styles.preview}>
                 <h4 className={styles.previewTitle}>
-                  Exposes{dirty ? ' (as edited — unsaved)' : ''}
+                  Preview{dirty ? ' (as edited — unsaved)' : ''}
+                  <span className={styles.previewLegend}>
+                    <span className={`${styles.swatch} ${styles.swatchFull}`} /> exposed
+                    <span className={`${styles.swatch} ${styles.swatchNone}`} /> hidden
+                    <span className={`${styles.swatch} ${styles.swatchPart}`} /> partial
+                  </span>
                 </h4>
-                {exposure.exposed.length === 0 ? (
-                  <p className={styles.hint}>nothing — the window is shut</p>
+                {heldRows.length === 0 ? (
+                  <p className={styles.hint}>no free materials stock to filter</p>
                 ) : (
-                  <table className={styles.previewTable}>
-                    <tbody>
-                      {[...exposure.exposed]
-                        .sort((a, b) => nameOf(a.subjectUuid).localeCompare(nameOf(b.subjectUuid)))
-                        .map((l) => (
-                          <tr key={`${l.subjectUuid}:${l.quality ?? 'x'}`}>
-                            <td>{nameOf(l.subjectUuid)}</td>
-                            <td className={styles.num}>{l.quality === null ? '—' : `q${l.quality}`}</td>
-                            <td className={styles.num}>
-                              {formatQty(l.quantity)} {l.unit === 'scu' ? 'SCU' : 'pcs'}
-                            </td>
-                          </tr>
-                        ))}
-                    </tbody>
-                  </table>
+                  <TierTable headerLabel="Material" headerLabelCompact="Mat." rows={previewRows} />
+                )}
+                {exposure.exposed.length === 0 && heldRows.length > 0 && (
+                  <p className={styles.hint}>the window is shut — nothing exposed yet</p>
+                )}
+                {offGrid.length > 0 && (
+                  <p className={styles.withheld}>
+                    also exposed (no quality tier):{' '}
+                    {offGrid
+                      .map(
+                        (l) =>
+                          `${nameOf(l.subjectUuid)} ${formatQty(l.quantity)} ${l.unit === 'scu' ? 'SCU' : 'pcs'}`,
+                      )
+                      .join(' · ')}
+                  </p>
                 )}
                 {exposure.withheld.length > 0 && (
                   <p className={styles.withheld}>
@@ -530,22 +655,20 @@ export function LensDialog({
                     {share && share.revoked_at !== null ? 'Share again (same link)' : 'Share link…'}
                   </button>
                 )}
-              </div>
-
-              <footer className={styles.foot}>
+                <span className={styles.spacer} />
                 {err && <span className={styles.error}>{(err as Error).message}</span>}
                 <button className={styles.saveBtn} disabled={!dirty || saveLens.isPending} onClick={save}>
                   {saveLens.isPending ? 'Saving…' : 'Save lens'}
                 </button>
-              </footer>
+              </div>
             </section>
           )}
         </div>
+      )}
 
-        {wtsOpen && (
-          <WtsDialog rows={exposureToWtsRows(exposure.exposed, nameOf)} onClose={() => setWtsOpen(false)} />
-        )}
-      </div>
+      {wtsOpen && (
+        <WtsDialog rows={exposureToWtsRows(exposure.exposed, nameOf)} onClose={() => setWtsOpen(false)} />
+      )}
     </div>
   );
 }

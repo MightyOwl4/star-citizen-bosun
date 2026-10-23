@@ -92,7 +92,9 @@ lens is rule order.
 
 1. **Lenses live on the Materials page** — a lens is a view over
    holdings, so it lives where holdings live; usable as a saved
-   filter in place. No own nav route.
+   filter in place. No own nav route. *(Superseded by the UI rework
+   below: management moved to its own Storage tab; Materials keeps
+   the view-through filter only.)*
 2. **Share via link is in scope for 021.** "Similar to ship loadout"
    — the 027e snapshot pattern. This is why lenses matter even to a
    player who never joins an org.
@@ -106,6 +108,34 @@ lens is rule order.
    User's forward note for 022: Trade should probably learn about
    amounts reserved by *org wishlists* — needs its own think-through;
    don't design it here.
+
+## UI rework + lens kinds (user feedback 2026-10-23, same day)
+
+First build was "functionality top, UI underwhelming". Reworked:
+
+1. **Lenses get their own second-level Storage tab** (after History):
+   the management home. With no lenses defined, the tab shows an
+   informational notice (what lenses are, what filters before/after
+   what); the same primer stays available behind the page-help
+   button, crafting-page style.
+2. **On Materials, lenses are only a filter.** The strip left the
+   filter bar for the grid title row's right side (under the
+   free-stock toggle), marked by an **aperture icon** (deliberately
+   not a magnifier). With no lenses defined: a call-to-action link
+   to the Lenses tab.
+3. **The editor preview reuses the Materials layout** — row per
+   material, column per quality tier — lit by the lens: green tint =
+   cell fully exposed, red = hidden, amber = partially exposed
+   (hover tells how much); legend in the preview header + help. The
+   Total column sums what the lens exposes.
+4. **Lens kinds baked into the model (00063)**: a lens specializes
+   per the inventory nomenclature — `materials` / `commodities` /
+   `items` — so a lens never mixes shelves (first build leaked
+   crafted items and commodities into the preview). Only
+   **materials lenses** are buildable for now; a materials lens
+   sees exactly the Materials shelf (crafting families, gem items
+   via the commodity bridge, minus q0 shop stock of shop-refined
+   metals — the 023b gate).
 
 ## Out of scope for 021 (→ 022)
 
