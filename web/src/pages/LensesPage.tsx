@@ -213,12 +213,14 @@ function LensPrimer() {
  * for good — slugs are never reused. */
 function ShareDialog({
   lensId,
+  lensName,
   share,
   payload,
   versionId,
   onClose,
 }: {
   lensId: number;
+  lensName: string;
   share: LensShareRow | null;
   payload: SharedLensPayload;
   versionId: number | null;
@@ -250,8 +252,11 @@ function ShareDialog({
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
+  // a one-off is the quick, throwaway flow: no name typed → it wears
+  // the lens's own name
+  const fallbackName = lensName.slice(0, MAX_SHARE_NAME).trim() || 'one-off';
   const submit = () => {
-    const n = shareName.trim();
+    const n = shareName.trim() || (oneOff ? fallbackName : '');
     if (n === '') return;
     if (share === null) {
       createShare.mutate(
@@ -319,7 +324,8 @@ function ShareDialog({
 
         <input
           className={styles.nameInput}
-          placeholder="name — fits the side column"
+          placeholder={fallbackName}
+          title={oneOff ? 'optional — empty takes the lens name' : 'the link’s name in the side column'}
           maxLength={MAX_SHARE_NAME}
           value={shareName}
           onChange={(e) => setShareName(e.target.value)}
@@ -439,7 +445,7 @@ function ShareDialog({
           {err && <span className={styles.error}>{(err as Error).message}</span>}
           <button
             className={styles.saveBtn}
-            disabled={busy || shareName.trim() === ''}
+            disabled={busy || (shareName.trim() === '' && !oneOff)}
             onClick={submit}
           >
             {share === null ? 'Create link' : 'Save'}
@@ -1092,6 +1098,7 @@ export function LensesPage() {
       {selected !== null && (shareCreate || shareEdit !== null) && (
         <ShareDialog
           lensId={selected.id}
+          lensName={selected.name}
           share={shareEdit}
           payload={rowsPayload(exposure.exposed)}
           versionId={versionId}
