@@ -299,7 +299,7 @@ export function SharedLensPage() {
             className={styles.footPatch}
             title={pinned ? `names resolved against the ${pinned.channel} ${pinned.build} catalog` : undefined}
           >
-            Inventory for patch: {inventoryPatch}
+            Inventory for patch: <strong>{inventoryPatch}</strong>
           </span>
         )}
       </p>
