@@ -64,10 +64,12 @@
   owner's session; Shares side section + dialog on the Lenses tab;
   public page shows name/description, live vs snapshot, the burn
   warning. Applied hosted dev + prod.
-- [ ] **T10 — User smoke** (now incl. shares: live link follows a
+- [x] **T10 — User smoke** (now incl. shares: live link follows a
   holding edit; snapshot stays frozen until refreshed; one-off
   burns for a logged-out read but not for your own; delete kills
-  the URL): two lenses with
+  the URL). Smoked iteratively through the 2026-10-23/24 sessions;
+  user verdict "0.8 worthy" 2026-10-24 — shipped as 0.8.0: two
+  lenses with
   overlapping includes each expose the full stock independently (no
   interaction); a reserve rule withholds from its own lens only,
   best-first within the floor; preview tints match expectations
