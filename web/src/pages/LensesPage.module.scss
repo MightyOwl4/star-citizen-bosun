@@ -123,9 +123,11 @@
   flex: 0 0 auto;
 }
 
+// fixed, shortish — a stretchy subject displaced the quantity boxes
+// differently per row; constant widths keep the rule grid columnar
 .subject {
-  flex: 1;
-  min-width: 0;
+  flex: 0 1 280px;
+  min-width: 140px;
 }
 
 .picked {
@@ -169,6 +171,9 @@
   padding: 2px 0;
   font-size: 0.7rem;
   opacity: 0.6;
+  // a break-wide breather between the rule's definition and its
+  // ordering controls
+  margin-inline-end: 3.6em;
 }
 
 .breakBtnOn {
@@ -180,11 +185,13 @@
   color: var(--accent);
   border-color: var(--accent);
   font-weight: 600;
+  margin-inline-end: 3.6em;
 }
 
 .breakSpacer {
   width: 3.6em;
   flex: 0 0 auto;
+  margin-inline-end: 3.6em;
 }
 
 .addRow {
@@ -321,11 +328,16 @@
 
 .chainSteps {
   margin: 0;
-  padding-left: 1.5em;
+  padding: 0;
+  list-style: none; // the rule names carry their own #N
   color: var(--text-secondary);
   font-size: 0.83rem;
   line-height: 1.55;
   font-variant-numeric: tabular-nums;
+}
+
+.chainMiss {
+  opacity: 0.5;
 }
 
 .chainFoot {

@@ -821,19 +821,39 @@ export function LensesPage() {
             {chainRows.length === 0 ? (
               <p className={styles.hint}>no free stock in this cell</p>
             ) : (
-              chainRows.map((t) => (
-                <div key={t.row.holdingId} className={styles.chainRow}>
-                  <strong className={styles.chainHead}>
-                    q{t.row.quality} · {formatQty(t.row.quantity)}{' '}
-                    {t.row.unit === 'scu' ? 'SCU' : 'pcs'} free
-                  </strong>
-                  <ol className={styles.chainSteps}>
-                    {t.steps.map((s, i) => (
-                      <li key={i}>{stepText(s, ruleName, t.row.unit === 'scu' ? 'SCU' : 'pcs')}</li>
-                    ))}
-                  </ol>
-                </div>
-              ))
+              chainRows.map((t) => {
+                const unit = t.row.unit === 'scu' ? 'SCU' : 'pcs';
+                // every rule gets its line in defined order — the
+                // trace fills the ones that touched this stock
+                const stepByRule = new Map(
+                  t.steps.filter((s) => s.ruleIndex !== null).map((s) => [s.ruleIndex!, s]),
+                );
+                const brokeAt = t.steps.find((s) => s.broke)?.ruleIndex ?? null;
+                const tail = t.steps.filter((s) => s.ruleIndex === null);
+                return (
+                  <div key={t.row.holdingId} className={styles.chainRow}>
+                    <strong className={styles.chainHead}>
+                      q{t.row.quality} · {formatQty(t.row.quantity)} {unit} free
+                    </strong>
+                    <ul className={styles.chainSteps}>
+                      {rules.map((r, i) => {
+                        const s = stepByRule.get(i);
+                        if (s) return <li key={r.key}>{stepText(s, ruleName, unit)}</li>;
+                        const skipped =
+                          brokeAt !== null && i > brokeAt && r.kind !== 'reserve';
+                        return (
+                          <li key={r.key} className={styles.chainMiss}>
+                            {ruleName(i)} — {skipped ? 'skipped (break above)' : 'does not match'}
+                          </li>
+                        );
+                      })}
+                      {tail.map((s, i) => (
+                        <li key={`tail-${i}`}>{stepText(s, ruleName, unit)}</li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })
             )}
             <p className={styles.chainFoot}>
               rules as edited · keeps run first · the chain reads top to bottom
