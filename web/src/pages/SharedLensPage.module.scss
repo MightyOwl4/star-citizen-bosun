@@ -79,6 +79,9 @@
   font-size: 0.92rem;
   line-height: 1.55;
   font-style: italic;
+  // the sender's line breaks survive, long lines still wrap (a <pre>
+  // would go monospace and overflow)
+  white-space: pre-line;
 
   &::before {
     content: '“';

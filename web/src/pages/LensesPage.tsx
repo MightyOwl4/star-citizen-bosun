@@ -346,7 +346,7 @@ function ShareDialog({
           className={styles.descInput}
           placeholder="note to visitors (optional) — timezone, availability, trade minimums…"
           maxLength={500}
-          rows={2}
+          rows={8}
           value={desc}
           onChange={(e) => setDesc(e.target.value)}
         />
