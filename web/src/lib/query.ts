@@ -162,5 +162,9 @@ export const queryKeys = {
     members: (orgId: number) => ['org', orgId, 'members'] as const,
     contributions: (orgId: number) => ['org', orgId, 'contributions'] as const,
     invites: (orgId: number) => ['org', orgId, 'invites'] as const,
+    wishlist: (orgId: number) => ['org', orgId, 'wishlist'] as const,
+    pledges: (orgId: number) => ['org', orgId, 'pledges'] as const,
   },
+  // cross-org notice feeds (badge on the Orgs nav item)
+  orgNotices: (userId: string) => ['orgs', userId, 'notices'] as const,
 } as const;

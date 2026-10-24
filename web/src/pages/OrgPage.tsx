@@ -39,6 +39,7 @@ import { displayMaterialName } from '@/lib/elementCodes';
 import { round3 } from '@/lib/quantity';
 import { tierIndexFor } from '@/lib/quality';
 import { currentUserId } from '@/lib/session';
+import { OrgWishlist } from './OrgWishlist';
 import styles from './OrgPage.module.scss';
 
 const fmtSince = (iso: string): string =>
@@ -173,6 +174,7 @@ export function OrgPage() {
       {mine.org !== null && <Profile orgId={orgId} org={mine.org} isOwner={isOwner} onError={fail} />}
       <YourLens orgId={orgId} mine={mine} onError={fail} />
       <Inventory contributions={contributions} />
+      <OrgWishlist orgId={orgId} mine={mine} members={members} isOwner={isOwner} onError={fail} />
       <Roster
         orgId={orgId}
         members={members}

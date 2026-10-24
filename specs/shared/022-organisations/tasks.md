@@ -59,7 +59,7 @@ the same commit, and is applied to hosted dev + prod on landing.
   rows claim backing stock, `handed_over`+ claim nothing; Materials +
   Trade show pledge allocations beside reservations, "free stock
   only" subtracts both. Existing wishlist fixtures stay green.
-- [ ] **T10 — Org wishlist UI**: entries + derived material needs
+- [x] **T10 — Org wishlist UI**: entries + derived material needs
   (existing requirements math); pledge dialog (remaining need /
   equal share / your exposure as hints, 3-decimal input); own-pledge
   lifecycle (edit/withdraw while pledged, mark handed over →

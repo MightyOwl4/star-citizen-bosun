@@ -16,6 +16,29 @@ export function holdingsChanged(qc: QueryClient, userId: string): void {
   void qc.invalidateQueries({ queryKey: queryKeys.history(userId) });
 }
 
+/** take exact quantities OUT of holdings rows (022 pledge hand-over
+ * deduction): shrink each named row, drop it when nothing remains.
+ * Caller computes the takes (pledgeClaims) and calls holdingsChanged
+ * after. */
+export async function deductFromHoldings(
+  takes: Array<{ holdingId: number; current: number; take: number }>,
+): Promise<void> {
+  for (const t of takes) {
+    const left = Math.round((t.current - t.take) * 1000) / 1000;
+    if (left <= 0) {
+      const r = await supabase.from('holdings').delete().eq('id', t.holdingId).select('id');
+      if (r.error) throw new Error(r.error.message);
+    } else {
+      const r = await supabase
+        .from('holdings')
+        .update({ quantity: left, updated_at: new Date().toISOString() })
+        .eq('id', t.holdingId)
+        .select('id');
+      if (r.error) throw new Error(r.error.message);
+    }
+  }
+}
+
 /** THE unit mover (00045/00050): split-or-merge one subject across
  * places under the 'equip' channel. Shared by fleet and locker (035);
  * returns the DESTINATION holding id — that is what gets linked. */

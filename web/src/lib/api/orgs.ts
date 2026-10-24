@@ -420,6 +420,242 @@ export function useMyOpenPledges() {
   });
 }
 
+export interface OrgWishlistRow {
+  id: number;
+  org_id: number;
+  blueprint_uuid: string;
+  count: number;
+  tier: number;
+  lead_user_id: string | null;
+  position: number;
+  created_at: string;
+}
+
+export function useOrgWishlist(orgId: number | null) {
+  return useQuery({
+    queryKey: queryKeys.org.wishlist(orgId ?? 0),
+    enabled: orgId !== null,
+    queryFn: async (): Promise<OrgWishlistRow[]> =>
+      fetchAllPages<OrgWishlistRow>((from, to) =>
+        supabase
+          .from('org_wishlist')
+          .select('id, org_id, blueprint_uuid, count, tier, lead_user_id, position, created_at')
+          .eq('org_id', orgId!)
+          .order('tier')
+          .order('position')
+          .order('id')
+          .range(from, to),
+      ),
+  });
+}
+
+/** every pledge of the org — the hero board and the lead's queue */
+export function useOrgPledges(orgId: number | null) {
+  return useQuery({
+    queryKey: queryKeys.org.pledges(orgId ?? 0),
+    enabled: orgId !== null,
+    queryFn: async (): Promise<OrgPledgeRow[]> =>
+      fetchAllPages<OrgPledgeRow>((from, to) =>
+        supabase
+          .from('org_pledges')
+          .select('id, entry_id, org_id, user_id, subject_uuid, quality, quantity, unit, status, pledged_at, handed_over_at, confirmed_at')
+          .eq('org_id', orgId!)
+          .order('id')
+          .range(from, to),
+      ),
+  });
+}
+
+function usePledgeInvalidate(orgId: number | null) {
+  const userId = currentUserId();
+  const qc = useQueryClient();
+  return () => {
+    if (orgId !== null) void qc.invalidateQueries({ queryKey: queryKeys.org.pledges(orgId) });
+    // the allocator's middle stage reads my open pledges — and the
+    // claim change ripples into contributions via the reconciler
+    void qc.invalidateQueries({ queryKey: queryKeys.myPledges(userId) });
+    void qc.invalidateQueries({ queryKey: queryKeys.orgNotices(userId) });
+  };
+}
+
+export function useAddOrgWishlistEntry(orgId: number | null) {
+  const qc = useQueryClient();
+  const userId = currentUserId();
+  return useMutation({
+    mutationFn: async (entry: {
+      blueprint_uuid: string;
+      count: number;
+      tier: number;
+      lead_user_id: string | null;
+      position: number;
+    }) => {
+      unwrap(
+        await supabase
+          .from('org_wishlist')
+          .insert({ ...entry, org_id: orgId! })
+          .select('id'),
+      );
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.org.wishlist(orgId ?? 0) });
+      void qc.invalidateQueries({ queryKey: queryKeys.orgNotices(userId) });
+    },
+  });
+}
+
+export function useUpdateOrgWishlistEntry(orgId: number | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      id,
+      patch,
+    }: {
+      id: number;
+      patch: Partial<Pick<OrgWishlistRow, 'count' | 'tier' | 'lead_user_id' | 'position'>>;
+    }) => {
+      unwrap(await supabase.from('org_wishlist').update(patch).eq('id', id).select('id'));
+    },
+    onSuccess: () =>
+      void qc.invalidateQueries({ queryKey: queryKeys.org.wishlist(orgId ?? 0) }),
+  });
+}
+
+export function useRemoveOrgWishlistEntry(orgId: number | null) {
+  const qc = useQueryClient();
+  const invalidatePledges = usePledgeInvalidate(orgId);
+  return useMutation({
+    mutationFn: async (id: number) => {
+      unwrap(await supabase.from('org_wishlist').delete().eq('id', id).select('id'));
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.org.wishlist(orgId ?? 0) });
+      invalidatePledges(); // entry deletion cascades its pledges
+    },
+  });
+}
+
+export function usePledge(orgId: number | null) {
+  const userId = currentUserId();
+  const invalidate = usePledgeInvalidate(orgId);
+  return useMutation({
+    mutationFn: async (pledge: {
+      entry_id: number;
+      subject_uuid: string;
+      quality: number | null;
+      quantity: number;
+      unit: 'scu' | 'count';
+    }) => {
+      unwrap(
+        await supabase
+          .from('org_pledges')
+          .insert({ ...pledge, org_id: orgId!, user_id: userId })
+          .select('id'),
+      );
+    },
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdatePledge(orgId: number | null) {
+  const invalidate = usePledgeInvalidate(orgId);
+  return useMutation({
+    mutationFn: async ({
+      id,
+      patch,
+    }: {
+      id: number;
+      patch: { quality: number | null; quantity: number };
+    }) => {
+      unwrap(await supabase.from('org_pledges').update(patch).eq('id', id).select('id'));
+    },
+    onSuccess: invalidate,
+  });
+}
+
+export function useWithdrawPledge(orgId: number | null) {
+  const invalidate = usePledgeInvalidate(orgId);
+  return useMutation({
+    mutationFn: async (id: number) => {
+      unwrap(await supabase.from('org_pledges').delete().eq('id', id).select('id'));
+    },
+    onSuccess: invalidate,
+  });
+}
+
+/** transition 1 (SECDEF): pledger marks the goods with the lead */
+export function useHandOverPledge(orgId: number | null) {
+  const invalidate = usePledgeInvalidate(orgId);
+  return useMutation({
+    mutationFn: async (id: number): Promise<OrgPledgeRow> =>
+      unwrap(await supabase.rpc('hand_over_pledge', { p_pledge_id: id })) as OrgPledgeRow,
+    onSuccess: invalidate,
+  });
+}
+
+/** transition 2 (SECDEF): the lead's authoritative "delivered" */
+export function useConfirmPledge(orgId: number | null) {
+  const invalidate = usePledgeInvalidate(orgId);
+  return useMutation({
+    mutationFn: async (id: number): Promise<OrgPledgeRow> =>
+      unwrap(await supabase.rpc('confirm_pledge', { p_pledge_id: id })) as OrgPledgeRow,
+    onSuccess: invalidate,
+  });
+}
+
+export interface OrgNotices {
+  /** hand-overs waiting on MY confirmation (I lead those entries) */
+  awaitingConfirm: number;
+  /** org wishlist entries (where I contribute) I haven't pledged to */
+  unpledgedEntries: number;
+}
+
+/** the in-app notice feed (spec: no push — a badge, derived from
+ * queries). RLS scopes both reads to my orgs; render only signed in. */
+export function useOrgNotices(memberships: MyMembership[]) {
+  const userId = currentUserId();
+  return useQuery({
+    queryKey: queryKeys.orgNotices(userId),
+    enabled: memberships.length > 0,
+    queryFn: async (): Promise<OrgNotices> => {
+      const entries = await fetchAllPages<OrgWishlistRow>((from, to) =>
+        supabase
+          .from('org_wishlist')
+          .select('id, org_id, blueprint_uuid, count, tier, lead_user_id, position, created_at')
+          .order('id')
+          .range(from, to),
+      );
+      const pledges = await fetchAllPages<OrgPledgeRow>((from, to) =>
+        supabase
+          .from('org_pledges')
+          .select('id, entry_id, org_id, user_id, subject_uuid, quality, quantity, unit, status, pledged_at, handed_over_at, confirmed_at')
+          .order('id')
+          .range(from, to),
+      );
+      const defaultLead = new Map(
+        memberships
+          .filter((m) => m.org !== null)
+          .map((m) => [m.org_id, m.org!.default_lead_user_id]),
+      );
+      const leadOf = new Map(
+        entries.map((e) => [e.id, e.lead_user_id ?? defaultLead.get(e.org_id) ?? null]),
+      );
+      const awaitingConfirm = pledges.filter(
+        (p) => p.status === 'handed_over' && leadOf.get(p.entry_id) === userId,
+      ).length;
+      const contributingOrgs = new Set(
+        memberships.filter((m) => m.lens_id !== null).map((m) => m.org_id),
+      );
+      const myEntries = new Set(
+        pledges.filter((p) => p.user_id === userId).map((p) => p.entry_id),
+      );
+      const unpledgedEntries = entries.filter(
+        (e) => contributingOrgs.has(e.org_id) && !myEntries.has(e.id),
+      ).length;
+      return { awaitingConfirm, unpledgedEntries };
+    },
+  });
+}
+
 /** what an invitation link carries: the join page, not a bare code */
 export function inviteUrl(code: string): string {
   return `${window.location.origin}/i/${code}`;
