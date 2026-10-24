@@ -9,7 +9,7 @@ export function TermsPage() {
   return (
     <article className={styles.page}>
       <h1>Terms of Service</h1>
-      <p className={styles.updated}>Last updated: 2026-08-15</p>
+      <p className={styles.updated}>Last updated: 2026-10-24</p>
 
       <p>
         Bosun is a free, non-commercial hobby project for Star Citizen
@@ -34,6 +34,25 @@ export function TermsPage() {
         Bosun to harass anyone. Accounts doing so may be removed —
         that&rsquo;s the entire moderation policy of a one-person
         project.
+      </p>
+
+      <h2>Shared content</h2>
+      <p>
+        Some features publish things you write to anyone holding the
+        link — a share&rsquo;s name, a note to visitors, a loadout&rsquo;s
+        title. That text is yours and so is the responsibility for it:
+        nothing offensive, deceptive, or unrelated to trading virtual
+        ore with fellow citizens. Links carrying such content get
+        removed without notice, repeat offenders lose the account.
+        Seen something that shouldn&rsquo;t be there? Report it in the{' '}
+        <a
+          href="https://discord.gg/T8fceZxsze"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Discord
+        </a>
+        .
       </p>
 
       <h2>No warranty</h2>
