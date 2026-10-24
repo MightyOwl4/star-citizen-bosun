@@ -17,6 +17,7 @@ import { useLenses } from '@/lib/api/lenses';
 import {
   contributorCount,
   useDestroyOrg,
+  useOrgPledges,
   useDetachLens,
   useKickMember,
   useLeaveOrg,
@@ -36,7 +37,7 @@ import {
   type OrgMemberRow,
 } from '@/lib/api/orgs';
 import { displayMaterialName } from '@/lib/elementCodes';
-import { round3 } from '@/lib/quantity';
+import { formatQty, round3 } from '@/lib/quantity';
 import { tierIndexFor } from '@/lib/quality';
 import { currentUserId } from '@/lib/session';
 import { OrgLenses } from './OrgLenses';
@@ -186,6 +187,7 @@ export function OrgPage() {
         userId={userId}
         onError={fail}
       />
+      <Dashboard orgId={orgId} members={members} contributions={contributions} />
       {isOwner && <Invites orgId={orgId} invites={invites} onError={fail} />}
 
       <section className={styles.section}>
@@ -383,18 +385,22 @@ function YourLens({
   );
 }
 
-function Inventory({ contributions }: { contributions: OrgContributionRow[] }) {
+/** subject uuid → display name, materials first, items as fallback */
+function useSubjectNames(): (uuid: string) => string {
   const { selected: version } = useGameVersion();
   const versionId = version?.id ?? null;
   const { data: materials = [] } = useMaterials(versionId);
   const { data: items = [] } = useItems(versionId);
-
-  const nameOf = useMemo(() => {
+  return useMemo(() => {
     const names = new Map<string, string>();
     for (const m of materials) names.set(m.uuid, displayMaterialName(m.name));
     for (const i of items) if (!names.has(i.uuid)) names.set(i.uuid, i.name);
     return (uuid: string) => names.get(uuid) ?? uuid.slice(0, 8);
   }, [materials, items]);
+}
+
+function Inventory({ contributions }: { contributions: OrgContributionRow[] }) {
+  const nameOf = useSubjectNames();
 
   const { rows, offGrid } = useMemo(() => {
     const bySubject = new Map<string, { perTier: Array<TierCell | null>; total: number; unit: 'scu' | 'count' }>();
@@ -551,6 +557,76 @@ function Roster({
             </li>
           );
         })}
+      </ul>
+    </section>
+  );
+}
+
+/** the contribution dashboard (022): per member, current exposure and
+ * confirmed delivery history — the same social-accountability loop as
+ * the hero board, org-wide */
+function Dashboard({
+  orgId,
+  members,
+  contributions,
+}: {
+  orgId: number;
+  members: OrgMemberRow[];
+  contributions: OrgContributionRow[];
+}) {
+  const { data: pledges = [] } = useOrgPledges(orgId);
+  const nameOf = useSubjectNames();
+
+  const rows = useMemo(() => {
+    const byUser = new Map<string, { exposure: number; lines: number; delivered: number; recent: typeof pledges }>();
+    const rec = (uid: string) => {
+      const r = byUser.get(uid) ?? { exposure: 0, lines: 0, delivered: 0, recent: [] };
+      byUser.set(uid, r);
+      return r;
+    };
+    for (const c of contributions) {
+      const r = rec(c.user_id);
+      r.exposure = round3(r.exposure + Number(c.quantity));
+      r.lines += 1;
+    }
+    const confirmed = pledges
+      .filter((p) => p.status === 'confirmed')
+      .sort((a, b) => (b.confirmed_at ?? '').localeCompare(a.confirmed_at ?? ''));
+    for (const p of confirmed) {
+      const r = rec(p.user_id);
+      r.delivered = round3(r.delivered + Number(p.quantity));
+      if (r.recent.length < 3) r.recent.push(p);
+    }
+    return members
+      .map((m) => ({ member: m, stats: byUser.get(m.user_id) }))
+      .filter((x) => x.stats !== undefined);
+  }, [members, contributions, pledges]);
+
+  if (rows.length === 0) return null;
+  return (
+    <section className={styles.section}>
+      <h2 className={styles.sectionTitle}>Contribution dashboard</h2>
+      <ul className={styles.roster}>
+        {rows.map(({ member, stats }) => (
+          <li key={member.id} className={styles.dashRow}>
+            <span className={styles.memberHandle}>{member.handle ?? member.user_id.slice(0, 8)}</span>
+            <span className={styles.dashStats}>
+              {stats!.lines > 0 && (
+                <span>exposing {formatQty(stats!.exposure)} across {stats!.lines} line{stats!.lines === 1 ? '' : 's'}</span>
+              )}
+              {stats!.delivered > 0 && (
+                <span className={styles.delivered}>delivered {formatQty(stats!.delivered)}</span>
+              )}
+            </span>
+            {stats!.recent.length > 0 && (
+              <span className={styles.dashRecent}>
+                {stats!.recent
+                  .map((p) => `${formatQty(Number(p.quantity))} ${nameOf(p.subject_uuid)}`)
+                  .join(' · ')}
+              </span>
+            )}
+          </li>
+        ))}
       </ul>
     </section>
   );

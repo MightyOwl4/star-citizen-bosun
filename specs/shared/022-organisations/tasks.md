@@ -76,9 +76,9 @@ the same commit, and is applied to hosted dev + prod on landing.
   over the contributions pool; share controls (021 ShareControls)
   disabled-with-reason while draft; `LensShareSync` generalized so
   any owner's client refreshes live org links (paused while draft).
-- [ ] **T13 — Contribution dashboard**: per member — current exposure
+- [x] **T13 — Contribution dashboard**: per member — current exposure
   and confirmed delivery history (totals + recent), on OrgPage.
-- [ ] **T14 — Language & docs**: glossary claims **Organisation /
+- [x] **T14 — Language & docs**: glossary claims **Organisation /
   contributor / viewer / pledge / wishlist lead / draft org**;
   FRONTEND_ARCHITECTURE touchpoints if any convention grew.
 - [ ] **T15 — User smoke**: two-account drill on dev — create org

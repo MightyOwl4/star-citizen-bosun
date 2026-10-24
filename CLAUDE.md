@@ -64,6 +64,13 @@ implement — but **not** its tooling. Guide the process manually:
   holdings context is **Materials** (was "inventory"), the game-data
   browser is **Catalog**, a **Lens** is a named outbound filter over
   one's own stock (021 — never use "lens" loosely for views).
+  022 claims: an **Organisation** is a virtual shared inventory (a
+  member's attached lens leaks stock in as **contributions** —
+  advisory, never custody); a **contributor** has a lens attached, a
+  **viewer** doesn't (state, not role); a **pledge** is a consented
+  exact-quantity promise against an org wishlist need (pledged →
+  handed over → confirmed by the **wishlist lead**); a **draft org**
+  has fewer than two contributors and its share links stay dark.
   Renames follow the language, not vice versa.
 - **Do not run `.specify/scripts/`** and do not invoke the `/speckit-*`
   skills unless the user explicitly asks. The templates in
