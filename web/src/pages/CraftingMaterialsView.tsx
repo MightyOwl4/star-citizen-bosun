@@ -28,11 +28,14 @@ export function CraftingMaterialsView({
   locationsByUuid,
   materials,
   allTiers,
+  onCellClick,
 }: {
   rows: CraftingMaterialRow[];
   locationsByUuid: Map<string, LocationRow>;
   materials: MaterialRow[];
   allTiers: QualityTierRow[];
+  /** org inventory (022): populated cells open a per-member breakdown */
+  onCellClick?: (row: CraftingMaterialRow, tier: number) => void;
 }) {
   const [dialogRow, setDialogRow] = useState<CraftingMaterialRow | null>(null);
   const [editRow, setEditRow] = useState<CraftingMaterialRow | null>(null);
@@ -75,6 +78,14 @@ export function CraftingMaterialsView({
             <TierTable
               headerLabel="Material"
               headerLabelCompact="Mat."
+              onCellClick={
+                onCellClick
+                  ? (row, tier) => {
+                      const r = groupRows.find((x) => x.material.uuid === row.key);
+                      if (r) onCellClick(r, tier);
+                    }
+                  : undefined
+              }
               rows={groupRows.map((r) => ({
                 key: r.material.uuid,
                 header: (

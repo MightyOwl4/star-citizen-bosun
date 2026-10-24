@@ -9,12 +9,11 @@
  * actions arm on first click and fire on the second (the admin
  * console's two-step, inlined).
  */
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
 import { PencilIcon } from '@/components/Icons/Icons';
 import { TabStrip } from '@/components/TabStrip/TabStrip';
-import { TierTable, type TierCell, type TierTableRow } from '@/components/TierTable/TierTable';
 import { useItems, useMaterials } from '@/lib/api/crafting';
 import { useLenses } from '@/lib/api/lenses';
 import {
@@ -42,8 +41,8 @@ import {
 } from '@/lib/api/orgs';
 import { displayMaterialName } from '@/lib/elementCodes';
 import { formatQty, round3 } from '@/lib/quantity';
-import { tierIndexFor } from '@/lib/quality';
 import { currentUserId } from '@/lib/session';
+import { OrgInventory } from './OrgInventory';
 import { OrgLenses } from './OrgLenses';
 import { OrgWishlist } from './OrgWishlist';
 import styles from './OrgPage.module.scss';
@@ -154,7 +153,7 @@ export function OrgShell({ orgId, section }: { orgId: number; section: OrgSectio
       {section === 'materials' && (
         <>
           <YourLens orgId={orgId} mine={mine} onError={fail} />
-          <Inventory contributions={contributions} />
+          <OrgInventory contributions={contributions} members={members} />
         </>
       )}
       {section === 'wishlist' && (
@@ -472,70 +471,6 @@ function useSubjectNames(): (uuid: string) => string {
     for (const i of items) if (!names.has(i.uuid)) names.set(i.uuid, i.name);
     return (uuid: string) => names.get(uuid) ?? uuid.slice(0, 8);
   }, [materials, items]);
-}
-
-function Inventory({ contributions }: { contributions: OrgContributionRow[] }) {
-  const nameOf = useSubjectNames();
-
-  const { rows, offGrid } = useMemo(() => {
-    const bySubject = new Map<string, { perTier: Array<TierCell | null>; total: number; unit: 'scu' | 'count' }>();
-    const offGrid: Array<{ key: string; label: string }> = [];
-    for (const c of contributions) {
-      const qty = round3(Number(c.quantity));
-      const idx = c.quality === null ? -1 : tierIndexFor(c.quality);
-      if (idx === -1) {
-        offGrid.push({
-          key: `${c.id}`,
-          label: `${nameOf(c.subject_uuid)} — ${c.quality === null ? 'unspecified quality' : `q${c.quality}`} — ${qty} ${c.unit}`,
-        });
-        continue;
-      }
-      const row = bySubject.get(c.subject_uuid) ?? {
-        perTier: Array.from({ length: 8 }, (): TierCell | null => null),
-        total: 0,
-        unit: c.unit,
-      };
-      const cell = row.perTier[idx] ?? { quantity: 0, qualityValue: c.quality };
-      cell.quantity = round3(cell.quantity + qty);
-      row.perTier[idx] = cell;
-      row.total = round3(row.total + qty);
-      bySubject.set(c.subject_uuid, row);
-    }
-    const rows: TierTableRow[] = [...bySubject.entries()]
-      .map(([uuid, r]) => ({
-        key: uuid,
-        header: nameOf(uuid) as ReactNode,
-        perTier: r.perTier,
-        total: r.total,
-        unit: r.unit,
-      }))
-      .sort((a, b) => String(a.header).localeCompare(String(b.header)));
-    return { rows, offGrid };
-  }, [contributions, nameOf]);
-
-  return (
-    <section className={styles.section}>
-      <h2 className={styles.sectionTitle}>Org inventory</h2>
-      {rows.length === 0 && offGrid.length === 0 ? (
-        <p className={styles.hint}>
-          Nothing in the pool yet — it fills as contributing members' lenses
-          expose stock. Locations are aggregated away by design: members see
-          what, not where.
-        </p>
-      ) : (
-        <>
-          {rows.length > 0 && <TierTable rows={rows} headerLabel="Material" />}
-          {offGrid.length > 0 && (
-            <ul className={styles.offGrid}>
-              {offGrid.map((l) => (
-                <li key={l.key}>{l.label}</li>
-              ))}
-            </ul>
-          )}
-        </>
-      )}
-    </section>
-  );
 }
 
 function Roster({
