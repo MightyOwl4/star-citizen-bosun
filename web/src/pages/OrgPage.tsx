@@ -1,32 +1,103 @@
 /**
- * One org (022). This page is the org's whole surface: the pool
- * (contributions), the roster, and — as the arc lands — wishlist,
- * pledges, org lenses, dashboard. Draft status is computed from the
- * roster (fewer than two contributing members) and announced loudly:
- * a draft org's share links don't resolve.
+ * One org (022): the pool in the Materials tier-grid voice, the roster
+ * with per-member freshness, your own attachment switch, and — for
+ * owners — invites, roles, kick and the force-detach lever. Draft
+ * status is computed from the roster (fewer than two contributing
+ * members) and announced loudly: a draft org's share links don't
+ * resolve. Destructive actions arm on first click and fire on the
+ * second (the admin console's two-step, inlined).
  */
-import { Link, useParams } from 'react-router';
-import { OrgIcon } from '@/components/Icons/Icons';
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { useGameVersion } from '@/app/gameVersion';
+import { OrgIcon, PencilIcon } from '@/components/Icons/Icons';
+import { TierTable, type TierCell, type TierTableRow } from '@/components/TierTable/TierTable';
+import { useItems, useMaterials } from '@/lib/api/crafting';
+import { useLenses } from '@/lib/api/lenses';
 import {
   contributorCount,
+  useDestroyOrg,
+  useDetachLens,
+  useKickMember,
+  useLeaveOrg,
+  useMintInvite,
   useMyOrgs,
+  useAttachLens,
+  useOrgContributions,
+  useOrgInvites,
   useOrgMembers,
+  useRenameOrg,
+  useRevokeInvite,
+  useSetMemberRole,
+  type OrgContributionRow,
+  type OrgMemberRow,
 } from '@/lib/api/orgs';
+import { displayMaterialName } from '@/lib/elementCodes';
+import { round3 } from '@/lib/quantity';
+import { tierIndexFor } from '@/lib/quality';
 import { currentUserId } from '@/lib/session';
 import styles from './OrgPage.module.scss';
 
 const fmtSince = (iso: string): string =>
   new Date(iso).toLocaleDateString('en-GB', { dateStyle: 'medium' });
+const fmtWhen = (iso: string): string =>
+  new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+
+/** two-step destructive button: first click arms (4 s), second fires */
+function ArmButton({
+  label,
+  onFire,
+  danger = false,
+  disabled = false,
+}: {
+  label: string;
+  onFire: () => void;
+  danger?: boolean;
+  disabled?: boolean;
+}) {
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const t = window.setTimeout(() => setArmed(false), 4000);
+    return () => window.clearTimeout(t);
+  }, [armed]);
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      className={`${styles.act} ${danger ? styles.actDanger : ''} ${armed ? styles.actArmed : ''}`}
+      onClick={() => {
+        if (armed) {
+          setArmed(false);
+          onFire();
+        } else {
+          setArmed(true);
+        }
+      }}
+    >
+      {armed ? 'sure?' : label}
+    </button>
+  );
+}
 
 export function OrgPage() {
   const params = useParams();
   const orgId = Number(params.orgId);
   const userId = currentUserId();
+  const navigate = useNavigate();
   const { data: memberships = [], isPending: orgsPending } = useMyOrgs();
   const mine = memberships.find((m) => m.org_id === orgId);
-  const { data: members = [], isPending: membersPending } = useOrgMembers(
-    mine !== undefined ? orgId : null,
-  );
+  const isMember = mine !== undefined;
+  const isOwner = mine?.role === 'owner';
+  const { data: members = [], isPending: membersPending } = useOrgMembers(isMember ? orgId : null);
+  const { data: contributions = [] } = useOrgContributions(isMember ? orgId : null);
+  const { data: invites = [] } = useOrgInvites(isMember ? orgId : null, isOwner);
+  const leaveOrg = useLeaveOrg(orgId);
+  const destroyOrg = useDestroyOrg();
+  const renameOrg = useRenameOrg(orgId);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const fail = (err: { message: string }) => setError(err.message);
 
   if (orgsPending) return null;
   if (mine === undefined) {
@@ -41,15 +112,49 @@ export function OrgPage() {
 
   const contributors = contributorCount(members);
   const isDraft = !membersPending && contributors < 2;
+  const owners = members.filter((m) => m.role === 'owner').length;
 
   return (
     <div className={styles.page}>
       <header className={styles.head}>
         <h1 className={styles.title}>
           <OrgIcon size={22} className={styles.titleIcon} />
-          {mine.org?.name ?? `org ${orgId}`}
+          {renaming === null ? (
+            <>{mine.org?.name ?? `org ${orgId}`}</>
+          ) : (
+            <form
+              className={styles.renameForm}
+              onSubmit={(e: FormEvent) => {
+                e.preventDefault();
+                const next = renaming.trim();
+                if (next.length > 0) {
+                  renameOrg.mutate(next, { onError: fail });
+                }
+                setRenaming(null);
+              }}
+            >
+              <input
+                className={styles.renameInput}
+                value={renaming}
+                maxLength={80}
+                autoFocus
+                onChange={(e) => setRenaming(e.target.value)}
+              />
+              <button type="submit">save</button>
+            </form>
+          )}
         </h1>
-        {mine.role === 'owner' && <span className={styles.roleBadge}>owner</span>}
+        {isOwner && renaming === null && (
+          <button
+            type="button"
+            className={styles.iconBtn}
+            title="rename"
+            onClick={() => setRenaming(mine.org?.name ?? '')}
+          >
+            <PencilIcon size={16} />
+          </button>
+        )}
+        {isOwner && <span className={styles.roleBadge}>owner</span>}
         <Link to="/orgs" className={styles.backLink}>all orgs</Link>
       </header>
 
@@ -60,27 +165,368 @@ export function OrgPage() {
           off until two members attach a lens; everything else works.
         </p>
       )}
+      {error !== null && <p className={styles.error}>{error}</p>}
+
+      <YourLens orgId={orgId} mine={mine} onError={fail} />
+      <Inventory contributions={contributions} />
+      <Roster
+        orgId={orgId}
+        members={members}
+        contributions={contributions}
+        isOwner={isOwner}
+        owners={owners}
+        userId={userId}
+        onError={fail}
+      />
+      {isOwner && <Invites orgId={orgId} invites={invites} onError={fail} />}
 
       <section className={styles.section}>
-        <h2 className={styles.sectionTitle}>Members</h2>
-        <ul className={styles.roster}>
-          {members.map((m) => (
+        <h2 className={styles.sectionTitle}>Danger zone</h2>
+        <div className={styles.dangerRow}>
+          <ArmButton
+            label="leave org"
+            danger
+            onFire={() =>
+              leaveOrg.mutate(undefined, {
+                onSuccess: () => void navigate('/orgs'),
+                onError: fail,
+              })
+            }
+          />
+          {isOwner && (
+            <ArmButton
+              label="destroy org"
+              danger
+              onFire={() =>
+                destroyOrg.mutate(orgId, {
+                  onSuccess: () => void navigate('/orgs'),
+                  onError: fail,
+                })
+              }
+            />
+          )}
+        </div>
+        <p className={styles.dangerHint}>
+          Leaving takes your stock with you — nothing was ever transferred.
+          {isOwner && owners === 1 && members.length > 1 &&
+            ' You are the last owner: leaving promotes the longest-standing contributor.'}
+        </p>
+      </section>
+    </div>
+  );
+}
+
+function YourLens({
+  orgId,
+  mine,
+  onError,
+}: {
+  orgId: number;
+  mine: { lens_id: number | null };
+  onError: (e: { message: string }) => void;
+}) {
+  const { data: lensData } = useLenses();
+  const attach = useAttachLens(orgId);
+  const detach = useDetachLens(orgId);
+  const [picked, setPicked] = useState('');
+  const lenses = lensData?.lenses ?? [];
+  const attached = lenses.find((l) => l.id === mine.lens_id);
+
+  return (
+    <section className={styles.section}>
+      <h2 className={styles.sectionTitle}>Your lens</h2>
+      {mine.lens_id !== null ? (
+        <div className={styles.lensRow}>
+          <span>
+            Contributing through <strong>{attached?.name ?? `lens ${mine.lens_id}`}</strong> —
+            what it exposes feeds this org's pool.
+          </span>
+          <ArmButton
+            label="detach"
+            onFire={() => detach.mutate(undefined, { onError })}
+          />
+        </div>
+      ) : lenses.length === 0 ? (
+        <p className={styles.hint}>
+          You are viewing. To contribute, first{' '}
+          <Link to="/storage/lenses">build a lens</Link> — it decides exactly
+          what of yours this org may see.
+        </p>
+      ) : (
+        <div className={styles.lensRow}>
+          <select
+            className={styles.lensPick}
+            value={picked}
+            onChange={(e) => setPicked(e.target.value)}
+          >
+            <option value="">pick a lens…</option>
+            {lenses.map((l) => (
+              <option key={l.id} value={String(l.id)}>{l.name}</option>
+            ))}
+          </select>
+          <button
+            type="button"
+            disabled={picked === '' || attach.isPending}
+            onClick={() => attach.mutate(Number(picked), { onError })}
+          >
+            attach
+          </button>
+          <span className={styles.hint}>attaching makes you a contributing member</span>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Inventory({ contributions }: { contributions: OrgContributionRow[] }) {
+  const { selected: version } = useGameVersion();
+  const versionId = version?.id ?? null;
+  const { data: materials = [] } = useMaterials(versionId);
+  const { data: items = [] } = useItems(versionId);
+
+  const nameOf = useMemo(() => {
+    const names = new Map<string, string>();
+    for (const m of materials) names.set(m.uuid, displayMaterialName(m.name));
+    for (const i of items) if (!names.has(i.uuid)) names.set(i.uuid, i.name);
+    return (uuid: string) => names.get(uuid) ?? uuid.slice(0, 8);
+  }, [materials, items]);
+
+  const { rows, offGrid } = useMemo(() => {
+    const bySubject = new Map<string, { perTier: Array<TierCell | null>; total: number; unit: 'scu' | 'count' }>();
+    const offGrid: Array<{ key: string; label: string }> = [];
+    for (const c of contributions) {
+      const qty = round3(Number(c.quantity));
+      const idx = c.quality === null ? -1 : tierIndexFor(c.quality);
+      if (idx === -1) {
+        offGrid.push({
+          key: `${c.id}`,
+          label: `${nameOf(c.subject_uuid)} — ${c.quality === null ? 'unspecified quality' : `q${c.quality}`} — ${qty} ${c.unit}`,
+        });
+        continue;
+      }
+      const row = bySubject.get(c.subject_uuid) ?? {
+        perTier: Array.from({ length: 8 }, (): TierCell | null => null),
+        total: 0,
+        unit: c.unit,
+      };
+      const cell = row.perTier[idx] ?? { quantity: 0, qualityValue: c.quality };
+      cell.quantity = round3(cell.quantity + qty);
+      row.perTier[idx] = cell;
+      row.total = round3(row.total + qty);
+      bySubject.set(c.subject_uuid, row);
+    }
+    const rows: TierTableRow[] = [...bySubject.entries()]
+      .map(([uuid, r]) => ({
+        key: uuid,
+        header: nameOf(uuid) as ReactNode,
+        perTier: r.perTier,
+        total: r.total,
+        unit: r.unit,
+      }))
+      .sort((a, b) => String(a.header).localeCompare(String(b.header)));
+    return { rows, offGrid };
+  }, [contributions, nameOf]);
+
+  return (
+    <section className={styles.section}>
+      <h2 className={styles.sectionTitle}>Org inventory</h2>
+      {rows.length === 0 && offGrid.length === 0 ? (
+        <p className={styles.hint}>
+          Nothing in the pool yet — it fills as contributing members' lenses
+          expose stock. Locations are aggregated away by design: members see
+          what, not where.
+        </p>
+      ) : (
+        <>
+          {rows.length > 0 && <TierTable rows={rows} headerLabel="Material" />}
+          {offGrid.length > 0 && (
+            <ul className={styles.offGrid}>
+              {offGrid.map((l) => (
+                <li key={l.key}>{l.label}</li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function Roster({
+  orgId,
+  members,
+  contributions,
+  isOwner,
+  owners,
+  userId,
+  onError,
+}: {
+  orgId: number;
+  members: OrgMemberRow[];
+  contributions: OrgContributionRow[];
+  isOwner: boolean;
+  owners: number;
+  userId: string;
+  onError: (e: { message: string }) => void;
+}) {
+  const kick = useKickMember(orgId);
+  const setRole = useSetMemberRole(orgId);
+  const forceDetach = useDetachLens(orgId);
+
+  // per-member freshness: the newest write among their pool rows
+  const freshness = useMemo(() => {
+    const newest = new Map<number, string>();
+    for (const c of contributions) {
+      const seen = newest.get(c.member_id);
+      if (seen === undefined || c.updated_at > seen) newest.set(c.member_id, c.updated_at);
+    }
+    return newest;
+  }, [contributions]);
+
+  return (
+    <section className={styles.section}>
+      <h2 className={styles.sectionTitle}>Members</h2>
+      <ul className={styles.roster}>
+        {members.map((m) => {
+          const contributing = m.lens_id !== null;
+          const asOf = freshness.get(m.id);
+          const self = m.user_id === userId;
+          return (
             <li key={m.id} className={styles.memberRow}>
               <span className={styles.memberHandle}>
                 {m.handle ?? m.user_id.slice(0, 8)}
-                {m.user_id === userId && <span className={styles.you}> (you)</span>}
+                {self && <span className={styles.you}> (you)</span>}
               </span>
               <span className={styles.badges}>
                 {m.role === 'owner' && <span className={styles.roleBadge}>owner</span>}
-                <span className={m.lens_id !== null ? styles.contributing : styles.viewing}>
-                  {m.lens_id !== null ? 'contributing' : 'viewing'}
+                <span className={contributing ? styles.contributing : styles.viewing}>
+                  {contributing ? 'contributing' : 'viewing'}
                 </span>
+                {contributing && asOf !== undefined && (
+                  <span className={styles.joined} title="newest pool write">as of {fmtWhen(asOf)}</span>
+                )}
                 <span className={styles.joined}>since {fmtSince(m.joined_at)}</span>
               </span>
+              {isOwner && !self && (
+                <span className={styles.tools}>
+                  {m.role === 'member' ? (
+                    <button
+                      type="button"
+                      className={styles.act}
+                      onClick={() => setRole.mutate({ memberId: m.id, role: 'owner' }, { onError })}
+                    >
+                      promote
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className={styles.act}
+                      disabled={owners <= 1}
+                      title={owners <= 1 ? 'the last owner cannot be demoted' : undefined}
+                      onClick={() => setRole.mutate({ memberId: m.id, role: 'member' }, { onError })}
+                    >
+                      demote
+                    </button>
+                  )}
+                  {contributing && (
+                    <ArmButton
+                      label="detach lens"
+                      onFire={() => forceDetach.mutate(m.user_id, { onError })}
+                    />
+                  )}
+                  {m.role === 'member' && (
+                    <ArmButton
+                      label="kick"
+                      danger
+                      onFire={() => kick.mutate(m.id, { onError })}
+                    />
+                  )}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function Invites({
+  orgId,
+  invites,
+  onError,
+}: {
+  orgId: number;
+  invites: Array<{ id: number; code: string; expires_at: string; max_uses: number; uses: number }>;
+  onError: (e: { message: string }) => void;
+}) {
+  const mint = useMintInvite(orgId);
+  const revoke = useRevokeInvite(orgId);
+  const [days, setDays] = useState(7);
+  const [maxUses, setMaxUses] = useState(10);
+  const [copied, setCopied] = useState<number | null>(null);
+  const live = invites.filter((i) => new Date(i.expires_at).getTime() > Date.now());
+
+  return (
+    <section className={styles.section}>
+      <h2 className={styles.sectionTitle}>Invites</h2>
+      <div className={styles.lensRow}>
+        <label className={styles.hint}>
+          expires in{' '}
+          <input
+            type="number"
+            className={styles.numInput}
+            min={1}
+            max={7}
+            value={days}
+            onChange={(e) => setDays(Number(e.target.value))}
+          />{' '}
+          d
+        </label>
+        <label className={styles.hint}>
+          max uses{' '}
+          <input
+            type="number"
+            className={styles.numInput}
+            min={1}
+            max={50}
+            value={maxUses}
+            onChange={(e) => setMaxUses(Number(e.target.value))}
+          />
+        </label>
+        <button
+          type="button"
+          disabled={mint.isPending || days < 1 || days > 7 || maxUses < 1 || maxUses > 50}
+          onClick={() => mint.mutate({ days, maxUses }, { onError })}
+        >
+          mint code
+        </button>
+      </div>
+      {live.length > 0 && (
+        <ul className={styles.inviteList}>
+          {live.map((i) => (
+            <li key={i.id} className={styles.inviteRow}>
+              <code className={styles.inviteCode}>{i.code}</code>
+              <span className={styles.joined}>
+                {i.uses}/{i.max_uses} used · expires {fmtSince(i.expires_at)}
+              </span>
+              <button
+                type="button"
+                className={styles.act}
+                onClick={() => {
+                  void navigator.clipboard.writeText(i.code).then(() => {
+                    setCopied(i.id);
+                    window.setTimeout(() => setCopied(null), 1500);
+                  });
+                }}
+              >
+                {copied === i.id ? 'copied' : 'copy'}
+              </button>
+              <ArmButton label="revoke" danger onFire={() => revoke.mutate(i.id, { onError })} />
             </li>
           ))}
         </ul>
-      </section>
-    </div>
+      )}
+    </section>
   );
 }

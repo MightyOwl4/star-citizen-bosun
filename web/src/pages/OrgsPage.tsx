@@ -8,7 +8,7 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { OrgIcon } from '@/components/Icons/Icons';
 import { PageHelp } from '@/components/PageHelp/PageHelp';
-import { useCreateOrg, useJoinOrg, useMyOrgs } from '@/lib/api/orgs';
+import { useCreateOrg, useJoinOrg, useMyOrgs, useSwapAttachments } from '@/lib/api/orgs';
 import styles from './OrgsPage.module.scss';
 
 const MAX_ORG_NAME = 80;
@@ -17,6 +17,10 @@ export function OrgsPage() {
   const { data: memberships = [], isPending } = useMyOrgs();
   const createOrg = useCreateOrg();
   const joinOrg = useJoinOrg();
+  const swap = useSwapAttachments();
+  // the exclusivity drain runs over these, top to bottom — only
+  // contributing memberships take part, so only they get the arrows
+  const contributing = memberships.filter((m) => m.lens_id !== null);
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -71,19 +75,40 @@ export function OrgsPage() {
         </p>
       ) : (
         <ul className={styles.list}>
-          {memberships.map((m) => (
-            <li key={m.id}>
-              <Link to={`/orgs/${m.org_id}`} className={styles.orgCard}>
-                <span className={styles.orgName}>{m.org?.name ?? `org ${m.org_id}`}</span>
-                <span className={styles.badges}>
-                  {m.role === 'owner' && <span className={styles.roleBadge}>owner</span>}
-                  <span className={m.lens_id !== null ? styles.contributing : styles.viewing}>
-                    {m.lens_id !== null ? 'contributing' : 'viewing'}
+          {memberships.map((m) => {
+            const drainIdx = contributing.findIndex((c) => c.id === m.id);
+            return (
+              <li key={m.id} className={styles.listItem}>
+                <Link to={`/orgs/${m.org_id}`} className={styles.orgCard}>
+                  <span className={styles.orgName}>{m.org?.name ?? `org ${m.org_id}`}</span>
+                  <span className={styles.badges}>
+                    {m.role === 'owner' && <span className={styles.roleBadge}>owner</span>}
+                    <span className={m.lens_id !== null ? styles.contributing : styles.viewing}>
+                      {m.lens_id !== null ? 'contributing' : 'viewing'}
+                    </span>
                   </span>
-                </span>
-              </Link>
-            </li>
-          ))}
+                </Link>
+                {drainIdx !== -1 && contributing.length > 1 && (
+                  <span className={styles.orderBtns} title="drain priority: stock flows to the top org first">
+                    <button
+                      type="button"
+                      disabled={drainIdx === 0 || swap.isPending}
+                      onClick={() => swap.mutate([contributing[drainIdx], contributing[drainIdx - 1]])}
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      disabled={drainIdx === contributing.length - 1 || swap.isPending}
+                      onClick={() => swap.mutate([contributing[drainIdx], contributing[drainIdx + 1]])}
+                    >
+                      ↓
+                    </button>
+                  </span>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
 

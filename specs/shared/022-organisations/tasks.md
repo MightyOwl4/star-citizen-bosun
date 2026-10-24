@@ -37,7 +37,7 @@ the same commit, and is applied to hosted dev + prod on landing.
   attach/detach, pledge changes, mount. Fixtures: fixed point (second
   pass writes nothing), DB round-trip reconciles to zero (0.8.2
   regression), org 2 never sees what org 1 drained.
-- [ ] **T07 — Org inventory view**: contributions aggregated per
+- [x] **T07 — Org inventory view**: contributions aggregated per
   subject+quality in the tier-grid voice; per-member freshness
   badges; member roster section with attachment status; owner tools
   (invite codes, kick, promote/demote, force-detach two-step).

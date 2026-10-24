@@ -36,7 +36,26 @@
   max-width: 480px;
 }
 
+.listItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.orderBtns {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  button {
+    font-size: 0.65rem;
+    padding: 0 0.3rem;
+    line-height: 1.1;
+  }
+}
+
 .orgCard {
+  flex: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;

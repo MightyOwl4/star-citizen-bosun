@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
+import { GameVersionProvider } from '@/app/gameVersion';
 import { OrgPage } from '@/pages/OrgPage';
 import { OrgsPage } from '@/pages/OrgsPage';
 
@@ -25,7 +26,9 @@ function wrapper({ children }: { children: ReactNode }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return (
     <MemoryRouter initialEntries={['/orgs/7']}>
-      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      <QueryClientProvider client={client}>
+        <GameVersionProvider>{children}</GameVersionProvider>
+      </QueryClientProvider>
     </MemoryRouter>
   );
 }

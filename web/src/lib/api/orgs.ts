@@ -332,6 +332,33 @@ export function useDetachLens(orgId: number | null) {
   });
 }
 
+/** swap the drain order of two of MY attachments (position is
+ * per-user; the column grant covers exactly this) */
+export function useSwapAttachments() {
+  const userId = currentUserId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (pair: [MyMembership, MyMembership]) => {
+      for (const [m, other] of [
+        [pair[0], pair[1]],
+        [pair[1], pair[0]],
+      ] as const) {
+        unwrap(
+          await supabase
+            .from('org_members')
+            .update({ position: other.position })
+            .eq('id', m.id)
+            .select('id'),
+        );
+      }
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.orgs(userId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.myOrgContributions(userId) });
+    },
+  });
+}
+
 export function useRenameOrg(orgId: number | null) {
   const userId = currentUserId();
   const qc = useQueryClient();
