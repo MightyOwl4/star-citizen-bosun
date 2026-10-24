@@ -4,7 +4,7 @@ Gate and prerequisite first; migrations stage the rest. Every
 migration lands with explicit grants + an rls-audit whitelist edit in
 the same commit, and is applied to hosted dev + prod on landing.
 
-- [ ] **T01 — T21 payoff: `bosun_sync` credential**: role with
+- [x] **T01 — T21 payoff: `bosun_sync` credential**: role with
   SELECT/INSERT/UPDATE/DELETE on the nine sync tables only (run
   manually on the owner connection, dev + prod); rotate the GH secret
   `SUPABASE_DB_URL`; verify a sync dry pass on dev with the new role
