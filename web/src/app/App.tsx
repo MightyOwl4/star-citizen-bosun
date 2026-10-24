@@ -35,6 +35,7 @@ import { MaterialsPage } from '@/pages/MaterialsPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { OrgsPage } from '@/pages/OrgsPage';
 import { OrgPage } from '@/pages/OrgPage';
+import { InvitePage } from '@/pages/InvitePage';
 import { RefinementPage } from '@/pages/RefinementPage';
 import { HistoryPage } from '@/pages/HistoryPage';
 import { CapturePage } from '@/pages/CapturePage';
@@ -150,6 +151,9 @@ export function App() {
         {/* the public share views (027d, 021) — no auth on purpose */}
         <Route path="/s/:slug" element={<SharedShipPage />} />
         <Route path="/l/:slug" element={<SharedLensPage />} />
+        {/* the invitation page (022): public ROUTE, gated CONTENT —
+            logged out it reveals nothing about the org */}
+        <Route path="/i/:code" element={<InvitePage />} />
         <Route path="/trade" element={<SectionRedirect section="/trade" fallback="/trade/market" />} />
         <Route
           path="/trade/:tab"

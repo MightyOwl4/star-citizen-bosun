@@ -154,6 +154,8 @@ export const queryKeys = {
   // every contribution row I publish, across my orgs — the
   // reconciler's stored side
   myOrgContributions: (userId: string) => ['orgs', userId, 'contributions'] as const,
+  // the /i/<code> invitation page's preview, keyed by code alone
+  invitePreview: (code: string) => ['invitePreview', code] as const,
   org: {
     members: (orgId: number) => ['org', orgId, 'members'] as const,
     contributions: (orgId: number) => ['org', orgId, 'contributions'] as const,

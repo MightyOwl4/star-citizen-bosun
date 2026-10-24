@@ -18,6 +18,11 @@ export interface OrgRow {
   name: string;
   default_lead_user_id: string | null;
   created_at: string;
+  /** optional profile (00070): shown on the org page and the
+   * logged-in invitation page */
+  description: string | null;
+  discord_url: string | null;
+  rsi_url: string | null;
 }
 
 export interface OrgMemberRow {
@@ -100,7 +105,7 @@ export function useMyOrgs() {
       const orgs = await fetchAllPages<OrgRow>((from, to) =>
         supabase
           .from('orgs')
-          .select('id, name, default_lead_user_id, created_at')
+          .select('id, name, default_lead_user_id, created_at, description, discord_url, rsi_url')
           .order('id')
           .range(from, to),
       );
@@ -376,6 +381,49 @@ export function useDestroyOrg() {
   return useMutation({
     mutationFn: async (orgId: number) => {
       unwrap(await supabase.from('orgs').delete().eq('id', orgId).select('id'));
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.orgs(userId) }),
+  });
+}
+
+/** what an invitation link carries: the join page, not a bare code */
+export function inviteUrl(code: string): string {
+  return `${window.location.origin}/i/${code}`;
+}
+
+export interface InvitePreview {
+  valid: boolean;
+  org_id?: number;
+  name?: string;
+  description?: string | null;
+  discord_url?: string | null;
+  rsi_url?: string | null;
+  member_count?: number;
+  already_member?: boolean;
+}
+
+/** the invitation page's read — SECDEF, authenticated only (a
+ * logged-out visitor never calls this; they get the static gate) */
+export function useInvitePreview(code: string | null) {
+  return useQuery({
+    queryKey: queryKeys.invitePreview(code ?? ''),
+    enabled: code !== null,
+    queryFn: async (): Promise<InvitePreview> =>
+      unwrap(await supabase.rpc('invite_preview', { p_code: code! })) as InvitePreview,
+  });
+}
+
+/** owner-edited org profile (00070) */
+export function useUpdateOrgProfile(orgId: number | null) {
+  const userId = currentUserId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (patch: {
+      description: string | null;
+      discord_url: string | null;
+      rsi_url: string | null;
+    }) => {
+      unwrap(await supabase.from('orgs').update(patch).eq('id', orgId!).select('id'));
     },
     onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.orgs(userId) }),
   });

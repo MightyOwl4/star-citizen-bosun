@@ -11,3 +11,8 @@ supabase/.temp/
 
 # Sentry read token for Claude (host curl only; never VITE_-prefixed)
 .env.sentry
+
+# local-only working files (never commit)
+scratchpad/
+.mcp.json
+.mcp.json.tmp

@@ -86,6 +86,7 @@ const SECDEF = new Set([
   'org_contributions_wipe_on_detach', // detach trigger: the pool is clean instantly (00069)
   'attach_lens', // contributor switch on, caps checked (00069)
   'detach_lens', // contributor switch off, self or owner force-detach (00069)
+  'invite_preview', // the /i/<code> page's door — authenticated only, never anon (00070)
 ]);
 
 describe('RLS audit', () => {
@@ -181,6 +182,7 @@ describe('RLS audit', () => {
       'set_member_role', // promote/demote, last-owner guard (00068)
       'attach_lens', // contributor switch on, caps checked (00069)
       'detach_lens', // contributor switch off, self or owner (00069)
+      'invite_preview', // the invitation page's door — logged-in only (00070)
     ]);
     for (const f of r.rows) {
       expect(f.pinned, `${f.proname} must pin search_path`).toBe(true);

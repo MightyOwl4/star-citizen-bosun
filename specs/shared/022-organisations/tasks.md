@@ -41,7 +41,15 @@ the same commit, and is applied to hosted dev + prod on landing.
   subject+quality in the tier-grid voice; per-member freshness
   badges; member roster section with attachment status; owner tools
   (invite codes, kick, promote/demote, force-detach two-step).
-- [ ] **T08 — Migration 00070_org_wishlist_pledges**: `org_wishlist`
+- [x] **T07b — Invitation links + org profile (00070, 2026-10-24)**:
+  user ask after the T07 smoke — invites hand out `/i/<code>` links,
+  not codes; the invitation page is a public route with GATED content
+  (logged out: the static "log in to see details" line, noindex header
+  on `/i/*`; logged in: `invite_preview` SECDEF shop window + join
+  confirm). Orgs grow optional description (≤500) + Discord + RSI
+  links, host-pinned by CHECK; owner profile editor + member-visible
+  profile block on OrgPage. Later migrations shift one number.
+- [ ] **T08 — Migration 00071_org_wishlist_pledges**: `org_wishlist`
   (owner-curated entries, per-entry lead, org default lead on
   `orgs`), `org_pledges` (pattern A while `pledged`, contributor-only
   insert, 50-cap; `confirm_pledge` SECDEF for the lead; handed-over/
@@ -59,7 +67,7 @@ the same commit, and is applied to hosted dev + prod on landing.
   board per entry (status: consented / handed over / delivered,
   permanent); in-app notice badges (member: unpledged needs; lead:
   awaiting confirmation).
-- [ ] **T11 — Migration 00071_org_lenses_shares**: `lenses.org_id`
+- [ ] **T11 — Migration 00072_org_lenses_shares**: `lenses.org_id`
   (XOR with `user_id`), owner-manage/member-read RLS, cap 5;
   `lens_shares` minting blocked for draft orgs; `shared_lens()`
   serves tombstone shape while the org is draft (links darken and

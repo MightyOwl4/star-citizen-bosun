@@ -20,9 +20,12 @@ import {
   useDetachLens,
   useKickMember,
   useLeaveOrg,
+  inviteUrl,
   useMintInvite,
   useMyOrgs,
   useAttachLens,
+  useUpdateOrgProfile,
+  type OrgRow,
   useOrgContributions,
   useOrgInvites,
   useOrgMembers,
@@ -167,6 +170,7 @@ export function OrgPage() {
       )}
       {error !== null && <p className={styles.error}>{error}</p>}
 
+      {mine.org !== null && <Profile orgId={orgId} org={mine.org} isOwner={isOwner} onError={fail} />}
       <YourLens orgId={orgId} mine={mine} onError={fail} />
       <Inventory contributions={contributions} />
       <Roster
@@ -213,6 +217,103 @@ export function OrgPage() {
         </p>
       </section>
     </div>
+  );
+}
+
+function Profile({
+  orgId,
+  org,
+  isOwner,
+  onError,
+}: {
+  orgId: number;
+  org: OrgRow;
+  isOwner: boolean;
+  onError: (e: { message: string }) => void;
+}) {
+  const update = useUpdateOrgProfile(orgId);
+  const [editing, setEditing] = useState(false);
+  const [description, setDescription] = useState('');
+  const [discord, setDiscord] = useState('');
+  const [rsi, setRsi] = useState('');
+  const hasAny = org.description !== null || org.discord_url !== null || org.rsi_url !== null;
+  if (!hasAny && !isOwner) return null;
+
+  return (
+    <section className={styles.section}>
+      {!editing ? (
+        <>
+          {org.description !== null && <p className={styles.profileText}>{org.description}</p>}
+          <div className={styles.lensRow}>
+            {org.discord_url !== null && (
+              <a href={org.discord_url} target="_blank" rel="noopener noreferrer" className={styles.profileLink}>
+                Discord
+              </a>
+            )}
+            {org.rsi_url !== null && (
+              <a href={org.rsi_url} target="_blank" rel="noopener noreferrer" className={styles.profileLink}>
+                RSI org page
+              </a>
+            )}
+            {isOwner && (
+              <button
+                type="button"
+                className={styles.act}
+                onClick={() => {
+                  setDescription(org.description ?? '');
+                  setDiscord(org.discord_url ?? '');
+                  setRsi(org.rsi_url ?? '');
+                  setEditing(true);
+                }}
+              >
+                {hasAny ? 'edit profile' : 'add description & links'}
+              </button>
+            )}
+          </div>
+        </>
+      ) : (
+        <form
+          className={styles.profileForm}
+          onSubmit={(e: FormEvent) => {
+            e.preventDefault();
+            update.mutate(
+              {
+                description: description.trim() === '' ? null : description.trim(),
+                discord_url: discord.trim() === '' ? null : discord.trim(),
+                rsi_url: rsi.trim() === '' ? null : rsi.trim(),
+              },
+              { onSuccess: () => setEditing(false), onError },
+            );
+          }}
+        >
+          <textarea
+            className={styles.profileTextarea}
+            value={description}
+            maxLength={500}
+            rows={3}
+            placeholder="what this org is about (up to 500 chars)"
+            onChange={(e) => setDescription(e.target.value)}
+          />
+          <input
+            value={discord}
+            placeholder="https://discord.gg/… (optional)"
+            onChange={(e) => setDiscord(e.target.value)}
+          />
+          <input
+            value={rsi}
+            placeholder="https://robertsspaceindustries.com/… (optional)"
+            onChange={(e) => setRsi(e.target.value)}
+          />
+          <div className={styles.lensRow}>
+            <button type="submit" disabled={update.isPending}>save</button>
+            <button type="button" onClick={() => setEditing(false)}>cancel</button>
+            <span className={styles.hint}>
+              only discord.gg / discord.com/invite and robertsspaceindustries.com links are accepted
+            </span>
+          </div>
+        </form>
+      )}
+    </section>
   );
 }
 
@@ -513,14 +614,15 @@ function Invites({
               <button
                 type="button"
                 className={styles.act}
+                title={inviteUrl(i.code)}
                 onClick={() => {
-                  void navigator.clipboard.writeText(i.code).then(() => {
+                  void navigator.clipboard.writeText(inviteUrl(i.code)).then(() => {
                     setCopied(i.id);
                     window.setTimeout(() => setCopied(null), 1500);
                   });
                 }}
               >
-                {copied === i.id ? 'copied' : 'copy'}
+                {copied === i.id ? 'copied' : 'copy link'}
               </button>
               <ArmButton label="revoke" danger onFire={() => revoke.mutate(i.id, { onError })} />
             </li>
