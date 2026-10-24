@@ -121,7 +121,11 @@ export function OrgsPage() {
               placeholder="org name"
               onChange={(e) => setName(e.target.value)}
             />
-            <button type="submit" disabled={name.trim().length === 0 || createOrg.isPending}>
+            <button
+              type="submit"
+              className={styles.primaryBtn}
+              disabled={name.trim().length === 0 || createOrg.isPending}
+            >
               create
             </button>
           </div>
@@ -136,7 +140,11 @@ export function OrgsPage() {
               placeholder="invite code"
               onChange={(e) => setCode(e.target.value)}
             />
-            <button type="submit" disabled={code.trim().length === 0 || joinOrg.isPending}>
+            <button
+              type="submit"
+              className={styles.primaryBtn}
+              disabled={code.trim().length === 0 || joinOrg.isPending}
+            >
               join
             </button>
           </div>

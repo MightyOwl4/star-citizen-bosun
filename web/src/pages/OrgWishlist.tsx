@@ -686,6 +686,7 @@ function HeroBoard({
           </span>
           <button
             type="button"
+            className={styles.primaryBtn}
             onClick={() => {
               deduct.mutate(deducting, { onError });
               setDeducting(null);
@@ -871,7 +872,7 @@ function AddEntry({
         </select>
       )}
       {picked !== null && (
-        <button type="submit" disabled={add.isPending}>
+        <button type="submit" className={styles.primaryBtn} disabled={add.isPending}>
           add
         </button>
       )}
@@ -977,7 +978,11 @@ function PledgeDialog({
           </label>
         </div>
         <div className={styles.dialogRow}>
-          <button type="submit" disabled={pledge.isPending || !(Number(qty) > 0)}>
+          <button
+            type="submit"
+            className={styles.primaryBtn}
+            disabled={pledge.isPending || !(Number(qty) > 0)}
+          >
             pledge it
           </button>
           <button type="button" onClick={onClose}>cancel</button>

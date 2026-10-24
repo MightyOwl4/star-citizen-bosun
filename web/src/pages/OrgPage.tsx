@@ -252,7 +252,7 @@ function Details({
                 autoFocus
                 onChange={(e) => setRenaming(e.target.value)}
               />
-              <button type="submit">save</button>
+              <button type="submit" className={styles.primaryBtn}>save</button>
               <button type="button" onClick={() => setRenaming(null)}>cancel</button>
             </form>
           )}
@@ -385,7 +385,7 @@ function Profile({
             onChange={(e) => setRsi(e.target.value)}
           />
           <div className={styles.lensRow}>
-            <button type="submit" disabled={update.isPending}>save</button>
+            <button type="submit" className={styles.primaryBtn} disabled={update.isPending}>save</button>
             <button type="button" onClick={() => setEditing(false)}>cancel</button>
             <span className={styles.hint}>
               only discord.gg / discord.com/invite and robertsspaceindustries.com links are accepted
@@ -447,6 +447,7 @@ function YourLens({
           </select>
           <button
             type="button"
+            className={styles.primaryBtn}
             disabled={picked === '' || attach.isPending}
             onClick={() => attach.mutate(Number(picked), { onError })}
           >
@@ -692,6 +693,7 @@ function Invites({
         </label>
         <button
           type="button"
+          className={styles.primaryBtn}
           disabled={mint.isPending || days < 1 || days > 7 || maxUses < 1 || maxUses > 50}
           onClick={() => mint.mutate({ days, maxUses }, { onError })}
         >

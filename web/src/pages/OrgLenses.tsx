@@ -195,7 +195,11 @@ export function OrgLenses({
             placeholder="new org lens name"
             onChange={(e) => setNewName(e.target.value)}
           />
-          <button type="submit" disabled={newName.trim().length === 0 || createLens.isPending}>
+          <button
+            type="submit"
+            className={styles.primaryBtn}
+            disabled={newName.trim().length === 0 || createLens.isPending}
+          >
             create
           </button>
         </form>
@@ -366,6 +370,7 @@ function RuleEditor({
       <div className={styles.editorActs}>
         <button
           type="button"
+          className={styles.primaryBtn}
           disabled={save.isPending}
           onClick={() =>
             save.mutate(

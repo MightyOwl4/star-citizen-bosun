@@ -1,7 +1,20 @@
+@use '../styles/mixins';
+
 .page {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+
+  // every bare button on the org surfaces (all tabs render inside
+  // .page) wears the app's ghost pill — never a browser default
+  button:not([class]) {
+    @include mixins.btn-ghost;
+  }
+}
+
+// the one accent CTA per form (attach, mint, save)
+.primaryBtn {
+  @include mixins.btn-primary;
 }
 
 .empty {
@@ -154,6 +167,8 @@
 }
 
 .act {
+  @include mixins.btn-ghost;
+
   font-size: 0.75rem;
   padding: 0.1rem 0.5rem;
 }

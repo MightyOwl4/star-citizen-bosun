@@ -1,3 +1,5 @@
+@use '../styles/mixins';
+
 .section {
   display: flex;
   flex-direction: column;
@@ -50,8 +52,14 @@
 }
 
 .act {
+  @include mixins.btn-ghost;
+
   font-size: 0.75rem;
   padding: 0.1rem 0.5rem;
+}
+
+.primaryBtn {
+  @include mixins.btn-primary;
 }
 
 .shareRow {

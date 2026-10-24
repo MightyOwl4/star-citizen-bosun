@@ -11,6 +11,7 @@ import { useEffect, useState } from 'react';
 import { useAddOrgWishlistEntryToOrg, useMyOrgs, type MyMembership } from '@/lib/api/orgs';
 import type { CraftPreset } from '@/lib/api/presets';
 import base from './AddShipDialog.module.scss';
+import styles from './OrgWishlistAdd.module.scss';
 
 export function OrgWishlistAddButton({
   blueprintUuid,
@@ -124,7 +125,12 @@ function OrgPicker({
         <footer className={base.foot}>
           {error && <span className={base.error}>{error}</span>}
           {owned.map((m) => (
-            <button key={m.org_id} disabled={busy} onClick={() => onPick(m)}>
+            <button
+              key={m.org_id}
+              className={styles.orgBtn}
+              disabled={busy}
+              onClick={() => onPick(m)}
+            >
               {m.org?.name ?? `org ${m.org_id}`}
             </button>
           ))}
