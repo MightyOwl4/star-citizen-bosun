@@ -10,8 +10,9 @@ tokens** · **Vitest + React Testing Library**. No Redux — the app is almost
 entirely server state.
 
 Everything runs in Docker (see repo-root CLAUDE.md): `docker compose up`
-for the dev server, `docker compose run --rm web npm run test:run` for
-tests. Never npm on the host.
+at the repo root for the dev stack (https://bosun.localhost behind the
+local nginx-proxy), `docker compose run --rm web npm run test:run` (also
+at the root) for tests. Never npm on the host.
 
 ## Folder layout
 

@@ -13,12 +13,15 @@ connection strings (the same ones `tools/data-sync` keeps in its
 `.env.hosted` / `.env.dev`); `ADMIN_DEFAULT_ENV` picks which one the
 api boots on (dev unless said otherwise).
 
+The admin is part of the repo-root compose stack (behind the local
+nginx-proxy; run `certs/generate.sh` once per clone):
+
 ```sh
-cd admin
-docker compose up
+docker compose up          # at the repo root
 ```
 
-UI: <http://localhost:8701> (api on :8700). The banner is the status
+UI: <https://admin.bosun.localhost> (the api never leaves the
+container; the proxy binds 127.0.0.1 only). The banner is the status
 light — **red, "PROD connected"** or **green, "DEV connected"** — with
 a switch to flip environments at runtime. Read it before clicking
 anything red.
@@ -39,5 +42,5 @@ anything red.
 ## Verify
 
 ```sh
-docker compose run --rm admin sh -c "npm install && npx tsc -b"
+docker compose run --rm admin sh -c "npm install && npx tsc -b"   # at the repo root
 ```

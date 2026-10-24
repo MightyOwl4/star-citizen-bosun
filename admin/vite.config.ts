@@ -11,5 +11,9 @@ export default defineConfig({
     proxy: {
       '/api': 'http://localhost:8700',
     },
+    watch: {
+      // linux container over a windows bind mount — poll, like web/
+      usePolling: true,
+    },
   },
 });

@@ -16,8 +16,11 @@ mining → refinery → storage → transfer:
   (used as a plain relational store; static hosting on Vercel/CloudFront):
   ledger views, planning, wishlist; must be useful without the desktop app
   running. Conventions contract: `web/FRONTEND_ARCHITECTURE.md`.
-  Dev server: `docker compose up` in `web/` (port 5173); tests:
-  `docker compose run --rm web npm run test:run`.
+  Dev server: `docker compose up` at the REPO ROOT (the consolidated
+  stack: nginx-proxy with a self-signed cert fronts everything —
+  web at https://bosun.localhost, admin at
+  https://admin.bosun.localhost; `certs/generate.sh` once per clone);
+  tests: `docker compose run --rm web npm run test:run` at the root.
 - `shared/` — contracts both apps depend on: ledger schema, closed
   vocabularies (ores, refineries, methods), sync/API contract.
 - `supabase/` — SQL migrations, the cross-app data contract (versioned
@@ -33,8 +36,9 @@ mining → refinery → storage → transfer:
 - `admin/` — LOCAL-ONLY ops/moderation console (Vite + React ui, tiny
   Express+pg api in one container): user search/stats, share-link
   listings, the moderation-runbook actions as buttons. No auth by
-  design — it runs with the owner's DATABASE_URL on 127.0.0.1 and is
-  never deployed. `docker compose up` in `admin/` (ui :8701).
+  design — it runs with the owner's connection strings (admin/.env)
+  and is never deployed. Part of the root compose stack:
+  https://admin.bosun.localhost (proxy binds 127.0.0.1 only).
 - `docs/` — brand/design artifacts (palette.html — the four official
   themes, logo-prototypes.html).
 
