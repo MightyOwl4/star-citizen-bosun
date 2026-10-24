@@ -14,7 +14,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { LocationPicker } from '@/components/LocationPicker/LocationPicker';
 import { useCraftItem } from '@/lib/api/stash';
-import { formatQty, round2 } from '@/lib/quantity';
+import { formatQty, round3 } from '@/lib/quantity';
 import {
   allocateWishlist,
   FAB_BATCH_LIMIT,
@@ -27,7 +27,7 @@ import {
 /** reserved lines → display tiers, one per quality, best first */
 function foldReserved(reserved: readonly { quality: number; qty: number }[]) {
   const perQ = new Map<number, number>();
-  for (const r of reserved) perQ.set(r.quality, round2((perQ.get(r.quality) ?? 0) + r.qty));
+  for (const r of reserved) perQ.set(r.quality, round3((perQ.get(r.quality) ?? 0) + r.qty));
   return [...perQ.entries()]
     .map(([quality, qty]) => ({ quality, qty }))
     .sort((a, b) => b.quality - a.quality);
@@ -132,7 +132,7 @@ export function WishlistCraftDialog({
       const perQ = new Map<number, number>();
       for (const r of locStock) {
         if (r.subjectUuid !== def.subjectUuid || r.quality === null) continue;
-        perQ.set(r.quality, round2((perQ.get(r.quality) ?? 0) + r.quantity));
+        perQ.set(r.quality, round3((perQ.get(r.quality) ?? 0) + r.quantity));
       }
       by.set(
         def.ordinal,
@@ -178,10 +178,10 @@ export function WishlistCraftDialog({
         const take = s.takes.reduce((a, t) => a + t.take, 0);
         const tier = rec.tiers.find((t) => t.quality === s.quality);
         if (tier) {
-          tier.qty = round2(tier.qty + take);
+          tier.qty = round3(tier.qty + take);
           tier.units += 1;
         } else {
-          rec.tiers.push({ quality: s.quality, qty: round2(take), units: 1 });
+          rec.tiers.push({ quality: s.quality, qty: round3(take), units: 1 });
         }
         byOrdinal.set(s.ordinal, rec);
       }

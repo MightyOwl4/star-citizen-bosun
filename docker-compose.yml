@@ -1,0 +1,47 @@
+name: bosun
+
+# The local dev stack behind one TLS door: nginx-proxy (jwilder's,
+# nowadays nginxproxy/nginx-proxy) routes by hostname —
+#   https://bosun.localhost        → web (vite :5173)
+#   https://admin.bosun.localhost  → admin ui (vite :8701; its api
+#                                    stays inside the container)
+# Certs are self-signed, both hosts in the SAN: run certs/generate.sh
+# once. Everything binds to 127.0.0.1 — the admin console must never
+# be reachable from the LAN.
+services:
+  proxy:
+    image: nginxproxy/nginx-proxy:alpine
+    ports:
+      - "127.0.0.1:80:80"
+      - "127.0.0.1:443:443"
+    volumes:
+      - /var/run/docker.sock:/tmp/docker.sock:ro
+      - ./certs:/etc/nginx/certs:ro
+
+  web:
+    image: node:24
+    # repo-root mount so web can import from ./shared (contracts dir)
+    working_dir: /repo/web
+    command: sh -c "npm install && npm run dev"
+    volumes:
+      - .:/repo
+    environment:
+      VIRTUAL_HOST: bosun.localhost
+      VIRTUAL_PORT: "5173"
+      NPM_CONFIG_UPDATE_NOTIFIER: "false"
+
+  admin:
+    image: node:24
+    working_dir: /repo/admin
+    command: sh -c "npm install && npm run dev"
+    volumes:
+      - .:/repo
+    # connection strings + default env; optional so web-only work
+    # doesn't require it (the admin api exits loudly without it)
+    env_file:
+      - path: admin/.env
+        required: false
+    environment:
+      VIRTUAL_HOST: admin.bosun.localhost
+      VIRTUAL_PORT: "8701"
+      NPM_CONFIG_UPDATE_NOTIFIER: "false"

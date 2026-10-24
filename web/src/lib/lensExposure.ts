@@ -25,7 +25,7 @@
  */
 import { craftingFamilyFor, isShopRefined, rawForMap } from '@/lib/materialFamily';
 import { tierIndexFor } from '@/lib/quality';
-import { round2 } from '@/lib/quantity';
+import { round3 } from '@/lib/quantity';
 import { SHOP_QUALITY } from '@/lib/specialTiers';
 import type { WtsRow } from '@/lib/wts';
 import type { MaterialRow } from '@/types/crafting';
@@ -94,7 +94,7 @@ export function freeStock(
   reserved: Map<number, number>,
 ): FreeStockRow[] {
   return holdings.flatMap((h) => {
-    const left = round2(Number(h.quantity) - (reserved.get(h.id) ?? 0));
+    const left = round3(Number(h.quantity) - (reserved.get(h.id) ?? 0));
     if (left <= 0) return [];
     return [
       {
@@ -196,9 +196,9 @@ export function lensExposure(
       if (ri > breakIdx.get(row.holdingId)!) continue;
       if (row.left <= 0 || !matches(r, row)) continue;
       const take = Math.min(row.left, want);
-      row.left = round2(row.left - take);
+      row.left = round3(row.left - take);
       want -= take;
-      row.steps.push({ ruleIndex: ri, kind: 'reserve', action: 'withheld', quantity: round2(take) });
+      row.steps.push({ ruleIndex: ri, kind: 'reserve', action: 'withheld', quantity: round3(take) });
     }
   });
 
@@ -211,25 +211,25 @@ export function lensExposure(
       if (row.done || !matches(r, row)) continue;
       if (r.kind === 'include') {
         const take = Math.min(row.left, budget);
-        row.left = round2(row.left - take);
-        row.out = round2(row.out + take);
+        row.left = round3(row.left - take);
+        row.out = round3(row.out + take);
         budget -= take;
-        row.steps.push({ ruleIndex: ri, kind: 'include', action: 'exposed', quantity: round2(take) });
+        row.steps.push({ ruleIndex: ri, kind: 'include', action: 'exposed', quantity: round3(take) });
       } else if (r.kind === 'exclude') {
         const back = row.out;
         row.out = 0;
-        row.left = round2(row.left + back);
-        row.steps.push({ ruleIndex: ri, kind: 'exclude', action: 'hidden', quantity: round2(back) });
+        row.left = round3(row.left + back);
+        row.steps.push({ ruleIndex: ri, kind: 'exclude', action: 'hidden', quantity: round3(back) });
       } else {
         // cap: the matching exposed total may not exceed the ceiling —
         // best quality survives (row order), the excess back to private
         if (r.maxQuantity === null) continue; // uncapped cap = no-op
         const keep = Math.min(row.out, budget);
-        const trim = round2(row.out - keep);
-        budget = round2(budget - keep);
+        const trim = round3(row.out - keep);
+        budget = round3(budget - keep);
         if (trim > 0) {
-          row.out = round2(keep);
-          row.left = round2(row.left + trim);
+          row.out = round3(keep);
+          row.left = round3(row.left + trim);
         }
         row.steps.push({ ruleIndex: ri, kind: 'cap', action: 'trimmed', quantity: trim });
       }
@@ -261,14 +261,14 @@ export function lensExposure(
     add(exposedLines, bare, out);
     for (const s of steps) if (s.action === 'withheld') add(withheldLines, bare, s.quantity);
     if (left > 0) {
-      steps.push({ ruleIndex: null, kind: 'rest', action: 'private', quantity: round2(left) });
+      steps.push({ ruleIndex: null, kind: 'rest', action: 'private', quantity: round3(left) });
     }
     trace.push({ row: bare, steps });
   }
 
   const finish = (m: Map<string, ExposureLine>): ExposureLine[] =>
     [...m.values()]
-      .map((l) => ({ ...l, quantity: round2(l.quantity) }))
+      .map((l) => ({ ...l, quantity: round3(l.quantity) }))
       .filter((l) => l.quantity > 0);
   return { exposed: finish(exposedLines), withheld: finish(withheldLines), trace };
 }

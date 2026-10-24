@@ -43,7 +43,9 @@ jobs:
       - name: Apply DB migrations to prime
         working-directory: tools/data-sync
         env:
-          DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+          # owner credential — migrations are DDL, which the bosun_sync
+          # role behind SUPABASE_DB_URL cannot run (022 T01)
+          DATABASE_URL: ${{ secrets.SUPABASE_DB_URL_ADMIN }}
         run: |
           npm ci
           npm run migrate

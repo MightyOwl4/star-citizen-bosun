@@ -10,7 +10,7 @@ import { evaluatePiecewise, formatDelta, modifierDelta } from '@/lib/craftQualit
 import { patchOf } from '@/lib/patch';
 import { buildSlotMeta } from '@/lib/slotMeta';
 import { primaryKeys, TIER_RANK, type StatTier } from '@/lib/statPriority';
-import { round2 } from '@/lib/quantity';
+import { round3 } from '@/lib/quantity';
 import { uniqueItemByCommodity } from '@/lib/wishlistAllocation';
 import type {
   BlueprintRow,
@@ -114,15 +114,15 @@ export function planCraftDeductions(
           (locationUuid === null || h.location_uuid === locationUuid),
       )
       .sort((a, b) => Number(a.quantity) - Number(b.quantity) || a.id - b.id);
-    const available = round2(rows.reduce((acc, h) => acc + Number(h.quantity), 0));
+    const available = round3(rows.reduce((acc, h) => acc + Number(h.quantity), 0));
     const takes: DeductionTake[] = [];
     let left = ing.required;
     for (const h of rows) {
       if (left <= 0) break;
       const qty = Number(h.quantity);
       const take = Math.min(qty, left);
-      left = round2(left - take);
-      takes.push({ holdingId: h.id, take, remaining: round2(qty - take) });
+      left = round3(left - take);
+      takes.push({ holdingId: h.id, take, remaining: round3(qty - take) });
     }
     return { ordinal: ing.ordinal, available, enough: left <= 0, takes };
   });
@@ -190,7 +190,7 @@ export function aggregateStash(
       entries: [],
       patches: new Set<string>(),
     };
-    g.count = round2(g.count + Number(h.quantity));
+    g.count = round3(g.count + Number(h.quantity));
     g.entries.push({
       holdingId: h.id,
       locationUuid: h.location_uuid,

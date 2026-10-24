@@ -37,7 +37,7 @@ describe('cargoFromPicks', () => {
       { holding: holding({ id: 2, material_uuid: null, item_uuid: ITEM, unit: 'count', quality: null }), take: 3 },
     ]);
     expect(cargo).toEqual([
-      { material_uuid: MAT, item_uuid: null, quality: 681, quantity: 1.24, unit: 'scu', recorded_build: '4.9.0' },
+      { material_uuid: MAT, item_uuid: null, quality: 681, quantity: 1.239, unit: 'scu', recorded_build: '4.9.0' },
       { material_uuid: null, item_uuid: ITEM, quality: null, quantity: 3, unit: 'count', recorded_build: '4.9.0' },
     ]);
   });

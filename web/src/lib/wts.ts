@@ -5,7 +5,7 @@
  * for them) and unspecified-quality stock is unlistable.
  */
 import { displayMaterialName } from '@/lib/elementCodes';
-import { round2 } from '@/lib/quantity';
+import { round3 } from '@/lib/quantity';
 
 export interface WtsCell {
   quantity: number;
@@ -28,7 +28,7 @@ export function buildWtsText(rows: WtsRow[], opts: { bold: boolean }): string {
     for (let t = 7; t >= 0; t--) {
       const c = r.perTier[t];
       if (!c || c.qualityValue === null) continue;
-      const free = round2(c.quantity - (c.reserved ?? 0));
+      const free = round3(c.quantity - (c.reserved ?? 0));
       if (free <= 0) continue;
       const q = opts.bold ? `**q${c.qualityValue}**` : `q${c.qualityValue}`;
       parts.push(`${q}/${free}${r.unit === 'scu' ? 'scu' : 'pcs'}`);

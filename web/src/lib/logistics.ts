@@ -4,7 +4,7 @@
  * and converting refinery yields into transit cargo.
  */
 import type { HoldingRow, RefineryYieldRow, TransitCargoRow } from '@/types/materials';
-import { round2 } from '@/lib/quantity';
+import { round3 } from '@/lib/quantity';
 
 /** What the new-transit dialog collects per holdings row at the origin. */
 export interface TransitPick {
@@ -29,7 +29,7 @@ export function cargoFromPicks(picks: TransitPick[]): CargoDraft[] {
     material_uuid: p.holding.material_uuid,
     item_uuid: p.holding.item_uuid,
     quality: p.holding.quality,
-    quantity: round2(p.take),
+    quantity: round3(p.take),
     unit: p.holding.unit,
     recorded_build: p.holding.recorded_build,
   }));
@@ -43,7 +43,7 @@ export function planHoldingDecrements(
   picks: TransitPick[],
 ): Array<{ id: number; quantity: number | null }> {
   return picks.map((p) => {
-    const rest = round2(Number(p.holding.quantity) - p.take);
+    const rest = round3(Number(p.holding.quantity) - p.take);
     return { id: p.holding.id, quantity: rest > 0 ? rest : null };
   });
 }
@@ -57,7 +57,7 @@ export function cargoFromYields(
     material_uuid: y.material_uuid,
     item_uuid: null,
     quality: y.quality,
-    quantity: round2(y.yield_cscu / 100),
+    quantity: round3(y.yield_cscu / 100),
     unit: 'scu',
     recorded_build: recordedBuild,
   }));

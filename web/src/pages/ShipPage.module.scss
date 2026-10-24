@@ -409,3 +409,15 @@
   font-size: 0.78rem;
   padding: 2px 8px;
 }
+
+// the shared page's closing line (SharedShipPage only) — the lens
+// page's .foot voice: quiet, with the report doorway always present
+.shareFoot {
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  margin: 0;
+
+  a {
+    color: var(--accent);
+  }
+}

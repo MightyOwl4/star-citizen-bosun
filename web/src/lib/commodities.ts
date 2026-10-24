@@ -13,7 +13,7 @@
 import unitsVocab from '../../../shared/vocab/commodity-units.json';
 import { baseMaterialName, displayMaterialName } from '@/lib/elementCodes';
 import { craftingFamilyFor, isShopRefined, rawForMap } from '@/lib/materialFamily';
-import { round2 } from '@/lib/quantity';
+import { round3 } from '@/lib/quantity';
 import { SHOP_QUALITY } from '@/lib/specialTiers';
 import type { MaterialRow } from '@/types/crafting';
 import type { HoldingRow } from '@/types/materials';
@@ -113,7 +113,7 @@ export function aggregateCommodities(
     const perLoc = sums.get(h.material_uuid) ?? new Map<string, number>();
     perLoc.set(
       h.location_uuid,
-      round2((perLoc.get(h.location_uuid) ?? 0) + Number(h.quantity)),
+      round3((perLoc.get(h.location_uuid) ?? 0) + Number(h.quantity)),
     );
     sums.set(h.material_uuid, perLoc);
   }
@@ -123,7 +123,7 @@ export function aggregateCommodities(
     row.perLocation = [...perLoc.entries()]
       .map(([locationUuid, quantity]) => ({ locationUuid, quantity }))
       .sort((a, b) => b.quantity - a.quantity);
-    row.total = round2(row.perLocation.reduce((acc, c) => acc + c.quantity, 0));
+    row.total = round3(row.perLocation.reduce((acc, c) => acc + c.quantity, 0));
   }
 
   return [...rows.values()].sort((a, b) =>
@@ -151,7 +151,7 @@ export function splitLocationCells(
   const rest = perLocation.slice(cap);
   return {
     shown: perLocation.slice(0, cap),
-    restQty: round2(rest.reduce((acc, c) => acc + c.quantity, 0)),
+    restQty: round3(rest.reduce((acc, c) => acc + c.quantity, 0)),
     restCount: rest.length,
   };
 }

@@ -300,6 +300,10 @@ export function SharedLensPage() {
         <span>
           a <Link to="/">SC Bosun</Link> lens — what the owner chose to show
           {bundle.live ? ', kept fresh by their app' : ', frozen at the snapshot'}
+          {' · user-shared content — '}
+          <a href="https://discord.gg/T8fceZxsze" target="_blank" rel="noreferrer">
+            report misuse
+          </a>
         </span>
         {inventoryPatch && (
           <span

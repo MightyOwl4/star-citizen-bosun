@@ -13,7 +13,7 @@ import type { LocationRow, MaterialRow } from '@/types/crafting';
 import type { QualityTierRow } from '@/types/materials';
 import styles from './CraftingMaterialsView.module.scss';
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
+const round3 = (n: number) => Math.round(n * 100) / 100;
 
 /**
  * The "do I have THAT?" table (002b): ship & hand mineables with
@@ -214,11 +214,11 @@ function locationRows(
       const t = tierIndexFor(e.quality);
       if (t !== -1) {
         const cell = rec.perTier[t] ?? { quantity: 0, qualityValue: e.quality };
-        cell.quantity = round2(cell.quantity + e.quantity);
+        cell.quantity = round3(cell.quantity + e.quantity);
         rec.perTier[t] = cell;
       }
     }
-    rec.total = round2(rec.total + e.quantity);
+    rec.total = round3(rec.total + e.quantity);
     byLocation.set(e.locationUuid, rec);
   }
   const name = (uuid: string) => locationsByUuid.get(uuid)?.name ?? '(unknown location)';

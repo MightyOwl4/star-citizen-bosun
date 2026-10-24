@@ -23,7 +23,7 @@ import { StorageTabs } from './StorageTabs';
 import { displayMaterialName } from '@/lib/elementCodes';
 import { fuzzyFilter, fuzzyScore, WORD_START_SCORE } from '@/lib/fuzzy';
 import { storageLocationsOf } from '@/lib/locationPicker';
-import { round2 } from '@/lib/quantity';
+import { round3 } from '@/lib/quantity';
 import { usePreferences } from '@/app/settings';
 import { useCurrentBuild } from '@/lib/currentBuild';
 import styles from './MaterialsPage.module.scss';
@@ -137,7 +137,7 @@ export function MaterialsPage() {
       return aggregateCraftingMaterials(filteredHoldings, materials, items, allTiers, reserved);
     }
     const net = filteredHoldings.flatMap((h) => {
-      const left = round2(Number(h.quantity) - (reserved.get(h.id) ?? 0));
+      const left = round3(Number(h.quantity) - (reserved.get(h.id) ?? 0));
       return left > 0 ? [{ ...h, quantity: left }] : [];
     });
     return aggregateCraftingMaterials(net, materials, items, allTiers);

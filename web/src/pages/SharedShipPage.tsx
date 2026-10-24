@@ -222,6 +222,13 @@ export function SharedShipPage() {
           })}
         </section>
       </div>
+
+      <p className={styles.shareFoot}>
+        a <Link to="/">SC Bosun</Link> loadout — user-shared content —{' '}
+        <a href="https://discord.gg/T8fceZxsze" target="_blank" rel="noreferrer">
+          report misuse
+        </a>
+      </p>
     </div>
   );
 }
