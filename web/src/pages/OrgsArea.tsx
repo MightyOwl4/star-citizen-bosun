@@ -59,7 +59,7 @@ export function OrgsArea() {
           className={manage ? styles.manageTabActive : styles.manageTab}
           title="create or join an organisation"
         >
-          +
+          + create
         </NavLink>
       </nav>
       {manage || orgId === null ? (

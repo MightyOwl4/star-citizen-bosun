@@ -1,3 +1,5 @@
+@use '../styles/mixins';
+
 .area {
   display: flex;
   flex-direction: column;
@@ -49,26 +51,17 @@
   white-space: nowrap;
 }
 
+// create/join rides the bar's right end as a ghost action button —
+// the Materials "⇄ Transfer" voice, not a tab
 .manageTab,
 .manageTabActive {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin-inline-start: var(--space-1);
-  margin-bottom: var(--space-1);
-  width: 1.5rem;
-  height: 1.5rem;
-  font-size: 1.05rem;
-  line-height: 1;
-  border: 1px solid var(--border);
-  border-radius: 50%;
-  color: var(--text-secondary);
-  text-decoration: none;
+  @include mixins.btn-ghost;
 
-  &:hover {
-    color: var(--accent);
-    border-color: var(--accent);
-  }
+  margin-inline-start: auto;
+  align-self: center;
+  margin-bottom: var(--space-1);
+  text-decoration: none;
+  white-space: nowrap;
 }
 
 .manageTabActive {
