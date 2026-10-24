@@ -61,6 +61,8 @@ const AUTH_WRITE = new Set([
   'org_members', // DELETE = leave/kick; joins via join_org(), position column-scoped (00068)
   'org_invites', // owner-minted codes, owner-only RLS both directions (00068)
   'org_contributions', // advisory pool rows, own rows; members read via is_org_member (00069)
+  'org_wishlist', // owner-curated crafting goals, member-readable (00071)
+  'org_pledges', // own rows while pledged only; transitions via SECDEF doors (00071)
   'locker_kits', // the worn loadout + named gear kits, own rows (00058)
   'locker_slots', // per-slot gear, own rows via the parent kit (00058)
   'user_settings',
@@ -87,6 +89,10 @@ const SECDEF = new Set([
   'attach_lens', // contributor switch on, caps checked (00069)
   'detach_lens', // contributor switch off, self or owner force-detach (00069)
   'invite_preview', // the /i/<code> page's door — authenticated only, never anon (00070)
+  'hand_over_pledge', // pledger marks goods transferred to the lead (00071)
+  'confirm_pledge', // the lead's authoritative "delivered" (00071)
+  'org_pledges_cancel_on_detach', // detach cancels pending pledges, history stays (00071)
+  'org_pledges_cancel_on_leave', // leave/kick does the same (00071)
 ]);
 
 describe('RLS audit', () => {
@@ -183,6 +189,8 @@ describe('RLS audit', () => {
       'attach_lens', // contributor switch on, caps checked (00069)
       'detach_lens', // contributor switch off, self or owner (00069)
       'invite_preview', // the invitation page's door — logged-in only (00070)
+      'hand_over_pledge', // pledger-only transition (00071)
+      'confirm_pledge', // lead-only transition (00071)
     ]);
     for (const f of r.rows) {
       expect(f.pinned, `${f.proname} must pin search_path`).toBe(true);

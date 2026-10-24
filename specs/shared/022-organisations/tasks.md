@@ -49,7 +49,7 @@ the same commit, and is applied to hosted dev + prod on landing.
   confirm). Orgs grow optional description (≤500) + Discord + RSI
   links, host-pinned by CHECK; owner profile editor + member-visible
   profile block on OrgPage. Later migrations shift one number.
-- [ ] **T08 — Migration 00071_org_wishlist_pledges**: `org_wishlist`
+- [x] **T08 — Migration 00071_org_wishlist_pledges**: `org_wishlist`
   (owner-curated entries, per-entry lead, org default lead on
   `orgs`), `org_pledges` (pattern A while `pledged`, contributor-only
   insert, 50-cap; `confirm_pledge` SECDEF for the lead; handed-over/
