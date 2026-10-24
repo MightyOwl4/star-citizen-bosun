@@ -67,7 +67,7 @@ the same commit, and is applied to hosted dev + prod on landing.
   board per entry (status: consented / handed over / delivered,
   permanent); in-app notice badges (member: unpledged needs; lead:
   awaiting confirmation).
-- [ ] **T11 — Migration 00072_org_lenses_shares**: `lenses.org_id`
+- [x] **T11 — Migration 00072_org_lenses_shares**: `lenses.org_id`
   (XOR with `user_id`), owner-manage/member-read RLS, cap 5;
   `lens_shares` minting blocked for draft orgs; `shared_lens()`
   serves tombstone shape while the org is draft (links darken and
