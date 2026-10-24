@@ -59,7 +59,21 @@ function LiveShareSync({ shares }: { shares: LensShareRow[] }) {
     return shares.flatMap((s) => {
       const specs = toRuleSpecs(lensData.rules, s.lens_id);
       const payload = rowsPayload(lensExposure(specs, stock, itemCommodity).exposed);
-      const sameRows = JSON.stringify(payload.rows) === JSON.stringify(s.payload?.rows ?? []);
+      // field-by-field, never JSON.stringify: the stored side round-trips
+      // through jsonb, which reorders object keys (shipped as a PATCH
+      // every 2s per live link until 0.8.2)
+      const stored = s.payload?.rows ?? [];
+      const sameRows =
+        payload.rows.length === stored.length &&
+        payload.rows.every((r, i) => {
+          const o = stored[i];
+          return (
+            r.subject_uuid === o.subject_uuid &&
+            r.quality === o.quality &&
+            r.quantity === o.quantity &&
+            r.unit === o.unit
+          );
+        });
       // a patch roll must reach the link even when the rows survive it
       const samePatch = (s.recorded_build ?? '') === (currentBuild || '');
       return sameRows && samePatch ? [] : [{ id: s.id, payload }];
