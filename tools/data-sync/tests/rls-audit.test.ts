@@ -81,6 +81,7 @@ const SECDEF = new Set([
   'is_org_member', // org RLS probe — pattern C, avoids self-recursion (00068)
   'is_org_owner', // org RLS probe, owner flavor (00068)
   'org_contributor_count', // the draft-org test (< 2 = draft) (00068)
+  'org_lens_count', // the org-lens 5-cap probe — a lenses policy may not count lenses itself (00074)
   'create_org', // org + first owner, atomic, joined-cap checked (00068)
   'join_org', // invite redemption, all member caps checked (00068)
   'set_member_role', // promote/demote with the last-owner guard (00068)
@@ -183,6 +184,7 @@ describe('RLS audit', () => {
       'is_org_member', // org RLS probes double as client checks (00068)
       'is_org_owner',
       'org_contributor_count',
+      'org_lens_count', // the insert policy calls it as the inserting user (00074)
       'create_org', // org + first owner, atomic (00068)
       'join_org', // invite redemption, caps checked (00068)
       'set_member_role', // promote/demote, last-owner guard (00068)
