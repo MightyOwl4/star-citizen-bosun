@@ -24,6 +24,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.8.2',
+    date: '2026-10-24',
+    title: 'Steady hands',
+    sections: [
+      {
+        heading: 'Lenses',
+        items: [
+          'Live share links now settle after a change instead of re-pushing the same payload every two seconds — the freshness check compared the stored copy byte-for-byte, and the database returns it with its fields reordered, so it never looked “same”. One real update per real change now, and the snapshot time only moves when the stock does.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.8.1',
     date: '2026-10-24',
     title: 'Shakedown',
