@@ -1,0 +1,94 @@
+/**
+ * The org contribution reconciler (022, 00069) — LensShareSync's
+ * sibling and the pattern's second user. The signed-in member's client
+ * is the only place org contributions can be computed (the exposure
+ * engine is TS by architecture), so it keeps them reconciled: compute
+ * the exclusive drain over the attachments in THEIR order, diff
+ * field-by-field at round3 against the stored rows, write deltas only.
+ * No polling — the same two doorways as the live-share sync (every
+ * holdings/wishlist mutation funnels through holdingsChanged(), lens
+ * saves and attach/detach invalidate their queries), the refetch
+ * lands, the memo recomputes, and only a real difference is pushed.
+ * Reconciling an already-reconciled state writes nothing (fixed
+ * point), so the loop always rests.
+ */
+import { useEffect, useMemo } from 'react';
+import { useGameVersion } from '@/app/gameVersion';
+import { useItems, useMaterials } from '@/lib/api/crafting';
+import { toRuleSpecs, useLenses } from '@/lib/api/lenses';
+import { useHoldings } from '@/lib/api/materials';
+import {
+  useMyContributions,
+  useMyOrgs,
+  useReconcileContributions,
+  type MyMembership,
+} from '@/lib/api/orgs';
+import { useWishlistReservations } from '@/lib/api/reservations';
+import { freeStock, materialsLensStock } from '@/lib/lensExposure';
+import {
+  diffContributions,
+  drainContributions,
+  type ContributionDiff,
+} from '@/lib/orgContributions';
+
+export function OrgContributionSync() {
+  const { data: memberships } = useMyOrgs();
+  const attached = (memberships ?? []).filter((m) => m.lens_id !== null);
+  // cheap gate: a session contributing nowhere mounts none of the
+  // heavy queries at all
+  if (attached.length === 0) return null;
+  return <AttachedSync attachments={attached} />;
+}
+
+function AttachedSync({ attachments }: { attachments: MyMembership[] }) {
+  const { selected: version } = useGameVersion();
+  const versionId = version?.id ?? null;
+  const { data: lensData } = useLenses();
+  const { data: holdings } = useHoldings();
+  const { data: materials } = useMaterials(versionId);
+  const { data: items } = useItems(versionId);
+  const reserved = useWishlistReservations(versionId);
+  const { data: stored } = useMyContributions(true);
+  const reconcile = useReconcileContributions();
+
+  const diff = useMemo<(ContributionDiff & { orgIds: number[] }) | null>(() => {
+    if (!lensData || !holdings || !materials || !items || !stored) return null;
+    const itemCommodity = new Map(
+      items.filter((i) => i.commodity_uuid !== null).map((i) => [i.uuid, i.commodity_uuid!]),
+    );
+    // free stock = holdings − wishlist claims (pledge claims join this
+    // subtraction when 022's pledge stage lands — T09)
+    const stock = materialsLensStock(freeStock(holdings, reserved), materials, itemCommodity);
+    const ordered = [...attachments].sort((a, b) => a.position - b.position || a.id - b.id);
+    const desired = drainContributions(
+      ordered.map((m) => ({
+        memberId: m.id,
+        orgId: m.org_id,
+        rules: toRuleSpecs(lensData.rules, m.lens_id!),
+      })),
+      stock,
+      itemCommodity,
+    );
+    // stored rows for memberships that no longer exist client-side are
+    // left to the DB's own levers (cascade/trigger) — the diff only
+    // governs rows of CURRENT attachments
+    const mine = new Set(attachments.map((m) => m.id));
+    const d = diffContributions(desired, stored.filter((s) => mine.has(s.member_id)));
+    const orgIds = [...new Set(attachments.map((m) => m.org_id))];
+    return { ...d, orgIds };
+  }, [lensData, holdings, materials, items, reserved, stored, attachments]);
+
+  useEffect(() => {
+    if (!diff || (diff.upserts.length === 0 && diff.deleteIds.length === 0)) return;
+    if (reconcile.isPending) return;
+    const timer = window.setTimeout(() => {
+      reconcile.mutate({ upserts: diff.upserts, deleteIds: diff.deleteIds, orgIds: diff.orgIds });
+    }, 1500);
+    return () => window.clearTimeout(timer);
+    // the mutation's invalidation refetches the stored rows; the next
+    // pass diffs to zero and the loop rests
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [diff]);
+
+  return null;
+}

@@ -29,7 +29,7 @@ the same commit, and is applied to hosted dev + prod on landing.
   attach/detach, attachment reorder); `/orgs` OrgsPage (joined list
   with role/contributing/draft badges, create, join) + OrgPage
   skeleton with the draft banner.
-- [ ] **T06 — Contribution reconciler**: `OrgContributionSync`
+- [x] **T06 — Contribution reconciler**: `OrgContributionSync`
   (sibling of `LensShareSync`) — attachments in position order over
   one persisted `StockPool` (exclusive drain), free stock = holdings
   − wishlist claims − open pledges; field-by-field round3 diff,

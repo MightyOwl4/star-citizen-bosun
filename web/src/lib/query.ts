@@ -151,6 +151,9 @@ export const queryKeys = {
   // org is ORG-scoped — the prefix reserved since the feasibility
   // study, claimed 2026-10-24
   orgs: (userId: string) => ['orgs', userId] as const,
+  // every contribution row I publish, across my orgs — the
+  // reconciler's stored side
+  myOrgContributions: (userId: string) => ['orgs', userId, 'contributions'] as const,
   org: {
     members: (orgId: number) => ['org', orgId, 'members'] as const,
     contributions: (orgId: number) => ['org', orgId, 'contributions'] as const,

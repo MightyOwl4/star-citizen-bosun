@@ -217,7 +217,7 @@ export function useLensExposure(
   const { data: items = [] } = useItems(versionId);
   const reserved = useWishlistReservations(versionId);
   return useMemo(() => {
-    if (!rules) return { exposed: [], withheld: [], trace: [] };
+    if (!rules) return { exposed: [], withheld: [], trace: [], remaining: [] };
     const itemCommodity = new Map(
       items.filter((i) => i.commodity_uuid !== null).map((i) => [i.uuid, i.commodity_uuid!]),
     );

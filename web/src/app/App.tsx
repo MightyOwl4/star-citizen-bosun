@@ -18,6 +18,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 import { LensShareSync } from '@/app/LensShareSync';
+import { OrgContributionSync } from '@/app/OrgContributionSync';
 import { HomePage } from '@/pages/HomePage';
 import { ChangelogPage } from '@/pages/ChangelogPage';
 import { CommoditiesPage } from '@/pages/CommoditiesPage';
@@ -69,6 +70,8 @@ export function App() {
           the engine is TS-only, so the owner's session is the one
           place a live payload can be computed (00065) */}
       {userId && <LensShareSync key={`sync-${userId}`} />}
+      {/* …and the org pools their attached lenses feed (022, 00069) */}
+      {userId && <OrgContributionSync key={`orgsync-${userId}`} />}
     <Routes key={userId}>
       <Route element={<Layout />}>
         <Route path="/" element={<HomePage />} />

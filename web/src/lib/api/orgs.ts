@@ -150,6 +150,74 @@ export function useOrgContributions(orgId: number | null) {
   });
 }
 
+/** every contribution row I publish, across my orgs — what the
+ * reconciler diffs against (and deletes from) */
+export function useMyContributions(enabled: boolean) {
+  const userId = currentUserId();
+  return useQuery({
+    queryKey: queryKeys.myOrgContributions(userId),
+    enabled,
+    queryFn: async (): Promise<OrgContributionRow[]> =>
+      fetchAllPages<OrgContributionRow>((from, to) =>
+        supabase
+          .from('org_contributions')
+          .select('id, member_id, org_id, user_id, subject_uuid, quality, quantity, unit, updated_at')
+          .eq('user_id', userId)
+          .order('id')
+          .range(from, to),
+      ),
+  });
+}
+
+/** the reconciler's write: minimal upserts + deletes, one mutation.
+ * updated_at moves only on rows that actually changed — an unchanged
+ * pool writes nothing and staleness stays honest. */
+export function useReconcileContributions() {
+  const userId = currentUserId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      upserts,
+      deleteIds,
+    }: {
+      upserts: Array<{
+        member_id: number;
+        org_id: number;
+        subject_uuid: string;
+        quality: number | null;
+        quantity: number;
+        unit: 'scu' | 'count';
+      }>;
+      deleteIds: number[];
+      /** the orgs whose pools moved — for invalidation */
+      orgIds: number[];
+    }) => {
+      if (upserts.length > 0) {
+        unwrap(
+          await supabase
+            .from('org_contributions')
+            .upsert(
+              upserts.map((u) => ({ ...u, user_id: userId, updated_at: new Date().toISOString() })),
+              { onConflict: 'member_id,subject_uuid,quality,unit' },
+            )
+            .select('id'),
+        );
+      }
+      if (deleteIds.length > 0) {
+        unwrap(
+          await supabase.from('org_contributions').delete().in('id', deleteIds).select('id'),
+        );
+      }
+    },
+    onSuccess: (_data, vars) => {
+      void qc.invalidateQueries({ queryKey: queryKeys.myOrgContributions(userId) });
+      for (const orgId of vars.orgIds) {
+        void qc.invalidateQueries({ queryKey: queryKeys.org.contributions(orgId) });
+      }
+    },
+  });
+}
+
 /** owner-only by RLS — a member's read just comes back empty, so the
  * caller gates on role to avoid a pointless request */
 export function useOrgInvites(orgId: number | null, isOwner: boolean) {
