@@ -27,8 +27,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # owner credentials: a dump must read EVERYTHING (user data
+          # included), which the bosun_sync role deliberately cannot —
+          # SUPABASE_DB_URL is the sync role since 022 T01
           - env_name: prod
-            url_secret: SUPABASE_DB_URL
+            url_secret: SUPABASE_DB_URL_ADMIN
           - env_name: dev
             url_secret: SUPABASE_DB_URL_DEV
     steps:
