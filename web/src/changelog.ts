@@ -24,6 +24,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.8.1',
+    date: '2026-10-24',
+    title: 'Shakedown',
+    sections: [
+      {
+        heading: 'Lenses',
+        items: [
+          'A break now gates everything below it — keep rules included. “Expose 600–900 and stop” means exactly that; a keep further down can no longer hollow the exposure out from under it.',
+          'Rule subjects no longer freeze as “(unknown)” when the Lenses tab loads before the catalog — names resolve live and heal the moment the data lands.',
+          'Share links: the name is optional everywhere (empty takes the lens name — the placeholder is the default), and the description now introduces itself as what it always was: a note to visitors. Timezone, availability, trade minimums…',
+          'The public page renders that note as a quoted message from the sender — accent bar, cited to your name, your line breaks preserved.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.8.0',
     date: '2026-10-24',
     title: 'Through the lens',
