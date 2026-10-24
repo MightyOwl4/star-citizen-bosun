@@ -60,6 +60,7 @@ const AUTH_WRITE = new Set([
   'orgs', // DELETE = owner destroy; create via create_org(), rename/lead column-scoped (00068)
   'org_members', // DELETE = leave/kick; joins via join_org(), position column-scoped (00068)
   'org_invites', // owner-minted codes, owner-only RLS both directions (00068)
+  'org_contributions', // advisory pool rows, own rows; members read via is_org_member (00069)
   'locker_kits', // the worn loadout + named gear kits, own rows (00058)
   'locker_slots', // per-slot gear, own rows via the parent kit (00058)
   'user_settings',
@@ -82,6 +83,9 @@ const SECDEF = new Set([
   'join_org', // invite redemption, all member caps checked (00068)
   'set_member_role', // promote/demote with the last-owner guard (00068)
   'org_member_departed', // departure trigger: empty org dies, ownerless org promotes (00068)
+  'org_contributions_wipe_on_detach', // detach trigger: the pool is clean instantly (00069)
+  'attach_lens', // contributor switch on, caps checked (00069)
+  'detach_lens', // contributor switch off, self or owner force-detach (00069)
 ]);
 
 describe('RLS audit', () => {
@@ -175,6 +179,8 @@ describe('RLS audit', () => {
       'create_org', // org + first owner, atomic (00068)
       'join_org', // invite redemption, caps checked (00068)
       'set_member_role', // promote/demote, last-owner guard (00068)
+      'attach_lens', // contributor switch on, caps checked (00069)
+      'detach_lens', // contributor switch off, self or owner (00069)
     ]);
     for (const f of r.rows) {
       expect(f.pinned, `${f.proname} must pin search_path`).toBe(true);

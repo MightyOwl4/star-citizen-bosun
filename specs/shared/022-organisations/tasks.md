@@ -13,13 +13,13 @@ the same commit, and is applied to hosted dev + prod on landing.
   `round3` (factor 1000), `formatQty` follows; compiler-led sweep of
   all importers; allocator/exposure fixtures re-asserted at 3
   decimals. Own commit, before any org migration.
-- [ ] **T03 — Migration 00068_orgs_core**: `orgs`, `org_members`
+- [x] **T03 — Migration 00068_orgs_core**: `orgs`, `org_members`
   (role owner|member, nullable composite-FK lens attachment,
   per-user `position`), `org_invites`; SECDEF helpers
   `is_org_member` / `is_org_owner` / `join_org` (caps enforced) /
   `org_contributor_count` (the draft test) / `leave_org`
   (last-owner promotion rule); RLS pattern C throughout.
-- [ ] **T04 — Migration 00069_org_contributions**: contributions
+- [x] **T04 — Migration 00069_org_contributions**: contributions
   keyed to the membership (cascade on kick), unique upsert key per
   (member, subject, quality, unit); `detach_lens` RPC (self or
   owner) that nulls the attachment and wipes the rows atomically.
