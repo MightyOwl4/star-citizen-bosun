@@ -44,19 +44,16 @@ export function OrgsArea() {
   return (
     <div className={styles.area}>
       <nav className={styles.orgTabs} aria-label="your organisations">
-        {memberships.map((m) => {
-          const active = m.org_id === orgId;
-          return (
-            <NavLink
-              key={m.org_id}
-              to={`/orgs/${m.org_id}/${section ?? 'materials'}`}
-              className={active ? styles.orgTabActive : styles.orgTab}
-            >
-              {m.org?.name ?? `org ${m.org_id}`}
-              {active && m.role === 'owner' && <span className={styles.roleBadge}>owner</span>}
-            </NavLink>
-          );
-        })}
+        {memberships.map((m) => (
+          <NavLink
+            key={m.org_id}
+            to={`/orgs/${m.org_id}/${section ?? 'materials'}`}
+            className={m.org_id === orgId ? styles.orgTabActive : styles.orgTab}
+          >
+            {m.org?.name ?? `org ${m.org_id}`}
+            {m.role === 'owner' && <span className={styles.roleBadge}>owner</span>}
+          </NavLink>
+        ))}
         <NavLink
           to="/orgs/manage"
           className={manage ? styles.manageTabActive : styles.manageTab}

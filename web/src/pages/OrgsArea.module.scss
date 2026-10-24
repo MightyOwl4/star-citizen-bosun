@@ -4,13 +4,15 @@
   gap: var(--space-3);
 }
 
-// the top nav level: org names at page-header scale, the active one
-// reading as the page title (single org = looks like a plain header)
+// the top nav level: org names at page-header scale on a proper tab
+// bar — one hairline end to end, the active tab sitting on it with a
+// thick accent edge (the TabStrip idiom, a size up)
 .orgTabs {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
   flex-wrap: wrap;
+  border-bottom: 1px solid var(--border);
 }
 
 .orgTab,
@@ -22,6 +24,10 @@
   font-weight: 600;
   text-decoration: none;
   color: var(--text-secondary);
+  padding: var(--space-1) var(--space-2) var(--space-2);
+  border-bottom: 2px solid transparent;
+  // the accent edge replaces the bar's hairline under the active tab
+  margin-bottom: -1px;
 
   &:hover {
     color: var(--text-primary);
@@ -30,10 +36,7 @@
 
 .orgTabActive {
   color: var(--text-primary);
-  text-decoration: underline;
-  text-decoration-color: var(--accent);
-  text-decoration-thickness: 2px;
-  text-underline-offset: 7px;
+  border-bottom-color: var(--accent);
 }
 
 .roleBadge {
@@ -51,6 +54,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  margin-inline-start: var(--space-1);
+  margin-bottom: var(--space-1);
   width: 1.5rem;
   height: 1.5rem;
   font-size: 1.05rem;
