@@ -54,7 +54,7 @@ the same commit, and is applied to hosted dev + prod on landing.
   `orgs`), `org_pledges` (pattern A while `pledged`, contributor-only
   insert, 50-cap; `confirm_pledge` SECDEF for the lead; handed-over/
   confirmed rows permanent).
-- [ ] **T09 — Pledges in the allocator**: new claim stage personal
+- [x] **T09 — Pledges in the allocator**: new claim stage personal
   wishlist → **pledges** → lenses in `wishlistAllocation`; `pledged`
   rows claim backing stock, `handed_over`+ claim nothing; Materials +
   Trade show pledge allocations beside reservations, "free stock

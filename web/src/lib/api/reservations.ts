@@ -13,7 +13,9 @@ import {
   useSlotOptions,
 } from '@/lib/api/crafting';
 import { useAllQualityTiers, useHoldings } from '@/lib/api/materials';
+import { useMyOpenPledges } from '@/lib/api/orgs';
 import { useAllPresets, useWishlist } from '@/lib/api/wishlist';
+import { pledgeClaims, sumClaims } from '@/lib/orgPledges';
 import { allocateWishlist } from '@/lib/wishlistAllocation';
 import {
   buildAllocEntries,
@@ -47,4 +49,25 @@ export function useWishlistReservations(versionId: number | null): Map<number, n
     );
     return reservedByHolding(allocations);
   }, [wishlist, presets, blueprints, slots, options, items, materials, allTiers, holdings]);
+}
+
+/**
+ * The full claim ladder per holding (022): personal wishlist first,
+ * then OPEN pledges — a promise made outranks passive exposure. This
+ * is what lenses, the org reconciler and the "free stock" views
+ * subtract; the Wishlist page itself keeps using the wishlist-only map
+ * (its claims must not see pledges, which rank BELOW it).
+ */
+export function useAllReservations(versionId: number | null): Map<number, number> {
+  const wishlistReserved = useWishlistReservations(versionId);
+  const { data: pledges = [] } = useMyOpenPledges();
+  const { data: items = [] } = useItems(versionId);
+  const { data: holdings = [] } = useHoldings();
+  return useMemo(() => {
+    if (pledges.length === 0) return wishlistReserved;
+    const itemCommodity = new Map(
+      items.filter((i) => i.commodity_uuid !== null).map((i) => [i.uuid, i.commodity_uuid!]),
+    );
+    return sumClaims(wishlistReserved, pledgeClaims(pledges, holdings, wishlistReserved, itemCommodity));
+  }, [wishlistReserved, pledges, items, holdings]);
 }

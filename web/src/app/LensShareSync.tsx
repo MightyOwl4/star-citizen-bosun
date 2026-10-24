@@ -28,7 +28,7 @@ import {
   type SharedLensPayload,
 } from '@/lib/api/lensShare';
 import { useHoldings } from '@/lib/api/materials';
-import { useWishlistReservations } from '@/lib/api/reservations';
+import { useAllReservations } from '@/lib/api/reservations';
 import { freeStock, lensExposure, materialsLensStock } from '@/lib/lensExposure';
 
 export function LensShareSync() {
@@ -46,7 +46,7 @@ function LiveShareSync({ shares }: { shares: LensShareRow[] }) {
   const { data: holdings } = useHoldings();
   const { data: materials } = useMaterials(versionId);
   const { data: items } = useItems(versionId);
-  const reserved = useWishlistReservations(versionId);
+  const reserved = useAllReservations(versionId);
   const update = useUpdateLensShare();
 
   // which live links have drifted from what their lens exposes now

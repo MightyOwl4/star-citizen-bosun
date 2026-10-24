@@ -7,7 +7,7 @@ import {
   useAllQualityTiers,
   useHoldings,
 } from '@/lib/api/materials';
-import { useWishlistReservations } from '@/lib/api/reservations';
+import { useAllReservations } from '@/lib/api/reservations';
 import { toRuleSpecs, useLenses, useLensExposure } from '@/lib/api/lenses';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
 import { LocationPicker } from '@/components/LocationPicker/LocationPicker';
@@ -42,7 +42,7 @@ export function MaterialsPage() {
 
   const { data: refineryOrders = [] } = useRefineryOrders();
   // wishlist reservations: what the plans have spoken for
-  const reserved = useWishlistReservations(versionId);
+  const reserved = useAllReservations(versionId);
   const locationsByUuid = useMemo(() => new Map(locations.map((l) => [l.uuid, l])), [locations]);
   const materialsByUuid = useMemo(() => new Map(materials.map((m) => [m.uuid, m])), [materials]);
   const itemsByUuid = useMemo(() => new Map(items.map((i) => [i.uuid, i])), [items]);

@@ -19,7 +19,7 @@ import { PageHelp } from '@/components/PageHelp/PageHelp';
 import { TierTable, type TierTableRow } from '@/components/TierTable/TierTable';
 import { useItems, useMaterials } from '@/lib/api/crafting';
 import { aggregateCraftingMaterials, useAllQualityTiers, useHoldings } from '@/lib/api/materials';
-import { useWishlistReservations } from '@/lib/api/reservations';
+import { useAllReservations } from '@/lib/api/reservations';
 import {
   MAX_LENSES,
   MAX_RULES,
@@ -473,7 +473,7 @@ export function LensesPage() {
   const { data: items = [] } = useItems(versionId);
   const { data: holdings = [] } = useHoldings();
   const { data: allTiers = [] } = useAllQualityTiers(versionId);
-  const reserved = useWishlistReservations(versionId);
+  const reserved = useAllReservations(versionId);
 
   const { data } = useLenses();
   const lenses = data?.lenses ?? [];

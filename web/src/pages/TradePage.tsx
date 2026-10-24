@@ -14,7 +14,7 @@ import {
   useHoldings,
 } from '@/lib/api/materials';
 import { useTransits } from '@/lib/api/logistics';
-import { useWishlistReservations } from '@/lib/api/reservations';
+import { useAllReservations } from '@/lib/api/reservations';
 import { useCommodityAverages, useMarketAverages, useMarketEstimates } from '@/lib/api/prices';
 import { aggregateCommodities } from '@/lib/commodities';
 import { buildPriceBook } from '@/lib/trade';
@@ -42,7 +42,7 @@ export function TradePage() {
   const { data: commodityPrices = [] } = useCommodityAverages();
   const { data: estimates = [] } = useMarketEstimates();
   // wishlist reservations: locked lines / free-stock view on the table
-  const reserved = useWishlistReservations(versionId);
+  const reserved = useAllReservations(versionId);
 
   const [dialog, setDialog] = useState<'sell' | 'buy' | null>(null);
 

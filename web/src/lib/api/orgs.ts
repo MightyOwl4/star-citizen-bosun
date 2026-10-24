@@ -386,6 +386,40 @@ export function useDestroyOrg() {
   });
 }
 
+export interface OrgPledgeRow {
+  id: number;
+  entry_id: number;
+  org_id: number;
+  user_id: string;
+  subject_uuid: string;
+  quality: number | null;
+  quantity: number | string;
+  unit: 'scu' | 'count';
+  status: 'pledged' | 'handed_over' | 'confirmed';
+  pledged_at: string;
+  handed_over_at: string | null;
+  confirmed_at: string | null;
+}
+
+/** my OPEN pledges across every org — the allocator's middle stage
+ * (handed-over and confirmed rows claim nothing, so they stay out) */
+export function useMyOpenPledges() {
+  const userId = currentUserId();
+  return useQuery({
+    queryKey: queryKeys.myPledges(userId),
+    queryFn: async (): Promise<OrgPledgeRow[]> =>
+      fetchAllPages<OrgPledgeRow>((from, to) =>
+        supabase
+          .from('org_pledges')
+          .select('id, entry_id, org_id, user_id, subject_uuid, quality, quantity, unit, status, pledged_at, handed_over_at, confirmed_at')
+          .eq('user_id', userId)
+          .eq('status', 'pledged')
+          .order('id')
+          .range(from, to),
+      ),
+  });
+}
+
 /** what an invitation link carries: the join page, not a bare code */
 export function inviteUrl(code: string): string {
   return `${window.location.origin}/i/${code}`;

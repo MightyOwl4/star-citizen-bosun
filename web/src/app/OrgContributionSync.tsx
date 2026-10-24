@@ -23,7 +23,7 @@ import {
   useReconcileContributions,
   type MyMembership,
 } from '@/lib/api/orgs';
-import { useWishlistReservations } from '@/lib/api/reservations';
+import { useAllReservations } from '@/lib/api/reservations';
 import { freeStock, materialsLensStock } from '@/lib/lensExposure';
 import {
   diffContributions,
@@ -47,7 +47,7 @@ function AttachedSync({ attachments }: { attachments: MyMembership[] }) {
   const { data: holdings } = useHoldings();
   const { data: materials } = useMaterials(versionId);
   const { data: items } = useItems(versionId);
-  const reserved = useWishlistReservations(versionId);
+  const reserved = useAllReservations(versionId);
   const { data: stored } = useMyContributions(true);
   const reconcile = useReconcileContributions();
 
@@ -56,8 +56,8 @@ function AttachedSync({ attachments }: { attachments: MyMembership[] }) {
     const itemCommodity = new Map(
       items.filter((i) => i.commodity_uuid !== null).map((i) => [i.uuid, i.commodity_uuid!]),
     );
-    // free stock = holdings − wishlist claims (pledge claims join this
-    // subtraction when 022's pledge stage lands — T09)
+    // free stock = holdings − the full claim ladder (wishlist, then
+    // open pledges — useAllReservations) before any lens runs
     const stock = materialsLensStock(freeStock(holdings, reserved), materials, itemCommodity);
     const ordered = [...attachments].sort((a, b) => a.position - b.position || a.id - b.id);
     const desired = drainContributions(

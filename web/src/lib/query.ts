@@ -156,6 +156,8 @@ export const queryKeys = {
   myOrgContributions: (userId: string) => ['orgs', userId, 'contributions'] as const,
   // the /i/<code> invitation page's preview, keyed by code alone
   invitePreview: (code: string) => ['invitePreview', code] as const,
+  // my OPEN pledges across orgs — the allocator's middle claim stage
+  myPledges: (userId: string) => ['orgs', userId, 'pledges'] as const,
   org: {
     members: (orgId: number) => ['org', orgId, 'members'] as const,
     contributions: (orgId: number) => ['org', orgId, 'contributions'] as const,

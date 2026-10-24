@@ -11,7 +11,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useItems, useMaterials } from '@/lib/api/crafting';
 import { useHoldings } from '@/lib/api/materials';
 import { fetchAllPages } from '@/lib/api/paging';
-import { useWishlistReservations } from '@/lib/api/reservations';
+import { useAllReservations } from '@/lib/api/reservations';
 import {
   freeStock,
   lensExposure,
@@ -215,7 +215,7 @@ export function useLensExposure(
   const { data: holdings = [] } = useHoldings();
   const { data: materials = [] } = useMaterials(versionId);
   const { data: items = [] } = useItems(versionId);
-  const reserved = useWishlistReservations(versionId);
+  const reserved = useAllReservations(versionId);
   return useMemo(() => {
     if (!rules) return { exposed: [], withheld: [], trace: [], remaining: [] };
     const itemCommodity = new Map(
