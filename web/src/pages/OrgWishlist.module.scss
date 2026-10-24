@@ -91,6 +91,11 @@
   padding: 0.1rem 0.5rem;
 }
 
+// a chevron that takes a click (pledge at this tier)
+.pledgeable {
+  cursor: pointer;
+}
+
 .heroBoard {
   list-style: none;
   margin: 0;

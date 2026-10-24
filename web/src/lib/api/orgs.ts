@@ -429,6 +429,12 @@ export interface OrgWishlistRow {
   lead_user_id: string | null;
   position: number;
   created_at: string;
+  /** preset snapshot (00073): the curating owner's craft preset,
+   * inlined — personal presets never cross RLS, so the entry carries
+   * its own copy. All three null = the T3 baseline. */
+  preset_name: string | null;
+  preset_mode: 'precise' | 'range' | null;
+  preset_values: Array<{ ordinal: number; min: number; max: number | null }> | null;
 }
 
 export function useOrgWishlist(orgId: number | null) {
@@ -439,7 +445,7 @@ export function useOrgWishlist(orgId: number | null) {
       fetchAllPages<OrgWishlistRow>((from, to) =>
         supabase
           .from('org_wishlist')
-          .select('id, org_id, blueprint_uuid, count, tier, lead_user_id, position, created_at')
+          .select('id, org_id, blueprint_uuid, count, tier, lead_user_id, position, created_at, preset_name, preset_mode, preset_values')
           .eq('org_id', orgId!)
           .order('tier')
           .order('position')
@@ -488,6 +494,9 @@ export function useAddOrgWishlistEntry(orgId: number | null) {
       tier: number;
       lead_user_id: string | null;
       position: number;
+      preset_name?: string | null;
+      preset_mode?: 'precise' | 'range' | null;
+      preset_values?: Array<{ ordinal: number; min: number; max: number | null }> | null;
     }) => {
       unwrap(
         await supabase
@@ -830,7 +839,7 @@ export function useOrgNotices(memberships: MyMembership[]) {
       const entries = await fetchAllPages<OrgWishlistRow>((from, to) =>
         supabase
           .from('org_wishlist')
-          .select('id, org_id, blueprint_uuid, count, tier, lead_user_id, position, created_at')
+          .select('id, org_id, blueprint_uuid, count, tier, lead_user_id, position, created_at, preset_name, preset_mode, preset_values')
           .order('id')
           .range(from, to),
       );
