@@ -1,0 +1,114 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: 1.3rem;
+}
+
+.titleIcon {
+  color: var(--accent);
+}
+
+.empty {
+  color: var(--text-secondary);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-width: 480px;
+}
+
+.orgCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-1);
+  text-decoration: none;
+  color: var(--text-primary);
+
+  &:hover {
+    border-color: var(--accent);
+  }
+}
+
+.orgName {
+  font-weight: 600;
+}
+
+.badges {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+.roleBadge,
+.contributing,
+.viewing {
+  font-size: 0.72rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.roleBadge {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.contributing {
+  color: var(--success);
+}
+
+.forms {
+  display: flex;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.label {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.row {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.input {
+  min-width: 200px;
+}
+
+.error {
+  color: var(--danger);
+  font-size: 0.85rem;
+}

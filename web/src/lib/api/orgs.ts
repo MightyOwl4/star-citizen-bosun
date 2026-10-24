@@ -1,0 +1,320 @@
+/**
+ * Organisations (022): the loose conglomerate. Membership and the org
+ * pool are read straight off RLS-scoped tables; every lifecycle move
+ * that needs atomicity or a cap check goes through its SECDEF door
+ * (00068/00069) — create_org, join_org, set_member_role, attach_lens,
+ * detach_lens. Draft status is COMPUTED, never stored: fewer than two
+ * contributing members = draft (share links stay dark, 00071).
+ */
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { fetchAllPages } from '@/lib/api/paging';
+import { makeSlug } from '@/lib/api/share';
+import { queryKeys } from '@/lib/query';
+import { currentUserId } from '@/lib/session';
+import { supabase } from '@/lib/supabase/client';
+
+export interface OrgRow {
+  id: number;
+  name: string;
+  default_lead_user_id: string | null;
+  created_at: string;
+}
+
+export interface OrgMemberRow {
+  id: number;
+  org_id: number;
+  user_id: string;
+  role: 'owner' | 'member';
+  /** attached lens — non-null means CONTRIBUTING member */
+  lens_id: number | null;
+  /** the member's own org-attachment drain order (exclusivity) */
+  position: number;
+  joined_at: string;
+  /** resolved from the world-readable users table, null if unresolved */
+  handle: string | null;
+}
+
+/** my membership with its org resolved (the orgs-list read) */
+export interface MyMembership extends OrgMemberRow {
+  org: OrgRow | null;
+}
+
+export interface OrgContributionRow {
+  id: number;
+  member_id: number;
+  org_id: number;
+  user_id: string;
+  subject_uuid: string;
+  quality: number | null;
+  quantity: number;
+  unit: 'scu' | 'count';
+  updated_at: string;
+}
+
+export interface OrgInviteRow {
+  id: number;
+  org_id: number;
+  code: string;
+  created_at: string;
+  expires_at: string;
+  max_uses: number;
+  uses: number;
+}
+
+function unwrap<T>(result: { data: T | null; error: { message: string } | null }): T {
+  if (result.error) throw new Error(result.error.message);
+  if (result.data === null) throw new Error('empty response');
+  return result.data;
+}
+
+const MEMBER_COLS = 'id, org_id, user_id, role, lens_id, position, joined_at';
+
+type RawMember = Omit<OrgMemberRow, 'handle'>;
+
+/** resolve handles for a member set — users is world-readable, one
+ * .in() read covers a whole roster (orgs cap at 100 members) */
+async function withHandles(raw: RawMember[]): Promise<OrgMemberRow[]> {
+  const ids = [...new Set(raw.map((m) => m.user_id))];
+  if (ids.length === 0) return [];
+  const { data, error } = await supabase.from('users').select('id, handle').in('id', ids);
+  if (error) throw new Error(error.message);
+  const handles = new Map((data as { id: string; handle: string }[]).map((u) => [u.id, u.handle]));
+  return raw.map((m) => ({ ...m, handle: handles.get(m.user_id) ?? null }));
+}
+
+export function useMyOrgs() {
+  const userId = currentUserId();
+  return useQuery({
+    queryKey: queryKeys.orgs(userId),
+    queryFn: async (): Promise<MyMembership[]> => {
+      const mine = await fetchAllPages<RawMember>((from, to) =>
+        supabase
+          .from('org_members')
+          .select(MEMBER_COLS)
+          .eq('user_id', userId)
+          .order('position')
+          .order('id')
+          .range(from, to),
+      );
+      // RLS shows exactly the orgs I'm in — no .in() needed
+      const orgs = await fetchAllPages<OrgRow>((from, to) =>
+        supabase
+          .from('orgs')
+          .select('id, name, default_lead_user_id, created_at')
+          .order('id')
+          .range(from, to),
+      );
+      const byId = new Map(orgs.map((o) => [o.id, o]));
+      return mine.map((m) => ({ ...m, handle: null, org: byId.get(m.org_id) ?? null }));
+    },
+  });
+}
+
+export function useOrgMembers(orgId: number | null) {
+  return useQuery({
+    queryKey: queryKeys.org.members(orgId ?? 0),
+    enabled: orgId !== null,
+    queryFn: async (): Promise<OrgMemberRow[]> =>
+      withHandles(
+        await fetchAllPages<RawMember>((from, to) =>
+          supabase
+            .from('org_members')
+            .select(MEMBER_COLS)
+            .eq('org_id', orgId!)
+            .order('joined_at')
+            .order('id')
+            .range(from, to),
+        ),
+      ),
+  });
+}
+
+/** fewer than two contributing members = the org is a DRAFT */
+export function contributorCount(members: OrgMemberRow[]): number {
+  return members.filter((m) => m.lens_id !== null).length;
+}
+
+export function useOrgContributions(orgId: number | null) {
+  return useQuery({
+    queryKey: queryKeys.org.contributions(orgId ?? 0),
+    enabled: orgId !== null,
+    queryFn: async (): Promise<OrgContributionRow[]> =>
+      fetchAllPages<OrgContributionRow>((from, to) =>
+        supabase
+          .from('org_contributions')
+          .select('id, member_id, org_id, user_id, subject_uuid, quality, quantity, unit, updated_at')
+          .eq('org_id', orgId!)
+          .order('id')
+          .range(from, to),
+      ),
+  });
+}
+
+/** owner-only by RLS — a member's read just comes back empty, so the
+ * caller gates on role to avoid a pointless request */
+export function useOrgInvites(orgId: number | null, isOwner: boolean) {
+  return useQuery({
+    queryKey: queryKeys.org.invites(orgId ?? 0),
+    enabled: orgId !== null && isOwner,
+    queryFn: async (): Promise<OrgInviteRow[]> =>
+      fetchAllPages<OrgInviteRow>((from, to) =>
+        supabase
+          .from('org_invites')
+          .select('id, org_id, code, created_at, expires_at, max_uses, uses')
+          .eq('org_id', orgId!)
+          .order('id')
+          .range(from, to),
+      ),
+  });
+}
+
+// ---- lifecycle ---------------------------------------------------------
+
+function useInvalidateOrg(orgId: number | null) {
+  const userId = currentUserId();
+  const qc = useQueryClient();
+  return () => {
+    void qc.invalidateQueries({ queryKey: queryKeys.orgs(userId) });
+    if (orgId !== null) {
+      void qc.invalidateQueries({ queryKey: queryKeys.org.members(orgId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.org.contributions(orgId) });
+    }
+  };
+}
+
+export function useCreateOrg() {
+  const userId = currentUserId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (name: string): Promise<OrgRow> =>
+      unwrap(await supabase.rpc('create_org', { p_name: name })) as OrgRow,
+    onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.orgs(userId) }),
+  });
+}
+
+export function useJoinOrg() {
+  const userId = currentUserId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (code: string) =>
+      unwrap(await supabase.rpc('join_org', { p_code: code.trim() })),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.orgs(userId) }),
+  });
+}
+
+export function useLeaveOrg(orgId: number | null) {
+  const userId = currentUserId();
+  const invalidate = useInvalidateOrg(orgId);
+  return useMutation({
+    mutationFn: async () => {
+      unwrap(
+        await supabase
+          .from('org_members')
+          .delete()
+          .eq('org_id', orgId!)
+          .eq('user_id', userId)
+          .select('id'),
+      );
+    },
+    onSuccess: invalidate,
+  });
+}
+
+export function useKickMember(orgId: number | null) {
+  const invalidate = useInvalidateOrg(orgId);
+  return useMutation({
+    mutationFn: async (memberId: number) => {
+      unwrap(await supabase.from('org_members').delete().eq('id', memberId).select('id'));
+    },
+    onSuccess: invalidate,
+  });
+}
+
+export function useSetMemberRole(orgId: number | null) {
+  const invalidate = useInvalidateOrg(orgId);
+  return useMutation({
+    mutationFn: async ({ memberId, role }: { memberId: number; role: 'owner' | 'member' }) =>
+      unwrap(await supabase.rpc('set_member_role', { p_member_id: memberId, p_role: role })),
+    onSuccess: invalidate,
+  });
+}
+
+export function useAttachLens(orgId: number | null) {
+  const invalidate = useInvalidateOrg(orgId);
+  return useMutation({
+    mutationFn: async (lensId: number) =>
+      unwrap(await supabase.rpc('attach_lens', { p_org_id: orgId!, p_lens_id: lensId })),
+    onSuccess: invalidate,
+  });
+}
+
+/** detach own lens, or — as an owner — force-detach a member's
+ * (the gentle lever below kick: they stay, as a viewer) */
+export function useDetachLens(orgId: number | null) {
+  const invalidate = useInvalidateOrg(orgId);
+  return useMutation({
+    mutationFn: async (targetUserId?: string) =>
+      unwrap(
+        await supabase.rpc('detach_lens', {
+          p_org_id: orgId!,
+          p_user_id: targetUserId ?? null,
+        }),
+      ),
+    onSuccess: invalidate,
+  });
+}
+
+export function useRenameOrg(orgId: number | null) {
+  const userId = currentUserId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (name: string) => {
+      unwrap(await supabase.from('orgs').update({ name }).eq('id', orgId!).select('id'));
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.orgs(userId) }),
+  });
+}
+
+export function useDestroyOrg() {
+  const userId = currentUserId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (orgId: number) => {
+      unwrap(await supabase.from('orgs').delete().eq('id', orgId).select('id'));
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.orgs(userId) }),
+  });
+}
+
+/** mint an invite code — expiry in days (≤7), uses ≤50 (00068 checks) */
+export function useMintInvite(orgId: number | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ days, maxUses }: { days: number; maxUses: number }): Promise<OrgInviteRow> =>
+      unwrap(
+        await supabase
+          .from('org_invites')
+          .insert({
+            org_id: orgId!,
+            code: makeSlug(),
+            expires_at: new Date(Date.now() + days * 86_400_000).toISOString(),
+            max_uses: maxUses,
+          })
+          .select('id, org_id, code, created_at, expires_at, max_uses, uses')
+          .single(),
+      ),
+    onSuccess: () =>
+      void qc.invalidateQueries({ queryKey: queryKeys.org.invites(orgId ?? 0) }),
+  });
+}
+
+export function useRevokeInvite(orgId: number | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (inviteId: number) => {
+      unwrap(await supabase.from('org_invites').delete().eq('id', inviteId).select('id'));
+    },
+    onSuccess: () =>
+      void qc.invalidateQueries({ queryKey: queryKeys.org.invites(orgId ?? 0) }),
+  });
+}

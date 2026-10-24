@@ -1,0 +1,120 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: 1.3rem;
+}
+
+.titleIcon {
+  color: var(--accent);
+}
+
+.backLink {
+  margin-left: auto;
+  font-size: 0.85rem;
+  color: var(--accent);
+}
+
+.empty {
+  color: var(--text-secondary);
+}
+
+.draftBanner {
+  margin: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--warning);
+  border-radius: var(--radius-1);
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--warning) 10%, transparent);
+
+  strong {
+    color: var(--warning);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-size: 0.8rem;
+  }
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.roster {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-width: 560px;
+}
+
+.memberRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-1);
+}
+
+.memberHandle {
+  font-weight: 600;
+}
+
+.you {
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.badges {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+.roleBadge,
+.contributing,
+.viewing {
+  font-size: 0.72rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.roleBadge {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.contributing {
+  color: var(--success);
+}
+
+.joined {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}

@@ -32,6 +32,8 @@ import { SharedLensPage } from '@/pages/SharedLensPage';
 import { LensesPage } from '@/pages/LensesPage';
 import { MaterialsPage } from '@/pages/MaterialsPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
+import { OrgsPage } from '@/pages/OrgsPage';
+import { OrgPage } from '@/pages/OrgPage';
 import { RefinementPage } from '@/pages/RefinementPage';
 import { HistoryPage } from '@/pages/HistoryPage';
 import { CapturePage } from '@/pages/CapturePage';
@@ -131,6 +133,16 @@ export function App() {
         <Route
           path="/locker"
           element={<RequireAuth><LockerPage /></RequireAuth>}
+        />
+        {/* "Orgs" (022) = the loose conglomerate: virtual shared
+            inventories over members' attached lenses */}
+        <Route
+          path="/orgs"
+          element={<RequireAuth><OrgsPage /></RequireAuth>}
+        />
+        <Route
+          path="/orgs/:orgId"
+          element={<RequireAuth><OrgPage /></RequireAuth>}
         />
         {/* the public share views (027d, 021) — no auth on purpose */}
         <Route path="/s/:slug" element={<SharedShipPage />} />

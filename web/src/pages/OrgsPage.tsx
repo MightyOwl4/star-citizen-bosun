@@ -1,0 +1,126 @@
+/**
+ * Orgs (022): the loose conglomerate's front door — the orgs you are
+ * in (role + contributing/viewing state), create a new one (born a
+ * draft), join by invite code. Everything inside an org lives on its
+ * own page (/orgs/:orgId).
+ */
+import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
+import { OrgIcon } from '@/components/Icons/Icons';
+import { PageHelp } from '@/components/PageHelp/PageHelp';
+import { useCreateOrg, useJoinOrg, useMyOrgs } from '@/lib/api/orgs';
+import styles from './OrgsPage.module.scss';
+
+const MAX_ORG_NAME = 80;
+
+export function OrgsPage() {
+  const { data: memberships = [], isPending } = useMyOrgs();
+  const createOrg = useCreateOrg();
+  const joinOrg = useJoinOrg();
+  const [name, setName] = useState('');
+  const [code, setCode] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  const onCreate = (e: FormEvent) => {
+    e.preventDefault();
+    const trimmed = name.trim();
+    if (trimmed.length === 0) return;
+    setError(null);
+    createOrg.mutate(trimmed, {
+      onSuccess: () => setName(''),
+      onError: (err) => setError(err.message),
+    });
+  };
+
+  const onJoin = (e: FormEvent) => {
+    e.preventDefault();
+    if (code.trim().length === 0) return;
+    setError(null);
+    joinOrg.mutate(code, {
+      onSuccess: () => setCode(''),
+      onError: (err) => setError(err.message),
+    });
+  };
+
+  return (
+    <div className={styles.page}>
+      <header className={styles.head}>
+        <h1 className={styles.title}>
+          <OrgIcon size={22} className={styles.titleIcon} />
+          Orgs
+        </h1>
+        <PageHelp title="Orgs — a shared view, not a shared hangar">
+          <p>
+            An organisation is a <strong>virtual</strong> shared inventory:
+            members attach one of their lenses and what it exposes shows up
+            in the org pool. Nothing is ever transferred — everyone keeps
+            their own stock, and leaving takes it with you.
+          </p>
+          <p>
+            A new org starts as a <strong>draft</strong>: share links stay
+            off until at least two members contribute a lens. Invites are
+            by code — mint one on the org page and hand it out.
+          </p>
+        </PageHelp>
+      </header>
+
+      {memberships.length === 0 && !isPending ? (
+        <p className={styles.empty}>
+          You are not in any organisation yet — create one below, or join
+          with an invite code.
+        </p>
+      ) : (
+        <ul className={styles.list}>
+          {memberships.map((m) => (
+            <li key={m.id}>
+              <Link to={`/orgs/${m.org_id}`} className={styles.orgCard}>
+                <span className={styles.orgName}>{m.org?.name ?? `org ${m.org_id}`}</span>
+                <span className={styles.badges}>
+                  {m.role === 'owner' && <span className={styles.roleBadge}>owner</span>}
+                  <span className={m.lens_id !== null ? styles.contributing : styles.viewing}>
+                    {m.lens_id !== null ? 'contributing' : 'viewing'}
+                  </span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className={styles.forms}>
+        <form className={styles.form} onSubmit={onCreate}>
+          <label className={styles.label} htmlFor="org-create">Create an org</label>
+          <div className={styles.row}>
+            <input
+              id="org-create"
+              className={styles.input}
+              value={name}
+              maxLength={MAX_ORG_NAME}
+              placeholder="org name"
+              onChange={(e) => setName(e.target.value)}
+            />
+            <button type="submit" disabled={name.trim().length === 0 || createOrg.isPending}>
+              create
+            </button>
+          </div>
+        </form>
+        <form className={styles.form} onSubmit={onJoin}>
+          <label className={styles.label} htmlFor="org-join">Join with a code</label>
+          <div className={styles.row}>
+            <input
+              id="org-join"
+              className={styles.input}
+              value={code}
+              placeholder="invite code"
+              onChange={(e) => setCode(e.target.value)}
+            />
+            <button type="submit" disabled={code.trim().length === 0 || joinOrg.isPending}>
+              join
+            </button>
+          </div>
+        </form>
+      </div>
+      {error !== null && <p className={styles.error}>{error}</p>}
+    </div>
+  );
+}

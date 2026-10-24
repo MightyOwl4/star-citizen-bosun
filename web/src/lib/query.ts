@@ -147,8 +147,13 @@ export const queryKeys = {
   lenses: (userId: string) => ['lenses', userId] as const,
   lensShares: (userId: string) => ['lenses', userId, 'shares'] as const,
   sharedLens: (slug: string) => ['sharedLens', slug] as const,
-  // RESERVED shape for the parked Orgs expansion (adopt-now #5,
-  // docs/lenses-orgs-feasibility.md) — add the factories when the
-  // feature lands, but nothing else may claim this prefix:
-  //   org data, ORG-scoped:    ['org', orgId, 'members' | 'contributions' | 'wishlist']
+  // Orgs (022): my memberships ride the user; everything inside an
+  // org is ORG-scoped — the prefix reserved since the feasibility
+  // study, claimed 2026-10-24
+  orgs: (userId: string) => ['orgs', userId] as const,
+  org: {
+    members: (orgId: number) => ['org', orgId, 'members'] as const,
+    contributions: (orgId: number) => ['org', orgId, 'contributions'] as const,
+    invites: (orgId: number) => ['org', orgId, 'invites'] as const,
+  },
 } as const;

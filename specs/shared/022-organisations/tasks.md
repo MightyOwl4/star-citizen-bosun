@@ -23,7 +23,7 @@ the same commit, and is applied to hosted dev + prod on landing.
   keyed to the membership (cascade on kick), unique upsert key per
   (member, subject, quality, unit); `detach_lens` RPC (self or
   owner) that nulls the attachment and wipes the rows atomically.
-- [ ] **T05 — Org hooks + Orgs nav area**: `queryKeys` org factories
+- [x] **T05 — Org hooks + Orgs nav area**: `queryKeys` org factories
   (the reserved `['org', …]` shape); `lib/api/orgs.ts` (create, join
   by code, leave, members, invites CRUD, promote/demote/kick,
   attach/detach, attachment reorder); `/orgs` OrgsPage (joined list

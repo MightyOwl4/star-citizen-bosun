@@ -4,7 +4,7 @@ import { setRoute } from '@/lib/report';
 import { rememberSection } from '@/lib/sectionMemory';
 import { AuthMenu } from '@/components/AuthMenu/AuthMenu';
 import { useAuth } from '@/lib/auth';
-import { AnvilIcon, BackpackIcon, GearIcon, ScalesIcon, ShipIcon, StarIcon, StorageIcon } from '@/components/Icons/Icons';
+import { AnvilIcon, BackpackIcon, GearIcon, OrgIcon, ScalesIcon, ShipIcon, StarIcon, StorageIcon } from '@/components/Icons/Icons';
 import { Logo } from '@/components/Logo/Logo';
 import { PatchBanner } from '@/components/PatchBanner/PatchBanner';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher/ThemeSwitcher';
@@ -90,6 +90,10 @@ export function Layout() {
             <NavLink to="/locker" className={link} onClick={close}>
               <BackpackIcon size={20} />
               Locker
+            </NavLink>
+            <NavLink to="/orgs" className={link} onClick={close}>
+              <OrgIcon size={20} />
+              Orgs
             </NavLink>
             {/* account-scoped page — pointless (and subjectively
                 buggy-looking) while signed out */}
