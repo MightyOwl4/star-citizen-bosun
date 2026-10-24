@@ -484,29 +484,61 @@ function usePledgeInvalidate(orgId: number | null) {
   };
 }
 
+export interface OrgWishlistEntryInput {
+  blueprint_uuid: string;
+  count: number;
+  tier: number;
+  lead_user_id: string | null;
+  /** omitted = append after the org's last entry */
+  position?: number;
+  preset_name?: string | null;
+  preset_mode?: 'precise' | 'range' | null;
+  preset_values?: Array<{ ordinal: number; min: number; max: number | null }> | null;
+}
+
+async function insertOrgWishlistEntry(orgId: number, entry: OrgWishlistEntryInput) {
+  let position = entry.position;
+  if (position === undefined) {
+    const last = unwrap<Array<{ position: number }>>(
+      await supabase
+        .from('org_wishlist')
+        .select('position')
+        .eq('org_id', orgId)
+        .order('position', { ascending: false })
+        .limit(1),
+    );
+    position = (last[0]?.position ?? -1) + 1;
+  }
+  unwrap(
+    await supabase
+      .from('org_wishlist')
+      .insert({ ...entry, position, org_id: orgId })
+      .select('id'),
+  );
+}
+
 export function useAddOrgWishlistEntry(orgId: number | null) {
   const qc = useQueryClient();
   const userId = currentUserId();
   return useMutation({
-    mutationFn: async (entry: {
-      blueprint_uuid: string;
-      count: number;
-      tier: number;
-      lead_user_id: string | null;
-      position: number;
-      preset_name?: string | null;
-      preset_mode?: 'precise' | 'range' | null;
-      preset_values?: Array<{ ordinal: number; min: number; max: number | null }> | null;
-    }) => {
-      unwrap(
-        await supabase
-          .from('org_wishlist')
-          .insert({ ...entry, org_id: orgId! })
-          .select('id'),
-      );
-    },
+    mutationFn: async (entry: OrgWishlistEntryInput) =>
+      insertOrgWishlistEntry(orgId!, entry),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.org.wishlist(orgId ?? 0) });
+      void qc.invalidateQueries({ queryKey: queryKeys.orgNotices(userId) });
+    },
+  });
+}
+
+/** the crafting page's "+ Org" door: the org is picked at click time */
+export function useAddOrgWishlistEntryToOrg() {
+  const qc = useQueryClient();
+  const userId = currentUserId();
+  return useMutation({
+    mutationFn: async ({ org_id, ...entry }: OrgWishlistEntryInput & { org_id: number }) =>
+      insertOrgWishlistEntry(org_id, entry),
+    onSuccess: (_data, vars) => {
+      void qc.invalidateQueries({ queryKey: queryKeys.org.wishlist(vars.org_id) });
       void qc.invalidateQueries({ queryKey: queryKeys.orgNotices(userId) });
     },
   });
