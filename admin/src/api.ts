@@ -1,9 +1,13 @@
 /** fetch helpers + the API's shapes — no query lib, this is a local tool */
 
+export type AdminEnv = 'prod' | 'dev';
+
 export interface Meta {
+  env: AdminEnv;
   host: string;
   db: string;
   hasAuth: boolean;
+  available: AdminEnv[];
 }
 
 export interface Overview {

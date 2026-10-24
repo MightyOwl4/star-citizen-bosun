@@ -8,15 +8,20 @@ both ports to 127.0.0.1 and it must stay that way.
 
 ## Run
 
+One-time setup: copy `.env.example` to `.env` and fill in both
+connection strings (the same ones `tools/data-sync` keeps in its
+`.env.hosted` / `.env.dev`); `ADMIN_DEFAULT_ENV` picks which one the
+api boots on (dev unless said otherwise).
+
 ```sh
 cd admin
-export DATABASE_URL="$(sed -n 's/^DATABASE_URL=//p' ../tools/data-sync/.env.hosted | tr -d '\r')"  # prod
-# or ../tools/data-sync/.env.dev for the dev database
 docker compose up
 ```
 
-UI: <http://localhost:8701> (api on :8700). The banner names the host
-and database you are pointed at — read it before clicking anything red.
+UI: <http://localhost:8701> (api on :8700). The banner is the status
+light — **red, "PROD connected"** or **green, "DEV connected"** — with
+a switch to flip environments at runtime. Read it before clicking
+anything red.
 
 ## What it does
 

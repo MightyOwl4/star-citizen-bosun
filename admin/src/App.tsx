@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, type Meta } from './api';
+import { api, type AdminEnv, type Meta } from './api';
 import { Overview } from './Overview';
 import { UserPage } from './UserDetail';
 import { Users } from './Users';
@@ -14,14 +14,33 @@ export function App() {
     void api<Meta>('/api/meta').then(setMeta, () => setMeta(null));
   }, []);
 
+  const flip = (env: AdminEnv) => {
+    void api('/api/env', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ env }),
+    }).then(() => window.location.reload());
+  };
+  const other: AdminEnv | null = meta
+    ? (meta.available.find((e) => e !== meta.env) ?? null)
+    : null;
+
   return (
     <div className="app">
-      <div className="banner">
-        <strong>Bosun admin</strong>
-        <span className="db">
-          {meta ? `${meta.host} / ${meta.db}${meta.hasAuth ? '' : ' (no auth.users)'}` : 'connecting…'}
-        </span>
+      <div className={`banner ${meta?.env ?? ''}`}>
+        <strong>bosun admin :: {meta ? `${meta.env.toUpperCase()} connected` : 'connecting…'}</strong>
+        {meta && (
+          <span className="db">
+            {meta.host} / {meta.db}
+            {meta.hasAuth ? '' : ' (no auth.users)'}
+          </span>
+        )}
         <span className="db">local tool — every action here hits the database directly</span>
+        {other && (
+          <button className="act flip" onClick={() => flip(other)}>
+            switch to {other.toUpperCase()}
+          </button>
+        )}
       </div>
 
       <nav className="tabs">

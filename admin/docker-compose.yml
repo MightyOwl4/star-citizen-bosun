@@ -2,9 +2,8 @@ name: bosun-admin
 
 # LOCAL-ONLY admin console — no auth by design, never deploy it.
 # One container runs both the api (:8700) and the vite ui (:8701);
-# DATABASE_URL comes from the shell, e.g.
-#   export DATABASE_URL="$(sed -n 's/^DATABASE_URL=//p' ../tools/data-sync/.env.hosted | tr -d '\r')"
-#   docker compose up
+# connection strings live in admin/.env (copy .env.example, fill in
+# both URLs) and the UI flips between prod and dev at runtime.
 services:
   admin:
     image: node:24
@@ -15,6 +14,6 @@ services:
     ports:
       - "127.0.0.1:8700:8700"
       - "127.0.0.1:8701:8701"
+    env_file: .env
     environment:
-      DATABASE_URL: ${DATABASE_URL:?export DATABASE_URL first — see admin/README.md}
       NPM_CONFIG_UPDATE_NOTIFIER: "false"

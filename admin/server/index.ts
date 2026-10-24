@@ -2,40 +2,83 @@
  * The admin API: a thin, LOCAL-ONLY door straight onto the database —
  * the runbook (docs/moderation-runbook.md) as endpoints. No auth by
  * design: it binds inside a local docker container and talks with the
- * owner's own DATABASE_URL; never deploy it anywhere.
+ * owner's own connection strings; never deploy it anywhere.
+ *
+ * Both environments live in admin/.env (DATABASE_URL_PROD /
+ * DATABASE_URL_DEV, ADMIN_DEFAULT_ENV picks the boot target) and the
+ * UI flips between them at runtime — one pool per environment, opened
+ * lazily.
  */
 import express from 'express';
 import pg from 'pg';
 
-const url = process.env.DATABASE_URL;
-if (!url) {
-  console.error('DATABASE_URL is not set — see admin/README.md');
+type Env = 'prod' | 'dev';
+const ENVS: Env[] = ['prod', 'dev'];
+
+const urls: Record<Env, string | undefined> = {
+  prod: process.env.DATABASE_URL_PROD,
+  dev: process.env.DATABASE_URL_DEV,
+};
+const available = ENVS.filter((e) => urls[e]);
+if (available.length === 0) {
+  console.error('set DATABASE_URL_PROD and/or DATABASE_URL_DEV in admin/.env — see README');
   process.exit(1);
 }
 
-// hosted supabase needs TLS but presents a CA node doesn't ship;
-// local stacks speak plaintext
-const local = /localhost|127\.0\.0\.1|host\.docker\.internal/.test(url);
-const pool = new pg.Pool({
-  connectionString: url,
-  max: 3,
-  ssl: local ? undefined : { rejectUnauthorized: false },
-});
+const defaultEnv = process.env.ADMIN_DEFAULT_ENV as Env | undefined;
+let current: Env =
+  defaultEnv && available.includes(defaultEnv) ? defaultEnv : (available.find((e) => e === 'dev') ?? available[0]);
 
-// the hosted project has auth.users (last sign-in lives there); the
-// local dev stack does not — probed once, joined conditionally
-let hasAuth = false;
+interface Db {
+  pool: pg.Pool;
+  // the hosted project has auth.users (last sign-in lives there); the
+  // local dev stack does not — probed once per pool, joined conditionally
+  hasAuth: boolean;
+}
+const pools = new Map<Env, Db>();
+
+async function db(): Promise<Db> {
+  const have = pools.get(current);
+  if (have) return have;
+  const url = urls[current]!;
+  // hosted supabase needs TLS but presents a CA node doesn't ship;
+  // local stacks speak plaintext
+  const local = /localhost|127\.0\.0\.1|host\.docker\.internal/.test(url);
+  const pool = new pg.Pool({
+    connectionString: url,
+    max: 3,
+    ssl: local ? undefined : { rejectUnauthorized: false },
+  });
+  const hasAuth = (
+    await pool.query<{ has: boolean }>("select to_regclass('auth.users') is not null as has")
+  ).rows[0].has;
+  const made = { pool, hasAuth };
+  pools.set(current, made);
+  return made;
+}
 
 const app = express();
 app.use(express.json());
 
 app.get('/api/meta', async (_req, res) => {
-  const host = new URL(url).hostname;
-  const db = (await pool.query<{ db: string }>('select current_database() as db')).rows[0].db;
-  res.json({ host, db, hasAuth });
+  const { pool, hasAuth } = await db();
+  const host = new URL(urls[current]!).hostname;
+  const name = (await pool.query<{ db: string }>('select current_database() as db')).rows[0].db;
+  res.json({ env: current, host, db: name, hasAuth, available });
+});
+
+app.post('/api/env', (req, res) => {
+  const env = ((req.body ?? {}) as { env?: string }).env;
+  if (env !== 'prod' && env !== 'dev' || !available.includes(env)) {
+    res.status(400).json({ error: `env must be one of: ${available.join(', ')}` });
+    return;
+  }
+  current = env;
+  res.json({ env: current });
 });
 
 app.get('/api/overview', async (_req, res) => {
+  const { pool } = await db();
   const totals = (
     await pool.query(`
       select
@@ -71,6 +114,7 @@ app.get('/api/overview', async (_req, res) => {
 });
 
 app.get('/api/users', async (req, res) => {
+  const { pool, hasAuth } = await db();
   const q = String(req.query.q ?? '').trim();
   const rows = (
     await pool.query(
@@ -99,6 +143,7 @@ app.get('/api/users', async (req, res) => {
 });
 
 app.get('/api/users/:id', async (req, res) => {
+  const { pool, hasAuth } = await db();
   const id = req.params.id;
   const user = (
     await pool.query(
@@ -169,11 +214,13 @@ app.get('/api/users/:id', async (req, res) => {
 // ---- runbook actions ----
 
 app.delete('/api/lens-shares/:slug', async (req, res) => {
+  const { pool } = await db();
   const r = await pool.query('delete from lens_shares where slug = $1', [req.params.slug]);
   res.json({ deleted: r.rowCount });
 });
 
 app.post('/api/ship-shares/:slug/revoke', async (req, res) => {
+  const { pool } = await db();
   const r = await pool.query(
     'update fleet_share set payload = null, revoked_at = now() where slug = $1',
     [req.params.slug],
@@ -182,6 +229,7 @@ app.post('/api/ship-shares/:slug/revoke', async (req, res) => {
 });
 
 app.delete('/api/users/:id/shares', async (req, res) => {
+  const { pool } = await db();
   const id = req.params.id;
   const lens = await pool.query('delete from lens_shares where user_id = $1', [id]);
   const ship = await pool.query(
@@ -195,6 +243,7 @@ app.delete('/api/users/:id/shares', async (req, res) => {
 // The handle must be typed back; a uuid alone is one paste away from
 // the wrong row.
 app.delete('/api/users/:id', async (req, res) => {
+  const { pool, hasAuth } = await db();
   const id = req.params.id;
   const confirm = String(req.query.confirm ?? '');
   const u = (await pool.query<{ handle: string }>('select handle from users where id = $1', [id]))
@@ -220,14 +269,6 @@ app.use(
   },
 );
 
-const start = async () => {
-  hasAuth = (
-    await pool.query<{ has: boolean }>(
-      "select to_regclass('auth.users') is not null as has",
-    )
-  ).rows[0].has;
-  app.listen(8700, () => {
-    console.log(`admin api on :8700 — db ${new URL(url).hostname} (auth.users: ${hasAuth})`);
-  });
-};
-void start();
+app.listen(8700, () => {
+  console.log(`admin api on :8700 — ${current} (available: ${available.join(', ')})`);
+});
