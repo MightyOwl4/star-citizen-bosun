@@ -4,30 +4,6 @@
   gap: var(--space-3);
 }
 
-.head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.title {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0;
-  font-size: 1.3rem;
-}
-
-.titleIcon {
-  color: var(--accent);
-}
-
-.backLink {
-  margin-left: auto;
-  font-size: 0.85rem;
-  color: var(--accent);
-}
-
 .empty {
   color: var(--text-secondary);
 }

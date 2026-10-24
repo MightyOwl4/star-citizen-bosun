@@ -1,0 +1,72 @@
+.area {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+// the top nav level: org names at page-header scale, the active one
+// reading as the page title (single org = looks like a plain header)
+.orgTabs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.orgTab,
+.orgTabActive {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 1.3rem;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--text-secondary);
+
+  &:hover {
+    color: var(--text-primary);
+  }
+}
+
+.orgTabActive {
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 7px;
+}
+
+.roleBadge {
+  font-size: 0.72rem;
+  font-weight: 400;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.manageTab,
+.manageTabActive {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  font-size: 1.05rem;
+  line-height: 1;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  color: var(--text-secondary);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+}
+
+.manageTabActive {
+  color: var(--accent);
+  border-color: var(--accent);
+}

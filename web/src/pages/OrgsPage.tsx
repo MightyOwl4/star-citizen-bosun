@@ -1,12 +1,12 @@
 /**
- * Orgs (022): the loose conglomerate's front door — the orgs you are
- * in (role + contributing/viewing state), create a new one (born a
- * draft), join by invite code. Everything inside an org lives on its
- * own page (/orgs/:orgId).
+ * Orgs (022): the manage panel under the OrgsArea "+" tab — the orgs
+ * you are in (role + contributing/viewing state) with the cross-org
+ * drain priority arrows, create a new one (born a draft), join by
+ * invite code. Everything inside an org lives in its own tab set
+ * (/orgs/:orgId/:section).
  */
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
-import { OrgIcon } from '@/components/Icons/Icons';
 import { PageHelp } from '@/components/PageHelp/PageHelp';
 import { useCreateOrg, useJoinOrg, useMyOrgs, useSwapAttachments } from '@/lib/api/orgs';
 import styles from './OrgsPage.module.scss';
@@ -49,10 +49,7 @@ export function OrgsPage() {
   return (
     <div className={styles.page}>
       <header className={styles.head}>
-        <h1 className={styles.title}>
-          <OrgIcon size={22} className={styles.titleIcon} />
-          Orgs
-        </h1>
+        <h2 className={styles.title}>Your organisations</h2>
         <PageHelp title="Orgs — a shared view, not a shared hangar">
           <p>
             An organisation is a <strong>virtual</strong> shared inventory:
@@ -63,7 +60,7 @@ export function OrgsPage() {
           <p>
             A new org starts as a <strong>draft</strong>: share links stay
             off until at least two members contribute a lens. Invites are
-            by code — mint one on the org page and hand it out.
+            links — mint one on the org&rsquo;s Members tab and hand it out.
           </p>
         </PageHelp>
       </header>

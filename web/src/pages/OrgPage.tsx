@@ -1,16 +1,19 @@
 /**
- * One org (022): the pool in the Materials tier-grid voice, the roster
- * with per-member freshness, your own attachment switch, and — for
- * owners — invites, roles, kick and the force-detach lever. Draft
- * status is computed from the roster (fewer than two contributing
- * members) and announced loudly: a draft org's share links don't
- * resolve. Destructive actions arm on first click and fire on the
- * second (the admin console's two-step, inlined).
+ * One org (022), worn as tabs under the OrgsArea org row: Materials
+ * (your attachment + the pool in the Materials tier-grid voice),
+ * Wishlist, Contributors (the leaderboard), Lenses, and for owners
+ * Members (roster, invites, force-detach) and Details carries the
+ * profile, rename and the danger zone. Draft status is computed from
+ * the roster (fewer than two contributing members) and announced above
+ * the tabs: a draft org's share links don't resolve. Destructive
+ * actions arm on first click and fire on the second (the admin
+ * console's two-step, inlined).
  */
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, Navigate, useNavigate } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
-import { OrgIcon, PencilIcon } from '@/components/Icons/Icons';
+import { PencilIcon } from '@/components/Icons/Icons';
+import { TabStrip } from '@/components/TabStrip/TabStrip';
 import { TierTable, type TierCell, type TierTableRow } from '@/components/TierTable/TierTable';
 import { useItems, useMaterials } from '@/lib/api/crafting';
 import { useLenses } from '@/lib/api/lenses';
@@ -33,6 +36,7 @@ import {
   useRenameOrg,
   useRevokeInvite,
   useSetMemberRole,
+  type MyMembership,
   type OrgContributionRow,
   type OrgMemberRow,
 } from '@/lib/api/orgs';
@@ -43,6 +47,16 @@ import { currentUserId } from '@/lib/session';
 import { OrgLenses } from './OrgLenses';
 import { OrgWishlist } from './OrgWishlist';
 import styles from './OrgPage.module.scss';
+
+export const ORG_SECTIONS = [
+  'materials',
+  'wishlist',
+  'contributors',
+  'lenses',
+  'members',
+  'details',
+] as const;
+export type OrgSection = (typeof ORG_SECTIONS)[number];
 
 const fmtSince = (iso: string): string =>
   new Date(iso).toLocaleDateString('en-GB', { dateStyle: 'medium' });
@@ -86,35 +100,29 @@ function ArmButton({
   );
 }
 
-export function OrgPage() {
-  const params = useParams();
-  const orgId = Number(params.orgId);
+export function OrgShell({ orgId, section }: { orgId: number; section: OrgSection }) {
   const userId = currentUserId();
-  const navigate = useNavigate();
   const { data: memberships = [], isPending: orgsPending } = useMyOrgs();
   const mine = memberships.find((m) => m.org_id === orgId);
   const isMember = mine !== undefined;
   const isOwner = mine?.role === 'owner';
   const { data: members = [], isPending: membersPending } = useOrgMembers(isMember ? orgId : null);
   const { data: contributions = [] } = useOrgContributions(isMember ? orgId : null);
-  const { data: invites = [] } = useOrgInvites(isMember ? orgId : null, isOwner);
-  const leaveOrg = useLeaveOrg(orgId);
-  const destroyOrg = useDestroyOrg();
-  const renameOrg = useRenameOrg(orgId);
-  const [renaming, setRenaming] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fail = (err: { message: string }) => setError(err.message);
 
   if (orgsPending) return null;
   if (mine === undefined) {
     return (
-      <div className={styles.page}>
-        <p className={styles.empty}>
-          Not a member of this organisation. <Link to="/orgs">Back to your orgs.</Link>
-        </p>
-      </div>
+      <p className={styles.empty}>
+        Not a member of this organisation. <Link to="/orgs/manage">Back to your orgs.</Link>
+      </p>
     );
   }
+
+  const base = `/orgs/${orgId}`;
+  // owner-only sections bounce members back to the pool
+  if (!isOwner && section === 'members') return <Navigate to={`${base}/materials`} replace />;
 
   const contributors = contributorCount(members);
   const isDraft = !membersPending && contributors < 2;
@@ -122,11 +130,110 @@ export function OrgPage() {
 
   return (
     <div className={styles.page}>
-      <header className={styles.head}>
-        <h1 className={styles.title}>
-          <OrgIcon size={22} className={styles.titleIcon} />
+      {isDraft && (
+        <p className={styles.draftBanner}>
+          <strong>draft</strong> — this org has {contributors === 0 ? 'no' : 'one'}{' '}
+          contributing member{contributors === 1 ? '' : 's'}. Share links stay
+          off until two members attach a lens; everything else works.
+        </p>
+      )}
+
+      <TabStrip
+        tabs={[
+          { to: `${base}/materials`, label: 'Materials' },
+          { to: `${base}/wishlist`, label: 'Wishlist' },
+          { to: `${base}/contributors`, label: 'Contributors' },
+          { to: `${base}/lenses`, label: 'Lenses' },
+          ...(isOwner ? [{ to: `${base}/members`, label: 'Members' }] : []),
+          { to: `${base}/details`, label: 'Details' },
+        ]}
+      />
+
+      {error !== null && <p className={styles.error}>{error}</p>}
+
+      {section === 'materials' && (
+        <>
+          <YourLens orgId={orgId} mine={mine} onError={fail} />
+          <Inventory contributions={contributions} />
+        </>
+      )}
+      {section === 'wishlist' && (
+        <OrgWishlist orgId={orgId} mine={mine} members={members} isOwner={isOwner} onError={fail} />
+      )}
+      {section === 'contributors' && (
+        <Dashboard orgId={orgId} members={members} contributions={contributions} />
+      )}
+      {section === 'lenses' && (
+        <OrgLenses orgId={orgId} isOwner={isOwner} isDraft={isDraft} onError={fail} />
+      )}
+      {section === 'members' && isOwner && (
+        <>
+          <Roster
+            orgId={orgId}
+            members={members}
+            contributions={contributions}
+            isOwner={isOwner}
+            owners={owners}
+            userId={userId}
+            onError={fail}
+          />
+          <Invites orgId={orgId} onError={fail} />
+        </>
+      )}
+      {section === 'details' && (
+        <Details
+          orgId={orgId}
+          mine={mine}
+          isOwner={isOwner}
+          owners={owners}
+          membersCount={members.length}
+          onError={fail}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Details tab: profile (owner-editable), rename, and the danger zone.
+ * Members see it too — the profile block and "leave" live here. */
+function Details({
+  orgId,
+  mine,
+  isOwner,
+  owners,
+  membersCount,
+  onError,
+}: {
+  orgId: number;
+  mine: MyMembership;
+  isOwner: boolean;
+  owners: number;
+  membersCount: number;
+  onError: (e: { message: string }) => void;
+}) {
+  const navigate = useNavigate();
+  const leaveOrg = useLeaveOrg(orgId);
+  const destroyOrg = useDestroyOrg();
+  const renameOrg = useRenameOrg(orgId);
+  const [renaming, setRenaming] = useState<string | null>(null);
+
+  return (
+    <>
+      {isOwner && (
+        <section className={styles.section}>
+          <h2 className={styles.sectionTitle}>Name</h2>
           {renaming === null ? (
-            <>{mine.org?.name ?? `org ${orgId}`}</>
+            <div className={styles.lensRow}>
+              <span>{mine.org?.name ?? `org ${orgId}`}</span>
+              <button
+                type="button"
+                className={styles.iconBtn}
+                title="rename"
+                onClick={() => setRenaming(mine.org?.name ?? '')}
+              >
+                <PencilIcon size={16} />
+              </button>
+            </div>
           ) : (
             <form
               className={styles.renameForm}
@@ -134,7 +241,7 @@ export function OrgPage() {
                 e.preventDefault();
                 const next = renaming.trim();
                 if (next.length > 0) {
-                  renameOrg.mutate(next, { onError: fail });
+                  renameOrg.mutate(next, { onError });
                 }
                 setRenaming(null);
               }}
@@ -147,48 +254,15 @@ export function OrgPage() {
                 onChange={(e) => setRenaming(e.target.value)}
               />
               <button type="submit">save</button>
+              <button type="button" onClick={() => setRenaming(null)}>cancel</button>
             </form>
           )}
-        </h1>
-        {isOwner && renaming === null && (
-          <button
-            type="button"
-            className={styles.iconBtn}
-            title="rename"
-            onClick={() => setRenaming(mine.org?.name ?? '')}
-          >
-            <PencilIcon size={16} />
-          </button>
-        )}
-        {isOwner && <span className={styles.roleBadge}>owner</span>}
-        <Link to="/orgs" className={styles.backLink}>all orgs</Link>
-      </header>
-
-      {isDraft && (
-        <p className={styles.draftBanner}>
-          <strong>draft</strong> — this org has {contributors === 0 ? 'no' : 'one'}{' '}
-          contributing member{contributors === 1 ? '' : 's'}. Share links stay
-          off until two members attach a lens; everything else works.
-        </p>
+        </section>
       )}
-      {error !== null && <p className={styles.error}>{error}</p>}
 
-      {mine.org !== null && <Profile orgId={orgId} org={mine.org} isOwner={isOwner} onError={fail} />}
-      <YourLens orgId={orgId} mine={mine} onError={fail} />
-      <Inventory contributions={contributions} />
-      <OrgWishlist orgId={orgId} mine={mine} members={members} isOwner={isOwner} onError={fail} />
-      <OrgLenses orgId={orgId} isOwner={isOwner} isDraft={isDraft} onError={fail} />
-      <Roster
-        orgId={orgId}
-        members={members}
-        contributions={contributions}
-        isOwner={isOwner}
-        owners={owners}
-        userId={userId}
-        onError={fail}
-      />
-      <Dashboard orgId={orgId} members={members} contributions={contributions} />
-      {isOwner && <Invites orgId={orgId} invites={invites} onError={fail} />}
+      {mine.org !== null && (
+        <Profile orgId={orgId} org={mine.org} isOwner={isOwner} onError={onError} />
+      )}
 
       <section className={styles.section}>
         <h2 className={styles.sectionTitle}>Danger zone</h2>
@@ -199,7 +273,7 @@ export function OrgPage() {
             onFire={() =>
               leaveOrg.mutate(undefined, {
                 onSuccess: () => void navigate('/orgs'),
-                onError: fail,
+                onError,
               })
             }
           />
@@ -210,7 +284,7 @@ export function OrgPage() {
               onFire={() =>
                 destroyOrg.mutate(orgId, {
                   onSuccess: () => void navigate('/orgs'),
-                  onError: fail,
+                  onError,
                 })
               }
             />
@@ -218,11 +292,11 @@ export function OrgPage() {
         </div>
         <p className={styles.dangerHint}>
           Leaving takes your stock with you — nothing was ever transferred.
-          {isOwner && owners === 1 && members.length > 1 &&
+          {isOwner && owners === 1 && membersCount > 1 &&
             ' You are the last owner: leaving promotes the longest-standing contributor.'}
         </p>
       </section>
-    </div>
+    </>
   );
 }
 
@@ -247,6 +321,7 @@ function Profile({
 
   return (
     <section className={styles.section}>
+      <h2 className={styles.sectionTitle}>Profile</h2>
       {!editing ? (
         <>
           {org.description !== null && <p className={styles.profileText}>{org.description}</p>}
@@ -602,45 +677,50 @@ function Dashboard({
       .filter((x) => x.stats !== undefined);
   }, [members, contributions, pledges]);
 
-  if (rows.length === 0) return null;
   return (
     <section className={styles.section}>
       <h2 className={styles.sectionTitle}>Contribution dashboard</h2>
-      <ul className={styles.roster}>
-        {rows.map(({ member, stats }) => (
-          <li key={member.id} className={styles.dashRow}>
-            <span className={styles.memberHandle}>{member.handle ?? member.user_id.slice(0, 8)}</span>
-            <span className={styles.dashStats}>
-              {stats!.lines > 0 && (
-                <span>exposing {formatQty(stats!.exposure)} across {stats!.lines} line{stats!.lines === 1 ? '' : 's'}</span>
-              )}
-              {stats!.delivered > 0 && (
-                <span className={styles.delivered}>delivered {formatQty(stats!.delivered)}</span>
-              )}
-            </span>
-            {stats!.recent.length > 0 && (
-              <span className={styles.dashRecent}>
-                {stats!.recent
-                  .map((p) => `${formatQty(Number(p.quantity))} ${nameOf(p.subject_uuid)}`)
-                  .join(' · ')}
+      {rows.length === 0 ? (
+        <p className={styles.hint}>
+          Nothing to rank yet — this becomes the org's leaderboard once
+          lenses expose stock and pledges are delivered.
+        </p>
+      ) : (
+        <ul className={styles.roster}>
+          {rows.map(({ member, stats }) => (
+            <li key={member.id} className={styles.dashRow}>
+              <span className={styles.memberHandle}>{member.handle ?? member.user_id.slice(0, 8)}</span>
+              <span className={styles.dashStats}>
+                {stats!.lines > 0 && (
+                  <span>exposing {formatQty(stats!.exposure)} across {stats!.lines} line{stats!.lines === 1 ? '' : 's'}</span>
+                )}
+                {stats!.delivered > 0 && (
+                  <span className={styles.delivered}>delivered {formatQty(stats!.delivered)}</span>
+                )}
               </span>
-            )}
-          </li>
-        ))}
-      </ul>
+              {stats!.recent.length > 0 && (
+                <span className={styles.dashRecent}>
+                  {stats!.recent
+                    .map((p) => `${formatQty(Number(p.quantity))} ${nameOf(p.subject_uuid)}`)
+                    .join(' · ')}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
 
 function Invites({
   orgId,
-  invites,
   onError,
 }: {
   orgId: number;
-  invites: Array<{ id: number; code: string; expires_at: string; max_uses: number; uses: number }>;
   onError: (e: { message: string }) => void;
 }) {
+  const { data: invites = [] } = useOrgInvites(orgId, true);
   const mint = useMintInvite(orgId);
   const revoke = useRevokeInvite(orgId);
   const [days, setDays] = useState(7);

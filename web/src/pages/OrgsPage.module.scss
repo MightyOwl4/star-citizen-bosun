@@ -11,15 +11,8 @@
 }
 
 .title {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
   margin: 0;
-  font-size: 1.3rem;
-}
-
-.titleIcon {
-  color: var(--accent);
+  font-size: 1.05rem;
 }
 
 .empty {
