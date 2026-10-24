@@ -70,8 +70,10 @@ interface SubjectPick {
 interface EditRule {
   key: number;
   kind: 'include' | 'exclude' | 'reserve' | 'cap';
+  // the uuid only — the NAME resolves at render time, because baking
+  // it at load froze "(unknown)" whenever the lenses query beat the
+  // catalog queries to the editor (direct-landing race)
   subjectUuid: string | null;
-  subjectName: string | null;
   unit: 'scu' | 'count' | null;
   qMin: string;
   qMax: string;
@@ -145,12 +147,11 @@ const GROUPS = [
   { key: 'hand', title: 'Harvestables (hand & ROC)' },
 ] as const;
 
-function fromRows(rows: LensRuleRow[], nameOf: (uuid: string) => string, keyFrom: number): EditRule[] {
+function fromRows(rows: LensRuleRow[], keyFrom: number): EditRule[] {
   return rows.map((r, i) => ({
     key: keyFrom + i,
     kind: r.kind,
     subjectUuid: r.subject_uuid,
-    subjectName: r.subject_uuid ? nameOf(r.subject_uuid) : null,
     unit: r.unit,
     qMin: r.quality_min === null ? '' : String(r.quality_min),
     qMax: r.quality_max === null ? '' : String(r.quality_max),
@@ -200,7 +201,8 @@ function LensPrimer() {
           first, up to its budget), hide pulls it back, cap ceilings how much of the
           matching stock may leave. The chain always runs to the end; what stands then is
           what the lens exposes. A rule marked <strong>break</strong> ends the chain early
-          for the stock it matches.
+          for the stock it matches — and gates everything below it, “keep” rules
+          included, despite their queue-jumping.
         </li>
       </ol>
     </>
@@ -257,12 +259,11 @@ function ShareDialog({
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  // a one-off is the quick, throwaway flow: no name typed → it wears
-  // the lens's own name
-  const fallbackName = lensName.slice(0, MAX_SHARE_NAME).trim() || 'one-off';
+  // the name is optional: empty wears the lens's own name (the
+  // placeholder says so by BEING it)
+  const fallbackName = lensName.slice(0, MAX_SHARE_NAME).trim() || 'share';
   const submit = () => {
-    const n = shareName.trim() || (oneOff ? fallbackName : '');
-    if (n === '') return;
+    const n = shareName.trim() || fallbackName;
     if (share === null) {
       createShare.mutate(
         {
@@ -336,16 +337,16 @@ function ShareDialog({
         <input
           className={styles.nameInput}
           placeholder={fallbackName}
-          title={oneOff ? 'optional — empty takes the lens name' : 'the link’s name in the side column'}
+          title="the link’s name in the side column — optional, empty takes the lens name"
           maxLength={MAX_SHARE_NAME}
           value={shareName}
           onChange={(e) => setShareName(e.target.value)}
         />
         <textarea
           className={styles.descInput}
-          placeholder="description (optional) — shown to whoever opens the link"
+          placeholder="note to visitors (optional) — timezone, availability, trade minimums…"
           maxLength={500}
-          rows={2}
+          rows={8}
           value={desc}
           onChange={(e) => setDesc(e.target.value)}
         />
@@ -455,11 +456,7 @@ function ShareDialog({
             ))}
           <span className={styles.spacer} />
           {err && <span className={styles.error}>{(err as Error).message}</span>}
-          <button
-            className={styles.saveBtn}
-            disabled={busy || (shareName.trim() === '' && !oneOff)}
-            onClick={submit}
-          >
+          <button className={styles.saveBtn} disabled={busy} onClick={submit}>
             {share === null ? 'Create link' : 'Save'}
           </button>
         </div>
@@ -528,7 +525,7 @@ export function LensesPage() {
   useEffect(() => {
     if (selected === null || loadedFor.current === selected.id) return;
     loadedFor.current = selected.id;
-    const edit = fromRows(storedRules, nameOf, nextKey.current);
+    const edit = fromRows(storedRules, nextKey.current);
     nextKey.current += edit.length;
     setName(selected.name);
     setRules(edit);
@@ -664,7 +661,11 @@ export function LensesPage() {
   const ruleName = (i: number): string => {
     const r = rules[i];
     if (!r) return `#${i + 1}`;
-    const bits = [`#${i + 1}`, KIND_LABEL[r.kind], r.subjectName ?? 'everything'];
+    const bits = [
+      `#${i + 1}`,
+      KIND_LABEL[r.kind],
+      r.subjectUuid ? nameOf(r.subjectUuid) : 'everything',
+    ];
     if (r.qMin !== '') bits.push(`q≥${r.qMin}`);
     if (r.qMax !== '') bits.push(`q≤${r.qMax}`);
     if (r.cap !== '') bits.push(`×${r.cap}`);
@@ -680,7 +681,6 @@ export function LensesPage() {
         key: nextKey.current++,
         kind,
         subjectUuid: null,
-        subjectName: null,
         unit: null,
         qMin: '',
         qMax: '',
@@ -915,10 +915,10 @@ export function LensesPage() {
                           className={styles.picked}
                           title="match everything instead"
                           onClick={() =>
-                            patch(r.key, { subjectUuid: null, subjectName: null, unit: null, query: '' })
+                            patch(r.key, { subjectUuid: null, unit: null, query: '' })
                           }
                         >
-                          {r.subjectName} ✕
+                          {nameOf(r.subjectUuid)} ✕
                         </button>
                       ) : (
                         <Autocomplete
@@ -931,7 +931,6 @@ export function LensesPage() {
                           onPick={(c) =>
                             patch(r.key, {
                               subjectUuid: c.uuid,
-                              subjectName: c.name,
                               unit: c.unit,
                               query: '',
                             })
@@ -1167,8 +1166,8 @@ export function LensesPage() {
                               <StepLine label={ruleName(i)} step={s} unit={unit} />
                             </li>
                           );
-                        const skipped =
-                          brokeAt !== null && i > brokeAt && r.kind !== 'reserve';
+                        // break gates keeps below it too (2026-10-24)
+                        const skipped = brokeAt !== null && i > brokeAt;
                         return (
                           <li key={r.key} className={styles.chainMiss}>
                             <span className={styles.chainRule}>{ruleName(i)}</span> —{' '}
@@ -1187,7 +1186,8 @@ export function LensesPage() {
               })
             )}
             <p className={styles.chainFoot}>
-              rules as edited · keeps run first · the chain reads top to bottom
+              rules as edited · keeps run first · break gates all below it · the chain
+              reads top to bottom
             </p>
           </div>
         </div>

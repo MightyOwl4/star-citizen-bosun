@@ -8,7 +8,10 @@
  * Model (chain semantics since 00064): `keep` (reserve) rules always
  * run first — each withholds matching stock best-quality-first
  * within its window, up to its quantity (uncapped = everything it
- * matches). Then the chain: expose/hide/cap rules apply IN ORDER and
+ * matches). One exception: a keep sitting BELOW a `final` (break)
+ * rule that matches the stock never touches it — break gates
+ * everything under it, queue-jumpers included, or a keep three rows
+ * down would quietly hollow out "expose and stop here". Then the chain: expose/hide/cap rules apply IN ORDER and
  * each matching rule transforms the row's running state — expose
  * moves private stock out (best quality first, up to the rule's own
  * budget), hide pulls exposed stock back, cap trims the matching
@@ -174,12 +177,23 @@ export function lensExposure(
         a.holdingId - b.holdingId,
     );
 
-  // keeps first, in their own document order
+  // where the chain breaks per row (first matching final chain rule,
+  // document order) — precomputed because keeps jump the queue, yet a
+  // keep BELOW a break must leave that stock alone. Matching is pure
+  // (subject + window), so this equals what the chain walk decides.
+  const breakIdx = new Map<number, number>();
+  for (const row of rows) {
+    const b = rules.findIndex((r) => r.kind !== 'reserve' && r.final === true && matches(r, row));
+    breakIdx.set(row.holdingId, b === -1 ? Infinity : b);
+  }
+
+  // keeps first, in their own document order — but never past a break
   rules.forEach((r, ri) => {
     if (r.kind !== 'reserve') return;
     let want = r.maxQuantity ?? Infinity;
     for (const row of rows) {
       if (want <= 0) break;
+      if (ri > breakIdx.get(row.holdingId)!) continue;
       if (row.left <= 0 || !matches(r, row)) continue;
       const take = Math.min(row.left, want);
       row.left = round2(row.left - take);

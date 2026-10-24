@@ -70,7 +70,10 @@ rules against the 30-rule cap):
   with the org, trade the rest through another lens.
 - **break** (a flag on any chain rule) — the targeted early exit:
   stock the flagged rule matches is decided there; rules below never
-  touch it. No deeper rule-engine machinery than this, ever.
+  touch it — **keeps included** (refined 2026-10-24: keeps jump the
+  queue, but never over a break above them, or a keep three rows
+  down would hollow out "expose and stop here"). No deeper
+  rule-engine machinery than this, ever.
 
 Rules are relational rows, not freeform text. Every touch is
 recorded in the engine's `trace` — clicking a preview cell shows
