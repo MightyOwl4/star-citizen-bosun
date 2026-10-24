@@ -30,6 +30,11 @@ mining → refinery → storage → transfer:
   (github.com/KrovaxCode/SCMDB_DATA; scmdb.net itself challenges
   datacenter IPs) — `npm run sync:crafting` refreshes crafting in place
   between wiki builds.
+- `admin/` — LOCAL-ONLY ops/moderation console (Vite + React ui, tiny
+  Express+pg api in one container): user search/stats, share-link
+  listings, the moderation-runbook actions as buttons. No auth by
+  design — it runs with the owner's DATABASE_URL on 127.0.0.1 and is
+  never deployed. `docker compose up` in `admin/` (ui :8701).
 - `docs/` — brand/design artifacts (palette.html — the four official
   themes, logo-prototypes.html).
 

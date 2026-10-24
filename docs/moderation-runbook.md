@@ -7,6 +7,12 @@ and ship shares (`/s/:slug`, table `fleet_share`). Reports arrive in
 the [support Discord](https://discord.gg/T8fceZxsze); the terms page's
 "Shared content" clause is the policy being enforced.
 
+**The comfortable path is the local admin console** (`admin/` —
+`docker compose up` with DATABASE_URL exported, see its README): every
+action below is a button there, with user search and share listings
+around it. The raw SQL stays here as the fallback and the reference
+for what the buttons do.
+
 All actions below run against hosted **prod** with the usual drill —
 never echo the URL:
 

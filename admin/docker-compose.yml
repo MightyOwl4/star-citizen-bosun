@@ -1,0 +1,20 @@
+name: bosun-admin
+
+# LOCAL-ONLY admin console — no auth by design, never deploy it.
+# One container runs both the api (:8700) and the vite ui (:8701);
+# DATABASE_URL comes from the shell, e.g.
+#   export DATABASE_URL="$(sed -n 's/^DATABASE_URL=//p' ../tools/data-sync/.env.hosted | tr -d '\r')"
+#   docker compose up
+services:
+  admin:
+    image: node:24
+    working_dir: /repo/admin
+    command: sh -c "npm install && npm run dev"
+    volumes:
+      - ..:/repo
+    ports:
+      - "127.0.0.1:8700:8700"
+      - "127.0.0.1:8701:8701"
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?export DATABASE_URL first — see admin/README.md}
+      NPM_CONFIG_UPDATE_NOTIFIER: "false"
