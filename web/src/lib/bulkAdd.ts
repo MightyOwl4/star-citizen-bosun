@@ -5,7 +5,7 @@
  * (subject, quality) rows by summing quantities.
  */
 import type { UpsertHoldingInput } from '@/lib/api/materials';
-import { round2 } from '@/lib/quantity';
+import { round3 } from '@/lib/quantity';
 
 export type BulkUnitMode = 'scu' | 'cscu';
 
@@ -40,14 +40,14 @@ export function buildBulkPayloads(
     const key = `${e.subject.kind}:${e.subject.uuid}:${e.quality}`;
     const existing = merged.get(key);
     if (existing) {
-      existing.quantity = round2(existing.quantity + quantity);
+      existing.quantity = round3(existing.quantity + quantity);
     } else {
       merged.set(key, {
         material_uuid: isMaterial ? e.subject.uuid : null,
         item_uuid: isMaterial ? null : e.subject.uuid,
         location_uuid: locationUuid,
         quality: e.quality,
-        quantity: round2(quantity),
+        quantity: round3(quantity),
         unit: isMaterial ? 'scu' : 'count',
         recorded_build: recordedBuild,
       });

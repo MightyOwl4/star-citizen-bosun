@@ -15,7 +15,7 @@ import { TierTable } from '@/components/TierTable/TierTable';
 import { formatAuec, formatAuecShort } from '@/lib/auec';
 import { displayMaterialName, elementCodeFor } from '@/lib/elementCodes';
 import { usePreferences } from '@/app/settings';
-import { round2 } from '@/lib/quantity';
+import { round3 } from '@/lib/quantity';
 import { resolveScanSignature } from '@/lib/scanSignatures';
 import {
   assessHoldings,
@@ -87,7 +87,7 @@ export function TradeMarketView({
     });
     if (!excludeReserved) return filtered;
     return filtered.flatMap((h) => {
-      const left = round2(Number(h.quantity) - (reserved.get(h.id) ?? 0));
+      const left = round3(Number(h.quantity) - (reserved.get(h.id) ?? 0));
       return left > 0 ? [{ ...h, quantity: left }] : [];
     });
   }, [holdings, qMin, qMax, excludeReserved, reserved]);

@@ -55,7 +55,7 @@ import {
 } from '@/lib/lensExposure';
 import { craftingFamilyFor, rawForMap } from '@/lib/materialFamily';
 import { tierIndexFor } from '@/lib/quality';
-import { formatQty, round2 } from '@/lib/quantity';
+import { formatQty, round3 } from '@/lib/quantity';
 import type { HoldingRow } from '@/types/materials';
 import { StorageTabs } from './StorageTabs';
 import { WtsDialog } from './WtsDialog';
@@ -613,8 +613,8 @@ export function LensesPage() {
         header: displayMaterialName(r.material.name),
         perTier: r.perTier.map((cell, tier) => {
           if (cell === null) return null;
-          const exposed = round2(exposedByCell.get(`${r.material.uuid}:${tier}`) ?? 0);
-          const held = round2(cell.quantity);
+          const exposed = round3(exposedByCell.get(`${r.material.uuid}:${tier}`) ?? 0);
+          const held = round3(cell.quantity);
           const verdict = exposed <= 0 ? 'none' : exposed >= held ? 'full' : 'part';
           return {
             // the switch flips what the numbers mean; the verdict
@@ -631,8 +631,8 @@ export function LensesPage() {
           };
         }),
         total: showFiltered
-          ? round2(exposedByMaterial.get(r.material.uuid) ?? 0)
-          : round2(r.total),
+          ? round3(exposedByMaterial.get(r.material.uuid) ?? 0)
+          : round3(r.total),
         unit: r.unit,
       },
     }));

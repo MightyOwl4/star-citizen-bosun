@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { ApertureIcon } from '@/components/Icons/Icons';
 import { formatAuecShort } from '@/lib/auec';
 import { QUALITY_BRACKETS, tierTitle } from '@/lib/quality';
-import { formatQty, round2 } from '@/lib/quantity';
+import { formatQty, round3 } from '@/lib/quantity';
 import styles from './TierTable.module.scss';
 
 // Highest quality first — the tiers players chase lead the table.
@@ -213,7 +213,7 @@ export function TierTable({
                       className={styles.reservedLine}
                       title="reserved by wishlist plans"
                     >
-                      <LockIcon /> {formatQty(round2(row.reservedTotal))}
+                      <LockIcon /> {formatQty(round3(row.reservedTotal))}
                     </span>
                   )}
                 </td>

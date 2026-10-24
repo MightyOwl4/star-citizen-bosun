@@ -5,7 +5,7 @@
  */
 import { patchOf } from '@/lib/patch';
 import { QUALITY_BRACKETS, tierIndexFor, uexBracketFor } from '@/lib/quality';
-import { round2 } from '@/lib/quantity';
+import { round3 } from '@/lib/quantity';
 import type { HoldingRow, TransitCargoRow } from '@/types/materials';
 import type { CommodityAvgRow, MarketEstimateRow, MarketPriceRow } from '@/types/trade';
 
@@ -254,10 +254,10 @@ export function assessHoldings(
     };
     rows.set(subjectUuid, row);
     const qty = Number(h.quantity);
-    row.totalQuantity = round2(row.totalQuantity + qty);
+    row.totalQuantity = round3(row.totalQuantity + qty);
     const bucket = row.buckets.find((b) => b.quality === h.quality);
     if (bucket) {
-      bucket.quantity = round2(bucket.quantity + qty);
+      bucket.quantity = round3(bucket.quantity + qty);
       bucket.value = bucket.price.unitPrice === null
         ? null
         : Math.round(bucket.quantity * bucket.price.unitPrice);
@@ -371,7 +371,7 @@ export function planCargoDecrements(
   picks: CargoPick[],
 ): Array<{ id: number; quantity: number | null }> {
   return picks.map((p) => {
-    const rest = round2(Number(p.cargo.quantity) - p.take);
+    const rest = round3(Number(p.cargo.quantity) - p.take);
     return { id: p.cargo.id, quantity: rest > 0 ? rest : null };
   });
 }

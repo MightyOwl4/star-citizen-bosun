@@ -16,7 +16,7 @@ import type { EdgeRow, ItemRow, MaterialRow } from '@/types/crafting';
 import { craftingFamilyFor, isShopRefined, rawForMap } from '@/lib/materialFamily';
 import { tierIndexFor } from '@/lib/quality';
 import { SHOP_QUALITY } from '@/lib/specialTiers';
-import { round2 } from '@/lib/quantity';
+import { round3 } from '@/lib/quantity';
 
 function unwrap<T>(result: { data: T | null; error: { message: string } | null }): T {
   if (result.error) throw new Error(result.error.message);
@@ -156,7 +156,7 @@ export function useUpsertHolding() {
         p_item_uuid: input.item_uuid,
         p_location_uuid: input.location_uuid,
         p_quality: input.quality,
-        p_quantity: round2(input.quantity),
+        p_quantity: round3(input.quantity),
         p_unit: input.unit,
         p_recorded_build: input.recorded_build,
       }), { channel: 'added' });
@@ -175,7 +175,7 @@ export function useSetHolding() {
     mutationFn: async ({ id, quantity, quality }: { id: number; quantity: number; quality?: number | null }) => {
       const { error } = await supabase.rpc('set_holding', {
         p_id: id,
-        p_quantity: round2(quantity),
+        p_quantity: round3(quantity),
         p_quality: quality ?? null,
       });
       if (error) throw new Error(error.message);
@@ -192,7 +192,7 @@ export function useSetHoldingQuantity() {
       unwrap(
         await supabase
           .from('holdings')
-          .update({ quantity: round2(quantity) })
+          .update({ quantity: round3(quantity) })
           .eq('id', id)
           .select('id'),
       );

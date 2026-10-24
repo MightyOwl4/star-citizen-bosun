@@ -21,7 +21,7 @@
  * fabricator model — the quantity-weighted blend of the mix; missing
  * units count at the goal quality (that is what you would buy).
  */
-import { round2 } from '@/lib/quantity';
+import { round3 } from '@/lib/quantity';
 
 export interface AllocSlot {
   ordinal: number;
@@ -192,7 +192,7 @@ export function slotSteps(def: AllocSlot, alloc: SlotAllocation): SlotStep[] {
   const stops = clickStops(def);
   return stops.map((quality, i) => {
     const next = stops[i + 1] ?? Infinity;
-    const usable = round2(
+    const usable = round3(
       alloc.reserved
         .filter((r) => r.quality >= quality)
         .reduce((acc, r) => acc + r.qty, 0),
@@ -200,9 +200,9 @@ export function slotSteps(def: AllocSlot, alloc: SlotAllocation): SlotStep[] {
     return {
       quality,
       usable,
-      missing: round2(Math.max(0, alloc.required - usable)),
+      missing: round3(Math.max(0, alloc.required - usable)),
       anchored: alloc.reserved.some((r) => r.quality === quality),
-      reservedAt: round2(
+      reservedAt: round3(
         alloc.reserved
           .filter((r) => r.quality >= quality && r.quality < next)
           .reduce((acc, r) => acc + r.qty, 0),
@@ -235,15 +235,15 @@ export function dynamicStep(def: AllocSlot, alloc: SlotAllocation): DynamicStep 
   if (alloc.reserved.length === 0 || alloc.required <= 0) return null;
   const byQuality = new Map<number, number>();
   for (const r of alloc.reserved) {
-    byQuality.set(r.quality, round2((byQuality.get(r.quality) ?? 0) + r.qty));
+    byQuality.set(r.quality, round3((byQuality.get(r.quality) ?? 0) + r.qty));
   }
   const mix = [...byQuality.entries()]
     .map(([quality, qty]) => ({ quality, qty }))
     .sort((a, b) => b.quality - a.quality);
   if (mix.length === 1 && clickStops(def).includes(mix[0].quality)) return null;
-  // round2 the sum — 0.58 + 0.1 is 0.6799999… in floats, and a full
+  // round3 the sum — 0.58 + 0.1 is 0.6799999… in floats, and a full
   // reservation must read coverage 1, not 0.99999 (amber "100%" bug)
-  const total = round2(mix.reduce((acc, m) => acc + m.qty, 0));
+  const total = round3(mix.reduce((acc, m) => acc + m.qty, 0));
   return {
     quality: Math.round(mix.reduce((acc, m) => acc + m.quality * m.qty, 0) / total),
     mix,
@@ -305,7 +305,7 @@ export function allocateWishlist(
   for (const [subject, list] of claims) {
     const rows = bySubject.get(subject) ?? [];
     for (const { entry, slot } of list) {
-      const required = round2(slot.qtyPerUnit * entry.count);
+      const required = round3(slot.qtyPerUnit * entry.count);
       const pick = picks?.get(slot.ordinal);
       const eligible =
         pick !== undefined
@@ -329,10 +329,10 @@ export function allocateWishlist(
         if (need <= 0) break;
         const avail = remaining.get(r.id) ?? 0;
         if (avail <= 0) continue;
-        const take = round2(Math.min(avail, need));
-        remaining.set(r.id, round2(avail - take));
+        const take = round3(Math.min(avail, need));
+        remaining.set(r.id, round3(avail - take));
         reserved.push({ holdingId: r.id, quality: r.quality ?? slot.min, qty: take });
-        need = round2(need - take);
+        need = round3(need - take);
       }
       const missing = Math.max(0, need);
       const target = slot.max;
@@ -344,7 +344,7 @@ export function allocateWishlist(
         unit: slot.unit,
         required,
         reserved,
-        reservedTotal: round2(required - missing),
+        reservedTotal: round3(required - missing),
         missing,
         targetQuality: target,
         blendedQuality: blend(reserved, missing, target, required),
@@ -386,8 +386,8 @@ function projectClicks(entry: AllocEntry, slots: SlotAllocation[]): ClickProject
       const stops = stopsPerSlot[i];
       const target = stops[Math.min(k, stops.length - 1)];
       const usableRes = alloc.reserved.filter((r) => r.quality >= target);
-      const usable = round2(usableRes.reduce((acc, r) => acc + r.qty, 0));
-      const missing = round2(Math.max(0, alloc.required - usable));
+      const usable = round3(usableRes.reduce((acc, r) => acc + r.qty, 0));
+      const missing = round3(Math.max(0, alloc.required - usable));
       return {
         ordinal: slot.ordinal,
         subjectUuid: slot.subjectUuid,
@@ -485,9 +485,9 @@ export function planCraftBatch(
       for (const p of pool) {
         if (need <= 0) break;
         if (p.left <= 0) continue;
-        const take = round2(Math.min(p.left, need));
-        p.left = round2(p.left - take);
-        need = round2(need - take);
+        const take = round3(Math.min(p.left, need));
+        p.left = round3(p.left - take);
+        need = round3(need - take);
         takes.push({ holdingId: p.holdingId, take });
       }
       units.push({ ordinal: def.ordinal, name: def.name, unit: def.unit, quality, takes });

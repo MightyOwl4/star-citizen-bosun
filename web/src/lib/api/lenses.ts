@@ -20,7 +20,7 @@ import {
   type LensRuleSpec,
 } from '@/lib/lensExposure';
 import { queryKeys } from '@/lib/query';
-import { round2 } from '@/lib/quantity';
+import { round3 } from '@/lib/quantity';
 import { currentUserId } from '@/lib/session';
 import { supabase } from '@/lib/supabase/client';
 
@@ -200,7 +200,7 @@ export function toRuleSpecs(rules: LensRuleRow[], lensId: number): LensRuleSpec[
       subjectUuid: r.subject_uuid,
       qualityMin: r.quality_min,
       qualityMax: r.quality_max,
-      maxQuantity: r.max_quantity === null ? null : round2(Number(r.max_quantity)),
+      maxQuantity: r.max_quantity === null ? null : round3(Number(r.max_quantity)),
       final: r.is_final,
     }));
 }
