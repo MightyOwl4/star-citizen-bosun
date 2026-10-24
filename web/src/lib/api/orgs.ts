@@ -602,6 +602,216 @@ export function useConfirmPledge(orgId: number | null) {
   });
 }
 
+// ---- org lenses (00072: lenses rows with org_id, the whole 021 stack) ----
+
+export interface OrgLensRow {
+  id: number;
+  org_id: number;
+  name: string;
+  kind: string;
+  position: number;
+  created_at: string;
+}
+
+export interface OrgLensData {
+  lenses: OrgLensRow[];
+  /** the same lens_rules shape the personal editor speaks */
+  rules: Array<{
+    id: number;
+    lens_id: number;
+    kind: 'include' | 'exclude' | 'reserve' | 'cap';
+    subject_uuid: string | null;
+    quality_min: number | null;
+    quality_max: number | null;
+    max_quantity: number | null;
+    unit: 'scu' | 'count' | null;
+    is_final: boolean;
+    position: number;
+  }>;
+}
+
+export const MAX_ORG_LENSES = 5;
+
+export function useOrgLenses(orgId: number | null) {
+  return useQuery({
+    queryKey: queryKeys.org.lenses(orgId ?? 0),
+    enabled: orgId !== null,
+    queryFn: async (): Promise<OrgLensData> => {
+      const lenses = await fetchAllPages<OrgLensRow>((from, to) =>
+        supabase
+          .from('lenses')
+          .select('id, org_id, name, kind, position, created_at')
+          .eq('org_id', orgId!)
+          .order('position')
+          .order('id')
+          .range(from, to),
+      );
+      const ids = lenses.map((l) => l.id);
+      if (ids.length === 0) return { lenses, rules: [] };
+      const rules = await fetchAllPages<OrgLensData['rules'][number]>((from, to) =>
+        supabase
+          .from('lens_rules')
+          .select('id, lens_id, kind, subject_uuid, quality_min, quality_max, max_quantity, unit, is_final, position')
+          .in('lens_id', ids)
+          .order('lens_id')
+          .order('position')
+          .order('id')
+          .range(from, to),
+      );
+      return { lenses, rules };
+    },
+  });
+}
+
+export function useCreateOrgLens(orgId: number | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ name, position }: { name: string; position: number }) => {
+      unwrap(
+        await supabase
+          .from('lenses')
+          .insert({ org_id: orgId!, name, position })
+          .select('id'),
+      );
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.org.lenses(orgId ?? 0) }),
+  });
+}
+
+export function useDeleteOrgLens(orgId: number | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => {
+      unwrap(await supabase.from('lenses').delete().eq('id', id).select('id'));
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.org.lenses(orgId ?? 0) });
+      void qc.invalidateQueries({ queryKey: queryKeys.org.lensShares(orgId ?? 0) });
+    },
+  });
+}
+
+/** the personal editor's save idiom (insert new rules, drop old ids) */
+export function useSaveOrgLens(orgId: number | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      lensId,
+      name,
+      rules,
+      oldRuleIds,
+    }: {
+      lensId: number;
+      name: string;
+      rules: Array<Omit<OrgLensData['rules'][number], 'id' | 'lens_id' | 'position'>>;
+      oldRuleIds: number[];
+    }) => {
+      unwrap(await supabase.from('lenses').update({ name }).eq('id', lensId).select('id'));
+      if (rules.length > 0) {
+        unwrap(
+          await supabase
+            .from('lens_rules')
+            .insert(rules.map((r, i) => ({ ...r, lens_id: lensId, position: i })))
+            .select('id'),
+        );
+      }
+      if (oldRuleIds.length > 0) {
+        unwrap(await supabase.from('lens_rules').delete().in('id', oldRuleIds).select('id'));
+      }
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.org.lenses(orgId ?? 0) }),
+  });
+}
+
+/** org-lens share links (any owner manages all of them) */
+export function useOrgLensShares(orgId: number | null, lensIds: number[]) {
+  return useQuery({
+    queryKey: queryKeys.org.lensShares(orgId ?? 0),
+    enabled: orgId !== null && lensIds.length > 0,
+    queryFn: async () => {
+      const r = await supabase
+        .from('lens_shares')
+        .select('id, lens_id, name, live, one_off, slug, snapshot_at, consumed_at, recorded_build, payload, game_version_id, created_at')
+        .in('lens_id', lensIds)
+        .order('lens_id')
+        .order('id');
+      if (r.error) throw new Error(r.error.message);
+      return (r.data ?? []) as Array<{
+        id: number;
+        lens_id: number;
+        name: string;
+        live: boolean;
+        one_off: boolean;
+        slug: string;
+        snapshot_at: string;
+        consumed_at: string | null;
+        recorded_build: string | null;
+        payload: { rows: Array<{ subject_uuid: string; quality: number | null; quantity: number; unit: string }> };
+        game_version_id: number | null;
+        created_at: string;
+      }>;
+    },
+  });
+}
+
+export function useCreateOrgLensShare(orgId: number | null) {
+  const qc = useQueryClient();
+  const userId = currentUserId();
+  return useMutation({
+    mutationFn: async (share: {
+      lens_id: number;
+      name: string;
+      live: boolean;
+      one_off: boolean;
+      payload: unknown;
+      game_version_id: number | null;
+      recorded_build: string | null;
+    }) => {
+      unwrap(
+        await supabase
+          .from('lens_shares')
+          .insert({ ...share, user_id: userId, slug: makeSlug() })
+          .select('id'),
+      );
+    },
+    onSuccess: () =>
+      void qc.invalidateQueries({ queryKey: queryKeys.org.lensShares(orgId ?? 0) }),
+  });
+}
+
+export function useUpdateOrgLensShare(orgId: number | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      id,
+      patch,
+    }: {
+      id: number;
+      patch: {
+        payload?: unknown;
+        snapshot_at?: string;
+        game_version_id?: number | null;
+        recorded_build?: string | null;
+      };
+    }) => {
+      unwrap(await supabase.from('lens_shares').update(patch).eq('id', id).select('id'));
+    },
+    onSuccess: () =>
+      void qc.invalidateQueries({ queryKey: queryKeys.org.lensShares(orgId ?? 0) }),
+  });
+}
+
+export function useDeleteOrgLensShare(orgId: number | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => {
+      unwrap(await supabase.from('lens_shares').delete().eq('id', id).select('id'));
+    },
+    onSuccess: () =>
+      void qc.invalidateQueries({ queryKey: queryKeys.org.lensShares(orgId ?? 0) }),
+  });
+}
+
 export interface OrgNotices {
   /** hand-overs waiting on MY confirmation (I lead those entries) */
   awaitingConfirm: number;

@@ -74,6 +74,9 @@ export function useLenses() {
         supabase
           .from('lenses')
           .select('id, name, kind, position, created_at')
+          // PERSONAL lenses only — RLS also serves org lenses (00072),
+          // which have their own surface on the org page
+          .is('org_id', null)
           .order('position')
           .order('id')
           .range(from, to),

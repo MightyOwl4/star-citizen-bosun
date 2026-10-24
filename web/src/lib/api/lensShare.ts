@@ -97,9 +97,14 @@ export function useLensShares() {
   return useQuery({
     queryKey: queryKeys.lensShares(userId),
     queryFn: async (): Promise<LensShareRow[]> => {
+      // PERSONAL lens links only (the !inner filter): org-lens links
+      // (00072) are managed on the org page and kept live by
+      // OrgLensShareSync — feeding them personal stock here would be
+      // exactly the wrong payload
       const r = await supabase
         .from('lens_shares')
-        .select(SHARE_COLS)
+        .select(`${SHARE_COLS}, lenses!inner(org_id)`)
+        .is('lenses.org_id', null)
         .order('lens_id')
         .order('id');
       if (r.error) throw new Error(r.error.message);

@@ -72,7 +72,7 @@ the same commit, and is applied to hosted dev + prod on landing.
   `lens_shares` minting blocked for draft orgs; `shared_lens()`
   serves tombstone shape while the org is draft (links darken and
   revive with the computed state).
-- [ ] **T12 — Org lenses + shares UI**: LensesPage editor componentry
+- [x] **T12 — Org lenses + shares UI**: LensesPage editor componentry
   over the contributions pool; share controls (021 ShareControls)
   disabled-with-reason while draft; `LensShareSync` generalized so
   any owner's client refreshes live org links (paused while draft).

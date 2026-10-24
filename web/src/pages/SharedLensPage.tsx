@@ -34,8 +34,11 @@ export function SharedLensPage() {
   const { slug = '' } = useParams<{ slug: string }>();
   const { selected: fallbackVersion } = useGameVersion();
   const { data: answer, isPending } = useSharedLens(slug);
+  // a draft org's links are dark, not dead (022, 00072) — they revive
+  // when the org has two contributing members again
+  const draft = (answer as { draft?: boolean } | null)?.draft === true;
   const consumed = answer?.consumed ? answer : null;
-  const bundle = answer && !answer.consumed ? answer : null;
+  const bundle = answer && !answer.consumed && !draft ? answer : null;
   // the pinned catalog wins; the visitor's own selection is a fallback
   const version = bundle?.game_version ?? fallbackVersion;
   const versionId = version?.id ?? null;
@@ -117,6 +120,14 @@ export function SharedLensPage() {
   };
 
   if (isPending) return <Loading label="loading the list …" />;
+  if (draft) {
+    return (
+      <p className={styles.hint}>
+        This organisation&rsquo;s share links are paused while it has fewer
+        than two contributing members. Check back later. <Link to="/">SC Bosun</Link>
+      </p>
+    );
+  }
   if (consumed) {
     return (
       <p className={styles.hint}>

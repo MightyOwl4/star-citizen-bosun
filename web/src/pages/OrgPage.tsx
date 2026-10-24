@@ -39,6 +39,7 @@ import { displayMaterialName } from '@/lib/elementCodes';
 import { round3 } from '@/lib/quantity';
 import { tierIndexFor } from '@/lib/quality';
 import { currentUserId } from '@/lib/session';
+import { OrgLenses } from './OrgLenses';
 import { OrgWishlist } from './OrgWishlist';
 import styles from './OrgPage.module.scss';
 
@@ -175,6 +176,7 @@ export function OrgPage() {
       <YourLens orgId={orgId} mine={mine} onError={fail} />
       <Inventory contributions={contributions} />
       <OrgWishlist orgId={orgId} mine={mine} members={members} isOwner={isOwner} onError={fail} />
+      <OrgLenses orgId={orgId} isOwner={isOwner} isDraft={isDraft} onError={fail} />
       <Roster
         orgId={orgId}
         members={members}

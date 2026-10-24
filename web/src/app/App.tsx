@@ -19,6 +19,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
 }
 import { LensShareSync } from '@/app/LensShareSync';
 import { OrgContributionSync } from '@/app/OrgContributionSync';
+import { OrgLensShareSync } from '@/app/OrgLensShareSync';
 import { HomePage } from '@/pages/HomePage';
 import { ChangelogPage } from '@/pages/ChangelogPage';
 import { CommoditiesPage } from '@/pages/CommoditiesPage';
@@ -73,6 +74,8 @@ export function App() {
       {userId && <LensShareSync key={`sync-${userId}`} />}
       {/* …and the org pools their attached lenses feed (022, 00069) */}
       {userId && <OrgContributionSync key={`orgsync-${userId}`} />}
+      {/* …and, as an org owner, the org lenses' live links (00072) */}
+      {userId && <OrgLensShareSync key={`orglenssync-${userId}`} />}
     <Routes key={userId}>
       <Route element={<Layout />}>
         <Route path="/" element={<HomePage />} />
