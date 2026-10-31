@@ -110,3 +110,11 @@ process priority.
   exists but is not for project work).
 - The desktop capture agent is Windows-only by design; ledger/web layers
   stay portable.
+
+## Keyboard stage hints (monsgeek-claude-pulse)
+
+When a spec, plan, or task stage concludes and needs my review before
+work can continue (spec drafted, clarifying questions posed, plan or
+tasks ready for sign-off, a task finished and awaiting acceptance),
+record it with the pulse-stage skill. Clear it when I have responded
+and work moves on.
