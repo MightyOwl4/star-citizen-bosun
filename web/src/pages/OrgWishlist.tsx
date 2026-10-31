@@ -435,25 +435,27 @@ function OrgEntryCardView({
               </span>
             );
           };
-          const pledgeBtn = canPledge && (
-            <button
-              type="button"
-              className={styles.act}
-              title={
-                line.remaining > 0
-                  ? 'pledge toward this material'
-                  : 'covered — pledge more or a higher tier'
-              }
-              onClick={() => onPledge(line)}
-            >
-              pledge
-            </button>
-          );
-
           if (def.max <= def.min) {
+            // precise slot: a small pledge button rides the name row
             return (
               <div key={s.ordinal} className={wl.slotRow}>
-                {nameCellFor(s.missing > 0 ? null : s.targetQuality, false)}
+                <span className={styles.nameWithPledge}>
+                  {nameCellFor(s.missing > 0 ? null : s.targetQuality, false)}
+                  {canPledge && (
+                    <button
+                      type="button"
+                      className={styles.pledgeMini}
+                      title={
+                        line.remaining > 0
+                          ? 'pledge toward this material'
+                          : 'covered — pledge more or a higher tier'
+                      }
+                      onClick={() => onPledge(line)}
+                    >
+                      pledge
+                    </button>
+                  )}
+                </span>
                 <span className={wl.slotTarget}>q{s.targetQuality}</span>
                 <span className={wl.slotHave}>
                   {fmt(s.reservedTotal, s.unit)} / {fmt(s.required, s.unit)}
@@ -461,7 +463,6 @@ function OrgEntryCardView({
                 <span className={s.missing > 0 ? wl.slotMissing : wl.slotOk}>
                   {s.missing > 0 ? `unpledged ${fmt(s.missing, s.unit)}` : 'pledged'}
                 </span>
-                {pledgeBtn}
               </div>
             );
           }
@@ -579,7 +580,6 @@ function OrgEntryCardView({
               <span className={wl.slotHave}>
                 {fmt(s.reservedTotal, s.unit)} / {fmt(s.required, s.unit)}
               </span>
-              {pledgeBtn}
             </div>
           );
         })}
