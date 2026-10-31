@@ -10,6 +10,14 @@
   button:not([class]) {
     @include mixins.btn-ghost;
   }
+
+  // ...and every bare select/input/textarea the app's control dress
+  // (checkboxes keep their native look)
+  select:not([class]),
+  textarea:not([class]),
+  input:not([class]):not([type='checkbox']):not([type='radio']) {
+    @include mixins.control;
+  }
 }
 
 // the one accent CTA per form (attach, mint, save)
@@ -129,6 +137,8 @@
 }
 
 .renameInput {
+  @include mixins.control;
+
   font-size: 1rem;
   min-width: 220px;
 }
@@ -153,10 +163,14 @@
 }
 
 .lensPick {
+  @include mixins.control;
+
   min-width: 180px;
 }
 
 .numInput {
+  @include mixins.control;
+
   width: 3.5rem;
 }
 
@@ -234,6 +248,8 @@
 }
 
 .profileTextarea {
+  @include mixins.control;
+
   resize: vertical;
 }
 

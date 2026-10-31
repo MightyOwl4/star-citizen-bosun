@@ -139,6 +139,8 @@
 }
 
 .qInput {
+  @include mixins.control;
+
   width: 4.5rem;
 }
 

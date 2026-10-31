@@ -8,6 +8,12 @@
   button:not([class]) {
     @include mixins.btn-ghost;
   }
+
+  select:not([class]),
+  textarea:not([class]),
+  input:not([class]):not([type='checkbox']):not([type='radio']) {
+    @include mixins.control;
+  }
 }
 
 .primaryBtn {
@@ -128,6 +134,8 @@
 }
 
 .input {
+  @include mixins.control;
+
   min-width: 200px;
 }
 

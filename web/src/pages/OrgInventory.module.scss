@@ -1,3 +1,5 @@
+@use '../styles/mixins';
+
 .section {
   display: flex;
   flex-direction: column;
@@ -15,6 +17,8 @@
 }
 
 .memberPick {
+  @include mixins.control;
+
   max-width: 180px;
 }
 

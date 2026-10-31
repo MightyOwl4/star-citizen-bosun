@@ -58,7 +58,12 @@
   color: var(--text-secondary);
 }
 
+// the lead select wears the same dress as the tier select next door
 .leadPick {
+  @include mixins.control;
+
+  width: auto;
+  padding: 1px var(--space-1);
   font-size: 0.8rem;
 }
 
@@ -171,6 +176,8 @@
 }
 
 .numInput {
+  @include mixins.control;
+
   width: 3.5rem;
 }
 
