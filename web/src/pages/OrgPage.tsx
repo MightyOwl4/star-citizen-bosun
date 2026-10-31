@@ -517,7 +517,7 @@ function Roster({
             <th>role</th>
             <th>state</th>
             <th title="what their lens currently exposes to the pool">exposing</th>
-            <th title="newest pool write">as of</th>
+            <th title="their lens's newest pool write — how fresh their exposed stock is">pool updated</th>
             <th>joined</th>
             {isOwner && <th aria-label="actions" />}
           </tr>
