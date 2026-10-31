@@ -1,8 +1,9 @@
 /**
  * One org (022), worn as tabs under the OrgsArea org row: Materials
  * (your attachment + the pool in the Materials tier-grid voice),
- * Wishlist, Contributors (the leaderboard), Lenses, and for owners
- * Members (roster, invites, force-detach) and Details carries the
+ * Wishlist, Contributors (the hero board — what members actually
+ * DELIVERED), Lenses, and for owners Members (roster with per-member
+ * lens exposure, invites, force-detach) and Details carries the
  * profile, rename and the danger zone. Draft status is computed from
  * the roster (fewer than two contributing members) and announced above
  * the tabs: a draft org's share links don't resolve. Destructive
@@ -159,9 +160,7 @@ export function OrgShell({ orgId, section }: { orgId: number; section: OrgSectio
       {section === 'wishlist' && (
         <OrgWishlist orgId={orgId} mine={mine} members={members} isOwner={isOwner} onError={fail} />
       )}
-      {section === 'contributors' && (
-        <Dashboard orgId={orgId} members={members} contributions={contributions} />
-      )}
+      {section === 'contributors' && <Contributors orgId={orgId} members={members} />}
       {section === 'lenses' && (
         <OrgLenses orgId={orgId} isOwner={isOwner} isDraft={isDraft} onError={fail} />
       )}
@@ -495,14 +494,19 @@ function Roster({
   const setRole = useSetMemberRole(orgId);
   const forceDetach = useDetachLens(orgId);
 
-  // per-member freshness: the newest write among their pool rows
-  const freshness = useMemo(() => {
-    const newest = new Map<number, string>();
+  // per-member pool stats: what their lens currently exposes (SCU for
+  // material lines, piece counts for item lines) and the newest write
+  const exposure = useMemo(() => {
+    const by = new Map<number, { scu: number; items: number; lines: number; asOf: string }>();
     for (const c of contributions) {
-      const seen = newest.get(c.member_id);
-      if (seen === undefined || c.updated_at > seen) newest.set(c.member_id, c.updated_at);
+      const r = by.get(c.member_id) ?? { scu: 0, items: 0, lines: 0, asOf: '' };
+      if (c.unit === 'scu') r.scu = round3(r.scu + Number(c.quantity));
+      else r.items += Number(c.quantity);
+      r.lines += 1;
+      if (c.updated_at > r.asOf) r.asOf = c.updated_at;
+      by.set(c.member_id, r);
     }
-    return newest;
+    return by;
   }, [contributions]);
 
   return (
@@ -511,7 +515,7 @@ function Roster({
       <ul className={styles.roster}>
         {members.map((m) => {
           const contributing = m.lens_id !== null;
-          const asOf = freshness.get(m.id);
+          const exp = exposure.get(m.id);
           const self = m.user_id === userId;
           return (
             <li key={m.id} className={styles.memberRow}>
@@ -524,8 +528,15 @@ function Roster({
                 <span className={contributing ? styles.contributing : styles.viewing}>
                   {contributing ? 'contributing' : 'viewing'}
                 </span>
-                {contributing && asOf !== undefined && (
-                  <span className={styles.joined} title="newest pool write">as of {fmtWhen(asOf)}</span>
+                {contributing && exp !== undefined && (
+                  <span className={styles.joined} title="what their lens currently exposes to the pool">
+                    exposing {formatQty(exp.scu)} SCU
+                    {exp.items > 0 && ` + ${exp.items} item${exp.items === 1 ? '' : 's'}`}
+                    {' '}across {exp.lines} line{exp.lines === 1 ? '' : 's'}
+                  </span>
+                )}
+                {contributing && exp !== undefined && exp.asOf !== '' && (
+                  <span className={styles.joined} title="newest pool write">as of {fmtWhen(exp.asOf)}</span>
                 )}
                 <span className={styles.joined}>since {fmtSince(m.joined_at)}</span>
               </span>
@@ -573,53 +584,50 @@ function Roster({
   );
 }
 
-/** the contribution dashboard (022): per member, current exposure and
- * confirmed delivery history — the same social-accountability loop as
- * the hero board, org-wide */
-function Dashboard({
-  orgId,
-  members,
-  contributions,
-}: {
-  orgId: number;
-  members: OrgMemberRow[];
-  contributions: OrgContributionRow[];
-}) {
+/** Contributors tab (022): the org-wide hero board — what each member
+ * has actually DELIVERED (lead-confirmed pledges off the wishlist),
+ * ranked. What a lens merely exposes lives on the Members roster. */
+function Contributors({ orgId, members }: { orgId: number; members: OrgMemberRow[] }) {
   const { data: pledges = [] } = useOrgPledges(orgId);
   const nameOf = useSubjectNames();
 
   const rows = useMemo(() => {
-    const byUser = new Map<string, { exposure: number; lines: number; delivered: number; recent: typeof pledges }>();
-    const rec = (uid: string) => {
-      const r = byUser.get(uid) ?? { exposure: 0, lines: 0, delivered: 0, recent: [] };
-      byUser.set(uid, r);
-      return r;
-    };
-    for (const c of contributions) {
-      const r = rec(c.user_id);
-      r.exposure = round3(r.exposure + Number(c.quantity));
-      r.lines += 1;
-    }
-    const confirmed = pledges
-      .filter((p) => p.status === 'confirmed')
-      .sort((a, b) => (b.confirmed_at ?? '').localeCompare(a.confirmed_at ?? ''));
-    for (const p of confirmed) {
-      const r = rec(p.user_id);
-      r.delivered = round3(r.delivered + Number(p.quantity));
-      if (r.recent.length < 3) r.recent.push(p);
+    const byUser = new Map<
+      string,
+      { scu: number; items: number; bySubject: Map<string, { qty: number; unit: 'scu' | 'count' }>; last: string }
+    >();
+    for (const p of pledges) {
+      if (p.status !== 'confirmed') continue;
+      const r = byUser.get(p.user_id) ?? { scu: 0, items: 0, bySubject: new Map(), last: '' };
+      const qty = Number(p.quantity);
+      if (p.unit === 'scu') r.scu = round3(r.scu + qty);
+      else r.items += qty;
+      const s = r.bySubject.get(p.subject_uuid) ?? { qty: 0, unit: p.unit };
+      s.qty = round3(s.qty + qty);
+      r.bySubject.set(p.subject_uuid, s);
+      const when = p.confirmed_at ?? '';
+      if (when > r.last) r.last = when;
+      byUser.set(p.user_id, r);
     }
     return members
       .map((m) => ({ member: m, stats: byUser.get(m.user_id) }))
-      .filter((x) => x.stats !== undefined);
-  }, [members, contributions, pledges]);
+      .filter(
+        (x): x is { member: OrgMemberRow; stats: NonNullable<typeof x.stats> } =>
+          x.stats !== undefined,
+      )
+      .sort((a, b) => b.stats.scu - a.stats.scu || b.stats.items - a.stats.items);
+  }, [members, pledges]);
 
   return (
     <section className={styles.section}>
-      <h2 className={styles.sectionTitle}>Contribution dashboard</h2>
+      <h2 className={styles.sectionTitle}>Hero board</h2>
+      <p className={styles.hint}>
+        Materials actually handed over to the org — pledges land here once
+        the wishlist lead confirms the delivery.
+      </p>
       {rows.length === 0 ? (
         <p className={styles.hint}>
-          Nothing to rank yet — this becomes the org's leaderboard once
-          lenses expose stock and pledges are delivered.
+          No deliveries yet — the first confirmed pledge starts the board.
         </p>
       ) : (
         <ul className={styles.roster}>
@@ -627,20 +635,18 @@ function Dashboard({
             <li key={member.id} className={styles.dashRow}>
               <span className={styles.memberHandle}>{member.handle ?? member.user_id.slice(0, 8)}</span>
               <span className={styles.dashStats}>
-                {stats!.lines > 0 && (
-                  <span>exposing {formatQty(stats!.exposure)} across {stats!.lines} line{stats!.lines === 1 ? '' : 's'}</span>
-                )}
-                {stats!.delivered > 0 && (
-                  <span className={styles.delivered}>delivered {formatQty(stats!.delivered)}</span>
-                )}
-              </span>
-              {stats!.recent.length > 0 && (
-                <span className={styles.dashRecent}>
-                  {stats!.recent
-                    .map((p) => `${formatQty(Number(p.quantity))} ${nameOf(p.subject_uuid)}`)
-                    .join(' · ')}
+                <span className={styles.delivered}>
+                  delivered {formatQty(stats.scu)} SCU
+                  {stats.items > 0 && ` + ${stats.items} item${stats.items === 1 ? '' : 's'}`}
                 </span>
-              )}
+                <span title="most recent confirmed delivery">last {fmtWhen(stats.last)}</span>
+              </span>
+              <span className={styles.dashRecent}>
+                {[...stats.bySubject.entries()]
+                  .sort((a, b) => b[1].qty - a[1].qty)
+                  .map(([uuid, s]) => `${formatQty(s.qty)} ${nameOf(uuid)}`)
+                  .join(' · ')}
+              </span>
             </li>
           ))}
         </ul>
