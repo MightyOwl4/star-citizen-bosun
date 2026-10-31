@@ -517,20 +517,8 @@ async function insertOrgWishlistEntry(orgId: number, entry: OrgWishlistEntryInpu
   );
 }
 
-export function useAddOrgWishlistEntry(orgId: number | null) {
-  const qc = useQueryClient();
-  const userId = currentUserId();
-  return useMutation({
-    mutationFn: async (entry: OrgWishlistEntryInput) =>
-      insertOrgWishlistEntry(orgId!, entry),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: queryKeys.org.wishlist(orgId ?? 0) });
-      void qc.invalidateQueries({ queryKey: queryKeys.orgNotices(userId) });
-    },
-  });
-}
-
-/** the crafting page's "+ Org" door: the org is picked at click time */
+/** the ONLY add door (crafting page's "+ Org" — goals are preset
+ * cards, never typed in on the org page): org picked at click time */
 export function useAddOrgWishlistEntryToOrg() {
   const qc = useQueryClient();
   const userId = currentUserId();

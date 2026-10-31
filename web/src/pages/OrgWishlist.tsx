@@ -13,7 +13,6 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
 import { TierMark } from '@/components/TierMark/TierMark';
 import {
   useBlueprints,
@@ -27,7 +26,6 @@ import {
 import { deductFromHoldings, holdingsChanged } from '@/lib/api/holdingsMutations';
 import { useAllQualityTiers, useHoldings } from '@/lib/api/materials';
 import {
-  useAddOrgWishlistEntry,
   useConfirmPledge,
   useHandOverPledge,
   useOrgContributions,
@@ -41,10 +39,8 @@ import {
   type OrgMemberRow,
   type OrgPledgeRow,
 } from '@/lib/api/orgs';
-import { useAllPresets, type WishlistPreset } from '@/lib/api/wishlist';
 import { useWishlistReservations } from '@/lib/api/reservations';
 import { evaluatePiecewise, formatDelta, modifierDelta } from '@/lib/craftQuality';
-import { fuzzyFilter } from '@/lib/fuzzy';
 import { orgWishlistCards, type OrgEntryCard, type OrgNeedLine } from '@/lib/orgNeeds';
 import { pledgeClaims } from '@/lib/orgPledges';
 import { formatQty, round3 } from '@/lib/quantity';
@@ -144,7 +140,15 @@ export function OrgWishlist({
       <h2 className={styles.sectionTitle}>Org wishlist</h2>
       {entries.length === 0 && (
         <p className={styles.hint}>
-          Nothing on the list{isOwner ? ' — add a crafting goal below.' : ' yet.'}
+          Nothing on the list yet
+          {isOwner ? (
+            <>
+              {' '}— goals are added from <Link to="/crafting">Crafting</Link>:
+              the &ldquo;+ Org&rdquo; button on a preset card puts it here.
+            </>
+          ) : (
+            '.'
+          )}
         </p>
       )}
 
@@ -207,8 +211,6 @@ export function OrgWishlist({
           ))}
         </ul>
       )}
-
-      {isOwner && <AddEntry orgId={orgId} entryCount={entries.length} onError={onError} />}
 
       {pledging !== null && (
         <PledgeDialog
@@ -735,149 +737,6 @@ function useDeductFromHoldings() {
       holdingsChanged(qc, userId);
     },
   });
-}
-
-/** the owner's add row: blueprint, then count / tier / one of YOUR
- * presets to snapshot onto the entry (00073) */
-function AddEntry({
-  orgId,
-  entryCount,
-  onError,
-}: {
-  orgId: number;
-  entryCount: number;
-  onError: (e: { message: string }) => void;
-}) {
-  const { selected: version } = useGameVersion();
-  const versionId = version?.id ?? null;
-  const { data: blueprints = [] } = useBlueprints(versionId);
-  const { data: items = [] } = useItems(versionId);
-  const { data: presets = [] } = useAllPresets();
-  const add = useAddOrgWishlistEntry(orgId);
-  const [query, setQuery] = useState('');
-  const [picked, setPicked] = useState<{ uuid: string; name: string; itemUuid: string } | null>(null);
-  const [presetId, setPresetId] = useState('');
-  const [count, setCount] = useState(1);
-  const [tier, setTier] = useState(1);
-
-  const named = useMemo(() => {
-    const itemName = new Map(items.map((i) => [i.uuid, i.name]));
-    return blueprints
-      .map((b) => ({
-        uuid: b.uuid,
-        itemUuid: b.output_item_uuid,
-        name: itemName.get(b.output_item_uuid) ?? '',
-      }))
-      .filter((b) => b.name !== '');
-  }, [blueprints, items]);
-  const hits = useMemo(
-    () => (query.trim() === '' ? [] : fuzzyFilter(query, named, (b) => b.name, 8)),
-    [named, query],
-  );
-  const myPresets = picked === null ? [] : presets.filter((p) => p.item_uuid === picked.itemUuid);
-
-  const snapshotOf = (p: WishlistPreset | undefined) =>
-    p === undefined
-      ? { preset_name: null, preset_mode: null, preset_values: null }
-      : {
-          preset_name: p.name,
-          preset_mode: p.mode,
-          preset_values: [...p.values.entries()].map(([ordinal, v]) => ({
-            ordinal,
-            min: v.min,
-            max: v.max,
-          })),
-        };
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (picked === null) return;
-    add.mutate(
-      {
-        blueprint_uuid: picked.uuid,
-        count,
-        tier,
-        lead_user_id: null,
-        position: entryCount,
-        ...snapshotOf(myPresets.find((p) => String(p.id) === presetId)),
-      },
-      {
-        onSuccess: () => {
-          setPicked(null);
-          setQuery('');
-          setPresetId('');
-          setCount(1);
-        },
-        onError,
-      },
-    );
-  };
-
-  return (
-    <form className={styles.addRow} onSubmit={submit}>
-      {picked === null ? (
-        <Autocomplete
-          placeholder="add a crafting goal…"
-          query={query}
-          onQuery={setQuery}
-          hits={hits}
-          keyOf={(b) => b.uuid}
-          renderHit={(b) => b.name}
-          onPick={(b) => {
-            setPicked(b);
-            setQuery(b.name);
-          }}
-        />
-      ) : (
-        <button
-          type="button"
-          className={styles.act}
-          title="pick another blueprint"
-          onClick={() => {
-            setPicked(null);
-            setQuery('');
-            setPresetId('');
-          }}
-        >
-          {picked.name} ✕
-        </button>
-      )}
-      <label className={styles.hint}>
-        ×
-        <input
-          type="number"
-          className={styles.numInput}
-          min={1}
-          value={count}
-          onChange={(e) => setCount(Math.max(1, Number(e.target.value)))}
-        />
-      </label>
-      <select value={tier} onChange={(e) => setTier(Number(e.target.value))}>
-        {TIER_LABEL.map((t, i) => (
-          <option key={t} value={i}>{t}</option>
-        ))}
-      </select>
-      {picked !== null && (
-        <select
-          value={presetId}
-          title="snapshot one of your craft presets onto this goal — members see its quality targets"
-          onChange={(e) => setPresetId(e.target.value)}
-        >
-          <option value="">T3 baseline</option>
-          {myPresets.map((p) => (
-            <option key={p.id} value={String(p.id)}>
-              {p.name} ({p.mode})
-            </option>
-          ))}
-        </select>
-      )}
-      {picked !== null && (
-        <button type="submit" className={styles.primaryBtn} disabled={add.isPending}>
-          add
-        </button>
-      )}
-    </form>
-  );
 }
 
 function PledgeDialog({

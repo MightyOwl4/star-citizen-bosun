@@ -169,18 +169,6 @@
   font-size: 0.85rem;
 }
 
-.addRow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.numInput {
-  @include mixins.control;
-
-  width: 3.5rem;
-}
-
 .dialogScrim {
   position: fixed;
   inset: 0;
