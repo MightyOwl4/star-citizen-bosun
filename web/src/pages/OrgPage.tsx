@@ -510,74 +510,103 @@ function Roster({
   return (
     <section className={styles.section}>
       <h2 className={styles.sectionTitle}>Members</h2>
-      <ul className={styles.roster}>
-        {members.map((m) => {
-          const contributing = m.lens_id !== null;
-          const exp = exposure.get(m.id);
-          const self = m.user_id === userId;
-          return (
-            <li key={m.id} className={styles.memberRow}>
-              <span className={styles.memberHandle}>
-                {m.handle ?? m.user_id.slice(0, 8)}
-                {self && <span className={styles.you}> (you)</span>}
-              </span>
-              <span className={styles.badges}>
-                {m.role === 'owner' && <span className={styles.roleBadge}>owner</span>}
-                <span className={contributing ? styles.contributing : styles.viewing}>
-                  {contributing ? 'contributing' : 'viewing'}
-                </span>
-                {contributing && exp !== undefined && (
-                  <span className={styles.joined} title="what their lens currently exposes to the pool">
-                    exposing {formatQty(exp.scu)} SCU
-                    {exp.items > 0 && ` + ${exp.items} item${exp.items === 1 ? '' : 's'}`}
-                    {' '}across {exp.lines} line{exp.lines === 1 ? '' : 's'}
-                  </span>
-                )}
-                {contributing && exp !== undefined && exp.asOf !== '' && (
-                  <span className={styles.joined} title="newest pool write">as of {fmtWhen(exp.asOf)}</span>
-                )}
-                <span className={styles.joined}>since {fmtSince(m.joined_at)}</span>
-              </span>
-              {isOwner && !self && (
-                <span className={styles.tools}>
-                  {m.role === 'member' ? (
-                    <button
-                      type="button"
-                      className={styles.act}
-                      onClick={() => setRole.mutate({ memberId: m.id, role: 'owner' }, { onError })}
-                    >
-                      promote
-                    </button>
+      <table className={styles.rosterTable}>
+        <thead>
+          <tr>
+            <th>member</th>
+            <th>role</th>
+            <th>state</th>
+            <th title="what their lens currently exposes to the pool">exposing</th>
+            <th title="newest pool write">as of</th>
+            <th>joined</th>
+            {isOwner && <th aria-label="actions" />}
+          </tr>
+        </thead>
+        <tbody>
+          {members.map((m) => {
+            const contributing = m.lens_id !== null;
+            const exp = exposure.get(m.id);
+            const self = m.user_id === userId;
+            return (
+              <tr key={m.id}>
+                <td className={styles.memberHandle}>
+                  {m.handle ?? m.user_id.slice(0, 8)}
+                  {self && <span className={styles.you}> (you)</span>}
+                </td>
+                <td>
+                  {m.role === 'owner' ? (
+                    <span className={styles.roleBadge}>owner</span>
                   ) : (
-                    <button
-                      type="button"
-                      className={styles.act}
-                      disabled={owners <= 1}
-                      title={owners <= 1 ? 'the last owner cannot be demoted' : undefined}
-                      onClick={() => setRole.mutate({ memberId: m.id, role: 'member' }, { onError })}
-                    >
-                      demote
-                    </button>
+                    <span className={styles.dimCell}>member</span>
                   )}
-                  {contributing && (
-                    <ArmButton
-                      label="detach lens"
-                      onFire={() => forceDetach.mutate(m.user_id, { onError })}
-                    />
+                </td>
+                <td>
+                  <span className={contributing ? styles.contributing : styles.viewing}>
+                    {contributing ? 'contributing' : 'viewing'}
+                  </span>
+                </td>
+                <td>
+                  {contributing && exp !== undefined ? (
+                    <>
+                      {formatQty(exp.scu)} SCU
+                      {exp.items > 0 && ` + ${exp.items} item${exp.items === 1 ? '' : 's'}`}
+                      <span className={styles.dimCell}>
+                        {' '}across {exp.lines} line{exp.lines === 1 ? '' : 's'}
+                      </span>
+                    </>
+                  ) : (
+                    <span className={styles.dimCell}>—</span>
                   )}
-                  {m.role === 'member' && (
-                    <ArmButton
-                      label="kick"
-                      danger
-                      onFire={() => kick.mutate(m.id, { onError })}
-                    />
-                  )}
-                </span>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+                </td>
+                <td className={styles.dimCell}>
+                  {contributing && exp !== undefined && exp.asOf !== '' ? fmtWhen(exp.asOf) : '—'}
+                </td>
+                <td className={styles.dimCell}>{fmtSince(m.joined_at)}</td>
+                {isOwner && (
+                  <td>
+                    {!self && (
+                      <span className={styles.tools}>
+                        {m.role === 'member' ? (
+                          <button
+                            type="button"
+                            className={styles.act}
+                            onClick={() => setRole.mutate({ memberId: m.id, role: 'owner' }, { onError })}
+                          >
+                            promote
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className={styles.act}
+                            disabled={owners <= 1}
+                            title={owners <= 1 ? 'the last owner cannot be demoted' : undefined}
+                            onClick={() => setRole.mutate({ memberId: m.id, role: 'member' }, { onError })}
+                          >
+                            demote
+                          </button>
+                        )}
+                        {contributing && (
+                          <ArmButton
+                            label="detach lens"
+                            onFire={() => forceDetach.mutate(m.user_id, { onError })}
+                          />
+                        )}
+                        {m.role === 'member' && (
+                          <ArmButton
+                            label="kick"
+                            danger
+                            onFire={() => kick.mutate(m.id, { onError })}
+                          />
+                        )}
+                      </span>
+                    )}
+                  </td>
+                )}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </section>
   );
 }

@@ -66,14 +66,31 @@
   max-width: 560px;
 }
 
-.memberRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-1);
+// the roster as a proper table — full width, headed, hoverable
+.rosterTable {
+  @include mixins.data-table;
+
+  th {
+    @include mixins.section-label;
+
+    text-align: left;
+    font-weight: 600;
+    padding: var(--space-1) var(--space-2);
+    border-bottom: 1px solid var(--border);
+  }
+
+  tbody tr:hover {
+    background: var(--bg-hover);
+  }
+
+  td:first-child {
+    width: 1%; // hug the handles, give the stretch to the data columns
+    white-space: nowrap;
+  }
+}
+
+.dimCell {
+  color: var(--text-secondary);
 }
 
 .memberHandle {
@@ -83,12 +100,6 @@
 .you {
   font-weight: 400;
   color: var(--text-secondary);
-}
-
-.badges {
-  display: flex;
-  gap: var(--space-1);
-  align-items: center;
 }
 
 .roleBadge,
