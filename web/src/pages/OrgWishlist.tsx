@@ -137,7 +137,6 @@ export function OrgWishlist({
 
   return (
     <section className={styles.section}>
-      <h2 className={styles.sectionTitle}>Org wishlist</h2>
       {entries.length === 0 && (
         <p className={styles.hint}>
           Nothing on the list yet

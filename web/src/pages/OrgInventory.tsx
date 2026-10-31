@@ -137,7 +137,6 @@ export function OrgInventory({
 
   return (
     <section className={styles.section}>
-      <h2 className={styles.sectionTitle}>Org inventory</h2>
       {contributions.length === 0 ? (
         <p className={styles.hint}>
           Nothing in the pool yet — it fills as contributing members' lenses

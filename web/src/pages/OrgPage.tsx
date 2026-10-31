@@ -521,7 +521,6 @@ function Roster({
 
   return (
     <section className={styles.section}>
-      <h2 className={styles.sectionTitle}>Members</h2>
       <table className={styles.rosterTable}>
         <thead>
           <tr>

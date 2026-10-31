@@ -72,7 +72,6 @@ export function OrgLenses({
 
   return (
     <section className={styles.section}>
-      <h2 className={styles.sectionTitle}>Org lenses</h2>
       {lenses.length === 0 && (
         <p className={styles.hint}>
           An org lens decides what of the pool a share link shows —
