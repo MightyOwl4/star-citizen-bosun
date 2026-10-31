@@ -727,6 +727,15 @@ function Invites({
               >
                 {copied === i.id ? 'copied' : 'copy link'}
               </button>
+              <a
+                className={styles.act}
+                href={`${inviteUrl(i.code)}?preview`}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="see the invite page as an invitee would — doesn't count as a use"
+              >
+                preview
+              </a>
               <ArmButton label="revoke" danger onFire={() => revoke.mutate(i.id, { onError })} />
             </li>
           ))}

@@ -57,6 +57,18 @@
   margin-top: var(--space-2);
 }
 
+// the owner's dry-run banner (?preview)
+.previewNote {
+  margin: 0;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--warning);
+  border: 1px dashed var(--warning);
+  border-radius: var(--radius-1);
+  padding: var(--space-1) var(--space-2);
+}
+
 .joinBtn {
   @include mixins.btn-primary;
 

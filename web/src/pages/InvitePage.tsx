@@ -4,9 +4,14 @@
  * so invite URLs are useless as anonymous billboards (moderation
  * posture, spec §Invites). Logged in, the SECDEF preview serves the
  * org's shop window and the join button redeems the code.
+ *
+ * ?preview — the owner's dry run: skips the already-a-member
+ * short-circuit and inerts the join button, so what an invitee will
+ * see can be checked without redeeming anything (reads never count
+ * against uses anyway — only the join RPC does).
  */
 import { useEffect } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Logo } from '@/components/Logo/Logo';
 import { OrgIcon } from '@/components/Icons/Icons';
 import { ProviderButtons } from '@/components/ProviderButton/ProviderButton';
@@ -16,7 +21,9 @@ import styles from './InvitePage.module.scss';
 
 export function InvitePage() {
   const params = useParams();
+  const [search] = useSearchParams();
   const code = params.code ?? null;
+  const previewMode = search.has('preview');
   const { session, loading } = useAuth();
 
   // gated pages are not content — same honest signal as SignInGate
@@ -45,10 +52,10 @@ export function InvitePage() {
       </div>
     );
   }
-  return <Preview code={code} />;
+  return <Preview code={code} previewMode={previewMode} />;
 }
 
-function Preview({ code }: { code: string | null }) {
+function Preview({ code, previewMode }: { code: string | null; previewMode: boolean }) {
   const navigate = useNavigate();
   const { data: preview, isPending } = useInvitePreview(code);
   const join = useJoinOrg();
@@ -66,7 +73,7 @@ function Preview({ code }: { code: string | null }) {
       </div>
     );
   }
-  if (preview.already_member) {
+  if (preview.already_member && !previewMode) {
     return (
       <div className={styles.gate}>
         <OrgIcon size={48} className={styles.mark} />
@@ -80,6 +87,12 @@ function Preview({ code }: { code: string | null }) {
   }
   return (
     <div className={styles.gate}>
+      {previewMode && (
+        <p className={styles.previewNote}>
+          preview — this is what an invitee sees; nothing here counts
+          against the code's uses
+        </p>
+      )}
       <OrgIcon size={48} className={styles.mark} />
       <h2 className={styles.title}>{preview.name}</h2>
       <p className={styles.meta}>
@@ -106,7 +119,8 @@ function Preview({ code }: { code: string | null }) {
       <button
         type="button"
         className={styles.joinBtn}
-        disabled={join.isPending}
+        disabled={previewMode || join.isPending}
+        title={previewMode ? 'inert in preview — invitees get the live button' : undefined}
         onClick={() =>
           join.mutate(code!, {
             onSuccess: () => void navigate(`/orgs/${preview.org_id}`),
