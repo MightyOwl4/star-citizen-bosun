@@ -457,8 +457,11 @@ function OrgEntryCardView({
                   )}
                 </span>
                 <span className={wl.slotTarget}>q{s.targetQuality}</span>
-                <span className={wl.slotHave}>
-                  {fmt(s.reservedTotal, s.unit)} / {fmt(s.required, s.unit)}
+                <span
+                  className={`${wl.slotHave} ${styles.haveTight}`}
+                  title="pledged / required"
+                >
+                  {formatQty(s.reservedTotal)} / {fmt(s.required, s.unit)}
                 </span>
                 <span className={s.missing > 0 ? wl.slotMissing : wl.slotOk}>
                   {s.missing > 0 ? `unpledged ${fmt(s.missing, s.unit)}` : 'pledged'}
@@ -577,8 +580,11 @@ function OrgEntryCardView({
                   );
                 })}
               </span>
-              <span className={wl.slotHave}>
-                {fmt(s.reservedTotal, s.unit)} / {fmt(s.required, s.unit)}
+              <span
+                className={`${wl.slotHave} ${styles.haveTight}`}
+                title="pledged / required"
+              >
+                {formatQty(s.reservedTotal)} / {fmt(s.required, s.unit)}
               </span>
             </div>
           );
