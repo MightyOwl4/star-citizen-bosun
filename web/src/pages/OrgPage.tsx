@@ -2,16 +2,17 @@
  * One org (022), worn as tabs under the OrgsArea org row: Materials
  * (your attachment + the pool in the Materials tier-grid voice),
  * Wishlist, Contributors (the hero board — what members actually
- * DELIVERED), Lenses, and for owners Members (roster with per-member
- * lens exposure, invites, force-detach) and Details carries the
- * profile, rename and the danger zone. Draft status is computed from
+ * DELIVERED), Lenses, Members (roster with per-member lens exposure,
+ * open to every member; the owner tools — promote, kick, force-detach
+ * — and the invite minting only render for owners) and Details
+ * carries the profile, rename and the danger zone. Draft status is computed from
  * the roster (fewer than two contributing members) and announced above
  * the tabs: a draft org's share links don't resolve. Destructive
  * actions arm on first click and fire on the second (the admin
  * console's two-step, inlined).
  */
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
 import { PencilIcon } from '@/components/Icons/Icons';
 import { TabStrip } from '@/components/TabStrip/TabStrip';
@@ -121,9 +122,6 @@ export function OrgShell({ orgId, section }: { orgId: number; section: OrgSectio
   }
 
   const base = `/orgs/${orgId}`;
-  // owner-only sections bounce members back to the pool
-  if (!isOwner && section === 'members') return <Navigate to={`${base}/materials`} replace />;
-
   const contributors = contributorCount(members);
   const isDraft = !membersPending && contributors < 2;
   const owners = members.filter((m) => m.role === 'owner').length;
@@ -144,7 +142,7 @@ export function OrgShell({ orgId, section }: { orgId: number; section: OrgSectio
           { to: `${base}/wishlist`, label: 'Wishlist' },
           { to: `${base}/contributors`, label: 'Contributors' },
           { to: `${base}/lenses`, label: 'Lenses' },
-          ...(isOwner ? [{ to: `${base}/members`, label: 'Members' }] : []),
+          { to: `${base}/members`, label: 'Members' },
           { to: `${base}/details`, label: 'Details' },
         ]}
       />
@@ -164,7 +162,7 @@ export function OrgShell({ orgId, section }: { orgId: number; section: OrgSectio
       {section === 'lenses' && (
         <OrgLenses orgId={orgId} isOwner={isOwner} isDraft={isDraft} onError={fail} />
       )}
-      {section === 'members' && isOwner && (
+      {section === 'members' && (
         <>
           <Roster
             orgId={orgId}
@@ -175,7 +173,7 @@ export function OrgShell({ orgId, section }: { orgId: number; section: OrgSectio
             userId={userId}
             onError={fail}
           />
-          <Invites orgId={orgId} onError={fail} />
+          {isOwner && <Invites orgId={orgId} onError={fail} />}
         </>
       )}
       {section === 'details' && (
