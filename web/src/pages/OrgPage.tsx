@@ -491,6 +491,18 @@ function Roster({
   const kick = useKickMember(orgId);
   const setRole = useSetMemberRole(orgId);
   const forceDetach = useDetachLens(orgId);
+  const { data: pledges = [] } = useOrgPledges(orgId);
+
+  // per-user hero-board clock: their newest lead-confirmed delivery
+  const lastDelivery = useMemo(() => {
+    const by = new Map<string, string>();
+    for (const p of pledges) {
+      if (p.status !== 'confirmed') continue;
+      const when = p.confirmed_at ?? '';
+      if (when > (by.get(p.user_id) ?? '')) by.set(p.user_id, when);
+    }
+    return by;
+  }, [pledges]);
 
   // per-member pool stats: what their lens currently exposes (SCU for
   // material lines, piece counts for item lines) and the newest write
@@ -518,6 +530,7 @@ function Roster({
             <th>state</th>
             <th title="what their lens currently exposes to the pool">exposing</th>
             <th title="their lens's newest pool write — how fresh their exposed stock is">pool updated</th>
+            <th title="their newest confirmed delivery off the wishlist — the hero board's clock">last delivery</th>
             <th>joined</th>
             {isOwner && <th aria-label="actions" />}
           </tr>
@@ -560,6 +573,9 @@ function Roster({
                 </td>
                 <td className={styles.dimCell}>
                   {contributing && exp !== undefined && exp.asOf !== '' ? fmtWhen(exp.asOf) : '—'}
+                </td>
+                <td className={styles.dimCell}>
+                  {lastDelivery.has(m.user_id) ? fmtWhen(lastDelivery.get(m.user_id)!) : 'n/a'}
                 </td>
                 <td className={styles.dimCell}>{fmtSince(m.joined_at)}</td>
                 {isOwner && (
