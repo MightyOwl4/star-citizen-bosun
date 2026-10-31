@@ -219,6 +219,7 @@ export function OrgWishlist({
           initialQuality={pledging.quality}
           contributors={contributorCountHere}
           myExposure={myExposure.get(pledging.line.subjectUuid) ?? 0}
+          myOpenPledges={pledges.filter((p) => p.user_id === userId && p.status === 'pledged')}
           onClose={() => setPledging(null)}
           onError={onError}
         />
@@ -751,6 +752,7 @@ function PledgeDialog({
   initialQuality,
   contributors,
   myExposure,
+  myOpenPledges,
   onClose,
   onError,
 }: {
@@ -760,6 +762,7 @@ function PledgeDialog({
   initialQuality?: number;
   contributors: number;
   myExposure: number;
+  myOpenPledges: OrgPledgeRow[];
   onClose: () => void;
   onError: (e: { message: string }) => void;
 }) {
@@ -775,10 +778,44 @@ function PledgeDialog({
   );
   const ranged = line.maxQuality > line.minQuality;
 
+  // a pledge is a promise the holdings must back: exact quality, after
+  // the personal wishlist's reservations and my already-open pledges
+  // (same claim ladder the hand-over deduction walks)
+  const { selected: version } = useGameVersion();
+  const versionId = version?.id ?? null;
+  const { data: holdings = [] } = useHoldings();
+  const { data: items = [] } = useItems(versionId);
+  const wishlistReserved = useWishlistReservations(versionId);
+  const bridge = useMemo(
+    () =>
+      new Map(
+        items.filter((i) => i.commodity_uuid !== null).map((i) => [i.uuid, i.commodity_uuid!]),
+      ),
+    [items],
+  );
+  const openClaims = useMemo(
+    () => pledgeClaims(myOpenPledges, holdings, wishlistReserved, bridge),
+    [myOpenPledges, holdings, wishlistReserved, bridge],
+  );
+  const canon = (u: string) => bridge.get(u) ?? u;
+  const backable = (q: number | null): number =>
+    round3(
+      holdings.reduce((acc, h) => {
+        if (h.unit !== line.unit || h.quality !== q) return acc;
+        if (canon(h.material_uuid ?? h.item_uuid!) !== canon(line.subjectUuid)) return acc;
+        const free =
+          Number(h.quantity) - (wishlistReserved.get(h.id) ?? 0) - (openClaims.get(h.id) ?? 0);
+        return acc + Math.max(0, free);
+      }, 0),
+    );
+  const q = quality.trim() === '' ? null : Number(quality);
+  const avail = backable(q);
+  const over = Number(qty) > avail;
+
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const quantity = round3(Number(qty));
-    if (!(quantity > 0)) return;
+    if (!(quantity > 0) || quantity > avail) return;
     pledge.mutate(
       {
         entry_id: card.row.id,
@@ -817,6 +854,15 @@ function PledgeDialog({
           >
             your exposure: {formatQty(myExposure)}
           </button>
+          <button
+            type="button"
+            title="what your holdings can actually back at this quality, after your wishlist and your open pledges"
+            disabled={avail <= 0}
+            onClick={() => setQty(String(round3(Math.min(avail, line.remaining))))}
+          >
+            you can back: {formatQty(avail)}
+            {q !== null && ` at q${q}`}
+          </button>
         </div>
         <div className={styles.dialogRow}>
           <label>
@@ -841,11 +887,19 @@ function PledgeDialog({
             />
           </label>
         </div>
+        {over && (
+          <p className={styles.error}>
+            You hold only {formatQty(avail)} {line.unit} unreserved
+            {q !== null ? ` at q${q}` : ' without a quality'} — your wishlist
+            and open pledges come first. A pledge is a promise your holdings
+            can keep.
+          </p>
+        )}
         <div className={styles.dialogRow}>
           <button
             type="submit"
             className={styles.primaryBtn}
-            disabled={pledge.isPending || !(Number(qty) > 0)}
+            disabled={pledge.isPending || !(Number(qty) > 0) || over}
           >
             pledge it
           </button>
