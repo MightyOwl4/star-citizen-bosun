@@ -273,7 +273,9 @@ function OrgEntryCardView({
   );
 
   const lead = card.row.lead_user_id ?? mine.org?.default_lead_user_id ?? null;
-  const iAmLead = lead === userId;
+  // no lead resolvable → the owners act as lead (00075) — otherwise a
+  // fresh org's handed-over pledges could never be confirmed by anyone
+  const iAmLead = lead !== null ? lead === userId : isOwner;
   const alloc = card.allocation;
 
   const fmt = (qty: number, unit: 'scu' | 'count') =>
@@ -361,7 +363,13 @@ function OrgEntryCardView({
                 )
               }
             >
-              <option value="">org default</option>
+              <option value="">
+                org default (
+                {mine.org?.default_lead_user_id != null
+                  ? handleOf(mine.org.default_lead_user_id)
+                  : 'the owners'}
+                )
+              </option>
               {members.map((m) => (
                 <option key={m.user_id} value={m.user_id}>
                   {m.handle ?? m.user_id.slice(0, 8)}
@@ -371,7 +379,7 @@ function OrgEntryCardView({
           ) : lead !== null ? (
             handleOf(lead)
           ) : (
-            'none yet'
+            'the owners'
           )}
         </span>
         {isOwner && (
