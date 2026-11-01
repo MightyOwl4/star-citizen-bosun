@@ -665,18 +665,43 @@ function HeroBoard({
             </span>
             {p.user_id === userId && p.status === 'pledged' && (
               <span className={styles.heroActs}>
-                <button
-                  type="button"
-                  className={styles.act}
-                  onClick={() =>
-                    handOver.mutate(p.id, {
-                      onSuccess: () => setDeducting(p),
-                      onError,
-                    })
-                  }
-                >
-                  mark handed over
-                </button>
+                {iAmLead ? (
+                  // pledger IS the lead: handing over to yourself is a
+                  // no-op for the ledger — one click walks the pledge to
+                  // delivered, holdings untouched (custody takes over the
+                  // very rows that backed it)
+                  <button
+                    type="button"
+                    className={styles.act}
+                    disabled={handOver.isPending || confirm.isPending}
+                    title="you are pledger and lead — the goods stay in your hangar, earmarked for the goal; no deduct, no stow"
+                    onClick={() => {
+                      void (async () => {
+                        try {
+                          await handOver.mutateAsync(p.id);
+                          await confirm.mutateAsync(p.id);
+                        } catch (e) {
+                          onError(e as { message: string });
+                        }
+                      })();
+                    }}
+                  >
+                    deliver in place
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className={styles.act}
+                    onClick={() =>
+                      handOver.mutate(p.id, {
+                        onSuccess: () => setDeducting(p),
+                        onError,
+                      })
+                    }
+                  >
+                    mark handed over
+                  </button>
+                )}
                 <button
                   type="button"
                   className={styles.act}
