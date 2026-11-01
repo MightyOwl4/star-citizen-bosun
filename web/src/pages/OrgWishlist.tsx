@@ -13,18 +13,21 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
 import { TierMark } from '@/components/TierMark/TierMark';
 import {
   useBlueprints,
   useBlueprintSlots,
   useCraftingProperties,
   useItems,
+  useLocations,
   useMaterials,
   useSlotModifiers,
   useSlotOptions,
 } from '@/lib/api/crafting';
 import { deductFromHoldings, holdingsChanged } from '@/lib/api/holdingsMutations';
-import { useAllQualityTiers, useHoldings } from '@/lib/api/materials';
+import { useAllQualityTiers, useHoldings, useUpsertHolding } from '@/lib/api/materials';
+import { fuzzyFilter } from '@/lib/fuzzy';
 import {
   useConfirmPledge,
   useHandOverPledge,
@@ -639,6 +642,7 @@ function HeroBoard({
   const handOver = useHandOverPledge(orgId);
   const deduct = useDeductFromHoldings();
   const [deducting, setDeducting] = useState<OrgPledgeRow | null>(null);
+  const [storing, setStoring] = useState<OrgPledgeRow | null>(null);
 
   const STATUS_LABEL: Record<OrgPledgeRow['status'], string> = {
     pledged: 'consented',
@@ -686,7 +690,9 @@ function HeroBoard({
               <button
                 type="button"
                 className={styles.act}
-                onClick={() => confirm.mutate(p.id, { onError })}
+                onClick={() =>
+                  confirm.mutate(p.id, { onSuccess: (row) => setStoring(row), onError })
+                }
               >
                 confirm receipt
               </button>
@@ -715,7 +721,98 @@ function HeroBoard({
           </button>
         </div>
       )}
+      {storing !== null && (
+        <StorePrompt
+          pledge={storing}
+          nameOf={nameOf}
+          onError={onError}
+          onDone={() => setStoring(null)}
+        />
+      )}
     </>
+  );
+}
+
+/** the lead's half of the hand-over: the goods just became theirs to
+ * hold FOR the org — offer to stow them into their own holdings,
+ * where lead custody (the claim ladder's top stage) earmarks them
+ * until the goal is fulfilled and removed */
+function StorePrompt({
+  pledge,
+  nameOf,
+  onError,
+  onDone,
+}: {
+  pledge: OrgPledgeRow;
+  nameOf: (uuid: string) => string;
+  onError: (e: { message: string }) => void;
+  onDone: () => void;
+}) {
+  const { selected: version } = useGameVersion();
+  const versionId = version?.id ?? null;
+  const { data: locations = [] } = useLocations(versionId);
+  const { data: materials = [] } = useMaterials(versionId);
+  const upsert = useUpsertHolding();
+  const [query, setQuery] = useState('');
+  const [picked, setPicked] = useState<{ uuid: string; name: string } | null>(null);
+  const storable = useMemo(() => locations.filter((l) => l.has_storage), [locations]);
+  const hits = useMemo(
+    () => (query.trim() === '' ? [] : fuzzyFilter(query, storable, (l) => l.name, 8)),
+    [storable, query],
+  );
+  const isMaterial = useMemo(
+    () => materials.some((m) => m.uuid === pledge.subject_uuid),
+    [materials, pledge.subject_uuid],
+  );
+
+  return (
+    <div className={styles.deductPrompt}>
+      <span>
+        Received {formatQty(Number(pledge.quantity))} {pledge.unit}{' '}
+        {nameOf(pledge.subject_uuid)}
+        {pledge.quality !== null && ` q${pledge.quality}`} — stow it into your
+        holdings? It stays earmarked for the goal until the goal is removed.
+      </span>
+      <Autocomplete
+        placeholder="where did you stow it…"
+        query={query}
+        onQuery={(q) => {
+          setQuery(q);
+          setPicked(null);
+        }}
+        hits={hits}
+        keyOf={(l) => l.uuid}
+        renderHit={(l) => l.name}
+        onPick={(l) => {
+          setPicked(l);
+          setQuery(l.name);
+        }}
+      />
+      <button
+        type="button"
+        className={styles.primaryBtn}
+        disabled={picked === null || upsert.isPending}
+        onClick={() =>
+          upsert.mutate(
+            {
+              material_uuid: isMaterial ? pledge.subject_uuid : null,
+              item_uuid: isMaterial ? null : pledge.subject_uuid,
+              location_uuid: picked!.uuid,
+              quality: pledge.quality,
+              quantity: Number(pledge.quantity),
+              unit: pledge.unit,
+              recorded_build: '',
+            },
+            { onSuccess: onDone, onError },
+          )
+        }
+      >
+        stow it
+      </button>
+      <button type="button" onClick={onDone}>
+        leave the ledger alone
+      </button>
+    </div>
   );
 }
 

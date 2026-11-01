@@ -158,6 +158,9 @@ export const queryKeys = {
   invitePreview: (code: string) => ['invitePreview', code] as const,
   // my OPEN pledges across orgs — the allocator's middle claim stage
   myPledges: (userId: string) => ['orgs', userId, 'pledges'] as const,
+  // deliveries I confirmed receipt of — lead custody, the claim
+  // ladder's TOP stage (org goods in my hangar outrank my own plans)
+  myCustody: (userId: string) => ['orgs', userId, 'custody'] as const,
   org: {
     members: (orgId: number) => ['org', orgId, 'members'] as const,
     contributions: (orgId: number) => ['org', orgId, 'contributions'] as const,

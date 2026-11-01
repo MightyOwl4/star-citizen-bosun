@@ -420,6 +420,28 @@ export function useMyOpenPledges() {
   });
 }
 
+/** deliveries I confirmed receipt of (confirmed_by = me) — the goods
+ * physically in MY hangar on the org's behalf. The claim ladder's top
+ * stage: they outrank even my personal wishlist, so a lead's own
+ * plans can never quietly absorb what members handed over. Releases
+ * when the fulfilled goal is removed (pledges cascade with it). */
+export function useMyCustodyPledges() {
+  const userId = currentUserId();
+  return useQuery({
+    queryKey: queryKeys.myCustody(userId),
+    queryFn: async (): Promise<OrgPledgeRow[]> =>
+      fetchAllPages<OrgPledgeRow>((from, to) =>
+        supabase
+          .from('org_pledges')
+          .select('id, entry_id, org_id, user_id, subject_uuid, quality, quantity, unit, status, pledged_at, handed_over_at, confirmed_at')
+          .eq('confirmed_by', userId)
+          .eq('status', 'confirmed')
+          .order('id')
+          .range(from, to),
+      ),
+  });
+}
+
 export interface OrgWishlistRow {
   id: number;
   org_id: number;
@@ -480,6 +502,8 @@ function usePledgeInvalidate(orgId: number | null) {
     // the allocator's middle stage reads my open pledges — and the
     // claim change ripples into contributions via the reconciler
     void qc.invalidateQueries({ queryKey: queryKeys.myPledges(userId) });
+    // confirming moves a row into my custody (the ladder's top stage)
+    void qc.invalidateQueries({ queryKey: queryKeys.myCustody(userId) });
     void qc.invalidateQueries({ queryKey: queryKeys.orgNotices(userId) });
   };
 }

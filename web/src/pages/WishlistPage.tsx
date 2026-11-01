@@ -32,6 +32,7 @@ import { buildSlotMeta, type SlotMeta } from '@/lib/slotMeta';
 import { TierMark } from '@/components/TierMark/TierMark';
 import { storageLocationsOf } from '@/lib/locationPicker';
 import { useAllQualityTiers, useHoldings } from '@/lib/api/materials';
+import { minusClaims, useLeadCustody } from '@/lib/api/reservations';
 import { useBlueprintFlags } from '@/lib/api/blueprintFlags';
 import { useCommodityAverages, useMarketAverages, useMarketEstimates } from '@/lib/api/prices';
 import {
@@ -203,9 +204,12 @@ export function WishlistPage() {
     });
   }, [wishlist, presets, blueprints, slots, options, modifiers, properties, itemsByUuid, items, materials, stopsFor]);
 
+  // lead custody (org deliveries I confirmed) outranks my own plans —
+  // the personal allocator never sees those holdings
+  const custody = useLeadCustody(versionId);
   const stock = useMemo<StockRow[]>(
-    () => holdingsToStock(holdings, items),
-    [holdings, items],
+    () => holdingsToStock(minusClaims(holdings, custody), items),
+    [holdings, custody, items],
   );
   // crafting is location-specific: the craft dialog reallocates
   // against ONE location's stock, so pre-group it by location
