@@ -36,6 +36,13 @@
   &:hover {
     color: var(--text-primary);
   }
+
+  // keyboard focus: inset accent ring, same voice as the tab mixin
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -4px;
+    border-radius: var(--radius-1);
+  }
 }
 
 .orgTabActive {
