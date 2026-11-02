@@ -134,15 +134,6 @@ export function OrgWishlist({
     }
     return sets;
   }, [contributions]);
-  const myExposure = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const c of contributions) {
-      if (c.user_id !== userId) continue;
-      map.set(c.subject_uuid, round3((map.get(c.subject_uuid) ?? 0) + Number(c.quantity)));
-    }
-    return map;
-  }, [contributions, userId]);
-
   const byTier = useMemo(
     () =>
       [0, 1, 2].map((tier) =>
@@ -239,7 +230,6 @@ export function OrgWishlist({
           line={pledging.line}
           initialQuality={pledging.quality}
           exposers={exposersBySubject.get(pledging.line.subjectUuid)?.size ?? 0}
-          myExposure={myExposure.get(pledging.line.subjectUuid) ?? 0}
           myOpenPledges={pledges.filter((p) => p.user_id === userId && p.status === 'pledged')}
           onClose={() => setPledging(null)}
           onError={onError}
@@ -1089,7 +1079,6 @@ function PledgeDialog({
   line,
   initialQuality,
   exposers,
-  myExposure,
   myOpenPledges,
   onClose,
   onError,
@@ -1100,7 +1089,6 @@ function PledgeDialog({
   initialQuality?: number;
   /** members whose lenses expose this subject — the equal-share headcount */
   exposers: number;
-  myExposure: number;
   myOpenPledges: OrgPledgeRow[];
   onClose: () => void;
   onError: (e: { message: string }) => void;
@@ -1192,6 +1180,9 @@ function PledgeDialog({
   const q = quality.trim() === '' ? null : Number(quality);
   const avail = backable(q);
   const over = Number(qty) > avail;
+  // nothing at ANY offered tier could back a pledge: the dialog is a
+  // dead end — one plain sentence beats four chips of tiny numbers
+  const deadEnd = ranged ? qualityChoices.every((qc) => backable(qc) <= 0) : avail <= 0;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -1215,6 +1206,26 @@ function PledgeDialog({
         <h3 className={styles.dialogTitle}>
           Pledge {line.name} — {card.outputName}
         </h3>
+        {deadEnd ? (
+          <>
+            <p className={styles.error}>
+              You have no {line.name} free to pledge
+              {ranged
+                ? ` at any tier of the preset's q${line.minQuality}–q${line.maxQuality} window`
+                : line.minQuality > 0
+                  ? ` at q${line.minQuality}`
+                  : ''}{' '}
+              — org goods in your custody, your wishlist and your open
+              pledges all come first.
+            </p>
+            <div className={styles.dialogRow}>
+              <button type="button" onClick={onClose}>
+                close
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
         <p className={styles.hint}>
           The number is yours to give: pledge what you can actually hand
           over, boxes and all.
@@ -1232,13 +1243,6 @@ function PledgeDialog({
             onClick={() => setQty(String(equalShare))}
           >
             equal share of {exposers}: {formatQty(equalShare)}
-          </button>
-          <button
-            type="button"
-            disabled={myExposure <= 0}
-            onClick={() => setQty(String(round3(Math.min(myExposure, line.remaining))))}
-          >
-            your exposure: {formatQty(myExposure)}
           </button>
           <button
             type="button"
@@ -1306,6 +1310,8 @@ function PledgeDialog({
           </button>
           <button type="button" onClick={onClose}>cancel</button>
         </div>
+          </>
+        )}
       </form>
     </div>
   );
