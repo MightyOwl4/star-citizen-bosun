@@ -172,14 +172,15 @@
 // right-aligned under the free-stock toggle; management lives on the
 // Lenses tab — the aperture marks the spot
 
+// lives inside the table's group-title row (right end) since 022 —
+// no vertical footprint of its own
 .lensRow {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: var(--space-2);
-  margin-top: var(--space-1);
-  min-height: 24px;
+  margin-inline-start: auto;
 }
 
 .lensChip {
