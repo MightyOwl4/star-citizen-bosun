@@ -97,6 +97,7 @@ export function CraftingMaterialsView({
                 perTier: r.perTier,
                 total: r.total,
                 reservedTotal: r.reservedTotal,
+                hardTotal: r.hardTotal,
                 unit: r.unit,
                 actions: (
                   <>

@@ -14,6 +14,9 @@ export interface TierCell {
   /** wishlist-reserved amount inside `quantity` — renders as a locked
    * second line under the primary quantity */
   reserved?: number;
+  /** the HARD part of `reserved` (pledged / org custody): rendered as
+   * a loud chip beside the soft lock — withdrawing is the only way out */
+  hardReserved?: number;
   /** verdict mark (021 lens preview): a solid aperture glyph in the
    * cell's corner — 'full' green, 'none' red, 'part' amber. */
   verdict?: 'full' | 'none' | 'part';
@@ -45,6 +48,8 @@ export interface TierTableRow {
   total: number;
   /** wishlist-reserved amount inside `total` */
   reservedTotal?: number;
+  /** the HARD part of `reservedTotal` (pledged / org custody) */
+  hardTotal?: number;
   unit: 'scu' | 'count';
   /** optional trailing actions cell; column appears if any row has one */
   actions?: ReactNode;
@@ -156,9 +161,17 @@ export function TierTable({
                           {cell.reserved !== undefined && cell.reserved > 0 && (
                             <span
                               className={styles.reservedLine}
-                              title="reserved by wishlist plans"
+                              title="reserved — your plans mean to use this"
                             >
                               <LockIcon /> {formatQty(cell.reserved)}
+                              {cell.hardReserved !== undefined && cell.hardReserved > 0 && (
+                                <span
+                                  className={styles.hardChip}
+                                  title="pledged or org custody — not yours to spend; withdraw first"
+                                >
+                                  <LockIcon /> {formatQty(cell.hardReserved)}
+                                </span>
+                              )}
                             </span>
                           )}
                           {cell.trade && (() => {
@@ -211,9 +224,17 @@ export function TierTable({
                   {row.reservedTotal !== undefined && row.reservedTotal > 0 && (
                     <span
                       className={styles.reservedLine}
-                      title="reserved by wishlist plans"
+                      title="reserved — your plans mean to use this"
                     >
                       <LockIcon /> {formatQty(round3(row.reservedTotal))}
+                      {row.hardTotal !== undefined && row.hardTotal > 0 && (
+                        <span
+                          className={styles.hardChip}
+                          title="pledged or org custody — not yours to spend; withdraw first"
+                        >
+                          <LockIcon /> {formatQty(round3(row.hardTotal))}
+                        </span>
+                      )}
                     </span>
                   )}
                 </td>

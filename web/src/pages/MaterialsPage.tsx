@@ -7,7 +7,7 @@ import {
   useAllQualityTiers,
   useHoldings,
 } from '@/lib/api/materials';
-import { useAllReservations } from '@/lib/api/reservations';
+import { useAllReservations, useHardClaims } from '@/lib/api/reservations';
 import { toRuleSpecs, useLenses, useLensExposure } from '@/lib/api/lenses';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
 import { LocationPicker } from '@/components/LocationPicker/LocationPicker';
@@ -41,8 +41,10 @@ export function MaterialsPage() {
   const { data: allTiers = [] } = useAllQualityTiers(versionId);
 
   const { data: refineryOrders = [] } = useRefineryOrders();
-  // wishlist reservations: what the plans have spoken for
+  // wishlist reservations: what the plans have spoken for — and the
+  // hard subset (pledges + org custody) that shouting is reserved for
   const reserved = useAllReservations(versionId);
+  const hard = useHardClaims(versionId);
   const locationsByUuid = useMemo(() => new Map(locations.map((l) => [l.uuid, l])), [locations]);
   const materialsByUuid = useMemo(() => new Map(materials.map((m) => [m.uuid, m])), [materials]);
   const itemsByUuid = useMemo(() => new Map(items.map((i) => [i.uuid, i])), [items]);
@@ -134,14 +136,14 @@ export function MaterialsPage() {
       );
     }
     if (!excludeReserved) {
-      return aggregateCraftingMaterials(filteredHoldings, materials, items, allTiers, reserved);
+      return aggregateCraftingMaterials(filteredHoldings, materials, items, allTiers, reserved, hard);
     }
     const net = filteredHoldings.flatMap((h) => {
       const left = round3(Number(h.quantity) - (reserved.get(h.id) ?? 0));
       return left > 0 ? [{ ...h, quantity: left }] : [];
     });
     return aggregateCraftingMaterials(net, materials, items, allTiers);
-  }, [filteredHoldings, materials, items, allTiers, reserved, excludeReserved, activeLens]);
+  }, [filteredHoldings, materials, items, allTiers, reserved, hard, excludeReserved, activeLens]);
   // gems count in pieces — the dialog must not ask for SCU or apply
   // the cSCU divisor to them
   const pieceMaterials = useMemo(

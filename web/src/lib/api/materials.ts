@@ -225,6 +225,9 @@ export interface TierCell {
   qualityValue: number | null;
   /** wishlist-reserved amount inside this cell's quantity */
   reserved?: number;
+  /** the HARD part of `reserved`: pledged or org custody — not free
+   * to spend without withdrawing the promise first */
+  hardReserved?: number;
 }
 
 export interface CraftingMaterialEntry {
@@ -245,6 +248,8 @@ export interface CraftingMaterialRow {
   total: number;
   /** wishlist-reserved amount inside `total` (any quality) */
   reservedTotal?: number;
+  /** the HARD part of `reservedTotal`: pledged or org custody */
+  hardTotal?: number;
   entries: CraftingMaterialEntry[];
 }
 
@@ -264,6 +269,9 @@ export function aggregateCraftingMaterials(
   tiers: QualityTierRow[],
   /** wishlist reservations per holding id — annotates cells and totals */
   reserved?: Map<number, number>,
+  /** the hard subset of `reserved` (pledges + custody) — rides along
+   * as its own annotation so the UI can shout where it must */
+  hard?: Map<number, number>,
 ): CraftingMaterialRow[] {
   const itemToCommodity = new Map(
     items.filter((i) => i.commodity_uuid).map((i) => [i.uuid, i.commodity_uuid!]),
@@ -313,8 +321,10 @@ export function aggregateCraftingMaterials(
     if (h.quality === SHOP_QUALITY && isShopRefined(row.material, rawFor)) continue;
     const qty = Number(h.quantity);
     const lockedQty = reserved?.get(h.id) ?? 0;
+    const hardQty = hard?.get(h.id) ?? 0;
     row.total += qty;
     if (lockedQty > 0) row.reservedTotal = (row.reservedTotal ?? 0) + lockedQty;
+    if (hardQty > 0) row.hardTotal = (row.hardTotal ?? 0) + hardQty;
     row.entries.push({
       holdingId: h.id,
       locationUuid: h.location_uuid,
@@ -337,6 +347,7 @@ export function aggregateCraftingMaterials(
     };
     cell.quantity += qty;
     if (lockedQty > 0) cell.reserved = (cell.reserved ?? 0) + lockedQty;
+    if (hardQty > 0) cell.hardReserved = (cell.hardReserved ?? 0) + hardQty;
     row.perTier[idx] = cell;
   }
 

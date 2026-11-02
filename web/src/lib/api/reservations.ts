@@ -91,6 +91,31 @@ export function useWishlistReservations(versionId: number | null): Map<number, n
 }
 
 /**
+ * The HARD rungs of the ladder per holding: lead custody + open
+ * pledges — stock that is either no longer mine (delivered org goods)
+ * or promised away (a pledge must be withdrawn to free it). Inventory
+ * and trade surfaces render these more aggressively than the
+ * wishlist's soft holds, which are the owner's own plans to override.
+ */
+export function useHardClaims(versionId: number | null): Map<number, number> {
+  const custody = useLeadCustody(versionId);
+  const wishlistReserved = useWishlistReservations(versionId);
+  const { data: pledges = [] } = useMyOpenPledges();
+  const { data: items = [] } = useItems(versionId);
+  const { data: holdings = [] } = useHoldings();
+  return useMemo(() => {
+    if (pledges.length === 0) return custody;
+    const itemCommodity = new Map(
+      items.filter((i) => i.commodity_uuid !== null).map((i) => [i.uuid, i.commodity_uuid!]),
+    );
+    // open pledges claim BELOW the wishlist: their rows are what is
+    // left after custody and the personal plans have both spoken
+    const prior = sumClaims(custody, wishlistReserved);
+    return sumClaims(custody, pledgeClaims(pledges, holdings, prior, itemCommodity));
+  }, [custody, wishlistReserved, pledges, items, holdings]);
+}
+
+/**
  * The full claim ladder per holding (022): lead custody first, then
  * the personal wishlist, then OPEN pledges — a promise made outranks
  * passive exposure. This is what lenses, the org reconciler and the
@@ -99,17 +124,7 @@ export function useWishlistReservations(versionId: number | null): Map<number, n
  * BELOW it — custody it respects via its reduced stock).
  */
 export function useAllReservations(versionId: number | null): Map<number, number> {
-  const custody = useLeadCustody(versionId);
   const wishlistReserved = useWishlistReservations(versionId);
-  const { data: pledges = [] } = useMyOpenPledges();
-  const { data: items = [] } = useItems(versionId);
-  const { data: holdings = [] } = useHoldings();
-  return useMemo(() => {
-    const base = sumClaims(custody, wishlistReserved);
-    if (pledges.length === 0) return base;
-    const itemCommodity = new Map(
-      items.filter((i) => i.commodity_uuid !== null).map((i) => [i.uuid, i.commodity_uuid!]),
-    );
-    return sumClaims(base, pledgeClaims(pledges, holdings, base, itemCommodity));
-  }, [custody, wishlistReserved, pledges, items, holdings]);
+  const hard = useHardClaims(versionId);
+  return useMemo(() => sumClaims(wishlistReserved, hard), [wishlistReserved, hard]);
 }
