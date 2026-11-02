@@ -868,8 +868,10 @@ export function useDeleteOrgLensShare(orgId: number | null) {
 export interface OrgNotices {
   /** hand-overs waiting on MY confirmation (I lead those entries) */
   awaitingConfirm: number;
-  /** org wishlist entries (where I contribute) I haven't pledged to */
-  unpledgedEntries: number;
+  /** open wishlist goals across ALL my orgs — the collaboration
+   * surface itself (you joined to collaborate); fulfilled goals are
+   * removed, so the count breathes with the actual workload */
+  openEntries: number;
 }
 
 /** the in-app notice feed (spec: no push — a badge, derived from
@@ -905,16 +907,7 @@ export function useOrgNotices(memberships: MyMembership[]) {
       const awaitingConfirm = pledges.filter(
         (p) => p.status === 'handed_over' && leadOf.get(p.entry_id) === userId,
       ).length;
-      const contributingOrgs = new Set(
-        memberships.filter((m) => m.lens_id !== null).map((m) => m.org_id),
-      );
-      const myEntries = new Set(
-        pledges.filter((p) => p.user_id === userId).map((p) => p.entry_id),
-      );
-      const unpledgedEntries = entries.filter(
-        (e) => contributingOrgs.has(e.org_id) && !myEntries.has(e.id),
-      ).length;
-      return { awaitingConfirm, unpledgedEntries };
+      return { awaitingConfirm, openEntries: entries.length };
     },
   });
 }
