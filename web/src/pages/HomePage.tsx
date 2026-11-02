@@ -67,11 +67,10 @@ const SECTIONS: Section[] = [
     Icon: BackpackIcon,
   },
   {
+    to: '/orgs',
     title: 'Orgs',
     blurb: 'Shared inventory and wishlists for your crew — pooled stock, who holds what, and joint crafting quests.',
     Icon: OrgIcon,
-    badge: 'roadmap',
-    badgeTitle: 'planned — feasibility done, not scheduled',
   },
   {
     to: '/capture',
