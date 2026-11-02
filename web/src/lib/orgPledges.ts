@@ -30,14 +30,23 @@ export function pledgeClaims(
   itemCommodity: Map<string, string>,
 ): Map<number, number> {
   const canon = (u: string) => itemCommodity.get(u) ?? u;
+  // counting semantics, not the storage marker: holdings.unit pins
+  // material rows to 'scu' by schema, but a gem material's rows are
+  // piece-counted — compare pledge and holding in catalog terms
+  const gems = new Set(itemCommodity.values());
+  const effective = (unit: 'scu' | 'count', canonUuid: string) =>
+    gems.has(canonUuid) ? 'count' : unit;
   const claims = new Map<number, number>();
   const rows = [...holdings].sort((a, b) => a.id - b.id);
   for (const p of [...pledges].sort((a, b) => a.id - b.id)) {
     let want = round3(Number(p.quantity));
+    const pCanon = canon(p.subject_uuid);
     for (const h of rows) {
       if (want <= 0) break;
-      if (h.unit !== p.unit || h.quality !== p.quality) continue;
-      if (canon(h.material_uuid ?? h.item_uuid!) !== canon(p.subject_uuid)) continue;
+      if (h.quality !== p.quality) continue;
+      const hCanon = canon(h.material_uuid ?? h.item_uuid!);
+      if (hCanon !== pCanon) continue;
+      if (effective(h.unit, hCanon) !== effective(p.unit, pCanon)) continue;
       const free = round3(
         Number(h.quantity) - (prior.get(h.id) ?? 0) - (claims.get(h.id) ?? 0),
       );

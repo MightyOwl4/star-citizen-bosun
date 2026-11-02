@@ -70,6 +70,19 @@ describe('pledgeClaims', () => {
     expect(claims).toEqual(new Map([[1, 0.682]]));
   });
 
+  it("counting semantics ride the catalog: a 'count' gem pledge claims material rows the schema stamps 'scu'", () => {
+    const bridge = new Map([[GEM_ITEM, IRON]]);
+    const claims = pledgeClaims(
+      // the org need names the gem ITEM and counts pieces…
+      [pledge(1, { subject_uuid: GEM_ITEM, unit: 'count', quantity: 3 })],
+      // …the hangar holds the gem MATERIAL, unit-stamped 'scu' by 00006
+      [holding(1, { quantity: 5 })],
+      new Map(),
+      bridge,
+    );
+    expect(claims).toEqual(new Map([[1, 3]]));
+  });
+
   it('the commodity bridge matches a gem-item holding to a material pledge', () => {
     const bridge = new Map([[GEM_ITEM, IRON]]);
     const claims = pledgeClaims(

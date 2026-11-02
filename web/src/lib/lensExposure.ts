@@ -129,10 +129,17 @@ export function materialsLensStock(
 ): FreeStockRow[] {
   const rawFor = rawForMap(materials);
   const byUuid = new Map(materials.map((m) => [m.uuid, m]));
-  return stock.filter((row) => {
+  // holdings.unit is a KIND marker (the 00006 check pins material rows
+  // to 'scu'), but gem materials are piece-counted in play — exposure
+  // lines carry the catalog's counting semantics instead, so pool
+  // rosters and pledge matching see pieces as pieces
+  const gems = new Set(itemCommodity.values());
+  return stock.flatMap((row) => {
     const material = byUuid.get(itemCommodity.get(row.subjectUuid) ?? row.subjectUuid);
-    if (!material || craftingFamilyFor(material, rawFor) === null) return false;
-    return !(row.quality === SHOP_QUALITY && isShopRefined(material, rawFor));
+    if (!material || craftingFamilyFor(material, rawFor) === null) return [];
+    if (row.quality === SHOP_QUALITY && isShopRefined(material, rawFor)) return [];
+    const unit = gems.has(material.uuid) ? ('count' as const) : row.unit;
+    return [unit === row.unit ? row : { ...row, unit }];
   });
 }
 

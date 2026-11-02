@@ -943,11 +943,18 @@ function PledgeDialog({
     [myOpenPledges, holdings, custody, wishlistReserved, bridge],
   );
   const canon = (u: string) => bridge.get(u) ?? u;
+  // catalog counting semantics, same as pledgeClaims: a gem material's
+  // holdings are piece-counted though the schema stamps them 'scu'
+  const gems = useMemo(() => new Set(bridge.values()), [bridge]);
+  const effective = (unit: 'scu' | 'count', canonUuid: string) =>
+    gems.has(canonUuid) ? 'count' : unit;
   const backable = (q: number | null): number =>
     round3(
       holdings.reduce((acc, h) => {
-        if (h.unit !== line.unit || h.quality !== q) return acc;
-        if (canon(h.material_uuid ?? h.item_uuid!) !== canon(line.subjectUuid)) return acc;
+        if (h.quality !== q) return acc;
+        const hCanon = canon(h.material_uuid ?? h.item_uuid!);
+        if (hCanon !== canon(line.subjectUuid)) return acc;
+        if (effective(h.unit, hCanon) !== effective(line.unit, hCanon)) return acc;
         const free =
           Number(h.quantity) -
           (custody.get(h.id) ?? 0) -
