@@ -39,8 +39,10 @@ export function TradeMarketView({
   items,
   allTiers,
   reserved,
+  hard,
   commodityByItem,
   book,
+  pool = false,
 }: {
   holdings: HoldingRow[];
   materials: MaterialRow[];
@@ -48,8 +50,15 @@ export function TradeMarketView({
   allTiers: QualityTierRow[];
   /** wishlist reservations per holding id */
   reserved: Map<number, number>;
+  /** the HARD subset of `reserved` (pledges + org custody) — rendered
+   * as the loud chip beside the soft lock */
+  hard?: Map<number, number>;
   commodityByItem: Map<string, string>;
   book: PriceBook;
+  /** org pool mode (022): the rows are the pool's synthetic holdings —
+   * already free stock by construction, so the free-stock switch hides
+   * and the copy speaks pool */
+  pool?: boolean;
 }) {
   const prefs = usePreferences();
   const [cellCard, setCellCard] = useState<{
@@ -97,8 +106,9 @@ export function TradeMarketView({
       aggregateCraftingMaterials(
         effectiveHoldings, materials, items, allTiers,
         excludeReserved ? undefined : reserved,
+        excludeReserved ? undefined : hard,
       ),
-    [effectiveHoldings, materials, items, allTiers, excludeReserved, reserved],
+    [effectiveHoldings, materials, items, allTiers, excludeReserved, reserved, hard],
   );
 
   // the evaluation follows the view: filtered, and net when excluding
@@ -164,6 +174,7 @@ export function TradeMarketView({
       }),
       total: r.total,
       reservedTotal: r.reservedTotal,
+      hardTotal: r.hardTotal,
       unit: r.unit,
       actions: (
         <span
@@ -201,21 +212,23 @@ export function TradeMarketView({
           value={qMax}
           onChange={(e) => setQMax(e.target.value.replace(/\D/g, ''))}
         />
-        <label
-          className={styles.switchWrap}
-          title="Subtract wishlist reservations — show only what is free to sell"
-        >
-          <input
-            type="checkbox"
-            className={styles.switchInput}
-            checked={excludeReserved}
-            onChange={(e) => setExcludeReserved(e.target.checked)}
-          />
-          <span className={styles.switchTrack}>
-            <span className={styles.switchKnob} />
-          </span>
-          free stock only
-        </label>
+        {!pool && (
+          <label
+            className={styles.switchWrap}
+            title="Subtract wishlist reservations — show only what is free to sell"
+          >
+            <input
+              type="checkbox"
+              className={styles.switchInput}
+              checked={excludeReserved}
+              onChange={(e) => setExcludeReserved(e.target.checked)}
+            />
+            <span className={styles.switchTrack}>
+              <span className={styles.switchKnob} />
+            </span>
+            free stock only
+          </label>
+        )}
         <label
           className={styles.switchWrap}
           title="Off: stock assessment — totals for what you hold, blank where you hold nothing. On: market price per SCU in every cell"
@@ -252,7 +265,7 @@ export function TradeMarketView({
 
     <section className={styles.panel}>
       <div className={styles.head}>
-        <h3 className={styles.title}>Stock evaluation</h3>
+        <h3 className={styles.title}>{pool ? 'Pool evaluation' : 'Stock evaluation'}</h3>
         <button
           className={styles.wtsBtn}
           disabled={held.length === 0}
@@ -265,7 +278,11 @@ export function TradeMarketView({
       </div>
 
       {held.length === 0 && (
-        <p className={styles.hint}>Nothing held — nothing to evaluate.</p>
+        <p className={styles.hint}>
+          {pool
+            ? 'Nothing in the pool — nothing to evaluate.'
+            : 'Nothing held — nothing to evaluate.'}
+        </p>
       )}
 
       {groups.map((g) => {

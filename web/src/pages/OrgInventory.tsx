@@ -19,6 +19,7 @@ import {
 import type { OrgContributionRow, OrgMemberRow } from '@/lib/api/orgs';
 import { displayMaterialName } from '@/lib/elementCodes';
 import { fuzzyFilter, fuzzyScore, WORD_START_SCORE } from '@/lib/fuzzy';
+import { poolAsHoldings } from '@/lib/orgPool';
 import { tierIndexFor } from '@/lib/quality';
 import { formatQty, round3 } from '@/lib/quantity';
 import type { HoldingRow } from '@/types/materials';
@@ -63,22 +64,8 @@ export function OrgInventory({
     [contributions, memberFilter],
   );
 
-  // the pool as synthetic location-less holdings — the same conversion
-  // the lens views make
   const syntheticHoldings = useMemo<HoldingRow[]>(
-    () =>
-      memberContribs.map((c, i) => ({
-        id: -1 - i,
-        user_id: '',
-        material_uuid: materialsByUuid.has(c.subject_uuid) ? c.subject_uuid : null,
-        item_uuid: materialsByUuid.has(c.subject_uuid) ? null : c.subject_uuid,
-        location_uuid: '',
-        quality: c.quality,
-        quantity: c.quantity,
-        unit: c.unit,
-        recorded_build: '',
-        updated_at: '',
-      })),
+    () => poolAsHoldings(memberContribs, (u) => materialsByUuid.has(u)),
     [memberContribs, materialsByUuid],
   );
 

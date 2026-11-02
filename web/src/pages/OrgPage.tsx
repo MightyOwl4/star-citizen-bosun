@@ -45,12 +45,14 @@ import { displayMaterialName } from '@/lib/elementCodes';
 import { formatQty, round3 } from '@/lib/quantity';
 import { currentUserId } from '@/lib/session';
 import { OrgInventory } from './OrgInventory';
+import { OrgTrade } from './OrgTrade';
 import { OrgLenses } from './OrgLenses';
 import { OrgWishlist } from './OrgWishlist';
 import styles from './OrgPage.module.scss';
 
 export const ORG_SECTIONS = [
   'materials',
+  'trade',
   'wishlist',
   'contributors',
   'lenses',
@@ -139,6 +141,7 @@ export function OrgShell({ orgId, section }: { orgId: number; section: OrgSectio
       <TabStrip
         tabs={[
           { to: `${base}/materials`, label: 'Materials' },
+          { to: `${base}/trade`, label: 'Trade' },
           { to: `${base}/wishlist`, label: 'Wishlist' },
           { to: `${base}/contributors`, label: 'Contributors' },
           { to: `${base}/lenses`, label: 'Lenses' },
@@ -155,6 +158,7 @@ export function OrgShell({ orgId, section }: { orgId: number; section: OrgSectio
           <OrgInventory contributions={contributions} members={members} />
         </>
       )}
+      {section === 'trade' && <OrgTrade contributions={contributions} />}
       {section === 'wishlist' && (
         <OrgWishlist orgId={orgId} mine={mine} members={members} isOwner={isOwner} onError={fail} />
       )}
