@@ -1254,6 +1254,7 @@ function PledgeDialog({
           <label>
             quantity ({unitWord(line.unit)})
             <input
+              className={styles.qtyInput}
               type="number"
               step="0.001"
               min="0.001"

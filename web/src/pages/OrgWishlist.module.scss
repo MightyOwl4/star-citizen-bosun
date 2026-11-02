@@ -318,16 +318,28 @@
 
 .dialogRow {
   display: flex;
-  gap: var(--space-2);
+  gap: var(--space-3);
   align-items: flex-end;
 
   label {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    // 5px: the focus ring (2px, offset 1) reaches 3px past the control
+    // and must not clip the label above it
+    gap: 5px;
     font-size: 0.8rem;
     color: var(--text-secondary);
   }
+}
+
+// a tad longer than its "quantity (pieces)" label — no need to span
+// the dialog; the free width separates it from quality. The control
+// mixin comes along because a classed input falls out of the page's
+// bare-element rule.
+.qtyInput {
+  @include mixins.control;
+
+  width: 9rem;
 }
 
 // the precise slot's pinned tier: label-shaped, nothing to choose
