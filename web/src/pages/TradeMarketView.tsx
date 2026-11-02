@@ -116,10 +116,21 @@ export function TradeMarketView({
     () => assessHoldings(effectiveHoldings, commodityByItem, book),
     [effectiveHoldings, commodityByItem, book],
   );
-  const valueBySubject = useMemo(
-    () => new Map(assessed.map((a) => [a.subjectUuid, a])),
-    [assessed],
-  );
+  // keyed by the MATERIAL uuid the table rows wear: a gem held as an
+  // item row assesses under its item uuid — fold it onto its commodity
+  // so the row value finds it (Janalite's "—" bug, 2026-11-02)
+  const valueBySubject = useMemo(() => {
+    const by = new Map<string, { totalValue: number; hasUnpriced: boolean; hasLowEvidence: boolean }>();
+    for (const a of assessed) {
+      const key = commodityByItem.get(a.subjectUuid) ?? a.subjectUuid;
+      const cur = by.get(key) ?? { totalValue: 0, hasUnpriced: false, hasLowEvidence: false };
+      cur.totalValue += a.totalValue;
+      cur.hasUnpriced ||= a.hasUnpriced;
+      cur.hasLowEvidence ||= a.hasLowEvidence;
+      by.set(key, cur);
+    }
+    return by;
+  }, [assessed, commodityByItem]);
 
   // the Materials split, mirrored: minerals lead, harvestables follow,
   // alphabetical within each — and the WTS post keeps that order
@@ -179,9 +190,17 @@ export function TradeMarketView({
       actions: (
         <span
           className={styles.rowValue}
-          title="stock value (best confident price per bucket)"
+          title="stock value (best available price per bucket)"
         >
           {value && value.totalValue > 0 ? formatAuecShort(value.totalValue) : '—'}
+          {value?.hasLowEvidence && (
+            <span
+              className={styles.unpricedMark}
+              title="includes low-evidence prices — thin listings or stale data"
+            >
+              ⚠
+            </span>
+          )}
           {value?.hasUnpriced && (
             <span className={styles.unpricedMark} title="some buckets have no known price">
               *
@@ -327,6 +346,7 @@ export function TradeMarketView({
             unit: r.unit,
             perTier: r.perTier,
           }))}
+          pool={pool}
           onClose={() => setWtsOpen(false)}
         />
       )}

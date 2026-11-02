@@ -221,6 +221,8 @@ export interface AssessmentRow {
   totalValue: number;
   /** true when any bucket had no price at all */
   hasUnpriced: boolean;
+  /** true when any priced bucket rides a flagged (low-evidence) price */
+  hasLowEvidence: boolean;
 }
 
 /**
@@ -251,6 +253,7 @@ export function assessHoldings(
       totalQuantity: 0,
       totalValue: 0,
       hasUnpriced: false,
+      hasLowEvidence: false,
     };
     rows.set(subjectUuid, row);
     const qty = Number(h.quantity);
@@ -282,6 +285,7 @@ export function assessHoldings(
     row.buckets.sort((a, b) => (b.quality ?? -1) - (a.quality ?? -1));
     row.totalValue = row.buckets.reduce((acc, b) => acc + (b.value ?? 0), 0);
     row.hasUnpriced = row.buckets.some((b) => b.value === null);
+    row.hasLowEvidence = row.buckets.some((b) => b.value !== null && b.price.lowEvidence);
     totalValue += row.totalValue;
   }
   return { rows: [...rows.values()], totalValue };

@@ -62,6 +62,12 @@ import styles from './OrgWishlist.module.scss';
 
 const TIER_LABEL = ['must have', 'desired', 'nice to have'];
 
+/** quantities in the house voice: SCU spelled out, pieces as ×N */
+const fmtQtyUnit = (qty: number, unit: 'scu' | 'count') =>
+  unit === 'scu' ? `${formatQty(qty)} SCU` : `×${formatQty(qty)}`;
+/** the unit as a word, for prose and input labels */
+const unitWord = (unit: 'scu' | 'count') => (unit === 'scu' ? 'SCU' : 'pieces');
+
 interface PledgeTarget {
   card: OrgEntryCard;
   line: OrgNeedLine;
@@ -293,8 +299,7 @@ function OrgEntryCardView({
   const iAmLead = lead !== null ? lead === userId : isOwner;
   const alloc = card.allocation;
 
-  const fmt = (qty: number, unit: 'scu' | 'count') =>
-    unit === 'scu' ? `${formatQty(qty)} SCU` : `×${formatQty(qty)}`;
+  const fmt = fmtQtyUnit;
 
   // a click is as available as its scarcest slot (the personal card's
   // product-quality ladder, pledges underneath)
@@ -669,7 +674,7 @@ function HeroBoard({
           <li key={p.id} className={styles.heroRow}>
             <span className={styles.heroWho}>{handleOf(p.user_id)}</span>
             <span>
-              {formatQty(Number(p.quantity))} {p.unit} {nameOf(p.subject_uuid)}
+              {fmtQtyUnit(Number(p.quantity), p.unit)} {nameOf(p.subject_uuid)}
               {p.quality !== null && ` q${p.quality}`}
             </span>
             <span className={`${styles.status} ${styles[`status_${p.status}`]}`}>
@@ -740,7 +745,7 @@ function HeroBoard({
       {deducting !== null && (
         <div className={styles.deductPrompt}>
           <span>
-            Handed over. Deduct {formatQty(Number(deducting.quantity))} {deducting.unit} from
+            Handed over. Deduct {fmtQtyUnit(Number(deducting.quantity), deducting.unit)} from
             your holdings too?
           </span>
           <button
@@ -805,7 +810,7 @@ function StorePrompt({
   return (
     <div className={styles.deductPrompt}>
       <span>
-        Received {formatQty(Number(pledge.quantity))} {pledge.unit}{' '}
+        Received {fmtQtyUnit(Number(pledge.quantity), pledge.unit)}{' '}
         {nameOf(pledge.subject_uuid)}
         {pledge.quality !== null && ` q${pledge.quality}`} — stow it into your
         holdings? It stays earmarked for the goal until the goal is removed.
@@ -1026,7 +1031,7 @@ function PledgeDialog({
         </div>
         <div className={styles.dialogRow}>
           <label>
-            quantity ({line.unit})
+            quantity ({unitWord(line.unit)})
             <input
               type="number"
               step="0.001"
@@ -1049,10 +1054,10 @@ function PledgeDialog({
         </div>
         {over && (
           <p className={styles.error}>
-            You hold only {formatQty(avail)} {line.unit} unreserved
-            {q !== null ? ` at q${q}` : ' without a quality'} — your wishlist
-            and open pledges come first. A pledge is a promise your holdings
-            can keep.
+            You hold only {formatQty(avail)} {unitWord(line.unit)} unreserved
+            {q !== null ? ` at q${q}` : ' without a quality'} — org goods in
+            your custody, your wishlist and your open pledges all come first.
+            A pledge is a promise your holdings can keep.
           </p>
         )}
         <div className={styles.dialogRow}>

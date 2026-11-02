@@ -50,7 +50,7 @@ export function OrgsPage() {
     <div className={styles.page}>
       <header className={styles.head}>
         <h2 className={styles.title}>Your organisations</h2>
-        <PageHelp title="Orgs — a shared view, not a shared hangar">
+        <PageHelp corner="inline" title="Orgs — a shared view, not a shared hangar">
           <p>
             An organisation is a <strong>virtual</strong> shared inventory:
             members attach one of their lenses and what it exposes shows up
@@ -61,6 +61,21 @@ export function OrgsPage() {
             A new org starts as a <strong>draft</strong>: share links stay
             off until at least two members contribute a lens. Invites are
             links — mint one on the org&rsquo;s Members tab and hand it out.
+          </p>
+          <p>
+            The <strong>wishlist</strong> is the org&rsquo;s crafting queue:
+            goals arrive from Crafting (the &ldquo;+ Org&rdquo; button on a
+            preset card). Members <strong>pledge</strong> exact quantities
+            their hangars can back, hand the goods to the wishlist lead, and
+            confirmed deliveries land on the Contributors hero board.
+            Delivered goods wait in the lead&rsquo;s hangar earmarked for the
+            goal — outranking even the lead&rsquo;s own plans — until the
+            goal is removed.
+          </p>
+          <p>
+            <strong>Trade</strong> prices the pool like your own Market view
+            — what a selling run could fetch — and drafts the org&rsquo;s
+            WTS post.
           </p>
         </PageHelp>
       </header>

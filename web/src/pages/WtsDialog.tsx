@@ -8,7 +8,17 @@ import { useEffect, useMemo, useState } from 'react';
 import { buildWtsText, type WtsRow } from '@/lib/wts';
 import styles from './WtsDialog.module.scss';
 
-export function WtsDialog({ rows, onClose }: { rows: WtsRow[]; onClose: () => void }) {
+export function WtsDialog({
+  rows,
+  onClose,
+  pool = false,
+}: {
+  rows: WtsRow[];
+  onClose: () => void;
+  /** org pool mode: the rows are member pledges-of-view, already free
+   * stock — the footer speaks pool, not personal reservations */
+  pool?: boolean;
+}) {
   const [bold, setBold] = useState(true);
   const [copied, setCopied] = useState(false);
 
@@ -60,7 +70,9 @@ export function WtsDialog({ rows, onClose }: { rows: WtsRow[]; onClose: () => vo
 
         <footer className={styles.foot}>
           <span className={styles.note}>
-            wishlist-reserved and unspecified-quality stock left out
+            {pool
+              ? "members' pledged and wishlist-reserved stock never reaches the pool; unspecified-quality lines left out"
+              : 'wishlist-reserved and unspecified-quality stock left out'}
           </span>
           <button className={styles.copyBtn} disabled={text === ''} onClick={copy}>
             {copied ? 'Copied ✓' : 'Copy'}

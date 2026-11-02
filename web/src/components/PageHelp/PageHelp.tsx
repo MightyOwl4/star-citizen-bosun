@@ -11,13 +11,21 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { HelpIcon } from '@/components/Icons/Icons';
 import styles from './PageHelp.module.scss';
 
-export type PageHelpCorner = 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left';
+export type PageHelpCorner =
+  | 'top-right'
+  | 'top-left'
+  | 'bottom-right'
+  | 'bottom-left'
+  /** no dock: the trigger flows with the caller's layout (a measured
+   * page whose corner would leave it orphaned in dead space) */
+  | 'inline';
 
 const CORNER: Record<PageHelpCorner, string> = {
   'top-right': styles.topRight,
   'top-left': styles.topLeft,
   'bottom-right': styles.bottomRight,
   'bottom-left': styles.bottomLeft,
+  inline: styles.inline,
 };
 
 export function PageHelp({
@@ -47,7 +55,7 @@ export function PageHelp({
         aria-label={`help: ${title}`}
         onClick={() => setOpen(true)}
       >
-        <HelpIcon size={22} />
+        <HelpIcon size={corner === 'inline' ? 18 : 22} />
       </button>
       {open && (
         <div className={styles.overlay} onClick={() => setOpen(false)}>
