@@ -42,10 +42,10 @@ import {
   type OrgMemberRow,
   type OrgPledgeRow,
 } from '@/lib/api/orgs';
-import { useWishlistReservations } from '@/lib/api/reservations';
+import { useLeadCustody, useWishlistReservations } from '@/lib/api/reservations';
 import { evaluatePiecewise, formatDelta, modifierDelta } from '@/lib/craftQuality';
 import { orgWishlistCards, type OrgEntryCard, type OrgNeedLine } from '@/lib/orgNeeds';
-import { pledgeClaims } from '@/lib/orgPledges';
+import { pledgeClaims, sumClaims } from '@/lib/orgPledges';
 import { formatQty, round3 } from '@/lib/quantity';
 import { currentUserId } from '@/lib/session';
 import { buildSlotMeta } from '@/lib/slotMeta';
@@ -922,12 +922,14 @@ function PledgeDialog({
   const ranged = line.maxQuality > line.minQuality;
 
   // a pledge is a promise the holdings must back: exact quality, after
-  // the personal wishlist's reservations and my already-open pledges
-  // (same claim ladder the hand-over deduction walks)
+  // lead custody (goods already DELIVERED to an org must never back a
+  // new promise), the personal wishlist's reservations and my
+  // already-open pledges (the full claim ladder, top to bottom)
   const { selected: version } = useGameVersion();
   const versionId = version?.id ?? null;
   const { data: holdings = [] } = useHoldings();
   const { data: items = [] } = useItems(versionId);
+  const custody = useLeadCustody(versionId);
   const wishlistReserved = useWishlistReservations(versionId);
   const bridge = useMemo(
     () =>
@@ -937,8 +939,8 @@ function PledgeDialog({
     [items],
   );
   const openClaims = useMemo(
-    () => pledgeClaims(myOpenPledges, holdings, wishlistReserved, bridge),
-    [myOpenPledges, holdings, wishlistReserved, bridge],
+    () => pledgeClaims(myOpenPledges, holdings, sumClaims(custody, wishlistReserved), bridge),
+    [myOpenPledges, holdings, custody, wishlistReserved, bridge],
   );
   const canon = (u: string) => bridge.get(u) ?? u;
   const backable = (q: number | null): number =>
@@ -947,7 +949,10 @@ function PledgeDialog({
         if (h.unit !== line.unit || h.quality !== q) return acc;
         if (canon(h.material_uuid ?? h.item_uuid!) !== canon(line.subjectUuid)) return acc;
         const free =
-          Number(h.quantity) - (wishlistReserved.get(h.id) ?? 0) - (openClaims.get(h.id) ?? 0);
+          Number(h.quantity) -
+          (custody.get(h.id) ?? 0) -
+          (wishlistReserved.get(h.id) ?? 0) -
+          (openClaims.get(h.id) ?? 0);
         return acc + Math.max(0, free);
       }, 0),
     );
