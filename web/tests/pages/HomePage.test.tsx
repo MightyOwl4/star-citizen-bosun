@@ -26,9 +26,9 @@ it('renders the app title and section links', () => {
     'href',
     'https://discord.gg/T8fceZxsze',
   );
-  // roadmap teasers are cards, not links — nine cards in all
-  expect(screen.queryByRole('link', { name: /^orgs/i })).not.toBeInTheDocument();
-  expect(screen.getAllByText('roadmap')).toHaveLength(1);
+  // Orgs shipped (022): a real card now — no roadmap teasers left
+  expect(screen.getByRole('link', { name: /^orgs/i })).toHaveAttribute('href', '/orgs');
+  expect(screen.queryByText('roadmap')).not.toBeInTheDocument();
   expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(9 + 1); // + the why-section
   // merged into Storage (020) — no standalone cards
   expect(screen.queryByRole('link', { name: /^materials/i })).not.toBeInTheDocument();
