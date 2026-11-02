@@ -114,8 +114,20 @@ export function OrgWishlist({
   );
   const handleOf = (uid: string) =>
     members.find((m) => m.user_id === uid)?.handle ?? uid.slice(0, 8);
-  const contributorCountHere = members.filter((m) => m.lens_id !== null).length;
   const iAmContributor = mine.lens_id !== null;
+  // per-subject headcount: how many members actually EXPOSE the
+  // material — the equal-share chip splits between them, not the whole
+  // contributor roll ("of the N who have it, an equal split is…")
+  const exposersBySubject = useMemo(() => {
+    const sets = new Map<string, Set<string>>();
+    for (const c of contributions) {
+      if (!(Number(c.quantity) > 0)) continue;
+      const s = sets.get(c.subject_uuid) ?? new Set<string>();
+      s.add(c.user_id);
+      sets.set(c.subject_uuid, s);
+    }
+    return sets;
+  }, [contributions]);
   const myExposure = useMemo(() => {
     const map = new Map<string, number>();
     for (const c of contributions) {
@@ -220,7 +232,7 @@ export function OrgWishlist({
           card={pledging.card}
           line={pledging.line}
           initialQuality={pledging.quality}
-          contributors={contributorCountHere}
+          exposers={exposersBySubject.get(pledging.line.subjectUuid)?.size ?? 0}
           myExposure={myExposure.get(pledging.line.subjectUuid) ?? 0}
           myOpenPledges={pledges.filter((p) => p.user_id === userId && p.status === 'pledged')}
           onClose={() => setPledging(null)}
@@ -880,7 +892,7 @@ function PledgeDialog({
   card,
   line,
   initialQuality,
-  contributors,
+  exposers,
   myExposure,
   myOpenPledges,
   onClose,
@@ -890,14 +902,15 @@ function PledgeDialog({
   card: OrgEntryCard;
   line: OrgNeedLine;
   initialQuality?: number;
-  contributors: number;
+  /** members whose lenses expose this subject — the equal-share headcount */
+  exposers: number;
   myExposure: number;
   myOpenPledges: OrgPledgeRow[];
   onClose: () => void;
   onError: (e: { message: string }) => void;
 }) {
   const pledge = usePledge(orgId);
-  const equalShare = contributors > 0 ? round3(line.remaining / contributors) : 0;
+  const equalShare = exposers > 0 ? round3(line.remaining / exposers) : 0;
   const [qty, setQty] = useState('');
   const [quality, setQuality] = useState(
     initialQuality !== undefined
@@ -974,8 +987,13 @@ function PledgeDialog({
           <button type="button" onClick={() => setQty(String(line.remaining))}>
             remaining: {formatQty(line.remaining)}
           </button>
-          <button type="button" onClick={() => setQty(String(equalShare))}>
-            equal share: {formatQty(equalShare)}
+          <button
+            type="button"
+            title={`the remaining need split between the ${exposers} member${exposers === 1 ? '' : 's'} whose lenses expose this material`}
+            disabled={exposers === 0}
+            onClick={() => setQty(String(equalShare))}
+          >
+            equal share of {exposers}: {formatQty(equalShare)}
           </button>
           <button
             type="button"
