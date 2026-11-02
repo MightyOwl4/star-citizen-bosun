@@ -9,7 +9,7 @@
  * offers to deduct the goods from the pledger's holdings; the entry's
  * lead confirms receipt, and confirmed rows stay on the board forever.
  */
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -287,6 +287,7 @@ function OrgEntryCardView({
   const updateEntry = useUpdateOrgWishlistEntry(orgId);
   const removeEntry = useRemoveOrgWishlistEntry(orgId);
   const [hoverStep, setHoverStep] = useState<{ ordinal: number; quality: number } | null>(null);
+  const [rosterOpen, setRosterOpen] = useState(false);
 
   const slotMeta = useMemo(
     () => buildSlotMeta(card.row.blueprint_uuid, slots, modifiers, propNameByKey, outputType),
@@ -621,8 +622,18 @@ function OrgEntryCardView({
       </div>
 
       {pledges.length > 0 && (
-        <HeroBoard
+        <PledgeFooter
+          pledges={pledges}
+          handleOf={handleOf}
+          iAmLead={iAmLead}
+          userId={userId}
+          onOpen={() => setRosterOpen(true)}
+        />
+      )}
+      {rosterOpen && (
+        <PledgeRosterDialog
           orgId={orgId}
+          card={card}
           pledges={pledges}
           handleOf={handleOf}
           nameOf={(uuid) =>
@@ -631,28 +642,100 @@ function OrgEntryCardView({
           iAmLead={iAmLead}
           userId={userId}
           onError={onError}
+          onClose={() => setRosterOpen(false)}
         />
       )}
     </article>
   );
 }
 
-function HeroBoard({
+/** how many pledge rows wait on THIS viewer: their own open pledges
+ * (theirs to hand over) and, for the lead, hand-overs to confirm */
+function needsMe(pledges: OrgPledgeRow[], userId: string, iAmLead: boolean): number {
+  return pledges.filter(
+    (p) =>
+      (p.user_id === userId && p.status === 'pledged') ||
+      (iAmLead && p.status === 'handed_over'),
+  ).length;
+}
+
+const FOOTER_NAMES_MAX = 8;
+
+/** the goal card's quiet footer: who is in, and the door to the full
+ * roster — the per-pledge list lives in the dialog, not on the card */
+function PledgeFooter({
+  pledges,
+  handleOf,
+  iAmLead,
+  userId,
+  onOpen,
+}: {
+  pledges: OrgPledgeRow[];
+  handleOf: (uid: string) => string;
+  iAmLead: boolean;
+  userId: string;
+  onOpen: () => void;
+}) {
+  // participants by how much they bring (nobody cares about anything
+  // but the quantity) — sum across units, it only orders the names
+  const participants = useMemo(() => {
+    const by = new Map<string, number>();
+    for (const p of pledges) {
+      by.set(p.user_id, (by.get(p.user_id) ?? 0) + Number(p.quantity));
+    }
+    return [...by.entries()]
+      .sort((a, b) => b[1] - a[1] || handleOf(a[0]).localeCompare(handleOf(b[0])))
+      .map(([uid]) => uid);
+  }, [pledges, handleOf]);
+  const shown = participants.slice(0, FOOTER_NAMES_MAX);
+  const more = participants.length - shown.length;
+  const pending = needsMe(pledges, userId, iAmLead);
+
+  return (
+    <div className={styles.pledgeFooter}>
+      <span className={styles.footWho}>
+        {shown.map((uid) => handleOf(uid)).join(', ')}
+        {more > 0 && <span className={styles.footMore}> … and {more} more</span>}
+      </span>
+      <button
+        type="button"
+        className={pending > 0 ? styles.rosterBtnPending : styles.rosterBtn}
+        title="the full pledge roster — every tier, every participant, every status"
+        onClick={onOpen}
+      >
+        roster{pending > 0 && ` · ${pending} need${pending === 1 ? 's' : ''} you`}
+      </button>
+    </div>
+  );
+}
+
+/**
+ * The full pledge roster, one goal deep: segments per material × exact
+ * tier (slot order, best quality first), one SUMMED row per
+ * participant inside each — nobody cares about anything but how much
+ * each would provide. Actions ride the participant row when a single
+ * pledge carries them, and unroll per pledge only when several do.
+ */
+function PledgeRosterDialog({
   orgId,
+  card,
   pledges,
   handleOf,
   nameOf,
   iAmLead,
   userId,
   onError,
+  onClose,
 }: {
   orgId: number;
+  card: OrgEntryCard;
   pledges: OrgPledgeRow[];
   handleOf: (uid: string) => string;
   nameOf: (uuid: string) => string;
   iAmLead: boolean;
   userId: string;
   onError: (e: { message: string }) => void;
+  onClose: () => void;
 }) {
   const withdraw = useWithdrawPledge(orgId);
   const confirm = useConfirmPledge(orgId);
@@ -661,117 +744,225 @@ function HeroBoard({
   const [deducting, setDeducting] = useState<OrgPledgeRow | null>(null);
   const [storing, setStoring] = useState<OrgPledgeRow | null>(null);
 
-  const STATUS_LABEL: Record<OrgPledgeRow['status'], string> = {
-    pledged: 'consented',
-    handed_over: 'handed over',
-    confirmed: 'delivered',
-  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
-  return (
-    <>
-      <ul className={styles.heroBoard}>
-        {pledges.map((p) => (
-          <li key={p.id} className={styles.heroRow}>
-            <span className={styles.heroWho}>{handleOf(p.user_id)}</span>
-            <span>
-              {fmtQtyUnit(Number(p.quantity), p.unit)} {nameOf(p.subject_uuid)}
-              {p.quality !== null && ` q${p.quality}`}
-            </span>
-            <span className={`${styles.status} ${styles[`status_${p.status}`]}`}>
-              {STATUS_LABEL[p.status]}
-            </span>
-            {p.user_id === userId && p.status === 'pledged' && (
-              <span className={styles.heroActs}>
-                {iAmLead ? (
-                  // pledger IS the lead: handing over to yourself is a
-                  // no-op for the ledger — one click walks the pledge to
-                  // delivered, holdings untouched (custody takes over the
-                  // very rows that backed it)
-                  <button
-                    type="button"
-                    className={styles.act}
-                    disabled={handOver.isPending || confirm.isPending}
-                    title="you are pledger and lead — the goods stay in your hangar, earmarked for the goal; no deduct, no stow"
-                    onClick={() => {
-                      void (async () => {
-                        try {
-                          await handOver.mutateAsync(p.id);
-                          await confirm.mutateAsync(p.id);
-                        } catch (e) {
-                          onError(e as { message: string });
-                        }
-                      })();
-                    }}
-                  >
-                    deliver in place
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className={styles.act}
-                    onClick={() =>
-                      handOver.mutate(p.id, {
-                        onSuccess: () => setDeducting(p),
-                        onError,
-                      })
-                    }
-                  >
-                    mark handed over
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className={styles.act}
-                  onClick={() => withdraw.mutate(p.id, { onError })}
-                >
-                  withdraw
-                </button>
-              </span>
-            )}
-            {iAmLead && p.status === 'handed_over' && (
-              <button
-                type="button"
-                className={styles.act}
-                onClick={() =>
-                  confirm.mutate(p.id, { onSuccess: (row) => setStoring(row), onError })
-                }
-              >
-                confirm receipt
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
-      {deducting !== null && (
-        <div className={styles.deductPrompt}>
-          <span>
-            Handed over. Deduct {fmtQtyUnit(Number(deducting.quantity), deducting.unit)} from
-            your holdings too?
-          </span>
+  interface Participant {
+    userId: string;
+    pledged: number;
+    inFlight: number;
+    delivered: number;
+    unit: 'scu' | 'count';
+    /** the rows this viewer can act on, in id order */
+    actionable: OrgPledgeRow[];
+  }
+  interface Segment {
+    key: string;
+    subjectUuid: string;
+    quality: number | null;
+    unit: 'scu' | 'count';
+    pledged: number;
+    inFlight: number;
+    delivered: number;
+    participants: Participant[];
+  }
+
+  const segments = useMemo<Segment[]>(() => {
+    const slotOrder = new Map(card.lines.map((l, i) => [l.subjectUuid, i]));
+    const byKey = new Map<string, Segment>();
+    for (const p of [...pledges].sort((a, b) => a.id - b.id)) {
+      const key = `${p.subject_uuid}:${p.quality ?? 'x'}`;
+      const seg =
+        byKey.get(key) ??
+        {
+          key,
+          subjectUuid: p.subject_uuid,
+          quality: p.quality,
+          unit: p.unit,
+          pledged: 0,
+          inFlight: 0,
+          delivered: 0,
+          participants: [],
+        };
+      byKey.set(key, seg);
+      let part = seg.participants.find((x) => x.userId === p.user_id);
+      if (!part) {
+        part = { userId: p.user_id, pledged: 0, inFlight: 0, delivered: 0, unit: p.unit, actionable: [] };
+        seg.participants.push(part);
+      }
+      const qty = Number(p.quantity);
+      if (p.status === 'pledged') {
+        seg.pledged = round3(seg.pledged + qty);
+        part.pledged = round3(part.pledged + qty);
+      } else if (p.status === 'handed_over') {
+        seg.inFlight = round3(seg.inFlight + qty);
+        part.inFlight = round3(part.inFlight + qty);
+      } else {
+        seg.delivered = round3(seg.delivered + qty);
+        part.delivered = round3(part.delivered + qty);
+      }
+      if (
+        (p.user_id === userId && p.status === 'pledged') ||
+        (iAmLead && p.status === 'handed_over')
+      ) {
+        part.actionable.push(p);
+      }
+    }
+    const segs = [...byKey.values()];
+    for (const s of segs) {
+      s.participants.sort(
+        (a, b) =>
+          b.delivered + b.inFlight + b.pledged - (a.delivered + a.inFlight + a.pledged) ||
+          handleOf(a.userId).localeCompare(handleOf(b.userId)),
+      );
+    }
+    // slot order first, then best quality leading — the chevron
+    // ladder unrolled
+    segs.sort(
+      (a, b) =>
+        (slotOrder.get(a.subjectUuid) ?? 99) - (slotOrder.get(b.subjectUuid) ?? 99) ||
+        (b.quality ?? -1) - (a.quality ?? -1),
+    );
+    return segs;
+  }, [pledges, card.lines, userId, iAmLead, handleOf]);
+
+  const sums = (p: { pledged: number; inFlight: number; delivered: number }, unit: 'scu' | 'count') =>
+    [
+      p.pledged > 0 ? `${fmtQtyUnit(p.pledged, unit)} pledged` : null,
+      p.inFlight > 0 ? `${fmtQtyUnit(p.inFlight, unit)} in flight` : null,
+      p.delivered > 0 ? `${fmtQtyUnit(p.delivered, unit)} delivered` : null,
+    ].filter(Boolean);
+
+  const actionsFor = (p: OrgPledgeRow) =>
+    p.status === 'handed_over' ? (
+      <button
+        type="button"
+        className={styles.act}
+        onClick={() => confirm.mutate(p.id, { onSuccess: (row) => setStoring(row), onError })}
+      >
+        confirm receipt
+      </button>
+    ) : (
+      <>
+        {iAmLead ? (
+          // pledger IS the lead: handing over to yourself is a no-op
+          // for the ledger — one click walks the pledge to delivered,
+          // holdings untouched (custody takes over the backing rows)
           <button
             type="button"
-            className={styles.primaryBtn}
+            className={styles.act}
+            disabled={handOver.isPending || confirm.isPending}
+            title="you are pledger and lead — the goods stay in your hangar, earmarked for the goal; no deduct, no stow"
             onClick={() => {
-              deduct.mutate(deducting, { onError });
-              setDeducting(null);
+              void (async () => {
+                try {
+                  await handOver.mutateAsync(p.id);
+                  await confirm.mutateAsync(p.id);
+                } catch (e) {
+                  onError(e as { message: string });
+                }
+              })();
             }}
           >
-            yes, deduct
+            deliver in place
           </button>
-          <button type="button" onClick={() => setDeducting(null)}>
-            leave the ledger alone
+        ) : (
+          <button
+            type="button"
+            className={styles.act}
+            onClick={() => handOver.mutate(p.id, { onSuccess: () => setDeducting(p), onError })}
+          >
+            mark handed over
           </button>
-        </div>
-      )}
-      {storing !== null && (
-        <StorePrompt
-          pledge={storing}
-          nameOf={nameOf}
-          onError={onError}
-          onDone={() => setStoring(null)}
-        />
-      )}
-    </>
+        )}
+        <button type="button" className={styles.act} onClick={() => withdraw.mutate(p.id, { onError })}>
+          withdraw
+        </button>
+      </>
+    );
+
+  return (
+    <div className={styles.dialogScrim} onClick={onClose}>
+      <div
+        className={`${styles.dialog} ${styles.rosterDialog}`}
+        role="dialog"
+        aria-modal="true"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <header className={styles.rosterHead}>
+          <h3 className={styles.dialogTitle}>Pledge roster — {card.outputName}</h3>
+          <button type="button" className={styles.act} title="close" onClick={onClose}>
+            ✕
+          </button>
+        </header>
+        {segments.map((seg) => (
+          <section key={seg.key} className={styles.rosterSeg}>
+            <div className={styles.segHead}>
+              <span className={styles.segName}>
+                {nameOf(seg.subjectUuid)}
+                {seg.quality !== null && <span className={styles.segQ}> q{seg.quality}</span>}
+              </span>
+              <span className={styles.segSums}>{sums(seg, seg.unit).join(' · ')}</span>
+            </div>
+            <ul className={styles.segRows}>
+              {seg.participants.map((part) => (
+                <li key={part.userId} className={styles.partRow}>
+                  <span className={styles.heroWho}>{handleOf(part.userId)}</span>
+                  <span className={styles.partSums}>{sums(part, part.unit).join(' · ')}</span>
+                  {part.actionable.length === 1 && (
+                    <span className={styles.heroActs}>{actionsFor(part.actionable[0])}</span>
+                  )}
+                  {part.actionable.length > 1 && (
+                    <ul className={styles.subActs}>
+                      {part.actionable.map((p) => (
+                        <li key={p.id} className={styles.subActRow}>
+                          <span>{fmtQtyUnit(Number(p.quantity), p.unit)}</span>
+                          <span className={styles.heroActs}>{actionsFor(p)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+        {deducting !== null && (
+          <div className={styles.deductPrompt}>
+            <span>
+              Handed over. Deduct {fmtQtyUnit(Number(deducting.quantity), deducting.unit)} from
+              your holdings too?
+            </span>
+            <button
+              type="button"
+              className={styles.primaryBtn}
+              onClick={() => {
+                deduct.mutate(deducting, { onError });
+                setDeducting(null);
+              }}
+            >
+              yes, deduct
+            </button>
+            <button type="button" onClick={() => setDeducting(null)}>
+              leave the ledger alone
+            </button>
+          </div>
+        )}
+        {storing !== null && (
+          <StorePrompt
+            pledge={storing}
+            nameOf={nameOf}
+            onError={onError}
+            onDone={() => setStoring(null)}
+          />
+        )}
+      </div>
+    </div>
   );
 }
 
