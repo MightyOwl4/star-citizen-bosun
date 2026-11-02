@@ -1108,14 +1108,17 @@ function PledgeDialog({
   const pledge = usePledge(orgId);
   const equalShare = exposers > 0 ? round3(line.remaining / exposers) : 0;
   const [qty, setQty] = useState('');
+  const ranged = line.maxQuality > line.minQuality;
+  // ranged: a tier is always picked (the preset's floor by default);
+  // precise: pinned to the preset's exact ask; quality-less lines
+  // (no floor) pledge without one
   const [quality, setQuality] = useState(
     initialQuality !== undefined
       ? String(initialQuality)
-      : line.minQuality > 0
+      : ranged || line.minQuality > 0
         ? String(line.minQuality)
         : '',
   );
-  const ranged = line.maxQuality > line.minQuality;
 
   // a pledge is a promise the holdings must back: exact quality, after
   // lead custody (goods already DELIVERED to an org must never back a
@@ -1144,6 +1147,33 @@ function PledgeDialog({
   const gems = useMemo(() => new Set(bridge.values()), [bridge]);
   const effective = (unit: 'scu' | 'count', canonUuid: string) =>
     gems.has(canonUuid) ? 'count' : unit;
+  // ranged slots pick from a list, not a free number: the preset's
+  // ladder stops inside the window, the window's own ends, and the
+  // exact qualities the hangar holds (backing is exact-quality — a
+  // stop you hold nothing at cannot be backed anyway)
+  const { data: dlgMaterials = [] } = useMaterials(versionId);
+  const { data: dlgTiers = [] } = useAllQualityTiers(versionId);
+  const qualityChoices = useMemo(() => {
+    if (!ranged) return [];
+    const stopsFor = makeStopsFor(dlgTiers, dlgMaterials, items);
+    const isItem = !dlgMaterials.some((m) => m.uuid === line.subjectUuid);
+    const { stops } = stopsFor(line.subjectUuid, isItem);
+    const set = new Set<number>(
+      stops.filter((s) => s >= line.minQuality && s <= line.maxQuality),
+    );
+    set.add(line.minQuality);
+    set.add(line.maxQuality);
+    for (const h of holdings) {
+      if (h.quality === null || h.quality < line.minQuality) continue;
+      const hCanon = canon(h.material_uuid ?? h.item_uuid!);
+      if (hCanon !== canon(line.subjectUuid)) continue;
+      if (effective(h.unit, hCanon) !== effective(line.unit, hCanon)) continue;
+      set.add(h.quality);
+    }
+    if (initialQuality !== undefined) set.add(initialQuality);
+    return [...set].sort((a, b) => b - a);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ranged, dlgTiers, dlgMaterials, items, holdings, gems, bridge, line, initialQuality]);
   const backable = (q: number | null): number =>
     round3(
       holdings.reduce((acc, h) => {
@@ -1232,16 +1262,30 @@ function PledgeDialog({
               onChange={(e) => setQty(e.target.value)}
             />
           </label>
-          <label>
-            quality (optional)
-            <input
-              type="number"
-              min={0}
-              max={1000}
-              value={quality}
-              onChange={(e) => setQuality(e.target.value)}
-            />
-          </label>
+          {ranged ? (
+            <label>
+              quality (preset q{line.minQuality}–q{line.maxQuality})
+              <select value={quality} onChange={(e) => setQuality(e.target.value)}>
+                {qualityChoices.map((qc) => (
+                  <option key={qc} value={String(qc)}>
+                    q{qc}
+                    {qc > line.maxQuality ? ' · above range' : ''}
+                    {` — backs ${formatQty(backable(qc))}`}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : line.minQuality > 0 ? (
+            <span className={styles.fixedQ}>
+              quality
+              <span
+                className={styles.fixedQVal}
+                title="the preset asks for this exact tier — nothing to choose"
+              >
+                q{line.minQuality}
+              </span>
+            </span>
+          ) : null}
         </div>
         {over && (
           <p className={styles.error}>
