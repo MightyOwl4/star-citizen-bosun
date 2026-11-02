@@ -57,6 +57,12 @@ const AUTH_WRITE = new Set([
   'lenses', // named outbound stock filters, own rows (00062)
   'lens_rules', // include/exclude/reserve rows, own rows via the parent lens (00062)
   'lens_shares', // named public lens links, own rows; anon reads via shared_lens() only (00065)
+  'orgs', // DELETE = owner destroy; create via create_org(), rename/lead column-scoped (00068)
+  'org_members', // DELETE = leave/kick; joins via join_org(), position column-scoped (00068)
+  'org_invites', // owner-minted codes, owner-only RLS both directions (00068)
+  'org_contributions', // advisory pool rows, own rows; members read via is_org_member (00069)
+  'org_wishlist', // owner-curated crafting goals, member-readable (00071)
+  'org_pledges', // own rows while pledged only; transitions via SECDEF doors (00071)
   'locker_kits', // the worn loadout + named gear kits, own rows (00058)
   'locker_slots', // per-slot gear, own rows via the parent kit (00058)
   'user_settings',
@@ -72,6 +78,22 @@ const SECDEF = new Set([
   'delete_account', // self-service deletion rpc (00018)
   'shared_ship', // public read of one shared ship by slug (00048)
   'shared_lens', // public read of one shared lens snapshot by slug (00062)
+  'is_org_member', // org RLS probe — pattern C, avoids self-recursion (00068)
+  'is_org_owner', // org RLS probe, owner flavor (00068)
+  'org_contributor_count', // the draft-org test (< 2 = draft) (00068)
+  'org_lens_count', // the org-lens 5-cap probe — a lenses policy may not count lenses itself (00074)
+  'create_org', // org + first owner, atomic, joined-cap checked (00068)
+  'join_org', // invite redemption, all member caps checked (00068)
+  'set_member_role', // promote/demote with the last-owner guard (00068)
+  'org_member_departed', // departure trigger: empty org dies, ownerless org promotes (00068)
+  'org_contributions_wipe_on_detach', // detach trigger: the pool is clean instantly (00069)
+  'attach_lens', // contributor switch on, caps checked (00069)
+  'detach_lens', // contributor switch off, self or owner force-detach (00069)
+  'invite_preview', // the /i/<code> page's door — authenticated only, never anon (00070)
+  'hand_over_pledge', // pledger marks goods transferred to the lead (00071)
+  'confirm_pledge', // the lead's authoritative "delivered" (00071)
+  'org_pledges_cancel_on_detach', // detach cancels pending pledges, history stays (00071)
+  'org_pledges_cancel_on_leave', // leave/kick does the same (00071)
 ]);
 
 describe('RLS audit', () => {
@@ -149,21 +171,33 @@ describe('RLS audit', () => {
       where n.nspname = 'public' and p.prosecdef
       order by p.proname
     `);
+    // shared_ship (00048) and shared_lens (00062) are the intentional
+    // anon RPCs: the only public reads of a share — RPC-only keeps
+    // slugs unenumerable
+    const ANON_EXEC = new Set(['shared_ship', 'shared_lens']);
+    // the intentional authenticated RPCs: account deletion, the share
+    // reads, and the 022 org doors (membership probes + lifecycle)
+    const AUTH_EXEC = new Set([
+      'delete_account',
+      'shared_ship',
+      'shared_lens',
+      'is_org_member', // org RLS probes double as client checks (00068)
+      'is_org_owner',
+      'org_contributor_count',
+      'org_lens_count', // the insert policy calls it as the inserting user (00074)
+      'create_org', // org + first owner, atomic (00068)
+      'join_org', // invite redemption, caps checked (00068)
+      'set_member_role', // promote/demote, last-owner guard (00068)
+      'attach_lens', // contributor switch on, caps checked (00069)
+      'detach_lens', // contributor switch off, self or owner (00069)
+      'invite_preview', // the invitation page's door — logged-in only (00070)
+      'hand_over_pledge', // pledger-only transition (00071)
+      'confirm_pledge', // lead-only transition (00071)
+    ]);
     for (const f of r.rows) {
       expect(f.pinned, `${f.proname} must pin search_path`).toBe(true);
-      // shared_ship (00048) and shared_lens (00062) are the intentional
-      // anon RPCs: the only public reads of a share — RPC-only keeps
-      // slugs unenumerable
-      expect(f.anon_exec, `anon EXECUTE on ${f.proname}`).toBe(
-        f.proname === 'shared_ship' || f.proname === 'shared_lens',
-      );
-      // delete_account and the share reads are the intentional
-      // authenticated RPCs
-      expect(f.auth_exec, `authenticated EXECUTE on ${f.proname}`).toBe(
-        f.proname === 'delete_account' ||
-          f.proname === 'shared_ship' ||
-          f.proname === 'shared_lens',
-      );
+      expect(f.anon_exec, `anon EXECUTE on ${f.proname}`).toBe(ANON_EXEC.has(f.proname));
+      expect(f.auth_exec, `authenticated EXECUTE on ${f.proname}`).toBe(AUTH_EXEC.has(f.proname));
     }
   });
 

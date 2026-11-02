@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ElementCard } from '@/components/ElementTile/ElementCard';
 import { EditHoldingsDialog } from '@/components/EditHoldingsDialog/EditHoldingsDialog';
 import { PencilIcon } from '@/components/Icons/Icons';
@@ -28,11 +28,18 @@ export function CraftingMaterialsView({
   locationsByUuid,
   materials,
   allTiers,
+  onCellClick,
+  aside,
 }: {
   rows: CraftingMaterialRow[];
   locationsByUuid: Map<string, LocationRow>;
   materials: MaterialRow[];
   allTiers: QualityTierRow[];
+  /** org inventory (022): populated cells open a per-member breakdown */
+  onCellClick?: (row: CraftingMaterialRow, tier: number) => void;
+  /** rides the FIRST group's title line, right end (the Materials
+   * page's lens picker) — rendered alone when no group has rows */
+  aside?: ReactNode;
 }) {
   const [dialogRow, setDialogRow] = useState<CraftingMaterialRow | null>(null);
   const [editRow, setEditRow] = useState<CraftingMaterialRow | null>(null);
@@ -64,17 +71,35 @@ export function CraftingMaterialsView({
     { key: 'hand', title: 'Harvestables (hand & ROC)' },
   ];
 
+  const firstVisible = groups.find((g) => rows.some((r) => r.group === g.key))?.key;
+
   return (
     <div>
+      {/* nothing to table (empty lens view, hard filter) — the aside
+          must stay reachable or the lens can't be toggled back off */}
+      {firstVisible === undefined && aside !== undefined && (
+        <div className={styles.groupTitleRow}>{aside}</div>
+      )}
       {groups.map((g) => {
         const groupRows = rows.filter((r) => r.group === g.key);
         if (groupRows.length === 0) return null;
         return (
           <section key={g.key} className={styles.group}>
-            <h3 className={styles.groupTitle}>{g.title}</h3>
+            <div className={styles.groupTitleRow}>
+              <h3 className={styles.groupTitle}>{g.title}</h3>
+              {g.key === firstVisible && aside}
+            </div>
             <TierTable
               headerLabel="Material"
               headerLabelCompact="Mat."
+              onCellClick={
+                onCellClick
+                  ? (row, tier) => {
+                      const r = groupRows.find((x) => x.material.uuid === row.key);
+                      if (r) onCellClick(r, tier);
+                    }
+                  : undefined
+              }
               rows={groupRows.map((r) => ({
                 key: r.material.uuid,
                 header: (
@@ -86,6 +111,7 @@ export function CraftingMaterialsView({
                 perTier: r.perTier,
                 total: r.total,
                 reservedTotal: r.reservedTotal,
+                hardTotal: r.hardTotal,
                 unit: r.unit,
                 actions: (
                   <>

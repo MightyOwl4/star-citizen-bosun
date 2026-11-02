@@ -8,6 +8,11 @@ export default defineConfig({
   server: {
     host: true,
     port: 8701,
+    hmr: {
+      // served at https://admin.bosun.localhost via the proxy — the
+      // HMR client dials the TLS door, not the internal 8701
+      clientPort: 443,
+    },
     proxy: {
       '/api': 'http://localhost:8700',
     },

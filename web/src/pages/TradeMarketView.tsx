@@ -39,8 +39,10 @@ export function TradeMarketView({
   items,
   allTiers,
   reserved,
+  hard,
   commodityByItem,
   book,
+  pool = false,
 }: {
   holdings: HoldingRow[];
   materials: MaterialRow[];
@@ -48,8 +50,15 @@ export function TradeMarketView({
   allTiers: QualityTierRow[];
   /** wishlist reservations per holding id */
   reserved: Map<number, number>;
+  /** the HARD subset of `reserved` (pledges + org custody) — rendered
+   * as the loud chip beside the soft lock */
+  hard?: Map<number, number>;
   commodityByItem: Map<string, string>;
   book: PriceBook;
+  /** org pool mode (022): the rows are the pool's synthetic holdings —
+   * already free stock by construction, so the free-stock switch hides
+   * and the copy speaks pool */
+  pool?: boolean;
 }) {
   const prefs = usePreferences();
   const [cellCard, setCellCard] = useState<{
@@ -97,8 +106,9 @@ export function TradeMarketView({
       aggregateCraftingMaterials(
         effectiveHoldings, materials, items, allTiers,
         excludeReserved ? undefined : reserved,
+        excludeReserved ? undefined : hard,
       ),
-    [effectiveHoldings, materials, items, allTiers, excludeReserved, reserved],
+    [effectiveHoldings, materials, items, allTiers, excludeReserved, reserved, hard],
   );
 
   // the evaluation follows the view: filtered, and net when excluding
@@ -106,10 +116,21 @@ export function TradeMarketView({
     () => assessHoldings(effectiveHoldings, commodityByItem, book),
     [effectiveHoldings, commodityByItem, book],
   );
-  const valueBySubject = useMemo(
-    () => new Map(assessed.map((a) => [a.subjectUuid, a])),
-    [assessed],
-  );
+  // keyed by the MATERIAL uuid the table rows wear: a gem held as an
+  // item row assesses under its item uuid — fold it onto its commodity
+  // so the row value finds it (Janalite's "—" bug, 2026-11-02)
+  const valueBySubject = useMemo(() => {
+    const by = new Map<string, { totalValue: number; hasUnpriced: boolean; hasLowEvidence: boolean }>();
+    for (const a of assessed) {
+      const key = commodityByItem.get(a.subjectUuid) ?? a.subjectUuid;
+      const cur = by.get(key) ?? { totalValue: 0, hasUnpriced: false, hasLowEvidence: false };
+      cur.totalValue += a.totalValue;
+      cur.hasUnpriced ||= a.hasUnpriced;
+      cur.hasLowEvidence ||= a.hasLowEvidence;
+      by.set(key, cur);
+    }
+    return by;
+  }, [assessed, commodityByItem]);
 
   // the Materials split, mirrored: minerals lead, harvestables follow,
   // alphabetical within each — and the WTS post keeps that order
@@ -164,13 +185,22 @@ export function TradeMarketView({
       }),
       total: r.total,
       reservedTotal: r.reservedTotal,
+      hardTotal: r.hardTotal,
       unit: r.unit,
       actions: (
         <span
           className={styles.rowValue}
-          title="stock value (best confident price per bucket)"
+          title="stock value (best available price per bucket)"
         >
           {value && value.totalValue > 0 ? formatAuecShort(value.totalValue) : '—'}
+          {value?.hasLowEvidence && (
+            <span
+              className={styles.unpricedMark}
+              title="includes low-evidence prices — thin listings or stale data"
+            >
+              ⚠
+            </span>
+          )}
           {value?.hasUnpriced && (
             <span className={styles.unpricedMark} title="some buckets have no known price">
               *
@@ -201,21 +231,23 @@ export function TradeMarketView({
           value={qMax}
           onChange={(e) => setQMax(e.target.value.replace(/\D/g, ''))}
         />
-        <label
-          className={styles.switchWrap}
-          title="Subtract wishlist reservations — show only what is free to sell"
-        >
-          <input
-            type="checkbox"
-            className={styles.switchInput}
-            checked={excludeReserved}
-            onChange={(e) => setExcludeReserved(e.target.checked)}
-          />
-          <span className={styles.switchTrack}>
-            <span className={styles.switchKnob} />
-          </span>
-          free stock only
-        </label>
+        {!pool && (
+          <label
+            className={styles.switchWrap}
+            title="Subtract wishlist reservations — show only what is free to sell"
+          >
+            <input
+              type="checkbox"
+              className={styles.switchInput}
+              checked={excludeReserved}
+              onChange={(e) => setExcludeReserved(e.target.checked)}
+            />
+            <span className={styles.switchTrack}>
+              <span className={styles.switchKnob} />
+            </span>
+            free stock only
+          </label>
+        )}
         <label
           className={styles.switchWrap}
           title="Off: stock assessment — totals for what you hold, blank where you hold nothing. On: market price per SCU in every cell"
@@ -252,7 +284,7 @@ export function TradeMarketView({
 
     <section className={styles.panel}>
       <div className={styles.head}>
-        <h3 className={styles.title}>Stock evaluation</h3>
+        <h3 className={styles.title}>{pool ? 'Pool evaluation' : 'Stock evaluation'}</h3>
         <button
           className={styles.wtsBtn}
           disabled={held.length === 0}
@@ -265,7 +297,11 @@ export function TradeMarketView({
       </div>
 
       {held.length === 0 && (
-        <p className={styles.hint}>Nothing held — nothing to evaluate.</p>
+        <p className={styles.hint}>
+          {pool
+            ? 'Nothing in the pool — nothing to evaluate.'
+            : 'Nothing held — nothing to evaluate.'}
+        </p>
       )}
 
       {groups.map((g) => {
@@ -310,6 +346,7 @@ export function TradeMarketView({
             unit: r.unit,
             perTier: r.perTier,
           }))}
+          pool={pool}
           onClose={() => setWtsOpen(false)}
         />
       )}

@@ -18,6 +18,8 @@ function RequireAuth({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 import { LensShareSync } from '@/app/LensShareSync';
+import { OrgContributionSync } from '@/app/OrgContributionSync';
+import { OrgLensShareSync } from '@/app/OrgLensShareSync';
 import { HomePage } from '@/pages/HomePage';
 import { ChangelogPage } from '@/pages/ChangelogPage';
 import { CommoditiesPage } from '@/pages/CommoditiesPage';
@@ -32,6 +34,8 @@ import { SharedLensPage } from '@/pages/SharedLensPage';
 import { LensesPage } from '@/pages/LensesPage';
 import { MaterialsPage } from '@/pages/MaterialsPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
+import { OrgsArea } from '@/pages/OrgsArea';
+import { InvitePage } from '@/pages/InvitePage';
 import { RefinementPage } from '@/pages/RefinementPage';
 import { HistoryPage } from '@/pages/HistoryPage';
 import { CapturePage } from '@/pages/CapturePage';
@@ -67,6 +71,10 @@ export function App() {
           the engine is TS-only, so the owner's session is the one
           place a live payload can be computed (00065) */}
       {userId && <LensShareSync key={`sync-${userId}`} />}
+      {/* …and the org pools their attached lenses feed (022, 00069) */}
+      {userId && <OrgContributionSync key={`orgsync-${userId}`} />}
+      {/* …and, as an org owner, the org lenses' live links (00072) */}
+      {userId && <OrgLensShareSync key={`orglenssync-${userId}`} />}
     <Routes key={userId}>
       <Route element={<Layout />}>
         <Route path="/" element={<HomePage />} />
@@ -132,9 +140,19 @@ export function App() {
           path="/locker"
           element={<RequireAuth><LockerPage /></RequireAuth>}
         />
+        {/* "Orgs" (022) = the loose conglomerate: virtual shared
+            inventories over members' attached lenses. One route, two
+            nested tab levels: org row on top, sections beneath */}
+        <Route
+          path="/orgs/:orgId?/:section?"
+          element={<RequireAuth><OrgsArea /></RequireAuth>}
+        />
         {/* the public share views (027d, 021) — no auth on purpose */}
         <Route path="/s/:slug" element={<SharedShipPage />} />
         <Route path="/l/:slug" element={<SharedLensPage />} />
+        {/* the invitation page (022): public ROUTE, gated CONTENT —
+            logged out it reveals nothing about the org */}
+        <Route path="/i/:code" element={<InvitePage />} />
         <Route path="/trade" element={<SectionRedirect section="/trade" fallback="/trade/market" />} />
         <Route
           path="/trade/:tab"

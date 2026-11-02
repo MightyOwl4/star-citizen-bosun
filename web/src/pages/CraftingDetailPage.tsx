@@ -25,6 +25,7 @@ import { storageLocationsOf } from '@/lib/locationPicker';
 import { CraftItemDialog, type CraftSlotLine } from './CraftItemDialog';
 import { WishlistSetDialog, type SetPieceRow } from './WishlistSetDialog';
 import { PresetDeleteDialog } from './PresetDeleteDialog';
+import { OrgWishlistAddButton } from './OrgWishlistAdd';
 import {
   useCraftPresets,
   useDeletePreset,
@@ -1068,6 +1069,13 @@ export function CraftingDetailPage() {
                 >
                   {wishlistedIds.has(p.id) ? '✓ wishlisted' : '+ Wishlist'}
                 </button>
+                {/* org goals are preset-based the same way (022) — the
+                    button only exists for owners of at least one org */}
+                <OrgWishlistAddButton
+                  blueprintUuid={bp.uuid}
+                  preset={p}
+                  className={styles.presetBtn}
+                />
                 {setSize > 1 && (
                   <button
                     className={styles.presetBtn}

@@ -147,8 +147,29 @@ export const queryKeys = {
   lenses: (userId: string) => ['lenses', userId] as const,
   lensShares: (userId: string) => ['lenses', userId, 'shares'] as const,
   sharedLens: (slug: string) => ['sharedLens', slug] as const,
-  // RESERVED shape for the parked Orgs expansion (adopt-now #5,
-  // docs/lenses-orgs-feasibility.md) — add the factories when the
-  // feature lands, but nothing else may claim this prefix:
-  //   org data, ORG-scoped:    ['org', orgId, 'members' | 'contributions' | 'wishlist']
+  // Orgs (022): my memberships ride the user; everything inside an
+  // org is ORG-scoped — the prefix reserved since the feasibility
+  // study, claimed 2026-10-24
+  orgs: (userId: string) => ['orgs', userId] as const,
+  // every contribution row I publish, across my orgs — the
+  // reconciler's stored side
+  myOrgContributions: (userId: string) => ['orgs', userId, 'contributions'] as const,
+  // the /i/<code> invitation page's preview, keyed by code alone
+  invitePreview: (code: string) => ['invitePreview', code] as const,
+  // my OPEN pledges across orgs — the allocator's middle claim stage
+  myPledges: (userId: string) => ['orgs', userId, 'pledges'] as const,
+  // deliveries I confirmed receipt of — lead custody, the claim
+  // ladder's TOP stage (org goods in my hangar outrank my own plans)
+  myCustody: (userId: string) => ['orgs', userId, 'custody'] as const,
+  org: {
+    members: (orgId: number) => ['org', orgId, 'members'] as const,
+    contributions: (orgId: number) => ['org', orgId, 'contributions'] as const,
+    invites: (orgId: number) => ['org', orgId, 'invites'] as const,
+    wishlist: (orgId: number) => ['org', orgId, 'wishlist'] as const,
+    pledges: (orgId: number) => ['org', orgId, 'pledges'] as const,
+    lenses: (orgId: number) => ['org', orgId, 'lenses'] as const,
+    lensShares: (orgId: number) => ['org', orgId, 'lensShares'] as const,
+  },
+  // cross-org notice feeds (badge on the Orgs nav item)
+  orgNotices: (userId: string) => ['orgs', userId, 'notices'] as const,
 } as const;

@@ -84,6 +84,12 @@ export interface LensExposure {
   withheld: ExposureLine[];
   /** the decision chain per stock row — the preview's debug view */
   trace: LensRowTrace[];
+  /** per-row NOT-exposed remainder (private rest + this lens's own
+   * keeps): what a NEXT org attachment may draw on in 022's exclusive
+   * drain. Reserved stock is in here because a keep is per-lens (021),
+   * not a global lock. Lenses themselves still never interact; this is
+   * output, not input. */
+  remaining: FreeStockRow[];
 }
 
 /** Holdings → free stock: wishlist reservations come off first, rows
@@ -123,10 +129,17 @@ export function materialsLensStock(
 ): FreeStockRow[] {
   const rawFor = rawForMap(materials);
   const byUuid = new Map(materials.map((m) => [m.uuid, m]));
-  return stock.filter((row) => {
+  // holdings.unit is a KIND marker (the 00006 check pins material rows
+  // to 'scu'), but gem materials are piece-counted in play — exposure
+  // lines carry the catalog's counting semantics instead, so pool
+  // rosters and pledge matching see pieces as pieces
+  const gems = new Set(itemCommodity.values());
+  return stock.flatMap((row) => {
     const material = byUuid.get(itemCommodity.get(row.subjectUuid) ?? row.subjectUuid);
-    if (!material || craftingFamilyFor(material, rawFor) === null) return false;
-    return !(row.quality === SHOP_QUALITY && isShopRefined(material, rawFor));
+    if (!material || craftingFamilyFor(material, rawFor) === null) return [];
+    if (row.quality === SHOP_QUALITY && isShopRefined(material, rawFor)) return [];
+    const unit = gems.has(material.uuid) ? ('count' as const) : row.unit;
+    return [unit === row.unit ? row : { ...row, unit }];
   });
 }
 
@@ -256,6 +269,7 @@ export function lensExposure(
   };
 
   const trace: LensRowTrace[] = [];
+  const remaining: FreeStockRow[] = [];
   for (const row of rows) {
     const { left, out, done: _d, steps, ...bare } = row;
     add(exposedLines, bare, out);
@@ -263,6 +277,11 @@ export function lensExposure(
     if (left > 0) {
       steps.push({ ruleIndex: null, kind: 'rest', action: 'private', quantity: round3(left) });
     }
+    // reserve pulled its take out of `left` up front — add it back for
+    // the drain's view of what this lens did NOT expose
+    const kept = steps.reduce((a, s) => (s.action === 'withheld' ? a + s.quantity : a), 0);
+    const rest = round3(left + kept);
+    if (rest > 0) remaining.push({ ...bare, quantity: rest });
     trace.push({ row: bare, steps });
   }
 
@@ -270,7 +289,7 @@ export function lensExposure(
     [...m.values()]
       .map((l) => ({ ...l, quantity: round3(l.quantity) }))
       .filter((l) => l.quantity > 0);
-  return { exposed: finish(exposedLines), withheld: finish(withheldLines), trace };
+  return { exposed: finish(exposedLines), withheld: finish(withheldLines), trace, remaining };
 }
 
 /** exposure lines → the WTS composer's rows (lens-scoped sell post);

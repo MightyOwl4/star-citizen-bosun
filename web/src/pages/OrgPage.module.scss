@@ -1,0 +1,304 @@
+@use '../styles/mixins';
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+
+  // every bare button on the org surfaces (all tabs render inside
+  // .page) wears the app's ghost pill — never a browser default
+  button:not([class]) {
+    @include mixins.btn-ghost;
+  }
+
+  // ...and every bare select/input/textarea the app's control dress
+  // (checkboxes keep their native look)
+  select:not([class]),
+  textarea:not([class]),
+  input:not([class]):not([type='checkbox']):not([type='radio']) {
+    @include mixins.control;
+  }
+}
+
+// the one accent CTA per form (attach, mint, save)
+.primaryBtn {
+  @include mixins.btn-primary;
+}
+
+.empty {
+  color: var(--text-secondary);
+}
+
+.draftBanner {
+  margin: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--warning);
+  border-radius: var(--radius-1);
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--warning) 10%, transparent);
+
+  strong {
+    color: var(--warning);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-size: 0.8rem;
+  }
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.roster {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-width: 560px;
+}
+
+// the roster as a proper table — full width, headed, hoverable
+.rosterTable {
+  @include mixins.data-table;
+
+  th {
+    @include mixins.section-label;
+
+    text-align: left;
+    font-weight: 600;
+    padding: var(--space-1) var(--space-2);
+    border-bottom: 1px solid var(--border);
+  }
+
+  tbody tr:hover {
+    background: var(--bg-hover);
+  }
+
+  td:first-child {
+    width: 1%; // hug the handles, give the stretch to the data columns
+    white-space: nowrap;
+  }
+}
+
+.dimCell {
+  color: var(--text-secondary);
+}
+
+.memberHandle {
+  font-weight: 600;
+}
+
+.you {
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.roleBadge,
+.contributing,
+.viewing {
+  font-size: 0.72rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.roleBadge {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.contributing {
+  color: var(--success);
+}
+
+.joined {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.hint {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+
+  a {
+    color: var(--accent);
+  }
+}
+
+.error {
+  color: var(--danger);
+  font-size: 0.85rem;
+}
+
+.renameForm {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+.renameInput {
+  @include mixins.control;
+
+  font-size: 1rem;
+  min-width: 220px;
+}
+
+.iconBtn {
+  background: none;
+  border: none;
+  padding: 0.15rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--accent);
+  }
+}
+
+.lensRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.lensPick {
+  @include mixins.control;
+
+  min-width: 180px;
+}
+
+.numInput {
+  @include mixins.control;
+
+  width: 3.5rem;
+}
+
+.tools {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+.act {
+  @include mixins.btn-ghost;
+
+  font-size: 0.75rem;
+  padding: 0.1rem 0.5rem;
+  text-decoration: none; // .act also dresses anchors (invite preview)
+}
+
+.actDanger {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.actArmed {
+  background: color-mix(in srgb, var(--danger) 18%, transparent);
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.offGrid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.inviteList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-width: 560px;
+}
+
+.inviteRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-1);
+}
+
+.inviteCode {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+}
+
+.profileText {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.profileLink {
+  color: var(--accent);
+  font-size: 0.9rem;
+}
+
+.profileForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-width: 560px;
+}
+
+.profileTextarea {
+  @include mixins.control;
+
+  resize: vertical;
+}
+
+.dashRow {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-1);
+  flex-wrap: wrap;
+}
+
+.dashStats {
+  display: flex;
+  gap: var(--space-2);
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.delivered {
+  color: var(--success);
+}
+
+.dashRecent {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  margin-left: auto;
+}
+
+.dangerRow {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.dangerHint {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}

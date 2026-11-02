@@ -171,8 +171,29 @@ edits can carry 3. Ships before or with the first 022 migration.
 
 ## Invites
 
-Code-based (Discord-style): owner mints a code with expiry and max
-uses; no user search, no emails. Redemption enforces org caps.
+Owner mints a code with expiry and max uses; no user search, no
+emails. What's handed out is a **link** (`/i/<code>`), not a mouthful
+of a code (2026-10-24): clicking it lands on an invitation page with a
+join confirmation. Redemption enforces org caps.
+
+**The invitation page is login-gated for moderation's sake**: a
+logged-out visitor sees only "you received an invitation to join an
+organisation on Bosun — log in to see the details", never the org's
+name, description or links — so invite links are useless as anonymous
+billboards. Logged in, the page shows the org profile (below), member
+count, and the join button; invalid/expired codes say so plainly.
+
+## Org profile (2026-10-24)
+
+Three optional attributes, owner-edited, shown on the org page and the
+(logged-in) invitation page:
+
+- **description** — up to 500 chars of plain text;
+- **Discord link** — `discord.gg/…` / `discord.com/invite/…` only;
+- **SC org link** — `robertsspaceindustries.com/…` only.
+
+The host restrictions are DB-enforced: these fields face invitees, and
+pinning the hosts kills generic-URL abuse without a moderation queue.
 
 ## Draft orgs (anti-abuse, 2026-10-24)
 

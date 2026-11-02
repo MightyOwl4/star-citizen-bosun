@@ -45,6 +45,14 @@
   left: 10px;
 }
 
+// in-flow variant: rides the caller's own header row instead of a
+// viewport corner — for measured pages where the dock floats orphaned
+.inline {
+  position: static;
+  width: 26px;
+  height: 26px;
+}
+
 .overlay {
   position: fixed;
   inset: 0;

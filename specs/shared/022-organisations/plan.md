@@ -93,7 +93,7 @@ never expose themselves to non-members through PostgREST.
   deletion, so detach cleans up explicitly.
 - RLS: members read via `is_org_member`; writes own-member-rows only.
 
-### 00070_org_wishlist_pledges
+### 00071_org_wishlist_pledges (was 00070 — 00070 became the profile+invite-links migration, 2026-10-24)
 
 - **`org_wishlist`** — org_id, blueprint ref + `count` + `tier` (the
   personal wishlist's shape), `lead_user_id` nullable (falls back to
@@ -112,7 +112,7 @@ never expose themselves to non-members through PostgREST.
 - Open-pledge cap (50/member/org) checked in the insert policy or
   pledge RPC.
 
-### 00071_org_lenses_shares
+### 00072_org_lenses_shares
 
 - **`lenses.org_id`** nullable + check `(user_id is null) <>
   (org_id is null)` — org lenses are rows in the *same* table so

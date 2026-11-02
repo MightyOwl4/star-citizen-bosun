@@ -1,0 +1,81 @@
+@use '../styles/mixins';
+
+.gate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  text-align: center;
+  padding: var(--space-5) var(--space-3);
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+.mark {
+  color: var(--accent);
+}
+
+.title {
+  margin: 0;
+  font-size: 1.3rem;
+}
+
+.meta {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.description {
+  margin: 0;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+}
+
+.links {
+  margin: 0;
+  display: flex;
+  gap: var(--space-3);
+
+  a {
+    color: var(--accent);
+  }
+}
+
+.blurb {
+  margin: 0;
+  color: var(--text-secondary);
+
+  a {
+    color: var(--accent);
+  }
+}
+
+.error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.85rem;
+}
+
+.buttons {
+  margin-top: var(--space-2);
+}
+
+// the owner's dry-run banner (?preview)
+.previewNote {
+  margin: 0;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--warning);
+  border: 1px dashed var(--warning);
+  border-radius: var(--radius-1);
+  padding: var(--space-1) var(--space-2);
+}
+
+.joinBtn {
+  @include mixins.btn-primary;
+
+  margin-top: var(--space-2);
+  font-size: 1rem;
+}

@@ -1,0 +1,79 @@
+@use '../styles/mixins';
+
+.area {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 1200px; // the app's page measure (Materials, Wishlist)
+  margin-inline: auto;
+}
+
+// the top nav level: org names at page-header scale on a proper tab
+// bar — one hairline end to end, the active tab sitting on it with a
+// thick accent edge (the TabStrip idiom, a size up)
+.orgTabs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--border);
+}
+
+.orgTab,
+.orgTabActive {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 1.3rem;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--text-secondary);
+  padding: var(--space-1) var(--space-2) var(--space-2);
+  border-bottom: 2px solid transparent;
+  // the accent edge replaces the bar's hairline under the active tab
+  margin-bottom: -1px;
+
+  &:hover {
+    color: var(--text-primary);
+  }
+
+  // keyboard focus: inset accent ring, same voice as the tab mixin
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -4px;
+    border-radius: var(--radius-1);
+  }
+}
+
+.orgTabActive {
+  color: var(--text-primary);
+  border-bottom-color: var(--accent);
+}
+
+.roleBadge {
+  font-size: 0.72rem;
+  font-weight: 400;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+// create/join rides the bar's right end as a ghost action button —
+// the Materials "⇄ Transfer" voice, not a tab
+.manageTab,
+.manageTabActive {
+  @include mixins.btn-ghost;
+
+  margin-inline-start: auto;
+  align-self: center;
+  margin-bottom: var(--space-1);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.manageTabActive {
+  color: var(--accent);
+  border-color: var(--accent);
+}

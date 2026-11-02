@@ -36,6 +36,13 @@ export default defineConfig({
   server: {
     host: true,
     port: 5173,
+    hmr: {
+      // the page is served at https://bosun.localhost through the
+      // nginx-proxy TLS door — the HMR client must dial the door
+      // (443), not the container-internal 5173, which the
+      // consolidated stack no longer publishes
+      clientPort: 443,
+    },
     fs: {
       // allow imports from the repo-level shared/ contracts dir
       allow: ['..'],

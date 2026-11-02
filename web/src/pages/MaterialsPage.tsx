@@ -7,7 +7,7 @@ import {
   useAllQualityTiers,
   useHoldings,
 } from '@/lib/api/materials';
-import { useWishlistReservations } from '@/lib/api/reservations';
+import { useAllReservations, useHardClaims } from '@/lib/api/reservations';
 import { toRuleSpecs, useLenses, useLensExposure } from '@/lib/api/lenses';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
 import { LocationPicker } from '@/components/LocationPicker/LocationPicker';
@@ -41,8 +41,10 @@ export function MaterialsPage() {
   const { data: allTiers = [] } = useAllQualityTiers(versionId);
 
   const { data: refineryOrders = [] } = useRefineryOrders();
-  // wishlist reservations: what the plans have spoken for
-  const reserved = useWishlistReservations(versionId);
+  // wishlist reservations: what the plans have spoken for — and the
+  // hard subset (pledges + org custody) that shouting is reserved for
+  const reserved = useAllReservations(versionId);
+  const hard = useHardClaims(versionId);
   const locationsByUuid = useMemo(() => new Map(locations.map((l) => [l.uuid, l])), [locations]);
   const materialsByUuid = useMemo(() => new Map(materials.map((m) => [m.uuid, m])), [materials]);
   const itemsByUuid = useMemo(() => new Map(items.map((i) => [i.uuid, i])), [items]);
@@ -134,14 +136,14 @@ export function MaterialsPage() {
       );
     }
     if (!excludeReserved) {
-      return aggregateCraftingMaterials(filteredHoldings, materials, items, allTiers, reserved);
+      return aggregateCraftingMaterials(filteredHoldings, materials, items, allTiers, reserved, hard);
     }
     const net = filteredHoldings.flatMap((h) => {
       const left = round3(Number(h.quantity) - (reserved.get(h.id) ?? 0));
       return left > 0 ? [{ ...h, quantity: left }] : [];
     });
     return aggregateCraftingMaterials(net, materials, items, allTiers);
-  }, [filteredHoldings, materials, items, allTiers, reserved, excludeReserved, activeLens]);
+  }, [filteredHoldings, materials, items, allTiers, reserved, hard, excludeReserved, activeLens]);
   // gems count in pieces — the dialog must not ask for SCU or apply
   // the cSCU divisor to them
   const pieceMaterials = useMemo(
@@ -307,39 +309,6 @@ export function MaterialsPage() {
           )}
         </div>
 
-        {/* the lens row rides the grid's title line, right side: view
-            your stock through a saved lens — management is a tab away */}
-        <div className={styles.lensRow}>
-          {activeLens && (
-            <span className={styles.lensNote}>
-              what “{activeLens.name}” exposes — free stock only, all locations
-            </span>
-          )}
-          {(lensData?.lenses ?? []).length === 0 ? (
-            <span className={styles.lensNote}>
-              define lenses in the <Link to="/storage/lenses">Lenses tab</Link>
-            </span>
-          ) : (
-            (lensData?.lenses ?? []).map((l) => (
-              <button
-                key={l.id}
-                className={l.id === activeLensId ? styles.lensChipActive : styles.lensChip}
-                title="view your stock through this lens"
-                onClick={() => setActiveLensId(activeLensId === l.id ? null : l.id)}
-              >
-                {l.name}
-              </button>
-            ))
-          )}
-          <Link
-            className={styles.lensIcon}
-            to="/storage/lenses"
-            title="Lenses — what of yours the world may see"
-          >
-            <ApertureIcon size={18} />
-          </Link>
-        </div>
-
         {isPending && <p className={styles.hint}>loading holdings…</p>}
         {!isPending && (
           <CraftingMaterialsView
@@ -347,6 +316,41 @@ export function MaterialsPage() {
             locationsByUuid={locationsByUuid}
             materials={materials}
             allTiers={allTiers}
+            aside={
+              /* the lens picker rides the first group-title line: view
+                 your stock through a saved lens — management is a tab
+                 away */
+              <span className={styles.lensRow}>
+                {activeLens && (
+                  <span className={styles.lensNote}>
+                    what “{activeLens.name}” exposes — free stock only, all locations
+                  </span>
+                )}
+                {(lensData?.lenses ?? []).length === 0 ? (
+                  <span className={styles.lensNote}>
+                    define lenses in the <Link to="/storage/lenses">Lenses tab</Link>
+                  </span>
+                ) : (
+                  (lensData?.lenses ?? []).map((l) => (
+                    <button
+                      key={l.id}
+                      className={l.id === activeLensId ? styles.lensChipActive : styles.lensChip}
+                      title="view your stock through this lens"
+                      onClick={() => setActiveLensId(activeLensId === l.id ? null : l.id)}
+                    >
+                      {l.name}
+                    </button>
+                  ))
+                )}
+                <Link
+                  className={styles.lensIcon}
+                  to="/storage/lenses"
+                  title="Lenses — what of yours the world may see"
+                >
+                  <ApertureIcon size={18} />
+                </Link>
+              </span>
+            }
           />
         )}
       </section>
