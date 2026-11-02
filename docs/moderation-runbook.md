@@ -98,6 +98,11 @@ a report, a delete, done.
 
 ## Still pending
 
-- 48h-ish post-registration cooldown before an account may create
-  share links — enforce in the database (insert policy checking the
-  account's age), not just the UI.
+Nothing — the pack is complete.
+
+- ~~48h post-registration cooldown before an account may create share
+  links~~ — DONE 2026-11-03 (00077): a `BEFORE INSERT` trigger on
+  `fleet_share` and `lens_shares` (org lens links ride the latter)
+  raises a user-facing error while `auth.users.created_at` is younger
+  than 48 hours. DB-enforced; the web app surfaces the message
+  verbatim. Reviewed in the rls-audit SECDEF whitelist.

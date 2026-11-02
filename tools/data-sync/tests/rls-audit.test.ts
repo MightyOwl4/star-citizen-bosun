@@ -94,6 +94,7 @@ const SECDEF = new Set([
   'confirm_pledge', // the lead's authoritative "delivered" (00071)
   'org_pledges_cancel_on_detach', // detach cancels pending pledges, history stays (00071)
   'org_pledges_cancel_on_leave', // leave/kick does the same (00071)
+  'assert_share_cooldown', // share links unlock 48h post-registration — trigger reads auth.users (00077)
 ]);
 
 describe('RLS audit', () => {
