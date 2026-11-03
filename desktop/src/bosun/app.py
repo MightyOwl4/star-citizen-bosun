@@ -192,7 +192,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
             tray.set_status("armed")
 
     bridge.captured.connect(handle_capture)
-    listener = start_hotkey_listener(config.hotkey, on_hotkey)  # noqa: F841
+    listener = start_hotkey_listener(config.hotkey, on_hotkey)
 
     # ---- screenshot file feed ----------------------------------------
 
@@ -284,6 +284,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
 
     layout.addWidget(QLabel(
         f"Refinery capture armed — press {config.hotkey}, or drop a screenshot here"
+        f"  ({' + '.join(listener.mechanisms)})"
     ))
     layout.addWidget(QLabel(f"extractor: {config.extractor}"))
 

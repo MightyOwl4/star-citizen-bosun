@@ -1,17 +1,29 @@
 """Global hotkey → single screenshot grab. Passive and external only:
 one frame per explicit keypress, never continuous.
 
-The listener prefers Win32 RegisterHotKey over a pynput keyboard hook:
-Windows grants foreground-activation rights to a process activated by
-a REGISTERED hotkey (the documented SetForegroundWindow exception), so
-the confirm dialog may legitimately take focus over the game. A hook
-sees the same keys but confers no such right. pynput remains the
-fallback when registration fails (combo taken, exotic key, non-Windows).
+The listener runs BOTH Win32 RegisterHotKey and a pynput keyboard hook
+when it can, behind a shared debounce:
+
+- RegisterHotKey, because Windows grants foreground-activation rights to
+  a process activated by a REGISTERED hotkey (the documented
+  SetForegroundWindow exception), so the confirm dialog may legitimately
+  take focus over the game. But a foreground app that registered raw
+  input with RIDEV_NOHOTKEYS suppresses WM_HOTKEY delivery system-wide
+  while it holds focus — Star Citizen does this since the EAC-era input
+  rework, so the registered hotkey goes dead exactly when in-game.
+- The hook, because it observes the physical chord upstream of hotkey
+  dispatch and keeps working under RIDEV_NOHOTKEYS. It confers no
+  focus right and is listen-only (never consumes or synthesizes input).
+
+On an ordinary desktop both fire for one press; the debounce collapses
+that to one capture. pynput alone remains the fallback when registration
+fails (combo taken, exotic key, non-Windows).
 """
 
 from __future__ import annotations
 
 import threading
+import time
 from collections.abc import Callable
 
 import numpy as np
@@ -100,14 +112,45 @@ def _start_pynput(hotkey: str, on_trigger: Callable[[], None]):
     return listener
 
 
-def start_hotkey_listener(hotkey: str, on_trigger: Callable[[], None]):
+def debounced(fn: Callable[[], None], window: float = 0.3) -> Callable[[], None]:
+    """One call per `window` seconds: the registered hotkey and the hook
+    both see the same physical press, and one capture must come of it."""
+    lock = threading.Lock()
+    last = 0.0
+
+    def wrapper() -> None:
+        nonlocal last
+        with lock:
+            now = time.monotonic()
+            if now - last < window:
+                return
+            last = now
+        fn()
+
+    return wrapper
+
+
+class HotkeyListener:
+    """Holds every live trigger mechanism; caller keeps it alive.
+    `mechanisms` says what actually armed — surface it in the UI so a
+    silent fallback is never invisible again."""
+
+    def __init__(self, mechanisms: tuple[str, ...], holds: tuple):
+        self.mechanisms = mechanisms
+        self._holds = holds
+
+
+def start_hotkey_listener(hotkey: str, on_trigger: Callable[[], None]) -> HotkeyListener:
     """Returns a live listener; caller keeps it alive alongside the Qt
-    loop. RegisterHotKey when possible, pynput hook otherwise."""
+    loop. RegisterHotKey plus the hook when possible (see module
+    docstring for why both), pynput hook alone otherwise."""
+    trigger = debounced(on_trigger)
     try:
         mods, vk = parse_win_hotkey(hotkey)
     except ValueError:
-        return _start_pynput(hotkey, on_trigger)
-    listener = _WinHotkeyListener(mods, vk, on_trigger)
-    if listener.registered.wait(1.0) and not listener.failed.is_set():
-        return listener
-    return _start_pynput(hotkey, on_trigger)
+        return HotkeyListener(("keyboard-hook",), (_start_pynput(hotkey, trigger),))
+    win = _WinHotkeyListener(mods, vk, trigger)
+    if win.registered.wait(1.0) and not win.failed.is_set():
+        hook = _start_pynput(hotkey, trigger)
+        return HotkeyListener(("registered-hotkey", "keyboard-hook"), (win, hook))
+    return HotkeyListener(("keyboard-hook",), (_start_pynput(hotkey, trigger),))

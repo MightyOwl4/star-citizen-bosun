@@ -54,6 +54,10 @@ jobs:
             Bosun desktop ${{ github.ref_name }} — the Windows companion for
             https://sc-bosun.space (hotkey/file refinery capture → your ledger).
 
+            Bosun is free software under the GNU Affero General Public
+            License, version 3 or later; its source opens with the 1.0
+            release.
+
             **SHA-256** `bosun-${{ github.ref_name }}.exe`:
             ```
             ${{ steps.hash.outputs.sha256 }}
