@@ -39,6 +39,7 @@ import { InvitePage } from '@/pages/InvitePage';
 import { RefinementPage } from '@/pages/RefinementPage';
 import { HistoryPage } from '@/pages/HistoryPage';
 import { CapturePage } from '@/pages/CapturePage';
+import { McpPage } from '@/pages/McpPage';
 import { PrivacyPage } from '@/pages/PrivacyPage';
 import { TermsPage } from '@/pages/TermsPage';
 import { IntegrationScmdbPage } from '@/pages/IntegrationScmdbPage';
@@ -172,6 +173,7 @@ export function App() {
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/thanks" element={<ThanksPage />} />
+        <Route path="/mcp" element={<McpPage />} />
         {/* public: what changed, release by release — the footer
             version deep-links its own entry */}
         <Route path="/changelog" element={<ChangelogPage />} />

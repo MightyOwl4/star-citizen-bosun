@@ -1,0 +1,12 @@
+name: bosun-mcp
+
+services:
+  mcp:
+    image: node:24
+    working_dir: /repo/mcp
+    environment:
+      NPM_CONFIG_UPDATE_NOTIFIER: "false"
+    volumes:
+      - ..:/repo
+    ports:
+      - "8787:8787" # wrangler dev

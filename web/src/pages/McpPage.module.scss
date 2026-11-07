@@ -1,0 +1,21 @@
+@use '../styles/mixins';
+
+.page {
+  @include mixins.text-page;
+}
+
+.endpoint {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: var(--space-3);
+  overflow-x: auto;
+  user-select: all;
+}
+
+.disclaimer {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
