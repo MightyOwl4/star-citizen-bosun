@@ -24,6 +24,23 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.11.0',
+    date: '2026-11-07',
+    title: 'Ask your AI',
+    sections: [
+      {
+        heading: 'Catalog MCP server',
+        items: [
+          'Bosun’s Catalog is now an MCP server any AI chat can plug into — claude.ai (every plan, Free included), Claude Code, Cursor, ChatGPT’s developer mode. One URL, no account, read-only public game data: the /mcp page in the footer has the address and the two-minute setup.',
+          'Twelve tools cover the questions worth asking: fuzzy search, blueprints with their slot options and quality curves, recursive crafting cost, predicted craft outcome (a calibrated model — verified against a real Helix II), dismantle returns with blacklist warnings, mining locations with odds and quality ranges, per-exact-quality market estimates, and set-level material queries ("all materials that…" in one call).',
+          'The know-how ships with the server: a guide tool carries the domain rules (the q0/q500 traps, why estimates never cross quality brackets, how craft quality really works), and curated field notes fill gaps the wiki data misses — starting with where Sadaryx actually comes from.',
+          'Three ready-made prompts — craft-plan, mining-run, price-check — appear in claude.ai’s + menu once connected.',
+          'Every answer states the game build it describes, so a patch-stale fact can’t masquerade as current.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.10.0',
     date: '2026-11-07',
     title: 'Say it in one rule',
