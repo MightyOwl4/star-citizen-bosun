@@ -137,6 +137,9 @@ export function Layout() {
         >
           Discord
         </a>
+        <NavLink to="/mcp" className={styles.footerLink}>
+          MCP
+        </NavLink>
         <NavLink to="/thanks" className={styles.footerLink}>
           Thanks
         </NavLink>
