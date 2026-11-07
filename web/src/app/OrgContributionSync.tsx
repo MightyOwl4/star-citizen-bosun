@@ -24,7 +24,7 @@ import {
   type MyMembership,
 } from '@/lib/api/orgs';
 import { useAllReservations } from '@/lib/api/reservations';
-import { freeStock, materialsLensStock } from '@/lib/lensExposure';
+import { categoryMap, freeStock, materialsLensStock } from '@/lib/lensExposure';
 import {
   diffContributions,
   drainContributions,
@@ -68,6 +68,7 @@ function AttachedSync({ attachments }: { attachments: MyMembership[] }) {
       })),
       stock,
       itemCommodity,
+      categoryMap(materials),
     );
     // stored rows for memberships that no longer exist client-side are
     // left to the DB's own levers (cascade/trigger) — the diff only

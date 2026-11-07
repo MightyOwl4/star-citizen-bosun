@@ -51,11 +51,12 @@ export function drainContributions(
   attachments: OrgAttachment[],
   stock: FreeStockRow[],
   itemCommodity: Map<string, string>,
+  categoryBySubject: Map<string, string> = new Map(),
 ): ContributionLine[] {
   let pool = stock;
   const out: ContributionLine[] = [];
   for (const att of attachments) {
-    const result = lensExposure(att.rules, pool, itemCommodity);
+    const result = lensExposure(att.rules, pool, itemCommodity, categoryBySubject);
     for (const line of result.exposed) {
       out.push({
         member_id: att.memberId,

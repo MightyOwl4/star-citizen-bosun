@@ -110,10 +110,15 @@
   border-color: var(--danger);
 }
 
+// ONE grid for the whole list; each row is a subgrid, so every row
+// agrees on the column positions — a lone max-content track (the
+// quantity group) otherwise sizes per row and the quality boxes zigzag
 .rules {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+  display: grid;
+  grid-template-columns:
+    7.5em minmax(140px, 1fr) 3.8em 3.8em minmax(13em, max-content) 3.6em
+    max-content max-content max-content;
+  gap: var(--space-1); // the subgrid rows inherit these gutters
   overflow-x: auto; // narrow screens scroll the grid, not break it
   // the scroll container clips at its padding box — without this the
   // first row's focus ring loses its top edge
@@ -123,14 +128,15 @@
 
 // a real grid, one shared template (user call 2026-10-23): precise
 // columns at full table width — kind · subject (stretches) · q≥ ·
-// q≤ · amount · unit · breather · break · ↑ ↓ ✕
+// kind · subject · q≥ · q≤ · quantity group · break · ↑ · ↓ · ✕ —
+// the tracks live on .rules (the list); each row inherits them via
+// subgrid, and the quantity group hugs its right edge (see .qty in
+// LensRuleControls) whatever mode it is in
 .ruleRow {
+  grid-column: 1 / -1;
   display: grid;
-  grid-template-columns:
-    7.5em minmax(140px, 1fr) 7.5ch 7.5ch 8.5ch 2.6em 3.6em 3.6em
-    max-content max-content max-content;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: var(--space-1);
 }
 
 .kind {
@@ -174,13 +180,12 @@
 
 // the break toggle: a tiny chip that turns accent when the rule ends
 // the chain for whatever it matches; keeps get a spacer twin so the
-// reorder buttons stay in one column
-// break sits in column 8 — the breather (7) comes BEFORE it, so the
-// toggle keeps its distance from the amount boxes
+// reorder buttons stay in one column (6 — right after the quantity
+// group; ↑ ↓ ✕ auto-place into 7–9)
 .breakBtn {
   @include mixins.btn-ghost;
 
-  grid-column: 8;
+  grid-column: 6;
   width: 100%;
   padding: 2px 0;
   font-size: 0.7rem;
@@ -190,7 +195,7 @@
 .breakBtnOn {
   @include mixins.btn-ghost;
 
-  grid-column: 8;
+  grid-column: 6;
   width: 100%;
   padding: 2px 0;
   font-size: 0.7rem;
@@ -200,17 +205,16 @@
 }
 
 .breakSpacer {
-  grid-column: 8;
+  grid-column: 6;
   width: 100%;
 }
 
-// the ↑ skips the breather column, so ↑ ↓ ✕ land in 9–11 on every row
 .orderUp {
   composes: tinyBtn;
-  grid-column: 9;
 }
 
 .addRow {
+  grid-column: 1 / -1; // .rules is a grid — span it, don't sit in col 1
   display: flex;
   gap: var(--space-1);
   align-items: center;
@@ -227,6 +231,7 @@
 }
 
 .hint {
+  grid-column: 1 / -1; // .rules is a grid — span it, don't sit in col 1
   color: var(--text-secondary);
   font-size: 0.85rem;
   margin: 0;

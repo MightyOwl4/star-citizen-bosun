@@ -1,0 +1,133 @@
+@use '../../styles/mixins';
+
+.subject {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  min-width: 0;
+  flex: 1;
+}
+
+.chip {
+  @include mixins.control;
+  padding-block: 0.1rem;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--danger);
+  }
+}
+
+// the add-material box rides the chip row and takes only the slack —
+// it shrinks beside chips and wraps only when there is truly no room
+.addBox {
+  flex: 1 1 6rem;
+  min-width: 6rem;
+  max-width: 16rem;
+}
+
+.maxNote {
+  color: var(--text-secondary);
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+
+.catBtns {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+
+.catBtn {
+  @include mixins.control;
+  padding-block: 0.1rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--text-primary);
+    border-color: var(--accent);
+  }
+}
+
+// grid cell in the personal editor (blockified → stretches to the
+// column): contents hug the right edge so q-inputs and the break
+// column stay vertically aligned across rows with different modes
+.qty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.qtyInput {
+  @include mixins.control;
+  width: auto;
+  flex: 0 1 4rem;
+  min-width: 2.8rem;
+  text-align: right;
+}
+
+.unit {
+  min-width: 2rem;
+  color: var(--text-secondary);
+  font-size: 0.85em;
+}
+
+// the settings radio-group look (SettingsPage .segment), sized down
+// for an inline rule row: both options visible, the active one filled
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-1);
+  overflow: hidden;
+  flex: none;
+  // air between the quality window and the mode — the boxes before it
+  // are inputs too, and flush they read as one run of fields
+  margin-inline-start: var(--space-2);
+}
+
+.segBtn,
+.segActive {
+  background: transparent;
+  border: 0;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  padding: 0.15rem var(--space-2);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.segActive {
+  background: var(--accent-bg);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.modeBtn {
+  @include mixins.control;
+  padding-block: 0.1rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.8;
+  }
+}
+
+.modeBtnOn {
+  @include mixins.control;
+  padding-block: 0.1rem;
+  border-color: var(--accent);
+  color: var(--text-primary);
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.8;
+  }
+}

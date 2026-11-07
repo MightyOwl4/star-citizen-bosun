@@ -13,6 +13,7 @@ import { useHoldings } from '@/lib/api/materials';
 import { fetchAllPages } from '@/lib/api/paging';
 import { useAllReservations } from '@/lib/api/reservations';
 import {
+  categoryMap,
   freeStock,
   lensExposure,
   materialsLensStock,
@@ -44,10 +45,17 @@ export interface LensRuleRow {
   id: number;
   lens_id: number;
   kind: 'include' | 'exclude' | 'reserve' | 'cap';
-  subject_uuid: string | null;
+  /** null or empty = everything (unless subject_category is set) */
+  subject_uuids: string[] | null;
+  /** crafting family ('mineral' | 'hand'); exclusive with uuids */
+  subject_category: string | null;
   quality_min: number | null;
   quality_max: number | null;
   max_quantity: number | null;
+  /** include only: expose all matched EXCEPT max_quantity (00079) */
+  all_but: boolean;
+  /** quantity per canonical subject ('each') or pooled ('total') */
+  quantity_scope: 'total' | 'each';
   unit: 'scu' | 'count' | null;
   /** break (00064): stop the chain for stock this rule matches */
   is_final: boolean;
@@ -84,7 +92,7 @@ export function useLenses() {
       const rules = await fetchAllPages<LensRuleRow>((from, to) =>
         supabase
           .from('lens_rules')
-          .select('id, lens_id, kind, subject_uuid, quality_min, quality_max, max_quantity, unit, is_final, position')
+          .select('id, lens_id, kind, subject_uuids, subject_category, quality_min, quality_max, max_quantity, all_but, quantity_scope, unit, is_final, position')
           .order('lens_id')
           .order('position')
           .order('id')
@@ -149,10 +157,13 @@ export function useSwapLenses() {
 
 export interface NewLensRule {
   kind: 'include' | 'exclude' | 'reserve' | 'cap';
-  subject_uuid: string | null;
+  subject_uuids: string[] | null;
+  subject_category: string | null;
   quality_min: number | null;
   quality_max: number | null;
   max_quantity: number | null;
+  all_but: boolean;
+  quantity_scope: 'total' | 'each';
   unit: 'scu' | 'count' | null;
   is_final: boolean;
 }
@@ -200,10 +211,13 @@ export function toRuleSpecs(rules: LensRuleRow[], lensId: number): LensRuleSpec[
     .filter((r) => r.lens_id === lensId)
     .map((r) => ({
       kind: r.kind,
-      subjectUuid: r.subject_uuid,
+      subjectUuids: r.subject_uuids,
+      subjectCategory: r.subject_category,
       qualityMin: r.quality_min,
       qualityMax: r.quality_max,
       maxQuantity: r.max_quantity === null ? null : round3(Number(r.max_quantity)),
+      allBut: r.all_but,
+      quantityScope: r.quantity_scope,
       final: r.is_final,
     }));
 }
@@ -225,6 +239,6 @@ export function useLensExposure(
       items.filter((i) => i.commodity_uuid !== null).map((i) => [i.uuid, i.commodity_uuid!]),
     );
     const stock = materialsLensStock(freeStock(holdings, reserved), materials, itemCommodity);
-    return lensExposure(rules, stock, itemCommodity);
+    return lensExposure(rules, stock, itemCommodity, categoryMap(materials));
   }, [rules, holdings, materials, items, reserved]);
 }

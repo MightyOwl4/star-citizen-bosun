@@ -33,13 +33,28 @@ import type { HoldingRow } from '@/types/materials';
 
 export interface LensRuleSpec {
   kind: 'include' | 'exclude' | 'reserve' | 'cap';
-  /** material-or-item; null = everything */
-  subjectUuid: string | null;
+  /** material-or-item SET; null or empty = everything (unless a
+   * category is set — the two subject shapes are mutually exclusive) */
+  subjectUuids: string[] | null;
+  /** crafting family ('mineral' = refined ship-mining shelf, 'hand' =
+   * harvestables), the same craftingFamilyFor split every shelf view
+   * uses — NOT a raw `materials.category` token, which cuts across
+   * both shelves ('Mineral' holds Corundum AND the gems). Resolved at
+   * evaluation time via categoryBySubject, so a category rule follows
+   * the current game version's catalog */
+  subjectCategory: string | null;
   qualityMin: number | null;
   qualityMax: number | null;
   /** include: exposure budget · reserve: withheld qty · cap: output
    * ceiling · null = uncapped (a cap rule without one is a no-op) */
   maxQuantity: number | null;
+  /** include only: invert the quantity — expose everything matched
+   * EXCEPT maxQuantity, which is withheld (best first, protected from
+   * every later rule, exactly as a reserve's take) */
+  allBut?: boolean;
+  /** 'each': the quantity applies per canonical subject independently;
+   * 'total' (default): one pool across the whole match */
+  quantityScope?: 'total' | 'each';
   /** chain rules only: break — stop evaluating further rules for
    * stock this rule matches */
   final?: boolean;
@@ -65,7 +80,10 @@ export interface LensTraceStep {
   /** index into the lens's rule list; null = the implicit tail */
   ruleIndex: number | null;
   kind: LensRuleSpec['kind'] | 'rest';
-  action: 'withheld' | 'exposed' | 'hidden' | 'trimmed' | 'private';
+  /** 'skipped': an all-but quantity over a unit-mixed match — the rule
+   * no-ops rather than add SCU to pieces (the editor prevents this
+   * state; the guard catches rows that drift into mixing later) */
+  action: 'withheld' | 'exposed' | 'hidden' | 'trimmed' | 'private' | 'skipped';
   quantity: number;
   /** the rule broke the chain here — nothing below touched this row */
   broke?: boolean;
@@ -143,6 +161,22 @@ export function materialsLensStock(
   });
 }
 
+/** canonical subject uuid → crafting family ('mineral' | 'hand'), for
+ * category rules — one construction shared by every lensExposure
+ * caller. Built on craftingFamilyFor, the same classifier behind the
+ * Materials shelves, because raw category tokens misclassify: 'Ore'
+ * is unrefined ore (never in traded stock) and 'Mineral' straddles
+ * refined minerals and gems. */
+export function categoryMap(materials: MaterialRow[]): Map<string, string> {
+  const rawFor = rawForMap(materials);
+  const map = new Map<string, string>();
+  for (const m of materials) {
+    const family = craftingFamilyFor(m, rawFor);
+    if (family !== null) map.set(m.uuid, family);
+  }
+  return map;
+}
+
 /** a windowed rule never matches unspecified quality; an open rule
  * matches everything (the MaterialsPage filter convention) */
 function inWindow(r: LensRuleSpec, quality: number | null): boolean {
@@ -164,11 +198,26 @@ export function lensExposure(
   rules: LensRuleSpec[],
   stock: FreeStockRow[],
   itemCommodity: Map<string, string>,
+  /** canonical subject uuid → crafting family, built from the
+   * current version's catalog (categoryMap); category rules match
+   * nothing without it, so every caller with category rules in reach
+   * must pass it */
+  categoryBySubject: Map<string, string> = new Map(),
 ): LensExposure {
   const canon = (u: string) => itemCommodity.get(u) ?? u;
-  const matches = (r: LensRuleSpec, row: FreeStockRow) =>
-    (r.subjectUuid === null || canon(r.subjectUuid) === canon(row.subjectUuid)) &&
-    inWindow(r, row.quality);
+  // per-rule canonical subject sets, built once
+  const subjectSets = rules.map((r) =>
+    r.subjectUuids && r.subjectUuids.length > 0 ? new Set(r.subjectUuids.map(canon)) : null,
+  );
+  const matchesSubject = (ri: number, r: LensRuleSpec, row: FreeStockRow) => {
+    if (r.subjectCategory !== null) {
+      return categoryBySubject.get(canon(row.subjectUuid)) === r.subjectCategory;
+    }
+    const set = subjectSets[ri];
+    return set === null || set.has(canon(row.subjectUuid));
+  };
+  const matches = (ri: number, r: LensRuleSpec, row: FreeStockRow) =>
+    matchesSubject(ri, r, row) && inWindow(r, row.quality);
 
   // deterministic working order: subject, best quality first (nulls
   // last), then holding id — budgets and ceilings drain in this order
@@ -196,18 +245,31 @@ export function lensExposure(
   // (subject + window), so this equals what the chain walk decides.
   const breakIdx = new Map<number, number>();
   for (const row of rows) {
-    const b = rules.findIndex((r) => r.kind !== 'reserve' && r.final === true && matches(r, row));
+    const b = rules.findIndex(
+      (r, ri) => r.kind !== 'reserve' && r.final === true && matches(ri, r, row),
+    );
     breakIdx.set(row.holdingId, b === -1 ? Infinity : b);
   }
 
-  // keeps first, in their own document order — but never past a break
+  // keeps first, in their own document order — but never past a break.
+  // scope 'each': the wanted quantity resets at every canonical-subject
+  // boundary (rows are sorted subject-first), one counter per material.
   rules.forEach((r, ri) => {
     if (r.kind !== 'reserve') return;
+    const each = r.quantityScope === 'each';
     let want = r.maxQuantity ?? Infinity;
+    let curSubject: string | null = null;
     for (const row of rows) {
-      if (want <= 0) break;
+      if (each) {
+        const cs = canon(row.subjectUuid);
+        if (cs !== curSubject) {
+          curSubject = cs;
+          want = r.maxQuantity ?? Infinity;
+        }
+      } else if (want <= 0) break;
+      if (want <= 0) continue;
       if (ri > breakIdx.get(row.holdingId)!) continue;
-      if (row.left <= 0 || !matches(r, row)) continue;
+      if (row.left <= 0 || !matches(ri, r, row)) continue;
       const take = Math.min(row.left, want);
       row.left = round3(row.left - take);
       want -= take;
@@ -219,9 +281,62 @@ export function lensExposure(
   // the running state; the LAST standing state is the exposure
   rules.forEach((r, ri) => {
     if (r.kind === 'reserve') return;
+
+    // all-but include: a rule-local reserve at this chain position —
+    // withhold maxQuantity (best first, same protection as a keep:
+    // subtracted from `left`, unreachable below), expose the rest.
+    // Both steps carry this rule's index so the preview reads one
+    // decision. scope 'each' runs one counter per canonical subject.
+    if (r.kind === 'include' && r.allBut) {
+      const matched = rows.filter((row) => !row.done && row.left > 0 && matches(ri, r, row));
+      if (r.quantityScope !== 'each' && r.maxQuantity !== null) {
+        // total-scope quantity over mixed units would add SCU to
+        // pieces — no-op with a marker instead (editor prevents this;
+        // the guard catches catalogs that drift into mixing later).
+        // An EMPTY quantity has nothing to pool: "all but nothing"
+        // degenerates to a plain expose and must behave like one
+        const units = new Set(matched.map((row) => row.unit));
+        if (units.size > 1) {
+          for (const row of matched) {
+            row.steps.push({ ruleIndex: ri, kind: 'include', action: 'skipped', quantity: 0 });
+          }
+          return;
+        }
+      }
+      const each = r.quantityScope === 'each';
+      let hold = r.maxQuantity ?? 0;
+      let curSubject: string | null = null;
+      for (const row of matched) {
+        if (each) {
+          const cs = canon(row.subjectUuid);
+          if (cs !== curSubject) {
+            curSubject = cs;
+            hold = r.maxQuantity ?? 0;
+          }
+        }
+        const keep = Math.min(row.left, hold);
+        if (keep > 0) {
+          row.left = round3(row.left - keep);
+          hold = round3(hold - keep);
+          row.steps.push({ ruleIndex: ri, kind: 'include', action: 'withheld', quantity: round3(keep) });
+        }
+        if (row.left > 0) {
+          const take = row.left;
+          row.left = 0;
+          row.out = round3(row.out + take);
+          row.steps.push({ ruleIndex: ri, kind: 'include', action: 'exposed', quantity: round3(take) });
+        }
+        if (r.final) {
+          row.done = true;
+          row.steps[row.steps.length - 1].broke = true;
+        }
+      }
+      return;
+    }
+
     let budget = r.maxQuantity ?? Infinity;
     for (const row of rows) {
-      if (row.done || !matches(r, row)) continue;
+      if (row.done || !matches(ri, r, row)) continue;
       if (r.kind === 'include') {
         const take = Math.min(row.left, budget);
         row.left = round3(row.left - take);
