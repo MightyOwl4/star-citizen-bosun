@@ -20,11 +20,25 @@ const stock = (rows: Array<[string, number | null, number]>): FreeStockRow[] =>
   }));
 
 const exposeAll: LensRuleSpec[] = [
-  { kind: 'include', subjectUuid: null, qualityMin: null, qualityMax: null, maxQuantity: null },
+  {
+    kind: 'include',
+    subjectUuids: null,
+    subjectCategory: null,
+    qualityMin: null,
+    qualityMax: null,
+    maxQuantity: null,
+  },
 ];
 
 const expose = (subject: string, max: number | null): LensRuleSpec[] => [
-  { kind: 'include', subjectUuid: subject, qualityMin: null, qualityMax: null, maxQuantity: max },
+  {
+    kind: 'include',
+    subjectUuids: [subject],
+    subjectCategory: null,
+    qualityMin: null,
+    qualityMax: null,
+    maxQuantity: max,
+  },
 ];
 
 describe('drainContributions — the exclusive drain', () => {
@@ -65,7 +79,14 @@ describe('drainContributions — the exclusive drain', () => {
 
   it("a reserve stays private to its lens but drains to nobody — the pool keeps it for the NEXT attachment", () => {
     const withKeep: LensRuleSpec[] = [
-      { kind: 'reserve', subjectUuid: IRON, qualityMin: null, qualityMax: null, maxQuantity: 2 },
+      {
+        kind: 'reserve',
+        subjectUuids: [IRON],
+        subjectCategory: null,
+        qualityMin: null,
+        qualityMax: null,
+        maxQuantity: 2,
+      },
       ...exposeAll,
     ];
     const lines = drainContributions(
