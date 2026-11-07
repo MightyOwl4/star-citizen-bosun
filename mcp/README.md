@@ -1,0 +1,84 @@
+# SC Bosun Catalog — MCP server
+
+Star Citizen game data (materials, crafting, mining, player-market
+estimates) from [SC Bosun](https://sc-bosun.space) as MCP tools, for
+any AI chat that speaks MCP. Read-only, no account, no user data —
+the server reads the same public game-data snapshots the website
+shows, via Supabase's public anon key.
+
+Spec: `specs/shared/040-catalog-mcp/`. Feasibility background:
+`docs/mcp-server-feasibility.md`.
+
+## Tools
+
+`guide` · `list_builds` · `find_entity` · `list_materials` ·
+`get_material` · `material_sources` · `get_blueprint` ·
+`craft_outcome` · `crafting_cost` · `dismantle_returns` ·
+`where_to_find` · `price_estimate`
+
+The know-how ships with the server (`src/knowhow.ts`): the `guide`
+tool serves the domain rules by topic, the initialize instructions
+teach the tool chain, and three MCP prompts (`craft-plan`,
+`mining-run`, `price-check`) give clients ready-made workflows —
+claude.ai surfaces them in the + menu.
+
+Every answer states the game build it describes (default channel
+LIVE). Domain rules are baked in: per-exact-quality price estimates
+(thin data flagged, never smoothed), q0 shop / q500 dismantle
+outliers annotated, Wikelo-style ship variants collapsed to base
+hulls, dismantle blacklist warnings.
+
+## Use it (remote — LIVE since 2026-11-07)
+
+- **Claude (any plan incl. Free)**: Settings → Connectors → Add
+  custom connector → `https://bosun-catalog-mcp.sc-bosun.workers.dev/mcp`
+- **Claude Code**:
+  `claude mcp add --transport http bosun-catalog https://bosun-catalog-mcp.sc-bosun.workers.dev/mcp`
+
+## Use it (local stdio — npm publish pending, run from the repo for now)
+
+```sh
+BOSUN_SUPABASE_ANON_KEY=<public anon key> npx @bosun/mcp
+# or in a Claude Code project:
+claude mcp add bosun-catalog -e BOSUN_SUPABASE_ANON_KEY=<key> -- npx @bosun/mcp
+```
+
+Env: `BOSUN_SUPABASE_ANON_KEY` (required — Supabase's *public* anon
+key; it only unlocks what RLS grants everyone) and
+`BOSUN_SUPABASE_URL` (defaults to the hosted Bosun project).
+
+## Development (everything runs in Docker — repo rule)
+
+```sh
+docker compose run --rm mcp npm install
+docker compose run --rm mcp npm run test:run
+docker compose run --rm mcp npm run typecheck
+docker compose run --rm mcp npm run build        # dist/stdio.js
+docker compose run --rm mcp npm run dev          # wrangler dev on :8787
+```
+
+Tests mock PostgREST at the fetch level (`tests/helpers.ts`); no DB
+needed. Architecture: `src/tools.ts` is transport-agnostic over a
+`Catalog` (REST + caches); `worker.ts` (Cloudflare, stateless
+Streamable HTTP via Hono) and `stdio.ts` are thin entries.
+
+Caching: snapshot reads are cached per `(game_version_id,
+scmdb_version)` — the scmdb part matters because `sync:crafting`
+rewrites crafting tables in place; "latest build" and market
+estimates are TTL-cached (5 min / 1 h).
+
+## Deploy (owner runbook)
+
+1. Set the real anon key in `wrangler.jsonc` vars (it is public by
+   design) — or `wrangler secret put SUPABASE_ANON_KEY` if preferred.
+2. Auth: `CLOUDFLARE_API_TOKEN=<token> docker compose run --rm -e
+   CLOUDFLARE_API_TOKEN mcp npx wrangler deploy` (an API token
+   avoids the browser-login dance inside Docker).
+3. Smoke: `POST https://bosun-catalog-mcp.sc-bosun.workers.dev/mcp` via any MCP client,
+   then add it to a claude.ai account as a custom connector.
+4. Vanity domain later: move the sc-bosun.space zone to Cloudflare
+   DNS (registrar stays name.com) and attach `mcp.sc-bosun.space`
+   as a custom domain — or keep workers.dev; see the feasibility doc.
+
+npm publish of the stdio package is a separate owner decision
+(public name TBD; `@bosun/mcp` is the internal name).

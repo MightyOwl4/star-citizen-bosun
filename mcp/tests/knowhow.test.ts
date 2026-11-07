@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest';
+import { GUIDE_TOPICS, INSTRUCTIONS, PROMPTS } from '../src/knowhow.ts';
+
+describe('guide topics', () => {
+  it('covers the advertised set', () => {
+    expect(Object.keys(GUIDE_TOPICS).sort()).toEqual(
+      ['crafting', 'market', 'mining', 'qualities', 'start', 'versions'].sort(),
+    );
+  });
+
+  it('carries the load-bearing domain rules', () => {
+    expect(GUIDE_TOPICS.qualities).toMatch(/q500/);
+    expect(GUIDE_TOPICS.qualities).toMatch(/EXACT/);
+    expect(GUIDE_TOPICS.qualities).toMatch(/blacklist/i);
+    expect(GUIDE_TOPICS.market).toMatch(/never smoothed/i);
+    expect(GUIDE_TOPICS.market).toMatch(/bracket/i);
+    expect(GUIDE_TOPICS.crafting).toMatch(/FIRST option/i);
+    expect(GUIDE_TOPICS.versions).toMatch(/crafting_data_version/);
+    expect(GUIDE_TOPICS.start).toMatch(/wipes/i);
+  });
+
+  it('instructions point at the guide and the tool chain', () => {
+    expect(INSTRUCTIONS).toMatch(/guide\(/);
+    expect(INSTRUCTIONS).toMatch(/find_entity/);
+  });
+
+  it('carries the calibrated quality model and known-gaps warning', () => {
+    expect(GUIDE_TOPICS.crafting).not.toMatch(/divide by 10/i); // the derailment of 2026-11-07
+    expect(GUIDE_TOPICS.crafting).toMatch(/craft_outcome/);
+    expect(GUIDE_TOPICS.crafting).toMatch(/0\.04/);
+    expect(GUIDE_TOPICS.crafting).toMatch(/NOT a q330 shopping list/);
+    expect(GUIDE_TOPICS.crafting).toMatch(/ROUNDED DOWN/);
+    expect(GUIDE_TOPICS.mining).toMatch(/KNOWN DATA GAPS/);
+    expect(GUIDE_TOPICS.mining).toMatch(/field_notes/);
+    expect(INSTRUCTIONS).toMatch(/craft_outcome/);
+  });
+});
+
+describe('field notes', () => {
+  it('sadaryx carries the curated sources, dated', async () => {
+    const { FIELD_NOTES } = await import('../src/knowhow.ts');
+    const n = FIELD_NOTES.sadaryx;
+    expect(n.as_of).toMatch(/4\.10/);
+    expect(n.notes.join(' ')).toMatch(/QV Breaker/);
+    expect(n.notes.join(' ')).toMatch(/rounds DOWN/);
+  });
+});
+
+describe('prompts', () => {
+  it('each prompt embeds its required args in the built text', () => {
+    for (const p of PROMPTS) {
+      const args = Object.fromEntries(p.args.map((a) => [a.name, `__${a.name}__`]));
+      const built = p.build(args);
+      for (const a of p.args.filter((a) => a.required)) {
+        expect(built).toContain(`__${a.name}__`);
+      }
+      expect(built).toMatch(/guide\(/); // every workflow routes through the know-how
+    }
+  });
+
+  it('price-check works without the optional quality', () => {
+    const p = PROMPTS.find((x) => x.name === 'price-check')!;
+    expect(p.build({ material: 'Gold' })).toMatch(/tier structure/);
+    expect(p.build({ material: 'Gold', quality: '900' })).toMatch(/quality 900/);
+  });
+});

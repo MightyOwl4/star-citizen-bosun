@@ -33,6 +33,13 @@ mining → refinery → storage → transfer:
   (github.com/KrovaxCode/SCMDB_DATA; scmdb.net itself challenges
   datacenter IPs) — `npm run sync:crafting` refreshes crafting in place
   between wiki builds.
+- `mcp/` — public MCP server exposing the Catalog (game data only,
+  read-only, anon-key REST): one transport-agnostic tool core, two
+  entries — Cloudflare Worker (stateless Streamable HTTP at /mcp)
+  and stdio npm package. Spec 040; commands (in that dir):
+  `docker compose run --rm mcp npm run test:run` / `... npm run
+  typecheck`. Deploy is owner-run (`wrangler deploy`), README has
+  the runbook.
 - `admin/` — LOCAL-ONLY ops/moderation console (Vite + React ui, tiny
   Express+pg api in one container): user search/stats, share-link
   listings, the moderation-runbook actions as buttons. No auth by
