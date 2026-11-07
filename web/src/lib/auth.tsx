@@ -12,6 +12,7 @@ import {
 } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase/client';
+import { queryClient } from '@/lib/query';
 import { currentUserId, setSessionUserId } from '@/lib/session';
 
 export type AuthProviderName = 'discord' | 'google';
@@ -35,10 +36,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     // onAuthStateChange fires INITIAL_SESSION after restore, then
     // SIGNED_IN / SIGNED_OUT / TOKEN_REFRESHED as they happen.
-    const { data } = supabase.auth.onAuthStateChange((_event, s) => {
+    const { data } = supabase.auth.onAuthStateChange((event, s) => {
       setSessionUserId(s?.user.id ?? null);
       setSession(s);
       setLoading(false);
+      // a sign-out in another tab reaches this one through storage:
+      // drop the cache here too (038 L6)
+      if (event === 'SIGNED_OUT') queryClient.clear();
     });
     return () => data.subscription.unsubscribe();
   }, []);
@@ -57,6 +61,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = async () => {
     const { error } = await supabase.auth.signOut();
     if (error) throw new Error(error.message);
+    // the previous account's rows must not sit in memory for gcTime
+    // on a shared machine (038 L6); the next sign-in refetches
+    queryClient.clear();
   };
 
   return (

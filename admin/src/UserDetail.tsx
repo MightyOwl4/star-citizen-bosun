@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api, fmtDate, type UserDetail } from './api';
+import { api, fmtDate, seg, type UserDetail } from './api';
 import { ConfirmBtn } from './App';
 
 const SITE = 'https://sc-bosun.space';
@@ -11,7 +11,7 @@ export function UserPage({ id, onBack }: { id: string; onBack: () => void }) {
   const [gone, setGone] = useState(false);
 
   const reload = useCallback(() => {
-    api<UserDetail>(`/api/users/${id}`).then(
+    api<UserDetail>(`/api/users/${seg(id)}`).then(
       (d) => {
         setData(d);
         setError('');
@@ -108,7 +108,7 @@ export function UserPage({ id, onBack }: { id: string; onBack: () => void }) {
                   {s.consumed_at && <span className="badge dead">burned</span>}
                 </td>
                 <td>
-                  <a href={`${SITE}/l/${s.slug}`} target="_blank" rel="noreferrer" className="mono">
+                  <a href={`${SITE}/l/${seg(s.slug)}`} target="_blank" rel="noreferrer" className="mono">
                     /l/{s.slug}
                   </a>
                 </td>
@@ -120,7 +120,7 @@ export function UserPage({ id, onBack }: { id: string; onBack: () => void }) {
                     label="kill"
                     armedLabel="really delete?"
                     onFire={() =>
-                      void act(api(`/api/lens-shares/${s.slug}`, { method: 'DELETE' }))
+                      void act(api(`/api/lens-shares/${seg(s.slug)}`, { method: 'DELETE' }))
                     }
                   />
                 </td>
@@ -150,7 +150,7 @@ export function UserPage({ id, onBack }: { id: string; onBack: () => void }) {
               <tr key={s.slug}>
                 <td>{s.ship_name ?? '—'}</td>
                 <td>
-                  <a href={`${SITE}/s/${s.slug}`} target="_blank" rel="noreferrer" className="mono">
+                  <a href={`${SITE}/s/${seg(s.slug)}`} target="_blank" rel="noreferrer" className="mono">
                     /s/{s.slug}
                   </a>
                 </td>
@@ -169,7 +169,7 @@ export function UserPage({ id, onBack }: { id: string; onBack: () => void }) {
                       label="revoke"
                       armedLabel="really revoke?"
                       onFire={() =>
-                        void act(api(`/api/ship-shares/${s.slug}/revoke`, { method: 'POST' }))
+                        void act(api(`/api/ship-shares/${seg(s.slug)}/revoke`, { method: 'POST' }))
                       }
                     />
                   )}
@@ -184,7 +184,7 @@ export function UserPage({ id, onBack }: { id: string; onBack: () => void }) {
         <ConfirmBtn
           label="kill all shares"
           armedLabel="really kill every share?"
-          onFire={() => void act(api(`/api/users/${id}/shares`, { method: 'DELETE' }))}
+          onFire={() => void act(api(`/api/users/${seg(id)}/shares`, { method: 'DELETE' }))}
         />
         <span className="hint">deletes every lens link, revokes every ship share</span>
         <span style={{ flex: 1 }} />
@@ -199,7 +199,7 @@ export function UserPage({ id, onBack }: { id: string; onBack: () => void }) {
             label="delete account"
             armedLabel="really delete the account?"
             onFire={() =>
-              void api(`/api/users/${id}?confirm=${encodeURIComponent(confirmHandle)}`, {
+              void api(`/api/users/${seg(id)}?confirm=${encodeURIComponent(confirmHandle)}`, {
                 method: 'DELETE',
               }).then(
                 () => setGone(true),

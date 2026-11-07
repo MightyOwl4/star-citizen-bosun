@@ -8,6 +8,14 @@ verifier only this process knows.
 
 Tokens live in ~/.bosun/auth.json and refresh transparently; every
 push then runs as the signed-in user, and RLS scopes it to their rows.
+The file is a :mod:`bosun.secretstore` envelope (DPAPI on Windows), so
+the long-lived refresh token never sits on disk in the clear; a
+pre-envelope plaintext file is read once and re-saved protected.
+
+The loopback redirect carries a per-login ``state`` nonce; the
+callback handler answers 400 to anything that does not echo it (a
+stray local page hitting ``/callback?code=…`` cannot end the wait with
+a bogus code) and keeps listening for the real redirect.
 """
 
 from __future__ import annotations
@@ -27,7 +35,13 @@ from urllib.parse import parse_qs, urlencode, urlparse
 
 import httpx
 
-LOOPBACK_PORT = 8734  # must be in the Supabase redirect allow-list
+from bosun import secretstore
+
+# Must be in the Supabase redirect allow-list. The redirect carries a
+# `?state=` query, so the allow-list entry has to admit it:
+# `http://localhost:8734/callback*` (gobwas glob; `*` stops at `/` and `.`,
+# neither of which a token_urlsafe nonce contains).
+LOOPBACK_PORT = 8734
 LOGIN_HINT = "not signed in — run:  uv run python -m bosun.login"
 
 _DONE_PAGE = """<!doctype html><meta charset="utf-8">
@@ -85,21 +99,47 @@ def _tokens_from_response(data: dict) -> AuthTokens:
 def save_tokens(tokens: AuthTokens, path: Path | None = None) -> None:
     path = path or auth_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(asdict(tokens), indent=2), encoding="utf-8")
+    envelope = secretstore.seal(json.dumps(asdict(tokens)).encode("utf-8"))
+    path.write_text(json.dumps(envelope, indent=2), encoding="utf-8")
     try:
-        path.chmod(0o600)  # best-effort on Windows
+        path.chmod(0o600)  # best-effort: a no-op on NTFS, hence the envelope
     except OSError:
         pass
 
 
 def load_tokens(path: Path | None = None) -> AuthTokens | None:
+    """Stored tokens, or None when there is nothing usable on disk.
+
+    Unreadable means *any* of: missing, corrupt JSON, an envelope this
+    platform/account cannot open (other codec, other machine), wrong
+    shape. A plaintext pre-envelope file is accepted once and re-saved
+    sealed — one-way upgrade, nothing to do for the user.
+    """
     path = path or auth_path()
     if not path.exists():
         return None
     try:
-        return AuthTokens(**json.loads(path.read_text(encoding="utf-8")))
-    except (json.JSONDecodeError, TypeError):
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
         return None
+    if secretstore.is_envelope(raw):
+        inner = secretstore.open_envelope(raw)
+        if inner is None:
+            return None
+        try:
+            return AuthTokens(**json.loads(inner))
+        except (json.JSONDecodeError, UnicodeDecodeError, TypeError):
+            return None
+    # legacy plaintext {access_token, refresh_token, ...}
+    try:
+        tokens = AuthTokens(**raw)
+    except TypeError:
+        return None
+    try:
+        save_tokens(tokens, path)  # migrate: never leave it in the clear
+    except OSError:
+        pass
+    return tokens
 
 
 def refresh_tokens(
@@ -140,6 +180,49 @@ def get_valid_tokens(
     return fresh
 
 
+def callback_code(request_path: str, expected_state: str) -> str | None:
+    """The auth code from a loopback request, or None if it must be ignored.
+
+    Pure: the handler and the tests share it. A callback is accepted
+    only when it is ``/callback``, carries a non-empty ``code`` and
+    echoes exactly the ``state`` this login minted. Anything else is a
+    stray or hostile local request — 400, keep waiting.
+    """
+    url = urlparse(request_path)
+    if url.path != "/callback":
+        return None
+    qs = parse_qs(url.query)
+    code = (qs.get("code") or [""])[0]
+    state = (qs.get("state") or [""])[0]
+    if not code or not secrets.compare_digest(state, expected_state):
+        return None
+    return code
+
+
+def _callback_handler(expected_state: str, result: dict[str, str], ready: threading.Event):
+    class Callback(BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802 (http.server API)
+            code = callback_code(self.path, expected_state)
+            if code is None:
+                # Wrong/missing state or no code: refuse, but the wait
+                # goes on — the genuine redirect may still arrive.
+                self.send_response(400)
+                self.end_headers()
+                return
+            if not result:  # first good callback wins; the rest are no-ops
+                result["code"] = code
+            self.send_response(200)
+            self.send_header("content-type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(_DONE_PAGE)
+            ready.set()
+
+        def log_message(self, *args):  # silence request logging
+            pass
+
+    return Callback
+
+
 def login(
     supabase_url: str,
     supabase_key: str,
@@ -156,30 +239,18 @@ def login(
         .rstrip(b"=")
         .decode()
     )
+    # Per-login nonce the redirect must echo. It rides on `redirect_to`
+    # rather than as a `state` query of /authorize: GoTrue forwards
+    # unknown /authorize params to the IdP, where a client `state`
+    # would clobber its own signed state and break the callback.
+    state = secrets.token_urlsafe(32)
 
     result: dict[str, str] = {}
     ready = threading.Event()
 
-    class Callback(BaseHTTPRequestHandler):
-        def do_GET(self):  # noqa: N802 (http.server API)
-            qs = parse_qs(urlparse(self.path).query)
-            if "code" in qs:
-                result["code"] = qs["code"][0]
-                self.send_response(200)
-                self.send_header("content-type", "text/html; charset=utf-8")
-                self.end_headers()
-                self.wfile.write(_DONE_PAGE)
-                ready.set()
-            else:
-                self.send_response(404)
-                self.end_headers()
-
-        def log_message(self, *args):  # silence request logging
-            pass
-
-    server = HTTPServer(("127.0.0.1", port), Callback)
+    server = HTTPServer(("127.0.0.1", port), _callback_handler(state, result, ready))
     actual_port = server.server_address[1]
-    redirect = f"http://localhost:{actual_port}/callback"
+    redirect = f"http://localhost:{actual_port}/callback?" + urlencode({"state": state})
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:

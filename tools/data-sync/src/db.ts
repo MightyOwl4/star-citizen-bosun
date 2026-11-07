@@ -6,8 +6,10 @@
  * build of the same channel becomes sync_changes rows.
  */
 import pg from 'pg';
+import { existsSync, readFileSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   extractItemPorts,
   normalize,
@@ -39,13 +41,56 @@ export interface SyncResult {
   changes: ChangeEntry[];
 }
 
+/**
+ * Supabase's public root ("Supabase Root 2021 CA", the dashboard's
+ * prod-ca-2021.crt; sha256 80:70:25:AD:50:D4:ED:21:9D:2C:9C:7D:29:9C:
+ * 00:4F:82:4E:B0:0C:F7:F6:5A:FE:F6:07:D0:7B:72:E6:CA:FA, valid to
+ * 2031-04-26), checked in next to package.json. The pooler leaf is
+ * issued for *.pooler.supabase.com / .co, so hostname verification
+ * passes for the pooler URLs CI uses.
+ */
+const BUNDLED_CA = join(dirname(fileURLToPath(import.meta.url)), '..', 'supabase-ca.crt');
+let warnedUnverified = false;
+
+export type SslOptions =
+  | { ca: string; rejectUnauthorized: true }
+  | { rejectUnauthorized: false }
+  | undefined;
+
+/**
+ * TLS for the connection: hosted Supabase requires it and its chain
+ * isn't in Node's trust store, so a CA must be supplied for full
+ * verification — DATABASE_CA (PEM text), else PGSSLROOTCERT (path),
+ * else the bundled supabase-ca.crt. With none available the old
+ * unverified mode remains, announced once. Local containers (compose
+ * network) stay non-TLS.
+ */
+export function sslOptionsFor(
+  databaseUrl: string,
+  env: NodeJS.ProcessEnv = process.env,
+  bundledCa = BUNDLED_CA,
+): SslOptions {
+  if (!/\.supabase\.com?(?=[:/]|$)/.test(databaseUrl)) return undefined;
+  const ca =
+    (env.DATABASE_CA?.trim() ? env.DATABASE_CA : '') ||
+    (env.PGSSLROOTCERT
+      ? readFileSync(env.PGSSLROOTCERT, 'utf8')
+      : existsSync(bundledCa)
+        ? readFileSync(bundledCa, 'utf8')
+        : '');
+  if (ca) return { ca, rejectUnauthorized: true };
+  if (!warnedUnverified) {
+    warnedUnverified = true;
+    console.warn(
+      'db: no CA for hosted Supabase (DATABASE_CA / PGSSLROOTCERT / supabase-ca.crt) — TLS is UNVERIFIED',
+    );
+  }
+  return { rejectUnauthorized: false };
+}
+
 export function makePool(databaseUrl = process.env.DATABASE_URL): pg.Pool {
   if (!databaseUrl) throw new Error('DATABASE_URL is not set');
-  // Hosted Supabase requires TLS; its pooler chain isn't in the default
-  // trust store, so verification is relaxed there. Local containers
-  // (compose network) stay non-TLS.
-  const ssl = databaseUrl.includes('supabase.com') ? { rejectUnauthorized: false } : undefined;
-  return new pg.Pool({ connectionString: databaseUrl, ssl });
+  return new pg.Pool({ connectionString: databaseUrl, ssl: sslOptionsFor(databaseUrl) });
 }
 
 /** Test/local bootstrap: apply supabase/migrations/*.sql in order. */

@@ -13,7 +13,12 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useGameVersion } from '@/app/gameVersion';
 import { discordIdentity, useAuth } from '@/lib/auth';
 import { useCurrentBuild } from '@/lib/currentBuild';
-import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
+import {
+  QuantityControl,
+  effectiveScope,
+  type RuleUnits,
+} from '@/components/LensRuleControls/QuantityControl';
+import { SubjectPicker, categoryLabel } from '@/components/LensRuleControls/SubjectPicker';
 import { ApertureIcon } from '@/components/Icons/Icons';
 import { PageHelp } from '@/components/PageHelp/PageHelp';
 import { TierTable, type TierTableRow } from '@/components/TierTable/TierTable';
@@ -46,7 +51,6 @@ import {
   type SharedLensPayload,
 } from '@/lib/api/lensShare';
 import { displayMaterialName } from '@/lib/elementCodes';
-import { fuzzyFilter } from '@/lib/fuzzy';
 import {
   exposureToWtsRows,
   freeStock,
@@ -70,16 +74,17 @@ interface SubjectPick {
 interface EditRule {
   key: number;
   kind: 'include' | 'exclude' | 'reserve' | 'cap';
-  // the uuid only — the NAME resolves at render time, because baking
-  // it at load froze "(unknown)" whenever the lenses query beat the
+  // uuids only — NAMES resolve at render time, because baking them
+  // at load froze "(unknown)" whenever the lenses query beat the
   // catalog queries to the editor (direct-landing race)
-  subjectUuid: string | null;
-  unit: 'scu' | 'count' | null;
+  subjectUuids: string[] | null;
+  subjectCategory: string | null;
   qMin: string;
   qMax: string;
   cap: string;
+  allBut: boolean;
+  scope: 'total' | 'each';
   final: boolean;
-  query: string;
 }
 
 const KIND_LABEL = { include: 'expose', exclude: 'hide', reserve: 'keep', cap: 'cap' } as const;
@@ -113,6 +118,11 @@ function effectOf(s: LensTraceStep, unit: string): { text: string; tone: StepTon
     return s.quantity > 0
       ? { text: `trimmed ${qty} off the exposure`, tone: 'trim' }
       : { text: 'matched — within the ceiling', tone: 'quiet' };
+  if (s.action === 'skipped')
+    return {
+      text: 'mixed units — a pooled “all but” can’t add SCU to pieces; rule skipped',
+      tone: 'quiet',
+    };
   return { text: `${qty} stays private`, tone: 'quiet' };
 }
 
@@ -151,27 +161,37 @@ function fromRows(rows: LensRuleRow[], keyFrom: number): EditRule[] {
   return rows.map((r, i) => ({
     key: keyFrom + i,
     kind: r.kind,
-    subjectUuid: r.subject_uuid,
-    unit: r.unit,
+    subjectUuids: r.subject_uuids,
+    subjectCategory: r.subject_category,
     qMin: r.quality_min === null ? '' : String(r.quality_min),
     qMax: r.quality_max === null ? '' : String(r.quality_max),
     cap: r.max_quantity === null ? '' : String(Number(r.max_quantity)),
+    allBut: r.all_but,
+    scope: r.quantity_scope,
     final: r.is_final,
-    query: '',
   }));
 }
 
-/** what Save would write — also the dirty-check fingerprint */
-function toNewRules(rules: EditRule[]): NewLensRule[] {
-  return rules.map((r) => ({
-    kind: r.kind,
-    subject_uuid: r.subjectUuid,
-    quality_min: num(r.qMin),
-    quality_max: num(r.qMax),
-    max_quantity: num(r.cap),
-    unit: r.unit,
-    is_final: r.final,
-  }));
+/** what Save would write — also the dirty-check fingerprint. The
+ * saved scope is the EFFECTIVE one (mixed-unit all-but locks to
+ * each), so the stored rule never disagrees with the editor row. */
+function toNewRules(rules: EditRule[], unitsFor: (r: EditRule) => RuleUnits): NewLensRule[] {
+  return rules.map((r) => {
+    const units = unitsFor(r);
+    const hasQty = r.cap.trim() !== '';
+    return {
+      kind: r.kind,
+      subject_uuids: r.subjectUuids,
+      subject_category: r.subjectCategory,
+      quality_min: num(r.qMin),
+      quality_max: num(r.qMax),
+      max_quantity: num(r.cap),
+      all_but: r.kind === 'include' ? r.allBut : false,
+      quantity_scope: effectiveScope(r.kind, r.allBut, r.scope, units, hasQty),
+      unit: hasQty && (units === 'scu' || units === 'count') ? units : null,
+      is_final: r.final,
+    };
+  });
 }
 
 /** The lens basics, told once — the empty-state notice and the help
@@ -481,6 +501,10 @@ export function LensesPage() {
   const deleteLens = useDeleteLens();
   const swapLenses = useSwapLenses();
   const saveLens = useSaveLens();
+  // burned one-offs: the dead link's row swaps copy for a one-click
+  // delete — the link cannot be reshared, so nothing is lost and the
+  // open → delete → confirm dance would be pure friction
+  const deleteBurnedShare = useDeleteLensShare();
   const { data: allShares = [] } = useLensShares();
 
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -511,6 +535,20 @@ export function LensesPage() {
     if (m) return displayMaterialName(m.name);
     return itemsByUuid.get(uuid)?.name ?? '(unknown)';
   };
+  // effective unit of what a rule's subject can match — categories pin
+  // it (Ore = SCU shelf, Mineral = pieces), sets derive from members
+  const unitByUuid = useMemo(() => {
+    const gemCommodities = new Set(itemCommodity.values());
+    return (uuid: string): 'scu' | 'count' =>
+      gemCommodities.has(itemCommodity.get(uuid) ?? uuid) ? 'count' : 'scu';
+  }, [itemCommodity]);
+  const ruleUnits = (r: EditRule): RuleUnits => {
+    if (r.subjectCategory === 'mineral') return 'scu';
+    if (r.subjectCategory === 'hand') return 'count';
+    if (!r.subjectUuids || r.subjectUuids.length === 0) return 'mixed';
+    const us = new Set(r.subjectUuids.map(unitByUuid));
+    return us.size === 1 ? [...us][0] : 'mixed';
+  };
 
   // the page lands on the first lens; a deleted selection falls back
   const selected = lenses.find((l) => l.id === selectedId) ?? lenses[0] ?? null;
@@ -529,7 +567,7 @@ export function LensesPage() {
     nextKey.current += edit.length;
     setName(selected.name);
     setRules(edit);
-    setBaseline(JSON.stringify({ name: selected.name, rules: toNewRules(edit) }));
+    setBaseline(JSON.stringify({ name: selected.name, rules: toNewRules(edit, ruleUnits) }));
     setConfirmDelete(false);
     setShareEdit(null);
     setShareCreate(false);
@@ -537,12 +575,12 @@ export function LensesPage() {
   }, [selected, storedRules]);
 
   const dirty =
-    selected !== null && JSON.stringify({ name, rules: toNewRules(rules) }) !== baseline;
+    selected !== null && JSON.stringify({ name, rules: toNewRules(rules, ruleUnits) }) !== baseline;
 
   // live preview: free stock through the rules AS EDITED
   const specs = useMemo(
     () => (selected ? toRuleSpecs(
-      toNewRules(rules).map((r, i) => ({ ...r, id: i, lens_id: selected.id, position: i })),
+      toNewRules(rules, ruleUnits).map((r, i) => ({ ...r, id: i, lens_id: selected.id, position: i })),
       selected.id,
     ) : null),
     [rules, selected],
@@ -661,14 +699,21 @@ export function LensesPage() {
   const ruleName = (i: number): string => {
     const r = rules[i];
     if (!r) return `#${i + 1}`;
-    const bits = [
-      `#${i + 1}`,
-      KIND_LABEL[r.kind],
-      r.subjectUuid ? nameOf(r.subjectUuid) : 'everything',
-    ];
+    const subject =
+      r.subjectCategory !== null
+        ? categoryLabel(r.subjectCategory)
+        : r.subjectUuids && r.subjectUuids.length > 0
+          ? r.subjectUuids.map(nameOf).join(' + ')
+          : 'everything';
+    const bits = [`#${i + 1}`, KIND_LABEL[r.kind], subject];
     if (r.qMin !== '') bits.push(`q≥${r.qMin}`);
     if (r.qMax !== '') bits.push(`q≤${r.qMax}`);
-    if (r.cap !== '') bits.push(`×${r.cap}`);
+    if (r.cap !== '') {
+      bits.push(r.kind === 'include' && r.allBut ? `all but ${r.cap}` : `×${r.cap}`);
+      if (r.kind === 'reserve' || (r.kind === 'include' && r.allBut)) {
+        if (r.scope === 'each') bits.push('each');
+      }
+    }
     return bits.join(' ');
   };
 
@@ -680,13 +725,14 @@ export function LensesPage() {
       {
         key: nextKey.current++,
         kind,
-        subjectUuid: null,
-        unit: null,
+        subjectUuids: null,
+        subjectCategory: null,
         qMin: '',
         qMax: '',
         cap: '',
+        allBut: false,
+        scope: 'total',
         final: false,
-        query: '',
       },
     ]);
   const moveRule = (key: number, dir: -1 | 1) =>
@@ -705,12 +751,12 @@ export function LensesPage() {
       {
         lensId: selected.id,
         name: name.trim() || selected.name,
-        rules: toNewRules(rules),
+        rules: toNewRules(rules, ruleUnits),
         oldRuleIds: storedRules.map((r) => r.id),
       },
       {
         onSuccess: () =>
-          setBaseline(JSON.stringify({ name: name.trim() || selected.name, rules: toNewRules(rules) })),
+          setBaseline(JSON.stringify({ name: name.trim() || selected.name, rules: toNewRules(rules, ruleUnits) })),
       },
     );
   };
@@ -830,14 +876,24 @@ export function LensesPage() {
                           </span>
                         )}
                       </button>
-                      <button
-                        className={styles.tinyBtn}
-                        title={s.consumed_at ? 'burned — the link is dead' : 'copy link'}
-                        disabled={s.consumed_at !== null}
-                        onClick={() => void copyShareLink(s)}
-                      >
-                        {copiedId === s.id ? '✓' : '⧉'}
-                      </button>
+                      {s.consumed_at !== null ? (
+                        <button
+                          className={styles.tinyBtn}
+                          title="burned — remove the dead link (no confirmation)"
+                          disabled={deleteBurnedShare.isPending}
+                          onClick={() => deleteBurnedShare.mutate(s.id)}
+                        >
+                          ✕
+                        </button>
+                      ) : (
+                        <button
+                          className={styles.tinyBtn}
+                          title="copy link"
+                          onClick={() => void copyShareLink(s)}
+                        >
+                          {copiedId === s.id ? '✓' : '⧉'}
+                        </button>
+                      )}
                     </Fragment>
                   ))}
                 </div>
@@ -910,33 +966,13 @@ export function LensesPage() {
                       ))}
                     </select>
                     <div className={styles.subject}>
-                      {r.subjectUuid !== null ? (
-                        <button
-                          className={styles.picked}
-                          title="match everything instead"
-                          onClick={() =>
-                            patch(r.key, { subjectUuid: null, unit: null, query: '' })
-                          }
-                        >
-                          {nameOf(r.subjectUuid)} ✕
-                        </button>
-                      ) : (
-                        <Autocomplete
-                          placeholder="every material…"
-                          query={r.query}
-                          onQuery={(q) => patch(r.key, { query: q })}
-                          hits={r.query.trim() ? fuzzyFilter(r.query, candidates, (c) => c.name, 8) : []}
-                          keyOf={(c) => c.uuid}
-                          renderHit={(c) => c.name}
-                          onPick={(c) =>
-                            patch(r.key, {
-                              subjectUuid: c.uuid,
-                              unit: c.unit,
-                              query: '',
-                            })
-                          }
-                        />
-                      )}
+                      <SubjectPicker
+                        subjectUuids={r.subjectUuids}
+                        subjectCategory={r.subjectCategory}
+                        candidates={candidates}
+                        nameOf={nameOf}
+                        onChange={(p) => patch(r.key, p)}
+                      />
                     </div>
                     <input
                       className={styles.inputQ}
@@ -952,21 +988,16 @@ export function LensesPage() {
                       value={r.qMax}
                       onChange={(e) => patch(r.key, { qMax: e.target.value.replace(/\D/g, '') })}
                     />
-                    <input
-                      className={styles.inputCap}
-                      placeholder={r.kind === 'reserve' ? 'qty' : r.kind === 'cap' ? 'max' : 'budget'}
-                      inputMode="decimal"
-                      title={
-                        r.kind === 'reserve'
-                          ? 'how much to keep back (empty = all it matches)'
-                          : r.kind === 'cap'
-                            ? 'the output ceiling — at most this much leaves (empty = no-op)'
-                            : 'at most this much let out by this rule (empty = no limit)'
-                      }
+                    <QuantityControl
+                      kind={r.kind}
                       value={r.cap}
-                      onChange={(e) => patch(r.key, { cap: e.target.value.replace(/[^\d.]/g, '') })}
+                      onValue={(v) => patch(r.key, { cap: v })}
+                      allBut={r.allBut}
+                      onAllBut={(b) => patch(r.key, { allBut: b })}
+                      scope={effectiveScope(r.kind, r.allBut, r.scope, ruleUnits(r), r.cap.trim() !== '')}
+                      onScope={(sc) => patch(r.key, { scope: sc })}
+                      units={ruleUnits(r)}
                     />
-                    <span className={styles.unit}>{r.unit === 'count' ? 'pcs' : r.unit === 'scu' ? 'SCU' : ''}</span>
                     {r.kind === 'reserve' ? (
                       <span className={styles.breakSpacer} />
                     ) : (

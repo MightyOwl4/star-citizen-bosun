@@ -9,7 +9,12 @@
  */
 import { useMemo, useState } from 'react';
 import { useGameVersion } from '@/app/gameVersion';
-import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
+import {
+  QuantityControl,
+  effectiveScope,
+  type RuleUnits,
+} from '@/components/LensRuleControls/QuantityControl';
+import { SubjectPicker } from '@/components/LensRuleControls/SubjectPicker';
 import { useCurrentBuild } from '@/lib/currentBuild';
 import { useItems, useMaterials } from '@/lib/api/crafting';
 import { toRuleSpecs, type LensRuleRow } from '@/lib/api/lenses';
@@ -26,8 +31,7 @@ import {
   useOrgLensShares,
 } from '@/lib/api/orgs';
 import { displayMaterialName } from '@/lib/elementCodes';
-import { fuzzyFilter } from '@/lib/fuzzy';
-import { lensExposure } from '@/lib/lensExposure';
+import { categoryMap, lensExposure } from '@/lib/lensExposure';
 import { contributionsToStock } from '@/lib/orgLensStock';
 import { formatQty, round3 } from '@/lib/quantity';
 import styles from './OrgLenses.module.scss';
@@ -52,6 +56,7 @@ export function OrgLenses({
   const { data: lensData } = useOrgLenses(orgId);
   const { data: contributions = [] } = useOrgContributions(orgId);
   const { data: items = [] } = useItems(versionId);
+  const { data: materials = [] } = useMaterials(versionId);
   const lenses = lensData?.lenses ?? [];
   const { data: shares = [] } = useOrgLensShares(orgId, lenses.map((l) => l.id));
   const createLens = useCreateOrgLens(orgId);
@@ -81,7 +86,7 @@ export function OrgLenses({
       <ul className={styles.lensList}>
         {lenses.map((lens) => {
           const specs = toRuleSpecs(lensData?.rules ?? [], lens.id);
-          const exposure = lensExposure(specs, stock, itemCommodity);
+          const exposure = lensExposure(specs, stock, itemCommodity, categoryMap(materials));
           const total = round3(exposure.exposed.reduce((a, l) => a + l.quantity, 0));
           const lensShares = shares.filter((s) => s.lens_id === lens.id);
           return (
@@ -261,28 +266,47 @@ function RuleEditor({
   const { selected: version } = useGameVersion();
   const versionId = version?.id ?? null;
   const { data: materials = [] } = useMaterials(versionId);
+  const { data: items = [] } = useItems(versionId);
   const save = useSaveOrgLens(orgId);
   const [rules, setRules] = useState<EditRule[]>(
     existing.map((r) => ({
       key: ruleKey++,
       kind: r.kind,
-      subject_uuid: r.subject_uuid,
+      subject_uuids: r.subject_uuids,
+      subject_category: r.subject_category,
       quality_min: r.quality_min,
       quality_max: r.quality_max,
       max_quantity: r.max_quantity,
+      all_but: r.all_but,
+      quantity_scope: r.quantity_scope,
       unit: r.unit,
       is_final: r.is_final,
     })),
   );
-  const [query, setQuery] = useState('');
   const nameOf = useMemo(() => {
     const m = new Map(materials.map((x) => [x.uuid, displayMaterialName(x.name)]));
-    return (uuid: string | null) => (uuid === null ? 'everything' : (m.get(uuid) ?? uuid.slice(0, 8)));
+    return (uuid: string) => m.get(uuid) ?? uuid.slice(0, 8);
   }, [materials]);
-  const hits = useMemo(
-    () => (query.trim() === '' ? [] : fuzzyFilter(query, materials, (m) => displayMaterialName(m.name), 8)),
-    [materials, query],
+  const itemCommodity = useMemo(
+    () => new Map(items.filter((i) => i.commodity_uuid !== null).map((i) => [i.uuid, i.commodity_uuid!])),
+    [items],
   );
+  const candidates = useMemo(() => {
+    const gemCommodities = new Set(itemCommodity.values());
+    return materials.map((m) => ({
+      uuid: m.uuid,
+      name: displayMaterialName(m.name),
+      unit: gemCommodities.has(m.uuid) ? ('count' as const) : ('scu' as const),
+    }));
+  }, [materials, itemCommodity]);
+  const unitByUuid = useMemo(() => new Map(candidates.map((c) => [c.uuid, c.unit])), [candidates]);
+  const ruleUnits = (r: EditRule): RuleUnits => {
+    if (r.subject_category === 'mineral') return 'scu';
+    if (r.subject_category === 'hand') return 'count';
+    if (!r.subject_uuids || r.subject_uuids.length === 0) return 'mixed';
+    const us = new Set(r.subject_uuids.map((u) => unitByUuid.get(u) ?? 'scu'));
+    return us.size === 1 ? [...us][0] : 'mixed';
+  };
 
   const patch = (key: number, p: Partial<EditRule>) =>
     setRules((rs) => rs.map((r) => (r.key === key ? { ...r, ...p } : r)));
@@ -298,7 +322,15 @@ function RuleEditor({
               <option value="reserve">keep</option>
               <option value="cap">cap</option>
             </select>
-            <span className={styles.ruleSubject}>{nameOf(r.subject_uuid)}</span>
+            <SubjectPicker
+              subjectUuids={r.subject_uuids}
+              subjectCategory={r.subject_category}
+              candidates={candidates}
+              nameOf={nameOf}
+              onChange={(p) =>
+                patch(r.key, { subject_uuids: p.subjectUuids, subject_category: p.subjectCategory })
+              }
+            />
             <input
               type="number" min={0} max={1000} placeholder="q min"
               className={styles.qInput}
@@ -311,16 +343,21 @@ function RuleEditor({
               value={r.quality_max ?? ''}
               onChange={(e) => patch(r.key, { quality_max: e.target.value === '' ? null : Number(e.target.value) })}
             />
-            <input
-              type="number" min={0} step="0.001" placeholder="qty cap"
-              className={styles.qInput}
-              value={r.max_quantity ?? ''}
-              onChange={(e) =>
+            <QuantityControl
+              kind={r.kind}
+              value={r.max_quantity === null ? '' : String(r.max_quantity)}
+              onValue={(v) => {
+                const u = ruleUnits(r);
                 patch(r.key, {
-                  max_quantity: e.target.value === '' ? null : Number(e.target.value),
-                  unit: e.target.value === '' ? null : (r.unit ?? 'scu'),
-                })
-              }
+                  max_quantity: v.trim() === '' ? null : Number(v),
+                  unit: v.trim() !== '' && (u === 'scu' || u === 'count') ? u : null,
+                });
+              }}
+              allBut={r.all_but}
+              onAllBut={(b) => patch(r.key, { all_but: b })}
+              scope={effectiveScope(r.kind, r.all_but, r.quantity_scope, ruleUnits(r), r.max_quantity !== null)}
+              onScope={(sc) => patch(r.key, { quantity_scope: sc })}
+              units={ruleUnits(r)}
             />
             <label className={styles.breakChk}>
               <input
@@ -339,31 +376,28 @@ function RuleEditor({
         ))}
       </ul>
       <div className={styles.addRule}>
-        <Autocomplete
-          placeholder="add a rule for… (pick 'everything' below)"
-          query={query}
-          onQuery={setQuery}
-          hits={hits}
-          keyOf={(m) => m.uuid}
-          renderHit={(m) => displayMaterialName(m.name)}
-          onPick={(m) => {
-            setRules((rs) => [
-              ...rs,
-              { key: ruleKey++, kind: 'include', subject_uuid: m.uuid, quality_min: null, quality_max: null, max_quantity: null, unit: null, is_final: false },
-            ]);
-            setQuery('');
-          }}
-        />
         <button
           type="button"
           onClick={() =>
             setRules((rs) => [
               ...rs,
-              { key: ruleKey++, kind: 'include', subject_uuid: null, quality_min: null, quality_max: null, max_quantity: null, unit: null, is_final: false },
+              {
+                key: ruleKey++,
+                kind: 'include',
+                subject_uuids: null,
+                subject_category: null,
+                quality_min: null,
+                quality_max: null,
+                max_quantity: null,
+                all_but: false,
+                quantity_scope: 'total',
+                unit: null,
+                is_final: false,
+              },
             ])
           }
         >
-          + everything rule
+          + rule (everything — narrow it in the row)
         </button>
       </div>
       <div className={styles.editorActs}>
@@ -376,7 +410,16 @@ function RuleEditor({
               {
                 lensId,
                 name: lensName,
-                rules: rules.map(({ key: _k, ...r }) => r),
+                rules: rules.map(({ key: _k, ...r }) => ({
+                  ...r,
+                  quantity_scope: effectiveScope(
+                    r.kind,
+                    r.all_but,
+                    r.quantity_scope,
+                    ruleUnits({ ...r, key: _k }),
+                    r.max_quantity !== null,
+                  ),
+                })),
                 oldRuleIds: existing.map((r) => r.id),
               },
               { onSuccess: onDone, onError },

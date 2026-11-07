@@ -60,6 +60,41 @@ async function db(): Promise<Db> {
 const app = express();
 app.use(express.json());
 
+// ---- the two guards a no-auth local API still needs (038 H2/M6) ----
+// A browser resolves *.localhost to loopback, so while the stack is up
+// any website the admin visits could drive this API with a form POST.
+// Mutating routes therefore require a header only a script sets (a
+// form cannot) and a same-origin fetch. The UI's api() adds both.
+app.use((req, res, next) => {
+  if (req.method === 'GET' || req.method === 'HEAD') return next();
+  const site = req.get('sec-fetch-site');
+  if (req.get('x-bosun-admin') !== '1' || (site && site !== 'same-origin')) {
+    res.status(403).json({ error: 'admin mutations take the x-bosun-admin header from a same-origin fetch' });
+    return;
+  }
+  next();
+});
+
+// Slugs and ids are user-minted strings from the production DB; the
+// UI encodes them, the API refuses anything outside the charsets the
+// DB enforces (00078) — a slug like "../users/<id>" never reaches SQL.
+const SLUG = /^[A-Za-z0-9_-]{8,64}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+app.param('slug', (_req, res, next, value: string) => {
+  if (!SLUG.test(value)) {
+    res.status(400).json({ error: 'malformed slug' });
+    return;
+  }
+  next();
+});
+app.param('id', (_req, res, next, value: string) => {
+  if (!UUID.test(value)) {
+    res.status(400).json({ error: 'malformed user id' });
+    return;
+  }
+  next();
+});
+
 app.get('/api/meta', async (_req, res) => {
   const { pool, hasAuth } = await db();
   const host = new URL(urls[current]!).hostname;

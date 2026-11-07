@@ -12,6 +12,7 @@ import {
   profileSellers,
   runMarketDay,
   titleLooksCrossTagged,
+  escapeRegExp,
   weightedQuantile,
   type DailyStatRow,
   type FetchedListing,
@@ -423,5 +424,18 @@ describe('runMarketDay', () => {
     const [e] = out.estimates;
     expect(e).toMatchObject({ commodity_uuid: IRON, quality: 907, n_reliable: 2, n_storefront: 1, unreliable: true });
     expect(e.reason).toBe('2 listings · 1 storefront ignored');
+  });
+});
+
+describe('escapeRegExp / cross-tag matching on odd catalog names', () => {
+  it('treats metacharacters in a material name literally instead of as a pattern', () => {
+    expect(escapeRegExp('a.b*c+(d)[e]{f}|g^$?\\')).toBe('a\\.b\\*c\\+\\(d\\)\\[e\\]\\{f\\}\\|g\\^\\$\\?\\\\');
+    // "Iron**" used to throw "Nothing to repeat"; now it simply strips itself from the title
+    expect(() => titleLooksCrossTagged('WTS Iron** 907Q | 2 SCU', 'Iron**')).not.toThrow();
+    expect(titleLooksCrossTagged('WTS Iron** 907Q | 2 SCU', 'Iron**')).toBe(false);
+    // a dot must not act as a wildcard: "axb" is not the material, so it
+    // stays as a third residual word and the listing is flagged (the
+    // unescaped pattern ate it and let the title through)
+    expect(titleLooksCrossTagged('zeta kappa axb', 'a.b')).toBe(true);
   });
 });

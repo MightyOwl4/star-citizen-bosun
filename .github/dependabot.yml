@@ -1,0 +1,49 @@
+# Dependency update PRs (security audit 2026-11-04, INFO). Weekly, with
+# minor + patch bumps grouped into one PR per ecosystem so the noise is
+# one review a week; majors stay separate because they usually need a
+# human to read the changelog. Actions are SHA-pinned in the workflows
+# (L12) — Dependabot keeps the `# vX.Y.Z` comment and SHA in step.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /admin
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /tools/data-sync
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  # desktop/ is uv-managed (pyproject.toml + uv.lock); Dependabot's uv
+  # ecosystem updates the lockfile. Switch to `pip` only if this ever
+  # stops being recognised.
+  - package-ecosystem: uv
+    directory: /desktop
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]

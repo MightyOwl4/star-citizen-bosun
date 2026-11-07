@@ -24,6 +24,23 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.10.0',
+    date: '2026-11-07',
+    title: 'Say it in one rule',
+    sections: [
+      {
+        heading: 'Lens rules, extended',
+        items: [
+          'Expose rules learned "all but": instead of budgeting what goes out, name what stays home — "expose my iron, all but 2 SCU" keeps the best 2 protected (like a keep) and lets the rest out. The preview reads it as one decision.',
+          'Quantities learned "each": a keep (or an all-but) can apply per material instead of one pooled total — "keep 0.5 of each, just in case" is finally one rule, not one rule per material.',
+          'Rules can target a whole category — minerals (ship-mining) or harvestables (hand & ROC). Category rules follow the catalog, so materials added in a future game version are covered without touching the lens.',
+          'Rules can also target a set of materials: pick several into one row ("keep 1 SCU each of Savrilium and Stileron") instead of duplicating the rule.',
+          'SCU and pieces never mix in one pooled quantity: where a selection spans both, the quantity applies per material (the editor says why), and quality windows, chain order, breaks and every existing lens behave exactly as before.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.9.0',
     date: '2026-11-02',
     title: 'All hands',

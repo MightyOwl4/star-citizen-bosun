@@ -7,6 +7,7 @@
  * contributing members = draft (share links stay dark, 00071).
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { LensRuleRow } from '@/lib/api/lenses';
 import { fetchAllPages } from '@/lib/api/paging';
 import { makeSlug } from '@/lib/api/share';
 import { queryKeys } from '@/lib/query';
@@ -668,19 +669,9 @@ export interface OrgLensRow {
 
 export interface OrgLensData {
   lenses: OrgLensRow[];
-  /** the same lens_rules shape the personal editor speaks */
-  rules: Array<{
-    id: number;
-    lens_id: number;
-    kind: 'include' | 'exclude' | 'reserve' | 'cap';
-    subject_uuid: string | null;
-    quality_min: number | null;
-    quality_max: number | null;
-    max_quantity: number | null;
-    unit: 'scu' | 'count' | null;
-    is_final: boolean;
-    position: number;
-  }>;
+  /** LITERALLY the personal editor's lens_rules shape — one type, so
+   * a grammar change (039) can never fork the two editors again */
+  rules: LensRuleRow[];
 }
 
 export const MAX_ORG_LENSES = 5;
@@ -704,7 +695,7 @@ export function useOrgLenses(orgId: number | null) {
       const rules = await fetchAllPages<OrgLensData['rules'][number]>((from, to) =>
         supabase
           .from('lens_rules')
-          .select('id, lens_id, kind, subject_uuid, quality_min, quality_max, max_quantity, unit, is_final, position')
+          .select('id, lens_id, kind, subject_uuids, subject_category, quality_min, quality_max, max_quantity, all_but, quantity_scope, unit, is_final, position')
           .in('lens_id', ids)
           .order('lens_id')
           .order('position')

@@ -29,7 +29,7 @@ import {
 } from '@/lib/api/lensShare';
 import { useHoldings } from '@/lib/api/materials';
 import { useAllReservations } from '@/lib/api/reservations';
-import { freeStock, lensExposure, materialsLensStock } from '@/lib/lensExposure';
+import { categoryMap, freeStock, lensExposure, materialsLensStock } from '@/lib/lensExposure';
 
 export function LensShareSync() {
   const { data: shares } = useLensShares();
@@ -58,7 +58,9 @@ function LiveShareSync({ shares }: { shares: LensShareRow[] }) {
     const stock = materialsLensStock(freeStock(holdings, reserved), materials, itemCommodity);
     return shares.flatMap((s) => {
       const specs = toRuleSpecs(lensData.rules, s.lens_id);
-      const payload = rowsPayload(lensExposure(specs, stock, itemCommodity).exposed);
+      const payload = rowsPayload(
+        lensExposure(specs, stock, itemCommodity, categoryMap(materials)).exposed,
+      );
       // field-by-field, never JSON.stringify: the stored side round-trips
       // through jsonb, which reorders object keys (shipped as a PATCH
       // every 2s per live link until 0.8.2)
@@ -81,7 +83,9 @@ function LiveShareSync({ shares }: { shares: LensShareRow[] }) {
   }, [lensData, shares, holdings, materials, items, reserved, currentBuild]);
 
   useEffect(() => {
-    if (!drifted || drifted.length === 0 || update.isPending) return;
+    // never retry a rejected PATCH on a timer (038 H3): the next real
+    // change re-arms the effect through a new `drifted`
+    if (!drifted || drifted.length === 0 || update.isPending || update.isError) return;
     const timer = window.setTimeout(() => {
       for (const d of drifted) {
         update.mutate({

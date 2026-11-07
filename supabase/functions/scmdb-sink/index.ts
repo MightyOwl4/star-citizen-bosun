@@ -60,6 +60,12 @@ Deno.serve(async (req) => {
   }
   if (env.schema !== 1) return ok({ ok: true, skipped: 'unknown schema' });
   if (!env.event_id || !env.event) return reject(400, 'missing event fields');
+  // the envelope is remote input written to a table (038 L10): bound
+  // what gets stored, and type what gets cast — the DB keeps the same
+  // bounds (00078), this just answers 400 instead of 500
+  if (typeof env.event_id !== 'string' || env.event_id.length > 128) return reject(400, 'event_id too long');
+  if (typeof env.event !== 'string' || env.event.length > 64) return reject(400, 'event name too long');
+  const ts = typeof env.ts === 'number' && Number.isFinite(env.ts) ? Math.trunc(env.ts) : 0;
 
   const db = createClient(
     Deno.env.get('SUPABASE_URL')!,
@@ -72,7 +78,10 @@ Deno.serve(async (req) => {
     .eq('kind', 'scmdb')
     .eq('sink_token', token)
     .maybeSingle();
-  if (integError) return reject(500, integError.message);
+  if (integError) {
+    console.error('[scmdb-sink] integration lookup failed', integError.message);
+    return reject(500, 'lookup failed');
+  }
   if (!integ || !integ.enabled) return reject(404, 'unknown or disabled sink');
   const userId = integ.user_id as string;
 
@@ -82,11 +91,13 @@ Deno.serve(async (req) => {
     user_id: userId,
     kind: 'scmdb',
     event: env.event,
-    ts: env.ts ?? 0,
+    ts,
   });
   if (dedupeError) {
     if (dedupeError.code === '23505') return ok({ ok: true, duplicate: true });
-    return reject(500, dedupeError.message);
+    // DB error text stays in the function log, not in the reply
+    console.error('[scmdb-sink] dedupe insert failed', dedupeError.message);
+    return reject(500, 'event not recorded');
   }
 
   const resolveTags = async (tags: string[]): Promise<Map<string, string>> => {
@@ -170,7 +181,8 @@ Deno.serve(async (req) => {
       return ok({ ok: true, owned: ownedUuids.size, unresolved: tags.length - byTag.size });
     }
   } catch (e) {
-    return reject(500, e instanceof Error ? e.message : 'processing failed');
+    console.error('[scmdb-sink] processing failed', e instanceof Error ? e.message : e);
+    return reject(500, 'processing failed');
   }
 
   return ok({ ok: true, skipped: 'unhandled event' });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  categoryMap,
   freeStock,
   lensExposure,
   materialsLensStock,
@@ -24,6 +25,9 @@ const row = (
   unit: 'scu' | 'count' = 'scu',
 ): FreeStockRow => ({ holdingId: nextId++, subjectUuid, quality, quantity, unit });
 
+// single-subject helper, pre-039 shape — every assertion under it is
+// the byte-identity corpus: 039's additions must leave all of them
+// green without edits
 const rule = (
   kind: LensRuleSpec['kind'],
   subjectUuid: string | null = null,
@@ -31,7 +35,15 @@ const rule = (
   qualityMax: number | null = null,
   maxQuantity: number | null = null,
   final = false,
-): LensRuleSpec => ({ kind, subjectUuid, qualityMin, qualityMax, maxQuantity, final });
+): LensRuleSpec => ({
+  kind,
+  subjectUuids: subjectUuid === null ? null : [subjectUuid],
+  subjectCategory: null,
+  qualityMin,
+  qualityMax,
+  maxQuantity,
+  final,
+});
 
 // the field scenario (2026-10-23 brainstorm): 0.3 of q1000 Iron and
 // 1.7 of q970 Iron, plus some Aluminum
@@ -345,5 +357,291 @@ describe('freeStock — the wishlist always claims first', () => {
     const stock = freeStock([holding(1, 2), holding(2, 1, 1000)], new Map());
     const { exposed } = lensExposure([rule('include')], stock, NO_BRIDGE);
     expect(exposed.reduce((a, l) => a + l.quantity, 0)).toBe(3);
+  });
+});
+
+// ————————————————————————————————————————————————————————————————
+// 039 — lens rule grammar: all-but, each, categories, multi-subject
+
+const GOLD = 'gold-uuid';
+const CATS = new Map([
+  [IRON, 'mineral'],
+  [ALU, 'mineral'],
+  [GOLD, 'mineral'],
+  [GEM_COMMODITY, 'hand'],
+]);
+
+const rule39 = (over: Partial<LensRuleSpec> & Pick<LensRuleSpec, 'kind'>): LensRuleSpec => ({
+  subjectUuids: null,
+  subjectCategory: null,
+  qualityMin: null,
+  qualityMax: null,
+  maxQuantity: null,
+  ...over,
+});
+
+describe('lensExposure 039 — all-but expose', () => {
+  it('exposes everything matched except N, the best N staying home', () => {
+    const stock = [row(IRON, 1000, 0.3), row(IRON, 970, 1.7)];
+    const { exposed, withheld } = lensExposure(
+      [rule39({ kind: 'include', subjectUuids: [IRON], allBut: true, maxQuantity: 0.5 })],
+      stock,
+      NO_BRIDGE,
+    );
+    // best 0.5 withheld: all of q1000 (0.3) + 0.2 of q970
+    expect(withheld).toEqual([
+      { subjectUuid: IRON, quality: 1000, quantity: 0.3, unit: 'scu' },
+      { subjectUuid: IRON, quality: 970, quantity: 0.2, unit: 'scu' },
+    ]);
+    expect(exposed).toEqual([{ subjectUuid: IRON, quality: 970, quantity: 1.5, unit: 'scu' }]);
+  });
+
+  it('the withheld N is protected from every later rule', () => {
+    const stock = [row(IRON, 970, 2)];
+    const { exposed } = lensExposure(
+      [
+        rule39({ kind: 'include', subjectUuids: [IRON], allBut: true, maxQuantity: 0.5 }),
+        rule39({ kind: 'include' }), // "expose everything" below must NOT grab the 0.5
+      ],
+      stock,
+      NO_BRIDGE,
+    );
+    expect(exposed).toEqual([{ subjectUuid: IRON, quality: 970, quantity: 1.5, unit: 'scu' }]);
+  });
+
+  it('all-but × each: one counter per material', () => {
+    const stock = [row(IRON, 900, 2), row(ALU, 800, 3)];
+    const { exposed, withheld } = lensExposure(
+      [rule39({ kind: 'include', allBut: true, maxQuantity: 0.5, quantityScope: 'each' })],
+      stock,
+      NO_BRIDGE,
+    );
+    expect(withheld).toEqual([
+      { subjectUuid: ALU, quality: 800, quantity: 0.5, unit: 'scu' },
+      { subjectUuid: IRON, quality: 900, quantity: 0.5, unit: 'scu' },
+    ]);
+    expect(exposed).toEqual([
+      { subjectUuid: ALU, quality: 800, quantity: 2.5, unit: 'scu' },
+      { subjectUuid: IRON, quality: 900, quantity: 1.5, unit: 'scu' },
+    ]);
+  });
+
+  it('windowed all-but leaves out-of-window stock private', () => {
+    const stock = [row(IRON, 970, 2), row(IRON, 500, 4)];
+    const { exposed } = lensExposure(
+      [rule39({ kind: 'include', subjectUuids: [IRON], qualityMin: 900, allBut: true, maxQuantity: 0.5 })],
+      stock,
+      NO_BRIDGE,
+    );
+    expect(exposed).toEqual([{ subjectUuid: IRON, quality: 970, quantity: 1.5, unit: 'scu' }]);
+  });
+
+  it('total-scope all-but over mixed units no-ops with a skipped marker', () => {
+    const stock = [row(IRON, 900, 2), row(GEM_COMMODITY, 900, 5, 'count')];
+    const { exposed, trace } = lensExposure(
+      [rule39({ kind: 'include', allBut: true, maxQuantity: 1 })],
+      stock,
+      NO_BRIDGE,
+    );
+    expect(exposed).toEqual([]);
+    const skipped = trace.flatMap((t) => t.steps).filter((s) => s.action === 'skipped');
+    expect(skipped).toHaveLength(2);
+  });
+
+  it('all-but with an EMPTY quantity is a plain expose — the unit guard stays out', () => {
+    // "all but nothing": no quantity means nothing to pool, so a
+    // mixed-unit match must expose everything, not no-op (an empty box
+    // blocking the shelf while 0 leaks it was the counterintuitive bug)
+    const stock = [row(IRON, 900, 2), row(GEM_COMMODITY, 900, 5, 'count')];
+    const { exposed, trace } = lensExposure(
+      [rule39({ kind: 'include', allBut: true })],
+      stock,
+      NO_BRIDGE,
+    );
+    expect(exposed).toEqual([
+      { subjectUuid: GEM_COMMODITY, quality: 900, quantity: 5, unit: 'count' },
+      { subjectUuid: IRON, quality: 900, quantity: 2, unit: 'scu' },
+    ]);
+    expect(trace.flatMap((t) => t.steps).some((s) => s.action === 'skipped')).toBe(false);
+  });
+
+  it('each-scope all-but over mixed units is legal — per-unit quantities', () => {
+    const stock = [row(IRON, 900, 2), row(GEM_COMMODITY, 900, 5, 'count')];
+    const { exposed } = lensExposure(
+      [rule39({ kind: 'include', allBut: true, maxQuantity: 1, quantityScope: 'each' })],
+      stock,
+      NO_BRIDGE,
+    );
+    expect(exposed).toEqual([
+      { subjectUuid: GEM_COMMODITY, quality: 900, quantity: 4, unit: 'count' },
+      { subjectUuid: IRON, quality: 900, quantity: 1, unit: 'scu' },
+    ]);
+  });
+});
+
+describe('lensExposure 039 — each-scope reserve', () => {
+  it('keeps the quantity per material, not one pool across the shelf', () => {
+    const stock = [row(IRON, 900, 2), row(ALU, 800, 3), row(GOLD, 700, 0.2)];
+    const { withheld } = lensExposure(
+      [rule39({ kind: 'reserve', maxQuantity: 0.5, quantityScope: 'each' }), rule39({ kind: 'include' })],
+      stock,
+      NO_BRIDGE,
+    );
+    // 0.5 each; gold has only 0.2 — keep all of it, no borrowing
+    expect(withheld).toEqual([
+      { subjectUuid: ALU, quality: 800, quantity: 0.5, unit: 'scu' },
+      { subjectUuid: GOLD, quality: 700, quantity: 0.2, unit: 'scu' },
+      { subjectUuid: IRON, quality: 900, quantity: 0.5, unit: 'scu' },
+    ]);
+  });
+
+  it('total scope still drains one pool (unchanged 021 behavior)', () => {
+    const stock = [row(ALU, 800, 3), row(IRON, 900, 2)];
+    const { withheld } = lensExposure(
+      [rule39({ kind: 'reserve', maxQuantity: 0.5 })],
+      stock,
+      NO_BRIDGE,
+    );
+    expect(withheld).toEqual([{ subjectUuid: ALU, quality: 800, quantity: 0.5, unit: 'scu' }]);
+  });
+
+  it('the razor: 0.5 over 900-999 against 0.3@970 + 0.3@907', () => {
+    const stock = [row(IRON, 970, 0.3), row(IRON, 907, 0.3)];
+    const { withheld, exposed } = lensExposure(
+      [
+        rule39({ kind: 'reserve', qualityMin: 900, qualityMax: 999, maxQuantity: 0.5 }),
+        rule39({ kind: 'include' }),
+      ],
+      stock,
+      NO_BRIDGE,
+    );
+    expect(withheld).toEqual([
+      { subjectUuid: IRON, quality: 970, quantity: 0.3, unit: 'scu' },
+      { subjectUuid: IRON, quality: 907, quantity: 0.2, unit: 'scu' },
+    ]);
+    expect(exposed).toEqual([{ subjectUuid: IRON, quality: 907, quantity: 0.1, unit: 'scu' }]);
+  });
+});
+
+describe('lensExposure 039 — subjects', () => {
+  it('multi-uuid rules match the whole set', () => {
+    const stock = [row(IRON, 900, 1), row(ALU, 800, 1), row(GOLD, 700, 1)];
+    const { exposed } = lensExposure(
+      [rule39({ kind: 'include', subjectUuids: [IRON, GOLD] })],
+      stock,
+      NO_BRIDGE,
+    );
+    expect(exposed.map((l) => l.subjectUuid).sort()).toEqual([GOLD, IRON]);
+  });
+
+  it('multi-uuid rules match gem holdings through the item-commodity bridge', () => {
+    const stock = [row(GEM_ITEM, 900, 5, 'count')];
+    const { exposed } = lensExposure(
+      [rule39({ kind: 'include', subjectUuids: [GEM_COMMODITY] })],
+      stock,
+      BRIDGE,
+    );
+    expect(exposed).toEqual([{ subjectUuid: GEM_ITEM, quality: 900, quantity: 5, unit: 'count' }]);
+  });
+
+  it('category rules resolve through the catalog map at evaluation time', () => {
+    const stock = [row(IRON, 900, 1), row(GEM_COMMODITY, 900, 5, 'count')];
+    const { exposed } = lensExposure(
+      [rule39({ kind: 'include', subjectCategory: 'mineral' })],
+      stock,
+      NO_BRIDGE,
+      CATS,
+    );
+    expect(exposed).toEqual([{ subjectUuid: IRON, quality: 900, quantity: 1, unit: 'scu' }]);
+  });
+
+  it('a category rule matches nothing without the map (never everything)', () => {
+    const stock = [row(IRON, 900, 1)];
+    const { exposed } = lensExposure(
+      [rule39({ kind: 'include', subjectCategory: 'mineral' })],
+      stock,
+      NO_BRIDGE,
+    );
+    expect(exposed).toEqual([]);
+  });
+
+  it('category reserve + each: the just-in-case shelf in one rule', () => {
+    const stock = [row(IRON, 600, 2), row(ALU, 550, 3), row(GEM_COMMODITY, 600, 5, 'count')];
+    const { withheld } = lensExposure(
+      [
+        rule39({
+          kind: 'reserve',
+          subjectCategory: 'mineral',
+          qualityMin: 500,
+          qualityMax: 700,
+          maxQuantity: 0.5,
+          quantityScope: 'each',
+        }),
+      ],
+      stock,
+      NO_BRIDGE,
+      CATS,
+    );
+    expect(withheld).toEqual([
+      { subjectUuid: ALU, quality: 550, quantity: 0.5, unit: 'scu' },
+      { subjectUuid: IRON, quality: 600, quantity: 0.5, unit: 'scu' },
+    ]);
+  });
+});
+
+// ————————————————————————————————————————————————————————————————
+// categoryMap — the family classifier behind category rules. Raw
+// catalog tokens would misfile the shelves ('Ore' is unrefined ore,
+// never traded stock; 'Mineral' holds Corundum AND the gems), so the
+// map must be craftingFamilyFor's split, exactly as the shelf views.
+
+describe('categoryMap — crafting families, not raw category tokens', () => {
+  const m = (uuid: string, over: Partial<MaterialRow> = {}): MaterialRow => ({
+    uuid,
+    name: uuid,
+    kind: 'refined',
+    unit: 'scu',
+    tier: null,
+    category: 'Metal',
+    refines_to_uuid: null,
+    has_ship_mineables: false,
+    has_ground_vehicle_mineables: false,
+    has_harvestables: false,
+    has_fps_mineables: false,
+    density_g_per_cc: null,
+    instability: null,
+    resistance: null,
+    volatility: null,
+    volatility_health_decay: null,
+    signature: null,
+    image_url: null,
+    ...over,
+  });
+  const map = categoryMap([
+    // the metal pipeline: raw ore ('Ore') refining into a Metal
+    m('alu-raw', { kind: 'raw_resource', category: 'Ore', refines_to_uuid: 'alu' }),
+    m('alu'),
+    // the LEAKAGE case: a refined mineral whose category is 'Mineral',
+    // same token as the gems — must land on the minerals shelf
+    m('corundum-raw', { kind: 'raw_resource', category: 'Raw_Minerals', refines_to_uuid: 'corundum' }),
+    m('corundum', { category: 'Mineral' }),
+    // a harvestable gem: 'Mineral' with no refine link either way
+    m('aphorite', { kind: 'raw_resource', category: 'Mineral' }),
+    // not crafting materials at all
+    m('ranta', { category: 'Organic' }),
+    m('inert', { name: 'Inert Materials (Mineral)', category: 'Mineral' }),
+  ]);
+
+  it('refined pipeline rows are mineral — Metal and Mineral tokens alike', () => {
+    expect(map.get('alu')).toBe('mineral');
+    expect(map.get('corundum')).toBe('mineral');
+  });
+
+  it('gems are hand; raw ores and non-crafting cargo are absent', () => {
+    expect(map.get('aphorite')).toBe('hand');
+    expect(map.has('alu-raw')).toBe(false);
+    expect(map.has('corundum-raw')).toBe(false);
+    expect(map.has('ranta')).toBe(false);
+    expect(map.has('inert')).toBe(false);
   });
 });

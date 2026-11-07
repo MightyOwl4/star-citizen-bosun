@@ -27,6 +27,11 @@ on:
     - cron: '7 * * * *'
   workflow_dispatch:
 
+# least privilege: no checkout even — curl + psql on secrets only, so
+# the GITHUB_TOKEN needs nothing beyond the read default
+permissions:
+  contents: read
+
 jobs:
   poll:
     runs-on: ubuntu-latest

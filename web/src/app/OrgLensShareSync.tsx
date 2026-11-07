@@ -11,7 +11,7 @@
 import { useEffect, useMemo } from 'react';
 import { useGameVersion } from '@/app/gameVersion';
 import { useCurrentBuild } from '@/lib/currentBuild';
-import { useItems } from '@/lib/api/crafting';
+import { useItems, useMaterials } from '@/lib/api/crafting';
 import { toRuleSpecs } from '@/lib/api/lenses';
 import { rowsPayload, type SharedLensPayload } from '@/lib/api/lensShare';
 import {
@@ -23,7 +23,7 @@ import {
   useOrgMembers,
   useUpdateOrgLensShare,
 } from '@/lib/api/orgs';
-import { lensExposure } from '@/lib/lensExposure';
+import { categoryMap, lensExposure } from '@/lib/lensExposure';
 import { contributionsToStock } from '@/lib/orgLensStock';
 
 export function OrgLensShareSync() {
@@ -49,20 +49,26 @@ function OrgSync({ orgId }: { orgId: number }) {
   const { data: members = [] } = useOrgMembers(orgId);
   const { data: contributions = [] } = useOrgContributions(orgId);
   const { data: items } = useItems(versionId);
+  const { data: materials } = useMaterials(versionId);
   const update = useUpdateOrgLensShare(orgId);
 
-  const live = shares.filter((s) => s.live && s.consumed_at === null);
+  // memoised on the query result: a fresh array every render would
+  // re-arm the effect below on ANY re-render — including the one a
+  // failed PATCH causes — and the loop would never rest (038 H3)
+  const live = useMemo(() => shares.filter((s) => s.live && s.consumed_at === null), [shares]);
   const isDraft = contributorCount(members) < 2;
 
   const drifted = useMemo<Array<{ id: number; payload: SharedLensPayload }> | null>(() => {
-    if (!lensData || !items || live.length === 0 || isDraft) return null;
+    if (!lensData || !items || !materials || live.length === 0 || isDraft) return null;
     const itemCommodity = new Map(
       items.filter((i) => i.commodity_uuid !== null).map((i) => [i.uuid, i.commodity_uuid!]),
     );
     const stock = contributionsToStock(contributions);
     return live.flatMap((s) => {
       const specs = toRuleSpecs(lensData.rules, s.lens_id);
-      const payload = rowsPayload(lensExposure(specs, stock, itemCommodity).exposed);
+      const payload = rowsPayload(
+        lensExposure(specs, stock, itemCommodity, categoryMap(materials)).exposed,
+      );
       // field-by-field, never JSON.stringify (0.8.2)
       const stored = s.payload?.rows ?? [];
       const sameRows =
@@ -79,10 +85,14 @@ function OrgSync({ orgId }: { orgId: number }) {
       const samePatch = (s.recorded_build ?? '') === (currentBuild || '');
       return sameRows && samePatch ? [] : [{ id: s.id, payload }];
     });
-  }, [lensData, items, live, contributions, isDraft, currentBuild]);
+  }, [lensData, items, materials, live, contributions, isDraft, currentBuild]);
 
   useEffect(() => {
-    if (!drifted || drifted.length === 0 || update.isPending) return;
+    // a rejected PATCH (a CHECK on the payload, a lapsed session) must
+    // not be retried on a timer: the same inputs produce the same
+    // rejection. The next real change (a refetch of pool or shares)
+    // yields a new `drifted` and re-arms the effect by itself.
+    if (!drifted || drifted.length === 0 || update.isPending || update.isError) return;
     const timer = window.setTimeout(() => {
       for (const d of drifted) {
         update.mutate({

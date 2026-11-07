@@ -79,8 +79,16 @@ export interface UserDetail {
   shipShares: ShipShare[];
 }
 
+/** a path segment from DB data (slug, user id) — percent-encoded so a
+ * minted "../users/<id>" stays a string, never a route (038 H2) */
+export const seg = (value: string): string => encodeURIComponent(value);
+
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const r = await fetch(path, init);
+  // the API refuses mutations without this header (038 M6): a cross-
+  // site form cannot set it, a same-origin fetch can
+  const headers = new Headers(init?.headers);
+  headers.set('x-bosun-admin', '1');
+  const r = await fetch(path, { ...init, headers });
   if (!r.ok) {
     const body = await r.text();
     try {

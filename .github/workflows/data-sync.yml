@@ -23,6 +23,11 @@ on:
         default: false
         type: boolean
 
+# least privilege: the job only reads the checkout; DB access is via
+# the SUPABASE_DB_URL secret, not the GITHUB_TOKEN
+permissions:
+  contents: read
+
 jobs:
   sync:
     runs-on: ubuntu-latest
@@ -31,8 +36,8 @@ jobs:
       run:
         working-directory: tools/data-sync
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
       - run: npm ci
