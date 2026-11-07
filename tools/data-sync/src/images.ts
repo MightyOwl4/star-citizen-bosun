@@ -85,15 +85,83 @@ function parseJpeg(b: Uint8Array): ImageDims | null {
   return null;
 }
 
-async function fetchDims(url: string): Promise<ImageDims | null> {
+/**
+ * Where the wiki serves item art from (fixtures + live API). The sync
+ * only ever measures images on these hosts — an image_url anywhere
+ * else is "no image", so a poisoned catalog record can't point the
+ * runner at an arbitrary endpoint.
+ */
+export const IMAGE_HOSTS: ReadonlySet<string> = new Set([
+  'media.starcitizen.tools',
+  'starcitizen.tools',
+  'cstone.space',
+]);
+
+/**
+ * Hard cap on bytes read per image — exactly what the Range request
+ * asks for. A server that ignores Range and streams the whole file
+ * (or an endless one) is cut off here instead of being buffered.
+ */
+export const MAX_IMAGE_BYTES = RANGE_BYTES + 1;
+
+export function imageUrlAllowed(url: string): boolean {
   try {
-    const res = await fetch(url, {
+    const u = new URL(url);
+    return u.protocol === 'https:' && IMAGE_HOSTS.has(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
+/** Read at most `cap` bytes from a body stream, then cancel the rest. */
+export async function readCapped(
+  body: ReadableStream<Uint8Array> | null,
+  cap: number,
+): Promise<Uint8Array> {
+  if (!body) return new Uint8Array(0);
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (total < cap) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const take = value.subarray(0, Math.min(value.length, cap - total));
+      chunks.push(take);
+      total += take.length;
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const c of chunks) {
+    out.set(c, at);
+    at += c.length;
+  }
+  return out;
+}
+
+export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
+
+export async function fetchDims(
+  url: string,
+  fetchImpl: FetchLike = fetch,
+): Promise<ImageDims | null> {
+  if (!imageUrlAllowed(url)) return null;
+  try {
+    const res = await fetchImpl(url, {
       headers: { 'user-agent': USER_AGENT, range: `bytes=0-${RANGE_BYTES}` },
       signal: AbortSignal.timeout(15_000),
+      // a redirect could land anywhere, allow-list included or not:
+      // a 3xx is simply "no image" rather than something to follow
+      redirect: 'manual',
     });
-    if (!res.ok) return null;
-    const buf = new Uint8Array(await res.arrayBuffer());
-    return parseImageDims(buf);
+    if (!res.ok) {
+      await res.body?.cancel().catch(() => {});
+      return null;
+    }
+    return parseImageDims(await readCapped(res.body, MAX_IMAGE_BYTES));
   } catch {
     return null;
   }

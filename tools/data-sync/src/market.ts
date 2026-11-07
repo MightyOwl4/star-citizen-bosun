@@ -331,6 +331,11 @@ const EQUIPMENT_WORDS = new Set([
   'mag', 'magazine', 'attachment', 'scope', 'sight',
 ]);
 
+/** Quote every RegExp metacharacter so `s` matches itself and nothing else. */
+export function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 /**
  * Crafted gear riding a material's name ("Geist Armor ASD Edition Set
  * 853 Taranite"). Strip numbers and units, the material name, and
@@ -346,7 +351,9 @@ export function titleLooksCrossTagged(
   let t = title.toLowerCase();
   if (materialName) {
     for (const part of materialName.toLowerCase().split(/[\s()/-]+/)) {
-      if (part.length > 2) t = t.replace(new RegExp(`\\b${part}\\b`, 'g'), ' ');
+      // catalog names are data: a metacharacter in one must match
+      // literally, never turn into a pattern (or a RegExp SyntaxError)
+      if (part.length > 2) t = t.replace(new RegExp(`\\b${escapeRegExp(part)}\\b`, 'g'), ' ');
     }
   }
   t = t.replace(/\d+(?:[.,]\d+)?\s*(?:scus?|cscu|q|ql|%|k|m|mil|mill|million)?\b/g, ' ');

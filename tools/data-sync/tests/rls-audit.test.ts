@@ -95,7 +95,31 @@ const SECDEF = new Set([
   'org_pledges_cancel_on_detach', // detach cancels pending pledges, history stays (00071)
   'org_pledges_cancel_on_leave', // leave/kick does the same (00071)
   'assert_share_cooldown', // share links unlock 48h post-registration — trigger reads auth.users (00077)
+  'assert_row_cap', // generic BEFORE INSERT row-cap trigger — counts bypass RLS, never recurse (00078)
+  'org_live_invite_count', // the 10-live-invites cap, out of org_invites' own policy (00078)
+  'org_open_pledge_count', // the 50-open-pledges cap, out of org_pledges' own policy (00078)
 ]);
+
+// column-scoped INSERT/UPDATE grants to authenticated: the app edits
+// exactly these columns; everything else on the row is the SECDEF
+// doors' business (00068 position/lead, 00078 pledge + lens narrowing)
+const COLUMN_GRANTS = new Set([
+  'users.handle:UPDATE',
+  'orgs.name:UPDATE',
+  'orgs.default_lead_user_id:UPDATE',
+  'orgs.description:UPDATE',
+  'orgs.discord_url:UPDATE',
+  'orgs.rsi_url:UPDATE',
+  'org_members.position:UPDATE',
+  'org_pledges.quality:UPDATE',
+  'org_pledges.quantity:UPDATE',
+  'lenses.name:UPDATE',
+  'lenses.position:UPDATE',
+]);
+
+// tables whose UPDATE grant is column-scoped — they must NOT carry a
+// table-wide UPDATE (that is the hole 00078 closed)
+const COLUMN_ONLY_UPDATE = new Set(['users', 'orgs', 'org_members', 'org_pledges', 'lenses']);
 
 describe('RLS audit', () => {
   it('every public table enforces row level security', async () => {
@@ -133,21 +157,63 @@ describe('RLS audit', () => {
     expect(new Set(r.rows.map((x) => x.table_name))).toEqual(AUTH_WRITE);
   });
 
-  it('users.handle is the only authenticated column grant', async () => {
-    const ok = await pool.query(
-      `select has_column_privilege('authenticated', 'users', 'handle', 'UPDATE') as ok`,
-    );
-    expect(ok.rows[0].ok).toBe(true);
+  it('column-scoped UPDATE grants match the whitelist exactly', async () => {
+    // column_privileges also lists every column of a table-wide grant
+    // (lenses and org_pledges keep a table-wide INSERT by design), so
+    // only UPDATE on the column-only tables is compared
     const r = await pool.query(`
       select table_name, column_name, privilege_type
       from information_schema.column_privileges
       where table_schema = 'public'
         and grantee = 'authenticated'
-        and privilege_type in ('INSERT', 'UPDATE')
-        and not (table_name = 'users' and column_name = 'handle')
-        and table_name not in (${[...AUTH_WRITE].map((t) => `'${t}'`).join(',')})
+        and privilege_type = 'UPDATE'
+        and table_name in (${[...COLUMN_ONLY_UPDATE].map((t) => `'${t}'`).join(',')})
+      order by table_name, column_name
     `);
-    expect(r.rows).toEqual([]);
+    const got = new Set(r.rows.map((x) => `${x.table_name}.${x.column_name}:${x.privilege_type}`));
+    expect(got).toEqual(COLUMN_GRANTS);
+    // and none of them holds the table-wide privilege
+    for (const t of COLUMN_ONLY_UPDATE) {
+      const whole = await pool.query(
+        `select has_table_privilege('authenticated', $1, 'UPDATE') as ok`,
+        [t],
+      );
+      expect(whole.rows[0].ok, `${t} must not carry a table-wide UPDATE`).toBe(false);
+    }
+  });
+
+  it('users: authenticated reads id + handle only (no directory metadata)', async () => {
+    const r = await pool.query(`
+      select column_name
+      from information_schema.column_privileges
+      where table_schema = 'public' and table_name = 'users'
+        and grantee = 'authenticated' and privilege_type = 'SELECT'
+      order by column_name
+    `);
+    expect(r.rows.map((x) => x.column_name)).toEqual(['handle', 'id']);
+    const whole = await pool.query(
+      `select has_table_privilege('authenticated', 'users', 'SELECT') as ok`,
+    );
+    expect(whole.rows[0].ok).toBe(false);
+  });
+
+  it('no public function is executable by anon, trigger functions by nobody', async () => {
+    const r = await pool.query(`
+      select p.proname, p.prorettype = 'trigger'::regtype as is_trigger,
+        has_function_privilege('anon', p.oid, 'execute') as anon_exec,
+        has_function_privilege('authenticated', p.oid, 'execute') as auth_exec
+      from pg_proc p
+      join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public'
+      order by p.proname
+    `);
+    const ANON_EXEC = new Set(['shared_ship', 'shared_lens']);
+    for (const f of r.rows) {
+      expect(f.anon_exec, `anon EXECUTE on ${f.proname}`).toBe(ANON_EXEC.has(f.proname));
+      if (f.is_trigger) {
+        expect(f.auth_exec, `authenticated EXECUTE on trigger fn ${f.proname}`).toBe(false);
+      }
+    }
   });
 
   it('no unreviewed SECURITY DEFINER functions in public', async () => {
@@ -194,6 +260,8 @@ describe('RLS audit', () => {
       'invite_preview', // the invitation page's door — logged-in only (00070)
       'hand_over_pledge', // pledger-only transition (00071)
       'confirm_pledge', // lead-only transition (00071)
+      'org_live_invite_count', // the insert policies call the cap probes as the inserting user (00078)
+      'org_open_pledge_count',
     ]);
     for (const f of r.rows) {
       expect(f.pinned, `${f.proname} must pin search_path`).toBe(true);

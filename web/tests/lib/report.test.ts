@@ -9,7 +9,22 @@ const sentry = vi.hoisted(() => ({
 vi.mock('@sentry/react', () => ({ ...sentry, ErrorBoundary: () => null }));
 
 import type { ErrorEvent } from '@sentry/react';
-import { reportInvariant, reportingEnabled, resetReporting, scrubEvent, scrubUrl } from '@/lib/report';
+import {
+  dropBreadcrumb,
+  reportInvariant,
+  reportingEnabled,
+  resetReporting,
+  scrubEvent,
+  scrubUrl,
+} from '@/lib/report';
+
+it('breadcrumbs: input, clicks and console lines never leave (038 L5)', () => {
+  expect(dropBreadcrumb({ category: 'ui.input' })).toBeNull();
+  expect(dropBreadcrumb({ category: 'ui.click' })).toBeNull();
+  expect(dropBreadcrumb({ category: 'console' })).toBeNull();
+  expect(dropBreadcrumb({ category: 'fetch' })).toEqual({ category: 'fetch' });
+  expect(dropBreadcrumb({})).toEqual({});
+});
 
 beforeEach(() => {
   resetReporting();

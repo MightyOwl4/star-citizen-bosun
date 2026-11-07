@@ -26,12 +26,20 @@ permissions:
 jobs:
   promote:
     runs-on: ubuntu-latest
+    # This job runs prod DDL with the owner credential and force-pushes
+    # the deploy pointer — the privilege boundary of the whole repo
+    # (audit 2026-11-04, M8). Binding it to the `production`
+    # environment lets Settings → Environments gate it with required
+    # reviewers / tag-pattern deployment branches; GitHub creates the
+    # environment on first run, rules are configured per
+    # docs/github-rulesets.md.
+    environment: production
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
       # Pre-flight: the schema the tagged code expects must exist
@@ -55,7 +63,11 @@ jobs:
           # commit as the repo owner: Vercel BLOCKS deployments whose
           # commit author matches no project collaborator (web-0.3.5
           # sat Blocked under an invented bot identity and prod shipped
-          # the unstamped parent instead)
+          # the unstamped parent instead). That rules out the usual
+          # github-actions[bot] identity too — the author must resolve
+          # to a Vercel project member, so this identity is load-bearing
+          # (audit 2026-11-04: reviewed, kept on purpose). The address
+          # is already public on every commit of this repo.
           git config user.name "MightyOwl4"
           git config user.email "sc.bosun.space@gmail.com"
           (cd web && npm version "$VERSION" --no-git-tag-version --allow-same-version)
@@ -73,8 +85,8 @@ jobs:
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
       - name: Post release to Discord

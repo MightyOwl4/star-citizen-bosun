@@ -1,9 +1,11 @@
 # Crafting refresh between wiki builds (optional since the scmdb public
 # mirror feeds CI directly; keeps within-build recipe tweaks fresh).
-# Schedule (daily 07:30, runs only when the machine is on):
+# Schedule (daily 07:30, runs only when the machine is on). Run the
+# registration from THIS directory so the task points at this clone:
 #   schtasks /Create /TN "Bosun crafting refresh" /SC DAILY /ST 07:30 /RL LIMITED ^
-#     /TR "powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\user\src\star-citizen\tools\data-sync\refresh-crafting.ps1"
+#     /TR "powershell -NoProfile -ExecutionPolicy Bypass -File \"$PWD\refresh-crafting.ps1\""
 # Logs land in $env:LOCALAPPDATA\Bosun\crafting-refresh.log.
+# The script itself is location-independent ($PSScriptRoot below).
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $log = Join-Path $env:LOCALAPPDATA 'Bosun\crafting-refresh.log'

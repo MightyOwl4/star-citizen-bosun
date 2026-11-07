@@ -43,7 +43,10 @@ fi
 
 echo "[build-win] Running PyInstaller"
 cd "${ROOT_DIR}"
-uv run --with pyinstaller pyinstaller \
+# PyInstaller is pinned (security audit 2026-11-04, L12): a floating
+# `--with pyinstaller` would let a hijacked PyPI release into the
+# signed-nothing exe we ship. Bump deliberately, with the release notes.
+uv run --with "pyinstaller==6.22.3" pyinstaller \
   --onefile \
   --windowed \
   --name bosun \

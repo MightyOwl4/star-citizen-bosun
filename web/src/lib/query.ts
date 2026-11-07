@@ -11,11 +11,21 @@ export function isAuthExpiry(err: unknown): boolean {
   return /\bjwt\b|refresh token/i.test(e.message ?? '');
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** the key minus any uuid in it: user-scoped keys embed the user id
+ * and the privacy posture (028, /privacy) promises Sentry never sees
+ * one. Catalog uuids go too — the key's shape is what identifies the
+ * failing read, not which row. Exported for the test. */
+export function redactKey(key: readonly unknown[]): unknown[] {
+  return key.map((k) => (typeof k === 'string' && UUID_RE.test(k) ? '<uuid>' : k));
+}
+
 /** every failed read or write lands in one place (028) — the key
  * says which, the payload never travels */
 export function reportQueryError(err: unknown, key: readonly unknown[], kind: 'query' | 'mutation' = 'query'): void {
   if (isAuthExpiry(err)) return;
-  reportError(err, { key: JSON.stringify(key), kind });
+  reportError(err, { key: JSON.stringify(redactKey(key)), kind });
 }
 
 export const queryClient = new QueryClient({

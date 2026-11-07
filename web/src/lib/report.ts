@@ -49,9 +49,17 @@ export function initReporting(): void {
     integrations: [],
     tracesSampleRate: 0,
     beforeSend: (event) => scrubEvent(event),
-    beforeBreadcrumb: (crumb) =>
-      crumb.category === 'ui.input' || crumb.category === 'ui.click' ? null : crumb,
+    beforeBreadcrumb: dropBreadcrumb,
   });
+}
+
+/** exported for the test: no input, no clicks, and no console lines —
+ * `integrations: []` leaves the SDK's default Breadcrumbs integration
+ * in place, and a console.warn carries whatever object was logged
+ * (a PostgREST error with its filter string, for one) */
+export function dropBreadcrumb<T extends { category?: string }>(crumb: T): T | null {
+  const c = crumb.category ?? '';
+  return c === 'ui.input' || c === 'ui.click' || c === 'console' ? null : crumb;
 }
 
 /** an exception: crashes, failed reads/writes */
