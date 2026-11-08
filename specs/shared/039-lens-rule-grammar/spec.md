@@ -88,6 +88,13 @@ The grammar in use, each line ONE rule:
    units) — the editor enforces this, the engine guards it.
    Category selection mostly dissolves the problem by itself: the
    Ore/Mineral boundary is approximately the SCU/pieces boundary.
+   (Corrected post-implementation, 2026-11-07: the all-but N never
+   pools at all — the lock is per material, always. A pooled "best N
+   across the match" scattered the withheld slice over every matched
+   lane, which is no lock anyone wants; per-material locks also make
+   the mixed-unit question moot for all-but, so the engine guard and
+   the editor's mixed-unit lock went away with it. `total` remains a
+   reserve-only scope and keeps its 021 freedom there.)
 5. **Categories resolve at evaluation time** against the current
    game version's catalog. A category rule automatically covers
    materials CIG adds next patch — for a just-in-case rule this is
@@ -116,10 +123,13 @@ The grammar in use, each line ONE rule:
 
 1. **All-but supports `each` in v1.** The one-rule trade lens
    ("expose everything 700–1000, all but 0.5 each") ships.
+   (Superseded 2026-11-07: all-but is `each` always — locked §4.)
 2. **Mixed-unit multi-select: allow, force `each`.** The picker
    accepts a mix of SCU and piece-counted subjects; the scope toggle
    locks to `each` (or uncapped) with a hint why, and `total`
-   re-enables when the selection is unit-homogeneous.
+   re-enables when the selection is unit-homogeneous. (For all-but
+   this is now moot — its lock is per material regardless of units;
+   the pinned `each` on the row says so.)
 3. **Categories: just the two.** The minerals shelf (`mineral`) and
    harvestables (`hand`), matching the Materials view grouping — the
    crafting-family keys, not raw taxonomy tokens. The raw taxonomy

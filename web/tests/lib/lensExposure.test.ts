@@ -436,24 +436,33 @@ describe('lensExposure 039 — all-but expose', () => {
     expect(exposed).toEqual([{ subjectUuid: IRON, quality: 970, quantity: 1.5, unit: 'scu' }]);
   });
 
-  it('total-scope all-but over mixed units no-ops with a skipped marker', () => {
-    const stock = [row(IRON, 900, 2), row(GEM_COMMODITY, 900, 5, 'count')];
-    const { exposed, trace } = lensExposure(
-      [rule39({ kind: 'include', allBut: true, maxQuantity: 1 })],
+  it("all-but never pools across lanes — 'total' scope still locks per material", () => {
+    // "all but 0.5" over a generic match keeps the best 0.5 of EACH
+    // material home — a pooled 0.5 would scatter the withheld slice
+    // over every matched lane (the 0.10.0-rc bug: a category all-but 1
+    // shaved 0.03 off Iron, 0.04 off Ouratite, … summing to 1)
+    const stock = [row(IRON, 900, 2), row(ALU, 800, 3)];
+    const { exposed, withheld } = lensExposure(
+      [rule39({ kind: 'include', allBut: true, maxQuantity: 0.5 })],
       stock,
       NO_BRIDGE,
     );
-    expect(exposed).toEqual([]);
-    const skipped = trace.flatMap((t) => t.steps).filter((s) => s.action === 'skipped');
-    expect(skipped).toHaveLength(2);
+    expect(withheld).toEqual([
+      { subjectUuid: ALU, quality: 800, quantity: 0.5, unit: 'scu' },
+      { subjectUuid: IRON, quality: 900, quantity: 0.5, unit: 'scu' },
+    ]);
+    expect(exposed).toEqual([
+      { subjectUuid: ALU, quality: 800, quantity: 2.5, unit: 'scu' },
+      { subjectUuid: IRON, quality: 900, quantity: 1.5, unit: 'scu' },
+    ]);
   });
 
-  it('all-but with an EMPTY quantity is a plain expose — the unit guard stays out', () => {
-    // "all but nothing": no quantity means nothing to pool, so a
-    // mixed-unit match must expose everything, not no-op (an empty box
-    // blocking the shelf while 0 leaks it was the counterintuitive bug)
+  it('all-but with an EMPTY quantity is a plain expose', () => {
+    // "all but nothing": no quantity means nothing to lock, so the
+    // match exposes everything (an empty box blocking the shelf while
+    // 0 leaked it was the counterintuitive bug)
     const stock = [row(IRON, 900, 2), row(GEM_COMMODITY, 900, 5, 'count')];
-    const { exposed, trace } = lensExposure(
+    const { exposed } = lensExposure(
       [rule39({ kind: 'include', allBut: true })],
       stock,
       NO_BRIDGE,
@@ -462,13 +471,12 @@ describe('lensExposure 039 — all-but expose', () => {
       { subjectUuid: GEM_COMMODITY, quality: 900, quantity: 5, unit: 'count' },
       { subjectUuid: IRON, quality: 900, quantity: 2, unit: 'scu' },
     ]);
-    expect(trace.flatMap((t) => t.steps).some((s) => s.action === 'skipped')).toBe(false);
   });
 
-  it('each-scope all-but over mixed units is legal — per-unit quantities', () => {
+  it('all-but over mixed units is legal — the per-material lock keeps units apart', () => {
     const stock = [row(IRON, 900, 2), row(GEM_COMMODITY, 900, 5, 'count')];
     const { exposed } = lensExposure(
-      [rule39({ kind: 'include', allBut: true, maxQuantity: 1, quantityScope: 'each' })],
+      [rule39({ kind: 'include', allBut: true, maxQuantity: 1 })],
       stock,
       NO_BRIDGE,
     );

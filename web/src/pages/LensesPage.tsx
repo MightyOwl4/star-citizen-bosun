@@ -118,11 +118,6 @@ function effectOf(s: LensTraceStep, unit: string): { text: string; tone: StepTon
     return s.quantity > 0
       ? { text: `trimmed ${qty} off the exposure`, tone: 'trim' }
       : { text: 'matched — within the ceiling', tone: 'quiet' };
-  if (s.action === 'skipped')
-    return {
-      text: 'mixed units — a pooled “all but” can’t add SCU to pieces; rule skipped',
-      tone: 'quiet',
-    };
   return { text: `${qty} stays private`, tone: 'quiet' };
 }
 
@@ -173,8 +168,8 @@ function fromRows(rows: LensRuleRow[], keyFrom: number): EditRule[] {
 }
 
 /** what Save would write — also the dirty-check fingerprint. The
- * saved scope is the EFFECTIVE one (mixed-unit all-but locks to
- * each), so the stored rule never disagrees with the editor row. */
+ * saved scope is the EFFECTIVE one (an all-but locks to each), so
+ * the stored rule never disagrees with the editor row. */
 function toNewRules(rules: EditRule[], unitsFor: (r: EditRule) => RuleUnits): NewLensRule[] {
   return rules.map((r) => {
     const units = unitsFor(r);
@@ -187,7 +182,7 @@ function toNewRules(rules: EditRule[], unitsFor: (r: EditRule) => RuleUnits): Ne
       quality_max: num(r.qMax),
       max_quantity: num(r.cap),
       all_but: r.kind === 'include' ? r.allBut : false,
-      quantity_scope: effectiveScope(r.kind, r.allBut, r.scope, units, hasQty),
+      quantity_scope: effectiveScope(r.kind, r.allBut, r.scope),
       unit: hasQty && (units === 'scu' || units === 'count') ? units : null,
       is_final: r.final,
     };
@@ -710,9 +705,10 @@ export function LensesPage() {
     if (r.qMax !== '') bits.push(`q≤${r.qMax}`);
     if (r.cap !== '') {
       bits.push(r.kind === 'include' && r.allBut ? `all but ${r.cap}` : `×${r.cap}`);
-      if (r.kind === 'reserve' || (r.kind === 'include' && r.allBut)) {
-        if (r.scope === 'each') bits.push('each');
-      }
+      // an all-but lock is per material by definition; a reserve says
+      // 'each' only when the toggle turned its pooled default off
+      if (r.kind === 'include' && r.allBut) bits.push('each');
+      else if (r.kind === 'reserve' && r.scope === 'each') bits.push('each');
     }
     return bits.join(' ');
   };
@@ -994,7 +990,7 @@ export function LensesPage() {
                       onValue={(v) => patch(r.key, { cap: v })}
                       allBut={r.allBut}
                       onAllBut={(b) => patch(r.key, { allBut: b })}
-                      scope={effectiveScope(r.kind, r.allBut, r.scope, ruleUnits(r), r.cap.trim() !== '')}
+                      scope={effectiveScope(r.kind, r.allBut, r.scope)}
                       onScope={(sc) => patch(r.key, { scope: sc })}
                       units={ruleUnits(r)}
                     />

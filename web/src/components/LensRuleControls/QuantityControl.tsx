@@ -1,11 +1,11 @@
 /**
  * The lens rule quantity (039): the number plus its two modifiers —
  * mode (expose rules: "up to" budget / "all but" reserve-the-rest)
- * and scope (total pool / each material). Owns the unit rule where
- * the engine enforces it: an all-but total over a unit-mixed subject
- * would add SCU to pieces and the engine no-ops it, so the scope
- * locks to "each" there. A plain reserve keeps its pre-039 freedom —
- * mixed total reserves are legal 021 behavior and stay untouched.
+ * and scope (total pool / each material). An all-but lock never
+ * crosses lanes: its quantity is per material, always, so its scope
+ * shows as a pinned "each" rather than a choice. A plain reserve
+ * keeps its pre-039 freedom — pooled total reserves are a legitimate
+ * stash ("keep 2 SCU of any mineral") and stay a toggle.
  */
 import styles from './LensRuleControls.module.scss';
 
@@ -21,10 +21,8 @@ export function effectiveScope(
   kind: 'include' | 'exclude' | 'reserve' | 'cap',
   allBut: boolean,
   scope: 'total' | 'each',
-  units: RuleUnits,
-  hasQty: boolean,
 ): 'total' | 'each' {
-  return kind === 'include' && allBut && hasQty && units === 'mixed' ? 'each' : scope;
+  return kind === 'include' && allBut ? 'each' : scope;
 }
 
 export function QuantityControl({
@@ -51,7 +49,7 @@ export function QuantityControl({
 }) {
   const hasQty = value.trim() !== '';
   const scoped = kind === 'reserve' || (kind === 'include' && allBut);
-  const mixedLock = kind === 'include' && allBut && hasQty && units === 'mixed';
+  const eachLock = kind === 'include' && allBut;
   return (
     <span className={styles.qty}>
       {kind === 'include' && (
@@ -100,10 +98,10 @@ export function QuantityControl({
         <button
           type="button"
           className={scope === 'each' ? styles.modeBtnOn : styles.modeBtn}
-          disabled={mixedLock}
+          disabled={eachLock}
           title={
-            mixedLock
-              ? 'the subjects mix SCU and pieces — one pooled total would add boxes to gems, so the quantity applies per material'
+            eachLock
+              ? 'an all-but lock is per material, always — pooled across the match it would scatter the withheld quantity over every lane'
               : scope === 'each'
                 ? 'each: the quantity applies per material independently'
                 : 'total: one pooled quantity across everything the rule matches'

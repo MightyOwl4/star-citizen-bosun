@@ -355,7 +355,7 @@ function RuleEditor({
               }}
               allBut={r.all_but}
               onAllBut={(b) => patch(r.key, { all_but: b })}
-              scope={effectiveScope(r.kind, r.all_but, r.quantity_scope, ruleUnits(r), r.max_quantity !== null)}
+              scope={effectiveScope(r.kind, r.all_but, r.quantity_scope)}
               onScope={(sc) => patch(r.key, { quantity_scope: sc })}
               units={ruleUnits(r)}
             />
@@ -412,13 +412,7 @@ function RuleEditor({
                 name: lensName,
                 rules: rules.map(({ key: _k, ...r }) => ({
                   ...r,
-                  quantity_scope: effectiveScope(
-                    r.kind,
-                    r.all_but,
-                    r.quantity_scope,
-                    ruleUnits({ ...r, key: _k }),
-                    r.max_quantity !== null,
-                  ),
+                  quantity_scope: effectiveScope(r.kind, r.all_but, r.quantity_scope),
                 })),
                 oldRuleIds: existing.map((r) => r.id),
               },
