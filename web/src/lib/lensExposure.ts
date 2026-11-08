@@ -49,11 +49,12 @@ export interface LensRuleSpec {
    * ceiling · null = uncapped (a cap rule without one is a no-op) */
   maxQuantity: number | null;
   /** include only: invert the quantity — expose everything matched
-   * EXCEPT maxQuantity, which is withheld (best first, protected from
-   * every later rule, exactly as a reserve's take) */
+   * EXCEPT maxQuantity PER MATERIAL, withheld best-first and protected
+   * from every later rule, exactly as a reserve's take. The lock never
+   * crosses lanes, so quantityScope is ignored for all-but */
   allBut?: boolean;
-  /** 'each': the quantity applies per canonical subject independently;
-   * 'total' (default): one pool across the whole match */
+  /** reserve only: 'each' resets the quantity per canonical subject;
+   * 'total' (default) drains one pool across the whole match */
   quantityScope?: 'total' | 'each';
   /** chain rules only: break — stop evaluating further rules for
    * stock this rule matches */
@@ -80,10 +81,7 @@ export interface LensTraceStep {
   /** index into the lens's rule list; null = the implicit tail */
   ruleIndex: number | null;
   kind: LensRuleSpec['kind'] | 'rest';
-  /** 'skipped': an all-but quantity over a unit-mixed match — the rule
-   * no-ops rather than add SCU to pieces (the editor prevents this
-   * state; the guard catches rows that drift into mixing later) */
-  action: 'withheld' | 'exposed' | 'hidden' | 'trimmed' | 'private' | 'skipped';
+  action: 'withheld' | 'exposed' | 'hidden' | 'trimmed' | 'private';
   quantity: number;
   /** the rule broke the chain here — nothing below touched this row */
   broke?: boolean;
@@ -286,33 +284,20 @@ export function lensExposure(
     // withhold maxQuantity (best first, same protection as a keep:
     // subtracted from `left`, unreachable below), expose the rest.
     // Both steps carry this rule's index so the preview reads one
-    // decision. scope 'each' runs one counter per canonical subject.
+    // decision. The lock never crosses lanes: the quantity applies per
+    // canonical subject whatever quantityScope says — a pooled "best
+    // 1 SCU across the category" would scatter the withheld slice over
+    // every matched material (and could add SCU to pieces; within one
+    // material the unit is uniform, so no mixed-unit guard is needed).
     if (r.kind === 'include' && r.allBut) {
       const matched = rows.filter((row) => !row.done && row.left > 0 && matches(ri, r, row));
-      if (r.quantityScope !== 'each' && r.maxQuantity !== null) {
-        // total-scope quantity over mixed units would add SCU to
-        // pieces — no-op with a marker instead (editor prevents this;
-        // the guard catches catalogs that drift into mixing later).
-        // An EMPTY quantity has nothing to pool: "all but nothing"
-        // degenerates to a plain expose and must behave like one
-        const units = new Set(matched.map((row) => row.unit));
-        if (units.size > 1) {
-          for (const row of matched) {
-            row.steps.push({ ruleIndex: ri, kind: 'include', action: 'skipped', quantity: 0 });
-          }
-          return;
-        }
-      }
-      const each = r.quantityScope === 'each';
-      let hold = r.maxQuantity ?? 0;
+      let hold = 0;
       let curSubject: string | null = null;
       for (const row of matched) {
-        if (each) {
-          const cs = canon(row.subjectUuid);
-          if (cs !== curSubject) {
-            curSubject = cs;
-            hold = r.maxQuantity ?? 0;
-          }
+        const cs = canon(row.subjectUuid);
+        if (cs !== curSubject) {
+          curSubject = cs;
+          hold = r.maxQuantity ?? 0;
         }
         const keep = Math.min(row.left, hold);
         if (keep > 0) {
