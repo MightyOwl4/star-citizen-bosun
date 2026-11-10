@@ -24,6 +24,31 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.12.0',
+    date: '2026-11-10',
+    title: 'A second pair of eyes',
+    sections: [
+      {
+        heading: 'AI vision helper (desktop companion 0.2.0, experimental, optional)',
+        items: [
+          'Run a small vision-language model on your own GPU (ollama, qwen3-vl:8b-instruct) and the companion reads every refinery capture twice: the built-in OCR and the model, each blind to the other, merged cell by cell. Where both agree the amber clears; where they disagree you see both readings and swap with a right-click. A row only OCR produced that matches no material is dropped as panel furniture; a row only the model saw comes in amber for you to accept. Every cell says who read it. Nothing skips the confirm dialog, and without a model the app behaves exactly as before.',
+          'It reads panel by panel — one request per work order, cropped from where OCR found it, at native resolution. Fused cells get two more ways out: a model row whose digits start with the fused string splits it, and a fused row the model missed gets a zoomed re-read of the strip.',
+          'The hum tells you: with the helper engaged the capture hum carries a slow sonar sweep; the plain hum means OCR alone. The hum loops until the ping and the read runs off the window thread — no more silent seconds with a frozen window.',
+          'Every capture is kept losslessly in ~/.bosun/captures/ (last 200) with what each reader saw and what you confirmed — your evidence, and the corpus a replay command grades the readers against.',
+          'Setup, a VRAM table by card memory and the honest limits are on the Capture page under AI Vision helper.',
+        ],
+      },
+      {
+        heading: 'Confirm dialog',
+        items: [
+          'Two numbers to confirm, not four: the dialog shows quality and yield. To do and done are still read, checked (to do + done = yield) and sent, but any doubt about them colours the yield instead of two more cells — hover a yield for the arithmetic.',
+          'A rule marks where each order starts, the legend wears the cells’ own colours, and the dialog remembers the size and position you leave it in.',
+          'The station name stops at the banner gap, so the in-game r_displayinfo overlay no longer rides into the scan log.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.11.1',
     date: '2026-11-08',
     title: 'Locks stay in their lane',

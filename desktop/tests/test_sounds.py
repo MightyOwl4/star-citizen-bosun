@@ -8,6 +8,7 @@ from bosun.ui.sounds import (
     load_audio_prefs,
     play_sound,
     save_audio_prefs,
+    stop_sound,
 )
 
 
@@ -21,6 +22,7 @@ def _peak(path) -> int:
 def test_recipes_render_valid_audible_wavs(tmp_path):
     expected = {
         "scanning": (3.0, 5.0),
+        "scanning_assisted": (3.0, 5.0),
         "ready": (0.5, 1.2),
         "pushed": (0.2, 0.6),
         "failed": (0.3, 0.7),
@@ -73,3 +75,47 @@ def test_audio_prefs_survive_missing_and_corrupt(tmp_path):
     bad = tmp_path / "audio.json"
     bad.write_text("{not json", encoding="utf-8")
     assert load_audio_prefs(bad) == AudioPrefs()
+
+
+def test_assisted_hum_is_the_hum_plus_an_audible_sweep(tmp_path):
+    """Feature 041: same length as the plain hum (interchangeable in the
+    cue sequence), audibly different (the sonar sweep), never clipping."""
+    import math
+
+    def samples(name):
+        with wave.open(str(ensure_wav(name, tmp_path))) as f:
+            arr = array("h")
+            arr.frombytes(f.readframes(f.getnframes()))
+        return arr
+
+    plain, assisted = samples("scanning"), samples("scanning_assisted")
+    assert len(plain) == len(assisted)
+    diff = [a - b for a, b in zip(assisted, plain, strict=True)]
+    rms_diff = math.sqrt(sum(d * d for d in diff) / len(diff))
+    rms_plain = math.sqrt(sum(v * v for v in plain) / len(plain))
+    assert rms_diff > 0.15 * rms_plain  # the sweep carries, it is not a whisper
+    assert max(abs(v) for v in assisted) <= 32767
+
+
+def test_scanning_hum_can_loop_until_the_next_cue(tmp_path, monkeypatch):
+    # winsound is Windows-only; a stand-in records the flags so the
+    # loop request is checkable in the container
+    import sys
+    import types
+
+    calls = []
+    fake = types.SimpleNamespace(
+        SND_FILENAME=1, SND_ASYNC=2, SND_NODEFAULT=4, SND_LOOP=8, SND_PURGE=16,
+        PlaySound=lambda path, flags: calls.append((path, flags)),
+    )
+    monkeypatch.setitem(sys.modules, "winsound", fake)
+    assert play_sound("scanning_assisted", tmp_path, loop=True) is True
+    assert play_sound("ready", tmp_path) is True
+    assert calls[0][1] & 8, "the hum loops"
+    assert not (calls[1][1] & 8), "the ping plays once and replaces the loop"
+    stop_sound()
+    assert calls[2] == (None, 16), "explicit stop purges whatever still plays"
+
+
+def test_stop_sound_is_a_quiet_no_op_without_winsound():
+    stop_sound()  # no raise in the container

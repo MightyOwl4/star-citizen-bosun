@@ -1,0 +1,28 @@
+{
+ "station": "MIC-L5 MODERN ICARUS STATION",
+ "panels_truncated": false,
+ "panels": [
+  {
+   "order_no": 1,
+   "completed": false,
+   "total_yield_cscu": 5.58,
+   "time_remaining_s": 777,
+   "rows": [
+    {
+     "material": "TUNGSTEN",
+     "quality": 858,
+     "yield_cscu": 253,
+     "todo_cscu": 249,
+     "done_cscu": 4
+    },
+    {
+     "material": "TUNGSTEN",
+     "quality": 902,
+     "yield_cscu": 73,
+     "todo_cscu": 73,
+     "done_cscu": 1
+    }
+   ]
+  }
+ ]
+}

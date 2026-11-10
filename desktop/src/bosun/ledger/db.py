@@ -4,6 +4,10 @@ Schema v1 (feature 009): scan_events — the in-app account of what was
 scanned and what reached the server. Purely local observability; the
 shared cross-app ledger schema still lands later and migrations grow
 from here.
+
+Schema v2 (feature 041): scan_events gains capture_path (the retained
+image, see captures.py) and readers (a one-line account of who read
+the capture and how the readings compared).
 """
 
 from __future__ import annotations
@@ -13,7 +17,7 @@ import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 def default_ledger_path() -> Path:
@@ -53,6 +57,14 @@ def _migrate(conn: sqlite3.Connection) -> None:
             """
         )
         conn.execute("UPDATE schema_version SET version = 1")
+    if v < 2:
+        conn.execute(
+            "ALTER TABLE scan_events ADD COLUMN capture_path TEXT NOT NULL DEFAULT ''"
+        )
+        conn.execute(
+            "ALTER TABLE scan_events ADD COLUMN readers TEXT NOT NULL DEFAULT ''"
+        )
+        conn.execute("UPDATE schema_version SET version = 2")
 
 
 def schema_version(conn: sqlite3.Connection) -> int:
@@ -68,10 +80,13 @@ def log_scan(
     orders: int = 0,
     yield_rows: int = 0,
     detail: str = "",
+    capture_path: str = "",
+    readers: str = "",
 ) -> None:
     conn.execute(
-        "INSERT INTO scan_events (at, source, station, orders, yield_rows, outcome, detail)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO scan_events"
+        " (at, source, station, orders, yield_rows, outcome, detail, capture_path, readers)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (
             datetime.now(UTC).isoformat(timespec="seconds"),
             source,
@@ -80,6 +95,8 @@ def log_scan(
             yield_rows,
             outcome,
             detail,
+            capture_path,
+            readers,
         ),
     )
     conn.commit()
@@ -87,9 +104,11 @@ def log_scan(
 
 def recent_scans(conn: sqlite3.Connection, limit: int = 50) -> list[dict]:
     rows = conn.execute(
-        "SELECT at, source, station, orders, yield_rows, outcome, detail"
+        "SELECT at, source, station, orders, yield_rows, outcome, detail,"
+        " capture_path, readers"
         " FROM scan_events ORDER BY id DESC LIMIT ?",
         (limit,),
     ).fetchall()
-    keys = ("at", "source", "station", "orders", "yield_rows", "outcome", "detail")
+    keys = ("at", "source", "station", "orders", "yield_rows", "outcome", "detail",
+            "capture_path", "readers")
     return [dict(zip(keys, r, strict=True)) for r in rows]

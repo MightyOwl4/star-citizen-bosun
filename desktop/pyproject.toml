@@ -32,6 +32,7 @@ testpaths = ["tests"]
 pythonpath = ["src", "tests"]
 markers = [
   "ocr: slow golden tests running the real OCR runtime over fixture screenshots",
+  "helper: live tests against a real vision-helper endpoint (BOSUN_HELPER_URL), skipped otherwise",
 ]
 
 [tool.ruff]

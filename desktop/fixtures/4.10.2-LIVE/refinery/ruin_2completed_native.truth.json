@@ -1,0 +1,72 @@
+{
+ "station": "RUIN STATION",
+ "panels_truncated": false,
+ "_note": "native 4K PNG, 2026-11-09; the live parasite-row case (// RESULTS strip read as a material row in 3 of 4 attempts)",
+ "panels": [
+  {
+   "order_no": 1,
+   "completed": true,
+   "total_yield_cscu": 636,
+   "time_remaining_s": null,
+   "rows": [
+    {
+     "material": "STILERON",
+     "quality": 330,
+     "yield_cscu": 253,
+     "todo_cscu": 0,
+     "done_cscu": 253
+    },
+    {
+     "material": "STILERON",
+     "quality": 517,
+     "yield_cscu": 112,
+     "todo_cscu": 0,
+     "done_cscu": 112
+    },
+    {
+     "material": "CORUNDUM",
+     "quality": 793,
+     "yield_cscu": 54,
+     "todo_cscu": 0,
+     "done_cscu": 54
+    },
+    {
+     "material": "LARANITE",
+     "quality": 698,
+     "yield_cscu": 25,
+     "todo_cscu": 0,
+     "done_cscu": 25
+    },
+    {
+     "material": "RICCITE",
+     "quality": 325,
+     "yield_cscu": 156,
+     "todo_cscu": 0,
+     "done_cscu": 156
+    },
+    {
+     "material": "RICCITE",
+     "quality": 870,
+     "yield_cscu": 33,
+     "todo_cscu": 0,
+     "done_cscu": 33
+    }
+   ]
+  },
+  {
+   "order_no": 2,
+   "completed": true,
+   "total_yield_cscu": 570,
+   "time_remaining_s": null,
+   "rows": [
+    {
+     "material": "CORUNDUM",
+     "quality": 886,
+     "yield_cscu": 570,
+     "todo_cscu": 0,
+     "done_cscu": 570
+    }
+   ]
+  }
+ ]
+}

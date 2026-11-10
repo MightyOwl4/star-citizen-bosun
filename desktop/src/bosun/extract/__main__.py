@@ -1,10 +1,13 @@
 """Headless extraction CLI — the containerized E2E surface.
 
     uv run python -m bosun.extract <image> [--push] [--extractor ID]
-                  [--vocab PATH] [--refresh-vocab]
+                  [--vocab PATH] [--refresh-vocab] [--helper]
 
 Prints the validated RefineryScreen as JSON. --push writes to the
 shared DB (needs BOSUN_SUPABASE_URL/KEY via env or ~/.bosun/config).
+--helper reads with the vision helper in parallel (feature 041) using
+the configured endpoint (BOSUN_HELPER_URL / BOSUN_HELPER_MODEL
+override) and prints the merge report to stderr.
 """
 
 from __future__ import annotations
@@ -29,6 +32,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--extractor", default=None, help="'local-ocr' or a provider id")
     ap.add_argument("--vocab", type=Path, default=None, help="vocab JSON path override")
     ap.add_argument("--refresh-vocab", action="store_true")
+    ap.add_argument("--helper", action="store_true",
+                    help="also read with the vision helper and merge")
     args = ap.parse_args(argv)
 
     config = load_config()
@@ -51,8 +56,24 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     extractor = make_extractor(config, vocab)
-    screen = extractor.extract(img)
-    validate_screen(screen, vocab)  # idempotent; covers raw backends
+    if args.helper:
+        from bosun.extract.helper.health import start_helper
+        from bosun.extract.helper.pipeline import read_capture
+
+        helper, status = start_helper(config, vocab)
+        print(status.line(), file=sys.stderr)
+        outcome = read_capture(img, extractor, vocab, helper,
+                               helper_timeout_s=config.helper.timeout_s)
+        screen = outcome.screen
+        print(outcome.readers_line(), file=sys.stderr)
+        if outcome.report is not None:
+            for t in outcome.report.tiebreaks:
+                print(f"tiebreak {t}", file=sys.stderr)
+            for v in outcome.report.vetoed:
+                print(f"vetoed row: {v!r}", file=sys.stderr)
+    else:
+        screen = extractor.extract(img)
+        validate_screen(screen, vocab)  # idempotent; covers raw backends
     print(json.dumps(screen.to_dict(), indent=1))
 
     if args.push:

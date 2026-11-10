@@ -38,6 +38,18 @@ def test_station_fused_digit_title_beats_panel_header():
     assert field.raw.startswith("MIC-L5MODERNICARUSSTATION")
 
 
+def test_station_stops_at_the_banner_gap():
+    # the USER field, and the r_displayinfo overlay when the player has
+    # it on, sit on the title's baseline far to the right — not the name
+    words = [
+        word("RUIN STATION", 40, 30, 180, 24),
+        word("MIGHTYOWL4", 900, 32, 120, 20),
+        word("Current player location: RR_P6_LE0", 1500, 30, 400, 20),
+    ]
+    field = find_station(explode_words(words), img_height=600)
+    assert field.raw == "RUIN STATION"
+
+
 def test_station_panel_header_words_are_banned():
     words = [word("STATION PROFILE", 40, 90, 130, 16)]
     field = find_station(explode_words(words), img_height=600)

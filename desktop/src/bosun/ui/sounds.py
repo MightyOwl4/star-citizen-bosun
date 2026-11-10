@@ -111,8 +111,34 @@ def _failed() -> list[float]:
     return out
 
 
+def _scanning_assisted() -> list[float]:
+    """The scanner hum with a slow sonar sweep riding on top — the
+    vision helper is reading this capture too (feature 041). Absence
+    of the sweep is the cue the user asked for: "I forgot to start the
+    model" is audible before the dialog is up. Same length as the hum
+    so the two are interchangeable in the sequence."""
+    base = _scanning()
+    n = len(base)
+    period = 1.3
+    sweep_len = 0.35
+    edge = int(RATE * 0.25)
+    out = []
+    for i, v in enumerate(base):
+        dt = (i / RATE) % period
+        if dt < sweep_len:
+            # soft sine gliding 520 -> 780 Hz under a bell envelope;
+            # the layer shares the hum's edge fade so nothing clicks
+            frac = dt / sweep_len
+            f = 520 + 260 * frac
+            env = math.sin(math.pi * frac) ** 2
+            v += 0.055 * env * math.sin(2 * math.pi * f * dt) * _fade(i, n, edge)
+        out.append(v)
+    return out
+
+
 RECIPES = {
     "scanning": _scanning,
+    "scanning_assisted": _scanning_assisted,
     "ready": _ready,
     "pushed": _pushed,
     "failed": _failed,
@@ -152,22 +178,41 @@ def ensure_wav(name: str, base: Path | None = None, volume: int = 100) -> Path:
     return path
 
 
-def play_sound(name: str, base: Path | None = None, volume: int = 100) -> bool:
+def play_sound(name: str, base: Path | None = None, volume: int = 100, *,
+               loop: bool = False) -> bool:
     """Fire-and-forget playback; True when a sound was actually played.
-    Any failure is swallowed — audio is garnish, never a dependency."""
+    ``loop`` repeats the cue until the next PlaySound replaces it: the
+    hum must outlast a read whose length nobody knows up front (OCR +
+    helper + tiebreaks ran 11 s on the first pilot capture against a
+    4 s clip, and the silence read as a hang). Any failure is
+    swallowed — audio is garnish, never a dependency."""
     try:
         import winsound  # Windows host only; absent in the test container
     except ImportError:
         return False
     try:
         path = ensure_wav(name, base, volume)
-        winsound.PlaySound(
-            str(path),
-            winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT,
-        )
+        flags = winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT
+        if loop:
+            flags |= winsound.SND_LOOP
+        winsound.PlaySound(str(path), flags)
         return True
     except Exception:
         return False
+
+
+def stop_sound() -> None:
+    """Silence whatever is playing — the explicit end of a looping hum,
+    for a read that finished without its ping or buzz. No-op where
+    there is no winsound."""
+    try:
+        import winsound
+    except ImportError:
+        return
+    try:
+        winsound.PlaySound(None, winsound.SND_PURGE)
+    except Exception:
+        pass
 
 
 # ---- user prefs: mute + volume, persisted next to the wavs ------------

@@ -83,6 +83,130 @@ export function CapturePage() {
         complete without it and will never nag you to install it.
       </p>
 
+      <h2 className={styles.helperHeading}>
+        AI Vision helper
+        <span className={styles.experimental}>experimental</span>
+      </h2>
+      <p>
+        A second pair of eyes, optional. Run a small vision-language
+        model on your own GPU and Bosun reads every capture twice: the
+        OCR and the model, each blind to the other, merged cell by cell.
+        Where both agree the amber clears; where they disagree you see
+        both readings and swap with a right-click. A row only the OCR
+        produced that matches no material is dropped as panel furniture.
+        Every cell says who read it &mdash; hover it. Nothing is bundled
+        and nothing leaves your machine; without a model the app behaves
+        exactly as before, and says so in its window.
+      </p>
+      <p>
+        The honest part: on the GPU the 8B model holds about{' '}
+        <strong>6.6 GB of VRAM for the whole session</strong>, next to
+        the game, and memory is decided when the game launches &mdash; if
+        the game ate it, nothing can be loaded later. By card:
+      </p>
+      <table className={styles.vram}>
+        <thead>
+          <tr>
+            <th>VRAM *</th>
+            <th>Run</th>
+            <th>Expect</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>32 GB</td>
+            <td>
+              <code>qwen3-vl:8b-instruct</code> on the GPU
+            </td>
+            <td>6.6 GB resident, a capture in 5&ndash;8 s (measured, RTX 5090)</td>
+          </tr>
+          <tr>
+            <td>24 GB</td>
+            <td>
+              <code>qwen3-vl:4b-instruct</code> on the GPU; the 8B only if the
+              game leaves 7 GB free at your settings
+            </td>
+            <td>~4 GB resident (estimate, not yet measured)</td>
+          </tr>
+          <tr>
+            <td>16 GB and below</td>
+            <td>
+              off the GPU: set <code>CUDA_VISIBLE_DEVICES=-1</code> for ollama
+              and it runs from system RAM on the CPU (~7 GB free RAM for the
+              8B, ~4 GB for the 4B)
+            </td>
+            <td>
+              a minute or more per capture (estimate); raise the helper
+              timeout in <code>~/.bosun/config.json</code> (
+              <code>&quot;helper&quot;: {'{'}&quot;timeout_s&quot;: 180{'}'}</code>)
+              or it falls back to OCR alone
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <p className={styles.footnote}>
+        * Find your row by the card&rsquo;s memory, whatever its name: a
+        4090 and a 7900 XTX are both 24 GB cards. Where it says
+        estimate, nobody has measured it yet &mdash; your numbers are
+        welcome.
+      </p>
+      <ol className={styles.steps}>
+        <li>
+          Install{' '}
+          <a href="https://ollama.com/download" target="_blank" rel="noreferrer">
+            ollama
+          </a>{' '}
+          (free, open source; it serves the model on your machine).
+        </li>
+        <li>
+          Pull the model in a terminal &mdash; about 6 GB:
+          <pre className={styles.cmd}>
+            <code>ollama pull qwen3-vl:8b-instruct</code>
+          </pre>
+          Take the <code>-instruct</code> tag. The bare <code>qwen3-vl:8b</code>{' '}
+          is the &ldquo;thinking&rdquo; model: slower and worse at this.{' '}
+          <code>qwen3-vl:4b-instruct</code> (~3 GB) is the lighter option
+          for the CPU path.
+        </li>
+        <li>
+          Keep the model resident and its memory small. In PowerShell,
+          once:
+          <pre className={styles.cmd}>
+            <code>
+              {"[Environment]::SetEnvironmentVariable('OLLAMA_KEEP_ALIVE','-1','User')\n"}
+              {"[Environment]::SetEnvironmentVariable('OLLAMA_CONTEXT_LENGTH','8192','User')"}
+            </code>
+          </pre>
+          Then quit ollama from the tray icon and start it again from the
+          Start menu. (Without the second line ollama reserves 10 GB for
+          a context this job never needs.)
+        </li>
+        <li>
+          Optional, NVIDIA: Control Panel &rarr; Manage 3D settings &rarr;
+          ollama &rarr; <em>CUDA - Sysmem Fallback Policy</em> ={' '}
+          <em>Prefer No Sysmem Fallback</em>. A tight fit then fails
+          honestly (helper off) instead of paging VRAM to RAM and
+          stuttering the game.
+        </li>
+        <li>
+          Start Bosun. The main window reads{' '}
+          <code>vision helper: qwen3-vl:8b-instruct &hellip; ready &middot; 6.6 GB resident</code>{' '}
+          &mdash; or why it is off, with a Retry. The capture hum tells you
+          too: a slow sonar sweep means the model is reading; the plain hum
+          means OCR alone, so a forgotten model is audible before the
+          dialog is up.
+        </li>
+      </ol>
+      <p>
+        Every capture is also kept losslessly in{' '}
+        <code>~/.bosun/captures/</code> (the last 200) with what each
+        reader saw and what you confirmed &mdash; your evidence when a
+        read goes wrong, and the corpus that grades the readers. Delete
+        it whenever you like. Experimental means exactly that: it has
+        read real work orders at Ruin for one evening. Bring what it
+        gets wrong to the Discord.
+      </p>
+
       <h2>What it will never do</h2>
       <p>
         No memory reading, no injection, no hooks, no input automation —

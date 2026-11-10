@@ -58,17 +58,23 @@ class Field[T]:
     raw: str
     conf: float
     status: FieldStatus
-    source: str = ""
+    source: str = ""  # provenance: rapidocr | tesseract | helper | agreed | ocr≠helper | user …
     bbox: Quad | None = None
+    # the OTHER reader's value when two readers disagreed (feature 041):
+    # (value, source) — shown in the confirm dialog, one click to swap
+    alt: tuple[Any, str] | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        d = {
             "value": self.value,
             "raw": self.raw,
             "conf": round(self.conf, 3),
             "status": self.status.value,
             "source": self.source,
         }
+        if self.alt is not None:
+            d["alt"] = {"value": self.alt[0], "source": self.alt[1]}
+        return d
 
 
 def missing_field(source: str = "") -> Field[Any]:
