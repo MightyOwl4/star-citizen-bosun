@@ -15,6 +15,7 @@ from __future__ import annotations
 
 def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     import threading
+    from collections import deque
     from pathlib import Path
 
     from PyQt6.QtCore import QObject, Qt, pyqtSignal
@@ -37,7 +38,9 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     from bosun.capture.hotkey import grab_primary_monitor, start_hotkey_listener
     from bosun.config import load_config
     from bosun.extract.base import make_extractor
-    from bosun.extract.validate import validate_screen
+    from bosun.extract.helper.health import HelperState, HelperStatus, start_helper
+    from bosun.extract.helper.pipeline import read_capture
+    from bosun.ledger.captures import default_captures_dir, retain_image, retain_result
     from bosun.ledger.db import connect, default_ledger_path, log_scan, recent_scans
     from bosun.sync.refinery import push_screen
     from bosun.ui.confirm import show_confirm_dialog
@@ -46,6 +49,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         load_audio_prefs,
         play_sound,
         save_audio_prefs,
+        stop_sound,
     )
     from bosun.ui.tray import Tray, load_app_icon
     from bosun.vocab import default_cache_path, fetch_vocab, load_vocab, save_vocab
@@ -82,8 +86,39 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         captured = pyqtSignal(object, str)  # image, source
         auth_done = pyqtSignal(object)
         auth_failed = pyqtSignal(str)
+        helper_probed = pyqtSignal(object, object)  # reader | None, HelperStatus
+        read_done = pyqtSignal(object, object, str)  # ReadOutcome, capture path, source
+        read_failed = pyqtSignal(str, object, str)  # message, capture path, source
 
     bridge = Bridge()
+
+    # ---- vision helper (feature 041): probe once, decide for the session
+    helper_state: dict = {"reader": None, "status": HelperStatus(HelperState.PROBING,
+                                                                  endpoint=config.helper.base_url)}
+
+    def probe_helper() -> None:
+        helper_state["status"] = HelperStatus(HelperState.PROBING, endpoint=config.helper.base_url)
+        helper_label.setText(helper_state["status"].line())
+        helper_retry.setEnabled(False)
+
+        def worker() -> None:
+            try:
+                reader, status = start_helper(config, vocab)
+            except Exception as e:  # the probe must never take the app down
+                reader, status = None, HelperStatus(HelperState.UNREACHABLE, config.helper.model,
+                                                    config.helper.base_url, 0, str(e)[:120])
+            bridge.helper_probed.emit(reader, status)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def on_helper_probed(reader, status) -> None:
+        helper_state["reader"] = reader
+        helper_state["status"] = status
+        helper_label.setText(status.line())
+        helper_retry.setEnabled(True)
+        helper_retry.setVisible(status.state is not HelperState.OFF)
+
+    bridge.helper_probed.connect(on_helper_probed)
 
     def on_hotkey() -> None:
         bridge.captured.emit(grab_primary_monitor(), "hotkey")
@@ -101,12 +136,16 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
             bits.append(f"{e['orders']} orders / {e['yield_rows']} rows")
         if e["detail"]:
             bits.append(e["detail"])
+        if e.get("readers"):
+            bits.append(e["readers"])
         return "  ·  ".join(str(b) for b in bits)
 
     def record(source: str, outcome: str, *, station: str = "", orders: int = 0,
-               yield_rows: int = 0, detail: str = "") -> None:
+               yield_rows: int = 0, detail: str = "", capture_path: str = "",
+               readers: str = "") -> None:
         log_scan(ledger, source=source, outcome=outcome, station=station,
-                 orders=orders, yield_rows=yield_rows, detail=detail)
+                 orders=orders, yield_rows=yield_rows, detail=detail,
+                 capture_path=capture_path, readers=readers)
         log_list.insertItem(0, event_line(recent_scans(ledger, 1)[0]))
 
     # ---- capture pipeline (hotkey and file share it) ------------------
@@ -116,9 +155,9 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     # ~/.bosun/audio.json and survive restarts
     audio_prefs = load_audio_prefs()
 
-    def cue(name: str) -> None:
+    def cue(name: str, *, loop: bool = False) -> None:
         if not audio_prefs.muted and audio_prefs.volume > 0:
-            play_sound(name, volume=audio_prefs.volume)
+            play_sound(name, volume=audio_prefs.volume, loop=loop)
 
     def push_and_notify(s, source: str) -> None:
         tokens = get_valid_tokens(config.supabase_url, config.supabase_key)
@@ -168,29 +207,91 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
                orders=counts["orders"], yield_rows=counts["yields"],
                detail=(f"{skipped} already transferred, skipped" if skipped else ""))
 
+    # Reads run on a worker thread. OCR + helper + tiebreaks + lossless
+    # retention take 5–12 s together; a GUI thread held that long paints
+    # nothing and Windows stamps the window "Not Responding" (first pilot
+    # capture, 2026-11-10). Captures queue, one read at a time, and the
+    # hum LOOPS until the ping cuts it, so the wait is never silent.
+    pending: deque = deque()  # (img, source)
+    in_flight = {"busy": False}
+
     def handle_capture(img, source: str) -> None:
+        pending.append((img, source))
+        pump_captures()
+
+    def pump_captures() -> None:
+        if in_flight["busy"] or not pending:
+            return
+        img, source = pending.popleft()
+        in_flight["busy"] = True
+        helper = helper_state["reader"]
         tray.set_status("parsing capture…")
-        cue("scanning")  # working hum while OCR grinds
+        busy_label.setText("reading… OCR + vision helper" if helper is not None
+                           else "reading… OCR only")
+        busy_label.setVisible(True)
+        # the hum says who is reading: the sonar sweep means the vision
+        # helper is engaged for this capture; its absence is the "you
+        # forgot to start the model" cue (feature 041)
+        cue("scanning_assisted" if helper is not None else "scanning", loop=True)
+
+        def worker() -> None:
+            capture_path = None
+            try:
+                capture_path = retain_image(img, source, keep=config.captures_keep)
+                extractor = make_extractor(config, vocab)
+                outcome = read_capture(img, extractor, vocab, helper,
+                                       helper_timeout_s=config.helper.timeout_s)
+                retain_result(capture_path, "ocr", outcome.ocr)
+                if outcome.helper is not None:
+                    retain_result(capture_path, "helper", outcome.helper)
+                    retain_result(capture_path, "merged", outcome.screen.to_dict())
+                bridge.read_done.emit(outcome, capture_path, source)
+            except Exception as e:  # log, never crash the tray app
+                bridge.read_failed.emit(str(e)[:200], capture_path, source)
+
+        threading.Thread(target=worker, daemon=True, name="bosun-capture").start()
+
+    def read_finished() -> None:
+        stop_sound()  # the hum loops until told otherwise: this is the telling
+        in_flight["busy"] = False
+        busy_label.setVisible(False)
+        tray.set_status("armed")
+        pump_captures()  # the next queued capture, if any
+
+    def on_read_done(outcome, capture_path, source: str) -> None:
+        path_str = str(capture_path) if capture_path else ""
+        screen = outcome.screen
+        n_rows = sum(len(p.rows) for p in screen.panels)
+        record(source, "parsed", station=screen.station.raw,
+               orders=len(screen.panels), yield_rows=n_rows,
+               capture_path=path_str, readers=outcome.readers_line())
+        cue("ready")  # the ping cuts the looping hum: dialog is up
+        busy_label.setVisible(False)
         try:
-            extractor = make_extractor(config, vocab)
-            screen = extractor.extract(img)
-            validate_screen(screen, vocab)
-            n_rows = sum(len(p.rows) for p in screen.panels)
-            record(source, "parsed", station=screen.station.raw,
-                   orders=len(screen.panels), yield_rows=n_rows)
-            cue("ready")  # the ping cuts the hum: dialog is up
             submitted = show_confirm_dialog(
-                screen, on_submit=lambda s: push_and_notify(s, source), vocab=vocab
+                screen, on_submit=lambda s: push_and_notify(s, source), vocab=vocab,
+                header=outcome.header_line(),
             )
+            retain_result(capture_path, "confirmed" if submitted else "dismissed",
+                          screen.to_dict())
             if not submitted:
-                record(source, "dismissed", station=screen.station.raw)
-        except Exception as e:  # log, never crash the tray app
+                record(source, "dismissed", station=screen.station.raw,
+                       capture_path=path_str)
+        except Exception as e:
             cue("failed")
-            record(source, "error", detail=str(e)[:200])
+            record(source, "error", detail=str(e)[:200], capture_path=path_str)
             tray.notify("Bosun — scan failed", str(e)[:120])
         finally:
-            tray.set_status("armed")
+            read_finished()
 
+    def on_read_failed(message: str, capture_path, source: str) -> None:
+        cue("failed")
+        record(source, "error", detail=message, capture_path=str(capture_path or ""))
+        tray.notify("Bosun — scan failed", message[:120])
+        read_finished()
+
+    bridge.read_done.connect(on_read_done)
+    bridge.read_failed.connect(on_read_failed)
     bridge.captured.connect(handle_capture)
     listener = start_hotkey_listener(config.hotkey, on_hotkey)
 
@@ -288,6 +389,26 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     ))
     layout.addWidget(QLabel(f"extractor: {config.extractor}"))
 
+    helper_row = QHBoxLayout()
+    helper_label = QLabel(helper_state["status"].line())
+    helper_retry = QPushButton("Retry")
+    helper_retry.setToolTip("probe the vision helper endpoint again")
+    helper_retry.clicked.connect(probe_helper)
+    helper_retry.setEnabled(False)
+    helper_row.addWidget(helper_label, 1)
+    helper_row.addWidget(helper_retry)
+    layout.addLayout(helper_row)
+    busy_label = QLabel()  # shown while a read is in flight (worker thread)
+    busy_label.setStyleSheet("color: palette(highlight);")
+    busy_label.setVisible(False)
+    layout.addWidget(busy_label)
+    captures_label = QLabel(
+        f"captures kept: last {config.captures_keep} in {default_captures_dir()}"
+        if config.captures_keep else "captures kept: none (captures.keep = 0)"
+    )
+    captures_label.setStyleSheet("color: palette(mid);")
+    layout.addWidget(captures_label)
+
     auth_row = QHBoxLayout()
     auth_label = QLabel()
     discord_btn = QPushButton("Sign in with Discord")
@@ -356,7 +477,8 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
 
     refresh_auth_row()
     window.setCentralWidget(central)
-    window.resize(640, 420)
+    window.resize(640, 460)
+    probe_helper()  # worker thread: the window shows immediately
 
     tray = Tray(
         window=window,

@@ -1,0 +1,79 @@
+{
+ "station": "RUIN STATION",
+ "panels_truncated": false,
+ "panels": [
+  {
+   "order_no": 1,
+   "completed": true,
+   "total_yield_cscu": 272,
+   "time_remaining_s": null,
+   "rows": [
+    {
+     "material": "RICCITE",
+     "quality": 870,
+     "yield_cscu": 229,
+     "todo_cscu": 0,
+     "done_cscu": 229
+    },
+    {
+     "material": "RICCITE",
+     "quality": 942,
+     "yield_cscu": 43,
+     "todo_cscu": 0,
+     "done_cscu": 43
+    }
+   ]
+  },
+  {
+   "order_no": 2,
+   "completed": true,
+   "total_yield_cscu": 325,
+   "time_remaining_s": null,
+   "rows": [
+    {
+     "material": "STILERON",
+     "quality": 517,
+     "yield_cscu": 215,
+     "todo_cscu": 0,
+     "done_cscu": 215
+    },
+    {
+     "material": "STILERON",
+     "quality": 681,
+     "yield_cscu": 76,
+     "todo_cscu": 0,
+     "done_cscu": 76
+    },
+    {
+     "material": "TARANITE",
+     "quality": 646,
+     "yield_cscu": 33,
+     "todo_cscu": 0,
+     "done_cscu": 33
+    }
+   ]
+  },
+  {
+   "order_no": 3,
+   "completed": true,
+   "total_yield_cscu": 2253,
+   "time_remaining_s": null,
+   "rows": [
+    {
+     "material": "STILERON",
+     "quality": 330,
+     "yield_cscu": 1124,
+     "todo_cscu": 0,
+     "done_cscu": 1124
+    },
+    {
+     "material": "RICCITE",
+     "quality": 325,
+     "yield_cscu": 1129,
+     "todo_cscu": 0,
+     "done_cscu": 1129
+    }
+   ]
+  }
+ ]
+}

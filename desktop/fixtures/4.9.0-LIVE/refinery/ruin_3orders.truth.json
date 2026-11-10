@@ -1,0 +1,65 @@
+{
+ "station": "RUIN STATION",
+ "panels_truncated": false,
+ "panels": [
+  {
+   "order_no": 1,
+   "completed": false,
+   "total_yield_cscu": 213.59,
+   "time_remaining_s": 41340,
+   "rows": [
+    {
+     "material": "STILERON",
+     "quality": 330,
+     "yield_cscu": 1652,
+     "todo_cscu": 1439,
+     "done_cscu": 213
+    }
+   ]
+  },
+  {
+   "order_no": 2,
+   "completed": false,
+   "total_yield_cscu": 17.42,
+   "time_remaining_s": 4800,
+   "rows": [
+    {
+     "material": "STILERON",
+     "quality": 517,
+     "yield_cscu": 217,
+     "todo_cscu": 214,
+     "done_cscu": 4
+    },
+    {
+     "material": "STILERON",
+     "quality": 681,
+     "yield_cscu": 484,
+     "todo_cscu": 474,
+     "done_cscu": 10
+    },
+    {
+     "material": "STILERON",
+     "quality": 972,
+     "yield_cscu": 102,
+     "todo_cscu": 100,
+     "done_cscu": 2
+    }
+   ]
+  },
+  {
+   "order_no": 3,
+   "completed": false,
+   "total_yield_cscu": 6.22,
+   "time_remaining_s": 16920,
+   "rows": [
+    {
+     "material": "STILERON",
+     "quality": 330,
+     "yield_cscu": 1687,
+     "todo_cscu": 1681,
+     "done_cscu": 6
+    }
+   ]
+  }
+ ]
+}

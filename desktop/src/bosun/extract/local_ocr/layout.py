@@ -116,7 +116,20 @@ def find_station(words: list[WordBox], img_height: float) -> Field[str]:
         (w for w in candidates if abs(w.cy - tallest.cy) < tallest.height * 0.6),
         key=lambda w: w.cx,
     )
-    return _field_from(line)
+    # the banner's other fields (USER, FUNDS) and the game's
+    # r_displayinfo overlay share the title's baseline far to the
+    # right: the name is the run of words from the left edge with no
+    # gap wider than two letter heights (2026-11-10: "RUIN STATION
+    # //MODULE-FD67 MIGHTYOWL4 Carrent ptayer Graphics …" was the
+    # whole strip, logged verbatim)
+    kept = line[:1]
+    for w in line[1:]:
+        left = min(p[0] for p in w.quad)
+        prev_right = max(p[0] for p in kept[-1].quad)
+        if left - prev_right > tallest.height * 2:
+            break
+        kept.append(w)
+    return _field_from(kept)
 
 
 def find_panels(words: list[WordBox], img_width: float) -> list[tuple[float, float]]:

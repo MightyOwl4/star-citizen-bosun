@@ -31,12 +31,27 @@ class Provider:
 
 
 @dataclass(frozen=True)
+class Helper:
+    """The vision helper (feature 041): a user-run local inference
+    endpoint read IN PARALLEL with local OCR. Defaults fit an ollama
+    install with the model pulled; when nothing answers the probe,
+    the app simply runs OCR-only and says so."""
+
+    enabled: bool = True
+    base_url: str = "http://127.0.0.1:11434"  # not localhost: see client.normalize_base_url
+    model: str = "qwen3-vl:8b-instruct"  # the bare :8b tag is the thinking checkpoint (T0)
+    timeout_s: float = 30.0
+
+
+@dataclass(frozen=True)
 class Config:
     supabase_url: str = ""
     supabase_key: str = ""
     extractor: str = "local-ocr"
     hotkey: str = "<ctrl>+<alt>+r"
     providers: tuple[Provider, ...] = field(default_factory=tuple)
+    helper: Helper = field(default_factory=Helper)
+    captures_keep: int = 200  # retained captures (feature 041); 0 keeps none
 
 
 def config_path() -> Path:
@@ -89,10 +104,22 @@ def load_config(path: Path | None = None) -> Config:
         )
     if migrate:
         _seal_api_keys(path, data)
+    h = data.get("helper", {}) or {}
+    env_enabled = os.environ.get("BOSUN_HELPER")
+    helper = Helper(
+        enabled=(env_enabled not in ("0", "false", "off")) if env_enabled is not None
+        else bool(h.get("enabled", True)),
+        base_url=os.environ.get("BOSUN_HELPER_URL", h.get("base_url", Helper.base_url)),
+        model=os.environ.get("BOSUN_HELPER_MODEL", h.get("model", Helper.model)),
+        timeout_s=float(h.get("timeout_s", Helper.timeout_s)),
+    )
+    captures = data.get("captures", {}) or {}
     return Config(
         supabase_url=os.environ.get("BOSUN_SUPABASE_URL", data.get("supabase_url", "")),
         supabase_key=os.environ.get("BOSUN_SUPABASE_KEY", data.get("supabase_key", "")),
         extractor=os.environ.get("BOSUN_EXTRACTOR", data.get("extractor", "local-ocr")),
         hotkey=data.get("hotkey", "<ctrl>+<alt>+r"),
         providers=tuple(providers),
+        helper=helper,
+        captures_keep=max(0, int(captures.get("keep", 200))),
     )

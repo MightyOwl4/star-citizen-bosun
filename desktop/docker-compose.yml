@@ -6,6 +6,10 @@ services:
       context: .
       dockerfile: Dockerfile.dev
     working_dir: /app
+    # the replay harness reaches the host-run vision helper (ollama)
+    # at http://host.docker.internal:11434 (feature 041)
+    extra_hosts:
+      - host.docker.internal:host-gateway
     volumes:
       - .:/app
       - venv:/opt/venv
