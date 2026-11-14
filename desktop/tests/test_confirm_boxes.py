@@ -129,3 +129,30 @@ def test_missing_defaults_tick_only_the_scanned_materials_qualities():
     rows = [MissingRow("iron", 667, 0.5, [], True), MissingRow("copper", 855, 3.0, [], False)]
     assert missing_defaults(rows) == [True, False]
     assert missing_defaults([]) == []
+
+
+def test_regroup_rows_follows_a_quality_fix_and_reuses_the_befores(vocab):
+    """Field, 2026-11-14: an Aluminum box read q968 was fixed to q896 —
+    the pair rows must regroup, the q896 Before (0.75) carried over, the
+    q968 row gone; a box moved onto a 'not in the scan' pair takes that
+    pair's Before and boxes."""
+    from bosun.sync.boxes import BeforeBox, DiffRow, MissingRow
+    from bosun.ui.confirm_boxes import regroup_rows
+
+    wrong, right = box(quality=968, fill=0.491), box(quality=896, fill=0.265)
+    other = box(quality=919)
+    s = screen(wrong, right, other)
+    rows = [DiffRow(IRON, 968, None, 0.491, [wrong]),
+            DiffRow(IRON, 896, 0.75, 0.265, [right], [BeforeBox(1, 0.75, 1, "scan")]),
+            DiffRow(IRON, 919, 0.7, 1.0, [other])]
+    # 664 is a known Iron tier: the edit snaps to the vocabulary
+    missing = [MissingRow(IRON, 664, 0.5, [BeforeBox(1, 0.5, 1, "scan")], True)]
+    assert apply_box_edit(wrong, "quality", "896", vocab) is None
+    out = regroup_rows(rows, missing, s)
+    assert [(r.quality, r.before, r.scanned, r.delta, len(r.boxes)) for r in out] == [
+        (896, 0.75, 0.756, 0.006, 2), (919, 0.7, 1.0, 0.3, 1)]
+    assert [b.fill for b in out[0].before_boxes] == [0.75]
+    assert apply_box_edit(other, "quality", "664", vocab) is None
+    out = regroup_rows(out, missing, s)
+    assert [(r.quality, r.before) for r in out] == [(896, 0.75), (664, 0.5)]
+    assert [b.fill for b in out[1].before_boxes] == [0.5]
