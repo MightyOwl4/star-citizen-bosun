@@ -163,6 +163,7 @@ def test_login_ignores_callbacks_with_wrong_state(tmp_path):
         })
 
     statuses: list[int] = []
+    callers: list[threading.Thread] = []
 
     def fake_browser(url: str) -> None:
         qs = parse_qs(urlparse(url).query)
@@ -177,7 +178,9 @@ def test_login_ignores_callbacks_with_wrong_state(tmp_path):
             statuses.append(httpx.get(f"{redirect}").status_code)
             statuses.append(httpx.get(f"{redirect}&code=real").status_code)
 
-        threading.Thread(target=hostile_then_real, daemon=True).start()
+        t = threading.Thread(target=hostile_then_real, daemon=True)
+        callers.append(t)
+        t.start()
 
     tokens = login(
         "https://x.test", "key", port=0, open_browser=fake_browser,
@@ -185,4 +188,8 @@ def test_login_ignores_callbacks_with_wrong_state(tmp_path):
         timeout_s=10,
     )
     assert tokens.user_id == "u-1"
+    # login returns the moment the real code is exchanged — the caller thread
+    # may not have recorded that last status yet (CI lost the race once)
+    for t in callers:
+        t.join(timeout=5)
     assert statuses == [400, 400, 400, 200]
