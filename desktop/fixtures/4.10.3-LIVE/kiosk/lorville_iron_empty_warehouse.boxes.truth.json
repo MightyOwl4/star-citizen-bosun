@@ -1,0 +1,10 @@
+{
+ "note": "Lorville freight elevator, warehouse panel crop (native scale). Cursor on an EMPTY 1 SCU container the refinery handed over labelled Iron (the known bug): title + capacity, no content row.",
+ "cursor": [575, 340],
+ "scale": 1.0,
+ "material": "IRON",
+ "quality": null,
+ "capacity_scu": 1,
+ "fill_scu": null,
+ "empty": true
+}

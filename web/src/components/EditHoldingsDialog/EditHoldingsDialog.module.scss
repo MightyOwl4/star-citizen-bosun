@@ -63,7 +63,7 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
 .headRow {
@@ -93,7 +93,8 @@
   display: grid;
   grid-template-columns: minmax(9em, 1fr) minmax(9em, 1fr) auto 7.5em;
   align-items: center;
-  gap: var(--space-3);
+  column-gap: var(--space-3);
+  row-gap: 2px; // the boxes line hugs its holding; the list gap separates holdings
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-1);
   border: 1px solid transparent;
@@ -255,4 +256,137 @@
 
   background: var(--danger);
   border-color: var(--danger);
+}
+
+// ---- Boxes disclosure (042) under a material SCU line ----
+.boxes {
+  grid-column: 1 / -1;
+  font-size: 0.82rem;
+}
+
+.boxesSummary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: pointer;
+  color: var(--text-secondary);
+  list-style: revert;
+}
+
+.boxesLabel {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.boxesText {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--text-primary);
+}
+
+// the glyph strip: boxes drawn at letter height, largest first
+.boxesStrip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-primary);
+}
+
+.boxGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.glyph,
+.glyphWide {
+  height: 0.95em;
+  flex: none;
+  display: block;
+}
+
+.glyph {
+  width: 0.95em;
+}
+
+.glyphWide {
+  width: 1.52em;
+}
+
+.boxCount,
+.boxFill {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+}
+
+.boxCount {
+  margin-inline-end: 1px;
+}
+
+.boxFill {
+  margin-inline-start: 2px;
+  color: var(--text-secondary);
+}
+
+.staleChip {
+  @include mixins.chip;
+
+  border-color: var(--warning);
+  color: var(--warning);
+  font-size: 0.72rem;
+}
+
+.boxesBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-1) 0 var(--space-1) var(--space-3);
+}
+
+.boxesHint {
+  color: var(--text-secondary);
+}
+
+.boxLines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.boxLine {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.boxFull,
+.boxAdd,
+.boxClear {
+  @include mixins.btn-ghost;
+
+  padding: 1px var(--space-2);
+  font-size: 0.78rem;
+}
+
+.boxProblem {
+  color: var(--danger);
+  font-size: 0.78rem;
+}
+
+.boxesFoot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.boxesTotal {
+  font-family: var(--font-mono);
+  color: var(--text-secondary);
+  margin-inline-start: auto;
 }

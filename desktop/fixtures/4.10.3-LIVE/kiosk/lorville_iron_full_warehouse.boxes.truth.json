@@ -1,0 +1,10 @@
+{
+ "note": "Lorville freight elevator, warehouse panel crop (1531x1133 of a 5120x2160 frame, native scale). The cursor is not in a screenshot: placed by the corner rule (tooltip top-left ~ 660, 585) on the hovered 970Q Iron tile.",
+ "cursor": [645, 570],
+ "scale": 1.0,
+ "material": "IRON",
+ "quality": 970,
+ "capacity_scu": 1,
+ "fill_scu": 1.0,
+ "empty": false
+}

@@ -40,6 +40,11 @@ class HelperReader:
         return self._client.model
 
     @property
+    def client(self) -> HelperClient:
+        """The endpoint client, for the other readers built on it (042 boxes)."""
+        return self._client
+
+    @property
     def tag(self) -> str:
         return f"{SOURCE}:{self.model}@{PROMPT_VERSION}"
 

@@ -1,0 +1,219 @@
+"""Box sync (042): the scanned pairs and payload, the before-fetch
+filters, the diff, the build stamp rule, and the replace RPC on the
+scan channel — all against a fake transport."""
+
+from __future__ import annotations
+
+import json
+
+import httpx
+import pytest
+
+from bosun.extract.boxes.models import BoxRead, BoxScreen
+from bosun.extract.models import Field, FieldStatus, RefineryScreen
+from bosun.sync.boxes import (
+    build_newer,
+    current_build,
+    current_build_for,
+    diff,
+    fetch_before,
+    patch_of,
+    push_boxes,
+    replace_scanned,
+    scan_payload,
+    scanned_pairs,
+)
+from bosun.sync.client import rest_client
+from bosun.sync.refinery import push_screen
+
+IRON = "f386a33c-ac9a-400a-a7b8-fe1fc7c8d270"
+COPPER = "0f7c2f1e-0000-0000-0000-000000000001"
+LORVILLE = "a1b2c3d4-0000-0000-0000-000000000002"
+USER = "e74d9c8c-0000-0000-0000-000000000000"
+
+
+def ok(v):
+    return Field(v, "" if v is None else str(v), 0.97, FieldStatus.OK if v is not None
+                 else FieldStatus.MISSING, "rapidocr")
+
+
+def box(material=IRON, quality=970, capacity=1, fill=1.0, count=1) -> BoxRead:
+    return BoxRead(material=ok(material), quality=ok(quality), capacity=ok(capacity),
+                   fill=ok(fill), count=ok(count))
+
+
+def screen(*boxes, location=LORVILLE) -> BoxScreen:
+    loc = Field(location, "LORVILLE", 1.0, FieldStatus.OK, "user") if location else None
+    return BoxScreen(loc, "remembered" if location else "none", list(boxes))
+
+
+class FakeRest:
+    def __init__(self, holdings=None, hboxes=None, builds=None, pref=None, rpc_fail=False):
+        self.holdings = holdings or []
+        self.hboxes = hboxes or []
+        self.builds = builds if builds is not None else [{"build": "4.10.3-LIVE.1"}]
+        self.pref = pref
+        self.rpc_fail = rpc_fail
+        self.requests: list[httpx.Request] = []
+
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        assert request.headers.get("authorization") == "Bearer tok"
+        path = request.url.path
+        q = dict(request.url.params)
+        if request.method == "GET" and path.endswith("/holdings"):
+            return httpx.Response(200, json=self.holdings)
+        if request.method == "GET" and path.endswith("/holding_boxes"):
+            return httpx.Response(200, json=self.hboxes)
+        if request.method == "GET" and path.endswith("/game_versions"):
+            return httpx.Response(200, json=self.builds)
+        if request.method == "GET" and path.endswith("/user_settings"):
+            assert q["key"] == "eq.currentPatch"
+            return httpx.Response(200, json=[{"value": self.pref}] if self.pref else [])
+        if request.method == "POST" and path.endswith("/rpc/replace_scanned_boxes"):
+            if self.rpc_fail:
+                return httpx.Response(400, json={"message": "replace_scanned_boxes: empty scan"})
+            body = json.loads(request.content)
+            return httpx.Response(200, json=len(body["p_scan"]))
+        return httpx.Response(404, json={"message": f"unexpected {request.method} {path}"})
+
+
+def client(fake: FakeRest, channel="scan"):
+    return rest_client("https://x.supabase.co", "anon", "tok", channel=channel,
+                       transport=httpx.MockTransport(fake.handler))
+
+
+# ---- scanned side -----------------------------------------------------------
+
+
+def test_scanned_pairs_group_resolved_boxes_and_skip_unresolved():
+    s = screen(box(), box(fill=0.5), box(quality=874), box(material=None))
+    pairs = scanned_pairs(s)
+    assert [(p, len(b)) for p, b in pairs.items()] == [((IRON, 970), 2), ((IRON, 874), 1)]
+
+
+def test_scan_payload_shape_and_rounding():
+    s = screen(box(fill=0.72249, count=3, capacity=4), box(quality=874, fill=1.0))
+    assert scan_payload(s) == [
+        {"material_uuid": IRON, "quality": 970,
+         "boxes": [{"capacity": 4, "fill": 0.722, "count": 3}]},
+        {"material_uuid": IRON, "quality": 874,
+         "boxes": [{"capacity": 1, "fill": 1.0, "count": 1}]},
+    ]
+
+
+def test_scan_payload_refuses_what_the_server_would():
+    with pytest.raises(ValueError, match="not a box size"):
+        scan_payload(screen(box(capacity=None)))
+    with pytest.raises(ValueError, match="does not fit"):
+        scan_payload(screen(box(fill=1.2)))
+    with pytest.raises(ValueError, match="does not fit"):
+        scan_payload(screen(box(fill=None)))
+    with pytest.raises(ValueError, match="count"):
+        scan_payload(screen(box(count=0)))
+
+
+# ---- before + diff ----------------------------------------------------------
+
+
+def test_fetch_before_filters_by_user_location_and_materials():
+    fake = FakeRest(
+        holdings=[{"id": 7, "material_uuid": IRON, "quality": 970, "quantity": "2.000"},
+                  {"id": 8, "material_uuid": IRON, "quality": 517, "quantity": "1.000"},
+                  {"id": 9, "material_uuid": COPPER, "quality": None, "quantity": "3"}],
+        hboxes=[{"holding_id": 7, "capacity_scu": "1", "fill_scu": "1.000", "count": 2,
+                 "source": "scan"}],
+    )
+    with client(fake) as c:
+        before = fetch_before(c, USER, LORVILLE, [(IRON, 970), (COPPER, 500)])
+    assert set(before) == {(IRON, 970)}
+    assert before[(IRON, 970)].quantity == 2.0
+    assert [(b.capacity, b.fill, b.count) for b in before[(IRON, 970)].boxes] == [(1, 1.0, 2)]
+    hq = dict(fake.requests[0].url.params)
+    assert hq["user_id"] == f"eq.{USER}" and hq["location_uuid"] == f"eq.{LORVILLE}"
+    assert hq["unit"] == "eq.scu"
+    assert set(hq["material_uuid"][4:-1].split(",")) == {IRON, COPPER}
+    assert dict(fake.requests[1].url.params)["holding_id"] == "in.(7)"
+    with client(fake) as c:
+        assert fetch_before(c, USER, LORVILLE, []) == {}
+
+
+def test_diff_rows_before_scanned_delta_and_unknown_before():
+    s = screen(box(fill=0.5), box(fill=0.8, count=2), box(quality=874))
+    fake = FakeRest(holdings=[{"id": 7, "material_uuid": IRON, "quality": 970, "quantity": "2"}])
+    with client(fake) as c:
+        before = fetch_before(c, USER, LORVILLE, [(IRON, 970), (IRON, 874)])
+    rows = diff(before, s)
+    assert [(r.quality, r.before, r.scanned, r.delta) for r in rows] == [
+        (970, 2.0, 2.1, 0.1), (874, None, 1.0, 1.0)]
+    assert len(rows[0].boxes) == 2
+    unknown = diff(None, s)
+    assert [r.before for r in unknown] == [None, None]
+
+
+# ---- build stamp ------------------------------------------------------------
+
+
+def test_build_rule_follows_the_web():
+    assert patch_of("4.10.3-LIVE.12660092") == "4.10" and patch_of("4.10") == "4.10"
+    assert build_newer("4.10.3", "4.10.2-LIVE.1") and not build_newer("4.10", "4.10.2")
+    assert not build_newer("junk", "4.10")
+    # no preference: the snapshot
+    assert current_build_for("4.10.2-LIVE.1", "") == "4.10.2-LIVE.1"
+    # same patch, snapshot not behind: the precise snapshot build
+    assert current_build_for("4.10.3-LIVE.9", "4.10.3") == "4.10.3-LIVE.9"
+    # patch day: the snapshot lags, the preference wins
+    assert current_build_for("4.10.2-LIVE.1", "4.10.3") == "4.10.3"
+    assert current_build_for("4.9.0-LIVE.1", "4.10") == "4.10"
+
+
+def test_current_build_reads_snapshot_and_preference():
+    with client(FakeRest()) as c:
+        assert current_build(c, USER) == "4.10.3-LIVE.1"
+    with client(FakeRest(builds=[{"build": "4.10.2-LIVE.1"}], pref="4.10.3")) as c:
+        assert current_build(c, USER) == "4.10.3"
+    with client(FakeRest(builds=[])) as c, pytest.raises(ValueError, match="no game build"):
+        current_build(c, USER)
+
+
+# ---- replace ----------------------------------------------------------------
+
+
+def test_replace_sends_one_rpc_on_the_scan_channel():
+    fake = FakeRest()
+    s = screen(box(fill=0.5), box(quality=874, capacity=4, fill=4, count=3))
+    with client(fake) as c:
+        assert replace_scanned(c, LORVILLE, "4.10.3-LIVE.1", s) == 2
+    req = fake.requests[-1]
+    assert req.headers["x-bosun-channel"] == "scan"
+    body = json.loads(req.content)
+    assert body["p_location_uuid"] == LORVILLE and body["p_recorded_build"] == "4.10.3-LIVE.1"
+    assert body["p_scan"][1]["boxes"] == [{"capacity": 4, "fill": 4.0, "count": 3}]
+
+
+def test_replace_sends_nothing_for_an_empty_scan_and_raises_on_failure():
+    fake = FakeRest()
+    with client(fake) as c, pytest.raises(ValueError, match="nothing scanned"):
+        replace_scanned(c, LORVILLE, "b", screen(box(material=None)))
+    assert fake.requests == []
+    failing = FakeRest(rpc_fail=True)
+    with client(failing) as c, pytest.raises(httpx.HTTPStatusError):
+        replace_scanned(c, LORVILLE, "b", screen(box()))
+
+
+def test_push_boxes_end_to_end_and_its_gates():
+    fake = FakeRest(builds=[{"build": "4.10.2-LIVE.1"}], pref="4.10.3")  # patch day
+    n, build = push_boxes(screen(box()), "https://x.supabase.co", "anon", "tok", USER,
+                          transport=httpx.MockTransport(fake.handler))
+    assert (n, build) == (1, "4.10.3")
+    assert [r.url.path.rsplit("/", 1)[1] for r in fake.requests] == [
+        "game_versions", "user_settings", "replace_scanned_boxes"]
+    with pytest.raises(ValueError, match="location unresolved"):
+        push_boxes(screen(box(), location=None), "u", "k", "tok", USER)
+    with pytest.raises(ValueError, match="not signed in"):
+        push_boxes(screen(box()), "u", "k", "", USER)
+
+
+def test_refinery_push_still_refuses_without_a_token():
+    with pytest.raises(ValueError, match="not signed in"):
+        push_screen(RefineryScreen(station=ok(LORVILLE), panels=[]), "u", "k", "", "")

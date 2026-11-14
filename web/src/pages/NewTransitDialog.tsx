@@ -234,7 +234,7 @@ export function NewTransitDialog({
                     }
                   >
                     {h.unit === 'scu'
-                      ? `${Number(h.quantity).toFixed(2)} SCU`
+                      ? `${formatQty(Number(h.quantity))} SCU`
                       : `×${Number(h.quantity)}`}
                   </button>
                   <input

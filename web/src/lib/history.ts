@@ -21,6 +21,7 @@ export const CHANNELS: readonly Channel[] = [
   'patch',
   'equip',
   'lost',
+  'scan',
 ];
 
 export const CHANNEL_LABEL: Record<Channel, string> = {
@@ -34,6 +35,7 @@ export const CHANNEL_LABEL: Record<Channel, string> = {
   patch: 'patch roll',
   equip: 'equip',
   lost: 'lost',
+  scan: 'scanned',
 };
 
 export interface HistoryRow {

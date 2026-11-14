@@ -1,0 +1,10 @@
+{
+ "note": "Lorville freight elevator, from the 2026-11-13 22:54 field recording (ShadowPlay frame at 4096x1728 = 0.8 of the reference width, video-compressed), crop 1500x800 at offset 1900,700. Player further from the kiosk and off to its side: the tooltip's border leans ~4 % (a row every 25 px), which the finder's straight-run opening used to erase (every shot read 'no tooltip'). Hovered: a 874Q Iron tile at 0.333 SCU. Cursor is the recorded hand pointer, ~18 px up-left of the tooltip's corner (tooltip top-left ~ 349, 282).",
+ "cursor": [329, 265],
+ "scale": 0.8,
+ "material": "IRON",
+ "quality": 874,
+ "capacity_scu": 1,
+ "fill_scu": 0.333,
+ "empty": false
+}

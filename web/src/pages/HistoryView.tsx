@@ -32,6 +32,7 @@ const CHIP_CLASS: Record<Channel, string> = {
   patch: styles.chipPatch,
   equip: styles.chipEquip,
   lost: styles.chipLost,
+  scan: styles.chipScan,
 };
 
 export function HistoryView({ rows, isPending }: { rows: HistoryRow[]; isPending: boolean }) {

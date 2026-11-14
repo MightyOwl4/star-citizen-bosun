@@ -1,12 +1,15 @@
 """Replay CLI (feature 041):
 
-    uv run python -m bosun.replay [--captures DIR] [--fixtures DIR]
-        [--readers ocr,helper,merged] [--helper-url URL] [--model NAME]
-        [--vocab PATH] [--json OUT] [--limit N]
+    uv run python -m bosun.replay [--kind refinery|boxes] [--captures DIR]
+        [--fixtures DIR] [--readers ocr,helper,merged] [--helper-url URL]
+        [--model NAME] [--vocab PATH] [--json OUT] [--limit N]
 
 Scores each reader against the corpus and prints a Markdown table;
 the merged column is the shipping gate (spec 041). Inside the dev
 container the host's ollama is http://host.docker.internal:11434.
+`--kind boxes` (042) scores the tooltip readers per field and the
+tooltip finder's detection rate over retained sweeps and the kiosk
+fixtures (`*.boxes.truth.json`).
 """
 
 from __future__ import annotations
@@ -37,6 +40,7 @@ def _git_sha() -> str:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="bosun.replay")
+    ap.add_argument("--kind", choices=("refinery", "boxes"), default="refinery")
     ap.add_argument("--captures", type=Path, default=None,
                     help="retained captures dir (default ~/.bosun/captures)")
     ap.add_argument("--fixtures", type=Path, default=Path("fixtures"),
@@ -67,6 +71,10 @@ def main(argv: list[str] | None = None) -> int:
     from bosun.ledger.captures import default_captures_dir
 
     captures = args.captures if args.captures is not None else default_captures_dir()
+    if args.kind == "boxes":
+        from bosun.replay.boxes import run_boxes
+
+        return run_boxes(args, config, vocab, captures, _git_sha())
     corpus = load_corpus(captures, args.fixtures, vocab)
     if args.limit:
         corpus = corpus[: args.limit]

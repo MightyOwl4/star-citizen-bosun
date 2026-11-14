@@ -1,0 +1,10 @@
+{
+ "note": "Lorville freight elevator, warehouse panel crop (1800x1180 at offset 2580,640 of a 5120x2160 frame, native scale), player closer to the kiosk than the other two (tile pitch ~380 px, panel slanted ~2 deg). Hovered: the middle-column 970Q Iron tile; the tooltip opens to the right over the rightmost column. Cursor placed by the corner rule (tooltip top-left ~ 1176, 627).",
+ "cursor": [1160, 610],
+ "scale": 1.0,
+ "material": "IRON",
+ "quality": 970,
+ "capacity_scu": 1,
+ "fill_scu": 1.0,
+ "empty": false
+}

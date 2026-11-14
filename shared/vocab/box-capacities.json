@@ -1,0 +1,4 @@
+{
+  "description": "Cargo box capacities in SCU (042 Boxes). The game ships commodities in containers of exactly these sizes; identical boxes (same material, quality, capacity and fill — in practice full ones) stack on one slot, and the refinery often hands over stacked boxes (3 x 4 SCU). A capacity outside this set is a misread by construction, and a fill never exceeds its capacity. User-confirmed 2026-11-12. Canonical here; web imports the file, the desktop keeps a tested copy (extract/boxes/vocab.py) because its container mounts only desktop/.",
+  "capacities_scu": [1, 2, 4, 8, 16, 24, 32]
+}

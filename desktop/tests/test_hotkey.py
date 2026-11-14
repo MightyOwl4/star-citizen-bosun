@@ -53,10 +53,11 @@ class _FakeWinListener:
         self._ok = ok
         self.trigger = None
 
-    def bind(self, mods, vk, on_trigger):
+    def bind(self, mods, vk, on_trigger, hotkey_id=1):
         import threading
 
         self.trigger = on_trigger
+        self.hotkey_id = hotkey_id
         self.registered = threading.Event()
         self.failed = threading.Event()
         (self.registered if self._ok else self.failed).set()

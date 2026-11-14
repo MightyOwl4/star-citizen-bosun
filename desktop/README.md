@@ -150,3 +150,105 @@ order-number false flags, and the one that matters most, *confident
 wrong* cells (wrong and not highlighted). The merged column is the
 shipping gate for turning the helper on by default. Live end-to-end
 test: `BOSUN_HELPER_URL=... uv run pytest -m helper`.
+
+## Box scan (feature 042, experimental)
+
+The freight kiosk (elevator / warehouse) shows your ore as boxes:
+tiles with a quality label (`874Q`) and a stack count (`X1`), and a
+tooltip per hovered tile with the material, the quality, the box
+size and the fill (`Iron · 970 · 1 SCU`). The companion reads that
+into the ledger's box rows (web 0.13.0 "By the box").
+
+**How to scan (two steps).** Open the kiosk and stand square to it
+(activating it locks the camera at the game's distance; you can
+still slide sideways, but a skewed screen is not read), filter to
+ore if you like, then press `Ctrl+Alt+Z` (or the *Collect boxes*
+button): a small *collecting* window opens. Now **hover a box tile and hold
+still for a moment** (or hover it and tap the snapshot key, Left
+Shift by default) — the companion polls where the cursor is and,
+the instant it has rested long enough for the game to draw the
+tooltip, takes ONE frame (a shutter click says so). The tooltip is
+read at once and the line appears in the window ("IRON · q970 · 1
+SCU · full") with a ping; a buzz means no tooltip was read, so hover
+again. Move to the next box, hold still, and so on; nothing is taken
+while the mouse travels. The window counts hovered tiles against the
+grid's labels ("q874: 1 of 4 tiles"). A warehouse taller than the
+screen is scanned in pages: scroll, tap the page key (Right Shift by
+default) or *Next page*, hover on. Press the chord again, or
+*Done*, to end the collection: the shots are re-read together (the
+vision helper joins here) and the *review* dialog opens. Cancel or
+the X discards the shots. Still a passive screenshot anchored by the
+OS cursor position; nothing is sent to the game.
+
+**What it reads.** Each shot's tooltip goes through OCR; shots on
+one tile are voted into one box; with the vision helper running, it
+reads each tile's tooltip once more and the two are merged as for
+refinery captures. The grid's tile labels give the expected number
+of boxes per quality, so the dialog can say "3 of 4 tiles of q874
+hovered". Empty containers (the refinery's empty-box bug) and other
+items' tooltips are skipped and counted, never shown as rows.
+
+**The review dialog.** The kiosk does not name its location, so the
+dialog asks: the last location you confirmed is pre-filled amber
+("last used — check it"), a header read is plain, none is red and
+Confirm stays disabled until you pick one. Below, one row per
+(material, quality) pair — Before (what the ledger holds there) ·
+Scanned · Δ — expandable to its boxes (count × capacity · fill),
+every cell editable, amber when a reader was unsure, red when it
+cannot be pushed. **Confirm REPLACES exactly those pairs at that
+location**; other materials and qualities there are untouched.
+Cancel writes nothing. History shows the rows as *scanned*.
+
+**Hold mode** (`"mode": "hold"`) is the earlier gesture: hold the
+chord and sweep the cursor over the tiles, frames at `fps` until
+release or `max_s`. It has no per-box feedback and costs more OCR;
+kept for anyone who prefers it.
+
+**Captures folder.** A sweep keeps its sharpest frame as
+`<stamp>-sweep.png` plus one tooltip crop per box (`.tip<N>.png`)
+and the usual sidecars, under the same `captures.keep` prune. With
+`"captures": {"evidence": true}` (or `BOSUN_EVIDENCE=1`) it also
+keeps a per-frame log in the `.ocr` sidecar (every shot's cursor,
+page and raw OCR text) and the finder window of every shot that read
+no tooltip (`.miss<N>.png`), and a collection that ends with no box
+keeps its frames too — the debugging corpus; off by default.
+`uv run python -m bosun.replay --kind boxes` scores the tooltip
+readers (material, quality, capacity, fill, empty) and the finder's
+detection rate; `uv run python -m bosun.extract --sweep <dir>` reads
+a dumped sweep headlessly.
+
+Config (`~/.bosun/config.json`, all optional):
+
+```json
+"sweep": {"hotkey": "<ctrl>+<alt>+z", "mode": "snap",
+          "dwell_s": 0.4, "still_px": 4, "move_px": 40,
+          "retry_s": 0.35, "retries": 4, "snap_key": "lshift",
+          "snap_delay_s": 0.2, "page_key": "rshift",
+          "fps": 4, "max_s": 20}
+```
+
+`dwell_s` is how long the cursor must rest before the shot (the
+game needs ~0.3 s to draw the tooltip), `still_px` the hand jitter
+that still counts as resting, `move_px` how far the cursor must
+travel from the last shot before the next can fire (so a tile is
+not shot twice while you read the window). The game often draws the
+tooltip later than the dwell, so a shot whose read finds no tooltip
+is taken again while the cursor stays put (at least `retry_s` after
+the previous one, up to `retries` more times) until one reads
+something — the window keeps one row per rest and updates it, and
+the buzz sounds only when the rest is given up. `snap_key` is the
+**snapshot key**: while collecting, press it to take a shot at once
+wherever the cursor is (`lshift`, `rshift`, `lctrl`, `rctrl`,
+`lalt`, `ralt`, `space`, `capslock`, `tab`; `null` for none). It is
+a key-state poll like the cursor read — no hook, no input. The grab
+comes `snap_delay_s` after the key (the tooltip's chips fade in a
+beat after its panel), and a chord with the Windows key (the
+snipping tool's Win+Shift+S) never counts. `"mode": "snap"` (the
+default) makes the key the only trigger; `"mode": "dwell"` also
+fires by itself when the cursor rests.
+`page_key` is the **page key** (same key names): scrolled the
+warehouse? tap it, or press *Next page* in the window, and hover on
+— the grid is read afresh, its tiles add to the total, and the
+window says "page 2". **Never hover a tile on two pages: the app
+counts it twice, by design** (it reads no scroll position). `fps` /
+`max_s` belong to hold mode.

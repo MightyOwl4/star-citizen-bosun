@@ -115,6 +115,8 @@ export const queryKeys = {
   materials: {
     holdings: (userId: string) => ['materials', userId, 'holdings'] as const,
     compositions: (userId: string) => ['materials', userId, 'compositions'] as const,
+    // box rows under material holdings (042)
+    boxes: (userId: string) => ['materials', userId, 'boxes'] as const,
   },
   // Stash (item holdings) reads the same holdings cache as Materials;
   // only the per-slot ingredient qualities get their own key.

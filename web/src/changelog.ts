@@ -24,6 +24,30 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.13.0',
+    date: '2026-11-14',
+    title: 'By the box',
+    sections: [
+      {
+        heading: 'Boxes',
+        items: [
+          'Materials remember their boxes: behind a material’s quantity you can describe the containers it sits in — "3 × 4 SCU, full", "1 × 1 SCU at 0.722" — from the edit dialog’s new Boxes disclosure. Set total from boxes writes the rows and the summed quantity in one go. Box sizes are the game’s seven (1 to 32 SCU); a fill above the box, a zero count or a size the game does not make are refused before they reach the ledger.',
+          'Stale, never wrong: the quantity stays the truth. A craft, a move or a hand edit changes it as before and simply leaves the box description behind; a holding whose boxes no longer add up shows a stale-since chip in the dialog (date, total, box sum) and the warn glyph in its tier cell. Hover a cell to see its boxes per location. Re-applying the boxes clears it; no boxes described means unboxed, and nothing nags.',
+          'Milli-SCU everywhere: the quantity field steps by 0.001, Logistics cargo chips and transit stock buttons show three places, and the server no longer rounds a saved quantity to two.',
+          'History gains the scanned channel for the desktop companion’s box scan (0.3.0): rows written by a sweep of the freight kiosk say so.',
+        ],
+      },
+      {
+        heading: 'Box scan (desktop companion 0.3.0, experimental)',
+        items: [
+          'Collect boxes at the freight kiosk: open it, press Ctrl+Alt+Z, then hover each box tile and hold still for a moment. The instant the cursor rests long enough for the tooltip to appear, the companion takes one screenshot (a shutter click), reads the tooltip — material, quality, box size, fill — and lists it in a small collecting window with a ping; a buzz means nothing was read. Nothing is taken while the mouse moves, and nothing is sent to the game. Press the chord again to open the review; with the vision helper running each box is read once more and merged, as for refinery captures.',
+          'The grid is the check: tile labels give the expected boxes per quality, so the dialog says "3 of 4 tiles of q874 hovered" rather than quietly writing three. Empty containers (the refinery’s empty-box bug) and other items’ tooltips are skipped and counted.',
+          'Pick the location, then replace: the kiosk does not name where you are, so the dialog pre-fills your last confirmed location in amber and waits until one is picked. Each scanned material and quality shows Before · Scanned · Δ, expandable to the boxes, every cell editable. Confirm replaces exactly those pairs at that location; everything else there is untouched, and Cancel writes nothing.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.12.0',
     date: '2026-11-10',
     title: 'A second pair of eyes',

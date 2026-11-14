@@ -69,3 +69,13 @@ it('prices an empty bucket per SCU and flags unreliable prices with a glyph, not
   expect(screen.getByTitle('UEX total — below your thresholds')).toHaveTextContent('2.37M');
   expect(screen.getAllByTestId('warn-mark')).toHaveLength(1);
 });
+
+it('a stale box description (042) draws the warn glyph with the stale text; sound cells draw none', () => {
+  const perTier = Array.from({ length: 8 }, () => null) as TierTableRow['perTier'][number][];
+  perTier[4] = { quantity: 11.222, qualityValue: 874, hint: 'Everus Harbor: 3 × 4 SCU · full', stale: 'Everus Harbor: boxes stale since 2026-11-10 · total 11.222, boxes 12' };
+  perTier[2] = { quantity: 2, qualityValue: 588, hint: 'MIC-L5: 1 × 2 SCU · full' };
+  render(<TierTable headerLabel="Material" rows={[row({ perTier, total: 13.222 })]} />);
+  expect(screen.getAllByTestId('stale-mark')).toHaveLength(1);
+  expect(screen.getByTestId('stale-mark')).toHaveAttribute('title', 'Everus Harbor: boxes stale since 2026-11-10 · total 11.222, boxes 12');
+  expect(screen.getByText('11.222').closest('td')).toHaveAttribute('title', 'Everus Harbor: 3 × 4 SCU · full');
+});

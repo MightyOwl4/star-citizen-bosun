@@ -49,9 +49,30 @@ class Config:
     supabase_key: str = ""
     extractor: str = "local-ocr"
     hotkey: str = "<ctrl>+<alt>+r"
+    # the box scan (042): the chord toggles a collecting session. "snap"
+    # (default, owner's pick after the third field test) — a shot per tap
+    # of the snapshot key; "dwell" — also one shot each time the cursor
+    # rests on a tile; "hold" — the chord held captures a burst at `fps`
+    sweep_hotkey: str = "<ctrl>+<alt>+z"
+    sweep_mode: str = "snap"
+    sweep_fps: float = 4.0
+    sweep_max_s: float = 20.0
+    dwell_s: float = 0.4
+    dwell_still_px: int = 4
+    dwell_move_px: int = 40
+    dwell_retry_s: float = 0.35
+    dwell_retries: int = 4
+    snap_key: str | None = "lshift"  # the snapshot key while collecting; null = none
+    snap_delay_s: float = 0.2  # the beat between the key and the grab (chips fade in)
+    page_key: str | None = "rshift"  # the page key: scrolled the warehouse; null = none
     providers: tuple[Provider, ...] = field(default_factory=tuple)
     helper: Helper = field(default_factory=Helper)
     captures_keep: int = 200  # retained captures (feature 041); 0 keeps none
+    # extended box-scan evidence (042): a per-frame log in the sidecar and
+    # the finder window of every shot that read no tooltip, kept as crops.
+    # Off by default (space, and nobody needs it but a debugging session);
+    # `"captures": {"evidence": true}` or BOSUN_EVIDENCE=1 turns it on
+    captures_evidence: bool = False
 
 
 def config_path() -> Path:
@@ -114,12 +135,31 @@ def load_config(path: Path | None = None) -> Config:
         timeout_s=float(h.get("timeout_s", Helper.timeout_s)),
     )
     captures = data.get("captures", {}) or {}
+    sweep = data.get("sweep", {}) or {}
     return Config(
         supabase_url=os.environ.get("BOSUN_SUPABASE_URL", data.get("supabase_url", "")),
         supabase_key=os.environ.get("BOSUN_SUPABASE_KEY", data.get("supabase_key", "")),
         extractor=os.environ.get("BOSUN_EXTRACTOR", data.get("extractor", "local-ocr")),
         hotkey=data.get("hotkey", "<ctrl>+<alt>+r"),
+        sweep_hotkey=sweep.get("hotkey", Config.sweep_hotkey),
+        sweep_mode=(sweep.get("mode") if sweep.get("mode") in ("dwell", "hold", "snap")
+                    else Config.sweep_mode),
+        sweep_fps=max(0.5, float(sweep.get("fps", Config.sweep_fps))),
+        sweep_max_s=max(0.5, float(sweep.get("max_s", Config.sweep_max_s))),
+        dwell_s=max(0.1, float(sweep.get("dwell_s", Config.dwell_s))),
+        dwell_still_px=max(0, int(sweep.get("still_px", Config.dwell_still_px))),
+        dwell_move_px=max(0, int(sweep.get("move_px", Config.dwell_move_px))),
+        dwell_retry_s=max(0.1, float(sweep.get("retry_s", Config.dwell_retry_s))),
+        dwell_retries=max(0, int(sweep.get("retries", Config.dwell_retries))),
+        snap_key=((str(sweep["snap_key"]).lower() or None) if sweep.get("snap_key") else None)
+        if "snap_key" in sweep else Config.snap_key,
+        snap_delay_s=max(0.0, float(sweep.get("snap_delay_s", Config.snap_delay_s))),
+        page_key=((str(sweep["page_key"]).lower() or None) if sweep.get("page_key") else None)
+        if "page_key" in sweep else Config.page_key,
         providers=tuple(providers),
         helper=helper,
         captures_keep=max(0, int(captures.get("keep", 200))),
+        captures_evidence=(os.environ["BOSUN_EVIDENCE"] not in ("", "0", "false", "no")
+                           if "BOSUN_EVIDENCE" in os.environ
+                           else bool(captures.get("evidence", False))),
     )

@@ -11,6 +11,7 @@ import {
   type Transit,
 } from '@/lib/api/logistics';
 import { displayMaterialName } from '@/lib/elementCodes';
+import { formatQty } from '@/lib/quantity';
 import type { HoldingRow, TransitCargoRow } from '@/types/materials';
 import type { ItemRow, LocationRow, MaterialRow } from '@/types/crafting';
 import { NewTransitDialog } from './NewTransitDialog';
@@ -56,7 +57,7 @@ export function LogisticsView({
           {cargoName(c)}
           {c.quality !== null && <span className={styles.q}>q{c.quality}</span>}
           <span className={styles.qty}>
-            {c.unit === 'scu' ? `${Number(c.quantity).toFixed(2)} SCU` : `×${Number(c.quantity)}`}
+            {c.unit === 'scu' ? `${formatQty(Number(c.quantity))} SCU` : `×${Number(c.quantity)}`}
           </span>
         </span>
       ))}

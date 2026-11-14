@@ -1,4 +1,4 @@
-import { filterHistory, historyRows, refPath } from '@/lib/history';
+import { CHANNELS, CHANNEL_LABEL, filterHistory, historyRows, refPath } from '@/lib/history';
 import type { PlaceName } from '@/lib/locationNames';
 import type { ItemRow, MaterialRow } from '@/types/crafting';
 import type { HoldingChangeRow } from '@/types/materials';
@@ -118,4 +118,9 @@ it('032: material and commodity changes join with kinds and units, and the kind 
   expect(rows[0].delta).toBe(1.25);
   expect(rows[0].itemUuid).toBeNull();
   expect(filterHistory(rows, { item: null, kind: 'commodity', channel: null, query: '' }).map((r) => r.id)).toEqual([2, 3]);
+});
+
+it('the scan channel (042) is a filter option and reads "scanned"', () => {
+  expect(CHANNELS).toContain('scan');
+  expect(CHANNEL_LABEL.scan).toBe('scanned');
 });

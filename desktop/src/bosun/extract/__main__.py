@@ -2,12 +2,17 @@
 
     uv run python -m bosun.extract <image> [--push] [--extractor ID]
                   [--vocab PATH] [--refresh-vocab] [--helper]
+    uv run python -m bosun.extract --sweep <dir> [--helper] [--location NAME]
 
 Prints the validated RefineryScreen as JSON. --push writes to the
 shared DB (needs BOSUN_SUPABASE_URL/KEY via env or ~/.bosun/config).
 --helper reads with the vision helper in parallel (feature 041) using
 the configured endpoint (BOSUN_HELPER_URL / BOSUN_HELPER_MODEL
 override) and prints the merge report to stderr.
+
+--sweep reads a box sweep (042) from a folder of frames with a
+`frames.json` (the `dump_sweep` shape) and prints the BoxScreen as
+JSON; --location stands in for the remembered last pick.
 """
 
 from __future__ import annotations
@@ -27,7 +32,14 @@ from bosun.vocab import default_cache_path, fetch_vocab, load_vocab, save_vocab
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="bosun.extract")
-    ap.add_argument("image", type=Path)
+    ap.add_argument("image", type=Path, nargs="?")
+    ap.add_argument("--sweep", type=Path, default=None,
+                    help="a box sweep folder (frames + frames.json) instead of an image")
+    ap.add_argument("--location", default=None,
+                    help="with --sweep: the remembered location name")
+    ap.add_argument("--scale", type=float, default=None,
+                    help="with --sweep: UI scale of the frames (1.0 = a native 5120 px "
+                         "frame or a crop of one); default from the frame width")
     ap.add_argument("--push", action="store_true")
     ap.add_argument("--extractor", default=None, help="'local-ocr' or a provider id")
     ap.add_argument("--vocab", type=Path, default=None, help="vocab JSON path override")
@@ -50,6 +62,11 @@ def main(argv: list[str] | None = None) -> int:
     else:
         vocab = load_vocab(vocab_path)
 
+    if args.sweep is not None:
+        return _sweep(args, config, vocab)
+    if args.image is None:
+        print("an image path or --sweep DIR is required", file=sys.stderr)
+        return 2
     img = cv2.imread(str(args.image))
     if img is None:
         print(f"cannot read image: {args.image}", file=sys.stderr)
@@ -87,6 +104,41 @@ def main(argv: list[str] | None = None) -> int:
         counts = push_screen(screen, config.supabase_url, config.supabase_key,
                              tokens.access_token, tokens.user_id)
         print(json.dumps({"pushed": counts}), file=sys.stderr)
+    return 0
+
+
+def _sweep(args, config, vocab) -> int:
+    """Read a dumped sweep headlessly (042). Pushing a sweep is the
+    confirm dialog's job: --push is refused here."""
+    from bosun.capture.sweep import load_sweep
+    from bosun.extract.boxes.pipeline import BoxHelper, read_sweep
+
+    if args.push:
+        print("--push does not apply to a sweep: confirm it in the app", file=sys.stderr)
+        return 2
+    sweep = load_sweep(args.sweep)
+    if not sweep.frames:
+        print(f"no frames in {args.sweep}", file=sys.stderr)
+        return 2
+    remembered = None
+    if args.location:
+        uuid = vocab.stations.get(args.location.strip().upper())
+        if uuid is None:
+            print(f"unknown location: {args.location}", file=sys.stderr)
+            return 2
+        remembered = (args.location.strip().upper(), uuid)
+    helper = None
+    if args.helper:
+        from bosun.extract.helper.health import start_helper
+
+        reader, status = start_helper(config, vocab)
+        print(status.line(), file=sys.stderr)
+        if reader is not None:
+            helper = BoxHelper(reader.client, vocab)
+    outcome = read_sweep(sweep, vocab, helper, remembered=remembered,
+                         helper_timeout_s=config.helper.timeout_s, scale=args.scale)
+    print(outcome.readers_line(), file=sys.stderr)
+    print(json.dumps(outcome.screen.to_dict(), indent=1))
     return 0
 
 

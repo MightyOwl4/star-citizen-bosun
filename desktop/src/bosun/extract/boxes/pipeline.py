@@ -1,0 +1,508 @@
+"""The sweep pipeline (042): frames → tooltips → OCR, one vote per
+tile → helper per tile ‖ merge → empties out → grid counts →
+location → warnings. The headless heart of the box scan, shared by
+the GUI worker, the extract CLI and the replay harness.
+
+Order of reading: every frame's tooltip goes through OCR (cheap: a
+small crop), the OCR reads are clustered by cursor into tiles and
+voted, and only then is the helper asked — once per tile, on the
+voted read's crop, blind to OCR's values. A twenty-second sweep is
+eighty frames and five tiles: five helper calls, not eighty.
+
+The grid (tile labels, stack chips) is read off three frames — the
+sharpest, the first and the last — and the counts take the max per
+quality, since a tooltip hides a label in any one frame and never
+adds one. The location is the header strip when it names a station
+the vocabulary knows, else the remembered last pick, else none; the
+kiosk seen so far prints the placeholder `LOCATION` there.
+
+Seams (`read_frame`, `read_grid`, `helper`) are injectable so the
+pipeline's rules test without the OCR runtime.
+"""
+
+from __future__ import annotations
+
+import copy
+import re
+import time
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeout
+from dataclasses import dataclass, field
+
+import numpy as np
+from rapidfuzz import fuzz
+
+from bosun.capture.sweep import Sweep
+from bosun.extract.boxes.dedupe import dedupe
+from bosun.extract.boxes.merge import merge_box
+from bosun.extract.boxes.models import BoxRead, BoxScreen
+from bosun.extract.boxes.tiles import (
+    PITCH_AT_5120,
+    GridTile,
+    grid_tiles,
+    sharpest,
+    stack_count_near,
+    tile_at,
+    tile_pitch,
+    tile_words,
+    tiles_per_quality,
+)
+from bosun.extract.boxes.tooltip import (
+    OCR,
+    REFERENCE_WIDTH,
+    crop_tooltip,
+    find_tooltip,
+    finder_window,
+    lines_of,
+    read_tooltip,
+)
+from bosun.extract.helper.merge import MergeReport
+from bosun.extract.local_ocr import engine
+from bosun.extract.models import Field, FieldStatus, Quad, WordBox
+from bosun.extract.validate import match_station
+from bosun.vocab import Vocab
+
+#: a cluster is a tile: half a pitch, minus a little, keeps neighbours apart
+CLUSTER_RADIUS_PITCHES = 0.45
+HEADER_WORD = "INVENTORY"
+HEADER_PLACEHOLDER = "LOCATION"
+EXTRACTOR = "boxes"
+
+
+@dataclass
+class TooltipRead:
+    frame_index: int
+    quad: Quad
+    crop: np.ndarray
+    read: BoxRead
+
+
+FrameReader = Callable[[np.ndarray, tuple[int, int], Vocab, float | None], TooltipRead | None]
+GridReader = Callable[[np.ndarray], list[WordBox]]
+
+
+class BoxHelper:
+    """The vision helper as the pipeline sees it: a tag and one read
+    per tooltip crop (fakes in tests share this shape)."""
+
+    def __init__(self, client, vocab: Vocab, *, constrain: bool = True):
+        from bosun.extract.boxes import helper as box_helper
+
+        self._client, self._vocab, self._constrain = client, vocab, constrain
+        self._mod = box_helper
+        self.tag = box_helper.tag(client)
+
+    def read(self, crop: np.ndarray) -> BoxRead:
+        return self._mod.read_tooltip(crop, self._client, self._vocab, constrain=self._constrain)
+
+
+@dataclass
+class SweepOutcome:
+    screen: BoxScreen
+    ocr: dict  # sidecar: the voted OCR reads as read, plus the sweep's shape
+    helper: dict | None = None  # sidecar: the helper's read per tile
+    report: MergeReport | None = None
+    ocr_ms: int = 0
+    helper_ms: int = 0
+    helper_error: str = ""
+    helper_tag: str = ""
+    engaged: bool = False
+    frames: int = 0
+    tooltips: int = 0  # frames a tooltip was found in
+    sharpest_index: int = -1
+    #: one tooltip crop per tile, by the representative read's frame index
+    crops: dict[int, np.ndarray] = field(default_factory=dict)
+    #: the finder window of every frame that read NO tooltip (frame index →
+    #: crop): kept beside the capture so a miss can be replayed
+    misses: dict[int, np.ndarray] = field(default_factory=dict)
+
+    @property
+    def tiles(self) -> int:
+        return sum(self.screen.tiles_per_quality.values())
+
+    def readers_line(self) -> str:
+        """One line for the scan log's ``readers`` column."""
+        bits = [f"ocr {self.ocr_ms / 1000:.1f}s"]
+        if not self.engaged:
+            bits.append("helper off")
+        elif self.helper_error:
+            bits.append(f"{self.helper_tag or 'helper'} FAILED: {self.helper_error}")
+        else:
+            bits.append(f"{self.helper_tag} {self.helper_ms / 1000:.1f}s")
+            if self.report is not None:
+                bits.append(self.report.summary())
+        bits.append(f"{self.tooltips} tooltip{'s' if self.tooltips != 1 else ''} / "
+                    f"{self.tiles} tile{'s' if self.tiles != 1 else ''}")
+        return " · ".join(bits)
+
+    def header_line(self) -> str:
+        """The confirm dialog's provenance header."""
+        if not self.engaged:
+            return "read by OCR only (vision helper off)"
+        if self.helper_error:
+            return f"read by OCR only — helper failed: {self.helper_error}"
+        model = self.helper_tag.split(":", 1)[1].split("@")[0] if ":" in self.helper_tag else ""
+        parts = [f"read by OCR + {model}".rstrip(" +")]
+        if self.report is not None:
+            n = self.report.disagreed
+            parts.append(f"{n} disagreement{'s' if n != 1 else ''}")
+        return " · ".join(parts)
+
+
+def read_frame(frame: np.ndarray, cursor_xy: tuple[int, int], vocab: Vocab,
+               scale: float | None = None) -> TooltipRead | None:
+    """Find, crop and OCR the tooltip beside the cursor, or None."""
+    quad = find_tooltip(frame, cursor_xy, scale)
+    if quad is None:
+        return None
+    crop = crop_tooltip(frame, quad)
+    return TooltipRead(-1, quad, crop, read_tooltip(crop, vocab))
+
+
+def read_sweep(
+    sweep: Sweep,
+    vocab: Vocab,
+    helper: BoxHelper | None = None,
+    *,
+    remembered: tuple[str, str] | None = None,
+    helper_timeout_s: float = 30.0,
+    tiebreak: bool = True,
+    scale: float | None = None,
+    frame_reader: FrameReader = read_frame,
+    grid_reader: GridReader = tile_words,
+) -> SweepOutcome:
+    """Read a sweep. `remembered` is (name, uuid) of the last confirmed
+    location, used when the header names none. Helper failure is a
+    warning, never an error."""
+    frames = sweep.frames
+    if not frames:
+        location, source = _location([], vocab, remembered)
+        screen = BoxScreen(location, source, [], extractor=f"{EXTRACTOR}:{OCR}",
+                           warnings=["no frames captured"])
+        return SweepOutcome(screen=screen, ocr=_ocr_sidecar([], 0, 0, -1, None, 0.0, {}))
+
+    t0 = time.perf_counter()
+    reads: list[TooltipRead] = []
+    frame_log: list[dict] = []  # every frame, found or not: the sidecar's evidence
+    misses: dict[int, np.ndarray] = {}
+    for i, fr in enumerate(frames):
+        tr = frame_reader(fr.img, fr.cursor_xy, vocab, scale)
+        entry = {"frame": i, "page": fr.page, "cursor": list(fr.cursor_xy), "t": round(fr.t, 3)}
+        if tr is None:
+            s = scale if scale is not None else fr.img.shape[1] / REFERENCE_WIDTH
+            x0, y0, x1, y1 = finder_window(fr.img.shape, fr.cursor_xy, s)
+            if x1 - x0 >= 20 and y1 - y0 >= 20:
+                misses[i] = fr.img[y0:y1, x0:x1]
+                entry["window"] = [x0, y0, x1, y1]
+            entry["found"] = False
+            frame_log.append(entry)
+            continue
+        tr.frame_index = i
+        tr.read.frame_index = i
+        tr.read.tile_xy = fr.cursor_xy
+        tr.read.tooltip = tr.quad
+        tr.read.page = fr.page
+        reads.append(tr)
+        r = tr.read
+        entry.update(found=True, tooltip=[list(p) for p in tr.quad], text=r.text,
+                     material=r.material.raw, quality=r.quality.raw,
+                     capacity=r.capacity.raw, fill=r.fill.raw, fill_status=str(r.fill.status),
+                     empty=r.empty)
+        frame_log.append(entry)
+    crops = {tr.frame_index: tr.crop for tr in reads}
+
+    # the grid, per page (042 T15): labels and chips off three frames of
+    # each page (its sharpest, first and last), counts by max within a
+    # page and SUMMED over pages — a scrolled warehouse is more tiles
+    si = sharpest([f.img for f in frames])
+    by_page: dict[int, list[int]] = {}
+    for i, fr in enumerate(frames):
+        by_page.setdefault(fr.page, []).append(i)
+    grid_frames: set[int] = set()
+    for idx in by_page.values():
+        grid_frames |= {idx[sharpest([frames[i].img for i in idx])], idx[0], idx[-1]}
+    grid_words = {i: grid_reader(frames[i].img) for i in sorted(grid_frames)}
+    all_words = [w for ws in grid_words.values() for w in ws]
+    width = frames[0].img.shape[1]
+    fallback = PITCH_AT_5120 * (scale or width / REFERENCE_WIDTH)
+    pitch = tile_pitch(all_words, default=fallback) or fallback
+    # the tooltip's own chips sit inside its quad: not grid labels
+    quads_in = {i: [tr.quad for tr in reads if tr.frame_index == i] for i in grid_words}
+    # the grid's tiles per page, over that page's frames: a label hidden
+    # under the tooltip in one frame counts from another, a chip misread
+    # upward in one frame cannot inflate a tile (the smallest read wins)
+    grid_by_page = {
+        p: grid_tiles([(grid_words[i], quads_in[i]) for i in grid_words if frames[i].page == p],
+                      pitch)
+        for p in sorted(by_page)
+    }
+    tiles_by_page = {p: tiles_per_quality(gt) for p, gt in grid_by_page.items()}
+    tiles = sum_counts(tiles_by_page.values())
+    page_words = {p: [w for i in grid_words if frames[i].page == p for w in grid_words[i]]
+                  for p in by_page}
+    cells_by_page = {p: [t.xy for t in gt] for p, gt in grid_by_page.items()}
+
+    def cell_index(r: BoxRead) -> int | None:
+        return tile_at(cells_by_page.get(r.page, ()), r.tile_xy, pitch) if r.tile_xy else None
+
+    def stack_count(r: BoxRead) -> int | None:
+        i = cell_index(r)
+        if i is not None:
+            return grid_by_page[r.page][i].count
+        words = page_words.get(r.page, all_words)
+        return stack_count_near(words, r.tile_xy, pitch) if r.tile_xy else None
+
+    # tile identity from the grid's cells: two hovers on one tile are one
+    # box; a hover the labels cannot place falls back to the radius
+    def cell_of(r: BoxRead):
+        i = cell_index(r)
+        return None if i is None else (r.page, i)
+
+    voted = dedupe([tr.read for tr in reads], CLUSTER_RADIUS_PITCHES * pitch, stack_count,
+                   cell_of)
+    # a partial box never stacks (identical boxes stack; a partial is
+    # unique), so its tile is one box whatever the chip read — and the
+    # grid's count for that tile follows (field, 2026-11-14: `X1` read as
+    # `X10` made an Agricium box at 0.189 a stack of ten)
+    for r in voted:
+        if _is_partial(r) and (r.count.value or 1) > 1:
+            i = cell_index(r)
+            if i is not None:
+                gt = grid_by_page[r.page][i]
+                grid_by_page[r.page][i] = GridTile(gt.xy, gt.quality, 1)
+            r.count = Field(1, r.count.raw, 1.0, FieldStatus.REPAIRED, "partial")
+    tiles_by_page = {p: tiles_per_quality(gt) for p, gt in grid_by_page.items()}
+    tiles = sum_counts(tiles_by_page.values())
+    ocr_ms = int((time.perf_counter() - t0) * 1000)
+    had_tooltip = any(tr.frame_index == si for tr in reads)
+    outcome = SweepOutcome(
+        screen=BoxScreen(None, "none", []),
+        ocr=_ocr_sidecar(voted, len(frames), len(reads), si, frames[si].cursor_xy, pitch, tiles),
+        ocr_ms=ocr_ms, frames=len(frames), tooltips=len(reads), sharpest_index=si,
+        crops={r.frame_index: crops[r.frame_index] for r in voted if r.frame_index in crops},
+        misses=misses,
+    )
+    outcome.ocr["frame_reads"] = frame_log
+    outcome.ocr["sharpest_had_tooltip"] = had_tooltip
+    outcome.ocr["pages"] = len(by_page)
+    outcome.ocr["tiles_by_page"] = {str(p): {str(q): n for q, n in t.items()}
+                                    for p, t in tiles_by_page.items()}
+    outcome.ocr["grid_by_page"] = {
+        str(p): [{"quality": t.quality, "count": t.count, "xy": [round(t.xy[0]), round(t.xy[1])]}
+                 for t in gt]
+        for p, gt in grid_by_page.items()}
+    warnings: list[str] = []
+
+    # the helper, once per tile, on the voted read's crop
+    if helper is not None:
+        outcome.engaged = True
+        outcome.helper_tag = getattr(helper, "tag", "helper")
+        t1 = time.perf_counter()
+        helper_reads = _helper_reads(helper, outcome.crops, helper_timeout_s, outcome)
+        outcome.helper_ms = int((time.perf_counter() - t1) * 1000)
+        if outcome.helper_error:
+            warnings.append(f"helper {outcome.helper_error} — OCR only")
+        if helper_reads:
+            outcome.helper = {"kind": "boxes",
+                              "boxes": {str(i): r.to_dict() for i, r in helper_reads.items()}}
+            outcome.report = MergeReport()
+            for r in voted:
+                hr = helper_reads.get(r.frame_index)
+                if hr is None:
+                    continue
+                crop = outcome.crops.get(r.frame_index)
+                merge_box(r, hr, outcome.report,
+                          tiebreak=_tiebreaker(crop) if tiebreak and crop is not None else None)
+
+    # another item's tooltip (a sweater, a helmet): no SCU capacity and no
+    # material the vocabulary knows — passed over, never a red row
+    others = [r for r in voted if _is_other_item(r)]
+    boxes = [r for r in voted if not r.empty and not _is_other_item(r)]
+    empties = len(voted) - len(boxes) - len(others)
+    location, source = _location(grid_words.get(si, []), vocab, remembered)
+
+    if not reads:
+        warnings.append(f"no tooltip found in {len(frames)} frame{'s' if len(frames) != 1 else ''}")
+    if empties:
+        warnings.append(f"{empties} empty box{'es' if empties != 1 else ''} skipped")
+    if others:
+        warnings.append(f"{len(others)} other item{'s' if len(others) != 1 else ''} skipped "
+                        "(not boxes)")
+    warnings += _coverage_warnings(boxes, tiles)
+    _doubt_stacks_over_the_tiles(boxes, tiles)
+
+    helped = outcome.engaged and not outcome.helper_error
+    outcome.screen = BoxScreen(
+        location=location, location_source=source, boxes=boxes, tiles_per_quality=tiles,
+        empties_skipped=empties, others_skipped=len(others),
+        extractor=f"{EXTRACTOR}:{OCR}" + ("+helper" if helped else ""),
+        warnings=warnings,
+    )
+    return outcome
+
+
+def _is_partial(r: BoxRead) -> bool:
+    """A box with less in it than it holds (a full box is fill == capacity)."""
+    cap, fill = r.capacity.value, r.fill.value
+    return cap is not None and fill is not None and float(fill) < float(cap) - 0.0005
+
+
+def _is_other_item(r: BoxRead) -> bool:
+    return r.material.value is None and r.capacity.value is None and not r.empty
+
+
+def _helper_reads(helper: BoxHelper, crops: dict[int, np.ndarray], timeout_s: float,
+                  outcome: SweepOutcome) -> dict[int, BoxRead]:
+    """One read per crop on a single worker, each waited for `timeout_s`;
+    the first failure stops the asking (a hung endpoint must not hold
+    the sweep for tiles × timeout) and OCR stands for the rest."""
+    reads: dict[int, BoxRead] = {}
+    if not crops:
+        return reads
+    pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="bosun-helper")
+    futures = {i: pool.submit(helper.read, crop) for i, crop in crops.items()}
+    pool.shutdown(wait=False)
+    for i, fut in futures.items():
+        try:
+            reads[i] = fut.result(timeout=timeout_s)
+        except FutureTimeout:
+            outcome.helper_error = f"timed out after {timeout_s:.0f} s"
+        except Exception as e:  # transport, HTTP, JSON — all non-fatal
+            outcome.helper_error = f"{type(e).__name__}: {str(e)[:100]}"
+        if outcome.helper_error:
+            for other in futures.values():
+                other.cancel()
+            break
+    return reads
+
+
+def _tiebreaker(crop: np.ndarray) -> Callable[[Quad], str | None]:
+    """A third opinion on a disputed number: the zoomed digit re-read
+    (tesseract when present, else rapidocr at 6×) over the crop."""
+    def third(bbox: Quad) -> str | None:
+        try:
+            text, _conf = engine.reread_digits(crop, bbox, "decimal")
+        except Exception:
+            return None
+        return text or None
+
+    return third
+
+
+def sum_counts(counts) -> dict[int, int]:
+    """Tiles per quality added up over pages."""
+    out: dict[int, int] = {}
+    for c in counts:
+        for q, n in c.items():
+            out[q] = out.get(q, 0) + n
+    return dict(sorted(out.items()))
+
+
+def _ocr_sidecar(voted: list[BoxRead], frames: int, tooltips: int, si: int,
+                 cursor, pitch: float, tiles: dict[int, int]) -> dict:
+    return {
+        "kind": "boxes",
+        "boxes": [copy.deepcopy(r).to_dict() for r in voted],
+        "frames": frames,
+        "tooltips": tooltips,
+        "sharpest": si,
+        "sharpest_cursor": list(cursor) if cursor else None,
+        "pitch": round(pitch, 1),
+        "tiles_per_quality": {str(k): v for k, v in tiles.items()},
+    }
+
+
+def _doubt_stacks_over_the_tiles(boxes: list[BoxRead], tiles: dict[int, int]) -> None:
+    """A stack chip misread (`X1` → `X7` at the kiosk's distorted edge,
+    2026-11-14) pushes a quality past its tile count: every count above
+    one of that quality turns amber, the chip being the likely culprit."""
+    hovered: dict[int, int] = {}
+    for b in boxes:
+        if b.quality.value is not None:
+            hovered[b.quality.value] = hovered.get(b.quality.value, 0) + (b.count.value or 1)
+    for b in boxes:
+        q = b.quality.value
+        if (q in tiles and hovered.get(q, 0) > tiles[q] and (b.count.value or 1) > 1
+                and b.count.status == FieldStatus.OK):
+            b.count.status = FieldStatus.LOW_CONF
+
+
+def _coverage_warnings(boxes: list[BoxRead], tiles: dict[int, int]) -> list[str]:
+    hovered: dict[int, int] = {}
+    for b in boxes:
+        q = b.quality.value
+        if q is None:
+            continue
+        hovered[q] = hovered.get(q, 0) + (b.count.value or 1)
+    out = []
+    for q, n in tiles.items():
+        h = hovered.get(q, 0)
+        if h < n:
+            out.append(f"{h} of {n} tile{'s' if n != 1 else ''} of q{q} hovered")
+        elif h > n:
+            out.append(f"{h} boxes hovered, {n} tile{'s' if n != 1 else ''} of q{q}")
+    for q in sorted(set(hovered) - set(tiles)):
+        out.append(f"q{q} hovered, no tile label read")
+    return out
+
+
+# ---- location ----------------------------------------------------------------
+
+
+def header_location(words: list[WordBox], vocab: Vocab) -> Field[str] | None:
+    """The name after `PERSONAL INVENTORY -` when the strip carries one
+    the vocabulary knows; None for the `LOCATION` placeholder, a
+    missing strip or an unknown name."""
+    lines = lines_of(words)
+    for n, line in enumerate(lines):
+        texts = [w.text for w in line]
+        hit = next((i for i, t in enumerate(texts)
+                    if fuzz.partial_ratio(t.upper(), HEADER_WORD) >= 85), None)
+        if hit is None:
+            continue
+        # the name follows on the line (sometimes fused to the word) or sits
+        # below it, as a run of words with no gap wider than two letter heights
+        anchor = line[hit]
+        gap = anchor.height * 2
+        fused = re.split(r"INVENT\w*", anchor.text, maxsplit=1, flags=re.IGNORECASE)
+        parts = [fused[1]] if len(fused) > 1 else []
+        parts += [w.text for w in _run(line[hit + 1:], anchor.right, gap)]
+        text = " ".join(parts).strip(" -–—:")
+        if not text and n + 1 < len(lines):
+            below = lines[n + 1]
+            if abs(below[0].cy - anchor.cy) <= anchor.height * 3:
+                first = next((w for w in below if abs(w.left - line[0].left) <= gap * 1.5), None)
+                if first is not None:
+                    run = [first, *_run(below[below.index(first) + 1:], first.right, gap)]
+                    text = " ".join(w.text for w in run).strip(" -–—:")
+        if not text or text.upper() == HEADER_PLACEHOLDER:
+            return None
+        conf = min(w.conf for w in line)
+        f = Field(None, text, conf, FieldStatus.LOW_CONF, OCR)
+        match_station(f, vocab)
+        return f if f.value else None
+    return None
+
+
+def _run(words: list[WordBox], right: float, gap: float) -> list[WordBox]:
+    """The leading words that follow one another with no gap wider than `gap`."""
+    out = []
+    for w in words:
+        if w.left - right > gap:
+            break
+        out.append(w)
+        right = w.right
+    return out
+
+
+def _location(words: list[WordBox], vocab: Vocab,
+              remembered: tuple[str, str] | None) -> tuple[Field[str] | None, str]:
+    f = header_location(words, vocab) if words else None
+    if f is not None:
+        f.source = "header"
+        return f, "header"
+    if remembered:
+        name, uuid = remembered
+        return Field(uuid, name, 1.0, FieldStatus.OK, "remembered"), "remembered"
+    return None, "none"
