@@ -207,6 +207,40 @@ export function CapturePage() {
         gets wrong to the Discord.
       </p>
 
+      <h2 className={styles.helperHeading}>
+        Box scan
+        <span className={styles.experimental}>experimental</span>
+      </h2>
+      <p>
+        The freight kiosk shows your ore as boxes; Bosun reads them into
+        the ledger&rsquo;s box rows. Open the kiosk, press Ctrl+Alt+Z,
+        then <strong>hover each box tile and tap Left Shift</strong> (or
+        hover each box tile and hold still, in dwell mode): the companion
+        takes one screenshot (a shutter click), reads the tooltip
+        (material, quality, box size, fill) and lists it in a small
+        collecting window with a ping; a shot that reads nothing is
+        retried by itself while the cursor stays. A tall warehouse is
+        scanned in pages: scroll, tap Right Shift, hover on. It is still
+        a passive capture anchored by where Windows says the cursor is
+        and whether a key is down; nothing is sent to the game. The
+        grid&rsquo;s tile labels count whether you hovered them all.
+        Press the chord again when done.
+      </p>
+      <p>
+        The kiosk does not name its location, so the confirm dialog
+        asks: your last confirmed location is pre-filled amber for you
+        to check, and Confirm waits until one is picked. The dialog
+        shows every scanned material and quality with what the ledger
+        holds there, what was scanned and the difference, expandable to
+        the boxes themselves. <strong>Confirm replaces exactly those
+        pairs at that location</strong> &mdash; everything else there
+        stays &mdash; and History shows the rows as <em>scanned</em>.
+        Cancel writes nothing. Empty containers (the refinery&rsquo;s
+        empty-box bug) are skipped and counted. Experimental: it has
+        read one kiosk at Lorville so far; bring other kiosks&rsquo;
+        screenshots to the Discord.
+      </p>
+
       <h2>What it will never do</h2>
       <p>
         No memory reading, no injection, no hooks, no input automation —

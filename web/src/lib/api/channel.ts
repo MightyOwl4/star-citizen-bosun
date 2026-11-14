@@ -16,7 +16,8 @@ export type Channel =
   | 'uncraft'
   | 'patch'
   | 'equip'
-  | 'lost';
+  | 'lost'
+  | 'scan';
 
 export type RefKind = 'trade' | 'transit' | 'craft';
 

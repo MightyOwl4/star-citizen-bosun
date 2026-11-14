@@ -22,6 +22,10 @@ export interface TierCell {
   verdict?: 'full' | 'none' | 'part';
   /** tooltip for the cell (explains the verdict: "exposes 1.2 of 1.7") */
   hint?: string;
+  /** boxes (042) no longer add up to the holding: the warn glyph with
+   * this as its tooltip — the cell stays as it is, the description is
+   * what went stale */
+  stale?: string;
   /** kiosk vs UEX bucket totals + the user's worth-the-trip verdict.
    * With `quantity` 0 the cell is a priced, empty bucket: it renders
    * the per-SCU pair instead of totals (024). `unreliable` draws the
@@ -144,7 +148,14 @@ export function TierTable({
                             </span>
                           )}
                           {cell.quantity > 0 ? (
-                            <span className={styles.qty}>{formatQty(cell.quantity)}</span>
+                            <span className={styles.qty}>
+                              {formatQty(cell.quantity)}
+                              {cell.stale && (
+                                <span className={styles.warnMark} title={cell.stale} data-testid="stale-mark">
+                                  <WarnIcon />
+                                </span>
+                              )}
+                            </span>
                           ) : (
                             <span
                               className={styles.zero}

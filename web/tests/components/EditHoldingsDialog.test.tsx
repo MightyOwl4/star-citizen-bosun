@@ -6,8 +6,19 @@ const del = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }));
 vi.mock('@/lib/api/materials', () => ({ useSetHolding: () => set, useDeleteHolding: () => del }));
 const lost = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }));
 vi.mock('@/lib/api/history', () => ({ useWriteOff: () => lost }));
+const boxesApi = vi.hoisted(() => ({
+  data: new Map<number, unknown[]>(),
+  set: { mutateAsync: vi.fn(async () => 13.444), isPending: false },
+}));
+vi.mock('@/lib/api/boxes', () => ({
+  useHoldingBoxes: () => ({ data: boxesApi.data }),
+  useSetHoldingBoxes: () => boxesApi.set,
+}));
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  boxesApi.data = new Map();
+});
 
 const IRON = [
   { id: 1, item: 'Iron', place: 'Everus Harbor', quantity: 1.74, quality: 874, unit: 'scu' as const },
@@ -34,6 +45,17 @@ it('a line goes dirty as you type, grows Save, and Save all wakes up; zero is no
   fireEvent.click(screen.getByRole('button', { name: /Save all \(1\)/ }));
   await screen.findByRole('button', { name: /Save all/ });
   expect(set.mutateAsync).toHaveBeenCalledWith({ id: 1, quantity: 2, quality: 900 });
+});
+
+it('SCU lines take milli-SCU: a box fill of 0.722 saves as typed (042)', async () => {
+  render(<EditHoldingsDialog title="Iron" holdings={IRON} allowQuality qualityOptions={[1000, 900, 874, 500, 0]} onClose={() => {}} />);
+  const qty = screen.getByLabelText('quantity at Everus Harbor') as HTMLInputElement;
+  expect(qty.step).toBe('0.001');
+  expect(qty.min).toBe('0.001');
+  fireEvent.change(qty, { target: { value: '0.722' } });
+  fireEvent.click(screen.getByRole('button', { name: /Save all \(1\)/ }));
+  await screen.findByRole('button', { name: /Save all/ });
+  expect(set.mutateAsync).toHaveBeenCalledWith({ id: 1, quantity: 0.722, quality: 874 });
 });
 
 it('a quality off the band is offered only as what it already is', () => {
@@ -100,4 +122,78 @@ it('a line follows its holding when it changes underneath (a write-off), unless 
     <EditHoldingsDialog title="P8" holdings={[{ id: 9, item: 'P8-SC SMG q947', place: 'MIC-L5', quantity: 3, quality: 947, unit: 'count' }]} allowLost onClose={() => {}} />,
   );
   expect((screen.getByLabelText('quantity at MIC-L5') as HTMLInputElement).value).toBe('5');
+});
+
+// ---- Boxes (042) ----
+const box = (p: Record<string, unknown>) => ({
+  id: 1, holding_id: 1, capacity_scu: 4, fill_scu: 4, count: 1, source: 'manual', written_at: '2026-11-08T10:00:00Z',
+  ...p,
+});
+
+it('the Boxes disclosure appears on SCU material lines only, and reads the stored boxes', () => {
+  boxesApi.data = new Map([[1, [box({ count: 3 }), box({ id: 2, capacity_scu: 1, fill_scu: 0.722 })]]]);
+  const { unmount } = render(
+    <EditHoldingsDialog title="Iron" holdings={[{ ...IRON[0], quantity: 12.722 }]} allowQuality allowBoxes qualityOptions={[900, 874]} onClose={() => {}} />,
+  );
+  // drawn as glyphs; the exact text is the strip's label and each group's hover
+  expect(screen.getByLabelText('3 × 4 SCU · full, 1 × 1 SCU · 0.722')).toBeInTheDocument();
+  expect(screen.getByTitle('3 × 4 SCU · full')).toHaveTextContent('3×4');
+  expect(screen.getByTitle('1 × 1 SCU · 0.722')).toHaveTextContent('0.722');
+  expect(screen.queryByText(/stale since/)).toBeNull();
+  unmount();
+
+  // no flag (commodities, stash) → no disclosure; count units never get one
+  render(<EditHoldingsDialog title="Iron" holdings={IRON} allowQuality qualityOptions={[900, 874]} onClose={() => {}} />);
+  expect(screen.queryByText('Boxes')).toBeNull();
+});
+
+it('a holding that moved on after its boxes were written shows the stale chip with both numbers', () => {
+  boxesApi.data = new Map([[1, [box({ count: 3 }), box({ id: 2, capacity_scu: 1, fill_scu: 0.722, written_at: '2026-11-10T09:00:00Z' })]]]);
+  render(
+    <EditHoldingsDialog title="Iron" holdings={[{ ...IRON[0], quantity: 11.222 }]} allowQuality allowBoxes qualityOptions={[900, 874]} onClose={() => {}} />,
+  );
+  expect(screen.getByText('stale since 2026-11-10 · total 11.222, boxes 12.722')).toBeInTheDocument();
+  // Set total is live even without edits: the fix IS re-applying the boxes
+  expect(screen.getByRole('button', { name: 'Set total from boxes' })).toBeEnabled();
+});
+
+it('add a box line, fill it, set the total: the RPC gets the rounded specs', async () => {
+  render(
+    <EditHoldingsDialog title="Iron" holdings={IRON} allowQuality allowBoxes qualityOptions={[900, 874]} onClose={() => {}} />,
+  );
+  // two SCU lines → two disclosures; work in the first (Everus Harbor)
+  expect(screen.getAllByText('unboxed')).toHaveLength(2);
+  expect(screen.queryByRole('button', { name: 'Set total from boxes' })).toBeNull();
+  fireEvent.click(screen.getAllByRole('button', { name: '+ box' })[0]);
+  fireEvent.change(screen.getByLabelText('box count 1 at Everus Harbor'), { target: { value: '3' } });
+  fireEvent.change(screen.getByLabelText('box size 1 at Everus Harbor'), { target: { value: '4' } });
+  // the full toggle follows the size: 1 SCU full → 4 SCU full
+  expect((screen.getByLabelText('box fill 1 at Everus Harbor') as HTMLInputElement).value).toBe('4');
+  fireEvent.click(screen.getAllByRole('button', { name: '+ box' })[0]);
+  fireEvent.change(screen.getByLabelText('box fill 2 at Everus Harbor'), { target: { value: '0.7224' } });
+  expect(screen.getByText('= 12.722 SCU')).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Set total from boxes' }));
+  await screen.findByRole('button', { name: 'Set total from boxes' });
+  expect(boxesApi.set.mutateAsync).toHaveBeenCalledWith({
+    holdingId: 1,
+    boxes: [
+      { capacity: 4, fill: 4, count: 3 },
+      { capacity: 1, fill: 0.7224, count: 1 },
+    ],
+  });
+});
+
+it('an overfilled box blocks Set total and says why; removing the last line offers Clear boxes', () => {
+  boxesApi.data = new Map([[1, [box({})]]]);
+  render(
+    <EditHoldingsDialog title="Iron" holdings={[{ ...IRON[0], quantity: 4 }]} allowQuality allowBoxes qualityOptions={[900, 874]} onClose={() => {}} />,
+  );
+  fireEvent.change(screen.getByLabelText('box fill 1 at Everus Harbor'), { target: { value: '4.5' } });
+  expect(screen.getByText('fill 4.5 exceeds a 4 SCU box')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Set total from boxes' })).toBeDisabled();
+
+  fireEvent.click(screen.getByRole('button', { name: 'remove box 1 at Everus Harbor' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Clear boxes' }));
+  expect(boxesApi.set.mutateAsync).toHaveBeenCalledWith({ holdingId: 1, boxes: [] });
 });

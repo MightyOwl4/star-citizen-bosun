@@ -55,6 +55,21 @@ export interface HoldingSlotQualityRow {
   quality: number;
 }
 
+/**
+ * A box line under a material holding (042): `count` identical boxes
+ * of `capacity_scu`, each holding `fill_scu`. Absence = unboxed; a
+ * holding whose quantity no longer equals sum(count × fill) is stale.
+ */
+export interface HoldingBoxRow {
+  id: number;
+  holding_id: number;
+  capacity_scu: number;
+  fill_scu: number;
+  count: number;
+  source: 'scan' | 'manual';
+  written_at: string;
+}
+
 export interface CompositionRow {
   holding_id: number;
   material_uuid: string;

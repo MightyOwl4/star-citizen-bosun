@@ -152,7 +152,8 @@
 .chipCraft,
 .chipPatch,
 .chipEquip,
-.chipLost {
+.chipLost,
+.chipScan {
   @include mixins.chip;
 
   font-size: 0.72rem;
@@ -187,6 +188,11 @@
 .chipLost {
   border-color: var(--danger);
   color: var(--danger);
+}
+
+.chipScan {
+  border-color: var(--accent-ledger);
+  color: var(--accent-ledger);
 }
 
 .refLink {

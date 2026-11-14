@@ -4,16 +4,16 @@ import { EditHoldingsDialog } from '@/components/EditHoldingsDialog/EditHoldings
 import { PencilIcon } from '@/components/Icons/Icons';
 import { ElementTile } from '@/components/ElementTile/ElementTile';
 import { TierTable, type TierCell, type TierTableRow } from '@/components/TierTable/TierTable';
+import { useHoldingBoxes, type BoxesByHolding } from '@/lib/api/boxes';
 import type { CraftingMaterialRow } from '@/lib/api/materials';
+import { boxesNote } from '@/lib/boxes';
 import { displayMaterialName, elementCodeFor } from '@/lib/elementCodes';
 import { resolveScanSignature } from '@/lib/scanSignatures';
 import { tierIndexFor } from '@/lib/quality';
-import { formatQty } from '@/lib/quantity';
+import { formatQty, round3 } from '@/lib/quantity';
 import type { LocationRow, MaterialRow } from '@/types/crafting';
 import type { QualityTierRow } from '@/types/materials';
 import styles from './CraftingMaterialsView.module.scss';
-
-const round3 = (n: number) => Math.round(n * 100) / 100;
 
 /**
  * The "do I have THAT?" table (002b): ship & hand mineables with
@@ -42,6 +42,9 @@ export function CraftingMaterialsView({
   aside?: ReactNode;
 }) {
   const [dialogRow, setDialogRow] = useState<CraftingMaterialRow | null>(null);
+  // box rows (042) ride the tier cells as hover text + stale marks
+  const boxes = useHoldingBoxes().data;
+  const name = (uuid: string) => locationsByUuid.get(uuid)?.name ?? '(unknown location)';
   const [editRow, setEditRow] = useState<CraftingMaterialRow | null>(null);
   const [cardMaterial, setCardMaterial] = useState<MaterialRow | null>(null);
   // refined uuid → its raw ore form (mining scalars live there)
@@ -108,7 +111,7 @@ export function CraftingMaterialsView({
                     onOpenCard={() => setCardMaterial(r.material)}
                   />
                 ),
-                perTier: r.perTier,
+                perTier: withBoxes(r.perTier, r.entries, boxes, name),
                 total: r.total,
                 reservedTotal: r.reservedTotal,
                 hardTotal: r.hardTotal,
@@ -141,6 +144,7 @@ export function CraftingMaterialsView({
       {dialogRow && (
         <LocationsDialog
           row={dialogRow}
+          boxes={boxes}
           locationsByUuid={locationsByUuid}
           onOpenCard={() => setCardMaterial(dialogRow.material)}
           onClose={() => setDialogRow(null)}
@@ -164,6 +168,7 @@ export function CraftingMaterialsView({
               unit: editRow.unit,
             }))}
           allowQuality
+          allowBoxes
           qualityOptions={(() => {
             // the gradation ladder lives on the RAW ore form (as the
             // element card resolves it); q0 shop stock is not a craft band
@@ -230,6 +235,7 @@ function PinIcon() {
 function locationRows(
   row: CraftingMaterialRow,
   locationsByUuid: Map<string, LocationRow>,
+  boxes: BoxesByHolding | undefined,
 ): TierTableRow[] {
   const byLocation = new Map<string, { perTier: (TierCell | null)[]; total: number }>();
   for (const e of row.entries) {
@@ -253,20 +259,48 @@ function locationRows(
     .map(([uuid, rec]) => ({
       key: uuid,
       header: name(uuid),
-      perTier: rec.perTier,
+      perTier: withBoxes(
+        rec.perTier,
+        row.entries.filter((e) => e.locationUuid === uuid),
+        boxes,
+        name,
+      ),
       total: rec.total,
       unit: row.unit,
     }));
 }
 
+/** the cells with their box annotations (042): hover text listing the
+ * boxes per location, the stale text where the holding moved on */
+function withBoxes(
+  perTier: (TierCell | null)[],
+  entries: CraftingMaterialRow['entries'],
+  boxes: BoxesByHolding | undefined,
+  name: (uuid: string) => string,
+): (TierCell | null)[] {
+  if (!boxes || boxes.size === 0) return perTier;
+  return perTier.map((cell, t) => {
+    if (!cell) return cell;
+    const note = boxesNote(
+      entries
+        .filter((e) => e.quality !== null && tierIndexFor(e.quality) === t)
+        .map((e) => ({ place: name(e.locationUuid), quantity: e.quantity, rows: boxes.get(e.holdingId) ?? [] })),
+    );
+    if (!note.hint && !note.stale) return cell;
+    return { ...cell, hint: [cell.hint, note.hint].filter(Boolean).join('\n') || undefined, stale: note.stale };
+  });
+}
+
 function LocationsDialog({
   row,
   locationsByUuid,
+  boxes,
   onOpenCard,
   onClose,
 }: {
   row: CraftingMaterialRow;
   locationsByUuid: Map<string, LocationRow>;
+  boxes: BoxesByHolding | undefined;
   onOpenCard: () => void;
   onClose: () => void;
 }) {
@@ -304,7 +338,7 @@ function LocationsDialog({
             ✕
           </button>
         </header>
-        <TierTable headerLabel="Location" headerLabelCompact="Loc." rows={locationRows(row, locationsByUuid)} />
+        <TierTable headerLabel="Location" headerLabelCompact="Loc." rows={locationRows(row, locationsByUuid, boxes)} />
         <p className={styles.dialogTotal}>
           {formatQty(row.total)} {unitLabel} total
         </p>

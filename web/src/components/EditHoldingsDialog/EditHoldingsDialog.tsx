@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useDeleteHolding, useSetHolding } from '@/lib/api/materials';
 import { useWriteOff } from '@/lib/api/history';
 import { LostDialog } from '@/components/LostDialog/LostDialog';
+import { BoxesPanel } from './BoxesPanel';
 import { formatQty } from '@/lib/quantity';
 import styles from './EditHoldingsDialog.module.scss';
 
@@ -52,6 +53,7 @@ export function EditHoldingsDialog({
   allowQuality = false,
   qualityOptions,
   allowLost = false,
+  allowBoxes = false,
   onClose,
 }: {
   title: string;
@@ -64,6 +66,9 @@ export function EditHoldingsDialog({
   qualityOptions?: number[];
   /** items only (031): a unit the game took is declared lost, not deleted */
   allowLost?: boolean;
+  /** materials only (042): SCU lines get a Boxes disclosure — the
+   * container rows behind the quantity, and "Set total from boxes" */
+  allowBoxes?: boolean;
   onClose: () => void;
 }) {
   const set = useSetHolding();
@@ -185,8 +190,8 @@ export function EditHoldingsDialog({
                     className={styles.field}
                     type="number"
                     inputMode="decimal"
-                    min={r.h.unit === 'scu' ? 0.01 : 1}
-                    step={r.h.unit === 'scu' ? 0.01 : 1}
+                    min={r.h.unit === 'scu' ? 0.001 : 1}
+                    step={r.h.unit === 'scu' ? 0.001 : 1}
                     value={r.d.qty}
                     aria-label={`quantity at ${r.h.place}`}
                     disabled={busy}
@@ -263,6 +268,15 @@ export function EditHoldingsDialog({
                     <TrashIcon />
                   </button>
                 </span>
+                {allowBoxes && r.h.unit === 'scu' && (
+                  <BoxesPanel
+                    holdingId={r.h.id}
+                    place={r.h.place}
+                    quantity={r.h.quantity}
+                    disabled={busy}
+                    onError={setError}
+                  />
+                )}
               </li>
             ))}
           </ul>

@@ -30,7 +30,7 @@ vi.mock('@/lib/supabase/client', () => {
       {
         id: 11, transit_id: 1,
         material_uuid: 'aaaaaaaa-0000-4000-8000-000000000001',
-        item_uuid: null, quality: 681, quantity: 0.76, unit: 'scu',
+        item_uuid: null, quality: 681, quantity: 0.722, unit: 'scu',
         recorded_build: '4.9.0',
       },
     ],
@@ -89,7 +89,8 @@ it('renders active transits with cargo and closed history', async () => {
   expect(screen.getAllByText(/Ruin Station/).length).toBeGreaterThan(0);
   expect(screen.getByText('Stileron')).toBeInTheDocument();
   expect(screen.getByText('q681')).toBeInTheDocument();
-  expect(screen.getByText('0.76 SCU')).toBeInTheDocument();
+  // milli-SCU: a box fill of 0.722 is shown as read, never rounded to 0.72 (042)
+  expect(screen.getByText('0.722 SCU')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: /complete/i })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: /discard/i })).toBeInTheDocument();
 

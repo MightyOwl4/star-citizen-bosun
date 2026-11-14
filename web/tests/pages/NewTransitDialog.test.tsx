@@ -115,7 +115,7 @@ it('the kind switch narrows the stock and clicking the active kind clears back t
 it('the name filter narrows; a loaded row it would hide stays pinned and still counts', () => {
   mount();
   // load all Agricium by clicking its stock number
-  fireEvent.click(screen.getByRole('button', { name: '2.00 SCU' }));
+  fireEvent.click(screen.getByRole('button', { name: '2 SCU' }));
   fireEvent.change(screen.getByLabelText('filter stock by name'), { target: { value: 'wid' } });
   expect(screen.getByText('WiDoW')).toBeInTheDocument();
   expect(screen.queryByText('Karna Rifle')).toBeNull();
