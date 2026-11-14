@@ -30,6 +30,13 @@
 - Gems scan as pieces: the kiosk's 1 mSCU containers stacked ×13 are
   13 gems in the ledger, not 0.013 SCU (migration 00082 lets a scanned
   pair carry a quantity without boxes).
+- A tile's stack chip the frame-scale OCR misses (`X 3` read as `EX`,
+  or not at all) gets a zoomed second look where the chip must be. A
+  gem whose chip still does not read shows "? pieces" and asks for
+  the count rather than pushing one gem; the collecting line says
+  "?? pcs" for a gem, and the tray says "80 pieces", not boxes.
+- A push the server refuses now shows the server's reason (such as
+  "a scanned pair needs at least one box") instead of a bare 400.
 - Fixing a box's material or quality in the review regroups the pairs
   on the spot, so the Before and Δ columns stay true to what will be
   pushed.

@@ -146,6 +146,12 @@ class BoxSession:
         name = name_of.get(r.material.value, r.material.raw or "?") if r.material.value \
             else (r.material.raw or "?")
         q = f"q{r.quality.value}" if r.quality.value is not None else "q?"
+        flags = [n for n, f in r.fields() if n != "count" and f.value is None]
+        tail = f" · ⚠ {', '.join(flags)} unread" if flags else ""
+        if r.pieces:
+            # a gem: the stack size is the tile's label, read at review
+            # (user 2026-11-14: "0 SCU · full" for a gem confuses)
+            return f"{name} · {q} · ?? pcs{tail}"
         cap = f"{int(r.capacity.value)} SCU" if r.capacity.value is not None else "? SCU"
         if r.fill.value is None:
             fill = "?"
@@ -153,8 +159,6 @@ class BoxSession:
             fill = "full"
         else:
             fill = f"{float(r.fill.value):.3f}".rstrip("0").rstrip(".")
-        flags = [n for n, f in r.fields() if n != "count" and f.value is None]
-        tail = f" · ⚠ {', '.join(flags)} unread" if flags else ""
         return f"{name} · {q} · {cap} · {fill}{tail}"
 
     # ---- progress ------------------------------------------------------

@@ -8,10 +8,14 @@ import cv2
 import numpy as np
 
 from bosun.extract.boxes.tiles import (
+    GridTile,
+    chip_box,
     count_tiles,
     grid_tiles,
     merge_counts,
     quality_labels,
+    reread_chip,
+    second_look,
     sharpest,
     stack_chips,
     stack_count_near,
@@ -162,3 +166,44 @@ def test_a_label_with_a_speck_after_its_q_or_its_q_under_a_tooltip_still_reads()
         (510, 2685), (698, 3351), (510, 2345)]
     # no quad to end at: the bare digits are not labels
     assert [lb.quality for lb in quality_labels(ws)] == [510, 510]
+
+
+def test_an_unread_chip_gets_a_zoomed_second_look():
+    """Field 2026-11-14 (Dolivine gems, two `X 3` tiles): whole-frame OCR
+    read the chips as `EX` or not at all. The chip's spot is known from
+    the label; a zoomed crop there reads it; a frame whose tooltip covers
+    the spot is skipped; the first frame that reads settles it."""
+    p = 350
+    img = np.zeros((700, 1050, 3), np.uint8)
+    lb = (40.0, 310.0)
+    x0, y0, x1, y1 = chip_box(lb, p)
+    assert x0 < 40 + 0.65 * p < x1 and y0 < 310 - 0.8 * p < y1
+    shapes = []
+
+    def reader(crop):
+        shapes.append(crop.shape)
+        return [word("X 3", 10, 10, 60, 30)]
+
+    assert reread_chip(img, lb, p, reader) == 3
+    assert shapes[0][0] == 3 * (y1 - max(0, y0)) and shapes[0][1] == 3 * (x1 - x0)
+    assert reread_chip(img, lb, p, lambda c: [word("EX", 10, 10, 40, 30)]) is None
+    split = [word("X", 10, 10, 20, 30), word("3", 40, 10, 20, 30)]
+    assert reread_chip(img, lb, p, lambda c: split) == 3
+    assert reread_chip(img, lb, p, lambda c: []) is None
+
+    tiles = [GridTile(lb, 886, 1), GridTile((40.0 + p, 310.0), 577, 1),
+             GridTile((40.0 + 2 * p, 310.0), 577, 2, True)]
+    covering = ((x0 - 5.0, y0 - 5.0), (x1 + 5.0, y0 - 5.0),
+                (x1 + 5.0, y1 + 5.0), (x0 - 5.0, y1 + 5.0))
+    calls = []
+
+    def r3(crop):
+        calls.append(1)
+        return [word("X3", 10, 10, 40, 30)]
+
+    out = second_look(tiles, [(img, [covering]), (img, [])], p, r3)
+    assert [(t.quality, t.count, t.read) for t in out] == [(886, 3, True), (577, 3, True),
+                                                           (577, 2, True)]
+    assert len(calls) == 2  # tile 1 from the second frame only; tile 2 from the first
+    still = second_look(tiles, [(img, [])], p, lambda c: [])
+    assert [(t.count, t.read) for t in still] == [(1, False), (1, False), (2, True)]

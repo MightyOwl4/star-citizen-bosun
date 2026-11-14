@@ -41,9 +41,11 @@ def describe_box(b: BoxRead) -> str:
     """'3 × 4 SCU · full' / '1 × 1 SCU · 0.722' / '? × ? SCU · ?'."""
     cap = b.capacity.value
     fill = b.fill.value
-    count = b.count.value or 1
     if b.pieces:
-        return f"{count} piece{'s' if count != 1 else ''}"
+        if b.count.value is None:
+            return "? pieces"
+        return f"{b.count.value} piece{'s' if b.count.value != 1 else ''}"
+    count = b.count.value or 1
     cap_s = f"{int(cap)} SCU" if cap is not None else "? SCU"
     if fill is None:
         fill_s = "?"
@@ -338,8 +340,11 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
             top.setText(3, fmt_qty(row.scanned))
             top.setText(4, (f"{row.delta:+.3f}".rstrip("0").rstrip(".") if before_known else "?"))
             if row.boxes and all(b.pieces for b in row.boxes):
-                n = sum(int(b.count.value or 1) for b in row.boxes)
-                top.setText(5, f"{n} piece{'s' if n != 1 else ''}")
+                if any(b.count.value is None for b in row.boxes):
+                    top.setText(5, "? pieces")
+                else:
+                    n = sum(int(b.count.value) for b in row.boxes)
+                    top.setText(5, f"{n} piece{'s' if n != 1 else ''}")
             else:
                 top.setText(5, f"{len(row.boxes)} box{'es' if len(row.boxes) != 1 else ''}")
             for c in range(len(COLS)):
@@ -359,7 +364,8 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
                          else b.material.raw,
                          str(b.quality.value) if b.quality.value is not None else b.quality.raw,
                          "", "", "",
-                         str(b.count.value or 1),
+                         str(b.count.value) if b.count.value is not None
+                         else (b.count.raw or "?"),
                          "piece" if b.pieces
                          else str(int(b.capacity.value)) if b.capacity.value is not None
                          else b.capacity.raw,

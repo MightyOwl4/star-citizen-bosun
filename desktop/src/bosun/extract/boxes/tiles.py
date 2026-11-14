@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from statistics import median
 
@@ -26,7 +26,7 @@ import cv2
 import numpy as np
 
 from bosun.extract.local_ocr import engine
-from bosun.extract.models import WordBox
+from bosun.extract.models import Quad, WordBox
 
 # the Q reads as Q, O or — on a whole 5120 px frame, where the label is
 # small — as 0 ("8740"). A bare number is never a label, so the trailing
@@ -48,6 +48,12 @@ PITCH_AT_5120 = 350.0
 CHIP_DX = (0.25, 1.15)
 CHIP_DY = (-1.2, -0.35)
 CHIP_EXPECTED = (0.65, -0.8)
+# the chip's second look: a crop this big (half-sizes, in pitches) at the
+# expected spot, zoomed, read alone — frame-scale OCR reads the small
+# grey-on-grey `X 3` as `EX` or not at all (Dolivine gems, 2026-11-14:
+# 1 of 8 chips read whole-frame, 5 of 6 at 3×)
+CHIP_HALF = (0.2, 0.12)
+CHIP_ZOOM = 3
 
 
 @dataclass(frozen=True)
@@ -128,6 +134,7 @@ class GridTile:
     xy: tuple[float, float]
     quality: int
     count: int
+    read: bool = False  # the count is a chip read, not the one-box default
 
 
 def grid_tiles(frames: Iterable[tuple[Iterable[WordBox], Sequence]],
@@ -152,9 +159,69 @@ def grid_tiles(frames: Iterable[tuple[Iterable[WordBox], Sequence]],
             else:
                 seen.append([x, y, 1, Counter({lb.quality: 1}),
                              [ch.count] if ch is not None and ch.count is not None else []])
-    tiles = [GridTile((e[0], e[1]), e[3].most_common(1)[0][0], min(e[4]) if e[4] else 1)
+    tiles = [GridTile((e[0], e[1]), e[3].most_common(1)[0][0], min(e[4]) if e[4] else 1,
+                      bool(e[4]))
              for e in seen]
     return sorted(tiles, key=lambda t: (round(t.xy[1] / pitch), t.xy[0]))
+
+
+def chip_box(label_xy: tuple[float, float], pitch: float) -> tuple[int, int, int, int]:
+    """Where a tile's stack chip is, from its quality label: (x0, y0, x1, y1)."""
+    cx, cy = label_xy[0] + CHIP_EXPECTED[0] * pitch, label_xy[1] + CHIP_EXPECTED[1] * pitch
+    hw, hh = CHIP_HALF[0] * pitch, CHIP_HALF[1] * pitch
+    return int(cx - hw), int(cy - hh), int(cx + hw), int(cy + hh)
+
+
+def reread_chip(img: np.ndarray, label_xy: tuple[float, float], pitch: float,
+                reader: Callable[[np.ndarray], list[WordBox]] | None = None) -> int | None:
+    """The stack chip read alone, zoomed, at its expected spot; None
+    when nothing there reads as `X n`."""
+    x0, y0, x1, y1 = chip_box(label_xy, pitch)
+    h, w = img.shape[:2]
+    x0, y0, x1, y1 = max(0, x0), max(0, y0), min(w, x1), min(h, y1)
+    if x1 - x0 < 8 or y1 - y0 < 8:
+        return None
+    crop = cv2.resize(img[y0:y1, x0:x1], None, fx=CHIP_ZOOM, fy=CHIP_ZOOM,
+                      interpolation=cv2.INTER_CUBIC)
+    words = (reader or engine.run_rapidocr)(crop)
+    text = "".join(w.text for w in sorted(words, key=lambda w: w.cx)).replace(" ", "")
+    m = STACK_RE.match(text)
+    if not m:
+        return None
+    digits = m.group(1).translate(_LOOKALIKES)
+    n = int(digits) if digits.isdigit() else None
+    return n if n is not None and 1 <= n <= MAX_STACK else None
+
+
+def second_look(tiles: Iterable[GridTile],
+                frames: Sequence[tuple[np.ndarray, Sequence[Quad]]], pitch: float,
+                reader: Callable[[np.ndarray], list[WordBox]] | None = None) -> list[GridTile]:
+    """The tiles again, each unread chip given a zoomed second look over
+    the frames (sharpest first; a frame whose tooltip covers the chip is
+    skipped), the first frame that reads it settling it. A tile that
+    still does not read stays unread — the one-box default, flagged
+    downstream when the tile is gems."""
+    out = []
+    for t in tiles:
+        if t.read:
+            out.append(t)
+            continue
+        box = chip_box(t.xy, pitch)
+        n = None
+        for img, quads in frames:
+            if any(_overlaps(box, q) for q in quads):
+                continue
+            n = reread_chip(img, t.xy, pitch, reader)
+            if n is not None:
+                break
+        out.append(GridTile(t.xy, t.quality, n, True) if n is not None else t)
+    return out
+
+
+def _overlaps(box: tuple[int, int, int, int], quad: Quad) -> bool:
+    xs = [p[0] for p in quad]
+    ys = [p[1] for p in quad]
+    return box[0] < max(xs) and box[2] > min(xs) and box[1] < max(ys) and box[3] > min(ys)
 
 
 def tiles_per_quality(tiles: Iterable[GridTile]) -> dict[int, int]:

@@ -15,7 +15,7 @@ preference names a newer patch (patch day: the snapshot lags).
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 
 import httpx
@@ -45,8 +45,27 @@ def scanned_pairs(screen: BoxScreen) -> dict[Pair, list[BoxRead]]:
 def box_total(boxes: list[BoxRead]) -> float:
     """SCU over the boxes — or pieces, when the reads are pieces (a gem's
     tile `X13` is 13 gems, whatever its 0.001 SCU fill says)."""
-    return round(sum((b.count.value or 1) * (1 if b.pieces else round(float(b.fill.value or 0), 3))
+    def n(b: BoxRead) -> int:
+        if b.count.value is not None:
+            return int(b.count.value)
+        return 0 if b.pieces else 1  # a gem's unread count is unknown; a box is one
+
+    return round(sum(n(b) * (1 if b.pieces else round(float(b.fill.value or 0), 3))
                      for b in boxes), 3)
+
+
+def tally(boxes: Iterable[BoxRead]) -> str:
+    """The scan in words for the push notification: "80 boxes",
+    "80 pieces", or both when the kiosk showed both (user, 2026-11-14:
+    gems are not boxes, the tray said "80 boxes" of Aphorite)."""
+    n_boxes = sum(int(b.count.value or 1) for b in boxes if not b.pieces)
+    n_pieces = sum(int(b.count.value or 1) for b in boxes if b.pieces)
+    parts = []
+    if n_boxes or not n_pieces:
+        parts.append(f"{n_boxes} box{'es' if n_boxes != 1 else ''}")
+    if n_pieces:
+        parts.append(f"{n_pieces} piece{'s' if n_pieces != 1 else ''}")
+    return ", ".join(parts)
 
 
 def scan_payload(screen: BoxScreen) -> list[dict]:
@@ -270,8 +289,21 @@ def replace_scanned(client: httpx.Client, location_uuid: str, build: str,
     if delete:
         body["p_delete"] = [{"material_uuid": m, "quality": q} for m, q in delete]
     resp = client.post("/rpc/replace_scanned_boxes", json=body)
-    resp.raise_for_status()
+    if resp.is_error:
+        # PostgREST puts the function's RAISE text in the body; the
+        # generic httpx line hid "needs at least one box" from the user
+        # (field 2026-11-14: prod a migration behind the app)
+        raise httpx.HTTPStatusError(_rpc_error(resp), request=resp.request, response=resp)
     return int(resp.json())
+
+
+def _rpc_error(resp: httpx.Response) -> str:
+    try:
+        j = resp.json()
+        message = j.get("message") if isinstance(j, dict) else None
+    except ValueError:
+        message = None
+    return f"{resp.status_code} from replace_scanned_boxes: {message or resp.text[:160]}"
 
 
 def push_boxes(screen: BoxScreen, supabase_url: str, supabase_key: str, auth_token: str,

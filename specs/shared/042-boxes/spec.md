@@ -358,6 +358,21 @@ park the reader. Tasks 1 to 3 below do not wait for the spike.
   carry `quantity` and an empty `boxes` — the holding is written, its
   boxes cleared). The helper reads the 1 mSCU as 1 SCU; that is not a
   dispute. The game's box sizes stay the seven; a gem is never a box.
+- **A stack chip the frame misses (user, 2026-11-14 12:57, Dolivine,
+  two `X 3` tiles):** whole-frame OCR at 5120 px read the small
+  grey-on-grey chips once as `X3`, twice as `EX`, five times not at
+  all; the unread chip's one-box default pushed three gems as one,
+  confidently. The chip's spot is known from the tile's label
+  (`CHIP_EXPECTED`), so an unread chip gets a second look: a crop
+  there, zoomed 3×, read alone — 5 of 6 labelled chips read at 0.92
+  (the sixth only because a one-frame pitch put the crop off; the
+  sweep's pitch is over all grid frames). Sharpest frame first, a
+  frame whose tooltip covers the spot skipped, the first frame that
+  reads settles it. Still unread, an ORE tile stays one box (boxes
+  never stack); a GEM tile's count is unknown — the review shows
+  "? pieces" with the count cell red, asking for it, rather than
+  pushing one gem. The collecting line says "?? pcs" for a gem: the
+  stack size is the review's to read, not the tooltip's.
 - **A label's Q under the tooltip (same session):** the hovered tile's
   own tooltip starts ~28 px right of the cursor, and with the cursor
   on the right part of a tile the next tile's label `698Q` loses its

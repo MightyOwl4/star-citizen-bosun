@@ -52,7 +52,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     )
     from bosun.ledger.db import connect, default_ledger_path, log_scan, recent_scans
     from bosun.state import last_box_location, remember_box_location
-    from bosun.sync.boxes import diff, fetch_before, missing_rows, push_boxes
+    from bosun.sync.boxes import diff, fetch_before, missing_rows, push_boxes, tally
     from bosun.sync.client import rest_client
     from bosun.sync.refinery import push_screen
     from bosun.ui.collect_boxes import CollectWindow
@@ -408,12 +408,12 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
             raise
         remember_box_location(screen.location.raw, screen.location.value)
         cue("pushed")
-        boxes = sum(b.count.value or 1 for b in screen.boxes)
+        what = tally(screen.boxes)
         tray.notify("Bosun — boxes replaced",
-                    f"{n} material/quality pair{'s' if n != 1 else ''}, {boxes} boxes "
+                    f"{n} material/quality pair{'s' if n != 1 else ''}, {what} "
                     f"at {screen.location.raw}")
         record("sweep", "pushed", station=screen.location.raw, yield_rows=n,
-               detail=f"{boxes} boxes · build {build}")
+               detail=f"{what} · build {build}")
 
     def on_sweep_read_done(outcome, capture_path, rows, before_known: bool, missing) -> None:
         path_str = str(capture_path) if capture_path else ""

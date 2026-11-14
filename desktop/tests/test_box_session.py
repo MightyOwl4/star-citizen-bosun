@@ -163,3 +163,12 @@ def test_the_grid_is_read_off_the_first_shots_and_a_later_shot_corrects_a_misrea
     s.add_shot(img(), A, 2.0)
     s.add_shot(img(), A, 3.0)  # a fourth shot reads no grid (GRID_READS = 3)
     assert len(s._grid_frames[1]) == 3
+
+
+def test_a_gems_line_says_pieces_not_scu(vocab):
+    """User 2026-11-14: "BERADOM · q881 · 0 SCU · full" for a gem; the
+    stack size is the tile's label, read at review."""
+    tiles = Tiles({A: ocr_read(quality=881, capacity=0.001, fill=0.001)})
+    s = BoxSession(vocab, frame_reader=tiles, grid_reader=lambda im: GRID)
+    a = s.add_shot(img(), A, 0.5)
+    assert a.status == BOX and a.line == "IRON · q881 · ?? pcs"

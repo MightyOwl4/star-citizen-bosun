@@ -24,6 +24,7 @@ from bosun.sync.boxes import (
     replace_scanned,
     scan_payload,
     scanned_pairs,
+    tally,
 )
 from bosun.sync.client import rest_client
 from bosun.sync.refinery import push_screen
@@ -270,3 +271,27 @@ def test_pieces_total_by_count_and_push_as_a_quantity_without_boxes():
         scan_payload(screen(gems[0], box(quality=348)))
     with pytest.raises(ValueError, match="count"):
         scan_payload(screen(box(quality=348, capacity=0.001, fill=0.001, count=0)))
+
+
+def test_a_push_failure_says_what_the_server_said():
+    """Field 2026-11-14: prod a migration behind the app answered 400
+    "a scanned pair needs at least one box"; the dialog showed httpx's
+    generic line. The RAISE text is the error."""
+    def refusing(request):
+        return httpx.Response(400, json={"code": "P0001", "message":
+                              "replace_scanned_boxes: a scanned pair needs at least one box"})
+    c = rest_client("https://x.supabase.co", "anon", "tok", channel="scan",
+                    transport=httpx.MockTransport(refusing))
+    with c, pytest.raises(httpx.HTTPStatusError,
+                          match="400 from replace_scanned_boxes: .*at least one box"):
+        replace_scanned(c, LORVILLE, "b", screen(box()))
+
+
+def test_the_tally_says_pieces_for_gems():
+    """User 2026-11-14: the tray said "80 boxes" of Aphorite gems."""
+    gem = box(quality=348, capacity=0.001, fill=0.001, count=13)
+    more = box(quality=523, capacity=0.001, fill=0.001, count=67)
+    assert tally([box(count=3), box(count=1)]) == "4 boxes"
+    assert tally([gem, more]) == "80 pieces"
+    assert tally([box(), gem]) == "1 box, 13 pieces"
+    assert tally([]) == "0 boxes"

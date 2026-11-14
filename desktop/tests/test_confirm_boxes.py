@@ -173,3 +173,10 @@ def test_a_piece_describes_and_passes_as_pieces():
     assert describe_box(gem) == "13 pieces"
     assert box_problem(gem) is None
     assert box_problem(box(capacity=0.001, fill=0.001, count=0)) is not None
+
+
+def test_a_gem_with_an_unread_chip_asks_for_its_count():
+    """Field 2026-11-14: `X 3` unread, three Dolivine pushed as one."""
+    gem = box(capacity=0.001, fill=0.001, count=None)
+    assert describe_box(gem) == "? pieces"
+    assert box_problem(gem) == "count must be a positive whole number"
