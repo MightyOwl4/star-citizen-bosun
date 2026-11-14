@@ -115,11 +115,12 @@ def test_apply_box_edits(vocab):
 
 def test_pair_total_and_coverage_note():
     assert pair_total([box(fill=0.5), box(fill=0.8, count=2)]) == 2.1
-    s = screen(warnings=["1 of 2 tiles of q874 hovered", "2 empty boxes skipped"])
-    assert coverage_note(s, 874) == "1 of 2 tiles of q874 hovered"
+    s = screen(box(quality=874), warnings=["2 empty boxes skipped"])
+    s.tiles_per_quality = {874: 2}
+    assert coverage_note(s, 874) == "1 of 2 tiles of q874 hovered"  # live, not the warnings
     assert coverage_note(s, 970) is None
-    s = screen(warnings=["q517 hovered, no tile label read"])
-    assert coverage_note(s, 517) is not None
+    s = screen(box(quality=517))
+    assert coverage_note(s, 517) == "q517 hovered, no tile label read"
 
 
 def test_missing_defaults_tick_only_the_scanned_materials_qualities():
@@ -156,3 +157,21 @@ def test_regroup_rows_follows_a_quality_fix_and_reuses_the_befores(vocab):
     out = regroup_rows(out, missing, s)
     assert [(r.quality, r.before) for r in out] == [(896, 0.75), (664, 0.5)]
     assert [b.fill for b in out[1].before_boxes] == [0.5]
+
+
+def test_coverage_is_live_after_a_quality_fix(vocab):
+    """Both q896 boxes read q968; fixed, the q896 pair covers its two
+    tiles and the stale '0 of 2 tiles' amber goes with the q968 line."""
+    from bosun.ui.confirm_boxes import live_coverage, refresh_warnings
+
+    a, b = box(quality=968, fill=0.491), box(quality=968, fill=0.265)
+    s = screen(a, b, warnings=["helper off — OCR only", "0 of 2 tiles of q896 hovered",
+                               "q968 hovered, no tile label read"])
+    s.tiles_per_quality = {896: 2}
+    assert coverage_note(s, 896) == "0 of 2 tiles of q896 hovered"
+    assert apply_box_edit(a, "quality", "896", vocab) is None
+    assert apply_box_edit(b, "quality", "896", vocab) is None
+    assert live_coverage(s) == []
+    assert coverage_note(s, 896) is None
+    assert refresh_warnings(s) == ["helper off — OCR only"]
+    assert s.warnings == ["helper off — OCR only"]

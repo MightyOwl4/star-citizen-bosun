@@ -329,7 +329,7 @@ def read_sweep(
     if others:
         warnings.append(f"{len(others)} other item{'s' if len(others) != 1 else ''} skipped "
                         "(not boxes)")
-    warnings += _coverage_warnings(boxes, tiles)
+    warnings += coverage_warnings(boxes, tiles)
     _doubt_stacks_over_the_tiles(boxes, tiles)
 
     helped = outcome.engaged and not outcome.helper_error
@@ -428,7 +428,9 @@ def _doubt_stacks_over_the_tiles(boxes: list[BoxRead], tiles: dict[int, int]) ->
             b.count.status = FieldStatus.LOW_CONF
 
 
-def _coverage_warnings(boxes: list[BoxRead], tiles: dict[int, int]) -> list[str]:
+def coverage_warnings(boxes: list[BoxRead], tiles: dict[int, int]) -> list[str]:
+    """The tile-count warnings: hovered boxes per quality against the
+    grid's tiles. Pure, so the review can recompute it after an edit."""
     hovered: dict[int, int] = {}
     for b in boxes:
         q = b.quality.value

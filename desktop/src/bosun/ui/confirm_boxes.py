@@ -16,6 +16,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from bosun.extract.boxes.models import BoxRead, BoxScreen
+from bosun.extract.boxes.pipeline import coverage_warnings
 from bosun.extract.boxes.vocab import CAPACITIES_SCU, snap_capacity
 from bosun.extract.models import Field, FieldStatus
 from bosun.extract.validate import match_material, match_station, parse_float, snap_quality
@@ -185,10 +186,33 @@ def pair_total(boxes: list[BoxRead]) -> float:
     return box_total(boxes)
 
 
+def live_coverage(screen: BoxScreen) -> list[str]:
+    """The tile-count warnings for the boxes AS THEY STAND — recomputed
+    after an edit, so a pair whose boxes were fixed to the right quality
+    stops carrying a stale '0 of 2 tiles' (field, 2026-11-14)."""
+    resolved = [b for b in screen.boxes if b.material.value is not None
+                and b.quality.value is not None]
+    return coverage_warnings(resolved, screen.tiles_per_quality)
+
+
+_COVERAGE_LINE = re.compile(
+    r"^(\d+ of \d+ tiles? of q\d+ hovered|\d+ boxes hovered, \d+ tiles? of q\d+"
+    r"|q\d+ hovered, no tile label read)$"
+)
+
+
+def refresh_warnings(screen: BoxScreen) -> list[str]:
+    """The screen's warnings with the coverage lines replaced by live
+    ones; the screen keeps the result (what gets retained on confirm)."""
+    kept = [w for w in screen.warnings if not _COVERAGE_LINE.match(w)]
+    screen.warnings[:] = kept + live_coverage(screen)
+    return screen.warnings
+
+
 def coverage_note(screen: BoxScreen, quality: int) -> str | None:
-    """The tile-count warning that concerns this quality, if any."""
+    """The live tile-count warning that concerns this quality, if any."""
     pattern = re.compile(rf"\bq{quality}\b")
-    return next((w for w in screen.warnings if pattern.search(w)), None)
+    return next((w for w in live_coverage(screen) if pattern.search(w)), None)
 
 
 # ---- the dialog -----------------------------------------------------------------
@@ -402,6 +426,7 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
         'not in the scan' pair the edit now covers drops off that list."""
         rows[:] = regroup_rows(rows, missing, screen)
         populate(rows)
+        paint_warnings()
         now = set(scanned_pairs(screen))
         for m, it in gone_items:
             it.setHidden((m.material, m.quality) in now)
@@ -507,10 +532,16 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
               context=Qt.ShortcutContext.WidgetShortcut)
 
     # ---- warnings + legend
-    if screen.warnings:
-        warn = QLabel("⚠ " + " · ".join(screen.warnings))
-        warn.setWordWrap(True)
-        layout.addWidget(warn)
+    warn = QLabel()
+    warn.setWordWrap(True)
+    layout.addWidget(warn)
+
+    def paint_warnings() -> None:
+        lines = refresh_warnings(screen)
+        warn.setText("⚠ " + " · ".join(lines))
+        warn.setVisible(bool(lines))
+
+    paint_warnings()
 
     def swatch(word: str, color: QColor) -> str:
         c = color
