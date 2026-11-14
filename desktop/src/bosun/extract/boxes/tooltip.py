@@ -55,6 +55,7 @@ CROP_ZOOM = 2.0
 # 021217: 27–29 px; the bottom row's 31 px failed a 30-px margin for 45
 # shots in a row). The margin is generous; the ranking still prefers the
 # panel nearest the expected corner
+PREFER_LONGER = True  # the whole border over an icon-cut segment (see find_tooltip)
 CORNER_EXPECTED = 22
 CURSOR_MARGIN = 80
 
@@ -111,17 +112,29 @@ def _contours(mask: np.ndarray) -> list:
 
 
 def _runs(mask: np.ndarray, bridge: tuple[int, int], length: tuple[int, int],
-          tilt: int = 1) -> np.ndarray:
+          tilt: int = 1, thin: int | None = None) -> np.ndarray:
     """Long runs in one direction: close small gaps, then open away
     everything shorter than `length`. A slanted one-pixel line never
     has `length` pixels on one row (a 4 % lean drops a row every 25
     px), so the mask is first thickened ACROSS the run direction by
     `tilt` px: the band then holds a straight run of `length` as long
-    as the lean is under tilt/length."""
+    as the lean is under tilt/length. With `thin`, anything thicker
+    than that across the run direction is taken out FIRST: a bright
+    ore icon touching the tooltip's top border merged with it into one
+    49-px blob and the border was lost as "not a line" (field,
+    2026-11-14, ten misses on one tile)."""
     rect = cv2.MORPH_RECT
+    horizontal = length[0] >= length[1]
+    if thin is not None:
+        # three times the line width: a tooltip's bright header band (~15 px)
+        # and a blurred far edge (~13 px) must survive; the icon blob was 49
+        fat = 3 * thin + 1
+        across = (1, fat) if horizontal else (fat, 1)
+        blobs = cv2.morphologyEx(mask, cv2.MORPH_OPEN, cv2.getStructuringElement(rect, across))
+        mask = cv2.bitwise_and(mask, cv2.bitwise_not(blobs))
     closed = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, cv2.getStructuringElement(rect, bridge))
     if tilt > 1:
-        across = (1, tilt) if length[0] >= length[1] else (tilt, 1)
+        across = (1, tilt) if horizontal else (tilt, 1)
         closed = cv2.dilate(closed, cv2.getStructuringElement(rect, across))
     return cv2.morphologyEx(closed, cv2.MORPH_OPEN, cv2.getStructuringElement(rect, length))
 
@@ -177,11 +190,16 @@ def find_tooltip(frame: np.ndarray, cursor_xy: tuple[int, int],
     # opening and may be a few px thick per hundred px of length
     len_h, len_v = max(20, int(80 * s)), max(12, int(30 * s))
     tilt_h, tilt_v = max(3, int(0.08 * len_h)), max(2, int(0.14 * len_v))
-    h_open = _runs(mask, (bridge, 1), (len_h, 1), tilt=tilt_h)
-    v_open = _runs(mask, (1, bridge), (1, len_v), tilt=tilt_v)
-    hruns = [cv2.boundingRect(c) for c in _contours(h_open)]
-    vruns = [cv2.boundingRect(c) for c in _contours(v_open)]
     thin = max(4, int(10 * s))
+    # runs from the mask as is AND from the mask with thick blobs stripped:
+    # the first keeps a border a chip sits on whole, the second frees a
+    # border an icon merged into; the pairing below takes the best of both
+    hruns, vruns = [], []
+    for strip in (None, thin):
+        h_open = _runs(mask, (bridge, 1), (len_h, 1), tilt=tilt_h, thin=strip)
+        v_open = _runs(mask, (1, bridge), (1, len_v), tilt=tilt_v, thin=strip)
+        hruns += [cv2.boundingRect(c) for c in _contours(h_open)]
+        vruns += [cv2.boundingRect(c) for c in _contours(v_open)]
     hruns = [r for r in hruns if r[3] <= thin + tilt_h + int(0.06 * r[2])]
     vruns = [r for r in vruns if r[2] <= thin + tilt_v + int(0.14 * r[3])]
 
@@ -200,7 +218,19 @@ def find_tooltip(frame: np.ndarray, cursor_xy: tuple[int, int],
             ov = min(tx + tw, bx_ + bw) - max(tx, bx_)
             if ov < 0.9 * min(tw, bw):
                 continue
-            x0, x1 = (tx, tx + tw) if tw <= bw else (bx_, bx_ + bw)
+            # the shorter run is the tooltip's own extent (a tile's highlight
+            # frame can merge into the longer) — unless the longer run has a
+            # side drawn at BOTH its ends, when it is the whole border and the
+            # shorter one was cut by an icon sitting on it
+            short = (tx, tx + tw) if tw <= bw else (bx_, bx_ + bw)
+            long_ = (bx_, bx_ + bw) if tw <= bw else (tx, tx + tw)
+            x0, x1 = short
+            if PREFER_LONGER and long_[1] - long_[0] > short[1] - short[0] + 2 * thin:
+                ys0, ys1 = ty, by + bh
+                sl = max(6, int(14 * s)) + int(0.12 * (ys1 - ys0))
+                if (_side_coverage(vruns, long_[0], ys0, ys1, sl) >= 0.5
+                        and _side_coverage(vruns, long_[1], ys0, ys1, sl) >= 0.5):
+                    x0, x1 = long_
             # the tilt dilation padded each run across its direction: take it back
             y0, y1 = ty + (tilt_h - 1) // 2, by + bh - tilt_h // 2
             height = y1 - y0

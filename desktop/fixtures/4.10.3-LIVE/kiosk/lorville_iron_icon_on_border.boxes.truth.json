@@ -1,0 +1,10 @@
+{
+ "note": "Lorville freight elevator, 2026-11-14 04:40 session, the retained (sharpest) frame of a shot that read 'no tooltip' — one of ten misses on this tile. The cursor sits high on the tile, so the tooltip's top border runs through the bright ore icon above it; the bright mask merged icon and border into one 49-px blob that the thin-line filter rejected. Native scale, crop 1000x500 at offset 2513,915 of the 5120x2160 frame; the real GetCursorPos of the shot maps to (200, 200). Iron 874, 1 SCU at 0.333.",
+ "cursor": [200, 200],
+ "scale": 1.0,
+ "material": "IRON",
+ "quality": 874,
+ "capacity_scu": 1,
+ "fill_scu": 0.333,
+ "empty": false
+}

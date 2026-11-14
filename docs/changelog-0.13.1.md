@@ -14,6 +14,8 @@
 - Scan reads: the grid counted over several frames so a chip hidden
   under a tooltip or misread in one frame cannot skew it, a partial
   box never counted as a stack, a few more OCR lookalikes forgiven.
+- A tooltip whose border runs through the bright ore icon above it
+  is found again (ten misses on one tile).
 - Fixing a box's material or quality in the review regroups the pairs
   on the spot, so the Before and Δ columns stay true to what will be
   pushed.

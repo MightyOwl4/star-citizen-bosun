@@ -120,3 +120,20 @@ def test_bottom_row_tooltip_a_hair_beyond_the_old_cursor_margin(vocab):
     assert r.capacity.value == 1
     assert r.fill.value == 0.336
     assert not r.empty
+
+
+def test_tooltip_whose_top_border_runs_through_the_ore_icon(vocab):
+    """2026-11-14 04:40: ten misses on one tile. The cursor sat high on
+    the tile, the tooltip's top border crossed the bright ore icon, and
+    the merged blob failed the thin-line filter. Thick blobs are now
+    stripped before the line search."""
+    img = _load("lorville_iron_icon_on_border.png")
+    quad = find_tooltip(img, (200, 200), scale=1.0)
+    assert quad is not None, "tooltip not found"
+    xs = [p[0] for p in quad]
+    ys = [p[1] for p in quad]
+    assert abs(min(xs) - 234) <= 6 and abs(min(ys) - 222) <= 6, quad
+    assert abs(max(xs) - 739) <= 8, quad  # the whole border, not the icon-cut segment
+    r = read_tooltip(crop_tooltip(img, quad), vocab)
+    assert r.material.value == IRON and r.quality.value == 874
+    assert r.capacity.value == 1 and r.fill.value == 0.333

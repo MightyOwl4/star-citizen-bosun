@@ -299,6 +299,19 @@ park the reader. Tasks 1 to 3 below do not wait for the spike.
   partials, stock accumulated over weeks. That audience is the one
   with many, varied tiles, so scrolling and per-tile rhythm are the
   core of the feature, not polish.
+- **A bright icon on the border (2026-11-14 04:40, ten misses on one
+  tile):** with the cursor high on a tile the tooltip's top border
+  runs through the ore icon above it; both are bright, the mask
+  merged them into one 49-px blob and the thin-line filter dropped
+  the border. The finder now takes its line runs from the mask as is
+  AND from the mask with blobs thicker than three line widths
+  stripped (the first keeps a border a chip sits on, the second frees
+  a border an icon merged into), and prefers the longer of a top/
+  bottom pair when both of its ends have a side drawn. Fixture
+  `lorville_iron_icon_on_border.png`. **Beryl (same evening, 3 pages,
+  10 stops, 0 read):** a bright crystal icon, suspected the same
+  mechanism at a larger scale; no evidence kept (the flag was off),
+  screenshots to come.
 - **Deleting what the kiosk no longer shows (user, 2026-11-14, after
   the first production scan):** the ledger carried a ghosted pair
   (Agricium 667) the kiosk did not show, and "replace exactly the
