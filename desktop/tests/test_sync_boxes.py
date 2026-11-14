@@ -17,6 +17,7 @@ from bosun.sync.boxes import (
     current_build_for,
     diff,
     fetch_before,
+    missing_rows,
     patch_of,
     push_boxes,
     replace_scanned,
@@ -116,7 +117,7 @@ def test_scan_payload_refuses_what_the_server_would():
 # ---- before + diff ----------------------------------------------------------
 
 
-def test_fetch_before_filters_by_user_location_and_materials():
+def test_fetch_before_takes_every_material_pair_at_the_location():
     fake = FakeRest(
         holdings=[{"id": 7, "material_uuid": IRON, "quality": 970, "quantity": "2.000"},
                   {"id": 8, "material_uuid": IRON, "quality": 517, "quantity": "1.000"},
@@ -125,24 +126,22 @@ def test_fetch_before_filters_by_user_location_and_materials():
                  "source": "scan"}],
     )
     with client(fake) as c:
-        before = fetch_before(c, USER, LORVILLE, [(IRON, 970), (COPPER, 500)])
-    assert set(before) == {(IRON, 970)}
+        before = fetch_before(c, USER, LORVILLE)
+    assert set(before) == {(IRON, 970), (IRON, 517)}  # the quality-less row is no pair
     assert before[(IRON, 970)].quantity == 2.0
     assert [(b.capacity, b.fill, b.count) for b in before[(IRON, 970)].boxes] == [(1, 1.0, 2)]
+    assert before[(IRON, 517)].boxes == []
     hq = dict(fake.requests[0].url.params)
     assert hq["user_id"] == f"eq.{USER}" and hq["location_uuid"] == f"eq.{LORVILLE}"
-    assert hq["unit"] == "eq.scu"
-    assert set(hq["material_uuid"][4:-1].split(",")) == {IRON, COPPER}
-    assert dict(fake.requests[1].url.params)["holding_id"] == "in.(7)"
-    with client(fake) as c:
-        assert fetch_before(c, USER, LORVILLE, []) == {}
+    assert hq["unit"] == "eq.scu" and hq["material_uuid"] == "not.is.null"
+    assert set(dict(fake.requests[1].url.params)["holding_id"][4:-1].split(",")) == {"7", "8"}
 
 
 def test_diff_rows_before_scanned_delta_and_unknown_before():
     s = screen(box(fill=0.5), box(fill=0.8, count=2), box(quality=874))
     fake = FakeRest(holdings=[{"id": 7, "material_uuid": IRON, "quality": 970, "quantity": "2"}])
     with client(fake) as c:
-        before = fetch_before(c, USER, LORVILLE, [(IRON, 970), (IRON, 874)])
+        before = fetch_before(c, USER, LORVILLE)
     rows = diff(before, s)
     assert [(r.quality, r.before, r.scanned, r.delta) for r in rows] == [
         (970, 2.0, 2.1, 0.1), (874, None, 1.0, 1.0)]
@@ -217,3 +216,41 @@ def test_push_boxes_end_to_end_and_its_gates():
 def test_refinery_push_still_refuses_without_a_token():
     with pytest.raises(ValueError, match="not signed in"):
         push_screen(RefineryScreen(station=ok(LORVILLE), panels=[]), "u", "k", "", "")
+
+
+def test_missing_rows_are_the_locations_pairs_the_scan_did_not_see():
+    """The first production scan (2026-11-14) met a ghosted pair the
+    kiosk no longer showed; a material the scan never met is flagged as
+    such (a kiosk filtered to one ore hides the others)."""
+    s = screen(box(quality=970))
+    fake = FakeRest(
+        holdings=[{"id": 7, "material_uuid": IRON, "quality": 970, "quantity": "1"},
+                  {"id": 8, "material_uuid": IRON, "quality": 667, "quantity": "0.5"},
+                  {"id": 9, "material_uuid": COPPER, "quality": 855, "quantity": "3"}],
+        hboxes=[{"holding_id": 8, "capacity_scu": "1", "fill_scu": "0.500", "count": 1,
+                 "source": "scan"}],
+    )
+    with client(fake) as c:
+        before = fetch_before(c, USER, LORVILLE)
+    rows = missing_rows(before, s)
+    assert [(r.material, r.quality, r.quantity, r.material_scanned) for r in rows] == [
+        (IRON, 667, 0.5, True), (COPPER, 855, 3.0, False)]
+    assert [(b.capacity, b.fill, b.count) for b in rows[0].boxes] == [(1, 0.5, 1)]
+    assert missing_rows(None, s) == [] and missing_rows({}, s) == []
+
+
+def test_replace_sends_the_ticked_deletions_and_push_passes_them_through():
+    fake = FakeRest()
+    with client(fake) as c:
+        replace_scanned(c, LORVILLE, "b", screen(box()), delete=[(IRON, 667)])
+    body = json.loads(fake.requests[-1].content)
+    assert body["p_delete"] == [{"material_uuid": IRON, "quality": 667}]
+    fake = FakeRest()
+    with client(fake) as c:
+        replace_scanned(c, LORVILLE, "b", screen(box()))
+    assert "p_delete" not in json.loads(fake.requests[-1].content)
+    fake = FakeRest()
+    push_boxes(screen(box()), "https://x.supabase.co", "anon", "tok", USER,
+               transport=httpx.MockTransport(fake.handler), delete=[(IRON, 667)])
+    rpc = [r for r in fake.requests if r.url.path.endswith("/replace_scanned_boxes")][-1]
+    assert json.loads(rpc.content)["p_delete"] == [{"material_uuid": IRON, "quality": 667}]

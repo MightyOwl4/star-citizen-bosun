@@ -24,6 +24,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.13.1',
+    date: '2026-11-14',
+    title: 'Ghosts',
+    sections: [
+      {
+        heading: 'Box scan (desktop companion 0.3.1)',
+        items: [
+          'The review lists the pairs the ledger holds at the location that the scan did not see, each with a tick under "Delete inventory not in the scan" (on by default); Confirm deletes the ticked pairs in the same transaction. A quality of a material the scan saw starts ticked; a material the scan never met starts unticked, because a kiosk filtered to one ore hides the others.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.13.0',
     date: '2026-11-14',
     title: 'By the box',

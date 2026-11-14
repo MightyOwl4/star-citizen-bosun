@@ -12,13 +12,14 @@ rules test headless."""
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from bosun.extract.boxes.models import BoxRead, BoxScreen
 from bosun.extract.boxes.vocab import CAPACITIES_SCU, snap_capacity
 from bosun.extract.models import Field, FieldStatus
 from bosun.extract.validate import match_material, match_station, parse_float, snap_quality
-from bosun.sync.boxes import DiffRow, box_total
+from bosun.sync.boxes import DiffRow, MissingRow, box_total
 from bosun.ui.confirm import _uncertain, provenance_text, swap_alt
 from bosun.ui.geometry import Geometry, load_geometry, save_geometry
 from bosun.vocab import Vocab
@@ -193,16 +194,28 @@ def coverage_note(screen: BoxScreen, quality: int) -> str | None:
 # ---- the dialog -----------------------------------------------------------------
 
 
+def missing_defaults(missing: Sequence[MissingRow]) -> list[bool]:
+    """Which 'not in the scan' rows start ticked for deletion: a quality
+    of a material the scan saw (a ghost, a box moved on); a material the
+    scan never met stays unticked — a kiosk filtered to one ore hides the
+    others, and a scan must never wipe what it could not see."""
+    return [m.material_scanned for m in missing]
+
+
 def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
                               vocab: Vocab | None = None, header: str | None = None,
-                              before_known: bool = True) -> bool:
+                              before_known: bool = True,
+                              missing: Sequence[MissingRow] = ()) -> bool:
     """Returns True when the user confirmed (on_submit ran without
     raising), False when dismissed. `rows` is the diff for the location
-    the sweep was read against; a location change blanks the Before
-    column, since it was fetched for the other place."""
+    the sweep was read against and `missing` that location's pairs the
+    scan did not see; a location change blanks the Before column and
+    disables the deletions, since both were fetched for the other
+    place. `on_submit(screen, delete)` gets the ticked pairs."""
     from PyQt6.QtCore import Qt, QTimer
     from PyQt6.QtGui import QColor, QFont, QKeySequence, QShortcut
     from PyQt6.QtWidgets import (
+        QCheckBox,
         QComboBox,
         QDialog,
         QDialogButtonBox,
@@ -312,7 +325,49 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
                                for _n, f in b.fields() if _n != "count"))
     for c in range(len(COLS)):
         tree.resizeColumnToContents(c)
-    layout.addWidget(tree)
+    layout.addWidget(tree, 3)
+
+    # ---- the location's pairs the scan did not see (ticked = deleted)
+    missing = list(missing)
+    gone_box = QCheckBox(
+        f"Delete inventory not in the scan — {len(missing)} pair"
+        f"{'s' if len(missing) != 1 else ''} at this location the kiosk did not show"
+    )
+    gone_box.setChecked(bool(missing))
+    gone_box.setVisible(bool(missing))
+    gone_list = QTreeWidget()
+    GONE_COLS = ["Material", "Quality", "Quantity", "Boxes"]
+    gone_list.setColumnCount(len(GONE_COLS))
+    gone_list.setHeaderLabels(GONE_COLS)
+    gone_list.setRootIsDecorated(False)
+    gone_items: list[tuple[MissingRow, QTreeWidgetItem]] = []
+    for m, ticked in zip(missing, missing_defaults(missing), strict=True):
+        it = QTreeWidgetItem(gone_list)
+        it.setFlags((it.flags() | Qt.ItemFlag.ItemIsUserCheckable) & ~editable)
+        it.setCheckState(0, Qt.CheckState.Checked if ticked else Qt.CheckState.Unchecked)
+        it.setText(0, name_of.get(m.material, m.material))
+        it.setText(1, str(m.quality))
+        it.setText(2, fmt_qty(m.quantity))
+        it.setText(3, ", ".join(f"{b.count} × {b.capacity} SCU · {fmt_qty(b.fill)}"
+                                for b in m.boxes) or "unboxed")
+        if not ticked:
+            for c in range(len(GONE_COLS)):
+                it.setToolTip(c, "its material was not in this scan — a kiosk filtered to "
+                                 "another ore? tick it to delete anyway")
+        gone_items.append((m, it))
+    for c in range(len(GONE_COLS)):
+        gone_list.resizeColumnToContents(c)
+    gone_list.setVisible(bool(missing))
+    gone_list.setEnabled(gone_box.isChecked())
+    gone_box.toggled.connect(gone_list.setEnabled)
+    layout.addWidget(gone_box)
+    layout.addWidget(gone_list, 1)
+
+    def deletions() -> list[tuple[str, int]]:
+        if not gone_box.isEnabled() or not gone_box.isChecked():
+            return []
+        return [(m.material, m.quality) for m, it in gone_items
+                if it.checkState(0) == Qt.CheckState.Checked]
 
     COL_FIELD = {0: "material", 1: "quality", 5: "count", 6: "capacity", 7: "fill"}
 
@@ -424,8 +479,8 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
     hint = QLabel(
         f"{swatch('amber', caution_bg)} = unsure read or a tile count that does not match — "
         f"check it &nbsp;·&nbsp; {swatch('red', error_bg)} = cannot be pushed, fix it "
-        "&nbsp;·&nbsp; Confirm REPLACES these pairs at the location; everything else there "
-        "stays"
+        "&nbsp;·&nbsp; Confirm REPLACES these pairs at the location and DELETES the ticked "
+        "pairs below; everything else there stays"
     )
     hint.setTextFormat(Qt.TextFormat.RichText)
     hint.setWordWrap(True)
@@ -446,6 +501,7 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
             same = t.strip() == initial_text.strip()
             paint_location(state.level if same else "ok",
                            state.note if same else "picked by you")
+            gone_box.setEnabled(same)  # fetched for the other place
             if not same:
                 for _row, top in pair_items:
                     top.setText(2, "?")
@@ -476,7 +532,7 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
             error_label.setVisible(True)
             return
         try:
-            on_submit(screen)
+            on_submit(screen, deletions())
         except Exception as e:  # push failed: show it, keep the dialog
             error_label.setText(f"⚠ push failed: {str(e)[:160]}")
             error_label.setVisible(True)

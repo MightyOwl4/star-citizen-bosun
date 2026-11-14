@@ -15,6 +15,7 @@ preference names a newer patch (patch day: the snapshot lags).
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 import httpx
@@ -86,32 +87,27 @@ class Before:
     boxes: list[BeforeBox] = field(default_factory=list)
 
 
-def fetch_before(client: httpx.Client, user_id: str, location_uuid: str,
-                 pairs: list[Pair]) -> dict[Pair, Before]:
-    """The holdings (and their box rows) at the location for the
-    scanned pairs, as the signed-in user."""
-    if not pairs:
-        return {}
-    materials = sorted({m for m, _q in pairs})
+def fetch_before(client: httpx.Client, user_id: str, location_uuid: str) -> dict[Pair, Before]:
+    """Every material holding (and its box rows) at the location, as
+    the signed-in user: the Before column for the scanned pairs and
+    the list of what the scan did NOT see (`missing_rows`)."""
     resp = client.get("/holdings", params={
         "user_id": f"eq.{user_id}",
         "location_uuid": f"eq.{location_uuid}",
         "unit": "eq.scu",
-        "material_uuid": f"in.({','.join(materials)})",
+        "material_uuid": "not.is.null",
         "select": "id,material_uuid,quality,quantity",
         "order": "id",
     })
     resp.raise_for_status()
-    wanted = set(pairs)
     before: dict[Pair, Before] = {}
     by_id: dict[int, Pair] = {}
     for h in resp.json():
         if h.get("quality") is None:
             continue
         pair = (h["material_uuid"], int(h["quality"]))
-        if pair in wanted:
-            before[pair] = Before(int(h["id"]), float(h["quantity"]))
-            by_id[int(h["id"])] = pair
+        before[pair] = Before(int(h["id"]), float(h["quantity"]))
+        by_id[int(h["id"])] = pair
     if by_id:
         rows = client.get("/holding_boxes", params={
             "holding_id": f"in.({','.join(str(i) for i in by_id)})",
@@ -144,6 +140,31 @@ class DiffRow:
     @property
     def delta(self) -> float:
         return round(self.scanned - (self.before or 0.0), 3)
+
+
+@dataclass
+class MissingRow:
+    """A pair the ledger holds at the location that the scan did not
+    see: a ghost, a box moved away — or a tile the kiosk's filter hid.
+    `material_scanned` says whether the scan saw that material at all:
+    a quality of a scanned material is a likely ghost; a material the
+    scan never met is more likely filtered out of the kiosk."""
+
+    material: str  # uuid
+    quality: int
+    quantity: float
+    boxes: list[BeforeBox]
+    material_scanned: bool
+
+
+def missing_rows(before: dict[Pair, Before] | None, screen: BoxScreen) -> list[MissingRow]:
+    """The location's pairs absent from the scan, ledger order."""
+    if not before:
+        return []
+    scanned = scanned_pairs(screen)
+    materials = {m for m, _q in scanned}
+    return [MissingRow(m, q, b.quantity, list(b.boxes), m in materials)
+            for (m, q), b in before.items() if (m, q) not in scanned]
 
 
 def diff(before: dict[Pair, Before] | None, screen: BoxScreen) -> list[DiffRow]:
@@ -221,25 +242,30 @@ def current_build(client: httpx.Client, user_id: str) -> str:
 
 
 def replace_scanned(client: httpx.Client, location_uuid: str, build: str,
-                    screen: BoxScreen) -> int:
+                    screen: BoxScreen, delete: Sequence[Pair] = ()) -> int:
     """One `replace_scanned_boxes` call; returns the pairs written.
-    Nothing is sent for an empty scan."""
+    `delete`: pairs at the location the kiosk no longer shows, removed
+    in the same transaction (00081). Nothing is sent for an empty scan."""
     payload = scan_payload(screen)
     if not payload:
         raise ValueError("nothing scanned — no resolved box to write")
-    resp = client.post("/rpc/replace_scanned_boxes", json={
+    body = {
         "p_location_uuid": location_uuid,
         "p_recorded_build": build,
         "p_scan": payload,
-    })
+    }
+    if delete:
+        body["p_delete"] = [{"material_uuid": m, "quality": q} for m, q in delete]
+    resp = client.post("/rpc/replace_scanned_boxes", json=body)
     resp.raise_for_status()
     return int(resp.json())
 
 
 def push_boxes(screen: BoxScreen, supabase_url: str, supabase_key: str, auth_token: str,
-               user_id: str, transport: httpx.BaseTransport | None = None) -> tuple[int, str]:
-    """Build stamp + replace, as the signed-in user, on the 'scan'
-    channel. Returns (pairs written, build stamped)."""
+               user_id: str, transport: httpx.BaseTransport | None = None,
+               delete: Sequence[Pair] = ()) -> tuple[int, str]:
+    """Build stamp + replace (+ the ticked deletions), as the signed-in
+    user, on the 'scan' channel. Returns (pairs written, build stamped)."""
     if screen.location is None or screen.location.value is None:
         raise ValueError("location unresolved — pick it before pushing")
     if not auth_token or not user_id:
@@ -249,4 +275,4 @@ def push_boxes(screen: BoxScreen, supabase_url: str, supabase_key: str, auth_tok
     with rest_client(supabase_url, supabase_key, auth_token, channel=CHANNEL,
                      transport=transport) as c:
         build = current_build(c, user_id)
-        return replace_scanned(c, screen.location.value, build, screen), build
+        return replace_scanned(c, screen.location.value, build, screen, delete), build

@@ -120,3 +120,12 @@ def test_pair_total_and_coverage_note():
     assert coverage_note(s, 970) is None
     s = screen(warnings=["q517 hovered, no tile label read"])
     assert coverage_note(s, 517) is not None
+
+
+def test_missing_defaults_tick_only_the_scanned_materials_qualities():
+    from bosun.sync.boxes import MissingRow
+    from bosun.ui.confirm_boxes import missing_defaults
+
+    rows = [MissingRow("iron", 667, 0.5, [], True), MissingRow("copper", 855, 3.0, [], False)]
+    assert missing_defaults(rows) == [True, False]
+    assert missing_defaults([]) == []

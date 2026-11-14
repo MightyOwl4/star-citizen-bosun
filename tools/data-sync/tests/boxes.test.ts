@@ -253,3 +253,54 @@ describe('00080 boxes', () => {
     }
   });
 });
+
+describe('00081 scan deletes', () => {
+  it('replace_scanned_boxes deletes the ticked pairs with their boxes, in the same transaction, on "scan"', async () => {
+    const LOC = '22222222-2222-4222-8222-222222222245';
+    const st500 = await insertHolding(ME, STILERON, 500, 2, LOC);
+    const ghost = await insertHolding(ME, STILERON, 667, 1, LOC); // the kiosk no longer shows it
+    const copper = await insertHolding(ME, COPPER, 855, 3, LOC); // filtered out of the kiosk: not ticked
+    const elsewhere = await insertHolding(ME, STILERON, 667, 4); // same pair, other location
+    await asUser(ME, (q) => q('select set_holding_boxes($1, $2::jsonb)', [ghost, JSON.stringify([{ capacity: 1, fill: 1, count: 1 }])]));
+
+    const r = await asUser(ME, (q) =>
+      q('select replace_scanned_boxes($1, $2, $3::jsonb, $4::jsonb) as n', [
+        LOC,
+        '4.10.3-TEST',
+        JSON.stringify([{ material_uuid: STILERON, quality: 500, boxes: [{ capacity: 1, fill: 1, count: 2 }] }]),
+        JSON.stringify([{ material_uuid: STILERON, quality: 667 }]),
+      ]),
+    );
+    expect(r.rows[0].n).toBe(1);
+    expect(await quantityOf(st500)).toBe(2);
+    const gone = await pool.query('select 1 from holdings where id = $1', [ghost]);
+    expect(gone.rowCount).toBe(0);
+    expect(await boxesOf(ghost)).toEqual([]);
+    expect(await quantityOf(copper)).toBe(3);
+    expect(await quantityOf(elsewhere)).toBe(4);
+    expect(await lastChange(ME)).toMatchObject({ channel: 'scan' });
+
+    // a pair both scanned and deleted is a contradiction: nothing is written
+    await expect(
+      asUser(ME, (q) =>
+        q('select replace_scanned_boxes($1, $2, $3::jsonb, $4::jsonb)', [
+          LOC,
+          '4.10.3-TEST',
+          JSON.stringify([{ material_uuid: STILERON, quality: 500, boxes: [{ capacity: 1, fill: 0.5, count: 1 }] }]),
+          JSON.stringify([{ material_uuid: STILERON, quality: 500 }]),
+        ]),
+      ),
+    ).rejects.toThrow(/both scanned and deleted/);
+    expect(await quantityOf(st500)).toBe(2);
+    // the three-argument call still works (the client without deletions)
+    const r2 = await asUser(ME, (q) =>
+      q('select replace_scanned_boxes($1, $2, $3::jsonb) as n', [
+        LOC,
+        '4.10.3-TEST',
+        JSON.stringify([{ material_uuid: STILERON, quality: 500, boxes: [{ capacity: 1, fill: 0.5, count: 1 }] }]),
+      ]),
+    );
+    expect(r2.rows[0].n).toBe(1);
+    expect(await quantityOf(st500)).toBe(0.5);
+  });
+});

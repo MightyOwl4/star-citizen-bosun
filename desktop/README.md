@@ -195,9 +195,17 @@ Confirm stays disabled until you pick one. Below, one row per
 (material, quality) pair — Before (what the ledger holds there) ·
 Scanned · Δ — expandable to its boxes (count × capacity · fill),
 every cell editable, amber when a reader was unsure, red when it
-cannot be pushed. **Confirm REPLACES exactly those pairs at that
-location**; other materials and qualities there are untouched.
-Cancel writes nothing. History shows the rows as *scanned*.
+cannot be pushed. Below them, **the pairs the ledger holds at that
+location that the scan did not see** — a ghost, a box moved on, or
+a tile the kiosk's filter hid — each with a tick: ticked rows are
+deleted on Confirm. *Delete inventory not in the scan* is on by
+default; a quality of a material the scan saw starts ticked, a
+material the scan never met starts unticked (a kiosk filtered to one
+ore hides the others, and a scan must never wipe what it could not
+see). **Confirm REPLACES exactly the scanned pairs at that location
+and DELETES the ticked ones**, in one transaction; everything else
+there is untouched. Cancel writes nothing. History shows the rows as
+*scanned*.
 
 **Hold mode** (`"mode": "hold"`) is the earlier gesture: hold the
 chord and sweep the cursor over the tiles, frames at `fps` until
