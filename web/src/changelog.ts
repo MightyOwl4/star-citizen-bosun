@@ -24,6 +24,20 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.13.1',
+    date: '2026-11-14',
+    title: 'Ghosts',
+    sections: [
+      {
+        heading: 'Box scan (desktop companion 0.3.1)',
+        items: [
+          'The review lists the qualities of the scanned ores the ledger holds at the location that the scan did not see, each ticked under "Delete inventory not in the scan" (on by default); Confirm deletes the ticked pairs in the same transaction. Only the scanned ores qualify: a kiosk filtered to one ore says nothing about the others.',
+          'Scan reads: a tooltip laid over a bright crystal icon (Laranite, Beryl) is read where the cursor says it must be; a half-read tooltip is retried like a miss and never outvotes a whole read; a tile label whose Q hides under the tooltip still counts; a torn or icon-cut border is found again. When OCR and the helper disagree on a quality, the reading that is one of the ore\'s tiers (then the one the grid shows) is pre-filled, still amber, so Confirm is enough. Gems scan as pieces: the kiosk\'s 1 mSCU containers stacked ×13 are 13 gems in the ledger, not 0.013 SCU; a stack chip the frame misses gets a zoomed second look, and a gem whose chip still does not read asks for its count instead of pushing one.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.13.0',
     date: '2026-11-14',
     title: 'By the box',

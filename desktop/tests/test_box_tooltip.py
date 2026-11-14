@@ -285,3 +285,22 @@ def test_parse_fill_whose_scu_reads_as_500(vocab):
     r = parse_tooltip(words, vocab)
     assert r.fill.value == 0.58 and r.fill.status == FieldStatus.OK
     assert r.quality.value == 874 and r.capacity.value == 1
+
+
+def test_parse_a_gems_tooltip_is_a_piece(vocab):
+    """Field 2026-11-14 (Aphorite): `Capacity: 1.00mSCU`, `0.001 SCU`,
+    the tile `X13`. A piece: capacity 0.001, whole, not empty; the
+    helper's 1 SCU for it is no dispute."""
+    words = _tooltip_words(fill="0.001 SCU", quality="874")
+    words[1] = word("Capacity: 1.00mSCU", 20, 40, 160, 14)
+    r = parse_tooltip(words, vocab)
+    assert r.pieces and r.capacity.value == 0.001 and r.capacity.status is FieldStatus.OK
+    assert r.fill.value == 0.001 and r.fill.status is FieldStatus.OK
+    assert r.quality.value == 874 and not r.empty and r.whole()
+    words[1] = word("Capacity: 1.0CmSCU", 20, 40, 160, 14)  # the 0 read as C
+    assert parse_tooltip(words, vocab).pieces
+    helper = read_from_json(hj("IRON", 874, 1, 0.001, False), vocab)
+    report = MergeReport()
+    m = merge_box(parse_tooltip(words, vocab), helper, report)
+    assert m.capacity.value == 0.001 and m.capacity.status is FieldStatus.OK
+    assert m.fill.source == "agreed" and report.disagreed == 0

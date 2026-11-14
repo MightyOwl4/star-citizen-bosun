@@ -52,7 +52,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     )
     from bosun.ledger.db import connect, default_ledger_path, log_scan, recent_scans
     from bosun.state import last_box_location, remember_box_location
-    from bosun.sync.boxes import diff, fetch_before, push_boxes, scanned_pairs
+    from bosun.sync.boxes import diff, fetch_before, missing_rows, push_boxes, tally
     from bosun.sync.client import rest_client
     from bosun.sync.refinery import push_screen
     from bosun.ui.collect_boxes import CollectWindow
@@ -106,7 +106,8 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         # the box sweep (042): frames on the sweep thread, the read on the worker
         sweep_frame = pyqtSignal(int)  # frames so far
         sweep_done = pyqtSignal(object)  # Sweep
-        sweep_read_done = pyqtSignal(object, object, object, bool)  # outcome, path, rows, before?
+        # outcome, path, rows, before known?, the location's pairs the scan did not see
+        sweep_read_done = pyqtSignal(object, object, object, bool, object)
         sweep_read_failed = pyqtSignal(str, object)  # message, capture path
         # dwell collecting (042): shots on the poller thread, reads on a session worker
         dwell_shot = pyqtSignal(object, object, float, int)  # image, cursor, t, stop
@@ -360,8 +361,11 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
                     retain_crops(capture_path, outcome.crops)
                     if config.captures_evidence:
                         retain_crops(capture_path, outcome.misses, kind="miss")
+                        retain_crops(capture_path, {i: sweep.frames[i].img
+                                                    for i in outcome.grid_frames}, kind="grid")
                 if not config.captures_evidence:
                     outcome.ocr.pop("frame_reads", None)
+                    outcome.ocr.pop("grid_words", None)
                 retain_result(capture_path, "ocr", outcome.ocr)
                 if outcome.helper is not None:
                     retain_result(capture_path, "helper", outcome.helper)
@@ -376,19 +380,19 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
                     try:
                         with rest_client(config.supabase_url, config.supabase_key,
                                          tokens.access_token) as c:
-                            before = fetch_before(c, tokens.user_id, screen.location.value,
-                                                  list(scanned_pairs(screen)))
+                            before = fetch_before(c, tokens.user_id, screen.location.value)
                         before_known = True
                     except Exception as e:  # offline: the dialog shows "?" for before
                         screen.warnings.append(f"ledger unreachable: {str(e)[:80]}")
                 rows = diff(before, screen)
-                bridge.sweep_read_done.emit(outcome, capture_path, rows, before_known)
+                missing = missing_rows(before, screen)
+                bridge.sweep_read_done.emit(outcome, capture_path, rows, before_known, missing)
             except Exception as e:  # log, never crash the tray app
                 bridge.sweep_read_failed.emit(str(e)[:200], capture_path)
 
         threading.Thread(target=worker, daemon=True, name="bosun-sweep-read").start()
 
-    def push_boxes_and_notify(screen) -> None:
+    def push_boxes_and_notify(screen, delete=()) -> None:
         tokens = get_valid_tokens(config.supabase_url, config.supabase_key)
         if tokens is None:
             cue("failed")
@@ -397,21 +401,21 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
             raise ValueError("not signed in — use the Sign in button")
         try:
             n, build = push_boxes(screen, config.supabase_url, config.supabase_key,
-                                  tokens.access_token, tokens.user_id)
+                                  tokens.access_token, tokens.user_id, delete=delete)
         except Exception as e:
             cue("failed")
             record("sweep", "error", detail=f"push failed: {str(e)[:180]}")
             raise
         remember_box_location(screen.location.raw, screen.location.value)
         cue("pushed")
-        boxes = sum(b.count.value or 1 for b in screen.boxes)
+        what = tally(screen.boxes)
         tray.notify("Bosun — boxes replaced",
-                    f"{n} material/quality pair{'s' if n != 1 else ''}, {boxes} boxes "
+                    f"{n} material/quality pair{'s' if n != 1 else ''}, {what} "
                     f"at {screen.location.raw}")
         record("sweep", "pushed", station=screen.location.raw, yield_rows=n,
-               detail=f"{boxes} boxes · build {build}")
+               detail=f"{what} · build {build}")
 
-    def on_sweep_read_done(outcome, capture_path, rows, before_known: bool) -> None:
+    def on_sweep_read_done(outcome, capture_path, rows, before_known: bool, missing) -> None:
         path_str = str(capture_path) if capture_path else ""
         screen = outcome.screen
         station = screen.location.raw if screen.location is not None else ""
@@ -429,7 +433,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
                 return
             submitted = show_confirm_boxes_dialog(
                 screen, rows, on_submit=push_boxes_and_notify, vocab=vocab,
-                header=outcome.header_line(), before_known=before_known,
+                header=outcome.header_line(), before_known=before_known, missing=missing,
             )
             retain_result(capture_path, "confirmed" if submitted else "dismissed",
                           screen.to_dict())

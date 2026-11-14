@@ -55,8 +55,19 @@ CROP_ZOOM = 2.0
 # 021217: 27–29 px; the bottom row's 31 px failed a 30-px margin for 45
 # shots in a row). The margin is generous; the ranking still prefers the
 # panel nearest the expected corner
+PREFER_LONGER = True  # the whole border over an icon-cut segment (see find_tooltip)
 CORNER_EXPECTED = 22
 CURSOR_MARGIN = 80
+# the tooltip's size at the kiosk's lock-in distance, in 5120-px frame
+# pixels: 470–520 × 136–148 over the 2026-11-14 sessions (the content and
+# the perspective — a bottom row is ~8 % larger). The panel is translucent:
+# laid over a bright crystal icon its border is a step in the crystal's
+# brightness, not a line on a dark panel, and the line finder pairs nothing
+# (Laranite, 18 misses on one tile). `guess_tooltip` is the fallback: the
+# panel where the cursor says it is, each edge snapped to a border run
+# that IS visible, the read validated by the caller
+TIP_W, TIP_H = 474, 137
+TIP_SLACK = 30
 
 # "SCU" as OCR returns it: S0U, SOU, and 500 (`0.580500`) seen in the
 # field (2026-11-14); a digit run never ends in S or 5 + 0 + 0/U otherwise
@@ -64,6 +75,10 @@ SCU = r"[S5][CO0][U0]"
 CAPACITY_RE = re.compile(r"CAPAC\w*\D*(\d+(?:[.,]\d+)?)\s*" + SCU, re.IGNORECASE)
 # other items' tooltips say "Capacity: 1000 µSCU" (the µ reads as µ, u or nothing)
 MICRO_CAPACITY_RE = re.compile(r"CAPAC\w*\D*(\d+(?:[.,]\d+)?)\s*[µu]\s*SCU", re.IGNORECASE)
+# a gem: "Capacity: 1.00mSCU" (seen `1.0CmSCU`, the 0 read as C) — a piece
+MILLI_CAPACITY_RE = re.compile(r"CAPAC\w*\D*(\d+(?:[.,]\d*)?)\s*[OC0]?\s*m\s*" + SCU,
+                               re.IGNORECASE)
+PIECE_SCU = 0.001  # the capacity a piece carries: a gem is a 1 mSCU container
 FILL_RE = re.compile(r"(\d+(?:[.,]\d{1,3})?)\s*" + SCU, re.IGNORECASE)
 QUALITY_RE = re.compile(r"^\d{1,4}$")
 
@@ -111,17 +126,29 @@ def _contours(mask: np.ndarray) -> list:
 
 
 def _runs(mask: np.ndarray, bridge: tuple[int, int], length: tuple[int, int],
-          tilt: int = 1) -> np.ndarray:
+          tilt: int = 1, thin: int | None = None) -> np.ndarray:
     """Long runs in one direction: close small gaps, then open away
     everything shorter than `length`. A slanted one-pixel line never
     has `length` pixels on one row (a 4 % lean drops a row every 25
     px), so the mask is first thickened ACROSS the run direction by
     `tilt` px: the band then holds a straight run of `length` as long
-    as the lean is under tilt/length."""
+    as the lean is under tilt/length. With `thin`, anything thicker
+    than that across the run direction is taken out FIRST: a bright
+    ore icon touching the tooltip's top border merged with it into one
+    49-px blob and the border was lost as "not a line" (field,
+    2026-11-14, ten misses on one tile)."""
     rect = cv2.MORPH_RECT
+    horizontal = length[0] >= length[1]
+    if thin is not None:
+        # three times the line width: a tooltip's bright header band (~15 px)
+        # and a blurred far edge (~13 px) must survive; the icon blob was 49
+        fat = 3 * thin + 1
+        across = (1, fat) if horizontal else (fat, 1)
+        blobs = cv2.morphologyEx(mask, cv2.MORPH_OPEN, cv2.getStructuringElement(rect, across))
+        mask = cv2.bitwise_and(mask, cv2.bitwise_not(blobs))
     closed = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, cv2.getStructuringElement(rect, bridge))
     if tilt > 1:
-        across = (1, tilt) if length[0] >= length[1] else (tilt, 1)
+        across = (1, tilt) if horizontal else (tilt, 1)
         closed = cv2.dilate(closed, cv2.getStructuringElement(rect, across))
     return cv2.morphologyEx(closed, cv2.MORPH_OPEN, cv2.getStructuringElement(rect, length))
 
@@ -149,6 +176,91 @@ def _side_coverage(vruns: list, xe: int, y0: int, y1: int, slack: int) -> float:
     return best
 
 
+def _border_runs(window: np.ndarray, s: float) -> tuple[list, list, np.ndarray, int, int, int]:
+    """The long thin bright runs of a finder window — (hruns, vruns,
+    soft mask, thin, tilt_h, tilt_v), the runs as bounding rects. The
+    border is a one-pixel line: keep only LONG horizontal and vertical
+    bright runs (text and icons fall out). The kiosk is a screen in the
+    world, seen at an angle: the panel's lines are slightly slanted
+    (seen: 4 % across, 12 % up the short sides), so a run is thickened
+    across its direction before the opening and may be a few px thick
+    per hundred px of length."""
+    gray = cv2.cvtColor(window, cv2.COLOR_BGR2GRAY)
+    mask = (gray > BRIGHT).astype(np.uint8) * 255
+    bridge = max(3, int(5 * s))  # anti-aliasing breaks the line: bridge small gaps first
+    # the perimeter check tolerates the same anti-aliasing: a 3-px softened mask
+    soft = cv2.dilate(mask, np.ones((3, 3), np.uint8)) > 0
+    len_h, len_v = max(20, int(80 * s)), max(12, int(30 * s))
+    tilt_h, tilt_v = max(3, int(0.08 * len_h)), max(2, int(0.14 * len_v))
+    thin = max(4, int(10 * s))
+    # runs from the mask as is AND from the mask with thick blobs stripped:
+    # the first keeps a border a chip sits on whole, the second frees a
+    # border an icon merged into; the callers take the best of both
+    hruns, vruns = [], []
+    for strip in (None, thin):
+        h_open = _runs(mask, (bridge, 1), (len_h, 1), tilt=tilt_h, thin=strip)
+        v_open = _runs(mask, (1, bridge), (1, len_v), tilt=tilt_v, thin=strip)
+        hruns += [cv2.boundingRect(c) for c in _contours(h_open)]
+        vruns += [cv2.boundingRect(c) for c in _contours(v_open)]
+    hruns = [r for r in hruns if r[3] <= thin + tilt_h + int(0.06 * r[2])]
+    vruns = [r for r in vruns if r[2] <= thin + tilt_v + int(0.14 * r[3])]
+    return hruns, vruns, soft, thin, tilt_h, tilt_v
+
+
+def guess_tooltip(frame: np.ndarray, cursor_xy: tuple[int, int],
+                  scale: float | None = None) -> Quad | None:
+    """Where the tooltip must be when the line finder paired nothing:
+    its top-left corner CORNER_EXPECTED px down-right of the cursor,
+    TIP_W × TIP_H, each edge moved to a border run within TIP_SLACK of
+    where it is expected (a bottom row's panel is a little bigger, a
+    far kiosk's a little further from the cursor); an edge with no run
+    keeps a margin so the far chip is never cut. The quad exists for
+    ANY cursor on the frame — the caller must validate the read (a
+    whole box, or nothing)."""
+    fh, fw = frame.shape[:2]
+    s = scale if scale is not None else fw / REFERENCE_WIDTH
+    cx, cy = cursor_xy
+    wx0, wy0, wx1, wy1 = finder_window(frame.shape, cursor_xy, s)
+    if wx1 - wx0 < 20 or wy1 - wy0 < 20:
+        return None
+    hruns, vruns, _soft, _thin, tilt_h, _tilt_v = _border_runs(frame[wy0:wy1, wx0:wx1], s)
+    gx0, gy0 = cx - wx0 + CORNER_EXPECTED * s, cy - wy0 + CORNER_EXPECTED * s
+    gx1, gy1 = gx0 + TIP_W * s, gy0 + TIP_H * s
+    slack = TIP_SLACK * s
+
+    def nearest(runs, edge_of, expected, overlaps, reach):
+        best = None
+        for run in runs:
+            edge = edge_of(run)
+            if overlaps(run) and abs(edge - expected) <= reach:
+                if best is None or abs(edge - expected) < abs(best - expected):
+                    best = edge
+        return best
+
+    def across_x(run):  # a horizontal run along a good part of the panel's width
+        x, _y, w, _h = run
+        return min(x + w, gx1) - max(x, gx0) >= 0.3 * (gx1 - gx0)
+
+    def across_y(run):
+        _x, y, _w, h = run
+        return min(y + h, gy1) - max(y, gy0) >= 0.3 * (gy1 - gy0)
+
+    # the tilt dilation padded each run across its direction: take it back
+    top = nearest(hruns, lambda r: r[1] + (tilt_h - 1) // 2, gy0, across_x, slack)
+    bottom = nearest(hruns, lambda r: r[1] + r[3] - tilt_h // 2, gy1, across_x, 1.5 * slack)
+    left = nearest(vruns, lambda r: r[0], gx0, across_y, slack)
+    right = nearest(vruns, lambda r: r[0] + r[2], gx1, across_y, 2 * slack)
+    x0 = gx0 if left is None else left
+    y0 = gy0 if top is None else top
+    x1 = gx1 + 56 * s if right is None else right  # unsnapped: room for a wider panel
+    y1 = gy1 + 14 * s if bottom is None else bottom
+    b = Box(max(0, int(x0) + wx0), max(0, int(y0) + wy0),
+            min(fw, int(x1) + wx0), min(fh, int(y1) + wy0))
+    if b.w < 100 * s or b.h < 40 * s:
+        return None
+    return b.quad
+
+
 def find_tooltip(frame: np.ndarray, cursor_xy: tuple[int, int],
                  scale: float | None = None) -> Quad | None:
     """The tooltip's bounds in frame pixels, or None when nothing
@@ -162,28 +274,7 @@ def find_tooltip(frame: np.ndarray, cursor_xy: tuple[int, int],
     if wx1 - wx0 < 20 or wy1 - wy0 < 20:
         return None
     window = frame[wy0:wy1, wx0:wx1]
-    gray = cv2.cvtColor(window, cv2.COLOR_BGR2GRAY)
-    bright = gray > BRIGHT
-    mask = bright.astype(np.uint8) * 255
-    bridge = max(3, int(5 * s))  # anti-aliasing breaks the line: bridge small gaps first
-    # the perimeter check tolerates the same anti-aliasing: a 3-px softened mask
-    soft = cv2.dilate(mask, np.ones((3, 3), np.uint8)) > 0
-    # the border is a one-pixel line: keep only LONG horizontal and
-    # vertical bright runs (text and icons fall out), then pair a top
-    # and a bottom run of the same extent whose sides are also drawn
-    # the kiosk is a screen in the world, seen at an angle: the panel's
-    # lines are slightly slanted (seen: 4 % across, 12 % up the short
-    # sides), so a run is thickened across its direction before the
-    # opening and may be a few px thick per hundred px of length
-    len_h, len_v = max(20, int(80 * s)), max(12, int(30 * s))
-    tilt_h, tilt_v = max(3, int(0.08 * len_h)), max(2, int(0.14 * len_v))
-    h_open = _runs(mask, (bridge, 1), (len_h, 1), tilt=tilt_h)
-    v_open = _runs(mask, (1, bridge), (1, len_v), tilt=tilt_v)
-    hruns = [cv2.boundingRect(c) for c in _contours(h_open)]
-    vruns = [cv2.boundingRect(c) for c in _contours(v_open)]
-    thin = max(4, int(10 * s))
-    hruns = [r for r in hruns if r[3] <= thin + tilt_h + int(0.06 * r[2])]
-    vruns = [r for r in vruns if r[2] <= thin + tilt_v + int(0.14 * r[3])]
+    hruns, vruns, soft, thin, tilt_h, _tilt_v = _border_runs(window, s)
 
     min_w, max_w = 220 * s, 1400 * s
     min_h, max_h = 50 * s, 450 * s
@@ -200,7 +291,19 @@ def find_tooltip(frame: np.ndarray, cursor_xy: tuple[int, int],
             ov = min(tx + tw, bx_ + bw) - max(tx, bx_)
             if ov < 0.9 * min(tw, bw):
                 continue
-            x0, x1 = (tx, tx + tw) if tw <= bw else (bx_, bx_ + bw)
+            # the shorter run is the tooltip's own extent (a tile's highlight
+            # frame can merge into the longer) — unless the longer run has a
+            # side drawn at BOTH its ends, when it is the whole border and the
+            # shorter one was cut by an icon sitting on it
+            short = (tx, tx + tw) if tw <= bw else (bx_, bx_ + bw)
+            long_ = (bx_, bx_ + bw) if tw <= bw else (tx, tx + tw)
+            x0, x1 = short
+            if PREFER_LONGER and long_[1] - long_[0] > short[1] - short[0] + 2 * thin:
+                ys0, ys1 = ty, by + bh
+                sl = max(6, int(14 * s)) + int(0.12 * (ys1 - ys0))
+                if (_side_coverage(vruns, long_[0], ys0, ys1, sl) >= 0.5
+                        and _side_coverage(vruns, long_[1], ys0, ys1, sl) >= 0.5):
+                    x0, x1 = long_
             # the tilt dilation padded each run across its direction: take it back
             y0, y1 = ty + (tilt_h - 1) // 2, by + bh - tilt_h // 2
             height = y1 - y0
@@ -312,6 +415,7 @@ def parse_tooltip(words: list[WordBox], vocab: Vocab) -> BoxRead:
     cap_m = CAPACITY_RE.search(_numfix(_text(lines[cap_i]))) if cap_i is not None else None
 
     capacity = missing_field(OCR)
+    milli = None
     if cap_m:
         raw = cap_m.group(1).replace(",", ".")
         snapped = snap_capacity(parse_float(raw))
@@ -320,6 +424,13 @@ def parse_tooltip(words: list[WordBox], vocab: Vocab) -> BoxRead:
             FieldStatus.UNMATCHED if snapped is None else FieldStatus.OK, OCR,
             bbox=_line_quad(lines[cap_i]),
         )
+    elif (milli := next(((i, MILLI_CAPACITY_RE.search(_text(ln))) for i, ln in enumerate(lines)
+                         if MILLI_CAPACITY_RE.search(_text(ln))), None)) is not None:
+        # a gem (field, 2026-11-14, Aphorite): one piece, 1 mSCU — counted in
+        # pieces by the tile's `X13`, pushed as a quantity of pieces, no box
+        cap_i = milli[0]
+        capacity = Field(PIECE_SCU, milli[1].group(0), _conf(lines[cap_i]), FieldStatus.OK, OCR,
+                         bbox=_line_quad(lines[cap_i]))
     else:
         # a µSCU capacity is another item's tooltip, never a box: the raw
         # is kept so the dialog can show why it was passed over
@@ -375,7 +486,7 @@ def parse_tooltip(words: list[WordBox], vocab: Vocab) -> BoxRead:
                  if re.search(r"[A-Za-z]{3,}", w.text) and "SCU" not in w.text.upper()]
         if alpha:
             name_raw, name_conf = alpha[0].text, alpha[0].conf
-    empty = content is None and cap_m is not None
+    empty = content is None and (cap_m is not None or milli is not None)
 
     material = Field(
         None, name_raw, name_conf,

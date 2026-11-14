@@ -195,9 +195,16 @@ Confirm stays disabled until you pick one. Below, one row per
 (material, quality) pair — Before (what the ledger holds there) ·
 Scanned · Δ — expandable to its boxes (count × capacity · fill),
 every cell editable, amber when a reader was unsure, red when it
-cannot be pushed. **Confirm REPLACES exactly those pairs at that
-location**; other materials and qualities there are untouched.
-Cancel writes nothing. History shows the rows as *scanned*.
+cannot be pushed. Below them, **the qualities of the scanned ores
+the ledger holds at that location that the scan did not see** — a
+ghost, a box moved on — each ticked: ticked rows are deleted on
+Confirm, and *Delete inventory not in the scan* is on by default.
+Only the scanned ores qualify: a scan of iron says something about
+iron there and nothing about the rest (a kiosk filtered to one ore
+hides the others). **Confirm REPLACES exactly the scanned pairs at
+that location and DELETES the ticked ones**, in one transaction;
+everything else there is untouched. Cancel writes nothing. History shows the rows as
+*scanned*.
 
 **Hold mode** (`"mode": "hold"`) is the earlier gesture: hold the
 chord and sweep the cursor over the tiles, frames at `fps` until
@@ -233,9 +240,10 @@ that still counts as resting, `move_px` how far the cursor must
 travel from the last shot before the next can fire (so a tile is
 not shot twice while you read the window). The game often draws the
 tooltip later than the dwell, so a shot whose read finds no tooltip
-is taken again while the cursor stays put (at least `retry_s` after
-the previous one, up to `retries` more times) until one reads
-something — the window keeps one row per rest and updates it, and
+— or only half of one, a material or quality lost under a bright
+icon — is taken again while the cursor stays put (at least `retry_s`
+after the previous one, up to `retries` more times) until one reads
+a whole box — the window keeps one row per rest and updates it, and
 the buzz sounds only when the rest is given up. `snap_key` is the
 **snapshot key**: while collecting, press it to take a shot at once
 wherever the cursor is (`lshift`, `rshift`, `lctrl`, `rctrl`,

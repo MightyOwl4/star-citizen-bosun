@@ -12,16 +12,19 @@ import pytest
 from bosun.extract.boxes.models import BoxRead, BoxScreen
 from bosun.extract.models import Field, FieldStatus, RefineryScreen
 from bosun.sync.boxes import (
+    box_total,
     build_newer,
     current_build,
     current_build_for,
     diff,
     fetch_before,
+    missing_rows,
     patch_of,
     push_boxes,
     replace_scanned,
     scan_payload,
     scanned_pairs,
+    tally,
 )
 from bosun.sync.client import rest_client
 from bosun.sync.refinery import push_screen
@@ -116,7 +119,7 @@ def test_scan_payload_refuses_what_the_server_would():
 # ---- before + diff ----------------------------------------------------------
 
 
-def test_fetch_before_filters_by_user_location_and_materials():
+def test_fetch_before_takes_every_material_pair_at_the_location():
     fake = FakeRest(
         holdings=[{"id": 7, "material_uuid": IRON, "quality": 970, "quantity": "2.000"},
                   {"id": 8, "material_uuid": IRON, "quality": 517, "quantity": "1.000"},
@@ -125,24 +128,22 @@ def test_fetch_before_filters_by_user_location_and_materials():
                  "source": "scan"}],
     )
     with client(fake) as c:
-        before = fetch_before(c, USER, LORVILLE, [(IRON, 970), (COPPER, 500)])
-    assert set(before) == {(IRON, 970)}
+        before = fetch_before(c, USER, LORVILLE)
+    assert set(before) == {(IRON, 970), (IRON, 517)}  # the quality-less row is no pair
     assert before[(IRON, 970)].quantity == 2.0
     assert [(b.capacity, b.fill, b.count) for b in before[(IRON, 970)].boxes] == [(1, 1.0, 2)]
+    assert before[(IRON, 517)].boxes == []
     hq = dict(fake.requests[0].url.params)
     assert hq["user_id"] == f"eq.{USER}" and hq["location_uuid"] == f"eq.{LORVILLE}"
-    assert hq["unit"] == "eq.scu"
-    assert set(hq["material_uuid"][4:-1].split(",")) == {IRON, COPPER}
-    assert dict(fake.requests[1].url.params)["holding_id"] == "in.(7)"
-    with client(fake) as c:
-        assert fetch_before(c, USER, LORVILLE, []) == {}
+    assert hq["unit"] == "eq.scu" and hq["material_uuid"] == "not.is.null"
+    assert set(dict(fake.requests[1].url.params)["holding_id"][4:-1].split(",")) == {"7", "8"}
 
 
 def test_diff_rows_before_scanned_delta_and_unknown_before():
     s = screen(box(fill=0.5), box(fill=0.8, count=2), box(quality=874))
     fake = FakeRest(holdings=[{"id": 7, "material_uuid": IRON, "quality": 970, "quantity": "2"}])
     with client(fake) as c:
-        before = fetch_before(c, USER, LORVILLE, [(IRON, 970), (IRON, 874)])
+        before = fetch_before(c, USER, LORVILLE)
     rows = diff(before, s)
     assert [(r.quality, r.before, r.scanned, r.delta) for r in rows] == [
         (970, 2.0, 2.1, 0.1), (874, None, 1.0, 1.0)]
@@ -217,3 +218,80 @@ def test_push_boxes_end_to_end_and_its_gates():
 def test_refinery_push_still_refuses_without_a_token():
     with pytest.raises(ValueError, match="not signed in"):
         push_screen(RefineryScreen(station=ok(LORVILLE), panels=[]), "u", "k", "", "")
+
+
+def test_missing_rows_are_the_scanned_materials_unscanned_qualities():
+    """The first production scan (2026-11-14) met a ghosted pair the
+    kiosk no longer showed; a material the scan never met is not offered
+    at all (a kiosk filtered to one ore hides the others)."""
+    s = screen(box(quality=970))
+    fake = FakeRest(
+        holdings=[{"id": 7, "material_uuid": IRON, "quality": 970, "quantity": "1"},
+                  {"id": 8, "material_uuid": IRON, "quality": 667, "quantity": "0.5"},
+                  {"id": 9, "material_uuid": COPPER, "quality": 855, "quantity": "3"}],
+        hboxes=[{"holding_id": 8, "capacity_scu": "1", "fill_scu": "0.500", "count": 1,
+                 "source": "scan"}],
+    )
+    with client(fake) as c:
+        before = fetch_before(c, USER, LORVILLE)
+    rows = missing_rows(before, s)
+    assert [(r.material, r.quality, r.quantity) for r in rows] == [(IRON, 667, 0.5)]
+    assert [(b.capacity, b.fill, b.count) for b in rows[0].boxes] == [(1, 0.5, 1)]
+    assert missing_rows(None, s) == [] and missing_rows({}, s) == []
+
+
+def test_replace_sends_the_ticked_deletions_and_push_passes_them_through():
+    fake = FakeRest()
+    with client(fake) as c:
+        replace_scanned(c, LORVILLE, "b", screen(box()), delete=[(IRON, 667)])
+    body = json.loads(fake.requests[-1].content)
+    assert body["p_delete"] == [{"material_uuid": IRON, "quality": 667}]
+    fake = FakeRest()
+    with client(fake) as c:
+        replace_scanned(c, LORVILLE, "b", screen(box()))
+    assert "p_delete" not in json.loads(fake.requests[-1].content)
+    fake = FakeRest()
+    push_boxes(screen(box()), "https://x.supabase.co", "anon", "tok", USER,
+               transport=httpx.MockTransport(fake.handler), delete=[(IRON, 667)])
+    rpc = [r for r in fake.requests if r.url.path.endswith("/replace_scanned_boxes")][-1]
+    assert json.loads(rpc.content)["p_delete"] == [{"material_uuid": IRON, "quality": 667}]
+
+
+def test_pieces_total_by_count_and_push_as_a_quantity_without_boxes():
+    """Field 2026-11-14 (Aphorite, 13 and 67 pieces): a gem's read is a
+    0.001 SCU box stacked X13; the ledger holds 13."""
+    gems = [box(quality=348, capacity=0.001, fill=0.001, count=13)]
+    assert box_total(gems) == 13
+    assert scan_payload(screen(*gems, box(quality=970))) == [
+        {"material_uuid": IRON, "quality": 348, "quantity": 13, "boxes": []},
+        {"material_uuid": IRON, "quality": 970,
+         "boxes": [{"capacity": 1, "fill": 1.0, "count": 1}]},
+    ]
+    with pytest.raises(ValueError, match="pieces and boxes"):
+        scan_payload(screen(gems[0], box(quality=348)))
+    with pytest.raises(ValueError, match="count"):
+        scan_payload(screen(box(quality=348, capacity=0.001, fill=0.001, count=0)))
+
+
+def test_a_push_failure_says_what_the_server_said():
+    """Field 2026-11-14: prod a migration behind the app answered 400
+    "a scanned pair needs at least one box"; the dialog showed httpx's
+    generic line. The RAISE text is the error."""
+    def refusing(request):
+        return httpx.Response(400, json={"code": "P0001", "message":
+                              "replace_scanned_boxes: a scanned pair needs at least one box"})
+    c = rest_client("https://x.supabase.co", "anon", "tok", channel="scan",
+                    transport=httpx.MockTransport(refusing))
+    with c, pytest.raises(httpx.HTTPStatusError,
+                          match="400 from replace_scanned_boxes: .*at least one box"):
+        replace_scanned(c, LORVILLE, "b", screen(box()))
+
+
+def test_the_tally_says_pieces_for_gems():
+    """User 2026-11-14: the tray said "80 boxes" of Aphorite gems."""
+    gem = box(quality=348, capacity=0.001, fill=0.001, count=13)
+    more = box(quality=523, capacity=0.001, fill=0.001, count=67)
+    assert tally([box(count=3), box(count=1)]) == "4 boxes"
+    assert tally([gem, more]) == "80 pieces"
+    assert tally([box(), gem]) == "1 box, 13 pieces"
+    assert tally([]) == "0 boxes"

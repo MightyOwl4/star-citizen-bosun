@@ -35,12 +35,13 @@ from rapidfuzz import fuzz
 
 from bosun.capture.sweep import Sweep
 from bosun.extract.boxes.dedupe import dedupe
-from bosun.extract.boxes.merge import merge_box
+from bosun.extract.boxes.merge import merge_box, settle_quality
 from bosun.extract.boxes.models import BoxRead, BoxScreen
 from bosun.extract.boxes.tiles import (
     PITCH_AT_5120,
     GridTile,
     grid_tiles,
+    second_look,
     sharpest,
     stack_count_near,
     tile_at,
@@ -54,6 +55,7 @@ from bosun.extract.boxes.tooltip import (
     crop_tooltip,
     find_tooltip,
     finder_window,
+    guess_tooltip,
     lines_of,
     read_tooltip,
 )
@@ -80,6 +82,7 @@ class TooltipRead:
 
 FrameReader = Callable[[np.ndarray, tuple[int, int], Vocab, float | None], TooltipRead | None]
 GridReader = Callable[[np.ndarray], list[WordBox]]
+ChipReader = Callable[[np.ndarray], list[WordBox]]
 
 
 class BoxHelper:
@@ -116,6 +119,9 @@ class SweepOutcome:
     #: the finder window of every frame that read NO tooltip (frame index →
     #: crop): kept beside the capture so a miss can be replayed
     misses: dict[int, np.ndarray] = field(default_factory=dict)
+    #: the frames the grid was read off (each page's sharpest, first and
+    #: last), so a label that did not read can be looked at
+    grid_frames: list[int] = field(default_factory=list)
 
     @property
     def tiles(self) -> int:
@@ -152,12 +158,26 @@ class SweepOutcome:
 
 def read_frame(frame: np.ndarray, cursor_xy: tuple[int, int], vocab: Vocab,
                scale: float | None = None) -> TooltipRead | None:
-    """Find, crop and OCR the tooltip beside the cursor, or None."""
+    """Find, crop and OCR the tooltip beside the cursor, or None. When
+    the line finder finds nothing, or what it found reads torn (a
+    material, quality or fill missing), the panel is read where the
+    cursor says it must be (`guess_tooltip`) and that read stands if
+    it is whole; a torn finder read stays, a torn guess is nothing (the
+    guess exists for any cursor — only a whole box proves a tooltip)."""
     quad = find_tooltip(frame, cursor_xy, scale)
-    if quad is None:
-        return None
-    crop = crop_tooltip(frame, quad)
-    return TooltipRead(-1, quad, crop, read_tooltip(crop, vocab))
+    found = None
+    if quad is not None:
+        crop = crop_tooltip(frame, quad)
+        found = TooltipRead(-1, quad, crop, read_tooltip(crop, vocab))
+        if found.read.whole():
+            return found
+    guess = guess_tooltip(frame, cursor_xy, scale)
+    if guess is not None:
+        crop = crop_tooltip(frame, guess)
+        read = read_tooltip(crop, vocab)
+        if read.whole():
+            return TooltipRead(-1, guess, crop, read)
+    return found
 
 
 def read_sweep(
@@ -171,6 +191,7 @@ def read_sweep(
     scale: float | None = None,
     frame_reader: FrameReader = read_frame,
     grid_reader: GridReader = tile_words,
+    chip_reader: ChipReader | None = None,
 ) -> SweepOutcome:
     """Read a sweep. `remembered` is (name, uuid) of the last confirmed
     location, used when the header names none. Helper failure is a
@@ -220,8 +241,10 @@ def read_sweep(
     for i, fr in enumerate(frames):
         by_page.setdefault(fr.page, []).append(i)
     grid_frames: set[int] = set()
-    for idx in by_page.values():
-        grid_frames |= {idx[sharpest([frames[i].img for i in idx])], idx[0], idx[-1]}
+    sharp_by_page: dict[int, int] = {}
+    for p, idx in by_page.items():
+        sharp_by_page[p] = idx[sharpest([frames[i].img for i in idx])]
+        grid_frames |= {sharp_by_page[p], idx[0], idx[-1]}
     grid_words = {i: grid_reader(frames[i].img) for i in sorted(grid_frames)}
     all_words = [w for ws in grid_words.values() for w in ws]
     width = frames[0].img.shape[1]
@@ -236,6 +259,16 @@ def read_sweep(
         p: grid_tiles([(grid_words[i], quads_in[i]) for i in grid_words if frames[i].page == p],
                       pitch)
         for p in sorted(by_page)
+    }
+    # a chip the frame-scale OCR missed or garbled (`X 3` read as `EX`,
+    # or not at all: Dolivine gems, 2026-11-14, pushed as one each) gets
+    # a zoomed second look at its expected spot, sharpest frame first,
+    # skipping frames where the tooltip covers it
+    grid_by_page = {
+        p: second_look(gt, [(frames[i].img, quads_in[i])
+                            for i in sorted(grid_words, key=lambda i: (i != sharp_by_page[p], i))
+                            if frames[i].page == p], pitch, chip_reader)
+        for p, gt in grid_by_page.items()
     }
     tiles_by_page = {p: tiles_per_quality(gt) for p, gt in grid_by_page.items()}
     tiles = sum_counts(tiles_by_page.values())
@@ -270,8 +303,16 @@ def read_sweep(
             i = cell_index(r)
             if i is not None:
                 gt = grid_by_page[r.page][i]
-                grid_by_page[r.page][i] = GridTile(gt.xy, gt.quality, 1)
+                grid_by_page[r.page][i] = GridTile(gt.xy, gt.quality, 1, gt.read)
             r.count = Field(1, r.count.raw, 1.0, FieldStatus.REPAIRED, "partial")
+    # a gem's count is its chip: unread even zoomed, it is unknown, not
+    # one — the review asks for it rather than pushing one gem
+    for r in voted:
+        if r.pieces:
+            i = cell_index(r)
+            read = grid_by_page[r.page][i].read if i is not None else stack_count(r) is not None
+            if not read:
+                r.count = Field(None, "X?", 0.0, FieldStatus.MISSING, "tile")
     tiles_by_page = {p: tiles_per_quality(gt) for p, gt in grid_by_page.items()}
     tiles = sum_counts(tiles_by_page.values())
     ocr_ms = int((time.perf_counter() - t0) * 1000)
@@ -281,9 +322,14 @@ def read_sweep(
         ocr=_ocr_sidecar(voted, len(frames), len(reads), si, frames[si].cursor_xy, pitch, tiles),
         ocr_ms=ocr_ms, frames=len(frames), tooltips=len(reads), sharpest_index=si,
         crops={r.frame_index: crops[r.frame_index] for r in voted if r.frame_index in crops},
-        misses=misses,
+        misses=misses, grid_frames=sorted(grid_frames),
     )
     outcome.ocr["frame_reads"] = frame_log
+    # the grid frames' words as read (evidence: a label that did not
+    # read, 2026-11-14's unlabelled q698, can be seen as the OCR saw it)
+    outcome.ocr["grid_words"] = {
+        str(i): [[w.text, round(w.conf, 2), round(w.cx), round(w.cy)] for w in ws]
+        for i, ws in grid_words.items()}
     outcome.ocr["sharpest_had_tooltip"] = had_tooltip
     outcome.ocr["pages"] = len(by_page)
     outcome.ocr["tiles_by_page"] = {str(p): {str(q): n for q, n in t.items()}
@@ -314,6 +360,10 @@ def read_sweep(
                 crop = outcome.crops.get(r.frame_index)
                 merge_box(r, hr, outcome.report,
                           tiebreak=_tiebreaker(crop) if tiebreak and crop is not None else None)
+                # a disputed quality: the ore's tiers, then the grid's labels,
+                # say which reading is the misread (user, 2026-11-14)
+                settle_quality(r.quality, vocab.tiers.get(r.material.value, ()),
+                               tiles_by_page.get(r.page))
 
     # another item's tooltip (a sweater, a helmet): no SCU capacity and no
     # material the vocabulary knows — passed over, never a red row
@@ -329,7 +379,7 @@ def read_sweep(
     if others:
         warnings.append(f"{len(others)} other item{'s' if len(others) != 1 else ''} skipped "
                         "(not boxes)")
-    warnings += _coverage_warnings(boxes, tiles)
+    warnings += coverage_warnings(boxes, tiles)
     _doubt_stacks_over_the_tiles(boxes, tiles)
 
     helped = outcome.engaged and not outcome.helper_error
@@ -428,7 +478,9 @@ def _doubt_stacks_over_the_tiles(boxes: list[BoxRead], tiles: dict[int, int]) ->
             b.count.status = FieldStatus.LOW_CONF
 
 
-def _coverage_warnings(boxes: list[BoxRead], tiles: dict[int, int]) -> list[str]:
+def coverage_warnings(boxes: list[BoxRead], tiles: dict[int, int]) -> list[str]:
+    """The tile-count warnings: hovered boxes per quality against the
+    grid's tiles. Pure, so the review can recompute it after an edit."""
     hovered: dict[int, int] = {}
     for b in boxes:
         q = b.quality.value

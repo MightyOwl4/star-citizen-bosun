@@ -115,8 +115,68 @@ def test_apply_box_edits(vocab):
 
 def test_pair_total_and_coverage_note():
     assert pair_total([box(fill=0.5), box(fill=0.8, count=2)]) == 2.1
-    s = screen(warnings=["1 of 2 tiles of q874 hovered", "2 empty boxes skipped"])
-    assert coverage_note(s, 874) == "1 of 2 tiles of q874 hovered"
+    s = screen(box(quality=874), warnings=["2 empty boxes skipped"])
+    s.tiles_per_quality = {874: 2}
+    assert coverage_note(s, 874) == "1 of 2 tiles of q874 hovered"  # live, not the warnings
     assert coverage_note(s, 970) is None
-    s = screen(warnings=["q517 hovered, no tile label read"])
-    assert coverage_note(s, 517) is not None
+    s = screen(box(quality=517))
+    assert coverage_note(s, 517) == "q517 hovered, no tile label read"
+
+
+def test_regroup_rows_follows_a_quality_fix_and_reuses_the_befores(vocab):
+    """Field, 2026-11-14: an Aluminum box read q968 was fixed to q896 —
+    the pair rows must regroup, the q896 Before (0.75) carried over, the
+    q968 row gone; a box moved onto a 'not in the scan' pair takes that
+    pair's Before and boxes."""
+    from bosun.sync.boxes import BeforeBox, DiffRow, MissingRow
+    from bosun.ui.confirm_boxes import regroup_rows
+
+    wrong, right = box(quality=968, fill=0.491), box(quality=896, fill=0.265)
+    other = box(quality=919)
+    s = screen(wrong, right, other)
+    rows = [DiffRow(IRON, 968, None, 0.491, [wrong]),
+            DiffRow(IRON, 896, 0.75, 0.265, [right], [BeforeBox(1, 0.75, 1, "scan")]),
+            DiffRow(IRON, 919, 0.7, 1.0, [other])]
+    # 664 is a known Iron tier: the edit snaps to the vocabulary
+    missing = [MissingRow(IRON, 664, 0.5, [BeforeBox(1, 0.5, 1, "scan")])]
+    assert apply_box_edit(wrong, "quality", "896", vocab) is None
+    out = regroup_rows(rows, missing, s)
+    assert [(r.quality, r.before, r.scanned, r.delta, len(r.boxes)) for r in out] == [
+        (896, 0.75, 0.756, 0.006, 2), (919, 0.7, 1.0, 0.3, 1)]
+    assert [b.fill for b in out[0].before_boxes] == [0.75]
+    assert apply_box_edit(other, "quality", "664", vocab) is None
+    out = regroup_rows(out, missing, s)
+    assert [(r.quality, r.before) for r in out] == [(896, 0.75), (664, 0.5)]
+    assert [b.fill for b in out[1].before_boxes] == [0.5]
+
+
+def test_coverage_is_live_after_a_quality_fix(vocab):
+    """Both q896 boxes read q968; fixed, the q896 pair covers its two
+    tiles and the stale '0 of 2 tiles' amber goes with the q968 line."""
+    from bosun.ui.confirm_boxes import live_coverage, refresh_warnings
+
+    a, b = box(quality=968, fill=0.491), box(quality=968, fill=0.265)
+    s = screen(a, b, warnings=["helper off — OCR only", "0 of 2 tiles of q896 hovered",
+                               "q968 hovered, no tile label read"])
+    s.tiles_per_quality = {896: 2}
+    assert coverage_note(s, 896) == "0 of 2 tiles of q896 hovered"
+    assert apply_box_edit(a, "quality", "896", vocab) is None
+    assert apply_box_edit(b, "quality", "896", vocab) is None
+    assert live_coverage(s) == []
+    assert coverage_note(s, 896) is None
+    assert refresh_warnings(s) == ["helper off — OCR only"]
+    assert s.warnings == ["helper off — OCR only"]
+
+
+def test_a_piece_describes_and_passes_as_pieces():
+    gem = box(capacity=0.001, fill=0.001, count=13)
+    assert describe_box(gem) == "13 pieces"
+    assert box_problem(gem) is None
+    assert box_problem(box(capacity=0.001, fill=0.001, count=0)) is not None
+
+
+def test_a_gem_with_an_unread_chip_asks_for_its_count():
+    """Field 2026-11-14: `X 3` unread, three Dolivine pushed as one."""
+    gem = box(capacity=0.001, fill=0.001, count=None)
+    assert describe_box(gem) == "? pieces"
+    assert box_problem(gem) == "count must be a positive whole number"

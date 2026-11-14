@@ -114,6 +114,15 @@ class BoxSession:
             elif _is_other_item(r):
                 shot = Shot(index, frame, OTHER, f"not a box: {r.material.raw or '?'}", r,
                             stop=stop)
+            elif not r.whole():
+                # a panel cut at an edge or lost under a bright icon reads
+                # torn (field, 2026-11-14: "aranite", no quality): a miss
+                # to retry like a tooltip not yet drawn, never a box
+                unread = [n for n in ("material", "quality", "fill")
+                          if getattr(r, n).value is None]
+                shot = Shot(index, frame, NONE,
+                            f"half a tooltip — {', '.join(unread)} unread; hold still "
+                            "or hover lower on the tile", r, stop=stop)
             else:
                 shot = Shot(index, frame, BOX, self._describe(r), r, stop=stop)
         self.shots.append(shot)
@@ -137,6 +146,12 @@ class BoxSession:
         name = name_of.get(r.material.value, r.material.raw or "?") if r.material.value \
             else (r.material.raw or "?")
         q = f"q{r.quality.value}" if r.quality.value is not None else "q?"
+        flags = [n for n, f in r.fields() if n != "count" and f.value is None]
+        tail = f" · ⚠ {', '.join(flags)} unread" if flags else ""
+        if r.pieces:
+            # a gem: the stack size is the tile's label, read at review
+            # (user 2026-11-14: "0 SCU · full" for a gem confuses)
+            return f"{name} · {q} · ?? pcs{tail}"
         cap = f"{int(r.capacity.value)} SCU" if r.capacity.value is not None else "? SCU"
         if r.fill.value is None:
             fill = "?"
@@ -144,8 +159,6 @@ class BoxSession:
             fill = "full"
         else:
             fill = f"{float(r.fill.value):.3f}".rstrip("0").rstrip(".")
-        flags = [n for n, f in r.fields() if n != "count" and f.value is None]
-        tail = f" · ⚠ {', '.join(flags)} unread" if flags else ""
         return f"{name} · {q} · {cap} · {fill}{tail}"
 
     # ---- progress ------------------------------------------------------

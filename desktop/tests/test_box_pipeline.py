@@ -284,6 +284,11 @@ def test_the_sidecar_logs_every_frame_and_the_misses_keep_their_window(vocab):
     assert set(out.misses) == {1}
     x0, y0, x1, y1 = log[1]["window"]
     assert out.misses[1].shape[:2] == (y1 - y0, x1 - x0)
+    # the grid frames (sharpest, first, last of the page) and their words
+    assert out.grid_frames == [0, 1]
+    assert set(out.ocr["grid_words"]) == {"0", "1"}
+    assert [w[0] for w in out.ocr["grid_words"]["0"]] == [w.text for w in GRID]
+    assert all(len(w) == 4 for w in out.ocr["grid_words"]["0"])
 
 
 def test_a_partial_box_never_stacks_whatever_the_chip_says(vocab):
@@ -297,3 +302,66 @@ def test_a_partial_box_never_stacks_whatever_the_chip_says(vocab):
     assert by_q[874].count.value == 3  # a full stack keeps its chip
     assert out.screen.tiles_per_quality == {796: 1, 874: 3}
     assert out.screen.warnings == []
+
+
+def test_a_disputed_quality_is_settled_by_the_ores_tiers_then_the_grid(vocab):
+    """Field 2026-11-14: OCR 998, the helper 866, the tiebreak sided with
+    OCR; Titanium has no 998 tier. The tier reading is shown, flagged,
+    the other still one click away. Both tiers: the grid's labels decide
+    (907 is an iron tier the grid does not show; 874 it does)."""
+    from bosun.extract.boxes.merge import settle_quality
+    from bosun.extract.helper.merge import DISAGREE
+
+    tiles = Tiles({A: ocr_read(quality=998)})
+    out = read_sweep(sweep([A]), vocab, FakeHelper(vocab, quality=874),
+                     frame_reader=tiles, grid_reader=grid)
+    q = out.screen.boxes[0].quality
+    assert (q.value, q.raw, q.source, q.status) == (874, "874", "tier→helper", FieldStatus.LOW_CONF)
+    assert q.alt == (998, "ocr") and q.conf <= 0.85
+
+    tiles = Tiles({A: ocr_read(quality=907)})
+    out = read_sweep(sweep([A]), vocab, FakeHelper(vocab, quality=874),
+                     frame_reader=tiles, grid_reader=grid)
+    q = out.screen.boxes[0].quality
+    assert (q.value, q.source) == (874, "grid→helper") and q.alt == (907, "ocr")
+
+    # the shown reading being the tier, or neither, nothing moves
+    f = Field(874, "874", 0.95, FieldStatus.LOW_CONF, DISAGREE, alt=(998, "helper"))
+    settle_quality(f, (874, 907), {874: 1})
+    assert (f.value, f.source, f.alt) == (874, DISAGREE, (998, "helper"))
+    f = Field(991, "991", 0.95, FieldStatus.LOW_CONF, DISAGREE, alt=(998, "helper"))
+    settle_quality(f, (874, 907), {874: 1})
+    assert (f.value, f.source) == (991, DISAGREE)
+    f = Field(991, "991", 0.95, FieldStatus.OK, "agreed")
+    settle_quality(f, (874,), {874: 1})
+    assert f.value == 991
+
+
+def test_a_gems_chip_the_frame_missed_is_reread_or_its_count_is_unread(vocab):
+    """Field 2026-11-14 (Dolivine, two `X 3` tiles): whole-frame OCR read
+    the chips as `EX` or not at all and the gems pushed as one each. The
+    chip gets a zoomed second look; unread even then, a gem's count is
+    unknown — the review asks, nothing pushes as one."""
+    labels_only = [label("874", 0, 0), label("970", 1, 0)]
+    big = Sweep(frames=[SweepFrame(np.zeros((400, 800, 3), np.uint8), A, 0.0),
+                        SweepFrame(np.zeros((400, 800, 3), np.uint8), B, 0.25)],
+                ended_by="release", duration_s=0.5)
+
+    def gem(q):
+        return ocr_read(quality=q, capacity=0.001, fill=0.001)
+
+    out = read_sweep(big, vocab, frame_reader=Tiles({A: gem(874), B: gem(970)}),
+                     grid_reader=lambda im: list(labels_only),
+                     chip_reader=lambda crop: [word("X 3", 10, 10, 60, 30)])
+    assert [(b.quality.value, b.count.value, b.count.raw) for b in out.screen.boxes] \
+        == [(874, 3, "X3"), (970, 3, "X3")]
+    assert out.screen.tiles_per_quality == {874: 3, 970: 3}
+
+    out = read_sweep(big, vocab, frame_reader=Tiles({A: gem(874)}),
+                     grid_reader=lambda im: list(labels_only), chip_reader=lambda crop: [])
+    c = out.screen.boxes[0].count
+    assert (c.value, c.raw, c.status) == (None, "X?", FieldStatus.MISSING)
+    # an ore box on an unread tile is still one box (boxes never stack)
+    out = read_sweep(big, vocab, frame_reader=Tiles({A: ocr_read(quality=874)}),
+                     grid_reader=lambda im: list(labels_only), chip_reader=lambda crop: [])
+    assert out.screen.boxes[0].count.value == 1

@@ -12,13 +12,15 @@ rules test headless."""
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from bosun.extract.boxes.models import BoxRead, BoxScreen
+from bosun.extract.boxes.pipeline import coverage_warnings
 from bosun.extract.boxes.vocab import CAPACITIES_SCU, snap_capacity
 from bosun.extract.models import Field, FieldStatus
 from bosun.extract.validate import match_material, match_station, parse_float, snap_quality
-from bosun.sync.boxes import DiffRow, box_total
+from bosun.sync.boxes import BeforeBox, DiffRow, MissingRow, box_total, scanned_pairs
 from bosun.ui.confirm import _uncertain, provenance_text, swap_alt
 from bosun.ui.geometry import Geometry, load_geometry, save_geometry
 from bosun.vocab import Vocab
@@ -39,6 +41,10 @@ def describe_box(b: BoxRead) -> str:
     """'3 × 4 SCU · full' / '1 × 1 SCU · 0.722' / '? × ? SCU · ?'."""
     cap = b.capacity.value
     fill = b.fill.value
+    if b.pieces:
+        if b.count.value is None:
+            return "? pieces"
+        return f"{b.count.value} piece{'s' if b.count.value != 1 else ''}"
     count = b.count.value or 1
     cap_s = f"{int(cap)} SCU" if cap is not None else "? SCU"
     if fill is None:
@@ -56,6 +62,10 @@ def box_problem(b: BoxRead) -> str | None:
         return "material unresolved"
     if b.quality.value is None:
         return "quality unread"
+    if b.pieces:
+        if b.count.value is None or b.count.value <= 0:
+            return "count must be a positive whole number"
+        return None
     if b.capacity.value is None or b.capacity.value not in CAPACITIES_SCU:
         return f"{b.capacity.raw or '?'} is not a box size (1/2/4/8/16/24/32)"
     if b.fill.value is None:
@@ -184,25 +194,73 @@ def pair_total(boxes: list[BoxRead]) -> float:
     return box_total(boxes)
 
 
+def live_coverage(screen: BoxScreen) -> list[str]:
+    """The tile-count warnings for the boxes AS THEY STAND — recomputed
+    after an edit, so a pair whose boxes were fixed to the right quality
+    stops carrying a stale '0 of 2 tiles' (field, 2026-11-14)."""
+    resolved = [b for b in screen.boxes if b.material.value is not None
+                and b.quality.value is not None]
+    return coverage_warnings(resolved, screen.tiles_per_quality)
+
+
+_COVERAGE_LINE = re.compile(
+    r"^(\d+ of \d+ tiles? of q\d+ hovered|\d+ boxes hovered, \d+ tiles? of q\d+"
+    r"|q\d+ hovered, no tile label read)$"
+)
+
+
+def refresh_warnings(screen: BoxScreen) -> list[str]:
+    """The screen's warnings with the coverage lines replaced by live
+    ones; the screen keeps the result (what gets retained on confirm)."""
+    kept = [w for w in screen.warnings if not _COVERAGE_LINE.match(w)]
+    screen.warnings[:] = kept + live_coverage(screen)
+    return screen.warnings
+
+
 def coverage_note(screen: BoxScreen, quality: int) -> str | None:
-    """The tile-count warning that concerns this quality, if any."""
+    """The live tile-count warning that concerns this quality, if any."""
     pattern = re.compile(rf"\bq{quality}\b")
-    return next((w for w in screen.warnings if pattern.search(w)), None)
+    return next((w for w in live_coverage(screen) if pattern.search(w)), None)
 
 
 # ---- the dialog -----------------------------------------------------------------
 
 
+def regroup_rows(rows: Sequence[DiffRow], missing: Sequence[MissingRow],
+                 screen: BoxScreen) -> list[DiffRow]:
+    """The pair rows again after the user edited a box's material or
+    quality: boxes regrouped by their current (material, quality), the
+    Before of each pair taken from the rows the dialog opened with or
+    from the 'not in the scan' list (both fetched for this location),
+    unknown for a pair neither knew. (Field, 2026-11-14: a box fixed
+    from q968 to q896 stayed under a q968 row with a q896 child, and
+    both rows' deltas lied.)"""
+    known: dict[tuple[str, int], tuple[float | None, list[BeforeBox]]] = {
+        (r.material, r.quality): (r.before, list(r.before_boxes)) for r in rows}
+    for m in missing:
+        known.setdefault((m.material, m.quality), (m.quantity, list(m.boxes)))
+    out = []
+    for pair, boxes in scanned_pairs(screen).items():
+        b = known.get(pair)
+        out.append(DiffRow(pair[0], pair[1], b[0] if b else None, box_total(boxes), boxes,
+                           list(b[1]) if b else []))
+    return out
+
+
 def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
                               vocab: Vocab | None = None, header: str | None = None,
-                              before_known: bool = True) -> bool:
+                              before_known: bool = True,
+                              missing: Sequence[MissingRow] = ()) -> bool:
     """Returns True when the user confirmed (on_submit ran without
     raising), False when dismissed. `rows` is the diff for the location
-    the sweep was read against; a location change blanks the Before
-    column, since it was fetched for the other place."""
+    the sweep was read against and `missing` that location's pairs the
+    scan did not see; a location change blanks the Before column and
+    disables the deletions, since both were fetched for the other
+    place. `on_submit(screen, delete)` gets the ticked pairs."""
     from PyQt6.QtCore import Qt, QTimer
     from PyQt6.QtGui import QColor, QFont, QKeySequence, QShortcut
     from PyQt6.QtWidgets import (
+        QCheckBox,
         QComboBox,
         QDialog,
         QDialogButtonBox,
@@ -267,52 +325,119 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
     def box_index(b: BoxRead) -> int:
         return next(i for i, x in enumerate(screen.boxes) if x is b)
 
-    for row in rows:
-        top = QTreeWidgetItem(tree)
-        top.setFlags(top.flags() & ~editable)
-        note = coverage_note(screen, row.quality)
-        top.setText(0, name_of.get(row.material, row.material))
-        top.setText(1, str(row.quality))
-        top.setText(2, fmt_qty(row.before) if before_known else "?")
-        top.setText(3, fmt_qty(row.scanned))
-        top.setText(4, (f"{row.delta:+.3f}".rstrip("0").rstrip(".") if before_known else "?"))
-        top.setText(5, f"{len(row.boxes)} box{'es' if len(row.boxes) != 1 else ''}")
-        for c in range(len(COLS)):
-            top.setFont(c, bold)
-        if note:
-            top.setToolTip(0, note)
+    def populate(current: list[DiffRow]) -> None:
+        """The pair rows (and their boxes) from scratch."""
+        tree.clear()
+        item_box.clear()
+        pair_items.clear()
+        for row in current:
+            top = QTreeWidgetItem(tree)
+            top.setFlags(top.flags() & ~editable)
+            note = coverage_note(screen, row.quality)
+            top.setText(0, name_of.get(row.material, row.material))
+            top.setText(1, str(row.quality))
+            top.setText(2, fmt_qty(row.before) if before_known else "?")
+            top.setText(3, fmt_qty(row.scanned))
+            top.setText(4, (f"{row.delta:+.3f}".rstrip("0").rstrip(".") if before_known else "?"))
+            if row.boxes and all(b.pieces for b in row.boxes):
+                if any(b.count.value is None for b in row.boxes):
+                    top.setText(5, "? pieces")
+                else:
+                    n = sum(int(b.count.value) for b in row.boxes)
+                    top.setText(5, f"{n} piece{'s' if n != 1 else ''}")
+            else:
+                top.setText(5, f"{len(row.boxes)} box{'es' if len(row.boxes) != 1 else ''}")
             for c in range(len(COLS)):
-                top.setBackground(c, caution_bg)
-        if row.before_boxes:
-            top.setToolTip(2, "before: " + ", ".join(
-                f"{b.count} × {b.capacity} SCU · {fmt_qty(b.fill)}" for b in row.before_boxes))
-        for b in row.boxes:
-            child = QTreeWidgetItem(top)
-            child.setFlags(child.flags() | editable)
-            fields = [b.material, b.quality, None, None, None, b.count, b.capacity, b.fill]
-            texts = [name_of.get(b.material.value, b.material.raw) if b.material.value
-                     else b.material.raw,
-                     str(b.quality.value) if b.quality.value is not None else b.quality.raw,
-                     "", "", "",
-                     str(b.count.value or 1),
-                     str(int(b.capacity.value)) if b.capacity.value is not None
-                     else b.capacity.raw,
-                     fmt_qty(float(b.fill.value)) if b.fill.value is not None else b.fill.raw]
-            for c, (text, f) in enumerate(zip(texts, fields, strict=True)):
-                child.setText(c, text)
-                if f is None:
-                    continue
-                child.setToolTip(c, provenance_text(f, name_of))
-                if _uncertain(f):
-                    child.setBackground(c, caution_bg)
-            item_box[id(child)] = (b, child)
-        pair_items.append((row, top))
-        top.setExpanded(bool(note) or any(box_problem(b) for b in row.boxes)
-                        or any(_uncertain(f) for b in row.boxes
-                               for _n, f in b.fields() if _n != "count"))
-    for c in range(len(COLS)):
-        tree.resizeColumnToContents(c)
-    layout.addWidget(tree)
+                top.setFont(c, bold)
+            if note:
+                top.setToolTip(0, note)
+                for c in range(len(COLS)):
+                    top.setBackground(c, caution_bg)
+            if row.before_boxes:
+                top.setToolTip(2, "before: " + ", ".join(
+                    f"{b.count} × {b.capacity} SCU · {fmt_qty(b.fill)}" for b in row.before_boxes))
+            for b in row.boxes:
+                child = QTreeWidgetItem(top)
+                child.setFlags(child.flags() | editable)
+                fields = [b.material, b.quality, None, None, None, b.count, b.capacity, b.fill]
+                texts = [name_of.get(b.material.value, b.material.raw) if b.material.value
+                         else b.material.raw,
+                         str(b.quality.value) if b.quality.value is not None else b.quality.raw,
+                         "", "", "",
+                         str(b.count.value) if b.count.value is not None
+                         else (b.count.raw or "?"),
+                         "piece" if b.pieces
+                         else str(int(b.capacity.value)) if b.capacity.value is not None
+                         else b.capacity.raw,
+                         "1" if b.pieces
+                         else fmt_qty(float(b.fill.value)) if b.fill.value is not None
+                         else b.fill.raw]
+                for c, (text, f) in enumerate(zip(texts, fields, strict=True)):
+                    child.setText(c, text)
+                    if f is None:
+                        continue
+                    child.setToolTip(c, provenance_text(f, name_of))
+                    if _uncertain(f):
+                        child.setBackground(c, caution_bg)
+                item_box[id(child)] = (b, child)
+            pair_items.append((row, top))
+            top.setExpanded(bool(note) or any(box_problem(b) for b in row.boxes)
+                            or any(_uncertain(f) for b in row.boxes
+                                   for _n, f in b.fields() if _n != "count"))
+        for c in range(len(COLS)):
+            tree.resizeColumnToContents(c)
+
+    populate(rows)
+    layout.addWidget(tree, 3)
+
+    # ---- the location's pairs the scan did not see (ticked = deleted)
+    missing = list(missing)
+    gone_box = QCheckBox(
+        f"Delete inventory not in the scan — {len(missing)} qualit"
+        f"{'ies' if len(missing) != 1 else 'y'} of the scanned ores held at this location "
+        "that the kiosk did not show"
+    )
+    gone_box.setChecked(bool(missing))
+    gone_box.setVisible(bool(missing))
+    gone_list = QTreeWidget()
+    GONE_COLS = ["Material", "Quality", "Quantity", "Boxes"]
+    gone_list.setColumnCount(len(GONE_COLS))
+    gone_list.setHeaderLabels(GONE_COLS)
+    gone_list.setRootIsDecorated(False)
+    gone_items: list[tuple[MissingRow, QTreeWidgetItem]] = []
+    for m in missing:
+        it = QTreeWidgetItem(gone_list)
+        it.setFlags((it.flags() | Qt.ItemFlag.ItemIsUserCheckable) & ~editable)
+        it.setCheckState(0, Qt.CheckState.Checked)
+        it.setText(0, name_of.get(m.material, m.material))
+        it.setText(1, str(m.quality))
+        it.setText(2, fmt_qty(m.quantity))
+        it.setText(3, ", ".join(f"{b.count} × {b.capacity} SCU · {fmt_qty(b.fill)}"
+                                for b in m.boxes) or "unboxed")
+        gone_items.append((m, it))
+    for c in range(len(GONE_COLS)):
+        gone_list.resizeColumnToContents(c)
+    gone_list.setVisible(bool(missing))
+    gone_list.setEnabled(gone_box.isChecked())
+    gone_box.toggled.connect(gone_list.setEnabled)
+    layout.addWidget(gone_box)
+    layout.addWidget(gone_list, 1)
+
+    def deletions() -> list[tuple[str, int]]:
+        if not gone_box.isEnabled() or not gone_box.isChecked():
+            return []
+        return [(m.material, m.quality) for m, it in gone_items
+                if not it.isHidden() and it.checkState(0) == Qt.CheckState.Checked]
+
+    def regroup() -> None:
+        """A box's material or quality changed: the pairs again, and a
+        'not in the scan' pair the edit now covers drops off that list."""
+        rows[:] = regroup_rows(rows, missing, screen)
+        populate(rows)
+        paint_warnings()
+        now = set(scanned_pairs(screen))
+        for m, it in gone_items:
+            it.setHidden((m.material, m.quality) in now)
 
     COL_FIELD = {0: "material", 1: "quality", 5: "count", 6: "capacity", 7: "fill"}
 
@@ -362,6 +487,8 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
         row = next((r for r, t in pair_items if t is parent), None)
         if row is not None:
             refresh_pair(parent, row)
+        if column in (0, 1) and not problem:
+            regroup()
         paint_errors()
         error_label.setVisible(False)
         tree.blockSignals(False)
@@ -388,6 +515,8 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
         row = next((r for r, t in pair_items if t is parent), None)
         if row is not None:
             refresh_pair(parent, row)
+        if c in (0, 1):
+            regroup()
         tree.blockSignals(False)
 
     def context_menu(pos) -> None:
@@ -411,10 +540,16 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
               context=Qt.ShortcutContext.WidgetShortcut)
 
     # ---- warnings + legend
-    if screen.warnings:
-        warn = QLabel("⚠ " + " · ".join(screen.warnings))
-        warn.setWordWrap(True)
-        layout.addWidget(warn)
+    warn = QLabel()
+    warn.setWordWrap(True)
+    layout.addWidget(warn)
+
+    def paint_warnings() -> None:
+        lines = refresh_warnings(screen)
+        warn.setText("⚠ " + " · ".join(lines))
+        warn.setVisible(bool(lines))
+
+    paint_warnings()
 
     def swatch(word: str, color: QColor) -> str:
         c = color
@@ -424,8 +559,8 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
     hint = QLabel(
         f"{swatch('amber', caution_bg)} = unsure read or a tile count that does not match — "
         f"check it &nbsp;·&nbsp; {swatch('red', error_bg)} = cannot be pushed, fix it "
-        "&nbsp;·&nbsp; Confirm REPLACES these pairs at the location; everything else there "
-        "stays"
+        "&nbsp;·&nbsp; Confirm REPLACES these pairs at the location and DELETES the ticked "
+        "pairs below; everything else there stays"
     )
     hint.setTextFormat(Qt.TextFormat.RichText)
     hint.setWordWrap(True)
@@ -446,6 +581,7 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
             same = t.strip() == initial_text.strip()
             paint_location(state.level if same else "ok",
                            state.note if same else "picked by you")
+            gone_box.setEnabled(same)  # fetched for the other place
             if not same:
                 for _row, top in pair_items:
                     top.setText(2, "?")
@@ -476,7 +612,7 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
             error_label.setVisible(True)
             return
         try:
-            on_submit(screen)
+            on_submit(screen, deletions())
         except Exception as e:  # push failed: show it, keep the dialog
             error_label.setText(f"⚠ push failed: {str(e)[:160]}")
             error_label.setVisible(True)

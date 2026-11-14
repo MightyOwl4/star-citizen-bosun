@@ -15,6 +15,7 @@ preference names a newer patch (patch day: the snapshot lags).
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 
 import httpx
@@ -42,7 +43,29 @@ def scanned_pairs(screen: BoxScreen) -> dict[Pair, list[BoxRead]]:
 
 
 def box_total(boxes: list[BoxRead]) -> float:
-    return round(sum((b.count.value or 1) * round(float(b.fill.value or 0), 3) for b in boxes), 3)
+    """SCU over the boxes — or pieces, when the reads are pieces (a gem's
+    tile `X13` is 13 gems, whatever its 0.001 SCU fill says)."""
+    def n(b: BoxRead) -> int:
+        if b.count.value is not None:
+            return int(b.count.value)
+        return 0 if b.pieces else 1  # a gem's unread count is unknown; a box is one
+
+    return round(sum(n(b) * (1 if b.pieces else round(float(b.fill.value or 0), 3))
+                     for b in boxes), 3)
+
+
+def tally(boxes: Iterable[BoxRead]) -> str:
+    """The scan in words for the push notification: "80 boxes",
+    "80 pieces", or both when the kiosk showed both (user, 2026-11-14:
+    gems are not boxes, the tray said "80 boxes" of Aphorite)."""
+    n_boxes = sum(int(b.count.value or 1) for b in boxes if not b.pieces)
+    n_pieces = sum(int(b.count.value or 1) for b in boxes if b.pieces)
+    parts = []
+    if n_boxes or not n_pieces:
+        parts.append(f"{n_boxes} box{'es' if n_boxes != 1 else ''}")
+    if n_pieces:
+        parts.append(f"{n_pieces} piece{'s' if n_pieces != 1 else ''}")
+    return ", ".join(parts)
 
 
 def scan_payload(screen: BoxScreen) -> list[dict]:
@@ -51,6 +74,16 @@ def scan_payload(screen: BoxScreen) -> list[dict]:
     these first, this is the last net."""
     payload = []
     for (material, quality), boxes in scanned_pairs(screen).items():
+        if any(b.pieces for b in boxes):
+            if not all(b.pieces for b in boxes):
+                raise ValueError("pieces and boxes in one pair")
+            # a gem (00082): a quantity of pieces, no box rows
+            count = sum(int(b.count.value) if b.count.value is not None else 1 for b in boxes)
+            if count <= 0:
+                raise ValueError("count must be positive")
+            payload.append({"material_uuid": material, "quality": quality,
+                            "quantity": count, "boxes": []})
+            continue
         rows = []
         for b in boxes:
             if b.capacity.value is None:
@@ -86,32 +119,27 @@ class Before:
     boxes: list[BeforeBox] = field(default_factory=list)
 
 
-def fetch_before(client: httpx.Client, user_id: str, location_uuid: str,
-                 pairs: list[Pair]) -> dict[Pair, Before]:
-    """The holdings (and their box rows) at the location for the
-    scanned pairs, as the signed-in user."""
-    if not pairs:
-        return {}
-    materials = sorted({m for m, _q in pairs})
+def fetch_before(client: httpx.Client, user_id: str, location_uuid: str) -> dict[Pair, Before]:
+    """Every material holding (and its box rows) at the location, as
+    the signed-in user: the Before column for the scanned pairs and
+    the list of what the scan did NOT see (`missing_rows`)."""
     resp = client.get("/holdings", params={
         "user_id": f"eq.{user_id}",
         "location_uuid": f"eq.{location_uuid}",
         "unit": "eq.scu",
-        "material_uuid": f"in.({','.join(materials)})",
+        "material_uuid": "not.is.null",
         "select": "id,material_uuid,quality,quantity",
         "order": "id",
     })
     resp.raise_for_status()
-    wanted = set(pairs)
     before: dict[Pair, Before] = {}
     by_id: dict[int, Pair] = {}
     for h in resp.json():
         if h.get("quality") is None:
             continue
         pair = (h["material_uuid"], int(h["quality"]))
-        if pair in wanted:
-            before[pair] = Before(int(h["id"]), float(h["quantity"]))
-            by_id[int(h["id"])] = pair
+        before[pair] = Before(int(h["id"]), float(h["quantity"]))
+        by_id[int(h["id"])] = pair
     if by_id:
         rows = client.get("/holding_boxes", params={
             "holding_id": f"in.({','.join(str(i) for i in by_id)})",
@@ -144,6 +172,31 @@ class DiffRow:
     @property
     def delta(self) -> float:
         return round(self.scanned - (self.before or 0.0), 3)
+
+
+@dataclass
+class MissingRow:
+    """A quality of a SCANNED material the ledger holds at the location
+    that the scan did not see: a ghost, or a box moved away. Only the
+    scanned materials qualify (user, 2026-11-14): a scan of iron says
+    something about iron at that location and nothing about the rest —
+    a kiosk filtered to one ore hides the others."""
+
+    material: str  # uuid
+    quality: int
+    quantity: float
+    boxes: list[BeforeBox]
+
+
+def missing_rows(before: dict[Pair, Before] | None, screen: BoxScreen) -> list[MissingRow]:
+    """The location's unscanned qualities of the scanned materials,
+    ledger order."""
+    if not before:
+        return []
+    scanned = scanned_pairs(screen)
+    materials = {m for m, _q in scanned}
+    return [MissingRow(m, q, b.quantity, list(b.boxes))
+            for (m, q), b in before.items() if m in materials and (m, q) not in scanned]
 
 
 def diff(before: dict[Pair, Before] | None, screen: BoxScreen) -> list[DiffRow]:
@@ -221,25 +274,43 @@ def current_build(client: httpx.Client, user_id: str) -> str:
 
 
 def replace_scanned(client: httpx.Client, location_uuid: str, build: str,
-                    screen: BoxScreen) -> int:
+                    screen: BoxScreen, delete: Sequence[Pair] = ()) -> int:
     """One `replace_scanned_boxes` call; returns the pairs written.
-    Nothing is sent for an empty scan."""
+    `delete`: pairs at the location the kiosk no longer shows, removed
+    in the same transaction (00081). Nothing is sent for an empty scan."""
     payload = scan_payload(screen)
     if not payload:
         raise ValueError("nothing scanned — no resolved box to write")
-    resp = client.post("/rpc/replace_scanned_boxes", json={
+    body = {
         "p_location_uuid": location_uuid,
         "p_recorded_build": build,
         "p_scan": payload,
-    })
-    resp.raise_for_status()
+    }
+    if delete:
+        body["p_delete"] = [{"material_uuid": m, "quality": q} for m, q in delete]
+    resp = client.post("/rpc/replace_scanned_boxes", json=body)
+    if resp.is_error:
+        # PostgREST puts the function's RAISE text in the body; the
+        # generic httpx line hid "needs at least one box" from the user
+        # (field 2026-11-14: prod a migration behind the app)
+        raise httpx.HTTPStatusError(_rpc_error(resp), request=resp.request, response=resp)
     return int(resp.json())
 
 
+def _rpc_error(resp: httpx.Response) -> str:
+    try:
+        j = resp.json()
+        message = j.get("message") if isinstance(j, dict) else None
+    except ValueError:
+        message = None
+    return f"{resp.status_code} from replace_scanned_boxes: {message or resp.text[:160]}"
+
+
 def push_boxes(screen: BoxScreen, supabase_url: str, supabase_key: str, auth_token: str,
-               user_id: str, transport: httpx.BaseTransport | None = None) -> tuple[int, str]:
-    """Build stamp + replace, as the signed-in user, on the 'scan'
-    channel. Returns (pairs written, build stamped)."""
+               user_id: str, transport: httpx.BaseTransport | None = None,
+               delete: Sequence[Pair] = ()) -> tuple[int, str]:
+    """Build stamp + replace (+ the ticked deletions), as the signed-in
+    user, on the 'scan' channel. Returns (pairs written, build stamped)."""
     if screen.location is None or screen.location.value is None:
         raise ValueError("location unresolved — pick it before pushing")
     if not auth_token or not user_id:
@@ -249,4 +320,4 @@ def push_boxes(screen: BoxScreen, supabase_url: str, supabase_key: str, auth_tok
     with rest_client(supabase_url, supabase_key, auth_token, channel=CHANNEL,
                      transport=transport) as c:
         build = current_build(c, user_id)
-        return replace_scanned(c, screen.location.value, build, screen), build
+        return replace_scanned(c, screen.location.value, build, screen, delete), build

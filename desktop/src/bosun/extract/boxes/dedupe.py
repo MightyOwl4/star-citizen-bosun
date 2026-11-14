@@ -104,9 +104,14 @@ def _winner(fields: list[Field]) -> tuple[Field, Field | None, bool]:
 def vote(group: Sequence[BoxRead]) -> BoxRead:
     """One read for a cluster: a copy of the read agreeing with the
     vote on most fields, its dissenting fields replaced by the winning
-    read's."""
+    read's. Only the WHOLE reads vote when there are any: a torn read
+    never outvotes a whole one (field, 2026-11-14: a panel over a
+    bright crystal read twice with its left edge cut — "aranite",
+    snapped to Taranite, no quality, the capacity taken for the fill —
+    and once whole; two torn reads made the box Taranite at 1 SCU)."""
     if len(group) == 1:
         return copy.deepcopy(group[0])
+    group = [r for r in group if r.whole()] or list(group)
     winners = {name: _winner([getattr(r, name) for r in group]) for name in VOTED_FIELDS}
 
     def agreement(r: BoxRead) -> tuple[int, float, int]:

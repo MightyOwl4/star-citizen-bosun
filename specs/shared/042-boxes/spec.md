@@ -299,6 +299,104 @@ park the reader. Tasks 1 to 3 below do not wait for the spike.
   partials, stock accumulated over weeks. That audience is the one
   with many, varied tiles, so scrolling and per-tile rhythm are the
   core of the feature, not polish.
+- **A bright icon on the border (2026-11-14 04:40, ten misses on one
+  tile):** with the cursor high on a tile the tooltip's top border
+  runs through the ore icon above it; both are bright, the mask
+  merged them into one 49-px blob and the thin-line filter dropped
+  the border. The finder now takes its line runs from the mask as is
+  AND from the mask with blobs thicker than three line widths
+  stripped (the first keeps a border a chip sits on, the second frees
+  a border an icon merged into), and prefers the longer of a top/
+  bottom pair when both of its ends have a side drawn. Fixture
+  `lorville_iron_icon_on_border.png`. **Beryl (same evening, 3 pages,
+  10 stops, 0 read):** a bright crystal icon, suspected the same
+  mechanism at a larger scale; no evidence kept (the flag was off).
+- **A translucent tooltip over a bright crystal (Laranite, 2026-11-14
+  10:46, eighteen misses on one tile across two sessions; the Beryl
+  case was this):** the tooltip panel is translucent. Laid over the
+  next tile's white crystal icon, its border there is a step in the
+  crystal's brightness, not a line on a dark panel — the bottom and
+  left borders are plain lines but the top and right are not, and the
+  line finder pairs nothing however the blobs are stripped. The
+  fallback is GEOMETRY: the panel's top-left corner sits ~22–30 px
+  down-right of the cursor and the panel is 470–520 × 136–148 px
+  (content and perspective; a bottom row is bigger), so the reader
+  takes the panel where the cursor says it is, snaps each edge to a
+  border run that IS visible, OCRs that crop, and keeps the read only
+  if it is WHOLE (material, quality and fill, or an empty box) — the
+  guessed quad exists for any cursor, and only a whole box proves a
+  tooltip. 17 of the 18 refused frames read this way. Fixture
+  `lorville_laranite_crystal_under_tooltip.png`.
+  The same session showed the panel read TORN when the cursor sat on
+  the crystal's own tile: the left border lost into the crystal, a
+  facet edge taken for it, "aranite | apacity: 1.00SCU" — snapped to
+  Taranite, no quality, the capacity taken for the fill — twice at
+  one rest, once whole at the next; the two torn reads outvoted the
+  whole one. Now a torn read is a MISS in the session (retried like a
+  tooltip not yet drawn, "half a tooltip — quality unread; hold still
+  or hover lower"), and in the vote only the whole reads of a tile
+  vote when there are any. Hovering LOW on a tile (near its label)
+  keeps the tooltip under the icons and reads first time.
+- **A disputed quality settled by the domain (user, 2026-11-14
+  10:56, Titanium):** OCR read 998 on three boxes, the helper 866,
+  and the tesseract tiebreak sided with OCR — Titanium has no 998
+  tier, and the grid showed five 866 labels and no 998. A misread is
+  most unlikely to land on one of the ore's quality tiers, so when
+  the two readers disagree and exactly one reading is a tier of the
+  material, that one is shown; both or neither being tiers, the one
+  the page's tile labels show. The cell stays amber with the other
+  reading one click away (source `tier→helper` / `grid→helper`): a
+  Confirm is enough, the eye still passes over it.
+- **Gems are pieces (user, 2026-11-14 11:21, Aphorite):** the kiosk
+  shows a gem as a container of "Capacity: 1.00mSCU" holding "0.001
+  SCU", stacked `X13`; the ledger holds 13 — quantity means pieces for
+  gems, the web's precedent. The scan "SCU-ised" them: 13 × 0.001 =
+  0.013 against a Before of 13. Now a capacity under one SCU marks
+  the read as PIECES: its quantity is the tile count, the review
+  shows "13 pieces" / capacity "piece", and the push sends the pair
+  as a quantity with no box rows (migration 00082: a scanned pair may
+  carry `quantity` and an empty `boxes` — the holding is written, its
+  boxes cleared). The helper reads the 1 mSCU as 1 SCU; that is not a
+  dispute. The game's box sizes stay the seven; a gem is never a box.
+- **A stack chip the frame misses (user, 2026-11-14 12:57, Dolivine,
+  two `X 3` tiles):** whole-frame OCR at 5120 px read the small
+  grey-on-grey chips once as `X3`, twice as `EX`, five times not at
+  all; the unread chip's one-box default pushed three gems as one,
+  confidently. The chip's spot is known from the tile's label
+  (`CHIP_EXPECTED`), so an unread chip gets a second look: a crop
+  there, zoomed 3×, read alone — 5 of 6 labelled chips read at 0.92
+  (the sixth only because a one-frame pitch put the crop off; the
+  sweep's pitch is over all grid frames). Sharpest frame first, a
+  frame whose tooltip covers the spot skipped, the first frame that
+  reads settles it. Still unread, an ORE tile stays one box (boxes
+  never stack); a GEM tile's count is unknown — the review shows
+  "? pieces" with the count cell red, asking for it, rather than
+  pushing one gem. The collecting line says "?? pcs" for a gem: the
+  stack size is the review's to read, not the tooltip's.
+- **A label's Q under the tooltip (same session):** the hovered tile's
+  own tooltip starts ~28 px right of the cursor, and with the cursor
+  on the right part of a tile the next tile's label `698Q` loses its
+  `Q` under the panel's left border — read as a bare `698`, not a
+  label, "q698 hovered, no tile label read". Bare digits ending at a
+  tooltip quad's left edge on its rows are now that label; `510Q°` (a
+  speck after the Q) is a label too. With the evidence flag on, the
+  grid frames are kept whole (`.grid<N>.png`) and their words as read
+  go into the sidecar (`grid_words`), so the next unlabelled tile can
+  be looked at.
+- **Deleting what the kiosk no longer shows (user, 2026-11-14, after
+  the first production scan):** the ledger carried a ghosted pair
+  (Agricium 667) the kiosk did not show, and "replace exactly the
+  scanned pairs" left it standing. The review now lists the
+  location's pairs the scan did not see, with a tick each, under a
+  switch *Delete inventory not in the scan* that is on by default;
+  Confirm deletes the ticked pairs in the scan's transaction
+  (migration 00081, `p_delete`). Scope (user, same day): ONLY the
+  scanned materials' unscanned qualities are offered — a scan of iron
+  says something about iron at that location and nothing about the
+  rest, since a kiosk filtered to one ore hides the others; all
+  offered rows start ticked. A location change
+  in the dialog disables the deletions (they were fetched for the
+  other place).
 - **How boxes get their sizes (user, 2026-11-13).** The refinery
   "prints" into the biggest box it can fill, then the remainder into
   smaller ones: 10.6 SCU comes out as 2 × 4 (or 1 × 8), 1 × 2 and a

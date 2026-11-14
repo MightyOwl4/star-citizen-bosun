@@ -50,12 +50,28 @@ def test_grid_from_the_first_shot_drives_progress(vocab):
     assert s.hovered() == {874: 1, 970: 1}
 
 
-def test_unlabelled_quality_and_unread_fields_show(vocab):
-    tiles = Tiles({A: ocr_read(quality=517, fill=None)})
+def test_unlabelled_quality_shows(vocab):
+    tiles = Tiles({A: ocr_read(quality=517)})
     s = BoxSession(vocab, frame_reader=tiles, grid_reader=lambda im: GRID)
-    shot = s.add_shot(img(), A, 0.0)
-    assert shot.line == "IRON · q517 · 1 SCU · ? · ⚠ fill unread"
+    assert s.add_shot(img(), A, 0.0).status == BOX
     assert s.progress_lines()[-1] == "q517: 1 hovered, no tile label read"
+
+
+def test_a_torn_read_is_a_miss_to_retry_not_a_box(vocab):
+    """Field 2026-11-14: a panel cut at its left edge read "aranite"
+    with no quality, twice at one rest. Such a shot is a miss (the
+    watcher shoots the rest again, the buzz only when it gives up),
+    and a whole retry lifts the stop."""
+    reads = [ocr_read(quality=None, fill=None), ocr_read(quality=874, fill=0.5)]
+    tiles = Tiles({A: lambda n: reads[n - 1]})
+    s = BoxSession(vocab, frame_reader=tiles, grid_reader=lambda im: GRID)
+    shot = s.add_shot(img(), A, 0.0, stop=1)
+    assert shot.status == NONE and shot.read is reads[0]
+    assert shot.line == ("half a tooltip — quality, fill unread; hold still "
+                         "or hover lower on the tile")
+    assert s.boxes == 0 and s.stops() == {1: NONE}
+    again = s.add_shot(img(), A, 0.6, stop=1)
+    assert again.status == BOX and s.stops() == {1: BOX} and s.boxes == 1
 
 
 def test_to_sweep_carries_every_frame_in_order(vocab):
@@ -147,3 +163,12 @@ def test_the_grid_is_read_off_the_first_shots_and_a_later_shot_corrects_a_misrea
     s.add_shot(img(), A, 2.0)
     s.add_shot(img(), A, 3.0)  # a fourth shot reads no grid (GRID_READS = 3)
     assert len(s._grid_frames[1]) == 3
+
+
+def test_a_gems_line_says_pieces_not_scu(vocab):
+    """User 2026-11-14: "BERADOM · q881 · 0 SCU · full" for a gem; the
+    stack size is the tile's label, read at review."""
+    tiles = Tiles({A: ocr_read(quality=881, capacity=0.001, fill=0.001)})
+    s = BoxSession(vocab, frame_reader=tiles, grid_reader=lambda im: GRID)
+    a = s.add_shot(img(), A, 0.5)
+    assert a.status == BOX and a.line == "IRON · q881 · ?? pcs"
