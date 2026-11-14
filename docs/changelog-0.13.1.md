@@ -23,6 +23,10 @@
   or quality lost under an icon) is retried like a miss instead of
   becoming a box to fix, and never outvotes a whole read of the same
   tile. A tile label whose Q sits under the tooltip still counts.
+- When OCR and the helper disagree on a quality, the reading that is
+  one of the ore's quality tiers is the one shown (then the one the
+  grid's labels show); the cell stays amber with the other reading a
+  click away, so Confirm is enough.
 - Fixing a box's material or quality in the review regroups the pairs
   on the spot, so the Before and Δ columns stay true to what will be
   pushed.

@@ -35,7 +35,7 @@ from rapidfuzz import fuzz
 
 from bosun.capture.sweep import Sweep
 from bosun.extract.boxes.dedupe import dedupe
-from bosun.extract.boxes.merge import merge_box
+from bosun.extract.boxes.merge import merge_box, settle_quality
 from bosun.extract.boxes.models import BoxRead, BoxScreen
 from bosun.extract.boxes.tiles import (
     PITCH_AT_5120,
@@ -337,6 +337,10 @@ def read_sweep(
                 crop = outcome.crops.get(r.frame_index)
                 merge_box(r, hr, outcome.report,
                           tiebreak=_tiebreaker(crop) if tiebreak and crop is not None else None)
+                # a disputed quality: the ore's tiers, then the grid's labels,
+                # say which reading is the misread (user, 2026-11-14)
+                settle_quality(r.quality, vocab.tiers.get(r.material.value, ()),
+                               tiles_by_page.get(r.page))
 
     # another item's tooltip (a sweater, a helmet): no SCU capacity and no
     # material the vocabulary knows — passed over, never a red row

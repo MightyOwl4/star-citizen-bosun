@@ -337,6 +337,16 @@ park the reader. Tasks 1 to 3 below do not wait for the spike.
   or hover lower"), and in the vote only the whole reads of a tile
   vote when there are any. Hovering LOW on a tile (near its label)
   keeps the tooltip under the icons and reads first time.
+- **A disputed quality settled by the domain (user, 2026-11-14
+  10:56, Titanium):** OCR read 998 on three boxes, the helper 866,
+  and the tesseract tiebreak sided with OCR — Titanium has no 998
+  tier, and the grid showed five 866 labels and no 998. A misread is
+  most unlikely to land on one of the ore's quality tiers, so when
+  the two readers disagree and exactly one reading is a tier of the
+  material, that one is shown; both or neither being tiers, the one
+  the page's tile labels show. The cell stays amber with the other
+  reading one click away (source `tier→helper` / `grid→helper`): a
+  Confirm is enough, the eye still passes over it.
 - **A label's Q under the tooltip (same session):** the hovered tile's
   own tooltip starts ~28 px right of the cursor, and with the cursor
   on the right part of a tile the next tile's label `698Q` loses its

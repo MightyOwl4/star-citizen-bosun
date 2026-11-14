@@ -302,3 +302,36 @@ def test_a_partial_box_never_stacks_whatever_the_chip_says(vocab):
     assert by_q[874].count.value == 3  # a full stack keeps its chip
     assert out.screen.tiles_per_quality == {796: 1, 874: 3}
     assert out.screen.warnings == []
+
+
+def test_a_disputed_quality_is_settled_by_the_ores_tiers_then_the_grid(vocab):
+    """Field 2026-11-14: OCR 998, the helper 866, the tiebreak sided with
+    OCR; Titanium has no 998 tier. The tier reading is shown, flagged,
+    the other still one click away. Both tiers: the grid's labels decide
+    (907 is an iron tier the grid does not show; 874 it does)."""
+    from bosun.extract.boxes.merge import settle_quality
+    from bosun.extract.helper.merge import DISAGREE
+
+    tiles = Tiles({A: ocr_read(quality=998)})
+    out = read_sweep(sweep([A]), vocab, FakeHelper(vocab, quality=874),
+                     frame_reader=tiles, grid_reader=grid)
+    q = out.screen.boxes[0].quality
+    assert (q.value, q.raw, q.source, q.status) == (874, "874", "tier→helper", FieldStatus.LOW_CONF)
+    assert q.alt == (998, "ocr") and q.conf <= 0.85
+
+    tiles = Tiles({A: ocr_read(quality=907)})
+    out = read_sweep(sweep([A]), vocab, FakeHelper(vocab, quality=874),
+                     frame_reader=tiles, grid_reader=grid)
+    q = out.screen.boxes[0].quality
+    assert (q.value, q.source) == (874, "grid→helper") and q.alt == (907, "ocr")
+
+    # the shown reading being the tier, or neither, nothing moves
+    f = Field(874, "874", 0.95, FieldStatus.LOW_CONF, DISAGREE, alt=(998, "helper"))
+    settle_quality(f, (874, 907), {874: 1})
+    assert (f.value, f.source, f.alt) == (874, DISAGREE, (998, "helper"))
+    f = Field(991, "991", 0.95, FieldStatus.LOW_CONF, DISAGREE, alt=(998, "helper"))
+    settle_quality(f, (874, 907), {874: 1})
+    assert (f.value, f.source) == (991, DISAGREE)
+    f = Field(991, "991", 0.95, FieldStatus.OK, "agreed")
+    settle_quality(f, (874,), {874: 1})
+    assert f.value == 991
