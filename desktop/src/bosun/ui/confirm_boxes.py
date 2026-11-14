@@ -218,14 +218,6 @@ def coverage_note(screen: BoxScreen, quality: int) -> str | None:
 # ---- the dialog -----------------------------------------------------------------
 
 
-def missing_defaults(missing: Sequence[MissingRow]) -> list[bool]:
-    """Which 'not in the scan' rows start ticked for deletion: a quality
-    of a material the scan saw (a ghost, a box moved on); a material the
-    scan never met stays unticked — a kiosk filtered to one ore hides the
-    others, and a scan must never wipe what it could not see."""
-    return [m.material_scanned for m in missing]
-
-
 def regroup_rows(rows: Sequence[DiffRow], missing: Sequence[MissingRow],
                  screen: BoxScreen) -> list[DiffRow]:
     """The pair rows again after the user edited a box's material or
@@ -382,8 +374,9 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
     # ---- the location's pairs the scan did not see (ticked = deleted)
     missing = list(missing)
     gone_box = QCheckBox(
-        f"Delete inventory not in the scan — {len(missing)} pair"
-        f"{'s' if len(missing) != 1 else ''} at this location the kiosk did not show"
+        f"Delete inventory not in the scan — {len(missing)} qualit"
+        f"{'ies' if len(missing) != 1 else 'y'} of the scanned ores held at this location "
+        "that the kiosk did not show"
     )
     gone_box.setChecked(bool(missing))
     gone_box.setVisible(bool(missing))
@@ -393,19 +386,15 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
     gone_list.setHeaderLabels(GONE_COLS)
     gone_list.setRootIsDecorated(False)
     gone_items: list[tuple[MissingRow, QTreeWidgetItem]] = []
-    for m, ticked in zip(missing, missing_defaults(missing), strict=True):
+    for m in missing:
         it = QTreeWidgetItem(gone_list)
         it.setFlags((it.flags() | Qt.ItemFlag.ItemIsUserCheckable) & ~editable)
-        it.setCheckState(0, Qt.CheckState.Checked if ticked else Qt.CheckState.Unchecked)
+        it.setCheckState(0, Qt.CheckState.Checked)
         it.setText(0, name_of.get(m.material, m.material))
         it.setText(1, str(m.quality))
         it.setText(2, fmt_qty(m.quantity))
         it.setText(3, ", ".join(f"{b.count} × {b.capacity} SCU · {fmt_qty(b.fill)}"
                                 for b in m.boxes) or "unboxed")
-        if not ticked:
-            for c in range(len(GONE_COLS)):
-                it.setToolTip(c, "its material was not in this scan — a kiosk filtered to "
-                                 "another ore? tick it to delete anyway")
         gone_items.append((m, it))
     for c in range(len(GONE_COLS)):
         gone_list.resizeColumnToContents(c)

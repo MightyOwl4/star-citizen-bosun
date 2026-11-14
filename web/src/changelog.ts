@@ -31,7 +31,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       {
         heading: 'Box scan (desktop companion 0.3.1)',
         items: [
-          'The review lists the pairs the ledger holds at the location that the scan did not see, each with a tick under "Delete inventory not in the scan" (on by default); Confirm deletes the ticked pairs in the same transaction. A quality of a material the scan saw starts ticked; a material the scan never met starts unticked, because a kiosk filtered to one ore hides the others.',
+          'The review lists the qualities of the scanned ores the ledger holds at the location that the scan did not see, each ticked under "Delete inventory not in the scan" (on by default); Confirm deletes the ticked pairs in the same transaction. Only the scanned ores qualify: a kiosk filtered to one ore says nothing about the others.',
         ],
       },
     ],

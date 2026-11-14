@@ -123,15 +123,6 @@ def test_pair_total_and_coverage_note():
     assert coverage_note(s, 517) == "q517 hovered, no tile label read"
 
 
-def test_missing_defaults_tick_only_the_scanned_materials_qualities():
-    from bosun.sync.boxes import MissingRow
-    from bosun.ui.confirm_boxes import missing_defaults
-
-    rows = [MissingRow("iron", 667, 0.5, [], True), MissingRow("copper", 855, 3.0, [], False)]
-    assert missing_defaults(rows) == [True, False]
-    assert missing_defaults([]) == []
-
-
 def test_regroup_rows_follows_a_quality_fix_and_reuses_the_befores(vocab):
     """Field, 2026-11-14: an Aluminum box read q968 was fixed to q896 —
     the pair rows must regroup, the q896 Before (0.75) carried over, the
@@ -147,7 +138,7 @@ def test_regroup_rows_follows_a_quality_fix_and_reuses_the_befores(vocab):
             DiffRow(IRON, 896, 0.75, 0.265, [right], [BeforeBox(1, 0.75, 1, "scan")]),
             DiffRow(IRON, 919, 0.7, 1.0, [other])]
     # 664 is a known Iron tier: the edit snaps to the vocabulary
-    missing = [MissingRow(IRON, 664, 0.5, [BeforeBox(1, 0.5, 1, "scan")], True)]
+    missing = [MissingRow(IRON, 664, 0.5, [BeforeBox(1, 0.5, 1, "scan")])]
     assert apply_box_edit(wrong, "quality", "896", vocab) is None
     out = regroup_rows(rows, missing, s)
     assert [(r.quality, r.before, r.scanned, r.delta, len(r.boxes)) for r in out] == [

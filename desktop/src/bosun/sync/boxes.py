@@ -144,27 +144,27 @@ class DiffRow:
 
 @dataclass
 class MissingRow:
-    """A pair the ledger holds at the location that the scan did not
-    see: a ghost, a box moved away — or a tile the kiosk's filter hid.
-    `material_scanned` says whether the scan saw that material at all:
-    a quality of a scanned material is a likely ghost; a material the
-    scan never met is more likely filtered out of the kiosk."""
+    """A quality of a SCANNED material the ledger holds at the location
+    that the scan did not see: a ghost, or a box moved away. Only the
+    scanned materials qualify (user, 2026-11-14): a scan of iron says
+    something about iron at that location and nothing about the rest —
+    a kiosk filtered to one ore hides the others."""
 
     material: str  # uuid
     quality: int
     quantity: float
     boxes: list[BeforeBox]
-    material_scanned: bool
 
 
 def missing_rows(before: dict[Pair, Before] | None, screen: BoxScreen) -> list[MissingRow]:
-    """The location's pairs absent from the scan, ledger order."""
+    """The location's unscanned qualities of the scanned materials,
+    ledger order."""
     if not before:
         return []
     scanned = scanned_pairs(screen)
     materials = {m for m, _q in scanned}
-    return [MissingRow(m, q, b.quantity, list(b.boxes), m in materials)
-            for (m, q), b in before.items() if (m, q) not in scanned]
+    return [MissingRow(m, q, b.quantity, list(b.boxes))
+            for (m, q), b in before.items() if m in materials and (m, q) not in scanned]
 
 
 def diff(before: dict[Pair, Before] | None, screen: BoxScreen) -> list[DiffRow]:

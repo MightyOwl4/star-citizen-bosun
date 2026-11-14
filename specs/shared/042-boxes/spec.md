@@ -306,10 +306,11 @@ park the reader. Tasks 1 to 3 below do not wait for the spike.
   location's pairs the scan did not see, with a tick each, under a
   switch *Delete inventory not in the scan* that is on by default;
   Confirm deletes the ticked pairs in the scan's transaction
-  (migration 00081, `p_delete`). Default ticks: a quality of a
-  material the scan saw (a ghost); a material the scan never met
-  stays unticked, since a kiosk filtered to one ore hides the others
-  and a scan must never wipe what it could not see. A location change
+  (migration 00081, `p_delete`). Scope (user, same day): ONLY the
+  scanned materials' unscanned qualities are offered — a scan of iron
+  says something about iron at that location and nothing about the
+  rest, since a kiosk filtered to one ore hides the others; all
+  offered rows start ticked. A location change
   in the dialog disables the deletions (they were fetched for the
   other place).
 - **How boxes get their sizes (user, 2026-11-13).** The refinery

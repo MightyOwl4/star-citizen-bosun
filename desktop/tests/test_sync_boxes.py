@@ -218,10 +218,10 @@ def test_refinery_push_still_refuses_without_a_token():
         push_screen(RefineryScreen(station=ok(LORVILLE), panels=[]), "u", "k", "", "")
 
 
-def test_missing_rows_are_the_locations_pairs_the_scan_did_not_see():
+def test_missing_rows_are_the_scanned_materials_unscanned_qualities():
     """The first production scan (2026-11-14) met a ghosted pair the
-    kiosk no longer showed; a material the scan never met is flagged as
-    such (a kiosk filtered to one ore hides the others)."""
+    kiosk no longer showed; a material the scan never met is not offered
+    at all (a kiosk filtered to one ore hides the others)."""
     s = screen(box(quality=970))
     fake = FakeRest(
         holdings=[{"id": 7, "material_uuid": IRON, "quality": 970, "quantity": "1"},
@@ -233,8 +233,7 @@ def test_missing_rows_are_the_locations_pairs_the_scan_did_not_see():
     with client(fake) as c:
         before = fetch_before(c, USER, LORVILLE)
     rows = missing_rows(before, s)
-    assert [(r.material, r.quality, r.quantity, r.material_scanned) for r in rows] == [
-        (IRON, 667, 0.5, True), (COPPER, 855, 3.0, False)]
+    assert [(r.material, r.quality, r.quantity) for r in rows] == [(IRON, 667, 0.5)]
     assert [(b.capacity, b.fill, b.count) for b in rows[0].boxes] == [(1, 0.5, 1)]
     assert missing_rows(None, s) == [] and missing_rows({}, s) == []
 
