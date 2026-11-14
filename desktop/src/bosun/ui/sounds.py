@@ -26,7 +26,7 @@ from pathlib import Path
 
 RATE = 22050
 # bump when a recipe changes: stale cached files regenerate by name
-VERSION = 2
+VERSION = 3
 
 
 def _fade(i: int, n: int, edge: int) -> float:
@@ -136,12 +136,41 @@ def _scanning_assisted() -> list[float]:
     return out
 
 
+def _shutter() -> list[float]:
+    """A camera shutter, ka-chik, ~110 ms — the frame was taken (042
+    dwell capture). Two filtered noise clicks, the second with a low
+    thump: unmistakably mechanical, nothing like the ping or the buzz."""
+    n = int(RATE * 0.11)
+    rng = random.Random(3)
+    noise = [rng.uniform(-1, 1) for _ in range(n)]
+    # a one-pole low-pass so the clicks read "mechanism", not "static"
+    lp = []
+    acc = 0.0
+    for v in noise:
+        acc += 0.35 * (v - acc)
+        lp.append(acc)
+    out = []
+    for i in range(n):
+        t = i / RATE
+        v = 0.0
+        for start, length, amp in ((0.0, 0.022, 0.55), (0.048, 0.04, 0.4)):
+            dt = t - start
+            if 0 <= dt < length:
+                v += amp * lp[i] * math.exp(-dt / (length * 0.35))
+        dt = t - 0.048
+        if dt >= 0:
+            v += 0.22 * math.exp(-dt * 60) * math.sin(2 * math.pi * 170 * dt)
+        out.append(v * _fade(i, n, int(RATE * 0.002)))
+    return out
+
+
 RECIPES = {
     "scanning": _scanning,
     "scanning_assisted": _scanning_assisted,
     "ready": _ready,
     "pushed": _pushed,
     "failed": _failed,
+    "shutter": _shutter,
 }
 
 

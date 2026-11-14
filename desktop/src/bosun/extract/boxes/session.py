@@ -1,0 +1,243 @@
+"""A collecting session (042): the shots a dwell capture takes, each
+read at once for the live window, and the sweep they add up to.
+
+Two steps, as the owner asked after the first field test: the
+collecting window validates each shot as it lands ("Iron · q970 · 1
+SCU · full", "empty box, skipped", "not a box", "no tooltip"), with
+the grid's tile counts as the progress bar; Done turns the shots into
+a `Sweep` and the existing pipeline (vote, helper, dedupe, location,
+retention) and diff dialog take it from there. The interim read is
+OCR only and per shot — fast enough to feel immediate; the final
+read re-reads the same crops with the helper and the votes.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from bosun.capture.sweep import Sweep, SweepFrame
+from bosun.extract.boxes.dedupe import cluster
+from bosun.extract.boxes.models import BoxRead
+from bosun.extract.boxes.pipeline import (
+    CLUSTER_RADIUS_PITCHES,
+    FrameReader,
+    GridReader,
+    _is_other_item,
+    read_frame,
+    sum_counts,
+)
+from bosun.extract.boxes.tiles import (
+    PITCH_AT_5120,
+    GridTile,
+    grid_tiles,
+    tile_at,
+    tile_pitch,
+    tile_words,
+    tiles_per_quality,
+)
+from bosun.extract.boxes.tooltip import REFERENCE_WIDTH, finder_window
+from bosun.vocab import Vocab
+
+BOX, EMPTY, OTHER, NONE = "box", "empty", "other", "none"
+#: whole-frame grid reads per page: enough to see past one tooltip and
+#: one misread chip, few enough to stay cheap (each is a full-frame OCR)
+GRID_READS = 3
+
+
+@dataclass
+class Shot:
+    index: int
+    frame: SweepFrame
+    status: str  # BOX | EMPTY | OTHER | NONE
+    line: str  # what the window shows
+    read: BoxRead | None = None
+    stop: int = 0  # the cursor rest this shot belongs to (retries share it)
+
+
+@dataclass
+class BoxSession:
+    vocab: Vocab
+    scale: float | None = None
+    frame_reader: FrameReader = read_frame
+    grid_reader: GridReader = tile_words
+    frames: list[SweepFrame] = field(default_factory=list)
+    shots: list[Shot] = field(default_factory=list)
+    #: tiles per quality, per page (the grid is read once per page)
+    tiles_by_page: dict[int, dict[int, int]] = field(default_factory=dict)
+    #: the grid's tiles per page, as the page's first shots saw them
+    grid_by_page: dict[int, list[GridTile]] = field(default_factory=dict)
+    pitch: float | None = None
+    page: int = 1
+    _grid_frames: dict[int, list] = field(default_factory=dict)  # page → [(words, exclude)]
+
+    @property
+    def cells_by_page(self) -> dict[int, list[tuple[float, float]]]:
+        return {p: [t.xy for t in gt] for p, gt in self.grid_by_page.items()}
+
+    @property
+    def tiles(self) -> dict[int, int]:
+        """Tiles per quality over every page scrolled so far."""
+        return sum_counts(self.tiles_by_page.values())
+
+    def flip_page(self) -> int:
+        """The player scrolled the warehouse: what follows is another
+        page, its grid read afresh and its tiles added to the total.
+        Nothing merges across pages — a tile hovered on two pages is two
+        boxes, by design (spec 042, "Scrolling: pages")."""
+        self.page += 1
+        return self.page
+
+    def add_shot(self, img: np.ndarray, cursor_xy: tuple[int, int], t: float,
+                 stop: int | None = None) -> Shot:
+        """Read one shot now (OCR only) and keep its frame for the sweep.
+        `stop` numbers the cursor rest (a retry of the same rest shares
+        it); without one each shot is its own stop."""
+        frame = SweepFrame(img, cursor_xy, t, page=self.page)
+        self.frames.append(frame)
+        tr = self.frame_reader(img, cursor_xy, self.vocab, self.scale)
+        if len(self._grid_frames.get(self.page, ())) < GRID_READS:
+            self._read_grid(img, [tr.quad] if tr is not None else [])
+        index = len(self.shots)
+        stop = stop if stop is not None else index + 1
+        if tr is None:
+            shot = Shot(index, frame, NONE, "no tooltip — hover a tile and hold still", stop=stop)
+        else:
+            r = tr.read
+            r.frame_index = index
+            r.tile_xy = cursor_xy
+            r.tooltip = tr.quad
+            r.page = self.page
+            if r.empty:
+                shot = Shot(index, frame, EMPTY, "empty box — skipped", r, stop=stop)
+            elif _is_other_item(r):
+                shot = Shot(index, frame, OTHER, f"not a box: {r.material.raw or '?'}", r,
+                            stop=stop)
+            else:
+                shot = Shot(index, frame, BOX, self._describe(r), r, stop=stop)
+        self.shots.append(shot)
+        return shot
+
+    def _read_grid(self, img: np.ndarray, exclude: list) -> None:
+        """One more whole-frame read of this page's grid; the page's tiles
+        are the union of its reads (a label under the tooltip in one shot
+        shows in the next; a chip misread upward in one cannot inflate)."""
+        words = self.grid_reader(img)
+        reads = self._grid_frames.setdefault(self.page, [])
+        reads.append((words, list(exclude)))
+        all_words = [w for ws, _ex in reads for w in ws]
+        fallback = PITCH_AT_5120 * (self.scale or img.shape[1] / REFERENCE_WIDTH)
+        self.pitch = tile_pitch(all_words, default=fallback) or fallback
+        self.grid_by_page[self.page] = grid_tiles(reads, self.pitch)
+        self.tiles_by_page[self.page] = tiles_per_quality(self.grid_by_page[self.page])
+
+    def _describe(self, r: BoxRead) -> str:
+        name_of = {u: n for n, u in self.vocab.materials.items()}
+        name = name_of.get(r.material.value, r.material.raw or "?") if r.material.value \
+            else (r.material.raw or "?")
+        q = f"q{r.quality.value}" if r.quality.value is not None else "q?"
+        cap = f"{int(r.capacity.value)} SCU" if r.capacity.value is not None else "? SCU"
+        if r.fill.value is None:
+            fill = "?"
+        elif r.capacity.value is not None and abs(float(r.fill.value) - r.capacity.value) < 0.0005:
+            fill = "full"
+        else:
+            fill = f"{float(r.fill.value):.3f}".rstrip("0").rstrip(".")
+        flags = [n for n, f in r.fields() if n != "count" and f.value is None]
+        tail = f" · ⚠ {', '.join(flags)} unread" if flags else ""
+        return f"{name} · {q} · {cap} · {fill}{tail}"
+
+    # ---- progress ------------------------------------------------------
+
+    def hovered(self) -> dict[int, int]:
+        """Boxes per quality among the shots, one per cursor cluster (a
+        revisit of a tile counts once)."""
+        reads = [s.read for s in self.shots if s.status == BOX and s.read is not None]
+        pitch = self.pitch or PITCH_AT_5120
+        radius = CLUSTER_RADIUS_PITCHES * pitch
+
+        def cell_of(r: BoxRead):
+            i = tile_at(self.cells_by_page.get(r.page, ()), r.tile_xy, pitch) if r.tile_xy else None
+            return None if i is None else (r.page, i)
+
+        out: dict[int, int] = {}
+        for group in cluster(reads, radius, cell_of):
+            q = group[-1].quality.value
+            if q is not None:
+                out[q] = out.get(q, 0) + 1
+        return out
+
+    def progress_lines(self) -> list[str]:
+        hov = self.hovered()
+        lines = []
+        for q, n in sorted(self.tiles.items()):
+            lines.append(f"q{q}: {hov.get(q, 0)} of {n} tile{'s' if n != 1 else ''}")
+        for q in sorted(set(hov) - set(self.tiles)):
+            lines.append(f"q{q}: {hov[q]} hovered, no tile label read")
+        return lines
+
+    def stops(self) -> dict[int, str]:
+        """Each cursor rest's best status: a retry that read something
+        outranks the shots of that rest that read nothing."""
+        rank = {NONE: 0, OTHER: 1, EMPTY: 2, BOX: 3}
+        out: dict[int, str] = {}
+        for sh in self.shots:
+            if rank[sh.status] >= rank.get(out.get(sh.stop, NONE), 0):
+                out[sh.stop] = sh.status
+        return out
+
+    def summary(self) -> str:
+        stops = self.stops()
+        n = len(stops)
+        counts = {k: sum(1 for st in stops.values() if st == k)
+                  for k in (BOX, EMPTY, OTHER, NONE)}
+        nb = counts[BOX]
+        bits = [f"{n} stop{'s' if n != 1 else ''}", f"{nb} box{'es' if nb != 1 else ''}"]
+        if self.page > 1:
+            bits.insert(0, f"{self.page} pages")
+        if counts[EMPTY]:
+            bits.append(f"{counts[EMPTY]} empty")
+        if counts[OTHER]:
+            bits.append(f"{counts[OTHER]} other")
+        if counts[NONE]:
+            bits.append(f"{counts[NONE]} no tooltip")
+        return " · ".join(bits)
+
+    @property
+    def boxes(self) -> int:
+        return sum(1 for st in self.stops().values() if st == BOX)
+
+    def to_sweep(self) -> Sweep:
+        """The shots as a sweep for the pipeline; the frames that read
+        nothing stay in (the pipeline drops them itself and they still
+        feed the grid read)."""
+        duration = self.frames[-1].t if self.frames else 0.0
+        return Sweep(frames=list(self.frames), mode="dwell", ended_by="done",
+                     duration_s=duration)
+
+    def evidence(self) -> tuple[np.ndarray | None, dict[int, np.ndarray], dict]:
+        """What to keep when a session ends with no box: the first frame
+        whole, each shot's finder window (where the tooltip could have
+        been, with the cursor it was anchored to) as a crop, and a
+        sidecar naming every shot. The field test of 2026-11-13 lost its
+        evidence because a session that read nothing kept nothing."""
+        if not self.frames:
+            return None, {}, {"kind": "boxes", "outcome": "nothing collected", "shots": []}
+        first = self.frames[0].img
+        scale = self.scale if self.scale is not None else first.shape[1] / REFERENCE_WIDTH
+        crops: dict[int, np.ndarray] = {}
+        shots = []
+        for shot in self.shots:
+            fr = shot.frame
+            x0, y0, x1, y1 = finder_window(fr.img.shape, fr.cursor_xy, scale)
+            if x1 - x0 >= 20 and y1 - y0 >= 20:
+                crops[shot.index] = fr.img[y0:y1, x0:x1]
+            shots.append({"index": shot.index, "stop": shot.stop, "page": fr.page,
+                          "cursor": list(fr.cursor_xy), "t": round(fr.t, 3),
+                          "status": shot.status, "line": shot.line, "window": [x0, y0, x1, y1]})
+        sidecar = {"kind": "boxes", "outcome": "nothing collected", "summary": self.summary(),
+                   "scale": round(scale, 4), "tiles_per_quality": dict(self.tiles),
+                   "pages": self.page,
+                   "pitch": self.pitch, "shots": shots}
+        return first, crops, sidecar

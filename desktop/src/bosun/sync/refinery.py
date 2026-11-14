@@ -25,6 +25,7 @@ from datetime import UTC, datetime, timedelta
 import httpx
 
 from bosun.extract.models import RefineryScreen, WorkOrderPanel
+from bosun.sync.client import LOGIN_HINT, rest_client
 
 Key = tuple[str, int]
 
@@ -168,18 +169,10 @@ def push_screen(
     if screen.station.value is None:
         raise ValueError("station unresolved — cannot push")
     if not auth_token or not user_id:
-        raise ValueError("not signed in — run: uv run python -m bosun.login")
+        raise ValueError(LOGIN_HINT)
     captured_at = captured_at or datetime.now(tz=UTC)
     counts = {"orders": 0, "yields": 0, "skipped_rows": 0, "skipped_transferred": 0}
-    headers = {
-        "apikey": supabase_key,
-        "authorization": f"Bearer {auth_token}",
-        "content-type": "application/json",
-        "prefer": "resolution=merge-duplicates,return=representation",
-    }
-    with httpx.Client(
-        base_url=f"{supabase_url}/rest/v1", headers=headers, timeout=30, transport=transport
-    ) as c:
+    with rest_client(supabase_url, supabase_key, auth_token, transport=transport) as c:
         resp = c.get(
             "/refinery_orders",
             params={

@@ -8,6 +8,10 @@ anything in it at any time.
 Layout: ~/.bosun/captures/<stem>.png plus <stem>.<kind>.json where
 kind ∈ {ocr, helper, merged, confirmed, dismissed}. One capture = one
 stem; the image and its sidecars are pruned together.
+
+A box sweep (042) retains its sharpest frame as the image and one
+tooltip crop per tile beside it, `<stem>.tip<N>.png` with N the
+crop's frame index (the sidecars' `frame_index` points at it).
 """
 
 from __future__ import annotations
@@ -22,7 +26,11 @@ import cv2
 import numpy as np
 
 KINDS = ("ocr", "helper", "merged", "confirmed", "dismissed")
-_STEM = re.compile(r"^(?P<stem>\d{8}-\d{6}(?:-\d+)?-[a-z]+)(?:\.(?P<kind>[a-z]+))?\.(png|json)$")
+_STEM = re.compile(
+    r"^(?P<stem>\d{8}-\d{6}(?:-\d+)?-[a-z]+)(?:\.(?P<kind>[a-z]+\d*))?\.(png|json)$"
+)
+CROP_KIND = "tip"
+MISS_KIND = "miss"  # a frame's finder window when no tooltip was found
 
 
 def default_captures_dir() -> Path:
@@ -79,6 +87,31 @@ def retain_result(image_path: Path | None, kind: str, payload: dict) -> Path | N
         return path
     except OSError:
         return None
+
+
+def retain_crops(image_path: Path | None, crops: dict[int, np.ndarray],
+                 kind: str = CROP_KIND) -> dict[int, Path]:
+    """Crops beside a sweep's image: ``<stem>.tip<N>.png`` per frame
+    index (``kind`` names another set, e.g. the misses' finder windows
+    as ``.miss<N>``). Pruned with the image. Best effort, like the image."""
+    out: dict[int, Path] = {}
+    if image_path is None:
+        return out
+    for index, crop in crops.items():
+        path = image_path.with_name(f"{image_path.stem}.{kind}{index}.png")
+        try:
+            ok, buf = cv2.imencode(".png", crop)
+            if ok:
+                path.write_bytes(buf.tobytes())
+                out[index] = path
+        except (OSError, cv2.error):
+            continue
+    return out
+
+
+def crop_path(files: dict[str, Path], index: int) -> Path | None:
+    """The retained crop for a frame index in a `list_captures` entry."""
+    return files.get(f"{CROP_KIND}{index}")
 
 
 def list_captures(base: Path | None = None) -> list[tuple[str, dict[str, Path]]]:

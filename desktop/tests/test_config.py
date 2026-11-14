@@ -102,3 +102,40 @@ def test_helper_and_captures_from_file_and_env(tmp_path, monkeypatch):
 
     monkeypatch.setenv("BOSUN_HELPER", "0")
     assert load_config(path).helper.enabled is False
+
+
+def test_sweep_settings_default_and_read_from_the_sweep_block(tmp_path):
+    path = tmp_path / "config.json"
+    _write(path, [])
+    cfg = load_config(path)
+    # Ctrl+Alt+Z: a left-hand chord (owner, after the first field test)
+    assert (cfg.sweep_hotkey, cfg.sweep_fps, cfg.sweep_max_s) == ("<ctrl>+<alt>+z", 4.0, 20.0)
+    assert cfg.sweep_mode == "snap"  # the owner's pick after the third field test
+    assert (cfg.dwell_s, cfg.dwell_still_px, cfg.dwell_move_px) == (0.4, 4, 40)
+    assert (cfg.dwell_retry_s, cfg.dwell_retries) == (0.35, 4)
+    assert cfg.snap_key == "lshift" and cfg.page_key == "rshift"
+    assert cfg.snap_delay_s == 0.2
+    assert cfg.captures_evidence is False
+
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["sweep"] = {"hotkey": "<ctrl>+<shift>+b", "fps": 6, "max_s": 0.1, "mode": "hold",
+                     "dwell_s": 0.01, "still_px": 6, "move_px": 80, "retry_s": 0.5,
+                     "retries": -1, "snap_key": "LCtrl", "page_key": ""}
+    path.write_text(json.dumps(data), encoding="utf-8")
+    cfg = load_config(path)
+    assert cfg.sweep_hotkey == "<ctrl>+<shift>+b"
+    assert cfg.sweep_fps == 6.0
+    assert cfg.sweep_max_s == 0.5  # floor: a cap under half a second captures nothing
+    assert cfg.sweep_mode == "hold"
+    assert (cfg.dwell_s, cfg.dwell_still_px, cfg.dwell_move_px) == (0.1, 6, 80)
+    assert (cfg.dwell_retry_s, cfg.dwell_retries) == (0.5, 0)
+    assert cfg.snap_key == "lctrl" and cfg.page_key is None
+    data["sweep"]["snap_key"] = None  # no snapshot key at all
+    data["sweep"]["mode"] = "snap"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    cfg = load_config(path)
+    assert cfg.snap_key is None and cfg.sweep_mode == "snap"
+    assert cfg.hotkey == "<ctrl>+<alt>+q"  # the refinery chord is untouched
+    data["sweep"]["mode"] = "sideways"  # an unknown mode falls back to the default
+    path.write_text(json.dumps(data), encoding="utf-8")
+    assert load_config(path).sweep_mode == "snap"

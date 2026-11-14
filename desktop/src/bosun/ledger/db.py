@@ -47,7 +47,7 @@ def _migrate(conn: sqlite3.Connection) -> None:
             CREATE TABLE scan_events (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 at TEXT NOT NULL,                -- ISO-8601 UTC
-                source TEXT NOT NULL,            -- 'hotkey' | 'file'
+                source TEXT NOT NULL,            -- 'hotkey' | 'file' | 'sweep' (042)
                 station TEXT NOT NULL DEFAULT '',
                 orders INTEGER NOT NULL DEFAULT 0,
                 yield_rows INTEGER NOT NULL DEFAULT 0,

@@ -1,0 +1,10 @@
+{
+ "note": "Lorville freight elevator, 2026-11-14 02:12 session, bottom row (Riccite 870Q at 0.336 SCU): the finder window crop of a shot that read 'no tooltip' 45 times in a row. Native scale (5120-px frame), crop 1000x500 at offset 1300,450 of the finder window (which sat at 2062,647 in the frame). The tooltip's top-left is 31 px right and 26 px below the cursor; the finder's cursor margin was 30 px. Cursor is the real GetCursorPos of the shot.",
+ "cursor": [200, 150],
+ "scale": 1.0,
+ "material": "RICCITE",
+ "quality": 870,
+ "capacity_scu": 1,
+ "fill_scu": 0.336,
+ "empty": false
+}

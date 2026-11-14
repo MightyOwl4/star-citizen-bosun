@@ -35,15 +35,29 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
 
     from bosun._version import __version__
     from bosun.auth import auth_path, get_valid_tokens, login
+    from bosun.capture.dwell import DwellSettings, DwellWatcher
     from bosun.capture.hotkey import grab_primary_monitor, start_hotkey_listener
+    from bosun.capture.sweep import SweepController, start_sweep_listener
     from bosun.config import load_config
     from bosun.extract.base import make_extractor
+    from bosun.extract.boxes.pipeline import BoxHelper, read_sweep
+    from bosun.extract.boxes.session import BOX, NONE, BoxSession
     from bosun.extract.helper.health import HelperState, HelperStatus, start_helper
     from bosun.extract.helper.pipeline import read_capture
-    from bosun.ledger.captures import default_captures_dir, retain_image, retain_result
+    from bosun.ledger.captures import (
+        default_captures_dir,
+        retain_crops,
+        retain_image,
+        retain_result,
+    )
     from bosun.ledger.db import connect, default_ledger_path, log_scan, recent_scans
+    from bosun.state import last_box_location, remember_box_location
+    from bosun.sync.boxes import diff, fetch_before, push_boxes, scanned_pairs
+    from bosun.sync.client import rest_client
     from bosun.sync.refinery import push_screen
+    from bosun.ui.collect_boxes import CollectWindow
     from bosun.ui.confirm import show_confirm_dialog
+    from bosun.ui.confirm_boxes import show_confirm_boxes_dialog
     from bosun.ui.sounds import (
         AudioPrefs,
         load_audio_prefs,
@@ -89,6 +103,17 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         helper_probed = pyqtSignal(object, object)  # reader | None, HelperStatus
         read_done = pyqtSignal(object, object, str)  # ReadOutcome, capture path, source
         read_failed = pyqtSignal(str, object, str)  # message, capture path, source
+        # the box sweep (042): frames on the sweep thread, the read on the worker
+        sweep_frame = pyqtSignal(int)  # frames so far
+        sweep_done = pyqtSignal(object)  # Sweep
+        sweep_read_done = pyqtSignal(object, object, object, bool)  # outcome, path, rows, before?
+        sweep_read_failed = pyqtSignal(str, object)  # message, capture path
+        # dwell collecting (042): shots on the poller thread, reads on a session worker
+        dwell_shot = pyqtSignal(object, object, float, int)  # image, cursor, t, stop
+        page_flip = pyqtSignal()  # the page key (poller thread) → the GUI
+        shot_read = pyqtSignal(object)  # Shot
+        shot_failed = pyqtSignal(str, int)  # message, stop
+        toggle_collect = pyqtSignal()
 
     bridge = Bridge()
 
@@ -212,17 +237,25 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     # nothing and Windows stamps the window "Not Responding" (first pilot
     # capture, 2026-11-10). Captures queue, one read at a time, and the
     # hum LOOPS until the ping cuts it, so the wait is never silent.
-    pending: deque = deque()  # (img, source)
+    pending: deque = deque()  # ("capture", img, source) | ("sweep", Sweep, "sweep")
     in_flight = {"busy": False}
 
     def handle_capture(img, source: str) -> None:
-        pending.append((img, source))
+        pending.append(("capture", img, source))
+        pump_captures()
+
+    def handle_sweep(sweep) -> None:
+        pending.append(("sweep", sweep, "sweep"))
         pump_captures()
 
     def pump_captures() -> None:
         if in_flight["busy"] or not pending:
             return
-        img, source = pending.popleft()
+        kind, payload, source = pending.popleft()
+        if kind == "sweep":
+            start_sweep_read(payload)
+            return
+        img = payload
         in_flight["busy"] = True
         helper = helper_state["reader"]
         tray.set_status("parsing capture…")
@@ -294,6 +327,301 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     bridge.read_failed.connect(on_read_failed)
     bridge.captured.connect(handle_capture)
     listener = start_hotkey_listener(config.hotkey, on_hotkey)
+
+    # ---- box sweep (042): hold the chord over the kiosk tiles ------------
+
+    def on_sweep_frame(n: int) -> None:
+        if n == 1:
+            cue("scanning", loop=True)  # the hum runs from the first frame
+            tray.set_status("sweeping…")
+        busy_label.setText(f"sweeping · {n} frame{'s' if n != 1 else ''}")
+        busy_label.setVisible(True)
+
+    def start_sweep_read(sweep) -> None:
+        in_flight["busy"] = True
+        helper = helper_state["reader"]
+        box_helper = BoxHelper(helper.client, vocab) if helper is not None else None
+        stop_sound()
+        cue("scanning_assisted" if helper is not None else "scanning", loop=True)
+        tray.set_status("reading sweep…")
+        busy_label.setText(f"reading {len(sweep.frames)} frames… "
+                           + ("OCR + vision helper" if helper is not None else "OCR only"))
+        busy_label.setVisible(True)
+        remembered = last_box_location()
+
+        def worker() -> None:
+            capture_path = None
+            try:
+                outcome = read_sweep(sweep, vocab, box_helper, remembered=remembered,
+                                     helper_timeout_s=config.helper.timeout_s)
+                if sweep.frames:
+                    frame = sweep.frames[max(0, outcome.sharpest_index)].img
+                    capture_path = retain_image(frame, "sweep", keep=config.captures_keep)
+                    retain_crops(capture_path, outcome.crops)
+                    if config.captures_evidence:
+                        retain_crops(capture_path, outcome.misses, kind="miss")
+                if not config.captures_evidence:
+                    outcome.ocr.pop("frame_reads", None)
+                retain_result(capture_path, "ocr", outcome.ocr)
+                if outcome.helper is not None:
+                    retain_result(capture_path, "helper", outcome.helper)
+                    retain_result(capture_path, "merged", outcome.screen.to_dict())
+                # the ledger's side of the diff: only with a location and a session
+                screen = outcome.screen
+                before_known = False
+                before = None
+                tokens = get_valid_tokens(config.supabase_url, config.supabase_key)
+                if tokens is not None and screen.location is not None \
+                        and screen.location.value is not None:
+                    try:
+                        with rest_client(config.supabase_url, config.supabase_key,
+                                         tokens.access_token) as c:
+                            before = fetch_before(c, tokens.user_id, screen.location.value,
+                                                  list(scanned_pairs(screen)))
+                        before_known = True
+                    except Exception as e:  # offline: the dialog shows "?" for before
+                        screen.warnings.append(f"ledger unreachable: {str(e)[:80]}")
+                rows = diff(before, screen)
+                bridge.sweep_read_done.emit(outcome, capture_path, rows, before_known)
+            except Exception as e:  # log, never crash the tray app
+                bridge.sweep_read_failed.emit(str(e)[:200], capture_path)
+
+        threading.Thread(target=worker, daemon=True, name="bosun-sweep-read").start()
+
+    def push_boxes_and_notify(screen) -> None:
+        tokens = get_valid_tokens(config.supabase_url, config.supabase_key)
+        if tokens is None:
+            cue("failed")
+            tray.notify("Bosun — sign in required", "use the Sign in button")
+            record("sweep", "error", detail="push blocked: not signed in")
+            raise ValueError("not signed in — use the Sign in button")
+        try:
+            n, build = push_boxes(screen, config.supabase_url, config.supabase_key,
+                                  tokens.access_token, tokens.user_id)
+        except Exception as e:
+            cue("failed")
+            record("sweep", "error", detail=f"push failed: {str(e)[:180]}")
+            raise
+        remember_box_location(screen.location.raw, screen.location.value)
+        cue("pushed")
+        boxes = sum(b.count.value or 1 for b in screen.boxes)
+        tray.notify("Bosun — boxes replaced",
+                    f"{n} material/quality pair{'s' if n != 1 else ''}, {boxes} boxes "
+                    f"at {screen.location.raw}")
+        record("sweep", "pushed", station=screen.location.raw, yield_rows=n,
+               detail=f"{boxes} boxes · build {build}")
+
+    def on_sweep_read_done(outcome, capture_path, rows, before_known: bool) -> None:
+        path_str = str(capture_path) if capture_path else ""
+        screen = outcome.screen
+        station = screen.location.raw if screen.location is not None else ""
+        record("sweep", "parsed", station=station, yield_rows=len(screen.boxes),
+               capture_path=path_str, readers=outcome.readers_line(),
+               detail=" · ".join(screen.warnings))
+        cue("ready")
+        busy_label.setVisible(False)
+        try:
+            if not screen.boxes:
+                cue("failed")
+                tray.notify("Bosun — nothing to confirm",
+                            " · ".join(screen.warnings) or "no box tooltip read")
+                retain_result(capture_path, "dismissed", screen.to_dict())
+                return
+            submitted = show_confirm_boxes_dialog(
+                screen, rows, on_submit=push_boxes_and_notify, vocab=vocab,
+                header=outcome.header_line(), before_known=before_known,
+            )
+            retain_result(capture_path, "confirmed" if submitted else "dismissed",
+                          screen.to_dict())
+            if not submitted:
+                record("sweep", "dismissed", station=station, capture_path=path_str)
+        except Exception as e:
+            cue("failed")
+            record("sweep", "error", detail=str(e)[:200], capture_path=path_str)
+            tray.notify("Bosun — sweep failed", str(e)[:120])
+        finally:
+            read_finished()
+
+    def on_sweep_read_failed(message: str, capture_path) -> None:
+        cue("failed")
+        record("sweep", "error", detail=message, capture_path=str(capture_path or ""))
+        tray.notify("Bosun — sweep failed", message[:120])
+        read_finished()
+
+    bridge.sweep_frame.connect(on_sweep_frame)
+    bridge.sweep_done.connect(handle_sweep)
+    bridge.sweep_read_done.connect(on_sweep_read_done)
+    bridge.sweep_read_failed.connect(on_sweep_read_failed)
+
+    # ---- dwell collecting (042, the default): the chord toggles a session;
+    # a frame is taken each time the cursor stops on a tile, read at once
+    # for the collecting window; Done hands the shots to the sweep pipeline
+    collect: dict = {"session": None, "window": None, "watcher": None, "reading": 0,
+                     "finish_when_idle": False}
+    from concurrent.futures import ThreadPoolExecutor
+
+    session_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="bosun-session")
+
+    def on_dwell_shot(img, xy, t, stop) -> None:  # the poller thread
+        cue("shutter")
+        bridge.dwell_shot.emit(img, xy, t, stop)
+
+    def on_dwell_shot_gui(img, xy, t, stop) -> None:
+        session = collect["session"]
+        if session is None:
+            return
+        collect["reading"] += 1
+        if collect["window"] is not None:
+            collect["window"].set_busy(collect["reading"])
+
+        def work() -> None:
+            try:
+                bridge.shot_read.emit(session.add_shot(img, xy, t, stop))
+            except Exception as e:
+                bridge.shot_failed.emit(str(e)[:120], stop)
+
+        session_pool.submit(work)
+
+    def shot_settled() -> None:
+        collect["reading"] = max(0, collect["reading"] - 1)
+        window, session = collect["window"], collect["session"]
+        if window is not None and session is not None:
+            window.set_progress(session.progress_lines(), session.summary(), session.boxes)
+            window.set_busy(collect["reading"])
+        if collect["finish_when_idle"] and collect["reading"] == 0:
+            finish_collecting()
+
+    def on_shot_read(shot) -> None:
+        window = collect["window"]
+        if window is not None:
+            window.set_shot(shot.stop, shot.status, shot.line)
+        if shot.status == BOX:
+            cue("ready")
+        elif shot.status == NONE:
+            # the tooltip may not have been drawn yet: the watcher shoots the
+            # same rest again while the cursor stays; the buzz only when it won't
+            watcher = collect["watcher"]
+            if watcher is None or not watcher.miss(shot.stop):
+                cue("failed")
+        shot_settled()
+
+    def on_shot_failed(message: str, stop: int) -> None:
+        cue("failed")
+        window = collect["window"]
+        if window is not None:
+            window.set_shot(stop, NONE, f"read failed: {message}")
+        shot_settled()
+
+    def flip_page() -> None:
+        """The player scrolled the warehouse (button or page key): the
+        session turns a page and the dwell re-arms where the cursor is."""
+        session, window = collect["session"], collect["window"]
+        if session is None:
+            return
+        page = session.flip_page()
+        if collect["watcher"] is not None:
+            collect["watcher"].rearm()
+        if window is not None:
+            window.set_page(page)
+            window.set_progress(session.progress_lines(), session.summary(), session.boxes)
+        cue("ready")
+
+    def start_collecting() -> None:
+        if collect["session"] is not None:
+            finish_collecting()
+            return
+        session = BoxSession(vocab)
+        collect.update(session=session, reading=0, finish_when_idle=False)
+        collect["window"] = CollectWindow(hotkey=config.sweep_hotkey,
+                                          on_done=finish_collecting,
+                                          on_cancel=cancel_collecting,
+                                          on_page=flip_page, page_key=config.page_key)
+        watcher = DwellWatcher(
+            on_shot=on_dwell_shot,
+            settings=DwellSettings(dwell_s=config.dwell_s, still_px=config.dwell_still_px,
+                                   move_px=config.dwell_move_px, retry_s=config.dwell_retry_s,
+                                   retries=config.dwell_retries, snap_key=config.snap_key,
+                                   snap_delay_s=config.snap_delay_s,
+                                   auto=config.sweep_mode != "snap",
+                                   page_key=config.page_key),
+            on_page=bridge.page_flip.emit,
+        )
+        collect["watcher"] = watcher
+        watcher.start()
+        tray.set_status("collecting boxes…")
+        busy_label.setText("collecting boxes — hover a tile and hold still")
+        busy_label.setVisible(True)
+
+    def stop_collecting() -> None:
+        watcher = collect["watcher"]
+        if watcher is not None:
+            watcher.stop()
+        collect["watcher"] = None
+        busy_label.setVisible(False)
+        tray.set_status("armed")
+
+    def finish_collecting() -> None:
+        session = collect["session"]
+        if session is None:
+            return
+        if collect["watcher"] is not None:
+            collect["watcher"].stop()
+        if collect["reading"] > 0:  # a shot is still being read: finish after it
+            collect["finish_when_idle"] = True
+            return
+        stop_collecting()
+        window = collect["window"]
+        collect.update(session=None, window=None, finish_when_idle=False)
+        if window is not None:
+            window.close()
+        sweep = session.to_sweep()
+        if not sweep.frames or not session.boxes:
+            cue("failed")
+            tray.notify("Bosun — nothing collected",
+                        session.summary() if sweep.frames else "no shots taken")
+            record("sweep", "dismissed", detail=f"collecting ended: {session.summary()}")
+            # keep the evidence: the shots' finder windows and cursors, so a
+            # miss can be replayed against the finder (field test 2026-11-13)
+            if config.captures_evidence:
+                try:
+                    first, crops, sidecar = session.evidence()
+                    if first is not None:
+                        path = retain_image(first, "sweep", keep=config.captures_keep)
+                        retain_crops(path, crops)
+                        retain_result(path, "ocr", sidecar)
+                except Exception as e:  # evidence is best effort
+                    record("sweep", "error", detail=f"evidence not kept: {str(e)[:120]}")
+            return
+        handle_sweep(sweep)
+
+    def cancel_collecting() -> None:
+        session = collect["session"]
+        if session is None:
+            return
+        stop_collecting()
+        window = collect["window"]
+        collect.update(session=None, window=None, finish_when_idle=False)
+        if window is not None:
+            window.close()
+        record("sweep", "dismissed", detail=f"collecting cancelled: {session.summary()}")
+
+    bridge.dwell_shot.connect(on_dwell_shot_gui)
+    bridge.shot_read.connect(on_shot_read)
+    bridge.shot_failed.connect(on_shot_failed)
+    bridge.toggle_collect.connect(start_collecting)
+    bridge.page_flip.connect(flip_page)
+
+    if config.sweep_mode == "hold":
+        sweep_controller = SweepController(
+            fps=config.sweep_fps, max_s=config.sweep_max_s,
+            on_done=bridge.sweep_done.emit, on_frame=bridge.sweep_frame.emit,
+        )
+        sweep_listener = start_sweep_listener(config.sweep_hotkey, sweep_controller)
+        sweep_mechanisms = sweep_listener.mechanisms
+    else:
+        collect_listener = start_hotkey_listener(config.sweep_hotkey, bridge.toggle_collect.emit,
+                                                 hotkey_id=2)
+        sweep_mechanisms = collect_listener.mechanisms
 
     # ---- screenshot file feed ----------------------------------------
 
@@ -387,6 +715,25 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         f"Refinery capture armed — press {config.hotkey}, or drop a screenshot here"
         f"  ({' + '.join(listener.mechanisms)})"
     ))
+    if config.sweep_mode == "hold":
+        sweep_label = QLabel(
+            f"Box scan armed — hold {config.sweep_hotkey} and hover the kiosk's boxes"
+            f"  ({' + '.join(sweep_mechanisms)}"
+            + (", hold-to-sweep" if "keyboard-hook" in sweep_mechanisms
+               else ", press to start / press to stop") + ")"
+        )
+        layout.addWidget(sweep_label)
+    else:
+        sweep_row = QHBoxLayout()
+        sweep_row.addWidget(QLabel(
+            f"Box scan armed — press {config.sweep_hotkey} at the kiosk, hover each box and "
+            f"hold still; press again when done  ({' + '.join(sweep_mechanisms)})"
+        ), 1)
+        collect_btn = QPushButton("Collect boxes")
+        collect_btn.setToolTip("start a collecting session (same as the chord)")
+        collect_btn.clicked.connect(start_collecting)
+        sweep_row.addWidget(collect_btn)
+        layout.addLayout(sweep_row)
     layout.addWidget(QLabel(f"extractor: {config.extractor}"))
 
     helper_row = QHBoxLayout()

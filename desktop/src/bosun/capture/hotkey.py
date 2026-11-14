@@ -76,9 +76,10 @@ class _WinHotkeyListener:
     """RegisterHotKey + message loop on a daemon thread. Lives for the
     process lifetime, exactly like the pynput listener it replaces."""
 
-    def __init__(self, mods: int, vk: int, on_trigger: Callable[[], None]):
+    def __init__(self, mods: int, vk: int, on_trigger: Callable[[], None], hotkey_id: int = 1):
         self.registered = threading.Event()
         self.failed = threading.Event()
+        self._id = hotkey_id  # one id per chord: 1 refinery, 2 sweep (042)
         self._thread = threading.Thread(
             target=self._run, args=(mods, vk, on_trigger), daemon=True
         )
@@ -90,7 +91,7 @@ class _WinHotkeyListener:
             from ctypes import wintypes
 
             user32 = ctypes.windll.user32
-            if not user32.RegisterHotKey(None, 1, mods | MOD_NOREPEAT, vk):
+            if not user32.RegisterHotKey(None, self._id, mods | MOD_NOREPEAT, vk):
                 self.failed.set()
                 return
             self.registered.set()
@@ -98,7 +99,7 @@ class _WinHotkeyListener:
             while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
                 if msg.message == WM_HOTKEY:
                     on_trigger()
-            user32.UnregisterHotKey(None, 1)
+            user32.UnregisterHotKey(None, self._id)
         except Exception:
             self.failed.set()
 
@@ -140,16 +141,18 @@ class HotkeyListener:
         self._holds = holds
 
 
-def start_hotkey_listener(hotkey: str, on_trigger: Callable[[], None]) -> HotkeyListener:
+def start_hotkey_listener(hotkey: str, on_trigger: Callable[[], None], *,
+                          hotkey_id: int = 1) -> HotkeyListener:
     """Returns a live listener; caller keeps it alive alongside the Qt
     loop. RegisterHotKey plus the hook when possible (see module
-    docstring for why both), pynput hook alone otherwise."""
+    docstring for why both), pynput hook alone otherwise. `hotkey_id`
+    is the RegisterHotKey slot: 1 refinery, 2 the box scan (042)."""
     trigger = debounced(on_trigger)
     try:
         mods, vk = parse_win_hotkey(hotkey)
     except ValueError:
         return HotkeyListener(("keyboard-hook",), (_start_pynput(hotkey, trigger),))
-    win = _WinHotkeyListener(mods, vk, trigger)
+    win = _WinHotkeyListener(mods, vk, trigger, hotkey_id=hotkey_id)
     if win.registered.wait(1.0) and not win.failed.is_set():
         hook = _start_pynput(hotkey, trigger)
         return HotkeyListener(("registered-hotkey", "keyboard-hook"), (win, hook))
