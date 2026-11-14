@@ -347,6 +347,17 @@ park the reader. Tasks 1 to 3 below do not wait for the spike.
   the page's tile labels show. The cell stays amber with the other
   reading one click away (source `tier→helper` / `grid→helper`): a
   Confirm is enough, the eye still passes over it.
+- **Gems are pieces (user, 2026-11-14 11:21, Aphorite):** the kiosk
+  shows a gem as a container of "Capacity: 1.00mSCU" holding "0.001
+  SCU", stacked `X13`; the ledger holds 13 — quantity means pieces for
+  gems, the web's precedent. The scan "SCU-ised" them: 13 × 0.001 =
+  0.013 against a Before of 13. Now a capacity under one SCU marks
+  the read as PIECES: its quantity is the tile count, the review
+  shows "13 pieces" / capacity "piece", and the push sends the pair
+  as a quantity with no box rows (migration 00082: a scanned pair may
+  carry `quantity` and an empty `boxes` — the holding is written, its
+  boxes cleared). The helper reads the 1 mSCU as 1 SCU; that is not a
+  dispute. The game's box sizes stay the seven; a gem is never a box.
 - **A label's Q under the tooltip (same session):** the hovered tile's
   own tooltip starts ~28 px right of the cursor, and with the cursor
   on the right part of a tile the next tile's label `698Q` loses its

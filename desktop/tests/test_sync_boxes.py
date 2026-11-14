@@ -12,6 +12,7 @@ import pytest
 from bosun.extract.boxes.models import BoxRead, BoxScreen
 from bosun.extract.models import Field, FieldStatus, RefineryScreen
 from bosun.sync.boxes import (
+    box_total,
     build_newer,
     current_build,
     current_build_for,
@@ -253,3 +254,19 @@ def test_replace_sends_the_ticked_deletions_and_push_passes_them_through():
                transport=httpx.MockTransport(fake.handler), delete=[(IRON, 667)])
     rpc = [r for r in fake.requests if r.url.path.endswith("/replace_scanned_boxes")][-1]
     assert json.loads(rpc.content)["p_delete"] == [{"material_uuid": IRON, "quality": 667}]
+
+
+def test_pieces_total_by_count_and_push_as_a_quantity_without_boxes():
+    """Field 2026-11-14 (Aphorite, 13 and 67 pieces): a gem's read is a
+    0.001 SCU box stacked X13; the ledger holds 13."""
+    gems = [box(quality=348, capacity=0.001, fill=0.001, count=13)]
+    assert box_total(gems) == 13
+    assert scan_payload(screen(*gems, box(quality=970))) == [
+        {"material_uuid": IRON, "quality": 348, "quantity": 13, "boxes": []},
+        {"material_uuid": IRON, "quality": 970,
+         "boxes": [{"capacity": 1, "fill": 1.0, "count": 1}]},
+    ]
+    with pytest.raises(ValueError, match="pieces and boxes"):
+        scan_payload(screen(gems[0], box(quality=348)))
+    with pytest.raises(ValueError, match="count"):
+        scan_payload(screen(box(quality=348, capacity=0.001, fill=0.001, count=0)))

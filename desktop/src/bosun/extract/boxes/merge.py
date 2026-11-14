@@ -32,6 +32,8 @@ def merge_box(ocr: BoxRead, helper: BoxRead | None, report: MergeReport | None =
     for name, of in ocr.fields():
         if name == "count":
             continue  # the tile label, not the tooltip: counted elsewhere
+        if name == "capacity" and ocr.pieces:
+            continue  # a 1 mSCU gem: the helper reads it as 1 SCU, no dispute
         _merge_field(of, getattr(helper, name), report, name)
     # empty is a shape fact: both readers must see no content row
     if ocr.empty != helper.empty:

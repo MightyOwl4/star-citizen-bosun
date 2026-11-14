@@ -43,7 +43,10 @@ def scanned_pairs(screen: BoxScreen) -> dict[Pair, list[BoxRead]]:
 
 
 def box_total(boxes: list[BoxRead]) -> float:
-    return round(sum((b.count.value or 1) * round(float(b.fill.value or 0), 3) for b in boxes), 3)
+    """SCU over the boxes — or pieces, when the reads are pieces (a gem's
+    tile `X13` is 13 gems, whatever its 0.001 SCU fill says)."""
+    return round(sum((b.count.value or 1) * (1 if b.pieces else round(float(b.fill.value or 0), 3))
+                     for b in boxes), 3)
 
 
 def scan_payload(screen: BoxScreen) -> list[dict]:
@@ -52,6 +55,16 @@ def scan_payload(screen: BoxScreen) -> list[dict]:
     these first, this is the last net."""
     payload = []
     for (material, quality), boxes in scanned_pairs(screen).items():
+        if any(b.pieces for b in boxes):
+            if not all(b.pieces for b in boxes):
+                raise ValueError("pieces and boxes in one pair")
+            # a gem (00082): a quantity of pieces, no box rows
+            count = sum(int(b.count.value) if b.count.value is not None else 1 for b in boxes)
+            if count <= 0:
+                raise ValueError("count must be positive")
+            payload.append({"material_uuid": material, "quality": quality,
+                            "quantity": count, "boxes": []})
+            continue
         rows = []
         for b in boxes:
             if b.capacity.value is None:

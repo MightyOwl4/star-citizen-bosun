@@ -75,6 +75,10 @@ SCU = r"[S5][CO0][U0]"
 CAPACITY_RE = re.compile(r"CAPAC\w*\D*(\d+(?:[.,]\d+)?)\s*" + SCU, re.IGNORECASE)
 # other items' tooltips say "Capacity: 1000 µSCU" (the µ reads as µ, u or nothing)
 MICRO_CAPACITY_RE = re.compile(r"CAPAC\w*\D*(\d+(?:[.,]\d+)?)\s*[µu]\s*SCU", re.IGNORECASE)
+# a gem: "Capacity: 1.00mSCU" (seen `1.0CmSCU`, the 0 read as C) — a piece
+MILLI_CAPACITY_RE = re.compile(r"CAPAC\w*\D*(\d+(?:[.,]\d*)?)\s*[OC0]?\s*m\s*" + SCU,
+                               re.IGNORECASE)
+PIECE_SCU = 0.001  # the capacity a piece carries: a gem is a 1 mSCU container
 FILL_RE = re.compile(r"(\d+(?:[.,]\d{1,3})?)\s*" + SCU, re.IGNORECASE)
 QUALITY_RE = re.compile(r"^\d{1,4}$")
 
@@ -411,6 +415,7 @@ def parse_tooltip(words: list[WordBox], vocab: Vocab) -> BoxRead:
     cap_m = CAPACITY_RE.search(_numfix(_text(lines[cap_i]))) if cap_i is not None else None
 
     capacity = missing_field(OCR)
+    milli = None
     if cap_m:
         raw = cap_m.group(1).replace(",", ".")
         snapped = snap_capacity(parse_float(raw))
@@ -419,6 +424,13 @@ def parse_tooltip(words: list[WordBox], vocab: Vocab) -> BoxRead:
             FieldStatus.UNMATCHED if snapped is None else FieldStatus.OK, OCR,
             bbox=_line_quad(lines[cap_i]),
         )
+    elif (milli := next(((i, MILLI_CAPACITY_RE.search(_text(ln))) for i, ln in enumerate(lines)
+                         if MILLI_CAPACITY_RE.search(_text(ln))), None)) is not None:
+        # a gem (field, 2026-11-14, Aphorite): one piece, 1 mSCU — counted in
+        # pieces by the tile's `X13`, pushed as a quantity of pieces, no box
+        cap_i = milli[0]
+        capacity = Field(PIECE_SCU, milli[1].group(0), _conf(lines[cap_i]), FieldStatus.OK, OCR,
+                         bbox=_line_quad(lines[cap_i]))
     else:
         # a µSCU capacity is another item's tooltip, never a box: the raw
         # is kept so the dialog can show why it was passed over
@@ -474,7 +486,7 @@ def parse_tooltip(words: list[WordBox], vocab: Vocab) -> BoxRead:
                  if re.search(r"[A-Za-z]{3,}", w.text) and "SCU" not in w.text.upper()]
         if alpha:
             name_raw, name_conf = alpha[0].text, alpha[0].conf
-    empty = content is None and cap_m is not None
+    empty = content is None and (cap_m is not None or milli is not None)
 
     material = Field(
         None, name_raw, name_conf,

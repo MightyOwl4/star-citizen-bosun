@@ -304,3 +304,33 @@ describe('00081 scan deletes', () => {
     expect(await quantityOf(st500)).toBe(0.5);
   });
 });
+
+describe('00082 scanned pieces', () => {
+  it('a scanned pair with a quantity and no boxes is pieces: the quantity written, its boxes cleared', async () => {
+    const LOC = '22222222-2222-4222-8222-222222222246';
+    const gem = await insertHolding(ME, STILERON, 500, 2, LOC);
+    await asUser(ME, (q) => q('select set_holding_boxes($1, $2::jsonb)', [gem, JSON.stringify([{ capacity: 1, fill: 1, count: 2 }])]));
+    const r = await asUser(ME, (q) =>
+      q('select replace_scanned_boxes($1, $2, $3::jsonb) as n', [
+        LOC,
+        '4.10.3-TEST',
+        JSON.stringify([{ material_uuid: STILERON, quality: 500, quantity: 13, boxes: [] }]),
+      ]),
+    );
+    expect(r.rows[0].n).toBe(1);
+    expect(await quantityOf(gem)).toBe(13);
+    expect(await boxesOf(gem)).toEqual([]);
+    expect(await lastChange(ME)).toMatchObject({ channel: 'scan' });
+    // neither boxes nor a quantity: still refused
+    await expect(
+      asUser(ME, (q) =>
+        q('select replace_scanned_boxes($1, $2, $3::jsonb)', [
+          LOC,
+          '4.10.3-TEST',
+          JSON.stringify([{ material_uuid: STILERON, quality: 500, boxes: [] }]),
+        ]),
+      ),
+    ).rejects.toThrow(/at least one box/);
+    expect(await quantityOf(gem)).toBe(13);
+  });
+});

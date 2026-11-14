@@ -45,6 +45,14 @@ class BoxRead:
     def key(self) -> tuple[str | None, int | None]:
         return (self.material.value, self.quality.value)
 
+    @property
+    def pieces(self) -> bool:
+        """Counted in pieces, not SCU: the kiosk shows a gem as a container
+        of 1 mSCU holding 0.001 SCU, stacked `X13`; the ledger holds 13
+        (quantity means pieces for gems — the web's precedent). The
+        capacity below one SCU is the tell."""
+        return self.capacity.value is not None and 0 < float(self.capacity.value) < 1
+
     def whole(self) -> bool:
         """A read with everything a box needs: material, quality and
         fill (an empty box needs none). A torn read — a panel cut at

@@ -42,6 +42,8 @@ def describe_box(b: BoxRead) -> str:
     cap = b.capacity.value
     fill = b.fill.value
     count = b.count.value or 1
+    if b.pieces:
+        return f"{count} piece{'s' if count != 1 else ''}"
     cap_s = f"{int(cap)} SCU" if cap is not None else "? SCU"
     if fill is None:
         fill_s = "?"
@@ -58,6 +60,10 @@ def box_problem(b: BoxRead) -> str | None:
         return "material unresolved"
     if b.quality.value is None:
         return "quality unread"
+    if b.pieces:
+        if b.count.value is None or b.count.value <= 0:
+            return "count must be a positive whole number"
+        return None
     if b.capacity.value is None or b.capacity.value not in CAPACITIES_SCU:
         return f"{b.capacity.raw or '?'} is not a box size (1/2/4/8/16/24/32)"
     if b.fill.value is None:
@@ -331,7 +337,11 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
             top.setText(2, fmt_qty(row.before) if before_known else "?")
             top.setText(3, fmt_qty(row.scanned))
             top.setText(4, (f"{row.delta:+.3f}".rstrip("0").rstrip(".") if before_known else "?"))
-            top.setText(5, f"{len(row.boxes)} box{'es' if len(row.boxes) != 1 else ''}")
+            if row.boxes and all(b.pieces for b in row.boxes):
+                n = sum(int(b.count.value or 1) for b in row.boxes)
+                top.setText(5, f"{n} piece{'s' if n != 1 else ''}")
+            else:
+                top.setText(5, f"{len(row.boxes)} box{'es' if len(row.boxes) != 1 else ''}")
             for c in range(len(COLS)):
                 top.setFont(c, bold)
             if note:
@@ -350,9 +360,12 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
                          str(b.quality.value) if b.quality.value is not None else b.quality.raw,
                          "", "", "",
                          str(b.count.value or 1),
-                         str(int(b.capacity.value)) if b.capacity.value is not None
+                         "piece" if b.pieces
+                         else str(int(b.capacity.value)) if b.capacity.value is not None
                          else b.capacity.raw,
-                         fmt_qty(float(b.fill.value)) if b.fill.value is not None else b.fill.raw]
+                         "1" if b.pieces
+                         else fmt_qty(float(b.fill.value)) if b.fill.value is not None
+                         else b.fill.raw]
                 for c, (text, f) in enumerate(zip(texts, fields, strict=True)):
                     child.setText(c, text)
                     if f is None:

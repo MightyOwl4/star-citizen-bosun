@@ -27,6 +27,9 @@
   one of the ore's quality tiers is the one shown (then the one the
   grid's labels show); the cell stays amber with the other reading a
   click away, so Confirm is enough.
+- Gems scan as pieces: the kiosk's 1 mSCU containers stacked ×13 are
+  13 gems in the ledger, not 0.013 SCU (migration 00082 lets a scanned
+  pair carry a quantity without boxes).
 - Fixing a box's material or quality in the review regroups the pairs
   on the spot, so the Before and Δ columns stay true to what will be
   pushed.

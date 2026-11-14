@@ -166,3 +166,10 @@ def test_coverage_is_live_after_a_quality_fix(vocab):
     assert coverage_note(s, 896) is None
     assert refresh_warnings(s) == ["helper off — OCR only"]
     assert s.warnings == ["helper off — OCR only"]
+
+
+def test_a_piece_describes_and_passes_as_pieces():
+    gem = box(capacity=0.001, fill=0.001, count=13)
+    assert describe_box(gem) == "13 pieces"
+    assert box_problem(gem) is None
+    assert box_problem(box(capacity=0.001, fill=0.001, count=0)) is not None
