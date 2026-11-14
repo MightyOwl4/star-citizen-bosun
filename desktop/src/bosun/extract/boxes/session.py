@@ -114,6 +114,15 @@ class BoxSession:
             elif _is_other_item(r):
                 shot = Shot(index, frame, OTHER, f"not a box: {r.material.raw or '?'}", r,
                             stop=stop)
+            elif not r.whole():
+                # a panel cut at an edge or lost under a bright icon reads
+                # torn (field, 2026-11-14: "aranite", no quality): a miss
+                # to retry like a tooltip not yet drawn, never a box
+                unread = [n for n in ("material", "quality", "fill")
+                          if getattr(r, n).value is None]
+                shot = Shot(index, frame, NONE,
+                            f"half a tooltip — {', '.join(unread)} unread; hold still "
+                            "or hover lower on the tile", r, stop=stop)
             else:
                 shot = Shot(index, frame, BOX, self._describe(r), r, stop=stop)
         self.shots.append(shot)

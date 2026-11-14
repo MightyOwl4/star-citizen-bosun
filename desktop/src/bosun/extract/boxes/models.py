@@ -45,6 +45,16 @@ class BoxRead:
     def key(self) -> tuple[str | None, int | None]:
         return (self.material.value, self.quality.value)
 
+    def whole(self) -> bool:
+        """A read with everything a box needs: material, quality and
+        fill (an empty box needs none). A torn read — a panel cut at
+        an edge, text lost under an icon — is retried in the session,
+        never outvotes a whole one, and never stands in for a tooltip
+        the finder did not see."""
+        return self.empty or (self.material.value is not None
+                              and self.quality.value is not None
+                              and self.fill.value is not None)
+
     def fields(self) -> list[tuple[str, Field]]:
         return [
             ("material", self.material),

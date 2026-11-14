@@ -105,3 +105,21 @@ def test_a_cell_key_joins_two_distant_hovers_on_one_tile_and_keeps_tiles_apart()
     # a read the cells cannot place still groups by radius with its kind
     groups = cluster([a1, a2, b], 50, cell_of=lambda r: None)
     assert [len(g) for g in groups] == [1, 1, 1]
+
+
+def test_torn_reads_never_outvote_a_whole_one():
+    """Field 2026-11-14: a panel over a bright crystal read twice with its
+    left edge cut — 'aranite' (snapped to Taranite), no quality, the
+    capacity taken for the fill — and once whole. The whole read is the
+    box; the torn ones carry no vote and leave no runner-up."""
+    TARANITE = "06cafea0-49fe-4dce-b0f0-dc583316c66d"
+    LARANITE = "7f4599b0-a2b2-4178-8c7e-13292054ab20"
+    torn = [br(material=TARANITE, quality=None, fill=1.0, frame=i) for i in (4, 5)]
+    good = br(material=LARANITE, quality=698, fill=0.253, frame=6)
+    r = vote(torn + [good])
+    assert (r.material.value, r.quality.value, r.fill.value) == (LARANITE, 698, 0.253)
+    assert r.material.alt is None and r.fill.alt is None
+    assert r.material.status == FieldStatus.OK and r.frame_index == 6
+    # all torn: they vote among themselves as before
+    r = vote(torn)
+    assert r.material.value == TARANITE and r.quality.value is None

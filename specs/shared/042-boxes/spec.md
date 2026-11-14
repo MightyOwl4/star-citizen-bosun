@@ -310,8 +310,43 @@ park the reader. Tasks 1 to 3 below do not wait for the spike.
   bottom pair when both of its ends have a side drawn. Fixture
   `lorville_iron_icon_on_border.png`. **Beryl (same evening, 3 pages,
   10 stops, 0 read):** a bright crystal icon, suspected the same
-  mechanism at a larger scale; no evidence kept (the flag was off),
-  screenshots to come.
+  mechanism at a larger scale; no evidence kept (the flag was off).
+- **A translucent tooltip over a bright crystal (Laranite, 2026-11-14
+  10:46, eighteen misses on one tile across two sessions; the Beryl
+  case was this):** the tooltip panel is translucent. Laid over the
+  next tile's white crystal icon, its border there is a step in the
+  crystal's brightness, not a line on a dark panel — the bottom and
+  left borders are plain lines but the top and right are not, and the
+  line finder pairs nothing however the blobs are stripped. The
+  fallback is GEOMETRY: the panel's top-left corner sits ~22–30 px
+  down-right of the cursor and the panel is 470–520 × 136–148 px
+  (content and perspective; a bottom row is bigger), so the reader
+  takes the panel where the cursor says it is, snaps each edge to a
+  border run that IS visible, OCRs that crop, and keeps the read only
+  if it is WHOLE (material, quality and fill, or an empty box) — the
+  guessed quad exists for any cursor, and only a whole box proves a
+  tooltip. 17 of the 18 refused frames read this way. Fixture
+  `lorville_laranite_crystal_under_tooltip.png`.
+  The same session showed the panel read TORN when the cursor sat on
+  the crystal's own tile: the left border lost into the crystal, a
+  facet edge taken for it, "aranite | apacity: 1.00SCU" — snapped to
+  Taranite, no quality, the capacity taken for the fill — twice at
+  one rest, once whole at the next; the two torn reads outvoted the
+  whole one. Now a torn read is a MISS in the session (retried like a
+  tooltip not yet drawn, "half a tooltip — quality unread; hold still
+  or hover lower"), and in the vote only the whole reads of a tile
+  vote when there are any. Hovering LOW on a tile (near its label)
+  keeps the tooltip under the icons and reads first time.
+- **A label's Q under the tooltip (same session):** the hovered tile's
+  own tooltip starts ~28 px right of the cursor, and with the cursor
+  on the right part of a tile the next tile's label `698Q` loses its
+  `Q` under the panel's left border — read as a bare `698`, not a
+  label, "q698 hovered, no tile label read". Bare digits ending at a
+  tooltip quad's left edge on its rows are now that label; `510Q°` (a
+  speck after the Q) is a label too. With the evidence flag on, the
+  grid frames are kept whole (`.grid<N>.png`) and their words as read
+  go into the sidecar (`grid_words`), so the next unlabelled tile can
+  be looked at.
 - **Deleting what the kiosk no longer shows (user, 2026-11-14, after
   the first production scan):** the ledger carried a ghosted pair
   (Agricium 667) the kiosk did not show, and "replace exactly the

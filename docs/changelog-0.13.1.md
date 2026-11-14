@@ -16,6 +16,13 @@
   box never counted as a stack, a few more OCR lookalikes forgiven.
 - A tooltip whose border runs through the bright ore icon above it
   is found again (ten misses on one tile).
+- A tooltip laid over a bright crystal icon (Laranite, Beryl —
+  eighteen misses on one tile) is read where the cursor says it must
+  be: the panel's place and size are known, its visible edges fix the
+  rest, and only a whole read counts. A half-read tooltip (a material
+  or quality lost under an icon) is retried like a miss instead of
+  becoming a box to fix, and never outvotes a whole read of the same
+  tile. A tile label whose Q sits under the tooltip still counts.
 - Fixing a box's material or quality in the review regroups the pairs
   on the spot, so the Before and Δ columns stay true to what will be
   pushed.

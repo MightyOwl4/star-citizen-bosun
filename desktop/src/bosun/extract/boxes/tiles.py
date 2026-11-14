@@ -33,7 +33,9 @@ from bosun.extract.models import WordBox
 # glyph is required; the 0 form needs four digits or more (a three-digit
 # "970" is the tooltip's own chip), and words inside a tooltip are
 # excluded by position for the one ambiguous case ("1000")
-QUALITY_LABEL_RE = re.compile(r"^(?:(\d{1,4})\s*[QqOo]|(\d{3,4})0)$")
+# `510Q`, `5100`, `510Q°` (a speck after the Q, field 2026-11-14)
+QUALITY_LABEL_RE = re.compile(r"^(?:(\d{1,4})\s*[QqOo]|(\d{3,4})0)\W*$")
+BARE_LABEL_RE = re.compile(r"^\d{3,4}$")
 STACK_RE = re.compile(r"^[Xx×]\s*([0-9Il|!?]{0,3})$")
 _LOOKALIKES = str.maketrans("Il|!?", "11111")
 MAX_QUALITY = 1000
@@ -73,15 +75,36 @@ def _inside(w: WordBox, quads: Sequence) -> bool:
     return False
 
 
+def _ends_at(w: WordBox, quads: Sequence) -> bool:
+    """The word's right end meets a quad's left edge (within a label
+    height either way) on the quad's rows."""
+    x1 = max(p[0] for p in w.quad)
+    for q in quads:
+        xs = [p[0] for p in q]
+        ys = [p[1] for p in q]
+        if -w.height <= min(xs) - x1 <= 2 * w.height and min(ys) <= w.cy <= max(ys):
+            return True
+    return False
+
+
 def quality_labels(words: Iterable[WordBox], exclude: Sequence = ()) -> list[TileLabel]:
     """Grid labels; words inside `exclude` (the frame's tooltip quads)
-    are the tooltip's own chips, never labels."""
+    are the tooltip's own chips, never labels. A label's `Q` can sit
+    under a tooltip's left border (`698` beside the quad, the Q gone;
+    field 2026-11-14): bare digits ending at a quad's left edge on its
+    rows are that label."""
     out = []
     for w in words:
-        m = QUALITY_LABEL_RE.match(w.text.strip())
-        if not m or _inside(w, exclude):
+        if _inside(w, exclude):
             continue
-        q = int(m.group(1) or m.group(2))
+        text = w.text.strip()
+        m = QUALITY_LABEL_RE.match(text)
+        if m:
+            q = int(m.group(1) or m.group(2))
+        elif BARE_LABEL_RE.match(text) and _ends_at(w, exclude):
+            q = int(text)
+        else:
+            continue
         if q <= MAX_QUALITY:
             out.append(TileLabel(q, (w.cx, w.cy), w.conf, w.height))
     return out

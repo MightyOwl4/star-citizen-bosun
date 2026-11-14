@@ -11,12 +11,14 @@ from pathlib import Path
 import cv2
 import pytest
 
+from bosun.extract.boxes.pipeline import read_frame
 from bosun.extract.boxes.tiles import count_tiles, stack_count_near, tile_pitch, tile_words
-from bosun.extract.boxes.tooltip import crop_tooltip, find_tooltip, read_tooltip
+from bosun.extract.boxes.tooltip import crop_tooltip, find_tooltip, guess_tooltip, read_tooltip
 from bosun.extract.models import FieldStatus
 
 KIOSK = Path(__file__).parent.parent / "fixtures" / "4.10.3-LIVE" / "kiosk"
 IRON = "f386a33c-ac9a-400a-a7b8-fe1fc7c8d270"
+LARANITE = "7f4599b0-a2b2-4178-8c7e-13292054ab20"
 
 pytestmark = pytest.mark.ocr
 
@@ -137,3 +139,36 @@ def test_tooltip_whose_top_border_runs_through_the_ore_icon(vocab):
     r = read_tooltip(crop_tooltip(img, quad), vocab)
     assert r.material.value == IRON and r.quality.value == 874
     assert r.capacity.value == 1 and r.fill.value == 0.333
+
+
+def test_tooltip_over_a_bright_crystal_is_read_where_the_cursor_says_it_is(vocab):
+    """2026-11-14 10:46: eighteen misses on one Laranite tile. The cursor
+    sat high on the tile and the translucent tooltip lay over the next
+    tile's bright crystal: its border there is a step in the crystal's
+    brightness, not a line on the panel, and the line finder paired
+    nothing. The fallback reads the panel where the cursor says it is,
+    each edge snapped to the border runs that are visible."""
+    img = _load("lorville_laranite_crystal_under_tooltip.png")
+    tr = read_frame(img, (480, 172), vocab, scale=1.0)
+    assert tr is not None, "tooltip not read"
+    xs = [p[0] for p in tr.quad]
+    ys = [p[1] for p in tr.quad]
+    assert abs(min(xs) - 503) <= 8 and abs(min(ys) - 200) <= 8, tr.quad
+    assert abs(max(xs) - 989) <= 10 and abs(max(ys) - 336) <= 8, tr.quad
+    r = tr.read
+    assert r.whole()
+    assert r.material.value == LARANITE
+    assert r.quality.value == 510
+    assert r.capacity.value == 1
+    assert r.fill.value == 0.009
+
+
+def test_the_guess_never_invents_a_box_where_no_tooltip_is(vocab):
+    """The guessed quad exists for any cursor; only a whole read proves
+    a tooltip. Off a tile the crop holds grid labels at best."""
+    img = _load("lorville_iron_full_warehouse.png")
+    quad = guess_tooltip(img, (300, 300), scale=1.0)
+    assert quad is not None
+    assert not read_tooltip(crop_tooltip(img, quad), vocab).whole()
+    black = img * 0
+    assert read_frame(black, (300, 300), vocab, scale=1.0) is None

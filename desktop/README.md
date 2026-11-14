@@ -240,9 +240,10 @@ that still counts as resting, `move_px` how far the cursor must
 travel from the last shot before the next can fire (so a tile is
 not shot twice while you read the window). The game often draws the
 tooltip later than the dwell, so a shot whose read finds no tooltip
-is taken again while the cursor stays put (at least `retry_s` after
-the previous one, up to `retries` more times) until one reads
-something — the window keeps one row per rest and updates it, and
+— or only half of one, a material or quality lost under a bright
+icon — is taken again while the cursor stays put (at least `retry_s`
+after the previous one, up to `retries` more times) until one reads
+a whole box — the window keeps one row per rest and updates it, and
 the buzz sounds only when the rest is given up. `snap_key` is the
 **snapshot key**: while collecting, press it to take a shot at once
 wherever the cursor is (`lshift`, `rshift`, `lctrl`, `rctrl`,

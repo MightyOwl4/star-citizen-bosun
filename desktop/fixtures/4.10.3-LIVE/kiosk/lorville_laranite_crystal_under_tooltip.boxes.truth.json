@@ -1,0 +1,10 @@
+{
+ "note": "Lorville freight elevator, 2026-11-14 10:46 session, frame 1 of 19 — the first of fourteen misses on the middle Laranite tile. The cursor sits high on the tile and the translucent tooltip lies over the next tile's bright white crystal: over the crystal its border is a step in brightness, not a line, and the line finder pairs nothing (the bottom and left borders are plain). Native scale, crop 1000x500 at offset 2600,800 of the 5120x2160 frame; the real GetCursorPos of the shot maps to (480, 172); the tooltip is at (505,203)-(975,340). Laranite 510, 1 SCU at 0.009. The q698 tile's label shows through the panel as '698' with its Q under the border.",
+ "cursor": [480, 172],
+ "scale": 1.0,
+ "material": "LARANITE",
+ "quality": 510,
+ "capacity_scu": 1,
+ "fill_scu": 0.009,
+ "empty": false
+}

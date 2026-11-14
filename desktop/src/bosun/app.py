@@ -361,8 +361,11 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
                     retain_crops(capture_path, outcome.crops)
                     if config.captures_evidence:
                         retain_crops(capture_path, outcome.misses, kind="miss")
+                        retain_crops(capture_path, {i: sweep.frames[i].img
+                                                    for i in outcome.grid_frames}, kind="grid")
                 if not config.captures_evidence:
                     outcome.ocr.pop("frame_reads", None)
+                    outcome.ocr.pop("grid_words", None)
                 retain_result(capture_path, "ocr", outcome.ocr)
                 if outcome.helper is not None:
                     retain_result(capture_path, "helper", outcome.helper)

@@ -284,6 +284,11 @@ def test_the_sidecar_logs_every_frame_and_the_misses_keep_their_window(vocab):
     assert set(out.misses) == {1}
     x0, y0, x1, y1 = log[1]["window"]
     assert out.misses[1].shape[:2] == (y1 - y0, x1 - x0)
+    # the grid frames (sharpest, first, last of the page) and their words
+    assert out.grid_frames == [0, 1]
+    assert set(out.ocr["grid_words"]) == {"0", "1"}
+    assert [w[0] for w in out.ocr["grid_words"]["0"]] == [w.text for w in GRID]
+    assert all(len(w) == 4 for w in out.ocr["grid_words"]["0"])
 
 
 def test_a_partial_box_never_stacks_whatever_the_chip_says(vocab):

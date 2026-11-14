@@ -146,3 +146,19 @@ def test_grid_tiles_union_frames_and_take_the_smallest_chip_read():
     # one frame alone keeps the stack a true X3 reads
     c = [word("874Q", 40, 310, 90, 39), word("X3", 300, 20, 40, 31)]
     assert tiles_per_quality(grid_tiles([(c, [])], p)) == {874: 3}
+
+
+def test_a_label_with_a_speck_after_its_q_or_its_q_under_a_tooltip_still_reads():
+    """Field 2026-11-14: `510Q°` (a speck) failed the label form, and the
+    q698 tile's `Q` sat under the tooltip's left border so its label
+    read as a bare `698` — the tile went uncounted both ways. Bare
+    digits elsewhere are still not labels."""
+    quad = ((3384, 1019), (3858, 1019), (3858, 1153), (3384, 1153))
+    ws = [word("510Q°", 2640, 1085, 90, 28), word("698", 3315, 1100, 72, 28),
+          word("869", 3550, 1110, 50, 28), word("698", 2000, 1100, 72, 28),
+          word("5100", 2300, 1085, 90, 28)]
+    labels = quality_labels(ws, [quad])
+    assert [(lb.quality, round(lb.xy[0])) for lb in labels] == [
+        (510, 2685), (698, 3351), (510, 2345)]
+    # no quad to end at: the bare digits are not labels
+    assert [lb.quality for lb in quality_labels(ws)] == [510, 510]
