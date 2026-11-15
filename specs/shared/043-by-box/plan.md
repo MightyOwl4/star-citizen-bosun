@@ -295,7 +295,7 @@ export function freeOfHolding(h: HoldingRow, claims: Map<number, number>,
   BoxSpec[]`, `value: BoxSpec[]`, `onChange`. The 042 glyph strip's
   groups, each full-box group with a `0…count` stepper, each partial
   with a tick, a footer "3 boxes · 3.202 SCU selected", "all" /
-  "none". Rendered in a popover anchored to the **box icon**
+  "none". Rendered in its own small dialog (portalled over the owning one — a popover inside the scrolling row list was clipped, 2026-11-16), opened from the **box icon**
   (`BoxGlyph` at the holding's largest capacity, `aria-label="pick
   boxes"`), the one door of rule 6.
 - `NewTransitDialog`: a row whose holding has boxes and is not stale

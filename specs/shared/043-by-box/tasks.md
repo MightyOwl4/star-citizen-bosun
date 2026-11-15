@@ -48,7 +48,7 @@ attachment, `TierTable.test.tsx`.
 ## T4 — `BoxSelector` and transits by box (scenarios 4, 5)
 
 `lib/boxes.ts`: `removeBoxes`, `mergeBoxes`, `wholeBoxTake`.
-`components/BoxSelector/`. `NewTransitDialog` icon + popover +
+`components/BoxSelector/`. `NewTransitDialog` icon + selector dialog +
 by-box state + `wholeBoxTake` adoption; `TransitPick.boxes`,
 `startTransitPayload`; `useCreateTransit` → `start_transit`,
 `useCompleteTransit` → `complete_transit`, `useTransits` attaches
