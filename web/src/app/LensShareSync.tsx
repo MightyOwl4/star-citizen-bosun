@@ -27,6 +27,7 @@ import {
   type LensShareRow,
   type SharedLensPayload,
 } from '@/lib/api/lensShare';
+import { useHoldingBoxes } from '@/lib/api/boxes';
 import { useHoldings } from '@/lib/api/materials';
 import { useAllReservations } from '@/lib/api/reservations';
 import { categoryMap, freeStock, lensExposure, materialsLensStock } from '@/lib/lensExposure';
@@ -47,6 +48,7 @@ function LiveShareSync({ shares }: { shares: LensShareRow[] }) {
   const { data: materials } = useMaterials(versionId);
   const { data: items } = useItems(versionId);
   const reserved = useAllReservations(versionId);
+  const boxes = useHoldingBoxes().data;
   const update = useUpdateLensShare();
 
   // which live links have drifted from what their lens exposes now
@@ -55,7 +57,7 @@ function LiveShareSync({ shares }: { shares: LensShareRow[] }) {
     const itemCommodity = new Map(
       items.filter((i) => i.commodity_uuid !== null).map((i) => [i.uuid, i.commodity_uuid!]),
     );
-    const stock = materialsLensStock(freeStock(holdings, reserved), materials, itemCommodity);
+    const stock = materialsLensStock(freeStock(holdings, reserved, boxes), materials, itemCommodity);
     return shares.flatMap((s) => {
       const specs = toRuleSpecs(lensData.rules, s.lens_id);
       const payload = rowsPayload(

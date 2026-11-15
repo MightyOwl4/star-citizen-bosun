@@ -8,6 +8,7 @@
  */
 import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useHoldingBoxes } from '@/lib/api/boxes';
 import { useItems, useMaterials } from '@/lib/api/crafting';
 import { useHoldings } from '@/lib/api/materials';
 import { fetchAllPages } from '@/lib/api/paging';
@@ -233,12 +234,13 @@ export function useLensExposure(
   const { data: materials = [] } = useMaterials(versionId);
   const { data: items = [] } = useItems(versionId);
   const reserved = useAllReservations(versionId);
+  const boxes = useHoldingBoxes().data;
   return useMemo(() => {
     if (!rules) return { exposed: [], withheld: [], trace: [], remaining: [] };
     const itemCommodity = new Map(
       items.filter((i) => i.commodity_uuid !== null).map((i) => [i.uuid, i.commodity_uuid!]),
     );
-    const stock = materialsLensStock(freeStock(holdings, reserved), materials, itemCommodity);
+    const stock = materialsLensStock(freeStock(holdings, reserved, boxes), materials, itemCommodity);
     return lensExposure(rules, stock, itemCommodity, categoryMap(materials));
-  }, [rules, holdings, materials, items, reserved]);
+  }, [rules, holdings, materials, items, reserved, boxes]);
 }

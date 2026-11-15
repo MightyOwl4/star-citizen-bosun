@@ -3,6 +3,8 @@
  * synced UEX data, holdings assessment, and the sell-side stock
  * arithmetic (locations and transits both allow partial subtraction).
  */
+import { toPayload } from '@/lib/boxes';
+import type { TransitPick } from '@/lib/logistics';
 import { patchOf } from '@/lib/patch';
 import { QUALITY_BRACKETS, tierIndexFor, uexBracketFor } from '@/lib/quality';
 import { round3 } from '@/lib/quantity';
@@ -383,6 +385,36 @@ export function planCargoDecrements(
 /** aUEC deals settle in whole credits. */
 export function lineAmount(quantity: number, unitPrice: number): number {
   return Math.round(quantity * unitPrice);
+}
+
+export interface SellHead {
+  facility: 'commodity' | 'uex' | 'discord';
+  peerHandle: string;
+  locationUuid: string;
+  recordedBuild: string;
+}
+
+/** the record_sell(p_head, p_lines) call (00083) for a sell from a
+ * location, one transaction: the server copies each holding's identity
+ * into the line, keeps the boxes handed over and shrinks the origin */
+export function recordSellPayload(
+  head: SellHead,
+  picks: ReadonlyArray<TransitPick & { unitPrice: number }>,
+): { p_head: Record<string, string>; p_lines: Array<Record<string, unknown>> } {
+  return {
+    p_head: {
+      facility: head.facility,
+      peer_handle: head.peerHandle,
+      location_uuid: head.locationUuid,
+      recorded_build: head.recordedBuild,
+    },
+    p_lines: picks.map((p) => ({
+      holding_id: p.holding.id,
+      quantity: round3(p.take),
+      unit_price: p.unitPrice,
+      ...(p.boxes && p.boxes.length > 0 ? { boxes: p.boxes.map(toPayload) } : {}),
+    })),
+  };
 }
 
 // ---- trade log filter -----------------------------------------------

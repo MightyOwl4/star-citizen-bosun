@@ -14,7 +14,11 @@ import { Link } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
+import { BoxSelector } from '@/components/BoxSelector/BoxSelector';
+import { BoxesStrip } from '@/components/EditHoldingsDialog/BoxGlyphs';
 import { TierMark } from '@/components/TierMark/TierMark';
+import { useHoldingBoxes } from '@/lib/api/boxes';
+import { isStale, mergeBoxes, sumBoxes, toSpec, type BoxSpec } from '@/lib/boxes';
 import {
   useBlueprints,
   useBlueprintSlots,
@@ -46,7 +50,9 @@ import { useLeadCustody, useWishlistReservations } from '@/lib/api/reservations'
 import { evaluatePiecewise, formatDelta, modifierDelta } from '@/lib/craftQuality';
 import { orgWishlistCards, type OrgEntryCard, type OrgNeedLine } from '@/lib/orgNeeds';
 import { pledgeClaims, sumClaims } from '@/lib/orgPledges';
+import { boxesCovering, freeOf } from '@/lib/freeOf';
 import { formatQty, round3 } from '@/lib/quantity';
+import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
 import { buildSlotMeta } from '@/lib/slotMeta';
 import {
@@ -923,25 +929,16 @@ function PledgeRosterDialog({
           </section>
         ))}
         {deducting !== null && (
-          <div className={styles.deductPrompt}>
-            <span>
-              Handed over. Deduct {fmtQtyUnit(Number(deducting.quantity), deducting.unit)} from
-              your holdings too?
-            </span>
-            <button
-              type="button"
-              className={styles.primaryBtn}
-              onClick={() => {
-                deduct.mutate(deducting, { onError });
-                setDeducting(null);
-              }}
-            >
-              yes, deduct
-            </button>
-            <button type="button" onClick={() => setDeducting(null)}>
-              leave the ledger alone
-            </button>
-          </div>
+          <DeductPrompt
+            pledge={deducting}
+            backing={deduct.backing(deducting)}
+            nameOf={nameOf}
+            onConfirm={(chosen) => {
+              deduct.mutation.mutate({ pledge: deducting, chosen }, { onError });
+              setDeducting(null);
+            }}
+            onClose={() => setDeducting(null)}
+          />
         )}
         {storing !== null && (
           <StorePrompt
@@ -1039,9 +1036,20 @@ function StorePrompt({
   );
 }
 
+/** one holding a hand-over deduction draws on: the exact take, and the
+ * holding's boxes when they are known and not stale (043: the boxes
+ * that actually left can then be named) */
+interface Backing {
+  holdingId: number;
+  take: number;
+  boxes: BoxSpec[] | null;
+}
+
 /** hand-over deduction: take the pledged quantity from the same rows
  * the claim was backed by (exact subject+quality, wishlist claims
- * respected), then let every holdings consumer revalidate */
+ * respected), then let every holdings consumer revalidate. By box
+ * (043) where the prompt chose boxes: the take becomes their fill and
+ * the box rows shrink with the holding; by quantity otherwise. */
 function useDeductFromHoldings() {
   const userId = currentUserId();
   const qc = useQueryClient();
@@ -1050,27 +1058,111 @@ function useDeductFromHoldings() {
   const { data: holdings = [] } = useHoldings();
   const { data: items = [] } = useItems(versionId);
   const wishlistReserved = useWishlistReservations(versionId);
-  return useMutation({
-    mutationFn: async (pledge: OrgPledgeRow) => {
-      const bridge = new Map(
-        items.filter((i) => i.commodity_uuid !== null).map((i) => [i.uuid, i.commodity_uuid!]),
-      );
-      const takes = pledgeClaims(
-        [{ id: pledge.id, subject_uuid: pledge.subject_uuid, quality: pledge.quality, quantity: pledge.quantity, unit: pledge.unit }],
-        holdings,
-        wishlistReserved,
-        bridge,
-      );
+  const boxes = useHoldingBoxes().data;
+  const backing = (pledge: OrgPledgeRow): Backing[] => {
+    const bridge = new Map(
+      items.filter((i) => i.commodity_uuid !== null).map((i) => [i.uuid, i.commodity_uuid!]),
+    );
+    const takes = pledgeClaims(
+      [{ id: pledge.id, subject_uuid: pledge.subject_uuid, quality: pledge.quality, quantity: pledge.quantity, unit: pledge.unit }],
+      holdings,
+      wishlistReserved,
+      bridge,
+    );
+    return [...takes].map(([holdingId, take]) => {
+      const h = holdings.find((x) => x.id === holdingId);
+      const rows = h && h.unit === 'scu' ? boxes?.get(h.id) : undefined;
+      const specs = rows && rows.length > 0 ? rows.map(toSpec) : null;
+      return {
+        holdingId,
+        take,
+        boxes: h && specs && !isStale(Number(h.quantity), specs) ? specs : null,
+      };
+    });
+  };
+  const mutation = useMutation({
+    mutationFn: async ({ pledge, chosen }: { pledge: OrgPledgeRow; chosen: Record<number, BoxSpec[]> }) => {
       await deductFromHoldings(
-        [...takes].map(([holdingId, take]) => ({
-          holdingId,
-          take,
-          current: Number(holdings.find((h) => h.id === holdingId)?.quantity ?? 0),
-        })),
+        backing(pledge).map((b) => {
+          const c = chosen[b.holdingId];
+          return c && c.length > 0
+            ? { holdingId: b.holdingId, take: sumBoxes(c), boxes: c }
+            : { holdingId: b.holdingId, take: b.take };
+        }),
       );
       holdingsChanged(qc, userId);
+      void qc.invalidateQueries({ queryKey: queryKeys.materials.boxes(userId) });
     },
   });
+  return { backing, mutation };
+}
+
+/** "Handed over. Deduct … too?" — with the by-box selector for every
+ * backing holding whose boxes are known, pre-filled with the smallest
+ * boxes that cover the take ("that 0.682 box"); cleared, the row
+ * deducts by quantity and its boxes go stale (043 rule 4) */
+function DeductPrompt({
+  pledge,
+  backing,
+  nameOf,
+  onConfirm,
+  onClose,
+}: {
+  pledge: OrgPledgeRow;
+  backing: Backing[];
+  nameOf: (uuid: string) => string;
+  onConfirm: (chosen: Record<number, BoxSpec[]>) => void;
+  onClose: () => void;
+}) {
+  const [chosen, setChosen] = useState<Record<number, BoxSpec[]>>(() => {
+    const init: Record<number, BoxSpec[]> = {};
+    for (const b of backing) {
+      if (b.boxes) {
+        const cover = boxesCovering(b.boxes, b.take);
+        if (cover.length > 0) init[b.holdingId] = cover;
+      }
+    }
+    return init;
+  });
+  const boxed = backing.filter((b) => b.boxes !== null);
+  return (
+    <div className={styles.deductPrompt}>
+      <span>
+        Handed over. Deduct {fmtQtyUnit(Number(pledge.quantity), pledge.unit)}{' '}
+        {nameOf(pledge.subject_uuid)} from your holdings too?
+      </span>
+      {boxed.map((b) => {
+        const picked = chosen[b.holdingId] ?? [];
+        return (
+          <div key={b.holdingId} className={styles.deductBoxes}>
+            <BoxSelector
+              boxes={b.boxes!}
+              value={picked}
+              onChange={(next) =>
+                setChosen((c) => {
+                  const n = { ...c };
+                  if (next.length > 0) n[b.holdingId] = next;
+                  else delete n[b.holdingId];
+                  return n;
+                })
+              }
+            />
+            <span className={styles.deductHow}>
+              {picked.length > 0
+                ? `by box: ${formatQty(sumBoxes(picked))} SCU leaves`
+                : `by quantity: ${formatQty(b.take)} SCU — the holding's boxes go stale`}
+            </span>
+          </div>
+        );
+      })}
+      <button type="button" className={styles.primaryBtn} onClick={() => onConfirm(chosen)}>
+        yes, deduct
+      </button>
+      <button type="button" onClick={onClose}>
+        leave the ledger alone
+      </button>
+    </div>
+  );
 }
 
 function PledgeDialog({
@@ -1141,6 +1233,7 @@ function PledgeDialog({
   // stop you hold nothing at cannot be backed anyway)
   const { data: dlgMaterials = [] } = useMaterials(versionId);
   const { data: dlgTiers = [] } = useAllQualityTiers(versionId);
+  const dlgBoxes = useHoldingBoxes().data;
   const qualityChoices = useMemo(() => {
     if (!ranged) return [];
     const stopsFor = makeStopsFor(dlgTiers, dlgMaterials, items);
@@ -1169,16 +1262,28 @@ function PledgeDialog({
         const hCanon = canon(h.material_uuid ?? h.item_uuid!);
         if (hCanon !== canon(line.subjectUuid)) return acc;
         if (effective(h.unit, hCanon) !== effective(line.unit, hCanon)) return acc;
-        const free =
-          Number(h.quantity) -
-          (custody.get(h.id) ?? 0) -
-          (wishlistReserved.get(h.id) ?? 0) -
-          (openClaims.get(h.id) ?? 0);
-        return acc + Math.max(0, free);
+        // exact, continuous — a pledge is a rung of the ladder (043 rule 1)
+        const locked =
+          (custody.get(h.id) ?? 0) + (wishlistReserved.get(h.id) ?? 0) + (openClaims.get(h.id) ?? 0);
+        return acc + freeOf(Number(h.quantity), locked).free;
       }, 0),
     );
   const q = quality.trim() === '' ? null : Number(quality);
   const avail = backable(q);
+  // 043: the boxes the backing holdings hold, as a hint beside the
+  // number — a pledge is exact, the hand-over is by box (rule 4)
+  const backingBoxes = mergeBoxes(
+    holdings.flatMap((h) => {
+      if (h.quality !== q || h.unit !== 'scu') return [];
+      const hCanon = canon(h.material_uuid ?? h.item_uuid!);
+      if (hCanon !== canon(line.subjectUuid)) return [];
+      const rows = dlgBoxes?.get(h.id);
+      if (!rows || rows.length === 0) return [];
+      const specs = rows.map(toSpec);
+      return isStale(Number(h.quantity), specs) ? [] : specs;
+    }),
+    [],
+  );
   const over = Number(qty) > avail;
   // nothing at ANY offered tier could back a pledge: the dialog is a
   // dead end — one plain sentence beats four chips of tiny numbers
@@ -1253,6 +1358,11 @@ function PledgeDialog({
             you can back: {formatQty(avail)}
             {q !== null && ` at q${q}`}
           </button>
+          {backingBoxes.length > 0 && (
+            <span className={styles.backBoxes} title="the boxes those holdings are in — the hand-over will be by box">
+              <BoxesStrip boxes={backingBoxes} />
+            </span>
+          )}
         </div>
         <div className={styles.dialogRow}>
           <label>

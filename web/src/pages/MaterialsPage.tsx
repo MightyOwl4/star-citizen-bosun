@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
+import { useHoldingBoxes } from '@/lib/api/boxes';
 import { useItems, useLocations, useMaterials } from '@/lib/api/crafting';
 import {
   aggregateCraftingMaterials,
   useAllQualityTiers,
   useHoldings,
 } from '@/lib/api/materials';
-import { useAllReservations, useHardClaims } from '@/lib/api/reservations';
+import { minusClaims, useAllReservations, useHardClaims } from '@/lib/api/reservations';
 import { toRuleSpecs, useLenses, useLensExposure } from '@/lib/api/lenses';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
 import { LocationPicker } from '@/components/LocationPicker/LocationPicker';
@@ -23,7 +24,6 @@ import { StorageTabs } from './StorageTabs';
 import { displayMaterialName } from '@/lib/elementCodes';
 import { fuzzyFilter, fuzzyScore, WORD_START_SCORE } from '@/lib/fuzzy';
 import { storageLocationsOf } from '@/lib/locationPicker';
-import { round3 } from '@/lib/quantity';
 import { usePreferences } from '@/app/settings';
 import { useCurrentBuild } from '@/lib/currentBuild';
 import styles from './MaterialsPage.module.scss';
@@ -45,6 +45,8 @@ export function MaterialsPage() {
   // hard subset (pledges + org custody) that shouting is reserved for
   const reserved = useAllReservations(versionId);
   const hard = useHardClaims(versionId);
+  // box rows (042): with them the lock is asked of the boxes (043)
+  const boxes = useHoldingBoxes().data;
   const locationsByUuid = useMemo(() => new Map(locations.map((l) => [l.uuid, l])), [locations]);
   const materialsByUuid = useMemo(() => new Map(materials.map((m) => [m.uuid, m])), [materials]);
   const itemsByUuid = useMemo(() => new Map(items.map((i) => [i.uuid, i])), [items]);
@@ -136,14 +138,10 @@ export function MaterialsPage() {
       );
     }
     if (!excludeReserved) {
-      return aggregateCraftingMaterials(filteredHoldings, materials, items, allTiers, reserved, hard);
+      return aggregateCraftingMaterials(filteredHoldings, materials, items, allTiers, reserved, hard, boxes);
     }
-    const net = filteredHoldings.flatMap((h) => {
-      const left = round3(Number(h.quantity) - (reserved.get(h.id) ?? 0));
-      return left > 0 ? [{ ...h, quantity: left }] : [];
-    });
-    return aggregateCraftingMaterials(net, materials, items, allTiers);
-  }, [filteredHoldings, materials, items, allTiers, reserved, hard, excludeReserved, activeLens]);
+    return aggregateCraftingMaterials(minusClaims(filteredHoldings, reserved, boxes), materials, items, allTiers);
+  }, [filteredHoldings, materials, items, allTiers, reserved, hard, boxes, excludeReserved, activeLens]);
   // gems count in pieces — the dialog must not ask for SCU or apply
   // the cSCU divisor to them
   const pieceMaterials = useMemo(
@@ -362,6 +360,7 @@ export function MaterialsPage() {
           materialsByUuid={materialsByUuid}
           itemsByUuid={itemsByUuid}
           initialKind="material"
+          boxes={boxes}
           onClose={() => setTransitOpen(false)}
         />
       )}

@@ -7,7 +7,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { LocationPicker } from '@/components/LocationPicker/LocationPicker';
 import { Segmented } from '@/components/Segmented/Segmented';
+import { BoxPicker } from '@/components/BoxSelector/BoxSelector';
+import type { BoxesByHolding } from '@/lib/api/boxes';
 import { useCreateTransit } from '@/lib/api/logistics';
+import { isStale, mergeBoxes, sumBoxes, toSpec, type BoxSpec } from '@/lib/boxes';
+import { wholeBoxTake } from '@/lib/freeOf';
 import { pickValid, type TransitPick } from '@/lib/logistics';
 import { displayMaterialName } from '@/lib/elementCodes';
 import { fuzzyScore, WORD_START_SCORE } from '@/lib/fuzzy';
@@ -23,6 +27,7 @@ export function NewTransitDialog({
   materialsByUuid,
   itemsByUuid,
   initialKind = null,
+  boxes,
   onClose,
 }: {
   holdings: HoldingRow[];
@@ -31,9 +36,33 @@ export function NewTransitDialog({
   itemsByUuid: Map<string, ItemRow>;
   /** the storage section the box was opened from preselects the kind switch */
   initialKind?: HoldingKind | null;
+  /** box rows per holding (042): a boxed, non-stale row offers the box
+   * icon and loads BY BOX (043) */
+  boxes?: BoxesByHolding;
   onClose: () => void;
 }) {
   const create = useCreateTransit();
+  /** holding id → the boxes chosen to leave (the row is "by box") */
+  const [byBox, setByBox] = useState<Record<number, BoxSpec[]>>({});
+  // a holding's boxes when they can be picked: SCU, known, not stale
+  const pickable = (h: HoldingRow): BoxSpec[] | null => {
+    if (h.unit !== 'scu') return null;
+    const rows = boxes?.get(h.id);
+    if (!rows || rows.length === 0) return null;
+    const specs = rows.map(toSpec);
+    return isStale(Number(h.quantity), specs) ? null : specs;
+  };
+  // a typed take that happens to be whole boxes is by box (3 on 1 SCU
+  // boxes); one that is not (2.5) is by quantity and leaves them stale
+  const adoptBoxes = (h: HoldingRow, take: string) =>
+    setByBox((bb) => {
+      const specs = pickable(h);
+      const match = specs ? wholeBoxTake(specs, Number(take)) : null;
+      const next = { ...bb };
+      if (match) next[h.id] = match;
+      else delete next[h.id];
+      return next;
+    });
   const [means, setMeans] = useState<'personal' | 'ship'>('ship');
   const [carrier, setCarrier] = useState('');
   const [origin, setOrigin] = useState<LocationRow | null>(null);
@@ -90,8 +119,8 @@ export function NewTransitDialog({
     () =>
       atOrigin
         .filter((h) => (takes[h.id] ?? '') !== '')
-        .map((h) => ({ holding: h, take: Number(takes[h.id]) })),
-    [atOrigin, takes],
+        .map((h) => ({ holding: h, take: Number(takes[h.id]), boxes: byBox[h.id] })),
+    [atOrigin, takes, byBox],
   );
   const invalid = picks.filter((p) => !pickValid(p)).length;
 
@@ -213,6 +242,7 @@ export function NewTransitDialog({
               const take = takes[h.id] ?? '';
               const bad = take !== '' && !pickValid({ holding: h, take: Number(take) });
               const lastPinned = pinned.length > 0 && visible.length > 0 && i === pinned.length - 1;
+              const specs = pickable(h);
               return (
                 <div key={h.id} className={styles.stockRow}>
                   <span className={styles.stockName}>
@@ -223,28 +253,45 @@ export function NewTransitDialog({
                     type="button"
                     className={styles.availBtn}
                     title="load all of it"
-                    onClick={() =>
-                      setTakes((ts) => ({
-                        ...ts,
-                        [h.id]:
-                          h.unit === 'scu'
-                            ? formatQty(Number(h.quantity))
-                            : String(Number(h.quantity)),
-                      }))
-                    }
+                    onClick={() => {
+                      const all =
+                        h.unit === 'scu' ? formatQty(Number(h.quantity)) : String(Number(h.quantity));
+                      setTakes((ts) => ({ ...ts, [h.id]: all }));
+                      if (specs) setByBox((bb) => ({ ...bb, [h.id]: mergeBoxes(specs, []) }));
+                    }}
                   >
                     {h.unit === 'scu'
                       ? `${formatQty(Number(h.quantity))} SCU`
                       : `×${Number(h.quantity)}`}
                   </button>
+                  {/* 043: the one door — a boxed row loads whole boxes through the icon */}
+                  {specs && (
+                    <BoxPicker
+                      boxes={specs}
+                      value={byBox[h.id] ?? []}
+                      onChange={(next) => {
+                        setByBox((bb) => {
+                          const n = { ...bb };
+                          if (next.length > 0) n[h.id] = next;
+                          else delete n[h.id];
+                          return n;
+                        });
+                        setTakes((ts) => ({
+                          ...ts,
+                          [h.id]: next.length > 0 ? formatQty(sumBoxes(next)) : '',
+                        }));
+                      }}
+                    />
+                  )}
                   <input
                     className={bad ? styles.takeBad : styles.take}
                     placeholder="load…"
                     inputMode="decimal"
                     value={take}
-                    onChange={(e) =>
-                      setTakes((ts) => ({ ...ts, [h.id]: e.target.value }))
-                    }
+                    onChange={(e) => {
+                      setTakes((ts) => ({ ...ts, [h.id]: e.target.value }));
+                      adoptBoxes(h, e.target.value);
+                    }}
                   />
                   {lastPinned && <div className={styles.pinnedSep} aria-hidden />}
                 </div>

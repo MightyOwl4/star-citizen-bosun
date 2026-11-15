@@ -7,6 +7,7 @@
 import { Fragment, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
+import { BoxesStrip } from '@/components/EditHoldingsDialog/BoxGlyphs';
 import { Segmented } from '@/components/Segmented/Segmented';
 import { formatAuec } from '@/lib/auec';
 import { useDeleteTrade, useTrades, type Trade } from '@/lib/api/trade';
@@ -304,7 +305,7 @@ export function TradeLogView({
                 <button
                   className={styles.deleteBtn}
                   disabled={del.isPending}
-                  title="also undo the stock effects — refuses if the stock has since moved"
+                  title="also undo the stock effects — refuses if the stock has since moved; stock returns by quantity, so a holding's boxes go stale until the next scan"
                   onClick={() => runDelete(t, true)}
                 >
                   + roll back stock
@@ -331,6 +332,11 @@ export function TradeLogView({
                 <span className={styles.qty}>
                   {l.unit === 'scu' ? `${Number(l.quantity)} SCU` : `×${Number(l.quantity)}`}
                 </span>
+                {l.boxes.length > 0 && (
+                  <span className={styles.lineBoxes}>
+                    <BoxesStrip boxes={l.boxes} />
+                  </span>
+                )}
                 <span className={styles.unitPrice}>@{formatAuec(Number(l.unit_price))}</span>
                 <span className={styles.amount}>{formatAuec(Number(l.amount))}</span>
               </span>

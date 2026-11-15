@@ -220,6 +220,15 @@ th.tierCol,
   color: var(--warning);
 }
 
+// 042: boxes never written — quieter than stale, a rescan is owed
+.unknownMark {
+  display: inline-block;
+  margin-left: 3px;
+  vertical-align: -1px;
+  color: var(--text-secondary);
+  opacity: 0.7;
+}
+
 // ---- $compact (phone triage): tooltips still carry the ranges; the
 // Total column goes entirely — width for the tiers themselves ----
 @media (max-width: mixins.$compact) {
@@ -244,4 +253,10 @@ th.tierCol,
   .headAbbr {
     display: inline;
   }
+}
+
+/* 043: the box-bound surplus beside a lock — a hint, muted */
+.boundNote {
+  font-weight: 400;
+  opacity: 0.75;
 }

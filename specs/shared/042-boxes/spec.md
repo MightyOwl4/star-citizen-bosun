@@ -74,7 +74,12 @@ lean on. This cut gives them the rows; it does not wire them.
    marks the holding's boxes *stale* with the date they were last
    scanned. The total stays truthful; the description is dated. The
    next scan or manual box edit clears it. No path ever guesses which
-   box a craft drew from.
+   box a craft drew from. A held SCU holding with no box row at all is
+   *unknown*, not stale: the Materials table marks it with a muted
+   hollow box ("boxes unknown — scan or enter them") so a rescan is
+   visibly owed — but only once the ledger has boxes somewhere, so a
+   player who never scans is not nagged on every cell (043 follow-up,
+   2026-11-15). Pieces never carry the mark.
 5. **The freight kiosk scan (desktop).** A sweep capture: while the
    capture key is held, the companion captures frames at a capped
    rate and the player hovers the boxes they want read, in whatever
@@ -400,11 +405,20 @@ park the reader. Tasks 1 to 3 below do not wait for the spike.
 - **How boxes get their sizes (user, 2026-11-13).** The refinery
   "prints" into the biggest box it can fill, then the remainder into
   smaller ones: 10.6 SCU comes out as 2 × 4 (or 1 × 8), 1 × 2 and a
-  1 SCU box at 0.6. So a partial box is in practice a 1 SCU box, and
-  churn is 1 SCU boxes; a partial 16 only exists by hand entry
-  (salvage mechanics unknown). The only lever is printing into a
-  ship's cargo grid, whose slots cap the box size (a Syulen forces
+  1 SCU box at 0.6. So a partial box the GAME hands out is a 1 SCU
+  box, and churn is 1 SCU boxes; a partial 16 only exists by hand
+  entry (salvage mechanics unknown). The only lever is printing into
+  a ship's cargo grid, whose slots cap the box size (a Syulen forces
   1 SCU boxes); control is limited beyond that.
+  **Possible deviation (user, 2026-11-14, unconfirmed):** crafting
+  consumes from whatever box it draws on and the game does not
+  repack, so a 0.67 craft from a full 2 SCU box most likely leaves a
+  2 SCU partial (the user crafted Deadbolts that way in 4.8, before
+  the LTP, and cannot recall the leftover's size). Needs an
+  experiment: craft from a holding whose only box is a 2 or 4 SCU
+  full one and read the kiosk afterwards. Until then a partial of any
+  size is a legal read (it already is — `_is_partial` only says a
+  partial never stacks), and nothing may assume a partial is 1 SCU.
 - **Seen on screen 2026-11-13 (Lorville freight elevator, two captures
   in `desktop/fixtures/4.10.3-LIVE/kiosk/`):** the box tooltip is a
   dark rounded panel with a thin light border, anchored beside the

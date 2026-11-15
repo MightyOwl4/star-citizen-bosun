@@ -8,6 +8,7 @@
  * nothing — the hand-over flow already offered to deduct the goods.
  */
 import type { HoldingRow } from '@/types/materials';
+import { freeOf } from '@/lib/freeOf';
 import { round3 } from '@/lib/quantity';
 
 export interface OpenPledge {
@@ -47,9 +48,9 @@ export function pledgeClaims(
       const hCanon = canon(h.material_uuid ?? h.item_uuid!);
       if (hCanon !== pCanon) continue;
       if (effective(h.unit, hCanon) !== effective(p.unit, pCanon)) continue;
-      const free = round3(
-        Number(h.quantity) - (prior.get(h.id) ?? 0) - (claims.get(h.id) ?? 0),
-      );
+      // exact, continuous: a pledge is a rung of the claims ladder and
+      // the ladder never learns about boxes (043 rule 1)
+      const free = freeOf(Number(h.quantity), (prior.get(h.id) ?? 0) + (claims.get(h.id) ?? 0)).free;
       if (free <= 0) continue;
       const take = Math.min(free, want);
       claims.set(h.id, round3((claims.get(h.id) ?? 0) + take));

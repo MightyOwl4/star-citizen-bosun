@@ -4,6 +4,7 @@
  * and converting refinery yields into transit cargo.
  */
 import type { HoldingRow, RefineryYieldRow, TransitCargoRow } from '@/types/materials';
+import { toPayload, type BoxSpec } from '@/lib/boxes';
 import { round3 } from '@/lib/quantity';
 
 /** What the new-transit dialog collects per holdings row at the origin. */
@@ -11,6 +12,38 @@ export interface TransitPick {
   holding: HoldingRow;
   /** quantity to load — must satisfy 0 < take ≤ held */
   take: number;
+  /** 043: the boxes that leave, when the load is BY BOX (their fill is
+   * the take); absent = by quantity, the origin's boxes go stale */
+  boxes?: BoxSpec[];
+}
+
+export interface TransitHead {
+  means: 'personal' | 'ship';
+  carrier: string;
+  originUuid: string;
+  destinationUuid: string;
+}
+
+/** the start_transit(p_head, p_cargo) call (00083), one transaction:
+ * the server copies each holding's identity into the cargo, inserts
+ * the boxes and shrinks the origin */
+export function startTransitPayload(
+  head: TransitHead,
+  picks: readonly TransitPick[],
+): { p_head: Record<string, string>; p_cargo: Array<Record<string, unknown>> } {
+  return {
+    p_head: {
+      means: head.means,
+      carrier: head.carrier,
+      origin_uuid: head.originUuid,
+      destination_uuid: head.destinationUuid,
+    },
+    p_cargo: picks.map((p) => ({
+      holding_id: p.holding.id,
+      quantity: round3(p.take),
+      ...(p.boxes && p.boxes.length > 0 ? { boxes: p.boxes.map(toPayload) } : {}),
+    })),
+  };
 }
 
 export type CargoDraft = Omit<TransitCargoRow, 'id' | 'transit_id'>;

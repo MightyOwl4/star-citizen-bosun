@@ -48,8 +48,10 @@ const AUTH_WRITE = new Set([
   'refinery_order_yields',
   'transits',
   'transit_cargo',
+  'transit_cargo_boxes', // boxes a cargo row carries, own rows via transit -> cargo (00083)
   'trades',
   'trade_lines',
+  'trade_line_boxes', // boxes a trade line handed over, own rows via trade -> line (00083)
   'blueprint_flags',
   'integrations',
   'fleet',

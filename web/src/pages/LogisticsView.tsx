@@ -4,6 +4,8 @@
  * destination; Discard marks the transit lost (kept as history).
  */
 import { useMemo, useState } from 'react';
+import { BoxesStrip } from '@/components/EditHoldingsDialog/BoxGlyphs';
+import { useHoldingBoxes } from '@/lib/api/boxes';
 import {
   useCompleteTransit,
   useLoseTransit,
@@ -34,6 +36,7 @@ export function LogisticsView({
   items: ItemRow[];
 }) {
   const { data: transits = [], isPending } = useTransits();
+  const boxes = useHoldingBoxes().data;
   const complete = useCompleteTransit();
   const lose = useLoseTransit();
   const [discardFor, setDiscardFor] = useState<number | null>(null);
@@ -59,6 +62,11 @@ export function LogisticsView({
           <span className={styles.qty}>
             {c.unit === 'scu' ? `${formatQty(Number(c.quantity))} SCU` : `×${Number(c.quantity)}`}
           </span>
+          {c.boxes.length > 0 && (
+            <span className={styles.cargoBoxes}>
+              <BoxesStrip boxes={c.boxes} />
+            </span>
+          )}
         </span>
       ))}
     </div>
@@ -180,6 +188,7 @@ export function LogisticsView({
           storageLocations={storageLocations}
           materialsByUuid={materialsByUuid}
           itemsByUuid={itemsByUuid}
+          boxes={boxes}
           onClose={() => setDialogOpen(false)}
         />
       )}

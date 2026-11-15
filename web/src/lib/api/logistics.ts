@@ -11,14 +11,10 @@ import { fetchAllPages } from '@/lib/api/paging';
 import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
 import { holdingsChanged } from '@/lib/api/holdingsMutations';
-import { withChannel, transitRef, type ChangeContext } from '@/lib/api/channel';
-import {
-  cargoFromPicks,
-  planHoldingDecrements,
-  type CargoDraft,
-  type TransitPick,
-} from '@/lib/logistics';
-import type { TransitCargoRow, TransitRow } from '@/types/materials';
+import { withChannel, type ChangeContext } from '@/lib/api/channel';
+import { startTransitPayload, type CargoDraft, type TransitPick } from '@/lib/logistics';
+import type { BoxSpec } from '@/lib/boxes';
+import type { TransitCargoBoxRow, TransitCargoRow, TransitRow } from '@/types/materials';
 
 function unwrap<T>(result: { data: T | null; error: { message: string } | null }): T {
   if (result.error) throw new Error(result.error.message);
@@ -26,8 +22,14 @@ function unwrap<T>(result: { data: T | null; error: { message: string } | null }
   return result.data;
 }
 
+/** a cargo line with the boxes it carries (043) — empty when it was
+ * loaded by quantity or came from a refinery order */
+export interface TransitCargo extends TransitCargoRow {
+  boxes: BoxSpec[];
+}
+
 export interface Transit extends TransitRow {
-  cargo: TransitCargoRow[];
+  cargo: TransitCargo[];
 }
 
 export function useTransits() {
@@ -56,9 +58,25 @@ export function useTransits() {
           .order('id')
           .range(from, to),
       );
+      const boxRows =
+        cargo.length === 0
+          ? []
+          : await fetchAllPages<TransitCargoBoxRow>((from, to) =>
+              supabase
+                .from('transit_cargo_boxes')
+                .select('id, cargo_id, capacity_scu, fill_scu, count')
+                .in('cargo_id', cargo.map((c) => c.id))
+                .order('capacity_scu', { ascending: false })
+                .order('id')
+                .range(from, to),
+            );
+      const boxesOf = (cargoId: number): BoxSpec[] =>
+        boxRows
+          .filter((b) => b.cargo_id === cargoId)
+          .map((b) => ({ capacity: Number(b.capacity_scu), fill: Number(b.fill_scu), count: b.count }));
       return transits.map((t) => ({
         ...t,
-        cargo: cargo.filter((c) => c.transit_id === t.id),
+        cargo: cargo.filter((c) => c.transit_id === t.id).map((c) => ({ ...c, boxes: boxesOf(c.id) })),
       }));
     },
   });
@@ -113,43 +131,34 @@ export interface CreateTransitInput {
 }
 
 /**
- * Start a manual transit: cargo copies the picked holdings rows, then
- * holdings at the origin shrink by the taken quantities (full takes
- * delete the row). Read-then-write like the other flows — fine at
- * single-user scale.
+ * Start a manual transit — start_transit (00083), ONE transaction:
+ * the server copies the picked holdings' identity into the cargo,
+ * carries the chosen boxes along and shrinks the origin (by box when
+ * boxes were picked, by quantity otherwise — the boxes go stale).
  */
 export function useCreateTransit() {
   const userId = currentUserId();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: CreateTransitInput) => {
-      const transitId = await insertTransit(
-        userId,
-        {
-          means: input.means,
-          carrier: input.carrier,
-          origin_uuid: input.originUuid,
-          destination_uuid: input.destinationUuid,
-        },
-        cargoFromPicks(input.picks),
+      const { error } = await supabase.rpc(
+        'start_transit',
+        startTransitPayload(
+          {
+            means: input.means,
+            carrier: input.carrier,
+            originUuid: input.originUuid,
+            destinationUuid: input.destinationUuid,
+          },
+          input.picks,
+        ),
       );
-      const ctx = transitRef(transitId);
-      for (const d of planHoldingDecrements(input.picks)) {
-        if (d.quantity === null) {
-          unwrap(await withChannel(supabase.from('holdings').delete().eq('id', d.id).select('id'), ctx));
-        } else {
-          unwrap(
-            await withChannel(
-              supabase.from('holdings').update({ quantity: d.quantity }).eq('id', d.id).select('id'),
-              ctx,
-            ),
-          );
-        }
-      }
+      if (error) throw new Error(error.message);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.transits(userId) });
       holdingsChanged(qc, userId);
+      void qc.invalidateQueries({ queryKey: queryKeys.materials.boxes(userId) });
     },
   });
 }
@@ -163,26 +172,21 @@ export function createTransitWithCargo(
   return insertTransit(userId, head, cargo);
 }
 
-/** Cargo arrives: merge into holdings at the destination, close the transit. */
+/** Cargo arrives — complete_transit (00083), one transaction: every
+ * line merges into holdings at the destination, its boxes land under
+ * the holding as 'moved' (identical boxes merge), the transit closes. */
 export function useCompleteTransit() {
   const userId = currentUserId();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (transit: Transit) => {
-      for (const c of transit.cargo) {
-        await mergeCargoIntoHoldings(c, transit.destination_uuid, transitRef(transit.id));
-      }
-      unwrap(
-        await supabase
-          .from('transits')
-          .update({ status: 'completed', ended_at: new Date().toISOString() })
-          .eq('id', transit.id)
-          .select('id'),
-      );
+      const { error } = await supabase.rpc('complete_transit', { p_transit_id: transit.id });
+      if (error) throw new Error(error.message);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.transits(userId) });
       holdingsChanged(qc, userId);
+      void qc.invalidateQueries({ queryKey: queryKeys.materials.boxes(userId) });
     },
   });
 }

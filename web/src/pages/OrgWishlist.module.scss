@@ -357,3 +357,23 @@
   color: var(--accent);
   padding: var(--space-1) 0;
 }
+
+/* 043: the by-box selector inside the hand-over deduction prompt */
+.deductBoxes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+}
+
+.deductHow {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+/* 043: the backing holdings' boxes beside "you can back" */
+.backBoxes {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.8rem;
+}

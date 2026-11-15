@@ -8,6 +8,8 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
 import { withChannel } from '@/lib/api/channel';
+import { toPayload, type BoxSpec } from '@/lib/boxes';
+import { round3 } from '@/lib/quantity';
 import { queryKeys } from '@/lib/query';
 
 export function holdingsChanged(qc: QueryClient, userId: string): void {
@@ -16,26 +18,22 @@ export function holdingsChanged(qc: QueryClient, userId: string): void {
   void qc.invalidateQueries({ queryKey: queryKeys.history(userId) });
 }
 
-/** take exact quantities OUT of holdings rows (022 pledge hand-over
- * deduction): shrink each named row, drop it when nothing remains.
- * Caller computes the takes (pledgeClaims) and calls holdingsChanged
- * after. */
+/** take quantities OUT of holdings rows (022 pledge hand-over
+ * deduction) through take_from_holding (00083): the server shrinks the
+ * row (drops it at zero) and, when `boxes` names the boxes that left,
+ * removes exactly those from the holding's description (043); without
+ * boxes the description goes stale by 042's rule. Caller computes the
+ * takes (pledgeClaims) and calls holdingsChanged after. */
 export async function deductFromHoldings(
-  takes: Array<{ holdingId: number; current: number; take: number }>,
+  takes: Array<{ holdingId: number; take: number; boxes?: readonly BoxSpec[] }>,
 ): Promise<void> {
   for (const t of takes) {
-    const left = Math.round((t.current - t.take) * 1000) / 1000;
-    if (left <= 0) {
-      const r = await supabase.from('holdings').delete().eq('id', t.holdingId).select('id');
-      if (r.error) throw new Error(r.error.message);
-    } else {
-      const r = await supabase
-        .from('holdings')
-        .update({ quantity: left, updated_at: new Date().toISOString() })
-        .eq('id', t.holdingId)
-        .select('id');
-      if (r.error) throw new Error(r.error.message);
-    }
+    const { error } = await supabase.rpc('take_from_holding', {
+      p_holding_id: t.holdingId,
+      p_quantity: round3(t.take),
+      p_boxes: t.boxes && t.boxes.length > 0 ? t.boxes.map(toPayload) : null,
+    });
+    if (error) throw new Error(error.message);
   }
 }
 

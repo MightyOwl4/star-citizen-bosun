@@ -7,6 +7,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Navigate, NavLink, useParams } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
 import { useCurrentBuild } from '@/lib/currentBuild';
+import { useHoldingBoxes } from '@/lib/api/boxes';
 import { useItems, useLocations, useMaterials } from '@/lib/api/crafting';
 import {
   aggregateCraftingMaterials,
@@ -45,6 +46,7 @@ export function TradePage() {
   // — plus the hard subset (pledges + org custody), which shouts
   const reserved = useAllReservations(versionId);
   const hard = useHardClaims(versionId);
+  const boxes = useHoldingBoxes().data;
 
   const [dialog, setDialog] = useState<'sell' | 'buy' | null>(null);
 
@@ -122,6 +124,7 @@ export function TradePage() {
           allTiers={allTiers}
           reserved={reserved}
           hard={hard}
+          boxes={boxes}
           commodityByItem={commodityByItem}
           book={book}
         />
@@ -151,6 +154,7 @@ export function TradePage() {
           allTiers={allTiers}
           book={book}
           recordedBuild={currentBuild}
+          boxes={boxes}
           onClose={() => setDialog(null)}
         />
       )}

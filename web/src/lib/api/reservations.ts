@@ -20,9 +20,8 @@ import {
 import { useAllQualityTiers, useHoldings } from '@/lib/api/materials';
 import { useMyCustodyPledges, useMyOpenPledges } from '@/lib/api/orgs';
 import { useAllPresets, useWishlist } from '@/lib/api/wishlist';
+import { minusClaims } from '@/lib/freeOf';
 import { pledgeClaims, sumClaims } from '@/lib/orgPledges';
-import { round3 } from '@/lib/quantity';
-import type { HoldingRow } from '@/types/materials';
 import { allocateWishlist } from '@/lib/wishlistAllocation';
 import {
   buildAllocEntries,
@@ -31,16 +30,10 @@ import {
   reservedByHolding,
 } from '@/lib/wishlistResolve';
 
-/** holdings with a claim map already taken out of them */
-export function minusClaims(
-  holdings: HoldingRow[],
-  claims: Map<number, number>,
-): HoldingRow[] {
-  if (claims.size === 0) return holdings;
-  return holdings
-    .map((h) => ({ ...h, quantity: round3(Number(h.quantity) - (claims.get(h.id) ?? 0)) }))
-    .filter((h) => h.quantity > 0);
-}
+/** holdings with a claim map already taken out of them — the pure
+ * primitive lives in lib/freeOf (043); the ladder calls it without
+ * boxes, its rungs are exact */
+export { minusClaims };
 
 /**
  * Lead custody: org deliveries whose receipt I confirmed, claimed

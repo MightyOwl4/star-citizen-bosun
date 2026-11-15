@@ -23,6 +23,8 @@
  * lens exposes NOTHING until an expose rule opens it. Every touch is
  * recorded in `trace` — the preview's per-cell decision chain.
  */
+import { mergeBoxes, removeBoxes, sumBoxes, toSpec, type BoxSpec } from '@/lib/boxes';
+import { freeOf, freeOfHolding, splitBoxes, type BoxRowsByHolding } from '@/lib/freeOf';
 import { craftingFamilyFor, isShopRefined, rawForMap } from '@/lib/materialFamily';
 import { tierIndexFor } from '@/lib/quality';
 import { round3 } from '@/lib/quantity';
@@ -66,8 +68,17 @@ export interface FreeStockRow {
   /** the holding's natural subject: material_uuid ?? item_uuid */
   subjectUuid: string;
   quality: number | null;
+  /** FREE stock: what may leave after the claims ladder (043: by box
+   * when `boxes` is set, continuous otherwise) */
   quantity: number;
   unit: 'scu' | 'count';
+  /** 043, boxed rows only — the holding's quantity (= sum of `boxes`) */
+  held?: number;
+  /** 043, boxed rows only — the claims ladder's exact lock */
+  locked?: number;
+  /** 043 — ALL the holding's boxes, present only when known and not
+   * stale; the engine then moves whole boxes */
+  boxes?: BoxSpec[];
 }
 
 export interface ExposureLine {
@@ -81,7 +92,9 @@ export interface LensTraceStep {
   /** index into the lens's rule list; null = the implicit tail */
   ruleIndex: number | null;
   kind: LensRuleSpec['kind'] | 'rest';
-  action: 'withheld' | 'exposed' | 'hidden' | 'trimmed' | 'private';
+  /** 'bound' (043): stock pinned in a box a lock holds — neither
+   * claimed nor exposable, this lens's view */
+  action: 'withheld' | 'exposed' | 'hidden' | 'trimmed' | 'private' | 'bound';
   quantity: number;
   /** the rule broke the chain here — nothing below touched this row */
   broke?: boolean;
@@ -91,6 +104,17 @@ export interface LensTraceStep {
 export interface LensRowTrace {
   row: FreeStockRow;
   steps: LensTraceStep[];
+  /** 043: set for a row the engine moved by box */
+  boxes?: {
+    /** the holding's quantity, the ladder's lock and this lens's bound */
+    held: number;
+    locked: number;
+    bound: number;
+    /** the boxes this lens exposes */
+    exposed: BoxSpec[];
+    /** every box that may leave under the locks (exposed or still private) */
+    free: BoxSpec[];
+  };
 }
 
 export interface LensExposure {
@@ -114,19 +138,26 @@ export interface LensExposure {
 export function freeStock(
   holdings: HoldingRow[],
   reserved: Map<number, number>,
+  /** 043: box rows per holding — a known, non-stale description makes
+   * the row's free stock whole boxes and lets the engine move them */
+  boxes?: BoxRowsByHolding,
 ): FreeStockRow[] {
   return holdings.flatMap((h) => {
-    const left = round3(Number(h.quantity) - (reserved.get(h.id) ?? 0));
-    if (left <= 0) return [];
-    return [
-      {
-        holdingId: h.id,
-        subjectUuid: h.material_uuid ?? h.item_uuid!,
-        quality: h.quality,
-        quantity: left,
-        unit: h.unit,
-      },
-    ];
+    const split = freeOfHolding(h, reserved, boxes);
+    if (split.free <= 0) return [];
+    const row: FreeStockRow = {
+      holdingId: h.id,
+      subjectUuid: h.material_uuid ?? h.item_uuid!,
+      quality: h.quality,
+      quantity: split.free,
+      unit: h.unit,
+    };
+    if (split.byBox) {
+      row.held = round3(Number(h.quantity));
+      row.locked = split.locked;
+      row.boxes = boxes!.get(h.id)!.map(toSpec);
+    }
+    return [row];
   });
 }
 
@@ -229,6 +260,13 @@ export function lensExposure(
       /** a final rule matched — the chain is done with this row */
       done: false,
       steps: [] as LensTraceStep[],
+      // 043 box bookkeeping (boxed rows only): what this lens kept so
+      // far, the boxes not exposed, the boxes exposed, and of the pool
+      // the boxes that may still leave under locked + kept
+      kept: 0,
+      pool: s.boxes ? [...s.boxes] : undefined,
+      outBoxes: s.boxes ? ([] as BoxSpec[]) : undefined,
+      exposable: s.boxes ? [...s.boxes] : undefined,
     }))
     .sort(
       (a, b) =>
@@ -236,6 +274,51 @@ export function lensExposure(
         (b.quality ?? -1) - (a.quality ?? -1) ||
         a.holdingId - b.holdingId,
     );
+
+  type Row = (typeof rows)[number];
+  const boxed = (row: Row): boolean => row.pool !== undefined;
+  // exact stock nobody has spoken for: not the ladder, not this lens's
+  // keeps, not already exposed — what a keep may still take (a keep may
+  // eat into bound: the box question is asked of the SUM, rule 1)
+  const unclaimed = (row: Row): number =>
+    boxed(row) ? Math.max(0, round3(row.held! - row.locked! - row.kept - row.out)) : row.left;
+  // a boxed row's exposable stock, recomputed from its pool: the boxes
+  // that may leave while locked + kept stays behind
+  const settle = (row: Row): void => {
+    if (!boxed(row)) return;
+    const stay = round3(row.locked! + row.kept);
+    row.exposable = splitBoxes(row.pool!, stay).leaving;
+    row.left = sumBoxes(row.exposable);
+  };
+  // move whole boxes out of a boxed row's exposable set, at most `budget`
+  const exposeBoxes = (row: Row, budget: number): number => {
+    const take =
+      budget >= row.left
+        ? row.exposable!
+        : splitBoxes(row.exposable!, round3(row.left - budget)).leaving;
+    const qty = sumBoxes(take);
+    if (qty > 0) {
+      row.pool = removeBoxes(row.pool!, take);
+      row.outBoxes = mergeBoxes(row.outBoxes!, take);
+      row.out = round3(row.out + qty);
+      settle(row);
+    }
+    return qty;
+  };
+  // pull boxes back into the pool so that at most `ceiling` stays exposed
+  const trimBoxes = (row: Row, ceiling: number): number => {
+    const back =
+      ceiling <= 0 ? row.outBoxes! : splitBoxes(row.outBoxes!, round3(row.out - ceiling)).staying;
+    const qty = sumBoxes(back);
+    if (qty > 0) {
+      row.outBoxes = removeBoxes(row.outBoxes!, back);
+      row.pool = mergeBoxes(row.pool!, back);
+      row.out = round3(row.out - qty);
+      settle(row);
+    }
+    return qty;
+  };
+  for (const row of rows) settle(row);
 
   // where the chain breaks per row (first matching final chain rule,
   // document order) — precomputed because keeps jump the queue, yet a
@@ -267,13 +350,16 @@ export function lensExposure(
       } else if (want <= 0) break;
       if (want <= 0) continue;
       if (ri > breakIdx.get(row.holdingId)!) continue;
-      if (row.left <= 0 || !matches(ri, r, row)) continue;
-      const take = Math.min(row.left, want);
-      row.left = round3(row.left - take);
+      if (unclaimed(row) <= 0 || !matches(ri, r, row)) continue;
+      const take = Math.min(unclaimed(row), want);
+      if (boxed(row)) row.kept = round3(row.kept + take);
+      else row.left = round3(row.left - take);
       want -= take;
       row.steps.push({ ruleIndex: ri, kind: 'reserve', action: 'withheld', quantity: round3(take) });
     }
   });
+  // the keeps are in: a boxed row's exposable boxes follow locked + kept
+  for (const row of rows) settle(row);
 
   // the chain: every expose/hide/cap applies in order, transforming
   // the running state; the LAST standing state is the exposure
@@ -299,16 +385,25 @@ export function lensExposure(
           curSubject = cs;
           hold = r.maxQuantity ?? 0;
         }
-        const keep = Math.min(row.left, hold);
+        const keep = Math.min(unclaimed(row), hold);
         if (keep > 0) {
-          row.left = round3(row.left - keep);
+          if (boxed(row)) {
+            row.kept = round3(row.kept + keep);
+            settle(row);
+          } else {
+            row.left = round3(row.left - keep);
+          }
           hold = round3(hold - keep);
           row.steps.push({ ruleIndex: ri, kind: 'include', action: 'withheld', quantity: round3(keep) });
         }
         if (row.left > 0) {
-          const take = row.left;
-          row.left = 0;
-          row.out = round3(row.out + take);
+          let take = row.left;
+          if (boxed(row)) {
+            take = exposeBoxes(row, Infinity);
+          } else {
+            row.left = 0;
+            row.out = round3(row.out + take);
+          }
           row.steps.push({ ruleIndex: ri, kind: 'include', action: 'exposed', quantity: round3(take) });
         }
         if (r.final) {
@@ -323,26 +418,44 @@ export function lensExposure(
     for (const row of rows) {
       if (row.done || !matches(ri, r, row)) continue;
       if (r.kind === 'include') {
-        const take = Math.min(row.left, budget);
-        row.left = round3(row.left - take);
-        row.out = round3(row.out + take);
+        let take: number;
+        if (boxed(row)) {
+          // whole boxes that fit under the budget — "expose up to 3 SCU"
+          // of 4 SCU boxes lets nothing out, which is the truth
+          take = exposeBoxes(row, budget);
+        } else {
+          take = Math.min(row.left, budget);
+          row.left = round3(row.left - take);
+          row.out = round3(row.out + take);
+        }
         budget -= take;
         row.steps.push({ ruleIndex: ri, kind: 'include', action: 'exposed', quantity: round3(take) });
       } else if (r.kind === 'exclude') {
         const back = row.out;
-        row.out = 0;
-        row.left = round3(row.left + back);
+        if (boxed(row)) {
+          trimBoxes(row, 0);
+        } else {
+          row.out = 0;
+          row.left = round3(row.left + back);
+        }
         row.steps.push({ ruleIndex: ri, kind: 'exclude', action: 'hidden', quantity: round3(back) });
       } else {
         // cap: the matching exposed total may not exceed the ceiling —
         // best quality survives (row order), the excess back to private
         if (r.maxQuantity === null) continue; // uncapped cap = no-op
-        const keep = Math.min(row.out, budget);
-        const trim = round3(row.out - keep);
-        budget = round3(budget - keep);
-        if (trim > 0) {
-          row.out = round3(keep);
-          row.left = round3(row.left + trim);
+        let trim: number;
+        if (boxed(row)) {
+          // whole boxes: what stays exposed fits under the ceiling
+          trim = trimBoxes(row, budget);
+          budget = round3(budget - row.out);
+        } else {
+          const keep = Math.min(row.out, budget);
+          trim = round3(row.out - keep);
+          budget = round3(budget - keep);
+          if (trim > 0) {
+            row.out = round3(keep);
+            row.left = round3(row.left + trim);
+          }
         }
         row.steps.push({ ruleIndex: ri, kind: 'cap', action: 'trimmed', quantity: trim });
       }
@@ -371,7 +484,7 @@ export function lensExposure(
   const trace: LensRowTrace[] = [];
   const remaining: FreeStockRow[] = [];
   for (const row of rows) {
-    const { left, out, done: _d, steps, ...bare } = row;
+    const { left, out, done: _d, steps, kept: _k, pool, outBoxes, exposable, ...bare } = row;
     add(exposedLines, bare, out);
     for (const s of steps) if (s.action === 'withheld') add(withheldLines, bare, s.quantity);
     if (left > 0) {
@@ -380,6 +493,28 @@ export function lensExposure(
     // reserve pulled its take out of `left` up front — add it back for
     // the drain's view of what this lens did NOT expose
     const kept = steps.reduce((a, s) => (s.action === 'withheld' ? a + s.quantity : a), 0);
+    if (pool !== undefined) {
+      // boxed (043): what the locks pin beyond their number is bound —
+      // this lens's view; the drain's next lens gets the boxes still
+      // here with the ladder's lock only (a keep is per lens)
+      const bound = Math.max(0, round3(bare.held! - bare.locked! - kept - out - left));
+      if (bound > 0) steps.push({ ruleIndex: null, kind: 'rest', action: 'bound', quantity: bound });
+      const heldNow = round3(bare.held! - out);
+      const restFree = freeOf(heldNow, bare.locked!, pool).free;
+      if (restFree > 0) remaining.push({ ...bare, quantity: restFree, held: heldNow, boxes: pool });
+      trace.push({
+        row: bare,
+        steps,
+        boxes: {
+          held: bare.held!,
+          locked: bare.locked!,
+          bound,
+          exposed: outBoxes!,
+          free: mergeBoxes(outBoxes!, exposable!),
+        },
+      });
+      continue;
+    }
     const rest = round3(left + kept);
     if (rest > 0) remaining.push({ ...bare, quantity: rest });
     trace.push({ row: bare, steps });

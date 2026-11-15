@@ -51,6 +51,15 @@ export interface TradeLineRow {
   amount: number;
 }
 
+/** the boxes a sell line handed over (043, 00083) */
+export interface TradeLineBoxRow {
+  id: number;
+  line_id: number;
+  capacity_scu: number;
+  fill_scu: number;
+  count: number;
+}
+
 /**
  * Bosun's own patch-aware market estimate per (material, EXACT
  * quality, operation) — feature 024 (supabase/migrations/00043).

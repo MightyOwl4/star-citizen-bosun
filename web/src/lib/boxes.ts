@@ -98,6 +98,44 @@ export function groupBoxes(rows: readonly BoxSpec[]): BoxGroup[] {
   return out;
 }
 
+/** the (capacity, fill) identity two box lines merge on */
+const boxKey = (b: Pick<BoxSpec, 'capacity' | 'fill'>): string => `${b.capacity}:${Math.round(b.fill * 1000)}`;
+
+/**
+ * Boxes merged by (capacity, fill): identical boxes stack, the result
+ * is largest first — the server's merge on transit completion, for
+ * the client's optimistic view and the engine's bookkeeping (043).
+ */
+export function mergeBoxes(rows: readonly BoxSpec[], incoming: readonly BoxSpec[]): BoxSpec[] {
+  const out = new Map<string, BoxSpec>();
+  for (const b of [...rows, ...incoming]) {
+    if (b.count <= 0) continue;
+    const key = boxKey(b);
+    const have = out.get(key);
+    if (have) have.count += b.count;
+    else out.set(key, { capacity: b.capacity, fill: round3(b.fill), count: b.count });
+  }
+  return [...out.values()].sort((a, b) => b.capacity - a.capacity || b.fill - a.fill);
+}
+
+/**
+ * Boxes with `taken` removed — count by count, a line gone at zero.
+ * Throws when a taken box is not there: the by-box selector only
+ * offers what the holding has, so this is a bug, not a user error.
+ */
+export function removeBoxes(rows: readonly BoxSpec[], taken: readonly BoxSpec[]): BoxSpec[] {
+  const left = mergeBoxes(rows, []);
+  for (const t of taken) {
+    const key = boxKey(t);
+    const have = left.find((b) => boxKey(b) === key);
+    if (!have || have.count < t.count) {
+      throw new Error(`the holding does not have ${describeBox(t)}`);
+    }
+    have.count -= t.count;
+  }
+  return left.filter((b) => b.count > 0);
+}
+
 /** the editor's view of a stored row */
 export const toSpec = (r: HoldingBoxRow): BoxSpec => ({
   capacity: Number(r.capacity_scu),
@@ -121,14 +159,21 @@ export interface BoxesLine {
 
 /**
  * A tier cell's box annotation (no new column — the hover text lists
- * the boxes per location, and a stale holding gets the warn glyph with
- * the stale text). Both undefined when no line has boxes.
+ * the boxes per location, a stale holding gets the warn glyph with
+ * the stale text, and an unboxed holding the muted "unknown" glyph
+ * so a rescan is visibly owed). All three undefined when no line has
+ * boxes and none is held; `unknown` names the places that hold stock
+ * without a box row.
  */
-export function boxesNote(lines: readonly BoxesLine[]): { hint?: string; stale?: string } {
+export function boxesNote(lines: readonly BoxesLine[]): { hint?: string; stale?: string; unknown?: string } {
   const hints: string[] = [];
   const stales: string[] = [];
+  const unknowns: string[] = [];
   for (const l of lines) {
-    if (l.rows.length === 0) continue;
+    if (l.rows.length === 0) {
+      if (l.quantity > 0) unknowns.push(`${l.place}: boxes unknown — scan or enter them`);
+      continue;
+    }
     const specs = l.rows.map(toSpec);
     hints.push(`${l.place}: ${specs.map(describeBox).join(', ')}`);
     if (isStale(l.quantity, specs)) {
@@ -141,5 +186,6 @@ export function boxesNote(lines: readonly BoxesLine[]): { hint?: string; stale?:
   return {
     hint: hints.length > 0 ? hints.join('\n') : undefined,
     stale: stales.length > 0 ? stales.join('\n') : undefined,
+    unknown: unknowns.length > 0 ? unknowns.join('\n') : undefined,
   };
 }

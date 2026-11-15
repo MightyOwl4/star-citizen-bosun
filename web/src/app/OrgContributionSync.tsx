@@ -16,6 +16,7 @@ import { useEffect, useMemo } from 'react';
 import { useGameVersion } from '@/app/gameVersion';
 import { useItems, useMaterials } from '@/lib/api/crafting';
 import { toRuleSpecs, useLenses } from '@/lib/api/lenses';
+import { useHoldingBoxes } from '@/lib/api/boxes';
 import { useHoldings } from '@/lib/api/materials';
 import {
   useMyContributions,
@@ -48,6 +49,7 @@ function AttachedSync({ attachments }: { attachments: MyMembership[] }) {
   const { data: materials } = useMaterials(versionId);
   const { data: items } = useItems(versionId);
   const reserved = useAllReservations(versionId);
+  const boxes = useHoldingBoxes().data;
   const { data: stored } = useMyContributions(true);
   const reconcile = useReconcileContributions();
 
@@ -58,7 +60,7 @@ function AttachedSync({ attachments }: { attachments: MyMembership[] }) {
     );
     // free stock = holdings − the full claim ladder (wishlist, then
     // open pledges — useAllReservations) before any lens runs
-    const stock = materialsLensStock(freeStock(holdings, reserved), materials, itemCommodity);
+    const stock = materialsLensStock(freeStock(holdings, reserved, boxes), materials, itemCommodity);
     const ordered = [...attachments].sort((a, b) => a.position - b.position || a.id - b.id);
     const desired = drainContributions(
       ordered.map((m) => ({
