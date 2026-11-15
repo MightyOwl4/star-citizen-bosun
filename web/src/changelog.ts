@@ -24,6 +24,25 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.14.1',
+    date: '2026-11-16',
+    title: 'Out of the box',
+    sections: [
+      {
+        heading: 'Boxes',
+        items: [
+          'The by-box selector is its own small dialog over the transfer box and the trade dialog, titled with the row it serves ("Gold q864 · which boxes leave", the boxed total on the right), instead of a popover that the row list could clip. Clicks inside it, and on its shade, close only the selector; the transit or trade behind it stays open.',
+        ],
+      },
+      {
+        heading: 'Under the hood',
+        items: [
+          'Dependencies brought current (the dependabot backlog): React 19.3, react-router 8.5 and the Catalog MCP\'s zod 4.6 each close a high advisory; Vite 8.3, TanStack Query 5.107, supabase-js 2.119, Sentry 11 — whose new data-collection switch is set to collect neither user info nor cookies, the same no-tracking posture as before. The MCP worker is redeployed with this release.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.14.0',
     date: '2026-11-14',
     title: 'By the box',
