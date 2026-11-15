@@ -58,7 +58,7 @@ const slot = (kitId: string, slotKey: string, itemUuid: string, holdingId: numbe
   );
 
 /** run fn(client) inside a transaction that carries the auth claim */
-async function asUser(fn: (client: { query: typeof pool.query }) => Promise<void>) {
+async function asUser(fn: (client: { query: typeof pool.query }) => Promise<unknown>) {
   const client = await pool.connect();
   try {
     await client.query('begin');

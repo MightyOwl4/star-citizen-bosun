@@ -22,6 +22,14 @@ updates:
         update-types: [minor, patch]
 
   - package-ecosystem: npm
+    directory: /mcp
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
     directory: /tools/data-sync
     schedule:
       interval: weekly
