@@ -17,6 +17,9 @@ export interface TierCell {
   /** the HARD part of `reserved` (pledged / org custody): rendered as
    * a loud chip beside the soft lock — withdrawing is the only way out */
   hardReserved?: number;
+  /** 043: stock sitting in a box the lock pins — neither free nor
+   * claimed; a muted suffix on the lock line */
+  bound?: number;
   /** verdict mark (021 lens preview): a solid aperture glyph in the
    * cell's corner — 'full' green, 'none' red, 'part' amber. */
   verdict?: 'full' | 'none' | 'part';
@@ -26,6 +29,10 @@ export interface TierCell {
    * this as its tooltip — the cell stays as it is, the description is
    * what went stale */
   stale?: string;
+  /** boxes (042) were never written for a held SCU holding in the
+   * cell: the muted hollow-box glyph with this as its tooltip — a
+   * rescan is owed, nothing is wrong */
+  unknown?: string;
   /** kiosk vs UEX bucket totals + the user's worth-the-trip verdict.
    * With `quantity` 0 the cell is a priced, empty bucket: it renders
    * the per-SCU pair instead of totals (024). `unreliable` draws the
@@ -54,6 +61,8 @@ export interface TierTableRow {
   reservedTotal?: number;
   /** the HARD part of `reservedTotal` (pledged / org custody) */
   hardTotal?: number;
+  /** 043: the box-bound part of `total` */
+  boundTotal?: number;
   unit: 'scu' | 'count';
   /** optional trailing actions cell; column appears if any row has one */
   actions?: ReactNode;
@@ -67,6 +76,26 @@ function WarnIcon() {
         <path d="M50,40 V60" />
         <path d="M50,72 V73" />
       </g>
+    </svg>
+  );
+}
+
+/** a hollow, dashed box: the description is missing, not wrong */
+function UnknownBoxIcon() {
+  return (
+    <svg width={10} height={10} viewBox="0 0 100 100" aria-hidden>
+      <rect
+        x={10}
+        y={10}
+        width={80}
+        height={80}
+        rx={8}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={11}
+        strokeDasharray="22 14"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
@@ -155,6 +184,11 @@ export function TierTable({
                                   <WarnIcon />
                                 </span>
                               )}
+                              {cell.unknown && (
+                                <span className={styles.unknownMark} title={cell.unknown} data-testid="unknown-mark">
+                                  <UnknownBoxIcon />
+                                </span>
+                              )}
                             </span>
                           ) : (
                             <span
@@ -181,6 +215,14 @@ export function TierTable({
                                   title="pledged or org custody — not yours to spend; withdraw first"
                                 >
                                   <LockIcon /> {formatQty(cell.hardReserved)}
+                                </span>
+                              )}
+                              {cell.bound !== undefined && cell.bound > 0 && (
+                                <span
+                                  className={styles.boundNote}
+                                  title="sits in a box the lock pins — neither free nor claimed"
+                                >
+                                  {' '}+{formatQty(cell.bound)} bound
                                 </span>
                               )}
                             </span>
@@ -244,6 +286,14 @@ export function TierTable({
                           title="pledged or org custody — not yours to spend; withdraw first"
                         >
                           <LockIcon /> {formatQty(round3(row.hardTotal))}
+                        </span>
+                      )}
+                      {row.boundTotal !== undefined && row.boundTotal > 0 && (
+                        <span
+                          className={styles.boundNote}
+                          title="sits in boxes the locks pin — neither free nor claimed"
+                        >
+                          {' '}+{formatQty(round3(row.boundTotal))} bound
                         </span>
                       )}
                     </span>

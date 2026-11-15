@@ -7,6 +7,7 @@
 import { useMemo, useState } from 'react';
 import { useGameVersion } from '@/app/gameVersion';
 import { useItems, useLocations, useMaterials } from '@/lib/api/crafting';
+import { useHoldingBoxes } from '@/lib/api/boxes';
 import { useTransits } from '@/lib/api/logistics';
 import {
   aggregateCraftingMaterials,
@@ -32,6 +33,7 @@ export function TradeLauncher({ initialKind }: { initialKind: HoldingKind }) {
   const { data: holdings = [] } = useHoldings();
   const { data: allTiers = [] } = useAllQualityTiers(versionId);
   const { data: transits = [] } = useTransits();
+  const boxes = useHoldingBoxes().data;
   const { data: marketPrices = [] } = useMarketAverages();
   const { data: commodityPrices = [] } = useCommodityAverages();
   const { data: estimates = [] } = useMarketEstimates();
@@ -91,6 +93,7 @@ export function TradeLauncher({ initialKind }: { initialKind: HoldingKind }) {
           allTiers={allTiers}
           book={book}
           recordedBuild={currentBuild}
+          boxes={boxes}
           onClose={() => setOpen(false)}
         />
       )}

@@ -15,7 +15,7 @@ import { TierTable } from '@/components/TierTable/TierTable';
 import { formatAuec, formatAuecShort } from '@/lib/auec';
 import { displayMaterialName, elementCodeFor } from '@/lib/elementCodes';
 import { usePreferences } from '@/app/settings';
-import { round3 } from '@/lib/quantity';
+import { minusClaims, type BoxRowsByHolding } from '@/lib/freeOf';
 import { resolveScanSignature } from '@/lib/scanSignatures';
 import {
   assessHoldings,
@@ -40,6 +40,7 @@ export function TradeMarketView({
   allTiers,
   reserved,
   hard,
+  boxes,
   commodityByItem,
   book,
   pool = false,
@@ -53,6 +54,9 @@ export function TradeMarketView({
   /** the HARD subset of `reserved` (pledges + org custody) — rendered
    * as the loud chip beside the soft lock */
   hard?: Map<number, number>;
+  /** box rows per holding (042): with them the lock is asked of the
+   * boxes and the surplus they pin shows as bound (043) */
+  boxes?: BoxRowsByHolding;
   commodityByItem: Map<string, string>;
   book: PriceBook;
   /** org pool mode (022): the rows are the pool's synthetic holdings —
@@ -94,12 +98,8 @@ export function TradeMarketView({
       }
       return true;
     });
-    if (!excludeReserved) return filtered;
-    return filtered.flatMap((h) => {
-      const left = round3(Number(h.quantity) - (reserved.get(h.id) ?? 0));
-      return left > 0 ? [{ ...h, quantity: left }] : [];
-    });
-  }, [holdings, qMin, qMax, excludeReserved, reserved]);
+    return excludeReserved ? minusClaims(filtered, reserved, boxes) : filtered;
+  }, [holdings, qMin, qMax, excludeReserved, reserved, boxes]);
 
   const rows = useMemo(
     () =>
@@ -107,6 +107,7 @@ export function TradeMarketView({
         effectiveHoldings, materials, items, allTiers,
         excludeReserved ? undefined : reserved,
         excludeReserved ? undefined : hard,
+        excludeReserved ? undefined : boxes,
       ),
     [effectiveHoldings, materials, items, allTiers, excludeReserved, reserved, hard],
   );
@@ -186,6 +187,7 @@ export function TradeMarketView({
       total: r.total,
       reservedTotal: r.reservedTotal,
       hardTotal: r.hardTotal,
+      boundTotal: r.boundTotal,
       unit: r.unit,
       actions: (
         <span

@@ -78,4 +78,21 @@ it('a stale box description (042) draws the warn glyph with the stale text; soun
   expect(screen.getAllByTestId('stale-mark')).toHaveLength(1);
   expect(screen.getByTestId('stale-mark')).toHaveAttribute('title', 'Everus Harbor: boxes stale since 2026-11-10 · total 11.222, boxes 12');
   expect(screen.getByText('11.222').closest('td')).toHaveAttribute('title', 'Everus Harbor: 3 × 4 SCU · full');
+  expect(screen.queryByTestId('unknown-mark')).toBeNull();
+});
+
+it('a holding without boxes (042) draws the muted unknown glyph, beside a stale mark when the cell has both', () => {
+  const perTier = Array.from({ length: 8 }, () => null) as TierTableRow['perTier'][number][];
+  perTier[4] = { quantity: 9.334, qualityValue: 860, unknown: 'MIC-L5: boxes unknown — scan or enter them' };
+  perTier[2] = {
+    quantity: 13,
+    qualityValue: 588,
+    stale: 'Everus Harbor: boxes stale since 2026-11-10 · total 11, boxes 12',
+    unknown: 'MIC-L5: boxes unknown — scan or enter them',
+  };
+  render(<TierTable headerLabel="Material" rows={[row({ perTier, total: 22.334 })]} />);
+  expect(screen.getAllByTestId('unknown-mark')).toHaveLength(2);
+  expect(screen.getAllByTestId('stale-mark')).toHaveLength(1);
+  expect(screen.getByText('9.334').closest('td')).not.toHaveAttribute('title');
+  expect(screen.getAllByTestId('unknown-mark')[0]).toHaveAttribute('title', 'MIC-L5: boxes unknown — scan or enter them');
 });

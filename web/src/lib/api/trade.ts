@@ -15,12 +15,13 @@ import {
 } from '@/lib/api/logistics';
 import { holdingsChanged } from '@/lib/api/holdingsMutations';
 import { withChannel, tradeRef } from '@/lib/api/channel';
-import { planHoldingDecrements, type TransitPick } from '@/lib/logistics';
-import { lineAmount, planCargoDecrements, type CargoPick } from '@/lib/trade';
+import type { BoxSpec } from '@/lib/boxes';
+import type { TransitPick } from '@/lib/logistics';
+import { lineAmount, planCargoDecrements, recordSellPayload, type CargoPick } from '@/lib/trade';
 import { round3 } from '@/lib/quantity';
 import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
-import type { TradeLineRow, TradeRow } from '@/types/trade';
+import type { TradeLineBoxRow, TradeLineRow, TradeRow } from '@/types/trade';
 
 function unwrap<T>(result: { data: T | null; error: { message: string } | null }): T {
   if (result.error) throw new Error(result.error.message);
@@ -28,8 +29,14 @@ function unwrap<T>(result: { data: T | null; error: { message: string } | null }
   return result.data;
 }
 
+/** a trade line with the boxes it handed over (043) — empty for buys,
+ * for sells by quantity and for everything before 00083 */
+export interface TradeLine extends TradeLineRow {
+  boxes: BoxSpec[];
+}
+
 export interface Trade extends TradeRow {
-  lines: TradeLineRow[];
+  lines: TradeLine[];
 }
 
 export function useTrades() {
@@ -59,9 +66,25 @@ export function useTrades() {
           .order('id')
           .range(from, to),
       );
+      const boxRows =
+        lines.length === 0
+          ? []
+          : await fetchAllPages<TradeLineBoxRow>((from, to) =>
+              supabase
+                .from('trade_line_boxes')
+                .select('id, line_id, capacity_scu, fill_scu, count')
+                .in('line_id', lines.map((l) => l.id))
+                .order('capacity_scu', { ascending: false })
+                .order('id')
+                .range(from, to),
+            );
+      const boxesOf = (lineId: number): BoxSpec[] =>
+        boxRows
+          .filter((b) => b.line_id === lineId)
+          .map((b) => ({ capacity: Number(b.capacity_scu), fill: Number(b.fill_scu), count: b.count }));
       return trades.map((t) => ({
         ...t,
-        lines: lines.filter((l) => l.trade_id === t.id),
+        lines: lines.filter((l) => l.trade_id === t.id).map((l) => ({ ...l, boxes: boxesOf(l.id) })),
       }));
     },
   });
@@ -118,54 +141,49 @@ export function useRecordSell() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: SellInput) => {
-      const lines =
-        input.source === 'location'
-          ? input.picks.map((p) => ({
-              material_uuid: p.holding.material_uuid,
-              item_uuid: p.holding.item_uuid,
-              quality: p.holding.quality,
-              quantity: p.take,
-              unit: p.holding.unit,
-              unit_price: p.unitPrice,
-              amount: lineAmount(p.take, p.unitPrice),
-            }))
-          : input.picks.map((p) => ({
-              material_uuid: p.cargo.material_uuid,
-              item_uuid: p.cargo.item_uuid,
-              quality: p.cargo.quality,
-              quantity: p.take,
-              unit: p.cargo.unit,
-              unit_price: p.unitPrice,
-              amount: lineAmount(p.take, p.unitPrice),
-            }));
-      const tradeId = await insertTrade(
+      if (input.source === 'location') {
+        // record_sell (00083), one transaction: lines, their boxes and
+        // the origin's shrink (by box when boxes were picked, by
+        // quantity otherwise — the boxes go stale)
+        const { error } = await supabase.rpc(
+          'record_sell',
+          recordSellPayload(
+            {
+              facility: input.facility,
+              peerHandle: input.peerHandle,
+              locationUuid: input.locationUuid,
+              recordedBuild: input.recordedBuild,
+            },
+            input.picks,
+          ),
+        );
+        if (error) throw new Error(error.message);
+        return;
+      }
+
+      const lines = input.picks.map((p) => ({
+        material_uuid: p.cargo.material_uuid,
+        item_uuid: p.cargo.item_uuid,
+        quality: p.cargo.quality,
+        quantity: p.take,
+        unit: p.cargo.unit,
+        unit_price: p.unitPrice,
+        amount: lineAmount(p.take, p.unitPrice),
+      }));
+      await insertTrade(
         userId,
         {
           direction: 'sell',
           facility: input.facility,
           peerHandle: input.peerHandle,
-          location_uuid: input.source === 'location' ? input.locationUuid : null,
-          transit_id: input.source === 'transit' ? input.transit.id : null,
+          location_uuid: null,
+          transit_id: input.transit.id,
           recorded_build: input.recordedBuild,
         },
         lines,
       );
 
-      if (input.source === 'location') {
-        const ctx = tradeRef(tradeId);
-        for (const d of planHoldingDecrements(input.picks)) {
-          if (d.quantity === null) {
-            unwrap(await withChannel(supabase.from('holdings').delete().eq('id', d.id).select('id'), ctx));
-          } else {
-            unwrap(
-              await withChannel(
-                supabase.from('holdings').update({ quantity: d.quantity }).eq('id', d.id).select('id'),
-                ctx,
-              ),
-            );
-          }
-        }
-      } else {
+      {
         for (const d of planCargoDecrements(input.picks)) {
           if (d.quantity === null) {
             unwrap(await supabase.from('transit_cargo').delete().eq('id', d.id).select('id'));
@@ -177,6 +195,14 @@ export function useRecordSell() {
                 .eq('id', d.id)
                 .select('id'),
             );
+            // 043: a partial sell by quantity off a cargo that carried
+            // boxes — which boxes left is unknown now, so the cargo's
+            // box rows go (a cargo has no "stale"; absence is honest)
+            const carried = input.transit.cargo.find((c) => c.id === d.id)?.boxes ?? [];
+            if (carried.length > 0) {
+              const r = await supabase.from('transit_cargo_boxes').delete().eq('cargo_id', d.id);
+              if (r.error) throw new Error(r.error.message);
+            }
           }
         }
         // a transit whose cargo fully drained through trades is done
@@ -202,6 +228,7 @@ export function useRecordSell() {
       qc.invalidateQueries({ queryKey: queryKeys.trades(userId) });
       if (input.source === 'location') {
         holdingsChanged(qc, userId);
+        void qc.invalidateQueries({ queryKey: queryKeys.materials.boxes(userId) });
       } else {
         qc.invalidateQueries({ queryKey: queryKeys.transits(userId) });
       }

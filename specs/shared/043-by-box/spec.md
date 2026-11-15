@@ -1,6 +1,7 @@
 # 043 — By box: claims, transits and trades in whole boxes
 
-*Draft 2026-11-13. Status: DRAFT, awaiting review. Scope: shared
+*Draft 2026-11-13, clarified 2026-11-14. Status: IMPLEMENTED on dev
+(2026-11-14, 0.14.0 pending release). Scope: shared
 (schema + web; the lens engine is shared with the 037 daemon).
 Builds on 042 (box rows under holdings), touches 015 (wishlist
 allocation), 021/039 (lenses), 022 (pledges), 007/032 (logistics),
@@ -25,33 +26,57 @@ through the verse.**
 
 Game facts this rests on (user, 2026-11-13; see 042 "Game facts"):
 boxes are the unit of transfer; crafting consumes from a box and
-leaves a partial; the refinery packs biggest-first, so partials are
-1 SCU boxes in practice; the cargo-grid slot size is the only lever
-on box size.
+leaves a partial; the refinery packs biggest-first, so the partials
+the GAME hands out are 1 SCU boxes; the cargo-grid slot size is the
+only lever on box size. **Flagged 2026-11-14 (unconfirmed):** a craft
+from a 2 or 4 SCU box most likely leaves a partial of THAT size, as
+the game does not repack — so the subset sum must take partials of
+any size, and no rule may assume a partial is 1 SCU. This is one of
+the reasons a craft leaves the boxes stale rather than rewriting
+them (rule 5). An experiment (craft from a holding whose only box is
+a full 2 SCU one, then read the kiosk) would confirm it.
 
 ## What
 
-1. **Claims are box-aware.** When a holding's boxes are known (rows
-   present and not stale), a claim takes whole boxes:
-   - **Protect rounds UP.** A wishlist reservation, a pledge, a lens
-     `keep` or an `all-but` reserve takes the smallest set of boxes
-     whose fill covers the claim. Keeping 0.4 of Gold q864 held in
-     1 SCU boxes keeps one box; the 0.6 above the claim is locked
-     with it, and the trace says so ("withheld 0.4 · box-locked 1").
-   - **Release rounds DOWN.** An `expose` budget or a `cap` takes only
-     boxes that fit under its number. "Expose up to 3 SCU" of stock
-     that is all 4 SCU boxes exposes nothing, which is the truth.
-   - **Picking the boxes** is a smallest-excess subset sum over the
-     holding's boxes (a stack is individually pickable; a partial
-     counts at its fill), best-quality-first across rows as today.
-   - **Unboxed or stale rows keep today's continuous arithmetic**, so
-     every existing lens, allocation and pledge evaluates identically
-     until boxes are known. The preview marks such a row "by
-     quantity (boxes unknown / stale)".
+1. **Claims stay exact; FREE is box-aware.** (User, 2026-11-14,
+   replacing the draft's "protect rounds up / release rounds down":
+   rounding per claim compounds — two wishlists keeping 0.4 each of
+   two 1 SCU boxes would lock both and free nothing.) A wishlist
+   reservation, a pledge, a lens `keep` or an `all-but` reserve is
+   the number it says, and locks add up: the holding's lock is their
+   sum. The box question is asked ONCE, of the sum, when a holding's
+   free stock is computed:
+   - **Three numbers per holding.** `locked` — the sum of the exact
+     claims; `free` — the fill of the boxes that can leave while at
+     least `locked` stays behind; `bound` — what is left over, stock
+     sitting in a box a lock pins (`quantity − locked − free`). Gold
+     q864 as 2 × 1 SCU full with locks of 0.4 + 0.4: locked 0.8, one
+     box can leave, free 1.0, bound 0.2. Bound is never claimed and
+     never exposed; it is shown as a hint ("0.2 bound in a locked
+     box") and is the honest reason free is below quantity − locked.
+   - **One primitive, both directions.** Splitting a holding's boxes
+     into those that may leave and those that must stay, given an
+     amount that must stay, is the whole operation. A `keep` adds to
+     the stay amount for that lens's view; an `expose` budget or a
+     `cap` is the same split with the stay amount being quantity
+     minus the budget, so "expose up to 3 SCU" of stock that is all
+     4 SCU boxes exposes nothing, which is the truth. The split is a
+     smallest-excess subset sum (a stack is individually pickable; a
+     partial counts at its fill), best-quality-first across rows as
+     today.
+   - **Unboxed, stale or piece-counted rows keep today's continuous
+     arithmetic** (free = quantity − locked, bound 0), so every
+     existing lens, allocation and pledge evaluates identically until
+     boxes are known. Gems are pieces and never have boxes. The
+     preview marks a boxless SCU row "by quantity (boxes unknown /
+     stale)".
    - **Exposure is whole boxes.** A lens's exposed lines, a WTS post
      and an org contribution describe boxes that can actually be
      handed over. Share-link payloads keep their shape (quantities);
      the box breakdown is a hint on the owner's side only.
+   - **The allocator never learns about boxes.** 015 keeps producing
+     exact reservations against quantity − other locks; its results
+     are the locks this rule sums.
 2. **Transits move boxes.** In the transfer box (032), a holding with
    known boxes shows the **box icon**; clicking it opens the **by-box
    selector** for that row: the holding's boxes as the 042 glyph
@@ -72,41 +97,39 @@ on box size.
    lines record the boxes handed over, and the origin's rows shrink.
    (Pricing is per SCU and unchanged; the selector only decides what
    leaves.)
-4. **Pledges are backed by boxes.** The pledge dialog's hints come
-   from the pledger's boxes ("that 0.682 box" is offered as a box);
-   the hand-over deduction (022 §3) deducts the backing boxes rather
-   than a number, so the holding's description stays true.
-5. **Crafting consumes from a box** (042 deferred this): a craft that
-   takes N SCU of a material from a boxed holding takes it from the
-   smallest partial box first, then opens the smallest full box that
-   covers the rest; the box rows are rewritten with the result. The
-   quantity still moves as today; the boxes simply follow it. Without
-   this, every craft would push the holding back to "by quantity" and
-   undo rule 1 for exactly the stock the player crafts from.
+4. **Pledges are exact; hand-over is by box.** A pledge is the
+   number promised (a lock under rule 1); the pledge dialog may hint
+   with the pledger's boxes ("that 0.682 box" is a natural promise).
+   The hand-over deduction (022 §3) opens the by-box selector so the
+   boxes that actually left are deducted, and the holding's rows
+   shrink by them; typed as a quantity it leaves the boxes stale, as
+   a transit does.
+5. **Crafting leaves the boxes stale** (user, 2026-11-14): which box
+   a craft draws on, and what size of partial it leaves, cannot be
+   forecast reliably (see the flagged deviation above). So a craft
+   moves the quantity as today and the holding's boxes go stale by
+   042's rule; the holding is "by quantity" until the player rescans
+   the kiosk or edits the boxes by hand. Rule 1 accepts this: locks
+   on crafted-from stock degrade to the continuous arithmetic until
+   the next scan, which is the truth of what is known.
 6. **The box icon is the one door.** No dialog grows a boxes column.
    A boxed holding shows the icon; the icon opens the selector; the
    selector updates the dialog. Where a dialog shows a holding's
    quantity it may show the glyph strip next to it, nothing more.
 
-## Clarifying questions (to fold into this spec)
+## Clarifications (user, 2026-11-14, folded in above)
 
-1. **Trade in v1?** Rule 3 is written in; it is a second dialog and a
-   second ledger table to touch. Ship with transits, or stage it?
-2. **Craft-consumes-box in v1?** Rule 5 is the complement of rule 1.
-   Without it locks degrade after each craft; with it the craft RPC
-   learns about boxes. Together, or rule 1 first and accept the
-   "by quantity" fallback after crafts until it lands?
-3. **Which boxes does a craft open** when several full boxes could
-   cover the rest: smallest that covers (fewest leftovers in the
-   open box) or largest (keeps small boxes whole for trading)?
-   Proposed: smallest.
-4. **Partial-box surplus in the preview.** When a keep of 0.4 locks a
-   1 SCU box, should the withheld line show 1 (what is locked) or
-   0.4 (what was asked) with the box as a hint? Proposed: 1, hint
-   "asked 0.4".
-5. **Boxes on a transit row that is split at the destination?** A
-   transit completes whole; no split exists today. Confirm nothing
-   needs the cargo to be partially delivered.
+1. **Trades are in v1.** Rule 3 ships with transits.
+2. **A craft does not consume boxes.** The deduction cannot be
+   forecast reliably; a craft marks the holding's boxes stale and the
+   player rescans or edits by hand (rule 5 rewritten).
+3. **Which box a craft opens** is moot with 2.
+4. **Partial-box surplus** — resolved by the rewrite of rule 1: the
+   withheld line shows the exact 0.4; the box's other 0.6 is `bound`,
+   a hint on the row, never a claim. The preview trace reads
+   "locked 0.4 · bound 0.6 · free 1.0".
+5. **Transits complete whole** — confirmed ("6. confirmed" read as
+   this question; there is no sixth).
 
 ## Data (for the plan; shapes, not SQL)
 
@@ -115,24 +138,36 @@ on box size.
   carries. On transit completion the rows become `holding_boxes`
   under the destination holding, source `moved`, `written_at` the
   completion time (so "stale since" reads from the move).
-- `holding_boxes.source` gains `moved` and `craft` (rule 5).
-- Transit start, completion, trade and craft become box-aware RPCs
-  or extend the existing ones (`upsert_holding`, `craft_item`): one
-  transaction per operation, as 042's writers.
-- The engines stay pure: `freeStock` rows gain an optional `boxes`
-  list; the take primitive becomes "take boxes covering N" returning
-  what it took (≥ N for protect, ≤ N for release) and the boxes it
-  chose. The allocator (015) and `lensExposure` (021/039) share it.
+- `holding_boxes.source` gains `moved`. A craft touches no box row:
+  `craft_item` keeps writing the quantity, and 042's stale rule does
+  the rest.
+- Transit start, completion and trade become box-aware RPCs or
+  extend the existing ones (`upsert_holding`): one transaction per
+  operation, as 042's writers.
+- The engines stay pure. A `freeOf(holding, locked, boxes?)`
+  primitive returns `{ free, locked, bound, byBox, leaving, staying }`
+  (the two box sets empty when boxless). Today "quantity − reserved"
+  is written out in four places — `freeStock` (lensExposure.ts), the
+  WTS post builder (wts.ts), the free-stock toggle (MaterialsPage)
+  and the locked second line of `aggregateCraftingMaterials`
+  (api/materials.ts) — and they all move onto it BEFORE any box data
+  flows; scenario 8 is the net. `lensExposure` applies `keep` /
+  `expose` / `cap` through the same split, with the stay amount per
+  rule. `FreeStockRow` gains optional `boxes` and `bound`.
 
 ## Acceptance scenarios
 
 1. **Given** Gold q864 at MIC-L5 held as 2 × 1 SCU full and 1 × 1 SCU
    at 0.202, **When** a lens keeps 0.4 each, **Then** the preview
-   withholds one 1 SCU box (1.0, "asked 0.4"), exposes 1.202 as
-   1 × 1 SCU plus the partial, and the trace shows the box lock.
+   withholds 0.4, shows 0.6 bound, exposes 1.202 as 1 × 1 SCU plus
+   the partial, and the trace reads "locked 0.4 · bound 0.6 · free
+   1.202 (1 × 1, 1 × 1 at 0.202)". **And** a second lock of 0.4 on
+   the same holding (a wishlist reservation) makes it locked 0.8,
+   bound 0.2, free 1.202 still — locks add, the box rounding does
+   not compound.
 2. **Given** the same holding, **When** a lens exposes up to 0.9,
    **Then** only the 0.202 box is exposed and the trace says the
-   1 SCU boxes did not fit.
+   1 SCU boxes did not fit under the budget.
 3. **Given** a boxed holding and a stale one at the same location,
    **When** the lens runs, **Then** the stale row is drained by
    quantity and marked so; the boxed row by boxes.
@@ -149,21 +184,24 @@ on box size.
    it is handed over with deduction, **Then** that box row is removed
    and the holding's quantity and boxes agree.
 7. **Given** a craft taking 0.3 Gold from 1 × 4 full and 1 × 1 at 0.2,
-   **When** it runs, **Then** the boxes read 1 × 4 at 3.9 and the 0.2
-   box is gone (question 3 decides the open rule), nothing stale.
+   **When** it runs, **Then** the quantity drops by 0.3, the two box
+   rows are unchanged and marked stale, and every claim on that
+   holding evaluates by quantity until the next scan or hand edit.
 8. **Given** no box rows anywhere, **When** every lens, allocation and
    pledge is evaluated, **Then** the results are byte-identical to
    today.
 
 ## Order of work (for the plan)
 
-1. The shared take primitive and its use in `freeStock` → allocator →
-   `lensExposure`, with the preview/trace wording (rule 1).
+1. The `freeOf` primitive, and the four "quantity − reserved" sites
+   moved onto it with no box data yet (scenario 8 green); then boxes
+   flow through `freeStock` → `lensExposure` with the preview/trace
+   wording and the `bound` hint (rule 1).
 2. Transits by box: selector, cargo boxes, start and completion
    writers, origin shrink (rule 2).
-3. Pledge backing and hand-over deduction (rule 4).
-4. Craft consumption (rule 5) and trades (rule 3) in the order the
-   answers above set.
+3. Trades by box: the trade line's selector and `trade_line_boxes`,
+   origin shrink (rule 3).
+4. Pledge backing and hand-over deduction (rule 4).
 
 ## Out of scope (recorded)
 

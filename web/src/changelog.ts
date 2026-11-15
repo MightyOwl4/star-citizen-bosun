@@ -24,6 +24,29 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.14.0',
+    date: '2026-11-14',
+    title: 'By the box',
+    sections: [
+      {
+        heading: 'Free stock is whole boxes',
+        items: [
+          'Where a holding\'s boxes are known (a scan or a hand entry, still matching the total), what is FREE is now the boxes that can actually leave while every claim on it stays behind: a wishlist reservation, a pledge or a lens keep is still the exact number it says, and locks add up; the surplus a lock pins inside a box is shown as "+0.6 bound" beside the lock, never advertised and never claimed. Two plans keeping 0.4 each of two 1 SCU boxes lock 0.8 and still free one whole box. Unboxed, stale and piece-counted stock keep the arithmetic they had.',
+          'A lens exposes whole boxes: "expose up to 3 SCU" of 4 SCU boxes exposes nothing, a cap trims whole boxes back, and the preview\'s decision chain reads "locked 0.4 · bound 0.6" with the boxes that may leave; a row without boxes says "by quantity". The WTS post and an org contribution describe boxes that can be handed over.',
+        ],
+      },
+      {
+        heading: 'Boxes move with the stock',
+        items: [
+          'The transfer box and the trade dialog show a box icon on a boxed row: it opens the by-box selector (a stepper per stack, a tick per partial) and the row loads or sells exactly those boxes. A typed take that happens to be whole boxes (3 on 1 SCU boxes) is taken by box; one that is not (2.5) is by quantity and leaves the holding\'s boxes stale, as before. Starting a transit, completing one and recording a sell from a location are now one transaction each.',
+          'A transit\'s cargo carries its boxes and shows them; completing it writes them under the destination holding, merged with identical boxes there and dated at the move, so a scan at the origin is not lost at the destination. A sell\'s lines keep the boxes handed over. A pledge is still the number promised, but marking it handed over offers the by-box deduction pre-filled with the boxes that cover it ("that 0.682 box"), and the pledge dialog shows the backing boxes beside "you can back".',
+          'Crafting leaves boxes stale on purpose: which box a craft draws on, and what partial it leaves, cannot be forecast — rescan or edit the boxes by hand.',
+          'A held SCU holding with no boxes at all (a refinery delivery, stock never scanned) now wears a muted hollow box in the Materials table — "boxes unknown — scan or enter them" — so what still needs a scan can be seen at a glance; stale keeps its warning glyph. The mark appears once your ledger has boxes somewhere.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.13.1',
     date: '2026-11-14',
     title: 'Ghosts',

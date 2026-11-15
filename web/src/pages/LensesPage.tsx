@@ -22,6 +22,8 @@ import { SubjectPicker, categoryLabel } from '@/components/LensRuleControls/Subj
 import { ApertureIcon } from '@/components/Icons/Icons';
 import { PageHelp } from '@/components/PageHelp/PageHelp';
 import { TierTable, type TierTableRow } from '@/components/TierTable/TierTable';
+import { BoxesStrip } from '@/components/EditHoldingsDialog/BoxGlyphs';
+import { useHoldingBoxes } from '@/lib/api/boxes';
 import { useItems, useMaterials } from '@/lib/api/crafting';
 import { aggregateCraftingMaterials, useAllQualityTiers, useHoldings } from '@/lib/api/materials';
 import { useAllReservations } from '@/lib/api/reservations';
@@ -118,6 +120,8 @@ function effectOf(s: LensTraceStep, unit: string): { text: string; tone: StepTon
     return s.quantity > 0
       ? { text: `trimmed ${qty} off the exposure`, tone: 'trim' }
       : { text: 'matched — within the ceiling', tone: 'quiet' };
+  if (s.action === 'bound')
+    return { text: `${qty} bound in a locked box — neither free nor claimed`, tone: 'keep' };
   return { text: `${qty} stays private`, tone: 'quiet' };
 }
 
@@ -489,6 +493,7 @@ export function LensesPage() {
   const { data: holdings = [] } = useHoldings();
   const { data: allTiers = [] } = useAllQualityTiers(versionId);
   const reserved = useAllReservations(versionId);
+  const boxes = useHoldingBoxes().data;
 
   const { data } = useLenses();
   const lenses = data?.lenses ?? [];
@@ -608,7 +613,7 @@ export function LensesPage() {
   // held = free stock on the materials shelf (what the lens gets to
   // decide about), exposed = what the edited rules let through
   const heldRows = useMemo(() => {
-    const stock = materialsLensStock(freeStock(holdings, reserved), materials, itemCommodity);
+    const stock = materialsLensStock(freeStock(holdings, reserved, boxes), materials, itemCommodity);
     const synthetic: HoldingRow[] = stock.map((s, i) => ({
       id: -1 - i,
       user_id: '',
@@ -624,7 +629,7 @@ export function LensesPage() {
     return aggregateCraftingMaterials(synthetic, materials, items, allTiers).filter(
       (r) => r.total > 0,
     );
-  }, [holdings, reserved, materials, items, allTiers, materialsByUuid, itemCommodity]);
+  }, [holdings, reserved, boxes, materials, items, allTiers, materialsByUuid, itemCommodity]);
 
   const previewRows = useMemo<Array<{ group: 'mineral' | 'hand'; row: TierTableRow }>>(() => {
     // exposed quantities folded onto the same (material, tier) cells
@@ -1183,6 +1188,15 @@ export function LensesPage() {
                   <div key={t.row.holdingId} className={styles.chainRow}>
                     <strong className={styles.chainHead}>
                       q{t.row.quality} · {formatQty(t.row.quantity)} {unit} free
+                      {/* 043: by box — the three numbers and the boxes that may leave */}
+                      {t.boxes ? (
+                        <span className={styles.chainBoxes}>
+                          {' '}· locked {formatQty(t.boxes.locked)} · bound {formatQty(t.boxes.bound)} ·{' '}
+                          <BoxesStrip boxes={t.boxes.free} />
+                        </span>
+                      ) : t.row.unit === 'scu' ? (
+                        <span className={styles.chainBoxes}> · by quantity (boxes unknown / stale)</span>
+                      ) : null}
                     </strong>
                     <ul className={styles.chainSteps}>
                       {rules.map((r, i) => {

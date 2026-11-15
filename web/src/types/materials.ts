@@ -66,8 +66,18 @@ export interface HoldingBoxRow {
   capacity_scu: number;
   fill_scu: number;
   count: number;
-  source: 'scan' | 'manual';
+  /** 'moved' (043): written by a transit's completion */
+  source: 'scan' | 'manual' | 'moved';
   written_at: string;
+}
+
+/** the boxes a transit's cargo line carries (043, 00083) */
+export interface TransitCargoBoxRow {
+  id: number;
+  cargo_id: number;
+  capacity_scu: number;
+  fill_scu: number;
+  count: number;
 }
 
 export interface CompositionRow {

@@ -14,7 +14,11 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
+import { BoxPicker } from '@/components/BoxSelector/BoxSelector';
 import { LocationPicker } from '@/components/LocationPicker/LocationPicker';
+import type { BoxesByHolding } from '@/lib/api/boxes';
+import { isStale, mergeBoxes, sumBoxes, toSpec, type BoxSpec } from '@/lib/boxes';
+import { wholeBoxTake } from '@/lib/freeOf';
 import { Segmented } from '@/components/Segmented/Segmented';
 import { formatAuec, parseAuec } from '@/lib/auec';
 import { type Transit } from '@/lib/api/logistics';
@@ -66,10 +70,14 @@ export function TradeDialog({
   allTiers,
   book,
   recordedBuild,
+  boxes,
   onClose,
 }: {
   /** null opens the Buy-or-Sell chooser (the shelf entry points) */
   initialMode: 'sell' | 'buy' | null;
+  /** box rows per holding (042): a boxed, non-stale row offers the box
+   * icon and sells BY BOX (043) */
+  boxes?: BoxesByHolding;
   /** the storage section the dialog was opened from preselects the kind switch */
   initialKind?: HoldingKind | null;
   holdings: HoldingRow[];
@@ -114,6 +122,29 @@ export function TradeDialog({
   const [transitId, setTransitId] = useState<number | null>(null);
   /** per source-row id: { take, price } as typed */
   const [takes, setTakes] = useState<Record<number, { take: string; price: string }>>({});
+  /** holding id → the boxes chosen to leave (043: the row sells "by box") */
+  const [byBox, setByBox] = useState<Record<number, BoxSpec[]>>({});
+  // a location row's boxes when they can be picked: SCU, known, not stale
+  const pickable = (rowId: number): BoxSpec[] | null => {
+    if (source !== 'location') return null;
+    const h = holdings.find((x) => x.id === rowId);
+    if (!h || h.unit !== 'scu') return null;
+    const rows = boxes?.get(h.id);
+    if (!rows || rows.length === 0) return null;
+    const specs = rows.map(toSpec);
+    return isStale(Number(h.quantity), specs) ? null : specs;
+  };
+  // a typed take that is whole boxes (3 on 1 SCU boxes) is by box; one
+  // that is not (2.5) is by quantity and leaves the boxes stale
+  const adoptBoxes = (rowId: number, take: string) =>
+    setByBox((bb) => {
+      const specs = pickable(rowId);
+      const match = specs ? wholeBoxTake(specs, Number(take)) : null;
+      const next = { ...bb };
+      if (match) next[rowId] = match;
+      else delete next[rowId];
+      return next;
+    });
 
   const activeTransits = transits.filter((t) => t.status === 'in_transit');
   const transit = activeTransits.find((t) => t.id === transitId) ?? null;
@@ -248,7 +279,7 @@ export function TradeDialog({
 
   // fill one row with its FULL (display-rounded — no 3.639999) amount;
   // typed prices survive, empty ones get the market estimate
-  const fillRow = (r: (typeof sellRows)[number]) =>
+  const fillRow = (r: (typeof sellRows)[number]) => {
     setTakes((ts) => {
       const prev = ts[r.id] ?? { take: '', price: '' };
       return {
@@ -262,6 +293,10 @@ export function TradeDialog({
         },
       };
     });
+    // the full amount of a boxed row is every box: by box
+    const specs = pickable(r.id);
+    if (specs) setByBox((bb) => ({ ...bb, [r.id]: mergeBoxes(specs, []) }));
+  };
 
   // the kiosk dump-everything move (fills the FILTERED view)
   const sellAll = () => sellVisible.forEach(fillRow);
@@ -291,6 +326,7 @@ export function TradeDialog({
           holding: holdings.find((h) => h.id === p.row.id)!,
           take: p.take,
           unitPrice: p.unit ?? p.total! / p.take,
+          boxes: byBox[p.row.id],
         }));
         if (picks.some((p) => !pickValid(p))) throw new Error('invalid pick');
         await sell.mutateAsync({
@@ -604,6 +640,7 @@ export function TradeDialog({
                     onClick={() => {
                       setSource(s);
                       setTakes({});
+                      setByBox({});
                     }}
                   >
                     {s}
@@ -679,6 +716,18 @@ export function TradeDialog({
                 const badPrice = t.take !== '' && parseAuec(t.price) === null;
                 const lastPinned =
                   sellPinned.length > 0 && sellVisible.length > 0 && i === sellPinned.length - 1;
+                const specs = pickable(r.id);
+                const setTake = (take: string) =>
+                  setTakes((ts) => ({
+                    ...ts,
+                    [r.id]: {
+                      take,
+                      price:
+                        t.price !== '' || take === ''
+                          ? t.price
+                          : prefillPrice(r.materialUuid, r.itemUuid, r.quality, Number(take)),
+                    },
+                  }));
                 return (
                   <div key={r.id} className={styles.stockRow}>
                     <span className={styles.stockName}>
@@ -692,26 +741,31 @@ export function TradeDialog({
                     >
                       {r.unit === 'scu' ? `${formatQty(r.available)} SCU` : `×${formatQty(r.available)}`}
                     </button>
+                    {/* 043: the one door — a boxed row hands over whole boxes through the icon */}
+                    {specs && (
+                      <BoxPicker
+                        boxes={specs}
+                        value={byBox[r.id] ?? []}
+                        onChange={(next) => {
+                          setByBox((bb) => {
+                            const n = { ...bb };
+                            if (next.length > 0) n[r.id] = next;
+                            else delete n[r.id];
+                            return n;
+                          });
+                          setTake(next.length > 0 ? formatQty(sumBoxes(next)) : '');
+                        }}
+                      />
+                    )}
                     <input
                       className={badTake ? styles.inputBad : styles.input}
                       placeholder="sell…"
                       inputMode="decimal"
                       value={t.take}
-                      onChange={(e) =>
-                        setTakes((ts) => ({
-                          ...ts,
-                          [r.id]: {
-                            take: e.target.value,
-                            price:
-                              t.price !== '' || e.target.value === ''
-                                ? t.price
-                                : prefillPrice(
-                                    r.materialUuid, r.itemUuid, r.quality,
-                                    Number(e.target.value),
-                                  ),
-                          },
-                        }))
-                      }
+                      onChange={(e) => {
+                        setTake(e.target.value);
+                        adoptBoxes(r.id, e.target.value);
+                      }}
                     />
                     <input
                       className={badPrice ? styles.inputBad : styles.input}

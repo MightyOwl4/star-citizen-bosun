@@ -34,6 +34,8 @@ vi.mock('@/lib/supabase/client', () => {
         recorded_build: '4.9.0',
       },
     ],
+    // 043: the cargo line carries its box
+    transit_cargo_boxes: [{ id: 1, cargo_id: 11, capacity_scu: 1, fill_scu: 0.722, count: 1 }],
   };
   const chain = (table: string) => {
     const p: Record<string, unknown> = {};
@@ -91,6 +93,8 @@ it('renders active transits with cargo and closed history', async () => {
   expect(screen.getByText('q681')).toBeInTheDocument();
   // milli-SCU: a box fill of 0.722 is shown as read, never rounded to 0.72 (042)
   expect(screen.getByText('0.722 SCU')).toBeInTheDocument();
+  // 043: the cargo line shows the box it carries
+  expect(screen.getByRole('img', { name: '1 × 1 SCU · 0.722' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: /complete/i })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: /discard/i })).toBeInTheDocument();
 

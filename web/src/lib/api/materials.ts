@@ -13,6 +13,7 @@ import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
 import type { CompositionRow, HoldingRow, QualityTierRow } from '@/types/materials';
 import type { EdgeRow, ItemRow, MaterialRow } from '@/types/crafting';
+import { freeOfHolding, type BoxRowsByHolding } from '@/lib/freeOf';
 import { craftingFamilyFor, isShopRefined, rawForMap } from '@/lib/materialFamily';
 import { tierIndexFor } from '@/lib/quality';
 import { SHOP_QUALITY } from '@/lib/specialTiers';
@@ -228,6 +229,9 @@ export interface TierCell {
   /** the HARD part of `reserved`: pledged or org custody — not free
    * to spend without withdrawing the promise first */
   hardReserved?: number;
+  /** 043: stock sitting in a box a lock pins — neither claimed nor
+   * free; the honest reason free is below quantity − reserved */
+  bound?: number;
 }
 
 export interface CraftingMaterialEntry {
@@ -250,6 +254,8 @@ export interface CraftingMaterialRow {
   reservedTotal?: number;
   /** the HARD part of `reservedTotal`: pledged or org custody */
   hardTotal?: number;
+  /** 043: the box-bound part of `total` (see TierCell.bound) */
+  boundTotal?: number;
   entries: CraftingMaterialEntry[];
 }
 
@@ -272,6 +278,9 @@ export function aggregateCraftingMaterials(
   /** the hard subset of `reserved` (pledges + custody) — rides along
    * as its own annotation so the UI can shout where it must */
   hard?: Map<number, number>,
+  /** 043: box rows per holding — with `reserved`, the lock is asked
+   * of the boxes and the surplus they pin becomes `bound` */
+  boxes?: BoxRowsByHolding,
 ): CraftingMaterialRow[] {
   const itemToCommodity = new Map(
     items.filter((i) => i.commodity_uuid).map((i) => [i.uuid, i.commodity_uuid!]),
@@ -322,9 +331,11 @@ export function aggregateCraftingMaterials(
     const qty = Number(h.quantity);
     const lockedQty = reserved?.get(h.id) ?? 0;
     const hardQty = hard?.get(h.id) ?? 0;
+    const boundQty = reserved && boxes ? freeOfHolding(h, reserved, boxes).bound : 0;
     row.total += qty;
     if (lockedQty > 0) row.reservedTotal = (row.reservedTotal ?? 0) + lockedQty;
     if (hardQty > 0) row.hardTotal = (row.hardTotal ?? 0) + hardQty;
+    if (boundQty > 0) row.boundTotal = round3((row.boundTotal ?? 0) + boundQty);
     row.entries.push({
       holdingId: h.id,
       locationUuid: h.location_uuid,
@@ -348,6 +359,7 @@ export function aggregateCraftingMaterials(
     cell.quantity += qty;
     if (lockedQty > 0) cell.reserved = (cell.reserved ?? 0) + lockedQty;
     if (hardQty > 0) cell.hardReserved = (cell.hardReserved ?? 0) + hardQty;
+    if (boundQty > 0) cell.bound = round3((cell.bound ?? 0) + boundQty);
     row.perTier[idx] = cell;
   }
 

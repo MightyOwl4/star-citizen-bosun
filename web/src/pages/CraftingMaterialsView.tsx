@@ -111,10 +111,11 @@ export function CraftingMaterialsView({
                     onOpenCard={() => setCardMaterial(r.material)}
                   />
                 ),
-                perTier: withBoxes(r.perTier, r.entries, boxes, name),
+                perTier: withBoxes(r.perTier, r.entries, boxes, name, r.unit),
                 total: r.total,
                 reservedTotal: r.reservedTotal,
                 hardTotal: r.hardTotal,
+                boundTotal: r.boundTotal,
                 unit: r.unit,
                 actions: (
                   <>
@@ -264,6 +265,7 @@ function locationRows(
         row.entries.filter((e) => e.locationUuid === uuid),
         boxes,
         name,
+        row.unit,
       ),
       total: rec.total,
       unit: row.unit,
@@ -271,12 +273,17 @@ function locationRows(
 }
 
 /** the cells with their box annotations (042): hover text listing the
- * boxes per location, the stale text where the holding moved on */
+ * boxes per location, the stale text where the holding moved on, and
+ * the "unknown" mark on an SCU holding with no box row at all. The
+ * unknown mark only appears once the user has boxes somewhere: a
+ * ledger that never scanned is not nagged on every cell. Pieces
+ * (gems) never have boxes. */
 function withBoxes(
   perTier: (TierCell | null)[],
   entries: CraftingMaterialRow['entries'],
   boxes: BoxesByHolding | undefined,
   name: (uuid: string) => string,
+  unit: CraftingMaterialRow['unit'],
 ): (TierCell | null)[] {
   if (!boxes || boxes.size === 0) return perTier;
   return perTier.map((cell, t) => {
@@ -286,8 +293,14 @@ function withBoxes(
         .filter((e) => e.quality !== null && tierIndexFor(e.quality) === t)
         .map((e) => ({ place: name(e.locationUuid), quantity: e.quantity, rows: boxes.get(e.holdingId) ?? [] })),
     );
-    if (!note.hint && !note.stale) return cell;
-    return { ...cell, hint: [cell.hint, note.hint].filter(Boolean).join('\n') || undefined, stale: note.stale };
+    const unknown = unit === 'scu' ? note.unknown : undefined;
+    if (!note.hint && !note.stale && !unknown) return cell;
+    return {
+      ...cell,
+      hint: [cell.hint, note.hint].filter(Boolean).join('\n') || undefined,
+      stale: note.stale,
+      unknown,
+    };
   });
 }
 
