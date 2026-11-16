@@ -11,6 +11,17 @@
   got clipped on rows further down. Clicks inside the selector, and on
   its own shade, close only the selector; the transit or trade behind
   it stays open with its takes intact.
+- The lock line in the Materials table is the exact number again: the
+  "+0.6 bound" suffix added in 0.14.0 is gone from the cells and the
+  totals (with three figures and the hard chip it made a cell sprawl).
+  The lock is now a button: it opens a claims dialog that lists every
+  holding of that tier (every tier from the Total column) — location,
+  quality, held, the boxes as glyphs, what your plans lock (pledges
+  and org custody as the loud chip), what the lock pins beyond its
+  number (bound), what may leave, and which boxes those are; a holding
+  without usable boxes says "by quantity (boxes unknown / stale)". The
+  foot sums the tier and the last line reads "2.202 of 3.702 SCU may
+  leave · 0.6 bound in locked boxes".
 
 ## Under the hood
 

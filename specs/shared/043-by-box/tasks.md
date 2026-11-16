@@ -41,7 +41,11 @@ engine: post-keep `freeOf(held, locked + kept, boxes)` with the
 `useHoldingBoxes` into `useLensExposure`, `LensesPage`,
 `LensShareSync`, `OrgContributionSync`, `MaterialsPage`,
 `TradeMarketView`, `CraftingMaterialsView`. Preview chain head and
-`bound` line; `TierTable` `+bound` suffix. Tests: boxed section in
+`bound` line; `TierTable` `+bound` suffix (0.14.1: the suffix is gone —
+the lock line is a button opening the claims dialog in
+`CraftingMaterialsView`, `CraftingMaterialEntry.claim` carries the
+split; tests `TierTableLock.test.tsx`, `CraftingMaterialsClaims.test.tsx`).
+Tests: boxed section in
 `lensExposure.test.ts`, `orgContributions.test.ts` whole-box second
 attachment, `TierTable.test.tsx`.
 

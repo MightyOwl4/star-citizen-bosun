@@ -13,7 +13,7 @@ import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
 import type { CompositionRow, HoldingRow, QualityTierRow } from '@/types/materials';
 import type { EdgeRow, ItemRow, MaterialRow } from '@/types/crafting';
-import { freeOfHolding, type BoxRowsByHolding } from '@/lib/freeOf';
+import { freeOfHolding, type BoxRowsByHolding, type FreeSplit } from '@/lib/freeOf';
 import { craftingFamilyFor, isShopRefined, rawForMap } from '@/lib/materialFamily';
 import { tierIndexFor } from '@/lib/quality';
 import { SHOP_QUALITY } from '@/lib/specialTiers';
@@ -230,8 +230,21 @@ export interface TierCell {
    * to spend without withdrawing the promise first */
   hardReserved?: number;
   /** 043: stock sitting in a box a lock pins — neither claimed nor
-   * free; the honest reason free is below quantity − reserved */
+   * free; the honest reason free is below quantity − reserved. Not
+   * drawn on the cell (the lock line stays short); the claims dialog
+   * behind the lock shows it per holding */
   bound?: number;
+}
+
+/** 043: what the plans say about one holding — the exact claims and
+ * the box-aware split they produce (the claims dialog's row) */
+export interface HoldingClaim {
+  /** the sum of the exact claims on the holding */
+  locked: number;
+  /** the HARD part of `locked` (pledged / org custody) */
+  hard: number;
+  /** freeOf's answer: free, bound, and the boxes that may leave / must stay */
+  split: FreeSplit;
 }
 
 export interface CraftingMaterialEntry {
@@ -239,6 +252,8 @@ export interface CraftingMaterialEntry {
   locationUuid: string;
   quality: number | null;
   quantity: number;
+  /** present when a plan claims any of this holding */
+  claim?: HoldingClaim;
 }
 
 export interface CraftingMaterialRow {
@@ -331,7 +346,8 @@ export function aggregateCraftingMaterials(
     const qty = Number(h.quantity);
     const lockedQty = reserved?.get(h.id) ?? 0;
     const hardQty = hard?.get(h.id) ?? 0;
-    const boundQty = reserved && boxes ? freeOfHolding(h, reserved, boxes).bound : 0;
+    const split = reserved && lockedQty > 0 ? freeOfHolding(h, reserved, boxes) : null;
+    const boundQty = split?.bound ?? 0;
     row.total += qty;
     if (lockedQty > 0) row.reservedTotal = (row.reservedTotal ?? 0) + lockedQty;
     if (hardQty > 0) row.hardTotal = (row.hardTotal ?? 0) + hardQty;
@@ -341,6 +357,7 @@ export function aggregateCraftingMaterials(
       locationUuid: h.location_uuid,
       quality: h.quality,
       quantity: qty,
+      ...(split ? { claim: { locked: lockedQty, hard: hardQty, split } } : {}),
     });
     if (h.quality === null) {
       row.unspecified += qty;

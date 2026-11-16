@@ -32,6 +32,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         heading: 'Boxes',
         items: [
           'The by-box selector is its own small dialog over the transfer box and the trade dialog, titled with the row it serves ("Gold q864 · which boxes leave", the boxed total on the right), instead of a popover that the row list could clip. Clicks inside it, and on its shade, close only the selector; the transit or trade behind it stays open.',
+          'The lock line in the Materials table is the exact number again — the "+0.6 bound" suffix is gone from the cells and the totals. Click the lock instead: a claims dialog lists every holding of that tier (every tier from the Total column) with its boxes, what your plans lock (pledges and org custody loud), what the lock pins beyond its number, what may leave, and which boxes those are.',
         ],
       },
       {
