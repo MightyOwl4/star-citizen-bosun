@@ -52,8 +52,14 @@ a full 2 SCU one, then read the kiosk) would confirm it.
      sitting in a box a lock pins (`quantity − locked − free`). Gold
      q864 as 2 × 1 SCU full with locks of 0.4 + 0.4: locked 0.8, one
      box can leave, free 1.0, bound 0.2. Bound is never claimed and
-     never exposed; it is shown as a hint ("0.2 bound in a locked
-     box") and is the honest reason free is below quantity − locked.
+     never exposed; it is the honest reason free is below quantity −
+     locked, and it is shown behind the lock, not on it: the lock line
+     in the Materials table stays the exact number (user, 2026-11-16 —
+     a "+0.019 bound" suffix beside "3.259 q874 🔒 0.31" made the cell
+     sprawl), and clicking the cell opens the **claims dialog** — one
+     line per holding of that tier (all tiers from the Total cell) with
+     its boxes, the lock (hard part loud), bound, free, and the boxes
+     that may leave.
    - **One primitive, both directions.** Splitting a holding's boxes
      into those that may leave and those that must stay, given an
      amount that must stay, is the whole operation. A `keep` adds to

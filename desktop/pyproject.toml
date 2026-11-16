@@ -38,6 +38,8 @@ markers = [
 [tool.ruff]
 line-length = 100
 src = ["src", "tests"]
+# the container has no .git, so ruff cannot honour .gitignore: skip the scratch probes
+extend-exclude = ["build"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]

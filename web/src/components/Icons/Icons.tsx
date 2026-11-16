@@ -211,3 +211,16 @@ export function ApertureIcon({ size = 24, className }: IconProps) {
     </svg>
   );
 }
+
+/** A padlock — a plan's claim on stock: the lock line in the tier
+ * grid and the claims dialog behind it (TierTable sizes it 9). */
+export function LockIcon({ size = 9, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" className={className} aria-hidden>
+      <g fill="none" stroke="currentColor" strokeWidth={12} strokeLinejoin="round">
+        <rect x="20" y="45" width="60" height="42" rx="8" />
+        <path d="M33,45 V32 C33,20 40,12 50,12 C60,12 67,20 67,32 V45" />
+      </g>
+    </svg>
+  );
+}

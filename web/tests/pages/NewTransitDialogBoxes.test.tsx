@@ -5,6 +5,7 @@
  * is by quantity.
  */
 import { fireEvent, render, screen } from '@testing-library/react';
+import { vi } from 'vitest';
 import { NewTransitDialog } from '@/pages/NewTransitDialog';
 import type { HoldingBoxRow, HoldingRow } from '@/types/materials';
 import type { ItemRow, LocationRow, MaterialRow } from '@/types/crafting';
@@ -60,7 +61,7 @@ const boxes = new Map<number, HoldingBoxRow[]>([
   [2, [boxRow(2, 2, 2, 1)]],
 ]);
 
-function open() {
+function open(onClose: () => void = () => {}) {
   render(
     <NewTransitDialog
       holdings={holdings}
@@ -68,7 +69,7 @@ function open() {
       materialsByUuid={new Map([[GOLD.uuid, GOLD], [TIN.uuid, TIN]])}
       itemsByUuid={new Map<string, ItemRow>()}
       boxes={boxes}
-      onClose={() => {}}
+      onClose={onClose}
     />,
   );
   fireEvent.click(screen.getByText('Origin…'));
@@ -77,6 +78,21 @@ function open() {
 it('only the boxed, non-stale row gets the box icon', () => {
   open();
   expect(screen.getAllByRole('button', { name: 'pick boxes' })).toHaveLength(1);
+});
+
+it('the selector is its own dialog over the transit dialog, titled by the row; its clicks never close the transit', () => {
+  const onClose = vi.fn();
+  open(onClose);
+  fireEvent.click(screen.getByRole('button', { name: 'pick boxes' }));
+  const dlg = screen.getByRole('dialog', { name: 'which boxes leave' });
+  expect(dlg).toHaveTextContent('Gold q864');
+  expect(dlg.parentElement?.parentElement).toBe(document.body); // portalled: never clipped by the row list
+  fireEvent.click(screen.getByRole('button', { name: 'all' }));
+  fireEvent.click(dlg); // inside the card
+  fireEvent.click(dlg.parentElement!); // the selector's own overlay closes only the selector
+  expect(screen.queryByRole('dialog', { name: 'which boxes leave' })).toBeNull();
+  expect(onClose).not.toHaveBeenCalled();
+  expect(screen.getByRole('heading', { name: 'New transit' })).toBeInTheDocument();
 });
 
 it('picking boxes sets the take; the row reads by box', () => {

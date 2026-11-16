@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ApertureIcon } from '@/components/Icons/Icons';
+import { ApertureIcon, LockIcon } from '@/components/Icons/Icons';
 import { formatAuecShort } from '@/lib/auec';
 import { QUALITY_BRACKETS, tierTitle } from '@/lib/quality';
 import { formatQty, round3 } from '@/lib/quantity';
@@ -18,7 +18,8 @@ export interface TierCell {
    * a loud chip beside the soft lock — withdrawing is the only way out */
   hardReserved?: number;
   /** 043: stock sitting in a box the lock pins — neither free nor
-   * claimed; a muted suffix on the lock line */
+   * claimed. Carried, not drawn: the lock line stays the exact number
+   * and the claims dialog behind the cell (Materials) shows the boxes */
   bound?: number;
   /** verdict mark (021 lens preview): a solid aperture glyph in the
    * cell's corner — 'full' green, 'none' red, 'part' amber. */
@@ -100,14 +101,22 @@ function UnknownBoxIcon() {
   );
 }
 
-function LockIcon() {
+/** The locked second line: the exact reserved number, the hard part
+ * as a loud chip. Plain text — the cell around it is the click target
+ * (043: the claims dialog behind a Materials cell). */
+function LockLine({ reserved, hard }: { reserved: number; hard?: number }) {
   return (
-    <svg width={9} height={9} viewBox="0 0 100 100" aria-hidden>
-      <g fill="none" stroke="currentColor" strokeWidth={12} strokeLinejoin="round">
-        <rect x="20" y="45" width="60" height="42" rx="8" />
-        <path d="M33,45 V32 C33,20 40,12 50,12 C60,12 67,20 67,32 V45" />
-      </g>
-    </svg>
+    <span className={styles.reservedLine} title="reserved — your plans mean to use this">
+      <LockIcon /> {formatQty(reserved)}
+      {hard !== undefined && hard > 0 && (
+        <span
+          className={styles.hardChip}
+          title="pledged or org custody — not yours to spend; withdraw first"
+        >
+          <LockIcon /> {formatQty(hard)}
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -121,12 +130,16 @@ export function TierTable({
   headerLabel,
   headerLabelCompact,
   onCellClick,
+  onTotalClick,
 }: {
   rows: TierTableRow[];
   headerLabel: string;
   /** shown below the $compact breakpoint instead of headerLabel */
   headerLabelCompact?: string;
   onCellClick?: (row: TierTableRow, tier: number) => void;
+  /** the Total cell of a held row becomes clickable too (043: the
+   * claims dialog over every tier) */
+  onTotalClick?: (row: TierTableRow) => void;
 }) {
   const hasActions = rows.some((r) => r.actions !== undefined);
   return (
@@ -204,28 +217,7 @@ export function TierTable({
                             <span className={styles.q}>q{cell.qualityValue}</span>
                           )}
                           {cell.reserved !== undefined && cell.reserved > 0 && (
-                            <span
-                              className={styles.reservedLine}
-                              title="reserved — your plans mean to use this"
-                            >
-                              <LockIcon /> {formatQty(cell.reserved)}
-                              {cell.hardReserved !== undefined && cell.hardReserved > 0 && (
-                                <span
-                                  className={styles.hardChip}
-                                  title="pledged or org custody — not yours to spend; withdraw first"
-                                >
-                                  <LockIcon /> {formatQty(cell.hardReserved)}
-                                </span>
-                              )}
-                              {cell.bound !== undefined && cell.bound > 0 && (
-                                <span
-                                  className={styles.boundNote}
-                                  title="sits in a box the lock pins — neither free nor claimed"
-                                >
-                                  {' '}+{formatQty(cell.bound)} bound
-                                </span>
-                              )}
-                            </span>
+                            <LockLine reserved={cell.reserved} hard={cell.hardReserved} />
                           )}
                           {cell.trade && (() => {
                             const t = cell.trade;
@@ -272,31 +264,17 @@ export function TierTable({
                     </td>
                   );
                 })}
-                <td className={styles.total}>
+                <td
+                  className={styles.total}
+                  data-clickable={(onTotalClick !== undefined && row.total > 0) || undefined}
+                  onClick={onTotalClick && row.total > 0 ? () => onTotalClick(row) : undefined}
+                >
                   {row.total > 0 ? `${formatQty(row.total)} ${unitLabel}` : '—'}
                   {row.reservedTotal !== undefined && row.reservedTotal > 0 && (
-                    <span
-                      className={styles.reservedLine}
-                      title="reserved — your plans mean to use this"
-                    >
-                      <LockIcon /> {formatQty(round3(row.reservedTotal))}
-                      {row.hardTotal !== undefined && row.hardTotal > 0 && (
-                        <span
-                          className={styles.hardChip}
-                          title="pledged or org custody — not yours to spend; withdraw first"
-                        >
-                          <LockIcon /> {formatQty(round3(row.hardTotal))}
-                        </span>
-                      )}
-                      {row.boundTotal !== undefined && row.boundTotal > 0 && (
-                        <span
-                          className={styles.boundNote}
-                          title="sits in boxes the locks pin — neither free nor claimed"
-                        >
-                          {' '}+{formatQty(round3(row.boundTotal))} bound
-                        </span>
-                      )}
-                    </span>
+                    <LockLine
+                      reserved={round3(row.reservedTotal)}
+                      hard={row.hardTotal !== undefined ? round3(row.hardTotal) : undefined}
+                    />
                   )}
                 </td>
                 {hasActions && <td className={styles.actions}>{row.actions}</td>}

@@ -44,7 +44,10 @@ export function initReporting(): void {
     dsn: dsn(),
     release: `web-${__APP_VERSION__}`,
     environment: import.meta.env.MODE,
-    sendDefaultPii: false,
+    // Sentry 11: `sendDefaultPii` became `dataCollection`, whose unset
+    // default collects MORE than v10's unset `sendDefaultPii` did — both
+    // categories off keeps the no-tracking posture (no IP/user, no cookies)
+    dataCollection: { userInfo: false, cookies: false },
     // errors only: no replay, no tracing, no profiling
     integrations: [],
     tracesSampleRate: 0,

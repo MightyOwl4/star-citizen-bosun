@@ -4,9 +4,12 @@
  * boxes column; a boxed row shows the box icon, the icon opens this,
  * this updates the row). The holding's boxes as the 042 glyph strip,
  * a stepper per stack, a tick per partial, the selection's sum as the
- * footer. `BoxPicker` is the icon + popover around it.
+ * footer. `BoxPicker` is the icon that opens it in its own dialog,
+ * layered over the dialog that owns the row (a popover inside the
+ * row list was clipped by the list's scroll box — user, 2026-11-16).
  */
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { BoxGlyph, BoxesStrip } from '@/components/EditHoldingsDialog/BoxGlyphs';
 import { describeBox, mergeBoxes, sumBoxes, type BoxSpec } from '@/lib/boxes';
 import { formatQty } from '@/lib/quantity';
@@ -87,20 +90,26 @@ export function BoxSelector({
 }
 
 /**
- * The box icon that opens the selector in a popover: the holding's
- * largest box drawn at letter height. A chosen selection shows as a
- * small strip beside it so the row reads "by box" at a glance.
+ * The box icon that opens the selector in its own small dialog: the
+ * holding's largest box drawn at letter height. A chosen selection
+ * shows as a small strip beside it so the row reads "by box" at a
+ * glance. The dialog is portalled to the body and sits above the
+ * owning dialog; its clicks stop before they reach that dialog's
+ * overlay (React bubbles through portals).
  */
 export function BoxPicker({
   boxes,
   value,
   onChange,
   disabled = false,
+  subject,
 }: {
   boxes: readonly BoxSpec[];
   value: readonly BoxSpec[];
   onChange: (next: BoxSpec[]) => void;
   disabled?: boolean;
+  /** the row the boxes belong to, as the dialog's title ("Iron q874") */
+  subject?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const id = useId();
@@ -135,17 +144,37 @@ export function BoxPicker({
           <BoxesStrip boxes={value} />
         </span>
       )}
-      {open && (
-        <>
-          <div className={styles.backdrop} onClick={() => setOpen(false)} aria-hidden />
-          <div id={id} className={styles.popover} role="dialog" aria-label="which boxes leave">
-            <BoxSelector boxes={boxes} value={value} onChange={onChange} />
-            <button type="button" className={styles.done} onClick={() => setOpen(false)}>
-              done
-            </button>
-          </div>
-        </>
-      )}
+      {open &&
+        createPortal(
+          <div
+            className={styles.overlay}
+            onClick={(e) => {
+              e.stopPropagation();
+              setOpen(false);
+            }}
+          >
+            <div
+              id={id}
+              className={styles.card}
+              role="dialog"
+              aria-label="which boxes leave"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className={styles.head}>
+                <span className={styles.title}>
+                  {subject && <span className={styles.subject}>{subject}</span>}
+                  which boxes leave
+                </span>
+                <span className={styles.held}>{formatQty(sumBoxes(boxes))} SCU in boxes</span>
+              </div>
+              <BoxSelector boxes={boxes} value={value} onChange={onChange} />
+              <button type="button" className={styles.done} onClick={() => setOpen(false)}>
+                done
+              </button>
+            </div>
+          </div>,
+          document.body,
+        )}
     </span>
   );
 }

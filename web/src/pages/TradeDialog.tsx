@@ -745,6 +745,12 @@ export function TradeDialog({
                     {specs && (
                       <BoxPicker
                         boxes={specs}
+                        subject={
+                          <>
+                            {subjectName(r.materialUuid, r.itemUuid)}
+                            {r.quality !== null && ` q${r.quality}`}
+                          </>
+                        }
                         value={byBox[r.id] ?? []}
                         onChange={(next) => {
                           setByBox((bb) => {

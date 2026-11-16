@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ElementCard } from '@/components/ElementTile/ElementCard';
+import { BoxesStrip } from '@/components/EditHoldingsDialog/BoxGlyphs';
 import { EditHoldingsDialog } from '@/components/EditHoldingsDialog/EditHoldingsDialog';
-import { PencilIcon } from '@/components/Icons/Icons';
+import { LockIcon, PencilIcon } from '@/components/Icons/Icons';
 import { ElementTile } from '@/components/ElementTile/ElementTile';
 import { TierTable, type TierCell, type TierTableRow } from '@/components/TierTable/TierTable';
 import { useHoldingBoxes, type BoxesByHolding } from '@/lib/api/boxes';
 import type { CraftingMaterialRow } from '@/lib/api/materials';
-import { boxesNote } from '@/lib/boxes';
+import { boxesNote, isStale, toSpec } from '@/lib/boxes';
 import { displayMaterialName, elementCodeFor } from '@/lib/elementCodes';
+import { freeOf } from '@/lib/freeOf';
 import { resolveScanSignature } from '@/lib/scanSignatures';
-import { tierIndexFor } from '@/lib/quality';
+import { tierIndexFor, tierTitle } from '@/lib/quality';
 import { formatQty, round3 } from '@/lib/quantity';
 import type { LocationRow, MaterialRow } from '@/types/crafting';
 import type { QualityTierRow } from '@/types/materials';
@@ -46,6 +48,9 @@ export function CraftingMaterialsView({
   const boxes = useHoldingBoxes().data;
   const name = (uuid: string) => locationsByUuid.get(uuid)?.name ?? '(unknown location)';
   const [editRow, setEditRow] = useState<CraftingMaterialRow | null>(null);
+  // 043: a held cell opens the claims dialog — boxes and what the
+  // plans pin, per holding; tier null from the Total column
+  const [claims, setClaims] = useState<{ row: CraftingMaterialRow; tier: number | null } | null>(null);
   const [cardMaterial, setCardMaterial] = useState<MaterialRow | null>(null);
   // refined uuid → its raw ore form (mining scalars live there)
   const rawByRefined = useMemo(
@@ -95,13 +100,21 @@ export function CraftingMaterialsView({
             <TierTable
               headerLabel="Material"
               headerLabelCompact="Mat."
-              onCellClick={
+              onCellClick={(row, tier) => {
+                const r = groupRows.find((x) => x.material.uuid === row.key);
+                if (!r) return;
+                // the page may own the cell click (org inventory's
+                // per-member breakdown); otherwise it is the claims dialog
+                if (onCellClick) onCellClick(r, tier);
+                else if (r.entries.length > 0) setClaims({ row: r, tier });
+              }}
+              onTotalClick={
                 onCellClick
-                  ? (row, tier) => {
+                  ? undefined
+                  : (row) => {
                       const r = groupRows.find((x) => x.material.uuid === row.key);
-                      if (r) onCellClick(r, tier);
+                      if (r && r.entries.length > 0) setClaims({ row: r, tier: null });
                     }
-                  : undefined
               }
               rows={groupRows.map((r) => ({
                 key: r.material.uuid,
@@ -149,6 +162,16 @@ export function CraftingMaterialsView({
           locationsByUuid={locationsByUuid}
           onOpenCard={() => setCardMaterial(dialogRow.material)}
           onClose={() => setDialogRow(null)}
+        />
+      )}
+      {claims && (
+        <ClaimsDialog
+          row={claims.row}
+          tier={claims.tier}
+          boxes={boxes}
+          locationsByUuid={locationsByUuid}
+          onOpenCard={() => setCardMaterial(claims.row.material)}
+          onClose={() => setClaims(null)}
         />
       )}
       {editRow && (
@@ -229,6 +252,190 @@ function PinIcon() {
         <path d="M26,88 H74" />
       </g>
     </svg>
+  );
+}
+
+/**
+ * The claims dialog (043): behind the lock line. One row per holding
+ * of the material (one tier, or all from the Total column): where it
+ * is, its boxes, what the plans lock (the hard part loud), what the
+ * lock pins beyond its number (bound), what may leave — and which
+ * boxes those are, when the holding is by box.
+ */
+function ClaimsDialog({
+  row,
+  tier,
+  locationsByUuid,
+  boxes,
+  onOpenCard,
+  onClose,
+}: {
+  row: CraftingMaterialRow;
+  tier: number | null;
+  locationsByUuid: Map<string, LocationRow>;
+  boxes: BoxesByHolding | undefined;
+  onOpenCard: () => void;
+  onClose: () => void;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const name = (uuid: string) => locationsByUuid.get(uuid)?.name ?? '(unknown location)';
+  const unitLabel = row.unit === 'scu' ? 'SCU' : '×';
+  const lines = row.entries
+    .filter((e) => tier === null || (e.quality !== null && tierIndexFor(e.quality) === tier))
+    .map((e) => {
+      const specs = row.unit === 'scu' ? (boxes?.get(e.holdingId) ?? []).map(toSpec) : [];
+      // an unclaimed holding is the same question with nothing to keep
+      const split = e.claim?.split ?? freeOf(e.quantity, 0, specs);
+      const stale = specs.length > 0 && isStale(e.quantity, specs);
+      return { e, specs, split, stale, locked: e.claim?.locked ?? 0, hard: e.claim?.hard ?? 0 };
+    })
+    .sort(
+      (a, b) =>
+        name(a.e.locationUuid).localeCompare(name(b.e.locationUuid)) ||
+        (b.e.quality ?? -1) - (a.e.quality ?? -1),
+    );
+  const sum = (f: (l: (typeof lines)[number]) => number) => round3(lines.reduce((acc, l) => acc + f(l), 0));
+  const totals = {
+    held: sum((l) => l.e.quantity),
+    locked: sum((l) => l.locked),
+    bound: sum((l) => l.split.bound),
+    free: sum((l) => l.split.free),
+  };
+  const dash = <span className={styles.claimsDash}>—</span>;
+
+  return (
+    <div className={styles.overlay} onClick={onClose}>
+      <div
+        className={styles.dialog}
+        role="dialog"
+        aria-modal="true"
+        aria-label="boxes and claims"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <header className={styles.dialogHeader}>
+          {elementCodeFor(row.material.name) && (
+            <ElementTile
+              code={elementCodeFor(row.material.name)!}
+              signature={resolveScanSignature(row.material)}
+              title="element card"
+              onClick={onOpenCard}
+            />
+          )}
+          <h4 className={styles.dialogTitle}>
+            {displayMaterialName(row.material.name)}
+            <span className={styles.dialogMeta}>
+              {' '}· boxes and claims{tier !== null && ` · T${tier}`}
+            </span>
+          </h4>
+          <button className={styles.close} title="close" onClick={onClose}>
+            ✕
+          </button>
+        </header>
+        <table className={styles.claimsTable}>
+          <thead>
+            <tr>
+              <th>Location</th>
+              <th>q</th>
+              <th className={styles.num}>held</th>
+              <th>boxes</th>
+              <th className={styles.num} title="what your plans mean to use — the exact number">
+                locked
+              </th>
+              <th className={styles.num} title="sits in a box the lock pins — neither free nor claimed">
+                bound
+              </th>
+              <th className={styles.num} title="what may leave">
+                free
+              </th>
+              <th title="the boxes that may leave while the lock stays behind">leaves</th>
+            </tr>
+          </thead>
+          <tbody>
+            {lines.map(({ e, specs, split, stale, locked, hard }) => (
+              <tr key={e.holdingId}>
+                <td>{name(e.locationUuid)}</td>
+                <td className={styles.claimsQ}>
+                  {e.quality !== null ? `q${e.quality}` : dash}
+                </td>
+                <td className={styles.num}>{formatQty(e.quantity)}</td>
+                <td>
+                  {row.unit === 'scu' ? (
+                    <>
+                      <BoxesStrip boxes={specs} />
+                      {stale && (
+                        <span className={styles.claimsStale} title="the boxes no longer add up to the holding — rescan or edit them">
+                          stale
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    <span className={styles.claimsNote}>pieces</span>
+                  )}
+                </td>
+                <td className={styles.num}>
+                  {locked > 0 ? (
+                    <span className={styles.claimsLock}>
+                      <LockIcon size={9} /> {formatQty(locked)}
+                      {hard > 0 && (
+                        <span
+                          className={styles.claimsHard}
+                          title="pledged or org custody — not yours to spend; withdraw first"
+                        >
+                          <LockIcon size={9} /> {formatQty(hard)}
+                        </span>
+                      )}
+                    </span>
+                  ) : (
+                    dash
+                  )}
+                </td>
+                <td className={styles.num}>{split.bound > 0 ? formatQty(split.bound) : dash}</td>
+                <td className={styles.num}>{formatQty(split.free)}</td>
+                <td>
+                  {split.byBox ? (
+                    split.leaving.length > 0 ? (
+                      <BoxesStrip boxes={split.leaving} />
+                    ) : (
+                      <span className={styles.claimsNote}>nothing — every box is pinned</span>
+                    )
+                  ) : (
+                    <span className={styles.claimsNote}>
+                      by quantity{row.unit === 'scu' && (stale ? ' (boxes stale)' : specs.length === 0 ? ' (boxes unknown)' : '')}
+                    </span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+          {lines.length > 1 && (
+            <tfoot>
+              <tr>
+                <td colSpan={2}>{tier !== null ? tierTitle(tier) : 'all tiers'}</td>
+                <td className={styles.num}>{formatQty(totals.held)}</td>
+                <td />
+                <td className={styles.num}>{totals.locked > 0 ? formatQty(totals.locked) : dash}</td>
+                <td className={styles.num}>{totals.bound > 0 ? formatQty(totals.bound) : dash}</td>
+                <td className={styles.num}>{formatQty(totals.free)}</td>
+                <td />
+              </tr>
+            </tfoot>
+          )}
+        </table>
+        <p className={styles.dialogTotal}>
+          {formatQty(totals.free)} of {formatQty(totals.held)} {unitLabel} may leave
+          {totals.bound > 0 && (
+            <span className={styles.claimsNote}> · {formatQty(totals.bound)} bound in locked boxes</span>
+          )}
+        </p>
+      </div>
+    </div>
   );
 }
 

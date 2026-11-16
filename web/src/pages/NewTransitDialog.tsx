@@ -268,6 +268,12 @@ export function NewTransitDialog({
                   {specs && (
                     <BoxPicker
                       boxes={specs}
+                      subject={
+                        <>
+                          {subjectName(h)}
+                          {h.quality !== null && ` q${h.quality}`}
+                        </>
+                      }
                       value={byBox[h.id] ?? []}
                       onChange={(next) => {
                         setByBox((bb) => {

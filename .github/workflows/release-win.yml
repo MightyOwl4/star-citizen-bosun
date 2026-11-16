@@ -29,7 +29,7 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
       - name: Build Windows executable
         run: ./bin/build-win.sh "$GITHUB_REF_NAME"
       - name: Rename exe with version
@@ -41,7 +41,7 @@ jobs:
           sha256sum "bosun-${GITHUB_REF_NAME}.exe" | tee "bosun-${GITHUB_REF_NAME}.exe.sha256"
           echo "sha256=$(cut -d' ' -f1 "bosun-${GITHUB_REF_NAME}.exe.sha256")" >> "$GITHUB_OUTPUT"
       - name: Publish to the public releases repo
-        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
           repository: MightyOwl4/bosun-releases
           token: ${{ secrets.RELEASES_TOKEN }}

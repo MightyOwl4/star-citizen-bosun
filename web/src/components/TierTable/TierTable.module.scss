@@ -176,6 +176,10 @@ th.tierCol,
   text-align: right;
   font-weight: 600;
   white-space: nowrap;
+
+  &[data-clickable] {
+    cursor: pointer;
+  }
 }
 
 .actionsCol {
@@ -256,7 +260,3 @@ th.tierCol,
 }
 
 /* 043: the box-bound surplus beside a lock — a hint, muted */
-.boundNote {
-  font-weight: 400;
-  opacity: 0.75;
-}

@@ -41,14 +41,18 @@ engine: post-keep `freeOf(held, locked + kept, boxes)` with the
 `useHoldingBoxes` into `useLensExposure`, `LensesPage`,
 `LensShareSync`, `OrgContributionSync`, `MaterialsPage`,
 `TradeMarketView`, `CraftingMaterialsView`. Preview chain head and
-`bound` line; `TierTable` `+bound` suffix. Tests: boxed section in
+`bound` line; `TierTable` `+bound` suffix (0.14.1: the suffix is gone —
+a held cell (and the Total cell, `onTotalClick`) opens the claims
+dialog in `CraftingMaterialsView`, `CraftingMaterialEntry.claim` carries the
+split; tests `TierTableLock.test.tsx`, `CraftingMaterialsClaims.test.tsx`).
+Tests: boxed section in
 `lensExposure.test.ts`, `orgContributions.test.ts` whole-box second
 attachment, `TierTable.test.tsx`.
 
 ## T4 — `BoxSelector` and transits by box (scenarios 4, 5)
 
 `lib/boxes.ts`: `removeBoxes`, `mergeBoxes`, `wholeBoxTake`.
-`components/BoxSelector/`. `NewTransitDialog` icon + popover +
+`components/BoxSelector/`. `NewTransitDialog` icon + selector dialog +
 by-box state + `wholeBoxTake` adoption; `TransitPick.boxes`,
 `startTransitPayload`; `useCreateTransit` → `start_transit`,
 `useCompleteTransit` → `complete_transit`, `useTransits` attaches

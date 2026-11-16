@@ -105,6 +105,80 @@
   font-size: 0.95rem;
 }
 
+// ---- the claims dialog (043): one line per holding ----
+.claimsTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+
+  th,
+  td {
+    padding: var(--space-1) var(--space-2);
+    text-align: left;
+    vertical-align: middle;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  th {
+    color: var(--text-secondary);
+    font-weight: 500;
+    font-size: 0.75rem;
+  }
+
+  tfoot td {
+    border-bottom: 0;
+    border-top: 1px solid var(--border);
+    font-weight: 600;
+  }
+}
+
+.num {
+  text-align: right !important;
+  font-family: var(--font-mono);
+}
+
+.claimsQ {
+  font-family: var(--font-mono);
+  color: var(--text-secondary);
+}
+
+.claimsDash {
+  color: var(--text-secondary);
+  opacity: 0.6;
+}
+
+.claimsNote {
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 400;
+}
+
+.claimsStale {
+  margin-inline-start: var(--space-2);
+  color: var(--warning);
+  font-size: 0.75rem;
+}
+
+.claimsLock {
+  color: var(--danger);
+  white-space: nowrap;
+
+  svg {
+    vertical-align: -1px;
+  }
+}
+
+.claimsHard {
+  display: inline-block;
+  margin-inline-start: 0.35em;
+  padding: 0 0.3em;
+  border-radius: 3px;
+  background: var(--danger);
+  color: #fff;
+  font-weight: 600;
+}
+
 // ---- $compact (phone triage): the element tile IS the identity ----
 .matName {
   @media (max-width: mixins.$compact) {
