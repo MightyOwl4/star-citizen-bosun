@@ -14,8 +14,8 @@
 - The lock line in the Materials table is the exact number again: the
   "+0.6 bound" suffix added in 0.14.0 is gone from the cells and the
   totals (with three figures and the hard chip it made a cell sprawl).
-  The lock is now a button: it opens a claims dialog that lists every
-  holding of that tier (every tier from the Total column) — location,
+  A held cell is now clickable: it opens a claims dialog that lists
+  every holding of that tier (every tier from the Total cell) — location,
   quality, held, the boxes as glyphs, what your plans lock (pledges
   and org custody as the loud chip), what the lock pins beyond its
   number (bound), what may leave, and which boxes those are; a holding

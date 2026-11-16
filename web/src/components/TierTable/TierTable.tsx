@@ -19,7 +19,7 @@ export interface TierCell {
   hardReserved?: number;
   /** 043: stock sitting in a box the lock pins — neither free nor
    * claimed. Carried, not drawn: the lock line stays the exact number
-   * and the claims dialog behind it (onLockClick) shows the boxes */
+   * and the claims dialog behind the cell (Materials) shows the boxes */
   bound?: number;
   /** verdict mark (021 lens preview): a solid aperture glyph in the
    * cell's corner — 'full' green, 'none' red, 'part' amber. */
@@ -101,23 +101,12 @@ function UnknownBoxIcon() {
   );
 }
 
-/**
- * The locked second line: the exact reserved number, the hard part as
- * a loud chip. With `onClick` it is a button — the one door to the
- * claims dialog (boxes and what the plans pin) — and its click never
- * reaches the cell's own handler.
- */
-function LockLine({
-  reserved,
-  hard,
-  onClick,
-}: {
-  reserved: number;
-  hard?: number;
-  onClick?: () => void;
-}) {
-  const body = (
-    <>
+/** The locked second line: the exact reserved number, the hard part
+ * as a loud chip. Plain text — the cell around it is the click target
+ * (043: the claims dialog behind a Materials cell). */
+function LockLine({ reserved, hard }: { reserved: number; hard?: number }) {
+  return (
+    <span className={styles.reservedLine} title="reserved — your plans mean to use this">
       <LockIcon /> {formatQty(reserved)}
       {hard !== undefined && hard > 0 && (
         <span
@@ -127,28 +116,7 @@ function LockLine({
           <LockIcon /> {formatQty(hard)}
         </span>
       )}
-    </>
-  );
-  if (!onClick) {
-    return (
-      <span className={styles.reservedLine} title="reserved — your plans mean to use this">
-        {body}
-      </span>
-    );
-  }
-  return (
-    <button
-      type="button"
-      className={styles.reservedLine}
-      title="reserved — your plans mean to use this · click: boxes and claims"
-      aria-label="reserved — boxes and claims"
-      onClick={(e) => {
-        e.stopPropagation();
-        onClick();
-      }}
-    >
-      {body}
-    </button>
+    </span>
   );
 }
 
@@ -162,16 +130,16 @@ export function TierTable({
   headerLabel,
   headerLabelCompact,
   onCellClick,
-  onLockClick,
+  onTotalClick,
 }: {
   rows: TierTableRow[];
   headerLabel: string;
   /** shown below the $compact breakpoint instead of headerLabel */
   headerLabelCompact?: string;
   onCellClick?: (row: TierTableRow, tier: number) => void;
-  /** 043: the lock line becomes a button opening the row's claims —
-   * boxes and what the plans pin; `tier` null from the Total column */
-  onLockClick?: (row: TierTableRow, tier: number | null) => void;
+  /** the Total cell of a held row becomes clickable too (043: the
+   * claims dialog over every tier) */
+  onTotalClick?: (row: TierTableRow) => void;
 }) {
   const hasActions = rows.some((r) => r.actions !== undefined);
   return (
@@ -249,11 +217,7 @@ export function TierTable({
                             <span className={styles.q}>q{cell.qualityValue}</span>
                           )}
                           {cell.reserved !== undefined && cell.reserved > 0 && (
-                            <LockLine
-                              reserved={cell.reserved}
-                              hard={cell.hardReserved}
-                              onClick={onLockClick ? () => onLockClick(row, t) : undefined}
-                            />
+                            <LockLine reserved={cell.reserved} hard={cell.hardReserved} />
                           )}
                           {cell.trade && (() => {
                             const t = cell.trade;
@@ -300,13 +264,16 @@ export function TierTable({
                     </td>
                   );
                 })}
-                <td className={styles.total}>
+                <td
+                  className={styles.total}
+                  data-clickable={(onTotalClick !== undefined && row.total > 0) || undefined}
+                  onClick={onTotalClick && row.total > 0 ? () => onTotalClick(row) : undefined}
+                >
                   {row.total > 0 ? `${formatQty(row.total)} ${unitLabel}` : '—'}
                   {row.reservedTotal !== undefined && row.reservedTotal > 0 && (
                     <LockLine
                       reserved={round3(row.reservedTotal)}
                       hard={row.hardTotal !== undefined ? round3(row.hardTotal) : undefined}
-                      onClick={onLockClick ? () => onLockClick(row, null) : undefined}
                     />
                   )}
                 </td>

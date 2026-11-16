@@ -48,7 +48,7 @@ export function CraftingMaterialsView({
   const boxes = useHoldingBoxes().data;
   const name = (uuid: string) => locationsByUuid.get(uuid)?.name ?? '(unknown location)';
   const [editRow, setEditRow] = useState<CraftingMaterialRow | null>(null);
-  // 043: the lock line opens the claims dialog — boxes and what the
+  // 043: a held cell opens the claims dialog — boxes and what the
   // plans pin, per holding; tier null from the Total column
   const [claims, setClaims] = useState<{ row: CraftingMaterialRow; tier: number | null } | null>(null);
   const [cardMaterial, setCardMaterial] = useState<MaterialRow | null>(null);
@@ -100,18 +100,22 @@ export function CraftingMaterialsView({
             <TierTable
               headerLabel="Material"
               headerLabelCompact="Mat."
-              onCellClick={
-                onCellClick
-                  ? (row, tier) => {
-                      const r = groupRows.find((x) => x.material.uuid === row.key);
-                      if (r) onCellClick(r, tier);
-                    }
-                  : undefined
-              }
-              onLockClick={(row, tier) => {
+              onCellClick={(row, tier) => {
                 const r = groupRows.find((x) => x.material.uuid === row.key);
-                if (r) setClaims({ row: r, tier });
+                if (!r) return;
+                // the page may own the cell click (org inventory's
+                // per-member breakdown); otherwise it is the claims dialog
+                if (onCellClick) onCellClick(r, tier);
+                else if (r.entries.length > 0) setClaims({ row: r, tier });
               }}
+              onTotalClick={
+                onCellClick
+                  ? undefined
+                  : (row) => {
+                      const r = groupRows.find((x) => x.material.uuid === row.key);
+                      if (r && r.entries.length > 0) setClaims({ row: r, tier: null });
+                    }
+              }
               rows={groupRows.map((r) => ({
                 key: r.material.uuid,
                 header: (

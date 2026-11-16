@@ -1,5 +1,5 @@
 /**
- * 043: the claims dialog behind the lock line — one line per holding
+ * 043: the claims dialog behind a held cell — one line per holding
  * with its boxes, the lock (hard part loud), what the lock pins
  * (bound), what may leave and which boxes those are.
  */
@@ -62,12 +62,14 @@ function open(tierColumn = true) {
       allTiers={[]}
     />,
   );
-  const locks = screen.getAllByRole('button', { name: 'reserved — boxes and claims' });
-  fireEvent.click(tierColumn ? locks[0] : locks[locks.length - 1]);
+  // the table runs T7→T0 then Total: the held cells are T4, T2, Total
+  const cells = document.querySelectorAll('td[data-clickable]');
+  expect(cells).toHaveLength(3);
+  fireEvent.click(tierColumn ? cells[0] : cells[2]);
   return screen.getByRole('dialog', { name: 'boxes and claims' });
 }
 
-it('the lock on a tier cell opens that tier: boxes, lock, bound, free and the boxes that leave', () => {
+it('a held tier cell opens that tier: boxes, lock, bound, free and the boxes that leave', () => {
   const dlg = open();
   expect(dlg).toHaveTextContent('Gold · boxes and claims · T4');
   const rows = within(dlg).getAllByRole('row').slice(1); // header off
@@ -89,7 +91,7 @@ it('the lock on a tier cell opens that tier: boxes, lock, bound, free and the bo
   expect(within(dlg).queryByText('q500')).toBeNull(); // the other tier (T2) stays out
 });
 
-it('the lock in the Total column opens every tier', () => {
+it('the Total cell opens every tier', () => {
   const dlg = open(false);
   expect(dlg).toHaveTextContent('Gold · boxes and claims');
   expect(dlg).not.toHaveTextContent('· T4');

@@ -56,8 +56,8 @@ a full 2 SCU one, then read the kiosk) would confirm it.
      locked, and it is shown behind the lock, not on it: the lock line
      in the Materials table stays the exact number (user, 2026-11-16 —
      a "+0.019 bound" suffix beside "3.259 q874 🔒 0.31" made the cell
-     sprawl), and clicking it opens the **claims dialog** — one line
-     per holding of that tier (all tiers from the Total column) with
+     sprawl), and clicking the cell opens the **claims dialog** — one
+     line per holding of that tier (all tiers from the Total cell) with
      its boxes, the lock (hard part loud), bound, free, and the boxes
      that may leave.
    - **One primitive, both directions.** Splitting a holding's boxes

@@ -160,24 +160,6 @@ th.tierCol,
   }
 }
 
-// the lock line as a button (043: the door to the claims dialog) —
-// reads exactly like the plain line, underlines on hover
-button.reservedLine {
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-size: 0.72rem;
-  text-align: inherit;
-  cursor: pointer;
-
-  &:hover,
-  &:focus-visible {
-    text-decoration: underline;
-    outline: none;
-  }
-}
-
 // the hard part of the lock (pledged / org custody): filled danger
 // chip beside the soft number — this stock can't simply be overridden
 .hardChip {
@@ -194,6 +176,10 @@ button.reservedLine {
   text-align: right;
   font-weight: 600;
   white-space: nowrap;
+
+  &[data-clickable] {
+    cursor: pointer;
+  }
 }
 
 .actionsCol {
