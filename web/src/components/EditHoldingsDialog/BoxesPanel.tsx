@@ -5,11 +5,14 @@
  * rows and the summed quantity in one go (set_holding_boxes). A stale
  * chip appears when the holding's quantity no longer matches the
  * boxes: the description is what went stale, never the holding.
+ * "Copy" puts the boxes on the clipboard as chat text (boxesAsText),
+ * no dialog — the label says "Copied ✓" for a moment.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useHoldingBoxes, useSetHoldingBoxes } from '@/lib/api/boxes';
 import {
   CAPACITIES,
+  boxesAsText,
   fillIsFull,
   isStale,
   staleSince,
@@ -73,6 +76,12 @@ export function BoxesPanel({
   const stale = isStale(quantity, stored);
   const since = staleSince(rows);
   const busy = disabled || setBoxes.isPending;
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    await navigator.clipboard.writeText(boxesAsText(specs));
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1600);
+  };
 
   const patch = (i: number, p: Partial<Line>) =>
     setLines((prev) => prev.map((l, j) => (j === i ? { ...l, ...p } : l)));
@@ -181,6 +190,18 @@ export function BoxesPanel({
           <button type="button" className={styles.boxAdd} disabled={busy} onClick={add}>
             + box
           </button>
+          {lines.length > 0 && (
+            <button
+              type="button"
+              className={styles.boxAdd}
+              disabled={!valid}
+              title="copy the boxes as text — one line per content, biggest first"
+              aria-label={`copy boxes at ${place} as text`}
+              onClick={() => void copy()}
+            >
+              {copied ? 'Copied ✓' : 'Copy'}
+            </button>
+          )}
           <span className={styles.boxesTotal}>
             {lines.length > 0 && (total !== null ? `= ${formatQty(total)} SCU` : '—')}
           </span>

@@ -1,5 +1,6 @@
 import {
   CAPACITIES,
+  boxesAsText,
   boxesNote,
   describeBox,
   fillIsFull,
@@ -68,6 +69,25 @@ it('describeBox: full boxes say so, partials show the fill', () => {
   expect(describeBox({ capacity: 1, fill: 0.722, count: 1 })).toBe('1 × 1 SCU · 0.722');
   expect(fillIsFull({ capacity: 24, fill: 24 })).toBe(true);
   expect(fillIsFull({ capacity: 24, fill: 23.999 })).toBe(false);
+});
+
+it('boxesAsText: one line per content, biggest first, pieces summed across lines, WTS style', () => {
+  // the Stileron q681 screen (2026-11-17): eight box lines, six contents
+  const text = boxesAsText([
+    { capacity: 1, fill: 0.186, count: 1 },
+    { capacity: 2, fill: 2, count: 1 },
+    { capacity: 1, fill: 0.415, count: 1 },
+    { capacity: 1, fill: 1, count: 1 },
+    { capacity: 1, fill: 0.946, count: 1 },
+    { capacity: 1, fill: 1, count: 2 },
+    { capacity: 1, fill: 0.871, count: 1 },
+  ]);
+  expect(text).toBe(
+    ['2 SCU - 1 pcs', '1 SCU - 3 pcs', '0.946 SCU - 1 pcs', '0.871 SCU - 1 pcs', '0.415 SCU - 1 pcs', '0.186 SCU - 1 pcs'].join('\n'),
+  );
+  // content, not container: a 2 SCU box holding 1 joins the full 1 SCU boxes
+  expect(boxesAsText([{ capacity: 2, fill: 1, count: 1 }, { capacity: 1, fill: 1, count: 2 }])).toBe('1 SCU - 3 pcs');
+  expect(boxesAsText([])).toBe('');
 });
 
 it('groupBoxes: full boxes merge per size largest first; one partial keeps its fill, more become churn', () => {
