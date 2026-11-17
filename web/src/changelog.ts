@@ -37,6 +37,12 @@ export const CHANGELOG: ChangelogEntry[] = [
         ],
       },
       {
+        heading: 'Fleet',
+        items: [
+          'A ship card with a live share link carries the same link icon as the Lenses page: a click copies the link without opening the ship. A stopped share shows nothing.',
+        ],
+      },
+      {
         heading: 'Desktop',
         items: [
           'Refinery sync: when two panels of one screen are content-identical to one record still cooking, the refinery clock decides — the panel whose remaining time lands on the record\'s stored ETA (ten minutes of slack) is the continuation, a READY panel agrees with any ETA already past, and the order number is only the tiebreak after that.',

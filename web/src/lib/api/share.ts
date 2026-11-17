@@ -82,6 +82,23 @@ export function useShipShare(shipId: string | null) {
   });
 }
 
+/** every ship share of yours, live and stopped — the Fleet page marks
+ * the cards that have a live link */
+export function useShipShares() {
+  const userId = currentUserId();
+  return useQuery({
+    queryKey: queryKeys.fleetShares(userId),
+    queryFn: async (): Promise<ShipShareRow[]> => {
+      const r = await supabase
+        .from('fleet_share')
+        .select('ship_id, slug, created_at, snapshot_at, game_version_id, revoked_at')
+        .order('created_at');
+      if (r.error) throw new Error(r.error.message);
+      return r.data;
+    },
+  });
+}
+
 export interface ShareInput {
   shipId: string;
   versionId: number;
@@ -101,7 +118,7 @@ export function useShareShip() {
       return r.data as ShipShareRow;
     },
     onSuccess: (row) => {
-      void qc.invalidateQueries({ queryKey: queryKeys.fleetShare(userId, row.ship_id) });
+      void qc.invalidateQueries({ queryKey: queryKeys.fleetShares(userId) });
       void qc.invalidateQueries({ queryKey: queryKeys.sharedShip(row.slug) });
     },
   });
@@ -119,8 +136,7 @@ export function useStopSharing() {
         .eq('ship_id', shipId);
       if (r.error) throw new Error(r.error.message);
     },
-    onSuccess: (_d, shipId) =>
-      void qc.invalidateQueries({ queryKey: queryKeys.fleetShare(userId, shipId) }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.fleetShares(userId) }),
   });
 }
 

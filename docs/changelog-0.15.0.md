@@ -27,6 +27,12 @@
   since 0.14.0, when the icon joined a row grid that had no slot for
   it).
 
+## Fleet
+
+- A ship card with a live share link carries the same link icon as
+  the Lenses page's share rows: a click copies the link without
+  opening the ship. A stopped share shows nothing.
+
 ## Desktop
 
 - Refinery sync: when two panels of one screen are content-identical

@@ -104,6 +104,21 @@
   min-width: 0;
 }
 
+// the lens-style link icon: this ship has a live share, click copies it
+.shareIcon {
+  @include mixins.btn-ghost;
+
+  border: 0;
+  padding: 2px var(--space-1);
+  margin-inline-start: auto;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+
+  &:hover {
+    color: var(--accent);
+  }
+}
+
 // the optional title, in the model line's quieter voice
 .cardCustom {
   color: var(--text-secondary);
