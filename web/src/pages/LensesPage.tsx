@@ -50,13 +50,13 @@ import {
   useLensShares,
   useUpdateLensShare,
   type LensShareRow,
-  type SharedLensPayload,
 } from '@/lib/api/lensShare';
 import { displayMaterialName } from '@/lib/elementCodes';
 import {
   exposureToWtsRows,
   freeStock,
   materialsLensStock,
+  type LensExposure,
   type LensTraceStep,
 } from '@/lib/lensExposure';
 import { craftingFamilyFor, rawForMap } from '@/lib/materialFamily';
@@ -237,7 +237,7 @@ function ShareDialog({
   lensId,
   lensName,
   share,
-  payload,
+  exposure,
   versionId,
   recordedBuild,
   onClose,
@@ -245,7 +245,9 @@ function ShareDialog({
   lensId: number;
   lensName: string;
   share: LensShareRow | null;
-  payload: SharedLensPayload;
+  /** what the saved lens exposes now — the payload is built here, per
+   * the boxes switch (044) */
+  exposure: LensExposure;
   versionId: number | null;
   /** the owner's inventory patch (currentBuild) — stamped with every
    * payload write so the public footer can advertise the right patch */
@@ -264,6 +266,9 @@ function ShareDialog({
   const [live, setLive] = useState(share?.live ?? true);
   const [oneOff, setOneOff] = useState(share?.one_off ?? false);
   const [withDiscord, setWithDiscord] = useState(share ? share.discord_id !== null : true);
+  // 044: boxes on the public page — explicit opt-in, personal links only
+  const [withBoxes, setWithBoxes] = useState(share?.with_boxes ?? false);
+  const payload = rowsPayload(exposure.exposed, withBoxes ? exposure.trace : undefined);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [copied, setCopied] = useState(false);
   const burned = share !== null && share.consumed_at !== null;
@@ -294,6 +299,7 @@ function ShareDialog({
           discord: withDiscord && discord ? discord : null,
           versionId,
           recordedBuild,
+          withBoxes,
           payload,
         },
         { onSuccess: onClose },
@@ -307,6 +313,7 @@ function ShareDialog({
             description: desc.trim() || null,
             live,
             one_off: oneOff,
+            with_boxes: withBoxes,
             // on: refresh from the live identity (keep stored values
             // if the identity is gone) · off: scrub the contact
             ...(withDiscord
@@ -315,8 +322,10 @@ function ShareDialog({
                 : {}
               : { discord_id: null, discord_name: null }),
             // turning live off freezes the link at what the saved
-            // lens exposes right now
-            ...(share.live && !live
+            // lens exposes right now; flipping the boxes switch
+            // rewrites the payload the new way at once (a live link
+            // would catch up by itself, a snapshot never would)
+            ...((share.live && !live) || share.with_boxes !== withBoxes
               ? {
                   payload,
                   snapshot_at: new Date().toISOString(),
@@ -401,6 +410,21 @@ function ShareDialog({
             <span className={styles.switchKnob} />
           </span>
           one-off — burns after the first outside open
+        </label>
+        <label
+          className={styles.switchWrap}
+          title="visitors click any cell to see the boxes this lens releases, biggest first — for the ad that links here"
+        >
+          <input
+            type="checkbox"
+            className={styles.switchInput}
+            checked={withBoxes}
+            onChange={(e) => setWithBoxes(e.target.checked)}
+          />
+          <span className={styles.switchTrack}>
+            <span className={styles.switchKnob} />
+          </span>
+          boxes on the page — a click on any cell shows box availability
         </label>
         {(discord !== null || (share !== null && share.discord_id !== null)) && (
           <label
@@ -1146,7 +1170,7 @@ export function LensesPage() {
           lensId={selected.id}
           lensName={selected.name}
           share={shareEdit}
-          payload={rowsPayload(exposure.exposed)}
+          exposure={exposure}
           versionId={versionId}
           recordedBuild={currentBuild}
           onClose={() => {

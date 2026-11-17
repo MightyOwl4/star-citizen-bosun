@@ -8,20 +8,29 @@
  * snapshot is frozen; a one-off burns on this very read, so the
  * page says so out loud. Anonymous by design; the shared_lens RPC
  * is the only thing it asks the backend for besides the public
- * catalog snapshot.
+ * catalog snapshot. A link that opted in (044) carries its boxes:
+ * the page says "click on any cell" and a cell opens the box list.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
+import { BoxGlyph } from '@/components/EditHoldingsDialog/BoxGlyphs';
 import { Loading } from '@/components/Loading/Loading';
 import { TierTable } from '@/components/TierTable/TierTable';
 import { useItems, useMaterials } from '@/lib/api/crafting';
 import { useSharedLens } from '@/lib/api/lensShare';
-import { aggregateCraftingMaterials, useAllQualityTiers } from '@/lib/api/materials';
+import {
+  aggregateCraftingMaterials,
+  useAllQualityTiers,
+  type CraftingMaterialRow,
+} from '@/lib/api/materials';
+import { boxesAsText, describeBox, fillIsFull, type BoxSpec } from '@/lib/boxes';
 import { displayMaterialName } from '@/lib/elementCodes';
 import { fuzzyFilter, fuzzyScore, WORD_START_SCORE } from '@/lib/fuzzy';
 import { patchOf } from '@/lib/patch';
+import { tierIndexFor } from '@/lib/quality';
+import { formatQty } from '@/lib/quantity';
 import type { HoldingRow } from '@/types/materials';
 import styles from './SharedLensPage.module.scss';
 
@@ -53,6 +62,10 @@ export function SharedLensPage() {
   const [qMin, setQMin] = useState('');
   const [qMax, setQMax] = useState('');
   const [meaningfulOnly, setMeaningfulOnly] = useState(true);
+  // 044: the cell (or Total) whose boxes are open
+  const [boxesOpen, setBoxesOpen] = useState<{ row: CraftingMaterialRow; tier: number | null } | null>(
+    null,
+  );
 
   // the shared rows as synthetic location-less holdings — the same
   // conversion the Materials lens view makes
@@ -71,6 +84,11 @@ export function SharedLensPage() {
         updated_at: '',
       })),
     [bundle, materialsByUuid],
+  );
+  // 044: the boxes behind each synthetic holding (payload row), by its id
+  const boxesByHolding = useMemo(
+    () => new Map<number, BoxSpec[]>((bundle?.rows ?? []).map((r, i) => [-1 - i, r.boxes ?? []])),
+    [bundle],
   );
 
   const filteredHoldings = useMemo(() => {
@@ -152,6 +170,11 @@ export function SharedLensPage() {
     hour12: false,
   });
   const pinned = bundle.game_version;
+  const withBoxes = bundle.with_boxes === true;
+  const openBoxes = (rows: CraftingMaterialRow[], key: string | number, tier: number | null) => {
+    const row = rows.find((r) => r.material.uuid === key);
+    if (row) setBoxesOpen({ row, tier });
+  };
   // the OWNER'S inventory patch (their rolled profile, stamped with
   // the payload), clean of build noise; the dataset build is only a
   // name-resolution detail and stays in the tooltip
@@ -192,6 +215,11 @@ export function SharedLensPage() {
           <p className={styles.modeSnap}>
             <strong>Inventory snapshot!</strong> This snapshot was valid at {snapshotAt}{' '}
             {snapshotTime}.
+          </p>
+        )}
+        {withBoxes && (
+          <p className={styles.boxesNote}>
+            <strong>Boxes included</strong> — click on any cell for box availability.
           </p>
         )}
         {bundle.description && (
@@ -299,12 +327,23 @@ export function SharedLensPage() {
                       total: r.total,
                       unit: r.unit,
                     }))}
+                    onCellClick={withBoxes ? (r, tier) => openBoxes(groupRows, r.key, tier) : undefined}
+                    onTotalClick={withBoxes ? (r) => openBoxes(groupRows, r.key, null) : undefined}
                   />
                 </section>
               );
             })
           )}
         </section>
+      )}
+
+      {boxesOpen && (
+        <SharedBoxesDialog
+          row={boxesOpen.row}
+          tier={boxesOpen.tier}
+          boxesByHolding={boxesByHolding}
+          onClose={() => setBoxesOpen(null)}
+        />
       )}
 
       <p className={styles.foot}>
@@ -325,6 +364,122 @@ export function SharedLensPage() {
           </span>
         )}
       </p>
+    </div>
+  );
+}
+
+/**
+ * 044: behind a cell of a link that opted in — per exact quality the
+ * quantity this lens releases and its boxes, biggest first, in the
+ * WTS wording, with one Copy for the lot. A line without boxes says
+ * so: the owner never scanned them, or the description went stale.
+ */
+/** five rows or more go in two columns, the first column the longer one */
+function splitRows<T>(rows: T[]): T[][] {
+  if (rows.length < 5) return [rows];
+  const half = Math.ceil(rows.length / 2);
+  return [rows.slice(0, half), rows.slice(half)];
+}
+
+function SharedBoxesDialog({
+  row,
+  tier,
+  boxesByHolding,
+  onClose,
+}: {
+  row: CraftingMaterialRow;
+  tier: number | null;
+  boxesByHolding: Map<number, BoxSpec[]>;
+  onClose: () => void;
+}) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const name = displayMaterialName(row.material.name);
+  const unitLabel = row.unit === 'scu' ? 'SCU' : '×';
+  // one entry per exact quality: the payload is already aggregated
+  const lines = row.entries
+    .filter((e) => tier === null || (e.quality !== null && tierIndexFor(e.quality) === tier))
+    .map((e) => ({ e, boxes: boxesByHolding.get(e.holdingId) ?? [] }))
+    .sort((a, b) => (b.e.quality ?? -1) - (a.e.quality ?? -1));
+  const qLabel = (q: number | null) => (q === null ? 'no quality' : `q${q}`);
+  const text = lines
+    .map(
+      (l) =>
+        `${name} ${qLabel(l.e.quality)} — ${formatQty(l.e.quantity)} ${unitLabel}` +
+        (l.boxes.length > 0 ? `\n${boxesAsText(l.boxes)}` : ''),
+    )
+    .join('\n\n');
+  const copy = async () => {
+    await navigator.clipboard.writeText(text);
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1600);
+  };
+
+  return (
+    <div className={styles.overlay} onClick={onClose}>
+      <div
+        className={styles.dialog}
+        role="dialog"
+        aria-modal="true"
+        aria-label="box availability"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <header className={styles.dialogHeader}>
+          <h4 className={styles.dialogTitle}>
+            {name}
+            <span className={styles.dialogMeta}>
+              {' '}· box availability{tier !== null && ` · T${tier}`}
+            </span>
+          </h4>
+          <button
+            className={styles.copyBtn}
+            disabled={copied}
+            title="copy these lines as chat text"
+            onClick={() => void copy()}
+          >
+            {copied ? 'Copied ✓' : 'Copy'}
+          </button>
+          <button className={styles.close} title="close" onClick={onClose}>
+            ✕
+          </button>
+        </header>
+        {lines.map((l) => (
+          <section key={l.e.holdingId} className={styles.boxLine}>
+            <p className={styles.boxLineHead}>
+              {qLabel(l.e.quality)} · {formatQty(l.e.quantity)} {unitLabel}
+            </p>
+            {l.boxes.length > 0 ? (
+              // one glyph per box row, biggest first; only a partial box
+              // spells its fill after the glyph (a full one is its icon).
+              // A long list is cut in half into two columns side by side.
+              <div className={styles.boxCols}>
+                {splitRows([...l.boxes].sort((a, b) => b.capacity - a.capacity || b.fill - a.fill)).map(
+                  (col, c) => (
+                    <ul key={c} className={styles.boxRows}>
+                      {col.map((b, i) => (
+                        <li key={i} className={styles.boxRow} aria-label={describeBox(b)}>
+                          <span className={styles.boxCount}>{b.count > 1 ? `${b.count}×` : ''}</span>
+                          <BoxGlyph capacity={b.capacity} />
+                          <span className={styles.boxFill}>{fillIsFull(b) ? '' : formatQty(b.fill)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ),
+                )}
+              </div>
+            ) : (
+              <p className={styles.boxUnknown}>boxes not recorded — ask the owner</p>
+            )}
+          </section>
+        ))}
+      </div>
     </div>
   );
 }

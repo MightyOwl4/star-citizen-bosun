@@ -22,6 +22,7 @@ import { useCurrentBuild } from '@/lib/currentBuild';
 import { toRuleSpecs, useLenses } from '@/lib/api/lenses';
 import {
   rowsPayload,
+  samePayload,
   useLensShares,
   useUpdateLensShare,
   type LensShareRow,
@@ -60,24 +61,10 @@ function LiveShareSync({ shares }: { shares: LensShareRow[] }) {
     const stock = materialsLensStock(freeStock(holdings, reserved, boxes), materials, itemCommodity);
     return shares.flatMap((s) => {
       const specs = toRuleSpecs(lensData.rules, s.lens_id);
-      const payload = rowsPayload(
-        lensExposure(specs, stock, itemCommodity, categoryMap(materials)).exposed,
-      );
-      // field-by-field, never JSON.stringify: the stored side round-trips
-      // through jsonb, which reorders object keys (shipped as a PATCH
-      // every 2s per live link until 0.8.2)
-      const stored = s.payload?.rows ?? [];
-      const sameRows =
-        payload.rows.length === stored.length &&
-        payload.rows.every((r, i) => {
-          const o = stored[i];
-          return (
-            r.subject_uuid === o.subject_uuid &&
-            r.quality === o.quality &&
-            r.quantity === o.quantity &&
-            r.unit === o.unit
-          );
-        });
+      const exposure = lensExposure(specs, stock, itemCommodity, categoryMap(materials));
+      // 044: the boxes ride along only for a link that opted in
+      const payload = rowsPayload(exposure.exposed, s.with_boxes ? exposure.trace : undefined);
+      const sameRows = samePayload(payload, s.payload);
       // a patch roll must reach the link even when the rows survive it
       const samePatch = (s.recorded_build ?? '') === (currentBuild || '');
       return sameRows && samePatch ? [] : [{ id: s.id, payload }];
