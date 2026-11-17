@@ -167,6 +167,67 @@ export async function fetchDims(
   }
 }
 
+/** The image tables and the uuid → image_url map each one had in the
+ * latest complete version of the channel. */
+export const IMAGE_TABLES = ['materials', 'items', 'locations', 'vehicles'] as const;
+export type ImageTable = (typeof IMAGE_TABLES)[number];
+export type KnownImages = Record<ImageTable, Map<string, string>>;
+
+export function emptyKnownImages(): KnownImages {
+  return { materials: new Map(), items: new Map(), locations: new Map(), vehicles: new Map() };
+}
+
+/** uuid → image_url per table, from the latest complete version. */
+export async function loadKnownImages(pool: pg.Pool, channel: string): Promise<KnownImages> {
+  const out = emptyKnownImages();
+  for (const table of IMAGE_TABLES) {
+    const r = await pool.query(
+      `select uuid, image_url from ${table}
+        where game_version_id = (
+                select max(id) from game_versions
+                 where channel = $1 and status = 'complete')
+          and image_url is not null`,
+      [channel],
+    );
+    for (const x of r.rows) out[table].set(x.uuid as string, x.image_url as string);
+  }
+  return out;
+}
+
+/**
+ * The wiki's per-record image data comes and goes between builds: the
+ * 4.10.3 sync (2026-11-13) stored no image for 19 ships that had one
+ * in 4.10.2 — the L-22 among them — because the API answered
+ * `images: []` for them that day. An image belongs to the record, not
+ * to the build, so a record the wiki shows imageless keeps the image
+ * the previous complete version had. A record the wiki DOES picture
+ * takes the wiki's (possibly new) image as before. Returns how many
+ * images were carried, per table; the caller logs it loudly.
+ */
+export function carryForwardImages(
+  snapshot: Snapshot,
+  known: KnownImages,
+): Record<ImageTable, number> {
+  const carried: Record<ImageTable, number> = { materials: 0, items: 0, locations: 0, vehicles: 0 };
+  const fill = (
+    rows: Iterable<{ uuid: string; image_url: string | null }>,
+    table: ImageTable,
+  ): void => {
+    for (const r of rows) {
+      if (r.image_url) continue;
+      const prev = known[table].get(r.uuid);
+      if (!prev) continue;
+      r.image_url = prev;
+      carried[table] += 1;
+    }
+  };
+  fill(snapshot.materials.values(), 'materials');
+  fill(snapshot.items.values(), 'items');
+  fill(snapshot.locations, 'locations');
+  fill(snapshot.vehicles, 'vehicles');
+  return carried;
+}
+
 /** url → dims from the latest complete version of the channel. */
 export async function loadKnownImageDims(
   pool: pg.Pool,
