@@ -24,6 +24,32 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.15.0',
+    date: '2026-11-17',
+    title: 'Boxes on show',
+    sections: [
+      {
+        heading: 'Boxes',
+        items: [
+          'A personal share link can carry the boxes behind what the lens releases: the link dialog\'s new switch "boxes on the page" (off by default; flipping it on an existing link rewrites the link at once, and a live link keeps the boxes as current as its quantities). The shared page then says "Boxes included — click on any cell for box availability", and a held cell opens the boxes behind that tier (every quality from the Total cell): per exact quality, one glyph row per box size, biggest first, only a partial box spelling its fill, two columns when the list is long; a quality released by quantity says "boxes not recorded — ask the owner". Copy puts the lot on the clipboard as chat text. The boxes are the ones the lens actually frees, merged across places; an org link never carries boxes.',
+          'The boxes panel in the holding dialog has a Copy button: the boxes as chat text, one line per distinct content, biggest first, pieces summed across box lines ("2 SCU - 1 pcs"), for a WTS post or a marketplace ad.',
+        ],
+      },
+      {
+        heading: 'Desktop',
+        items: [
+          'Refinery sync: when two panels of one screen are content-identical to one record still cooking, the refinery clock decides — the panel whose remaining time lands on the record\'s stored ETA (ten minutes of slack) is the continuation, a READY panel agrees with any ETA already past, and the order number is only the tiebreak after that.',
+        ],
+      },
+      {
+        heading: 'Under the hood',
+        items: [
+          'Game-data sync: a record the wiki shows imageless keeps the previous complete version\'s image (4.10.3 had lost 19 ship images 4.10.2 had), with a warning in the sync log; a repair script restores them for a snapshot written before that.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.14.1',
     date: '2026-11-16',
     title: 'Out of the box',
