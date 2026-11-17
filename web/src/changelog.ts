@@ -33,6 +33,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         items: [
           'A personal share link can carry the boxes behind what the lens releases: the link dialog\'s new switch "boxes on the page" (off by default; flipping it on an existing link rewrites the link at once, and a live link keeps the boxes as current as its quantities). The shared page then says "Boxes included — click on any cell for box availability", and a held cell opens the boxes behind that tier (every quality from the Total cell): per exact quality, one glyph row per box size, biggest first, only a partial box spelling its fill, two columns when the list is long; a quality released by quantity says "boxes not recorded — ask the owner". Copy puts the lot on the clipboard as chat text. The boxes are the ones the lens actually frees, merged across places; an org link never carries boxes.',
           'The boxes panel in the holding dialog has a Copy button: the boxes as chat text, one line per distinct content, biggest first, pieces summed across box lines ("2 SCU - 1 pcs"), for a WTS post or a marketplace ad.',
+          'Fix: in the Sell dialog and the transfer box a boxed row\'s box icon has a column of its own, so its take and price fields line up with the unboxed rows instead of wrapping onto a second line (broken since 0.14.0).',
         ],
       },
       {

@@ -131,7 +131,8 @@
 
 .stockRow {
   display: grid;
-  grid-template-columns: 1fr 110px 90px;
+  // name · stock · box icon (043; a strip of chosen boxes may widen it) · take
+  grid-template-columns: 1fr 110px minmax(32px, max-content) 90px;
   gap: var(--space-2);
   align-items: center;
 

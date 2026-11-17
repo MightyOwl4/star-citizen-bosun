@@ -264,8 +264,9 @@ export function NewTransitDialog({
                       ? `${formatQty(Number(h.quantity))} SCU`
                       : `×${Number(h.quantity)}`}
                   </button>
-                  {/* 043: the one door — a boxed row loads whole boxes through the icon */}
-                  {specs && (
+                  {/* 043: the one door — a boxed row loads whole boxes through the icon;
+                      the column is always there so the inputs line up across rows */}
+                  {specs ? (
                     <BoxPicker
                       boxes={specs}
                       subject={
@@ -288,6 +289,8 @@ export function NewTransitDialog({
                         }));
                       }}
                     />
+                  ) : (
+                    <span aria-hidden />
                   )}
                   <input
                     className={bad ? styles.takeBad : styles.take}

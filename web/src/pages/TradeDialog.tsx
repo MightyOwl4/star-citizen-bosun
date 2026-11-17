@@ -741,8 +741,9 @@ export function TradeDialog({
                     >
                       {r.unit === 'scu' ? `${formatQty(r.available)} SCU` : `×${formatQty(r.available)}`}
                     </button>
-                    {/* 043: the one door — a boxed row hands over whole boxes through the icon */}
-                    {specs && (
+                    {/* 043: the one door — a boxed row hands over whole boxes through the icon;
+                        the column is always there so the inputs line up across rows */}
+                    {specs ? (
                       <BoxPicker
                         boxes={specs}
                         subject={
@@ -762,6 +763,8 @@ export function TradeDialog({
                           setTake(next.length > 0 ? formatQty(sumBoxes(next)) : '');
                         }}
                       />
+                    ) : (
+                      <span aria-hidden />
                     )}
                     <input
                       className={badTake ? styles.inputBad : styles.input}
