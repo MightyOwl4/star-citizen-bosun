@@ -51,6 +51,25 @@ export function staleSince(rows: readonly HoldingBoxRow[]): string | null {
   return latest;
 }
 
+/**
+ * The boxes as chat text, in the spirit of the WTS post: one line per
+ * distinct content, biggest first, pieces summed across box lines —
+ * "2 SCU - 1 pcs". A buyer cares what is in the box, so lines group
+ * by fill, not by capacity (a full 1 SCU box and a 2 SCU box at 1 are
+ * one line).
+ */
+export function boxesAsText(rows: readonly BoxSpec[]): string {
+  const pcs = new Map<number, number>();
+  for (const b of rows) {
+    const fill = round3(b.fill);
+    pcs.set(fill, (pcs.get(fill) ?? 0) + b.count);
+  }
+  return [...pcs.entries()]
+    .sort((a, b) => b[0] - a[0])
+    .map(([fill, n]) => `${formatQty(fill)} SCU - ${n} pcs`)
+    .join('\n');
+}
+
 /** null when the box is sound, else the reason it is not (the same
  * three rules set_holding_boxes enforces — the UI says it first) */
 export function validateBox(b: BoxSpec): string | null {

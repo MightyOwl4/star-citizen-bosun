@@ -265,3 +265,115 @@
     color: var(--accent);
   }
 }
+
+// 044: the boxes note under the mode line, and the dialog behind a cell
+.boxesNote {
+  composes: modeNote;
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+
+  strong {
+    color: var(--accent);
+  }
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background: rgb(0 0 0 / 0.45);
+}
+
+.dialog {
+  @include mixins.panel;
+
+  width: min(92vw, 520px);
+  max-height: 78vh;
+  overflow-y: auto;
+  box-shadow: var(--shadow-pop);
+}
+
+.dialogHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.dialogTitle {
+  flex: 1;
+  font-size: 1.05rem;
+  margin: 0;
+}
+
+.dialogMeta {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.copyBtn {
+  composes: clearBtn;
+}
+
+.close {
+  background: transparent;
+  color: var(--text-secondary);
+  border: 0;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--danger);
+  }
+}
+
+.boxLine {
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--border);
+}
+
+.boxLineHead {
+  margin: 0 0 var(--space-1);
+  font-weight: 600;
+}
+
+.boxCols {
+  display: flex;
+  gap: var(--space-4);
+  margin-top: var(--space-1);
+}
+
+.boxRows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 1.1rem;
+}
+
+.boxRow {
+  display: grid;
+  grid-template-columns: 2.4em auto 1fr;
+  column-gap: var(--space-2);
+  align-items: center;
+  padding: 1px 0;
+}
+
+.boxCount,
+.boxFill {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.boxCount {
+  text-align: right;
+}
+
+.boxUnknown {
+  margin: 0;
+  color: var(--text-secondary);
+  font-style: italic;
+}

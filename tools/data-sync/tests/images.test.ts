@@ -1,11 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   MAX_IMAGE_BYTES,
+  carryForwardImages,
+  emptyKnownImages,
   fetchDims,
   imageUrlAllowed,
   parseImageDims,
   readCapped,
 } from '../src/images.ts';
+import type { Snapshot } from '../src/normalize.ts';
 
 const bytes = (...parts: Array<number[] | string>): Uint8Array => {
   const flat: number[] = [];
@@ -150,5 +153,50 @@ describe('fetchDims', () => {
     );
     expect(await fetchDims('https://media.starcitizen.tools/f/f0/x.png', fetchImpl)).toBeNull();
     expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('carryForwardImages', () => {
+  const L22 = 'df2166dd-70ba-4b10-90ee-bb2ae203b3e8';
+  const L22_IMG = 'https://media.starcitizen.tools/thumb/4/4a/L-22.jpg/600px-L-22.jpg.webp';
+  const snapshotWith = (vehicles: Array<{ uuid: string; image_url: string | null }>) =>
+    ({
+      materials: new Map([['m1', { uuid: 'm1', image_url: null }]]),
+      items: new Map([['i1', { uuid: 'i1', image_url: 'https://x/i1-new.png' }]]),
+      locations: [{ uuid: 'l1', image_url: null }],
+      vehicles,
+    }) as unknown as Snapshot;
+
+  it('keeps the previous image for a record the wiki shows imageless, and only then', () => {
+    // 4.10.3 (2026-11-13): the API answered images: [] for the L-22
+    // while 4.10.2 pictured it; the Caterpillar got its image back
+    const known = emptyKnownImages();
+    known.vehicles.set(L22, L22_IMG);
+    known.vehicles.set('cat', 'https://x/cat-old.png');
+    known.items.set('i1', 'https://x/i1-old.png');
+    const s = snapshotWith([
+      { uuid: L22, image_url: null },
+      { uuid: 'cat', image_url: 'https://x/cat-new.png' },
+      { uuid: 'brand-new', image_url: null },
+    ]);
+    expect(carryForwardImages(s, known)).toEqual({ materials: 0, items: 0, locations: 0, vehicles: 1 });
+    expect(s.vehicles.map((v) => v.image_url)).toEqual([L22_IMG, 'https://x/cat-new.png', null]);
+    expect(s.items.get('i1')?.image_url).toBe('https://x/i1-new.png'); // the wiki's wins
+  });
+
+  it('covers every image table and counts per table', () => {
+    const known = emptyKnownImages();
+    known.materials.set('m1', 'https://x/m1.png');
+    known.locations.set('l1', 'https://x/l1.png');
+    const s = snapshotWith([]);
+    expect(carryForwardImages(s, known)).toEqual({ materials: 1, items: 0, locations: 1, vehicles: 0 });
+    expect(s.materials.get('m1')?.image_url).toBe('https://x/m1.png');
+    expect(s.locations[0].image_url).toBe('https://x/l1.png');
+  });
+
+  it('is a no-op without a previous version', () => {
+    const s = snapshotWith([{ uuid: L22, image_url: null }]);
+    expect(carryForwardImages(s, emptyKnownImages())).toEqual({ materials: 0, items: 0, locations: 0, vehicles: 0 });
+    expect(s.vehicles[0].image_url).toBeNull();
   });
 });

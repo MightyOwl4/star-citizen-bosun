@@ -13,6 +13,11 @@ yield buckets AND their yield values, both fixed for a physical order
 - same number but ZERO content overlap         -> different physical
   order that inherited the number -> new record, never a merge
 - no match at all                              -> new record
+- two panels of one screen claim the same live record (a new order
+  that is content-identical to one still cooking, 2026-11-17)
+  -> the refinery clock decides: the panel whose remaining time
+  lands on the record's stored ETA is the continuation; the order
+  number is only the tiebreak after that (numbers are inherited)
 
 Pushes run as the signed-in user (feature 006): access token in the
 Authorization header, rows keyed to their auth id — RLS enforces both.
@@ -28,6 +33,31 @@ from bosun.extract.models import RefineryScreen, WorkOrderPanel
 from bosun.sync.client import LOGIN_HINT, rest_client
 
 Key = tuple[str, int]
+
+# the refinery clock runs in real time, so a live record's stored ETA
+# and a panel's remaining time agree to the minute on a true
+# recapture; this is the slack for OCR and minute rounding
+ETA_TOLERANCE = timedelta(minutes=10)
+
+
+def _eta_agrees(
+    order_eta: str | None, captured_at: datetime, remaining_s: int | None
+) -> bool:
+    """Does the panel's remaining time land on the record's ETA?
+    A READY panel (remaining 0) agrees with any ETA already in the
+    past — the order finished whenever it finished."""
+    if order_eta is None or remaining_s is None:
+        return False
+    try:
+        stored = datetime.fromisoformat(order_eta)
+    except ValueError:
+        return False
+    if stored.tzinfo is None:
+        stored = stored.replace(tzinfo=UTC)
+    if remaining_s <= 0:
+        return stored <= captured_at + ETA_TOLERANCE
+    expected = captured_at + timedelta(seconds=remaining_s)
+    return abs(expected - stored) <= ETA_TOLERANCE
 
 
 def _panel_keys(panel: WorkOrderPanel) -> dict[Key, dict]:
@@ -52,9 +82,11 @@ def _accept_score(
     rows: dict[Key, int | None],
     order: dict,
     fp: dict[Key, int | None],
-) -> tuple[int, bool] | None:
-    """(overlap, same_number) when this order is an acceptable match
-    for the panel, else None.
+    remaining_s: int | None = None,
+    captured_at: datetime | None = None,
+) -> tuple[int, bool, bool] | None:
+    """(overlap, eta_agrees, same_number) when this order is an
+    acceptable match for the panel, else None.
 
     Rules, each learned from live data loss:
     - yield VALUES are part of identity (user rule 2026-07-19): an
@@ -77,6 +109,12 @@ def _accept_score(
       duplicate the operator deletes; a false skip is silent data
       loss. (Ratio >= 0.75 misfired live 2026-07-20: two new orders
       were swallowed by the weekend's transferred ones.)
+    - the score ranks the ETA agreement ABOVE the number: when two
+      panels compete for one live record (a new order identical in
+      content to one still cooking) the terminal has renumbered the
+      old one, so the inherited number points at the wrong panel;
+      the refinery clock does not lie. Neither term ever rejects —
+      a misread timer is noise, not evidence.
     """
     shared = rows.keys() & fp.keys()
     for k in shared:
@@ -91,6 +129,11 @@ def _accept_score(
     )
     if same_no and overlap == 0 and rows and fp:
         return None  # the number was inherited by a different order
+    eta_ok = (
+        not transferred
+        and captured_at is not None
+        and _eta_agrees(order.get("eta"), captured_at, remaining_s)
+    )
     if transferred:
         accept = (
             len(rows) > 0
@@ -106,26 +149,34 @@ def _accept_score(
             or (same_no and overlap >= 1)
             or (overlap >= 1 and min(len(rows), len(fp)) == 1)
         )
-    return (overlap, same_no) if accept else None
+    return (overlap, eta_ok, same_no) if accept else None
 
 
 def _assign(
-    panels: list[tuple[int | None, dict[Key, int | None]]],
+    panels: list[tuple[int | None, dict[Key, int | None], int | None]],
     orders: list[dict],
     fingerprints: dict[int, dict[Key, int | None]],
+    captured_at: datetime | None = None,
 ) -> dict[int, dict]:
     """Panel index -> matched order, each order claimed at most ONCE.
 
     Panels on one screen are distinct physical orders by definition —
     greedy per-panel matching let two panels merge into the same
     record live (a big order sharing one tier bucket with its small
-    neighbour). Best evidence claims first, globally.
+    neighbour). Best evidence claims first, globally: overlap, then
+    the refinery clock (remaining time vs the stored ETA), then the
+    on-screen number.
     """
-    candidates: list[tuple[tuple[int, bool], int, dict]] = []
-    for i, (panel_no, rows) in enumerate(panels):
+    candidates: list[tuple[tuple[int, bool, bool], int, dict]] = []
+    for i, (panel_no, rows, remaining_s) in enumerate(panels):
         for order in orders:
             score = _accept_score(
-                panel_no, rows, order, fingerprints.get(order["id"], {})
+                panel_no,
+                rows,
+                order,
+                fingerprints.get(order["id"], {}),
+                remaining_s,
+                captured_at,
             )
             if score is not None:
                 candidates.append((score, i, order))
@@ -178,7 +229,7 @@ def push_screen(
             params={
                 "user_id": f"eq.{user_id}",
                 "location_uuid": f"eq.{screen.station.value}",
-                "select": "id,order_number,status,updated_at",
+                "select": "id,order_number,status,updated_at,eta",
             },
         )
         resp.raise_for_status()
@@ -223,11 +274,16 @@ def push_screen(
             resolved.append((panel, rows))
         assignment = _assign(
             [
-                (panel.order_no.value, {k: r["yield_cscu"] for k, r in rows.items()})
+                (
+                    panel.order_no.value,
+                    {k: r["yield_cscu"] for k, r in rows.items()},
+                    0 if panel.completed else panel.time_remaining_s.value,
+                )
                 for panel, rows in resolved
             ],
             existing,
             fingerprints,
+            captured_at,
         )
         for i, (panel, rows) in enumerate(resolved):
             matched = assignment.get(i)

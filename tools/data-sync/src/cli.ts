@@ -31,7 +31,12 @@ import {
   mergeCatalogItems,
 } from './normalize.ts';
 import { applyMigrations, makePool, noopIfComplete, type Channel, type Trigger } from './db.ts';
-import { loadKnownImageDims, measureImages } from './images.ts';
+import {
+  carryForwardImages,
+  loadKnownImageDims,
+  loadKnownImages,
+  measureImages,
+} from './images.ts';
 import { writeSnapshot } from './db.ts';
 import { extractCrafting, fetchScmdbCrafting } from './scmdb.ts';
 
@@ -250,8 +255,22 @@ if (scmdbUnavailable) {
   }
 }
 
+// The wiki's image data comes and goes per record between builds
+// (4.10.3 lost 19 ship images that 4.10.2 had); a record the wiki shows
+// imageless keeps the previous complete version's image.
+const carried = carryForwardImages(snapshot, await loadKnownImages(pool, channel));
+const carriedTotal = Object.values(carried).reduce((a, b) => a + b, 0);
+if (carriedTotal > 0) {
+  console.warn(
+    `[sync] WARNING: the wiki returned no image for ${carriedTotal} records that had one — ` +
+      `carried forward from the previous version (materials ${carried.materials}, ` +
+      `items ${carried.items}, locations ${carried.locations}, vehicles ${carried.vehicles})`,
+  );
+}
+
 // image mime + dimensions: previous version's measurements are
-// reused, only new URLs cost a header-bytes request
+// reused, only new URLs cost a header-bytes request (a carried
+// image is a known URL, so it costs nothing)
 const knownDims = await loadKnownImageDims(pool, channel);
 const measured = await measureImages(snapshot, knownDims);
 console.log(

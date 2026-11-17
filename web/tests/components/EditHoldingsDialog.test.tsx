@@ -147,6 +147,21 @@ it('the Boxes disclosure appears on SCU material lines only, and reads the store
   expect(screen.queryByText('Boxes')).toBeNull();
 });
 
+it('Copy puts the boxes on the clipboard as chat text, straight away, and says so for a moment', async () => {
+  const writeText = vi.fn(async () => {});
+  Object.assign(navigator, { clipboard: { writeText } });
+  boxesApi.data = new Map([[1, [box({ count: 3 }), box({ id: 2, capacity_scu: 1, fill_scu: 0.722 })]]]);
+  render(
+    <EditHoldingsDialog title="Iron" holdings={[{ ...IRON[0], quantity: 12.722 }]} allowQuality allowBoxes qualityOptions={[900, 874]} onClose={() => {}} />,
+  );
+  const copy = screen.getByRole('button', { name: 'copy boxes at Everus Harbor as text' });
+  expect(copy).toHaveTextContent('Copy');
+  fireEvent.click(copy);
+  expect(writeText).toHaveBeenCalledWith('4 SCU - 3 pcs\n0.722 SCU - 1 pcs');
+  expect(await screen.findByText('Copied ✓')).toBeInTheDocument();
+  expect(screen.queryByRole('dialog', { name: /copy/i })).toBeNull(); // no confirmation box
+});
+
 it('a holding that moved on after its boxes were written shows the stale chip with both numbers', () => {
   boxesApi.data = new Map([[1, [box({ count: 3 }), box({ id: 2, capacity_scu: 1, fill_scu: 0.722, written_at: '2026-11-10T09:00:00Z' })]]]);
   render(

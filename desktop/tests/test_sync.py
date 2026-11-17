@@ -38,13 +38,16 @@ def row(material_uuid: str, quality: int, yield_cscu: int) -> MaterialRow:
     )
 
 
-def panel(order_no: int, rows: list[MaterialRow]) -> WorkOrderPanel:
+def panel(
+    order_no: int, rows: list[MaterialRow], remaining_s: int | None = None
+) -> WorkOrderPanel:
+    """A COMPLETED panel by default; `remaining_s` makes it a cooking one."""
     return WorkOrderPanel(
         order_no=ok(order_no),
         rows=rows,
         total_yield_cscu=ok(float(sum(r.yield_cscu.value for r in rows))),
-        time_remaining_s=ok(0),
-        completed=True,
+        time_remaining_s=ok(remaining_s or 0),
+        completed=remaining_s is None,
     )
 
 
@@ -87,9 +90,9 @@ class FakeRest:
         raise AssertionError(f"unexpected request: {request.method} {request.url}")
 
 
-def push(rest: FakeRest, s: RefineryScreen) -> dict[str, int]:
+def push(rest: FakeRest, s: RefineryScreen, captured_at: datetime | None = None) -> dict[str, int]:
     return push_screen(s, "https://x.test", "key", auth_token="tok", user_id=USER,
-                       transport=httpx.MockTransport(rest.handler))
+                       captured_at=captured_at, transport=httpx.MockTransport(rest.handler))
 
 
 def test_transferred_content_is_skipped_on_recapture():
@@ -350,6 +353,70 @@ def test_panels_of_one_screen_claim_distinct_orders():
     patched = sorted(p[0] for p in rest.order_patches)
     assert patched == ["eq.2", "eq.3"]       # exact matches merge in place
     assert [p["order_number"] for p in rest.order_posts] == [4]  # 4 is NEW
+
+
+def test_refinery_clock_decides_between_content_twins():
+    # 2026-11-17: order #3 (Stileron q330) still cooking; two finished
+    # orders collected, so the terminal renumbers it #1 — and a NEW
+    # #3 with the very same single row and yield lands behind it. Both
+    # panels match the old record; the inherited number points at the
+    # wrong one. The stored ETA (1h43m out) picks the real continuation.
+    now = datetime(2026, 11, 17, 12, 0, tzinfo=UTC)
+    rest = FakeRest(
+        orders=[{
+            "id": 7, "order_number": 3, "status": "processing",
+            "eta": (now + timedelta(hours=1, minutes=43)).isoformat(),
+        }],
+        yields=[{"order_id": 7, "material_uuid": STILERON, "quality": 330, "yield_cscu": 1713}],
+    )
+    counts = push(rest, screen(
+        panel(1, [row(STILERON, 330, 1713)], remaining_s=(1 * 60 + 43) * 60 + 20),
+        panel(3, [row(STILERON, 330, 1713)], remaining_s=(16 * 60 + 57) * 60),
+    ), captured_at=now)
+    assert counts["orders"] == 2
+    assert rest.order_patches == [("eq.7", {
+        "captured_at": now.isoformat(),
+        "eta": (now + timedelta(hours=1, minutes=43, seconds=20)).isoformat(),
+        "updated_at": now.isoformat(),
+        "order_number": 1,                                      # adopted
+    })]
+    assert [p["order_number"] for p in rest.order_posts] == [3]  # the twin is NEW
+    assert [y["order_id"] for y in rest.yield_posts] == [7, 101]
+
+
+def test_refinery_clock_ready_panel_agrees_with_any_past_eta():
+    # a READY panel shows no timer; it is the continuation of a record
+    # whose ETA has passed, however long ago — the cooking twin is new
+    now = datetime(2026, 11, 17, 12, 0, tzinfo=UTC)
+    rest = FakeRest(
+        orders=[{
+            "id": 7, "order_number": 2, "status": "processing",
+            "eta": (now - timedelta(hours=5)).isoformat(),
+        }],
+        yields=[{"order_id": 7, "material_uuid": STILERON, "quality": 330, "yield_cscu": 1713}],
+    )
+    push(rest, screen(
+        panel(2, [row(STILERON, 330, 1713)], remaining_s=3 * 3600),  # same number, cooking
+        panel(1, [row(STILERON, 330, 1713)]),                        # ready
+    ), captured_at=now)
+    assert [p[0] for p in rest.order_patches] == ["eq.7"]
+    assert rest.order_patches[0][1]["order_number"] == 1
+    assert [p["order_number"] for p in rest.order_posts] == [2]
+
+
+def test_without_an_eta_the_number_still_breaks_the_tie():
+    # legacy records (eta null) fall back to the on-screen number
+    now = datetime(2026, 11, 17, 12, 0, tzinfo=UTC)
+    rest = FakeRest(
+        orders=[{"id": 7, "order_number": 3, "status": "processing", "eta": None}],
+        yields=[{"order_id": 7, "material_uuid": STILERON, "quality": 330, "yield_cscu": 1713}],
+    )
+    push(rest, screen(
+        panel(1, [row(STILERON, 330, 1713)], remaining_s=6000),
+        panel(3, [row(STILERON, 330, 1713)], remaining_s=60000),
+    ), captured_at=now)
+    assert rest.order_patches[0][1]["order_number"] == 3
+    assert [p["order_number"] for p in rest.order_posts] == [1]
 
 
 def test_yield_value_conflict_is_a_hard_reject():

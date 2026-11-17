@@ -11,6 +11,7 @@
     "sync:prices": "tsx scripts/sync-prices.mts",
     "sync:market": "tsx scripts/sync-market.mts",
     "migrate": "tsx scripts/apply-migrations.mts",
+    "polyfill:images": "tsx scripts/polyfill-images.mts",
     "test": "vitest",
     "test:run": "vitest run",
     "typecheck": "tsc --noEmit"

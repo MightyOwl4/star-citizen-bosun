@@ -100,6 +100,102 @@ Rules that follow:
   measuring in the pilot; on 16 GB the accuracy tier is simply off
   while the game runs, and only the budget tier is on the table.
 
+## GPU scheduling priority during a burst (parked 2026-11-17)
+
+*The user's ask: while Bosun reads a kiosk the player is waiting
+anyway, so steal GPU time from the game for those seconds and bring
+in-game helper reads closer to dry-run speed. Frame limiting is not
+an option at 5K2K — the 5090 sits at 99% in every modern game.*
+
+**Process priority is a CPU knob and the helper is GPU-bound.** Bosun
+sets no priority on anything today (the OCR docstring's "below-normal"
+is an intention, not code), and ollama's runner is a process we do not
+launch. Raising CPU class would only touch ollama's image
+preprocessing and Bosun's own PNG encode / OCR pass, not the vision
+encoder and the ~4.3k-token image prefill, which is where the burst
+lives. A 9800X3D is not the bottleneck.
+
+**The GPU equivalent exists:** Windows keeps a per-process *GPU*
+scheduling priority class, separate from the CPU class — gdi32's
+`D3DKMTSetProcessSchedulingPriorityClass(HANDLE, class)` with classes
+IDLE … REALTIME (0–5). It takes any process handle and applies
+immediately. Process Lasso's "GPU priority" is this call.
+
+**Verified on the user's machine (2026-11-17, unelevated):** ollama's
+actual model process is `llama-server.exe`, a child of `ollama serve`
+(not `ollama.exe`). From a plain user-mode script, setting REALTIME
+and HIGH on it both returned STATUS_SUCCESS and read back as set;
+restoring NORMAL worked. No privilege needed, no admin. The game's
+process is never opened — only ollama's runner changes class, and
+only for the burst.
+
+**What the measurements say** (Bitsum, 60 s runs, foreground 3D vs
+background compute, RTX 5060 Ti and GTX 1650):
+
+- the classes do nothing unless **hardware-accelerated GPU scheduling
+  (HAGS) is on** — with it off, not even Realtime moved anything;
+- with HAGS on, **High and Below Normal changed nothing**; **Realtime**
+  was the only class that bit, and it left the other process ~1% of
+  its throughput; Idle on the background compute job helped the
+  foreground app (76% → 91% of solo speed);
+- changes to running processes took effect immediately on the newer
+  card.
+
+So the usable setting is Realtime for the burst and Normal after,
+and it will look like a ~20 s freeze of the game, not a stutter —
+acceptable at a kiosk, which is the only place the helper runs. The
+user's registry has no `HwSchMode` value (driver default; dxdiag does
+not report it): check Settings › System › Display › Graphics ›
+Default graphics settings before testing.
+
+**Design when woken up:**
+
+- `helper.gpu_priority` in config: `off` (default) | `realtime`.
+  Nothing else is worth a value.
+- Finding the runner: the child of the `ollama serve` process whose
+  image name starts with `llama-server`; re-resolved per burst (ollama
+  respawns it on model swaps). llama.cpp-server / LM Studio users run
+  the server directly — then it is the process listening on the
+  configured port, or simply unsupported in v1.
+- Set at the start of the helper read, restore NORMAL in a `finally`
+  — a crash mid-burst must not leave the game starved. Log both
+  NTSTATUS values into the scan sidecar.
+- Never touch the game's process (EULA posture): the inverse trick,
+  dropping the *game* to Idle, is off the table, and anti-cheat
+  blocks it anyway.
+
+**Test protocol (an evening, no code needed for step 1):**
+
+1. Baseline: five dry-run helper reads and five in-game kiosk reads
+   with the switch off; the scan log's `helper … s` column is the
+   number.
+2. Set the runner to Realtime by hand with the probe below, repeat
+   the five in-game reads, restore Normal. If nothing moves, check
+   HAGS, flip it on, reboot, repeat once.
+3. Only if step 2 shows a real gap closing does the config switch
+   get built. If Realtime starves the game in a way that feels
+   wrong at the kiosk, the answer is "no" and this section stays as
+   the record.
+
+```python
+# probe: read / set / restore the GPU class of ollama's runner (user-mode)
+import ctypes, ctypes.wintypes as w, subprocess
+gdi, k32 = ctypes.WinDLL("gdi32"), ctypes.WinDLL("kernel32")
+Get, Set = gdi.D3DKMTGetProcessSchedulingPriorityClass, gdi.D3DKMTSetProcessSchedulingPriorityClass
+Get.argtypes, Set.argtypes = [w.HANDLE, ctypes.POINTER(ctypes.c_int)], [w.HANDLE, ctypes.c_int]
+pid = int(subprocess.check_output(["powershell", "-NoProfile", "-Command",
+    "(Get-CimInstance Win32_Process -Filter \"Name = 'llama-server.exe'\").ProcessId"]).strip())
+h = k32.OpenProcess(0x0200 | 0x1000, False, pid)        # SET_INFORMATION | QUERY_LIMITED
+cur = ctypes.c_int(-1); Get(h, ctypes.byref(cur)); print("was", cur.value)
+print("set REALTIME ->", hex(Set(h, 5) & 0xFFFFFFFF))  # 5 = REALTIME, 2 = NORMAL
+input("scan now; Enter restores"); print("restore ->", hex(Set(h, cur.value) & 0xFFFFFFFF))
+```
+
+Sources: Microsoft Learn (d3dkmthk `D3DKMTSetProcessSchedulingPriorityClass`,
+`D3DKMT_SCHEDULINGPRIORITYCLASS`), bitsum.com/?p=986585 ("GPU
+Priorities"), Level1Techs "DXGI Capture Performance" (Looking Glass
+host raised above the foreground app with the same call).
+
 ## Candidate models by role (verify licenses per model when building)
 
 | Role | Class | Q4 footprint |

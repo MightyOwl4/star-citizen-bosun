@@ -9,7 +9,8 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { makeSlug } from '@/lib/api/share';
-import type { ExposureLine } from '@/lib/lensExposure';
+import { mergeBoxes, type BoxSpec } from '@/lib/boxes';
+import type { ExposureLine, LensRowTrace } from '@/lib/lensExposure';
 import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
 import { supabase } from '@/lib/supabase/client';
@@ -25,6 +26,10 @@ export interface SharedLensPayload {
     quality: number | null;
     quantity: number;
     unit: 'scu' | 'count';
+    /** 044: the boxes this lens releases behind the line, merged
+     * across the holdings of the subject + quality — personal links
+     * that opted in only, absent otherwise */
+    boxes?: BoxSpec[];
   }>;
 }
 
@@ -47,6 +52,9 @@ export interface LensShareRow {
   /** the owner's inventory patch at the last payload write (00067) —
    * the holdings idiom, NOT the dataset build */
   recorded_build: string | null;
+  /** 044: the payload rows carry their boxes and the public page
+   * offers them on click (personal links only) */
+  with_boxes: boolean;
   created_at: string;
 }
 
@@ -68,6 +76,8 @@ export interface SharedLens extends SharedLensPayload {
   discord: { id: string; name: string } | null;
   /** the owner's inventory patch (00067) — what the footer advertises */
   recorded_build: string | null;
+  /** 044: the rows carry boxes; the page says "click any cell" */
+  with_boxes: boolean;
   snapshot_at: string;
   game_version: { id: number; channel: string; build: string } | null;
 }
@@ -76,19 +86,63 @@ export function lensShareUrl(slug: string): string {
   return `${window.location.origin}/l/${slug}`;
 }
 
-export function rowsPayload(exposed: ExposureLine[]): SharedLensPayload {
+/**
+ * Exposure lines → the payload. With the exposure's trace (044) every
+ * line also carries the boxes the lens releases for it, merged across
+ * the holdings behind the aggregated line — omitted where there are
+ * none. Org call sites never pass a trace.
+ */
+export function rowsPayload(exposed: ExposureLine[], trace?: LensRowTrace[]): SharedLensPayload {
+  const lineKey = (subject: string, quality: number | null, unit: string) =>
+    `${subject}:${quality ?? 'x'}:${unit}`;
+  const boxesByLine = new Map<string, BoxSpec[]>();
+  for (const t of trace ?? []) {
+    if (!t.boxes || t.boxes.exposed.length === 0) continue;
+    const key = lineKey(t.row.subjectUuid, t.row.quality, t.row.unit);
+    boxesByLine.set(key, mergeBoxes(boxesByLine.get(key) ?? [], t.boxes.exposed));
+  }
   return {
-    rows: exposed.map((l) => ({
-      subject_uuid: l.subjectUuid,
-      quality: l.quality,
-      quantity: l.quantity,
-      unit: l.unit,
-    })),
+    rows: exposed.map((l) => {
+      const boxes = boxesByLine.get(lineKey(l.subjectUuid, l.quality, l.unit));
+      return {
+        subject_uuid: l.subjectUuid,
+        quality: l.quality,
+        quantity: l.quantity,
+        unit: l.unit,
+        ...(boxes ? { boxes } : {}),
+      };
+    }),
   };
 }
 
+/** field-by-field, never JSON.stringify: the stored side round-trips
+ * through jsonb, which reorders object keys (shipped as a PATCH every
+ * 2s per live link until 0.8.2) */
+export function samePayload(a: SharedLensPayload, b: SharedLensPayload | null | undefined): boolean {
+  const rb = b?.rows ?? [];
+  if (a.rows.length !== rb.length) return false;
+  return a.rows.every((r, i) => {
+    const o = rb[i];
+    if (
+      r.subject_uuid !== o.subject_uuid ||
+      r.quality !== o.quality ||
+      r.quantity !== o.quantity ||
+      r.unit !== o.unit
+    )
+      return false;
+    const ba = r.boxes ?? [];
+    const bb = o.boxes ?? [];
+    return (
+      ba.length === bb.length &&
+      ba.every(
+        (x, j) => x.capacity === bb[j].capacity && x.fill === bb[j].fill && x.count === bb[j].count,
+      )
+    );
+  });
+}
+
 const SHARE_COLS =
-  'id, lens_id, name, description, live, one_off, slug, payload, snapshot_at, game_version_id, consumed_at, discord_id, discord_name, recorded_build, created_at';
+  'id, lens_id, name, description, live, one_off, slug, payload, snapshot_at, game_version_id, consumed_at, discord_id, discord_name, recorded_build, with_boxes, created_at';
 
 /** every share link of the user, all lenses — one read serves the
  * manager's side column and the live reconciler alike */
@@ -122,6 +176,8 @@ export interface NewLensShare {
   discord: { id: string; name: string } | null;
   versionId: number | null;
   recordedBuild: string;
+  /** 044: the payload was built with boxes and the page offers them */
+  withBoxes: boolean;
   payload: SharedLensPayload;
 }
 
@@ -140,6 +196,7 @@ export function useCreateLensShare() {
           one_off: input.oneOff,
           discord_id: input.discord?.id ?? null,
           discord_name: input.discord?.name ?? null,
+          with_boxes: input.withBoxes,
           slug: makeSlug(),
           payload: input.payload,
           game_version_id: input.versionId,
@@ -161,6 +218,7 @@ export interface LensSharePatch {
   one_off?: boolean;
   discord_id?: string | null;
   discord_name?: string | null;
+  with_boxes?: boolean;
   payload?: SharedLensPayload;
   snapshot_at?: string;
   game_version_id?: number | null;
