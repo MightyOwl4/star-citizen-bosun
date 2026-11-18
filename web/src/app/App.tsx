@@ -51,8 +51,11 @@ import { WishlistPage } from '@/pages/WishlistPage';
 
 export function App() {
   // Re-key the whole route tree on the acting user so every mounted
-  // page re-reads currentUserId() after sign-in/out.
-  const { userId } = useAuth();
+  // page re-reads currentUserId() after sign-in/out. Signed out, userId
+  // is the nil uuid — a truthy string — so the reconcilers gate on the
+  // session itself: mounted for a visitor they hit lens_shares and
+  // org_members with the anon key (BOSUN-B/C, "permission denied").
+  const { session, userId } = useAuth();
   // another tab may have edited user data while this one napped —
   // regaining focus revalidates everything user-scoped
   useEffect(() => {
@@ -71,11 +74,11 @@ export function App() {
       {/* signed in, the client keeps LIVE lens share links fresh —
           the engine is TS-only, so the owner's session is the one
           place a live payload can be computed (00065) */}
-      {userId && <LensShareSync key={`sync-${userId}`} />}
+      {session && <LensShareSync key={`sync-${userId}`} />}
       {/* …and the org pools their attached lenses feed (022, 00069) */}
-      {userId && <OrgContributionSync key={`orgsync-${userId}`} />}
+      {session && <OrgContributionSync key={`orgsync-${userId}`} />}
       {/* …and, as an org owner, the org lenses' live links (00072) */}
-      {userId && <OrgLensShareSync key={`orglenssync-${userId}`} />}
+      {session && <OrgLensShareSync key={`orglenssync-${userId}`} />}
     <Routes key={userId}>
       <Route element={<Layout />}>
         <Route path="/" element={<HomePage />} />

@@ -18,3 +18,8 @@ export function setSessionUserId(id: string | null): void {
 export function currentUserId(): string {
   return sessionUserId ?? NOBODY;
 }
+
+/** false for a visitor: the anon key has no grant on user tables */
+export function isSignedIn(): boolean {
+  return sessionUserId !== null;
+}

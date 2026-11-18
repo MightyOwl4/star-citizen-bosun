@@ -1,5 +1,6 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 import { reportError } from '@/lib/report';
+import { isSignedIn } from '@/lib/session';
 
 /** a session-state error, not a bug: the token lapsed */
 export function isAuthExpiry(err: unknown): boolean {
@@ -25,6 +26,10 @@ export function redactKey(key: readonly unknown[]): unknown[] {
  * says which, the payload never travels */
 export function reportQueryError(err: unknown, key: readonly unknown[], kind: 'query' | 'mutation' = 'query'): void {
   if (isAuthExpiry(err)) return;
+  // signed out, a user-table read runs on the anon key, which has no
+  // grant: "permission denied" is session state, not a bug (BOSUN-B/C)
+  const msg = (err as { message?: string } | null)?.message ?? '';
+  if (!isSignedIn() && /permission denied/i.test(msg)) return;
   reportError(err, { key: JSON.stringify(redactKey(key)), kind });
 }
 

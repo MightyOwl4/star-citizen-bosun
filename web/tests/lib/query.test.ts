@@ -1,12 +1,20 @@
 import { QueryClient } from '@tanstack/react-query';
 import { reportQueryError, isAuthExpiry, redactKey } from '@/lib/query';
+import { setSessionUserId } from '@/lib/session';
 
 const report = vi.hoisted(() => ({ reportError: vi.fn() }));
 vi.mock('@/lib/report', () => report);
 
 beforeEach(() => vi.clearAllMocks());
 
+it('signed out, a permission denial is the anon key, not a bug — nothing reported', () => {
+  setSessionUserId(null);
+  reportQueryError(new Error('permission denied for table lens_shares'), ['lensShares', 'u1']);
+  expect(report.reportError).not.toHaveBeenCalled();
+});
+
 it('reports failed queries with their key, skipping auth expiry', () => {
+  setSessionUserId('u1');
   reportQueryError(new Error('permission denied for table holdings'), ['holdings', 'u1']);
   expect(report.reportError).toHaveBeenCalledWith(expect.any(Error), {
     key: '["holdings","u1"]',

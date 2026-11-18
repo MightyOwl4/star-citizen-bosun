@@ -32,7 +32,7 @@ it('a stack gets a stepper, a partial a tick; the footer sums the choice', () =>
   expect(screen.getByText('3 boxes · 2.202 SCU')).toBeInTheDocument();
 });
 
-it('the icon opens the selector and shows the chosen boxes as a strip', () => {
+it('the icon opens the selector; the chosen boxes live in its state and title, not in the row', () => {
   render(<Harness picker />);
   const icon = screen.getByRole('button', { name: 'pick boxes' });
   expect(screen.queryByRole('dialog')).toBeNull();
@@ -41,6 +41,6 @@ it('the icon opens the selector and shows the chosen boxes as a strip', () => {
   fireEvent.click(screen.getByRole('checkbox'));
   fireEvent.click(screen.getByRole('button', { name: 'done' }));
   expect(screen.queryByRole('dialog')).toBeNull();
-  expect(screen.getByRole('img', { name: '1 × 1 SCU · 0.202' })).toBeInTheDocument();
+  expect(screen.queryByRole('img')).toBeNull();
   expect(icon).toHaveAttribute('title', 'by box: 1 × 1 SCU · 0.202');
 });

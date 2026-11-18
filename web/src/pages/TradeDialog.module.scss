@@ -118,10 +118,10 @@
   margin-inline: -3px;
 }
 
-// name · stock · box icon (043; a strip of chosen boxes may widen it) · take · price
+// name · stock · box icon (043) · take · price
 .stockRow {
   display: grid;
-  grid-template-columns: 1fr 100px minmax(32px, max-content) 84px 110px;
+  grid-template-columns: 1fr 100px 32px 84px 110px;
   gap: var(--space-2);
   align-items: center;
 
