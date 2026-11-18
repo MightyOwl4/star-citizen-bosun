@@ -25,7 +25,14 @@
   has a column of its own, so its take and price fields line up with
   the unboxed rows instead of wrapping onto a second line (broken
   since 0.14.0, when the icon joined a row grid that had no slot for
-  it).
+  it). The strip of chosen boxes no longer spills into the row either:
+  the icon lights up and names them on hover.
+- Fix: selling or loading whole boxes failed with "the holding does
+  not have 2 × 2 SCU at 2" when a scan had written two identical boxes
+  as two rows (it records the shelf as read, one row per box). The
+  server now collapses such rows before it takes from them, and before
+  a transit stacks arriving boxes onto them; rows already written are
+  collapsed once by migration 00085.
 
 ## Fleet
 

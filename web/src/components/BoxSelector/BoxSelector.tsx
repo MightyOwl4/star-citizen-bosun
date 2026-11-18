@@ -10,7 +10,7 @@
  */
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { BoxGlyph, BoxesStrip } from '@/components/EditHoldingsDialog/BoxGlyphs';
+import { BoxGlyph } from '@/components/EditHoldingsDialog/BoxGlyphs';
 import { describeBox, mergeBoxes, sumBoxes, type BoxSpec } from '@/lib/boxes';
 import { formatQty } from '@/lib/quantity';
 import styles from './BoxSelector.module.scss';
@@ -139,11 +139,6 @@ export function BoxPicker({
       >
         <BoxGlyph capacity={largest} />
       </button>
-      {value.length > 0 && (
-        <span className={styles.chosen}>
-          <BoxesStrip boxes={value} />
-        </span>
-      )}
       {open &&
         createPortal(
           <div
