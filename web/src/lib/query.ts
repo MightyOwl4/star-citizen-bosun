@@ -107,6 +107,9 @@ export const queryKeys = {
   // the holdings audit log read back for items (031)
   history: (userId: string) => ['history', userId] as const,
   fleetLoadout: (userId: string, shipId: string) => ['fleet', userId, 'loadout', shipId] as const,
+  /** every ship share of the user's — a prefix of fleetShare, so one
+   * invalidation refreshes the list and the per-ship reads together */
+  fleetShares: (userId: string) => ['fleet', userId, 'share'] as const,
   fleetShare: (userId: string, shipId: string) => ['fleet', userId, 'share', shipId] as const,
   // the public view — keyed by slug alone, no user in sight
   sharedShip: (slug: string) => ['sharedShip', slug] as const,

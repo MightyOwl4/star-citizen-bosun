@@ -9,6 +9,7 @@ import { useNavigate } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
 import { useItemPortsFor, useItems, useVehiclePortsFor, useVehicles } from '@/lib/api/crafting';
 import { useHoldings } from '@/lib/api/materials';
+import { shareUrl, useShipShares, type ShipShareRow } from '@/lib/api/share';
 import { useFleet, useFleetLoadouts, useReorderFleet, type FleetShip, type FleetLoadoutRow } from '@/lib/api/fleet';
 import { FilterBar } from '@/components/FilterBar/FilterBar';
 import { Loading } from '@/components/Loading/Loading';
@@ -47,6 +48,15 @@ export function FleetPage() {
   const fleetQ = useFleet();
   const holdingsQ = useHoldings();
   const loadoutsQ = useFleetLoadouts();
+  // the cards carry the lens-style link icon for a ship with a live share
+  const sharesQ = useShipShares();
+  const shareByShip = useMemo(
+    () =>
+      new Map(
+        (sharesQ.data ?? []).filter((s) => s.revoked_at === null).map((s) => [s.ship_id, s]),
+      ),
+    [sharesQ.data],
+  );
   const vehicles = vehiclesQ.data ?? [];
   const items = itemsQ.data ?? [];
   const fleet = fleetQ.data ?? [];
@@ -296,6 +306,7 @@ export function FleetPage() {
             ports={hideComponents ? [] : (portsByVehicle.get(ship.vehicle_uuid) ?? [])}
             loadout={loadoutByShip.get(ship.id) ?? []}
             itemPortsByItem={itemPortsByItem}
+            share={shareByShip.get(ship.id) ?? null}
             editing={editMode}
             dragging={dragId === ship.id}
             onDragStart={() => startDrag(ship.id)}
@@ -335,6 +346,7 @@ function ShipCard({
   ports,
   loadout,
   itemPortsByItem,
+  share,
   editing,
   dragging,
   onDragStart,
@@ -350,6 +362,8 @@ function ShipCard({
   ports: VehiclePortRow[];
   loadout: FleetLoadoutRow[];
   itemPortsByItem: Map<string, ItemPortRow[]>;
+  /** the ship's live share link, if any — the title carries the copy icon */
+  share: ShipShareRow | null;
   /** edit mode: the card is a drag handle, not a link */
   editing: boolean;
   dragging: boolean;
@@ -373,6 +387,13 @@ function ShipCard({
   // only repeats the model name is noise — it exists to tell two of
   // the same hull apart)
   const title = ship.name.trim();
+  const [copied, setCopied] = useState(false);
+  const copyShare = async () => {
+    if (!share) return;
+    await navigator.clipboard.writeText(shareUrl(share.slug));
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1600);
+  };
   return (
     <article
       className={dragging ? styles.cardDragging : editing ? styles.cardEditing : styles.card}
@@ -411,6 +432,21 @@ function ShipCard({
         <h3 className={styles.cardTitle}>
           {vehicle?.name ?? '(vehicle not in this dataset)'}
           {title && <span className={styles.cardCustom}>{title}</span>}
+          {share && (
+            <button
+              type="button"
+              className={styles.shareIcon}
+              title="shared — copy the link"
+              aria-label="copy share link"
+              onClick={(e) => {
+                e.stopPropagation();
+                void copyShare();
+              }}
+              onKeyDown={(e) => e.stopPropagation()}
+            >
+              {copied ? '✓' : '⧉'}
+            </button>
+          )}
         </h3>
         {vehicle && (
           <p className={styles.cardModel}>
