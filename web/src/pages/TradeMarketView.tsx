@@ -9,7 +9,7 @@
  * Wishlist reservations ride along exactly as on Materials — locked
  * second lines by default, or a free-stock-only view.
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { ElementTile } from '@/components/ElementTile/ElementTile';
 import { TierTable } from '@/components/TierTable/TierTable';
 import { formatAuec, formatAuecShort } from '@/lib/auec';
@@ -44,6 +44,9 @@ export function TradeMarketView({
   commodityByItem,
   book,
   pool = false,
+  lensed = false,
+  aside,
+  cellCorner,
 }: {
   holdings: HoldingRow[];
   materials: MaterialRow[];
@@ -63,6 +66,13 @@ export function TradeMarketView({
    * already free stock by construction, so the free-stock switch hides
    * and the copy speaks pool */
   pool?: boolean;
+  /** 045 v2: the rows are what a lens exposes — free stock already,
+   * so the free-stock switch hides; the copy stays personal */
+  lensed?: boolean;
+  /** the lens picker, riding the end of the filter bar */
+  aside?: ReactNode;
+  /** 045 v3: a corner mark for a (material, tier) cell, or null */
+  cellCorner?: (materialUuid: string, tier: number) => ReactNode | null;
 }) {
   const prefs = usePreferences();
   const [cellCard, setCellCard] = useState<{
@@ -171,6 +181,7 @@ export function TradeMarketView({
         if (cell !== null) {
           return {
             ...cell,
+            corner: cellCorner?.(r.material.uuid, tier) ?? undefined,
             trade: {
               ...tradeSignal(cell.quantity, cell.qualityValue, [r.material.uuid], book, prefs),
               perScu,
@@ -233,7 +244,7 @@ export function TradeMarketView({
           value={qMax}
           onChange={(e) => setQMax(e.target.value.replace(/\D/g, ''))}
         />
-        {!pool && (
+        {!pool && !lensed && (
           <label
             className={styles.switchWrap}
             title="Subtract wishlist reservations — show only what is free to sell"
@@ -282,6 +293,7 @@ export function TradeMarketView({
             show unheld
           </label>
         )}
+        {aside}
     </div>
 
     <section className={styles.panel}>

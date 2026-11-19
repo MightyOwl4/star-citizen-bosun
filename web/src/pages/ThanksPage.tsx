@@ -63,9 +63,11 @@ export function ThanksPage() {
               UEX
             </a>
           </strong>{' '}
-          — terminology we happily adopt (&ldquo;harvestables&rdquo;);
-          commodity prices reach us through the wiki API&rsquo;s UEX
-          price data.
+          — terminology we happily adopt (&ldquo;harvestables&rdquo;), the
+          market prices and history behind the Trade view, and the
+          marketplace stock endpoint they built within two days of being
+          asked, which lets your listings follow your stock. Their
+          wordmark marks the UEX lens, with their blessing.
         </li>
       </ul>
 

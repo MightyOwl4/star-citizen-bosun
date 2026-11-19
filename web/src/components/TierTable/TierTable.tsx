@@ -26,6 +26,9 @@ export interface TierCell {
   verdict?: 'full' | 'none' | 'part';
   /** tooltip for the cell (explains the verdict: "exposes 1.2 of 1.7") */
   hint?: string;
+  /** 045 v3: a mark pinned to the cell's top-right corner, out of the
+   * flow (the UEX wordmark on a cell a listing answers for) */
+  corner?: ReactNode;
   /** boxes (042) no longer add up to the holding: the warn glyph with
    * this as its tooltip — the cell stays as it is, the description is
    * what went stale */
@@ -184,6 +187,7 @@ export function TierTable({
                     >
                       {cell ? (
                         <>
+                          {cell.corner && <span className={styles.corner}>{cell.corner}</span>}
                           {cell.verdict && (
                             <span className={styles.lensMark} data-verdict={cell.verdict}>
                               <ApertureIcon size={20} />
