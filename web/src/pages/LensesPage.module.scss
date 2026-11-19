@@ -55,6 +55,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  // the row mixin spreads its children apart; the UEX mark (045 v2)
+  // sits a space after the name, on the text line, not at the far edge
+  justify-content: flex-start;
+  align-items: center;
+  gap: 0;
 }
 
 .tinyBtn {

@@ -1,0 +1,51 @@
+.keyRow {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin-top: var(--space-2);
+}
+
+.keyInput {
+  flex: 1;
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-raised);
+  color: var(--text);
+}
+
+.meta {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.ok {
+  color: var(--success);
+  margin-top: var(--space-2);
+}
+
+.lensSelect {
+  font: inherit;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-raised);
+  color: var(--text);
+  min-width: 18rem;
+  margin-top: var(--space-2);
+}
+
+.switchRow {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  margin-top: var(--space-3);
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+
+  input {
+    margin-top: 3px;
+  }
+}

@@ -142,12 +142,17 @@ export const queryKeys = {
     commodities: ['prices', 'commodities'] as const,
     // feature 024 — daily, per (material, exact quality, op)
     estimates: ['prices', 'estimates'] as const,
+    // 045 — subject uuid → UEX item id, for the tie-time item check
+    uexItemIds: ['prices', 'uexItemIds'] as const,
   },
   trades: (userId: string) => ['trades', userId] as const,
   // hourly cron-written, global like prices
   puVersions: ['puVersions'] as const,
   blueprintFlags: (userId: string) => ['blueprintFlags', userId] as const,
   integrations: (userId: string) => ['integrations', userId] as const,
+  /** 045: the UEX account row (no key) and the lens → listing feeds */
+  uexAccount: (userId: string) => ['uex', userId, 'account'] as const,
+  uexFeeds: (userId: string) => ['uex', userId, 'feeds'] as const,
   settings: (userId: string) => ['settings', userId] as const,
   wishlist: (userId: string) => ['wishlist', userId] as const,
   // every preset with values, the wishlist's one read — preset

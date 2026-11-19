@@ -260,3 +260,20 @@ th.tierCol,
 }
 
 /* 043: the box-bound surplus beside a lock — a hint, muted */
+// 045 v3: a corner mark over the cell content, out of the flow
+.corner {
+  position: absolute;
+  top: 2px;
+  inset-inline-end: 3px;
+  line-height: 0;
+  pointer-events: auto;
+
+  img {
+    margin: 0;
+    height: 0.5rem;
+  }
+
+  &[data-error] img {
+    filter: sepia(1) saturate(6) hue-rotate(-30deg);
+  }
+}

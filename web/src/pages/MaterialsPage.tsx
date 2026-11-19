@@ -25,6 +25,7 @@ import { displayMaterialName } from '@/lib/elementCodes';
 import { fuzzyFilter, fuzzyScore, WORD_START_SCORE } from '@/lib/fuzzy';
 import { storageLocationsOf } from '@/lib/locationPicker';
 import { usePreferences } from '@/app/settings';
+import { UexMark } from '@/components/UexMark/UexMark';
 import { useCurrentBuild } from '@/lib/currentBuild';
 import styles from './MaterialsPage.module.scss';
 
@@ -337,6 +338,7 @@ export function MaterialsPage() {
                       onClick={() => setActiveLensId(activeLensId === l.id ? null : l.id)}
                     >
                       {l.name}
+                      {l.id === prefs.uexLensId && <UexMark />}
                     </button>
                   ))
                 )}

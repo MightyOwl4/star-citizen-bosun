@@ -1,0 +1,200 @@
+/**
+ * The UEX feed reconciler (045) — the LensShareSync pattern: the
+ * owner's client computes what each fed lens releases (Tier 1: the
+ * exposure engine is TS and reads private holdings), writes the
+ * integer the listing should show into the feed row, and pokes the
+ * relay, which holds the credentials and talks to UEX.
+ *
+ * v2: the UEX lens (a preference) matches the player's live listings
+ * to its lines by itself — the matcher adds `auto` feeds and prunes
+ * the ones whose listing is gone — and a listing counts only the
+ * stock at its own place when the location preference is on.
+ *
+ * No polling, no timer retries (038 H3): a feed's `wanted` changes
+ * only through the doorways the app already stands on (a holdings
+ * mutation, a lens save, a preference change, the listings refetch),
+ * the memo recomputes, and only a real difference is written and
+ * pushed — debounced so transient states settle. One write per
+ * distinct drift signature; a settled pass clears the memory.
+ */
+import { useEffect, useMemo, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useGameVersion } from '@/app/gameVersion';
+import { usePreferences } from '@/app/settings';
+import { useItems, useMaterials } from '@/lib/api/crafting';
+import { toRuleSpecs, useLenses, useLensExposure } from '@/lib/api/lenses';
+import { useLensFeedWanted } from '@/app/useUexWanted';
+import {
+  pushFeed,
+  useAddFeed,
+  useOwnListings,
+  useRemoveFeed,
+  useUexAccount,
+  useUexFeeds,
+  useUexItemIds,
+  writeWanted,
+  type UexFeedRow,
+} from '@/lib/api/uex';
+import { queryKeys } from '@/lib/query';
+import { reportError } from '@/lib/report';
+import { currentUserId } from '@/lib/session';
+import { matchListings, type MatchLine } from '@/lib/uex';
+
+export function UexFeedSync() {
+  const { data: account } = useUexAccount();
+  const { data: feeds } = useUexFeeds();
+  const prefs = usePreferences();
+  // a refused key pauses every feed; nothing to feed mounts nothing heavy
+  if (!account || account.status !== 'ok' || !feeds) return null;
+  const lensIds = new Set(feeds.map((f) => f.lens_id));
+  if (prefs.uexLensId !== null) lensIds.add(prefs.uexLensId);
+  if (lensIds.size === 0) return null;
+  return (
+    <>
+      {[...lensIds].map((id) => (
+        <LensFeedSync
+          key={id}
+          lensId={id}
+          feeds={feeds.filter((f) => f.lens_id === id)}
+          allFeeds={feeds}
+          matcher={id === prefs.uexLensId}
+          username={account.uex_username}
+        />
+      ))}
+    </>
+  );
+}
+
+const lineKey = (subject: string, quality: number | null, unit: string) => `${subject}:${quality ?? 'x'}:${unit}`;
+
+function LensFeedSync({
+  lensId,
+  feeds,
+  allFeeds,
+  matcher,
+  username,
+}: {
+  lensId: number;
+  feeds: UexFeedRow[];
+  allFeeds: UexFeedRow[];
+  /** this is the UEX lens: listings match themselves here */
+  matcher: boolean;
+  username: string | null;
+}) {
+  const { selected: version } = useGameVersion();
+  const versionId = version?.id ?? null;
+  const { data: lensData } = useLenses();
+  const qc = useQueryClient();
+  const userId = currentUserId();
+  const specs = useMemo(() => (lensData ? toRuleSpecs(lensData.rules, lensId) : null), [lensData, lensId]);
+  const exposure = useLensExposure(specs, versionId);
+  const { data: materials } = useMaterials(versionId);
+  const { data: items } = useItems(versionId);
+  const { data: itemIds } = useUexItemIds();
+  const { data: listings } = useOwnListings(matcher ? username : null);
+  const addFeed = useAddFeed();
+  const removeFeed = useRemoveFeed();
+
+  // ---- the matcher: listings ↔ lines, on the UEX lens only ----------
+  const match = useMemo(() => {
+    if (!matcher || !lensData || !listings || !materials || !items) return null;
+    const nameOf = new Map<string, string>();
+    for (const m of materials) nameOf.set(m.uuid, m.name);
+    for (const i of items) nameOf.set(i.uuid, i.name);
+    const lines: MatchLine[] = exposure.exposed.map((l) => ({
+      key: lineKey(l.subjectUuid, l.quality, l.unit),
+      subjectUuid: l.subjectUuid,
+      quality: l.quality,
+      unit: l.unit,
+      name: nameOf.get(l.subjectUuid) ?? '',
+      uexItemId: itemIds?.get(l.subjectUuid) ?? null,
+    }));
+    // feeds of every lens count: a listing is fed once, anywhere
+    return matchListings(listings, lines, allFeeds);
+  }, [matcher, lensData, listings, materials, items, itemIds, exposure, allFeeds]);
+
+  const matchSig = useMemo(
+    () =>
+      match && (match.add.length > 0 || match.prune.length > 0)
+        ? JSON.stringify({ a: match.add.map((m) => [m.listing.id, m.line.key]), p: match.prune })
+        : '',
+    [match],
+  );
+  const lastMatch = useRef('');
+  useEffect(() => {
+    if (matchSig === '') {
+      lastMatch.current = '';
+      return;
+    }
+    if (matchSig === lastMatch.current || !match) return;
+    const timer = window.setTimeout(async () => {
+      lastMatch.current = matchSig;
+      try {
+        for (const m of match.add) {
+          await addFeed.mutateAsync({
+            lensId,
+            subjectUuid: m.line.subjectUuid,
+            quality: m.line.quality,
+            unit: m.line.unit,
+            listing: m.listing,
+            measure: m.measure,
+            auto: true,
+          });
+        }
+        for (const id of match.prune) await removeFeed.mutateAsync(id);
+      } catch (e) {
+        reportError(e, { kind: 'uex-feed-match' });
+      }
+    }, 1000);
+    return () => window.clearTimeout(timer);
+    // the mutations invalidate the feeds; the next pass sees them fed
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [matchSig, lensId]);
+
+  // ---- which feeds want a different integer than the row holds -------
+  const { wanted } = useLensFeedWanted(lensId, feeds);
+  const drifted = useMemo<Array<{ id: number; wanted: number; note: string | null }> | null>(() => {
+    if (!wanted) return null;
+    return wanted.flatMap((w) => {
+      // null = a boxes feed without box data: nothing honest to push
+      if (w.wanted === null) return [];
+      if (w.wanted === w.feed.wanted_stock && w.note === w.feed.location_note) return [];
+      return [{ id: w.feed.id, wanted: w.wanted, note: w.note }];
+    });
+  }, [wanted]);
+
+  // one write per distinct drift: a re-render before the refetch lands
+  // (or a failed write) must not push the same numbers again — the
+  // next real change makes a new signature, and a settled pass (no
+  // drift) clears the memory so the same numbers can be wanted later
+  const sig = useMemo(() => (drifted && drifted.length > 0 ? JSON.stringify(drifted) : ''), [drifted]);
+  const lastSig = useRef('');
+  useEffect(() => {
+    if (sig === '') {
+      lastSig.current = '';
+      return;
+    }
+    if (sig === lastSig.current || !drifted) return;
+    const timer = window.setTimeout(async () => {
+      lastSig.current = sig;
+      try {
+        const ids = await writeWanted(drifted);
+        for (const id of ids) {
+          const a = await pushFeed(id);
+          // a refused key pauses the account; the next pass sees it
+          if (!a.ok && (a.status === 'invalid_secret_key' || a.status.startsWith('user_'))) {
+            void qc.invalidateQueries({ queryKey: queryKeys.uexAccount(userId) });
+          }
+        }
+      } catch (e) {
+        reportError(e, { kind: 'uex-feed-sync' });
+      } finally {
+        // the relay wrote pushed_*/error; the refetch settles the drift
+        void qc.invalidateQueries({ queryKey: queryKeys.uexFeeds(userId) });
+      }
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [sig, drifted, qc, userId]);
+
+  return null;
+}

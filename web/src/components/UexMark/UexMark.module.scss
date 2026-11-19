@@ -1,0 +1,12 @@
+// the wordmark is wide (3840 × 1216). One size everywhere, in rem so
+// it follows the font-scale preference but not the host's font: the
+// chip font on Materials made 0.8em ≈ 9.6px and read right, the 0.9rem
+// lens rows made it 11.5px and heavy (user, 2026-11-19) — 0.6rem is
+// the Materials size on both.
+.mark {
+  display: inline-block;
+  height: 0.6rem;
+  width: auto;
+  margin-inline-start: 0.4em;
+  vertical-align: -0.05em;
+}

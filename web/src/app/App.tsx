@@ -20,6 +20,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
 import { LensShareSync } from '@/app/LensShareSync';
 import { OrgContributionSync } from '@/app/OrgContributionSync';
 import { OrgLensShareSync } from '@/app/OrgLensShareSync';
+import { UexFeedSync } from '@/app/UexFeedSync';
 import { HomePage } from '@/pages/HomePage';
 import { ChangelogPage } from '@/pages/ChangelogPage';
 import { CommoditiesPage } from '@/pages/CommoditiesPage';
@@ -43,6 +44,7 @@ import { McpPage } from '@/pages/McpPage';
 import { PrivacyPage } from '@/pages/PrivacyPage';
 import { TermsPage } from '@/pages/TermsPage';
 import { IntegrationScmdbPage } from '@/pages/IntegrationScmdbPage';
+import { IntegrationUexPage } from '@/pages/IntegrationUexPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { StashPage } from '@/pages/StashPage';
 import { ThanksPage } from '@/pages/ThanksPage';
@@ -79,6 +81,7 @@ export function App() {
       {session && <OrgContributionSync key={`orgsync-${userId}`} />}
       {/* …and, as an org owner, the org lenses' live links (00072) */}
       {session && <OrgLensShareSync key={`orglenssync-${userId}`} />}
+      {session && <UexFeedSync key={`uexsync-${userId}`} />}
     <Routes key={userId}>
       <Route element={<Layout />}>
         <Route path="/" element={<HomePage />} />
@@ -168,6 +171,10 @@ export function App() {
         <Route
           path="/settings/integrations/scmdb"
           element={<RequireAuth><IntegrationScmdbPage /></RequireAuth>}
+        />
+        <Route
+          path="/settings/integrations/uex"
+          element={<RequireAuth><IntegrationUexPage /></RequireAuth>}
         />
         <Route
           path="/settings/:tab"

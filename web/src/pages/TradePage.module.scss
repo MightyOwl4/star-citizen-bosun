@@ -47,3 +47,58 @@
   padding: var(--space-2);
 }
 
+
+// the lens picker at the end of the market filter bar (045 v2) — the
+// Materials page's chips, same mixins
+.lensRow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+.lensChip {
+  @include mixins.chip;
+}
+
+.lensChipActive {
+  @include mixins.chip;
+  @include mixins.chip-active;
+}
+
+.lensNote {
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+
+  a {
+    color: var(--accent);
+  }
+}
+
+.lensIcon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-secondary);
+
+  &:hover {
+    color: var(--accent);
+  }
+}
+
+// 045 v3: the validation tools beside Sell…/Buy… while the UEX lens is on
+.toolBtn {
+  @include mixins.btn-ghost;
+
+  font-size: 0.85rem;
+}
+
+.toolNote {
+  color: var(--danger);
+  font-size: 0.8rem;
+  max-width: 24rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

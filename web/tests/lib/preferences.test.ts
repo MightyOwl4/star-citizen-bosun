@@ -15,6 +15,9 @@ describe('preferences', () => {
       fontScale: 'normal',
       uexMinPremiumPct: 50,
       uexMinGainAuec: 1_000_000,
+      uexStockRounding: 'cut',
+      uexLensId: null,
+      uexLocationOnly: true,
       currentPatch: '',
       recentLocations: '',
     });
@@ -27,6 +30,9 @@ describe('preferences', () => {
       fontScale: 'large',
       uexMinPremiumPct: 30,
       uexMinGainAuec: 2_500_000,
+      uexStockRounding: 'round',
+      uexLensId: 3,
+      uexLocationOnly: false,
       currentPatch: '4.10',
       recentLocations: 'u1,u2',
     });
@@ -36,6 +42,9 @@ describe('preferences', () => {
       fontScale: 'large',
       uexMinPremiumPct: 30,
       uexMinGainAuec: 2_500_000,
+      uexStockRounding: 'round',
+      uexLensId: 3,
+      uexLocationOnly: false,
       currentPatch: '4.10',
       recentLocations: 'u1,u2',
     });
