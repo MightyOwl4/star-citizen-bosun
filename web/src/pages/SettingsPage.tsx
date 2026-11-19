@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { Navigate, NavLink, useNavigate, useParams } from 'react-router';
 import { formatAuec, parseAuec } from '@/lib/auec';
 import { useIntegration } from '@/lib/api/integrations';
+import { useUexAccount } from '@/lib/api/uex';
 import { usePuVersions } from '@/lib/api/patch';
 import { buildNewer } from '@/lib/patch';
 import { supabase } from '@/lib/supabase/client';
@@ -41,6 +42,7 @@ export function SettingsPage() {
   // free-typed M/k amount ("2.5M") — committed when it parses
   const [gainText, setGainText] = useState(() => formatAuec(prefs.uexMinGainAuec));
   const { data: scmdb } = useIntegration('scmdb');
+  const { data: uex } = useUexAccount();
   const { data: feed } = usePuVersions();
   const [rolling, setRolling] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -221,6 +223,15 @@ export function SettingsPage() {
             </span>
             <NavLink to="/settings/integrations/scmdb" className={styles.integLink}>
               {scmdb ? 'Manage ›' : 'Set up ›'}
+            </NavLink>
+          </div>
+          <div className={styles.integRow}>
+            <span className={styles.integName}>UEX marketplace</span>
+            <span className={uex?.status === 'ok' ? styles.integOn : styles.integOff}>
+              {uex ? (uex.status === 'ok' ? (uex.uex_username ?? 'connected') : 'paused') : 'not connected'}
+            </span>
+            <NavLink to="/settings/integrations/uex" className={styles.integLink}>
+              {uex ? 'Manage ›' : 'Set up ›'}
             </NavLink>
           </div>
         </section>
