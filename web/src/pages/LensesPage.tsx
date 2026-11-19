@@ -11,6 +11,7 @@
  */
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useGameVersion } from '@/app/gameVersion';
+import { usePreferences } from '@/app/settings';
 import { discordIdentity, useAuth } from '@/lib/auth';
 import { useCurrentBuild } from '@/lib/currentBuild';
 import {
@@ -20,6 +21,7 @@ import {
 } from '@/components/LensRuleControls/QuantityControl';
 import { SubjectPicker, categoryLabel } from '@/components/LensRuleControls/SubjectPicker';
 import { ApertureIcon } from '@/components/Icons/Icons';
+import { UexMark } from '@/components/UexMark/UexMark';
 import { PageHelp } from '@/components/PageHelp/PageHelp';
 import { TierTable, type TierTableRow } from '@/components/TierTable/TierTable';
 import { BoxesStrip } from '@/components/EditHoldingsDialog/BoxGlyphs';
@@ -51,6 +53,7 @@ import {
   useUpdateLensShare,
   type LensShareRow,
 } from '@/lib/api/lensShare';
+import { useUexFeeds, useUexItemIds } from '@/lib/api/uex';
 import { displayMaterialName } from '@/lib/elementCodes';
 import {
   exposureToWtsRows,
@@ -64,6 +67,7 @@ import { tierIndexFor } from '@/lib/quality';
 import { formatQty, round3 } from '@/lib/quantity';
 import type { HoldingRow } from '@/types/materials';
 import { StorageTabs } from './StorageTabs';
+import { UexFeedsDialog } from './UexFeedsDialog';
 import { WtsDialog } from './WtsDialog';
 import styles from './LensesPage.module.scss';
 
@@ -541,6 +545,12 @@ export function LensesPage() {
   // the clicked preview cell whose decision chain is on display
   const [chainCell, setChainCell] = useState<{ uuid: string; tier: number } | null>(null);
   const [wtsOpen, setWtsOpen] = useState(false);
+  // 045: the lens's UEX ties — the dialog works on the SAVED rules
+  const [uexOpen, setUexOpen] = useState(false);
+  const { uexLensId } = usePreferences();
+  const { data: uexFeeds = [] } = useUexFeeds();
+  const { data: uexItemIds } = useUexItemIds();
+  const uexItemIdOf = (uuid: string): number | null => uexItemIds?.get(uuid) ?? null;
   // the share side section: the row being edited, or create mode
   const [shareEdit, setShareEdit] = useState<LensShareRow | null>(null);
   const [shareCreate, setShareCreate] = useState(false);
@@ -854,6 +864,7 @@ export function LensesPage() {
               <div key={l.id} className={l.id === selected?.id ? styles.lensRowActive : styles.lensRow}>
                 <button className={styles.lensName} onClick={() => setSelectedId(l.id)}>
                   {l.name}
+                  {l.id === uexLensId && <UexMark />}
                 </button>
                 <button
                   className={styles.tinyBtn}
@@ -1150,6 +1161,14 @@ export function LensesPage() {
                 >
                   Sell post…
                 </button>
+                <button
+                  className={styles.ghostBtn}
+                  disabled={dirty || (exposure.exposed.length === 0 && !uexFeeds.some((f) => f.lens_id === selected?.id))}
+                  title={dirty ? 'save the lens first — feeds follow the saved rules' : 'tie UEX marketplace listings to what this lens releases'}
+                  onClick={() => setUexOpen(true)}
+                >
+                  UEX listings…{uexFeeds.some((f) => f.lens_id === selected?.id) ? ` (${uexFeeds.filter((f) => f.lens_id === selected?.id).length})` : ''}
+                </button>
                 <span className={styles.spacer} />
                 {err && <span className={styles.error}>{(err as Error).message}</span>}
                 <button className={styles.saveBtn} disabled={!dirty || saveLens.isPending} onClick={save}>
@@ -1163,6 +1182,16 @@ export function LensesPage() {
 
       {wtsOpen && (
         <WtsDialog rows={exposureToWtsRows(exposure.exposed, nameOf)} onClose={() => setWtsOpen(false)} />
+      )}
+      {uexOpen && selected !== null && (
+        <UexFeedsDialog
+          lensId={selected.id}
+          lensName={selected.name}
+          exposure={exposure}
+          nameOf={nameOf}
+          uexItemIdOf={uexItemIdOf}
+          onClose={() => setUexOpen(false)}
+        />
       )}
 
       {selected !== null && (shareCreate || shareEdit !== null) && (
