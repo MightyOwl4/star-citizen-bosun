@@ -54,6 +54,8 @@ const AUTH_WRITE = new Set([
   'trade_line_boxes', // boxes a trade line handed over, own rows via trade -> line (00083)
   'blueprint_flags',
   'integrations',
+  'uex_accounts', // DELETE = forget the key; the relay writes it (service role) (00086)
+  'uex_feeds', // lens line → UEX listing ties, own rows; wanted_* column-scoped (00086)
   'fleet',
   'fleet_loadout', // per-port equipment, own rows via the parent ship (00045)
   'fleet_share', // public ship links, own rows; anon reads via shared_ship() only (00048)
@@ -118,11 +120,20 @@ const COLUMN_GRANTS = new Set([
   'org_pledges.quantity:UPDATE',
   'lenses.name:UPDATE',
   'lenses.position:UPDATE',
+  'uex_feeds.measure:UPDATE', // the client's half of a feed; pushed_*/error are the relay's (00086)
+  'uex_feeds.wanted_stock:UPDATE',
+  'uex_feeds.wanted_at:UPDATE',
+  'uex_feeds.listing_title:UPDATE',
+  'uex_feeds.listing_unit:UPDATE',
+  'uex_feeds.listing_quality:UPDATE',
+  'uex_feeds.listing_expires:UPDATE',
+  'uex_feeds.listing_location:UPDATE', // v2: the matcher's reading of the listing's place (00087)
+  'uex_feeds.location_note:UPDATE',
 ]);
 
 // tables whose UPDATE grant is column-scoped — they must NOT carry a
 // table-wide UPDATE (that is the hole 00078 closed)
-const COLUMN_ONLY_UPDATE = new Set(['users', 'orgs', 'org_members', 'org_pledges', 'lenses']);
+const COLUMN_ONLY_UPDATE = new Set(['users', 'orgs', 'org_members', 'org_pledges', 'lenses', 'uex_feeds']);
 
 describe('RLS audit', () => {
   it('every public table enforces row level security', async () => {
@@ -198,6 +209,24 @@ describe('RLS audit', () => {
       `select has_table_privilege('authenticated', 'users', 'SELECT') as ok`,
     );
     expect(whole.rows[0].ok).toBe(false);
+  });
+
+  it('uex_accounts: authenticated never reads the encrypted key, never writes the row', async () => {
+    const r = await pool.query(`
+      select column_name
+      from information_schema.column_privileges
+      where table_schema = 'public' and table_name = 'uex_accounts'
+        and grantee = 'authenticated' and privilege_type = 'SELECT'
+      order by column_name
+    `);
+    expect(r.rows.map((x) => x.column_name)).not.toContain('secret_key_enc');
+    for (const priv of ['SELECT', 'INSERT', 'UPDATE']) {
+      const whole = await pool.query(
+        `select has_table_privilege('authenticated', 'uex_accounts', $1) as ok`,
+        [priv],
+      );
+      expect(whole.rows[0].ok, `uex_accounts table-wide ${priv}`).toBe(false);
+    }
   });
 
   it('no public function is executable by anon, trigger functions by nobody', async () => {
