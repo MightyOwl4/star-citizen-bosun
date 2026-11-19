@@ -16,6 +16,9 @@ describe('settings record conversions', () => {
       fontScale: 'large' as const,
       uexMinPremiumPct: 35,
       uexMinGainAuec: 2_500_000,
+      uexStockRounding: 'round' as const,
+      uexLensId: 3,
+      uexLocationOnly: false,
       currentPatch: '4.10',
       recentLocations: 'u1,u2,u3',
     };

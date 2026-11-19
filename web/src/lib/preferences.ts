@@ -21,6 +21,16 @@ export interface Preferences {
    * premium, still millions on the table). Either criterion lights
    * the UEX price up in the tier table. */
   uexMinGainAuec: number;
+  /** 045: how a fed UEX listing's whole-SCU stock is made from the
+   * lens's fractional release — cut off (7.4 → 7, never promise what
+   * the box cannot hold) or rounded (7.6 → 8). */
+  uexStockRounding: 'cut' | 'round';
+  /** 045 v2: the one lens whose lines feed the player's UEX listings;
+   * null = no UEX lens, no automatic feeds. */
+  uexLensId: number | null;
+  /** 045 v2: a listing counts only the stock at its own location
+   * (the UEX location text names the place); off = the whole release */
+  uexLocationOnly: boolean;
   /** The LIVE patch the profile tracks (016). ASSIGNED, never chosen:
    * a new profile silently adopts the current LIVE version, and only
    * the patch-roll wizard moves it. '' = not yet assigned (stamping
@@ -38,6 +48,9 @@ export const DEFAULT_PREFERENCES: Preferences = {
   fontScale: 'normal',
   uexMinPremiumPct: 50,
   uexMinGainAuec: 1_000_000,
+  uexStockRounding: 'cut',
+  uexLensId: null,
+  uexLocationOnly: true,
   currentPatch: '',
   recentLocations: '',
 };
@@ -77,6 +90,18 @@ export function sanitizePreferences(parsed: Partial<Preferences>): Preferences {
         typeof parsed.uexMinGainAuec === 'number' && parsed.uexMinGainAuec >= 0
           ? parsed.uexMinGainAuec
           : DEFAULT_PREFERENCES.uexMinGainAuec,
+      uexStockRounding:
+        parsed.uexStockRounding === 'round' || parsed.uexStockRounding === 'cut'
+          ? parsed.uexStockRounding
+          : DEFAULT_PREFERENCES.uexStockRounding,
+      uexLensId:
+        typeof parsed.uexLensId === 'number' && Number.isInteger(parsed.uexLensId) && parsed.uexLensId > 0
+          ? parsed.uexLensId
+          : DEFAULT_PREFERENCES.uexLensId,
+      uexLocationOnly:
+        typeof parsed.uexLocationOnly === 'boolean'
+          ? parsed.uexLocationOnly
+          : DEFAULT_PREFERENCES.uexLocationOnly,
       currentPatch:
         typeof parsed.currentPatch === 'string'
           ? parsed.currentPatch.trim()

@@ -28,6 +28,9 @@ export function prefsFromRecord(rec: SettingsRecord): Preferences {
     fontScale: rec.fontScale as FontScale | undefined,
     uexMinPremiumPct: num(rec.uexMinPremiumPct),
     uexMinGainAuec: num(rec.uexMinGainAuec),
+    uexStockRounding: rec.uexStockRounding as Preferences['uexStockRounding'] | undefined,
+    uexLensId: num(rec.uexLensId) ?? undefined,
+    uexLocationOnly: rec.uexLocationOnly === undefined ? undefined : rec.uexLocationOnly === 'true',
     currentPatch: rec.currentPatch,
     recentLocations: rec.recentLocations,
   });
@@ -45,6 +48,9 @@ export function recordFromPrefs(prefs: Preferences, theme: ThemeId): SettingsRec
     meaningfulRowsDefault: String(prefs.meaningfulRowsDefault),
     uexMinPremiumPct: String(prefs.uexMinPremiumPct),
     uexMinGainAuec: String(prefs.uexMinGainAuec),
+    uexStockRounding: prefs.uexStockRounding,
+    uexLensId: prefs.uexLensId === null ? '' : String(prefs.uexLensId),
+    uexLocationOnly: String(prefs.uexLocationOnly),
     currentPatch: prefs.currentPatch,
     recentLocations: prefs.recentLocations,
   };
