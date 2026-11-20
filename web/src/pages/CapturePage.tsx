@@ -119,7 +119,7 @@ export function CapturePage() {
           <code>tesseract</code> command there. In PowerShell, once:
           <pre className={styles.cmd}>
             <code>
-              {"[Environment]::SetEnvironmentVariable('Path', [Environment]::GetEnvironmentVariable('Path','User') + ';C:\Program Files\Tesseract-OCR', 'User')"}
+              {"[Environment]::SetEnvironmentVariable('Path', [Environment]::GetEnvironmentVariable('Path','User') + ';C:\\Program Files\\Tesseract-OCR', 'User')"}
             </code>
           </pre>
           Or by hand: Settings &rarr; System &rarr; About &rarr; Advanced

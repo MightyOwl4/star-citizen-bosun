@@ -25,7 +25,8 @@ describe('CapturePage', () => {
       'https://github.com/UB-Mannheim/tesseract/wiki',
     );
     // the one step people miss: the installer leaves PATH alone
-    expect(screen.getByText(/Tesseract-OCR', 'User'\)/)).toBeInTheDocument();
+    // the backslashes must survive the JSX string literal
+    expect(screen.getByText(/;C:\\Program Files\\Tesseract-OCR', 'User'\)/)).toBeInTheDocument();
     expect(screen.getByText('tesseract --version')).toBeInTheDocument();
     expect(screen.getByText('winget install UB-Mannheim.TesseractOCR')).toBeInTheDocument();
   });
