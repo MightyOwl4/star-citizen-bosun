@@ -188,3 +188,29 @@
   border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent);
   color: var(--accent);
 }
+
+// v4: the listing's own minimum, inline with the measure
+.minLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+
+.minInput {
+  width: 3.2em;
+  font: inherit;
+  font-family: var(--font-mono);
+  text-align: right;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-raised);
+  color: var(--text);
+}
+
+.held {
+  color: var(--warning);
+  font-size: 0.85rem;
+}

@@ -35,8 +35,16 @@ const fed: UexFeedRow = {
   auto: true,
   listing_location: 'CBD - Central Business District - Lorville',
   location_note: 'at lorville',
+  min_stock: null,
+  listing_price: 50_000,
   created_at: '',
 };
+
+// v4: the dialog reads the reconciler's wanted list; the test sets it
+let wantedList: Array<{ feed: typeof fed; wanted: number | null; raw: number | null; note: string | null; held: string | null }> = [];
+vi.mock('@/app/useUexWanted', () => ({
+  useLensFeedWanted: () => ({ wanted: wantedList, exposure: null, ready: true }),
+}));
 
 const listing: UexListing = {
   id: 55,
@@ -61,7 +69,7 @@ const lookupListing = vi.fn(async () => listing);
 vi.mock('@/lib/supabase/client', () => ({ supabase: {} }));
 vi.mock('@/lib/session', () => ({ currentUserId: () => 'user-1' }));
 vi.mock('@/app/settings', () => ({
-  usePreferences: () => ({ uexStockRounding: 'cut', uexLensId: 3, uexLocationOnly: true }),
+  usePreferences: () => ({ uexStockRounding: 'cut', uexLensId: 3, uexLocationOnly: true, uexMinListingAuec: 0 }),
 }));
 vi.mock('@/lib/api/uex', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/api/uex')>()),
@@ -104,7 +112,9 @@ describe('UexFeedsDialog', () => {
   beforeEach(() => {
     addFeed.mutate.mockClear();
     removeFeed.mutate.mockClear();
+    updateFeed.mutate.mockClear();
     lookupListing.mockClear();
+    wantedList = [{ feed: fed, wanted: 3, raw: 3, note: 'at lorville', held: null }];
   });
 
   it('a fed line shows its listing, synced state, and stops in two clicks', () => {
@@ -136,6 +146,21 @@ describe('UexFeedsDialog', () => {
       listing,
       measure: 'boxes',
     });
+  });
+
+  it('v4: a held listing says why; the listing’s own minimum commits on Enter', () => {
+    wantedList = [{ feed: fed, wanted: 0, raw: 3, note: 'at lorville', held: 'under the 15 SCU minimum' }];
+    mount();
+    expect(screen.getByText('held — under the 15 SCU minimum')).toBeInTheDocument();
+    const min = screen.getByLabelText('minimum stock');
+    fireEvent.change(min, { target: { value: '15' } });
+    fireEvent.keyDown(min, { key: 'Enter' });
+    expect(updateFeed.mutate).toHaveBeenCalledWith({ id: 9, patch: { min_stock: 15 } });
+    // clearing it falls back to the value floor
+    fireEvent.change(min, { target: { value: '' } });
+    fireEvent.blur(min);
+    // the row still says null, so clearing a null is no write
+    expect(updateFeed.mutate).toHaveBeenCalledTimes(1);
   });
 
   it('noise in the tie field is refused before any lookup', () => {

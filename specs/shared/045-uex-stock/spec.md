@@ -211,3 +211,31 @@ chip is the UEX lens:
 - **A cell holding two tied qualities** wears one mark whose title
   lists both listings.
 - **Force push counts** against the per-player daily cap (500).
+
+## v4 — the floor (user, 2026-11-20, after the first real sync)
+
+The first production sync did its job too well: a listing that
+carries a "minimum trade 1M" disclaimer got 1 SCU of Stileron 500
+advertised the moment the stock behind it fell to one box — an offer
+the owner would never honour. A listing needs a floor.
+
+- **Minimum listing value** (Settings → Integrations → UEX
+  marketplace, aUEC, default 0 = off). A fed listing whose number
+  times its UEX price falls under the floor is pushed as **sold out**
+  (0), and comes back by itself once the stock clears the floor. The
+  price is the listing's own, as UEX shows it (per the listing's
+  unit); Bosun never sets prices.
+- **Per-listing minimum stock** on the UEX listings dialog — "Stileron
+  517 — minimum 15 SCU" — in the feed's measure. When set it replaces
+  the value floor for that listing (the owner spoke about this ad
+  specifically); clear it to fall back.
+- A held listing says so wherever the number shows: the dialog row
+  ("held — under the 1,000,000 aUEC minimum" / "under the 15 SCU
+  minimum"), the Trade corner mark's title. The honest number is kept
+  beside it so the owner sees what the stock would advertise.
+- The **UEX listings… dialog opens from Trade too** (tab bar, beside
+  Show listings) while the UEX lens is the active chip — the selling
+  context is where the floor gets tuned.
+- The listing's price, title and location are **refreshed** on the
+  UEX lens from the live listings (the matcher already reads them);
+  hand ties take the price at tie time.

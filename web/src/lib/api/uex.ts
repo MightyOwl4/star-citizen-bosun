@@ -13,7 +13,7 @@ import { fetchAllPages } from '@/lib/api/paging';
 import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
 import { supabase } from '@/lib/supabase/client';
-import type { FeedMeasure, ListingRef, UexListing } from '@/lib/uex';
+import { listingPrice, type FeedMeasure, type ListingRef, type UexListing } from '@/lib/uex';
 
 export const UEX_PUBLIC = 'https://api.uexcorp.uk/2.0';
 
@@ -213,11 +213,19 @@ export interface UexFeedRow {
   /** v2: the listing's free-text place and what the matcher made of it */
   listing_location: string | null;
   location_note: string | null;
+  /** v4: the owner's floor for this listing in `measure` (null = the
+   * value floor preference applies) and the listing's own price */
+  min_stock: number | null;
+  listing_price: number | null;
   created_at: string;
 }
 
 const FEED_COLS =
-  'id, lens_id, subject_uuid, quality, unit, listing_id, listing_slug, listing_title, listing_unit, listing_quality, listing_expires, measure, wanted_stock, wanted_at, pushed_stock, pushed_at, error, auto, listing_location, location_note, created_at';
+  'id, lens_id, subject_uuid, quality, unit, listing_id, listing_slug, listing_title, listing_unit, listing_quality, listing_expires, measure, wanted_stock, wanted_at, pushed_stock, pushed_at, error, auto, listing_location, location_note, min_stock, listing_price, created_at';
+
+/** numeric comes back as a string from PostgREST */
+const feedRow = (r: Record<string, unknown>): UexFeedRow =>
+  ({ ...r, listing_price: r.listing_price === null ? null : Number(r.listing_price) }) as UexFeedRow;
 
 /** every feed of the user — one read serves the dialog and the reconciler */
 export function useUexFeeds(enabled = true) {
@@ -232,7 +240,7 @@ export function useUexFeeds(enabled = true) {
         .eq('user_id', userId)
         .order('created_at');
       if (error) throw new Error(error.message);
-      return (data ?? []) as UexFeedRow[];
+      return (data ?? []).map(feedRow);
     },
   });
 }
@@ -256,7 +264,20 @@ const listingCols = (l: UexListing) => ({
   listing_quality: l.quality,
   listing_expires: l.date_expiration === null ? null : new Date(l.date_expiration * 1000).toISOString(),
   listing_location: l.location === null ? null : l.location.slice(0, 200),
+  listing_price: listingPrice(l),
 });
+
+/** v4: what the live listing says that the row does not — the matcher
+ * refreshes price, title, place and expiry on the UEX lens */
+export function listingDrift(row: UexFeedRow, l: UexListing): FeedPatch | null {
+  const cols = listingCols(l);
+  const patch: FeedPatch = {};
+  if (cols.listing_title !== (row.listing_title ?? '')) patch.listing_title = cols.listing_title;
+  if (cols.listing_location !== row.listing_location) patch.listing_location = cols.listing_location;
+  if (cols.listing_price !== row.listing_price) patch.listing_price = cols.listing_price;
+  if (cols.listing_expires !== row.listing_expires) patch.listing_expires = cols.listing_expires;
+  return Object.keys(patch).length === 0 ? null : patch;
+}
 
 export function useAddFeed() {
   const qc = useQueryClient();
@@ -277,7 +298,7 @@ export function useAddFeed() {
         .select(FEED_COLS)
         .single();
       if (r.error) throw new Error(r.error.message);
-      return r.data as UexFeedRow;
+      return feedRow(r.data);
     },
     onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.uexFeeds(userId) }),
   });
@@ -304,6 +325,9 @@ export interface FeedPatch {
   listing_expires?: string | null;
   listing_location?: string | null;
   location_note?: string | null;
+  /** v4 */
+  min_stock?: number | null;
+  listing_price?: number | null;
 }
 
 export function useUpdateFeed() {

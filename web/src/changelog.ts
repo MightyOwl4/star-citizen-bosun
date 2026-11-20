@@ -24,6 +24,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.16.1',
+    date: '2026-11-20',
+    title: 'The floor',
+    sections: [
+      {
+        heading: 'UEX marketplace',
+        items: [
+          'Minimum listing value (Settings → Integrations → UEX marketplace): a fed listing whose number times its own UEX price falls under it is held at sold out, and comes back by itself once the stock clears the bar — your “minimum trade 1M” disclaimer, enforced instead of advertising one box of Stileron. Empty = no floor; accepts M/k.',
+          'Every tie can carry its own minimum in what its number counts (“Stileron 517 — minimum 15 SCU”) under UEX listings…; it replaces the value floor for that listing. A held listing says so on its row and in the Trade cell mark’s tooltip, with the number the stock would otherwise advertise.',
+          'UEX listings… opens from the Trade tab bar too, while the UEX lens is on. Its rows now show the very number the automatic push sends — place split and floor included — and the listing’s price, title, place and expiry are refreshed from UEX on the UEX lens.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.16.0',
     date: '2026-11-19',
     title: 'Stock on UEX',

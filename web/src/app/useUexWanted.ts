@@ -38,9 +38,10 @@ export function useLensFeedWanted(
         ? feedWantedList(feeds, exposure, places, {
             rounding: prefs.uexStockRounding,
             locationOnly: prefs.uexLocationOnly,
+            minValueAuec: prefs.uexMinListingAuec,
           })
         : null,
-    [ready, feeds, exposure, places, prefs.uexStockRounding, prefs.uexLocationOnly],
+    [ready, feeds, exposure, places, prefs.uexStockRounding, prefs.uexLocationOnly, prefs.uexMinListingAuec],
   );
   return { wanted, exposure, ready };
 }

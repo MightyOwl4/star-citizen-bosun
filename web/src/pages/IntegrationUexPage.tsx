@@ -1,13 +1,15 @@
 /**
  * UEX marketplace setup (045): the player's UEX secret key, checked
- * on paste and kept encrypted by the relay; the whole-SCU rounding
- * the feeds use; forget with a confirm. The ties themselves live on
- * the Lenses page ("UEX listings…").
+ * on paste and kept encrypted by the relay; the UEX lens and its
+ * place switch; the whole-SCU rounding the feeds use; the value floor
+ * (v4); forget with a confirm. The ties themselves live under "UEX
+ * listings…" on the Lenses page and the Trade tab bar.
  */
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useSettings } from '@/app/settings';
 import { useLenses } from '@/lib/api/lenses';
+import { formatAuec, parseAuec } from '@/lib/auec';
 import { isRelayStatus, statusText, useCheckUexKey, useForgetUexKey, useRelayPing, useUexAccount } from '@/lib/api/uex';
 import base from './IntegrationScmdbPage.module.scss';
 import settings from './SettingsPage.module.scss';
@@ -28,6 +30,8 @@ export function IntegrationUexPage() {
   const lenses = lensData?.lenses ?? [];
   const [key, setKey] = useState('');
   const [confirmForget, setConfirmForget] = useState(false);
+  // free-typed M/k amount ("1M") — committed when it parses
+  const [floorText, setFloorText] = useState(() => (prefs.uexMinListingAuec > 0 ? formatAuec(prefs.uexMinListingAuec) : ''));
 
   const connected = account !== null && account !== undefined && account.status === 'ok';
   const trimmed = key.trim();
@@ -192,6 +196,39 @@ export function IntegrationUexPage() {
                 {r.label}
               </button>
             ))}
+          </span>
+        </section>
+      )}
+
+      {account && (
+        <section className={base.card}>
+          <h2 className={base.section}>Minimum listing value</h2>
+          <p className={base.hint}>
+            Your &ldquo;minimum trade 1M&rdquo; disclaimer, enforced: a fed listing whose
+            number times its own UEX price falls under this is held at <strong>sold out</strong>,
+            and comes back by itself once the stock clears the bar. Empty = no floor. A
+            listing can carry its own minimum in SCU, boxes or pieces under{' '}
+            <strong>UEX listings…</strong> — that one wins. Accepts M/k.
+          </p>
+          <span className={settings.numWrap}>
+            <input
+              className={settings.numInput}
+              inputMode="numeric"
+              aria-label="minimum listing value"
+              placeholder="none"
+              value={floorText}
+              onChange={(e) => {
+                setFloorText(e.target.value);
+                const t = e.target.value.trim();
+                if (t === '') {
+                  setPref('uexMinListingAuec', 0);
+                  return;
+                }
+                const n = parseAuec(t);
+                if (n !== null && n >= 0) setPref('uexMinListingAuec', n);
+              }}
+            />
+            <span className={settings.numUnit}>aUEC</span>
           </span>
         </section>
       )}

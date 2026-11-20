@@ -18,6 +18,7 @@ describe('preferences', () => {
       uexStockRounding: 'cut',
       uexLensId: null,
       uexLocationOnly: true,
+      uexMinListingAuec: 0,
       currentPatch: '',
       recentLocations: '',
     });
@@ -33,6 +34,7 @@ describe('preferences', () => {
       uexStockRounding: 'round',
       uexLensId: 3,
       uexLocationOnly: false,
+      uexMinListingAuec: 1_000_000,
       currentPatch: '4.10',
       recentLocations: 'u1,u2',
     });
@@ -45,6 +47,7 @@ describe('preferences', () => {
       uexStockRounding: 'round',
       uexLensId: 3,
       uexLocationOnly: false,
+      uexMinListingAuec: 1_000_000,
       currentPatch: '4.10',
       recentLocations: 'u1,u2',
     });

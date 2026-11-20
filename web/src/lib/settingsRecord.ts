@@ -31,6 +31,7 @@ export function prefsFromRecord(rec: SettingsRecord): Preferences {
     uexStockRounding: rec.uexStockRounding as Preferences['uexStockRounding'] | undefined,
     uexLensId: num(rec.uexLensId) ?? undefined,
     uexLocationOnly: rec.uexLocationOnly === undefined ? undefined : rec.uexLocationOnly === 'true',
+    uexMinListingAuec: num(rec.uexMinListingAuec),
     currentPatch: rec.currentPatch,
     recentLocations: rec.recentLocations,
   });
@@ -51,6 +52,7 @@ export function recordFromPrefs(prefs: Preferences, theme: ThemeId): SettingsRec
     uexStockRounding: prefs.uexStockRounding,
     uexLensId: prefs.uexLensId === null ? '' : String(prefs.uexLensId),
     uexLocationOnly: String(prefs.uexLocationOnly),
+    uexMinListingAuec: String(prefs.uexMinListingAuec),
     currentPatch: prefs.currentPatch,
     recentLocations: prefs.recentLocations,
   };

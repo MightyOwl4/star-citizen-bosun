@@ -19,6 +19,7 @@ import {
   useListingsCheck,
   useUexAccount,
   useUexFeeds,
+  useUexItemIds,
   writeWanted,
   type ForcePushMemo,
 } from '@/lib/api/uex';
@@ -44,6 +45,7 @@ import type { HoldingRow } from '@/types/materials';
 import { TradeDialog } from './TradeDialog';
 import { TradeLogView } from './TradeLogView';
 import { TradeMarketView } from './TradeMarketView';
+import { UexFeedsDialog } from './UexFeedsDialog';
 import styles from './TradePage.module.scss';
 
 const TABS = ['market', 'log'] as const;
@@ -113,14 +115,21 @@ export function TradePage() {
     [feeds, activeLens],
   );
   const check = useListingsCheck(isUexLens ? (account?.uex_username ?? null) : null);
+  const { wanted } = useLensFeedWanted(isUexLens ? activeLens.id : null, lensFeeds);
+  const heldById = useMemo(() => new Map((wanted ?? []).filter((w) => w.held).map((w) => [w.feed.id, w.held])), [wanted]);
   const cellFeeds = useMemo(() => feedsByCell(lensFeeds, tierIndexFor), [lensFeeds]);
+  const [uexOpen, setUexOpen] = useState(false);
+  const { data: uexItemIds } = useUexItemIds();
   const cellCorner = (materialUuid: string, tier: number): ReactNode | null => {
     if (!isUexLens || !check.data) return null;
     const fs = cellFeeds.get(`${materialUuid}:${tier}`);
     if (!fs || fs.length === 0) return null;
     const refused = fs.find((f) => f.error !== null);
     const title = fs
-      .map((f) => `${f.listing_title ?? `listing #${f.listing_id}`}${f.error ? ` — ${statusText(f.error)}` : ''}`)
+      .map((f) => {
+        const held = heldById.get(f.id);
+        return `${f.listing_title ?? `listing #${f.listing_id}`}${f.error ? ` — ${statusText(f.error)}` : held ? ` — held, ${held}` : ''}`;
+      })
       .join('\n');
     return (
       <span data-error={refused ? '' : undefined} data-testid="uex-corner">
@@ -136,7 +145,6 @@ export function TradePage() {
     return `${live.length} listings · ${tied} tied · ${live.length - tied} without a line`;
   })();
 
-  const { wanted } = useLensFeedWanted(isUexLens ? activeLens.id : null, lensFeeds);
   const pushable = (wanted ?? []).filter((w) => w.wanted !== null);
   const pushSig = JSON.stringify(pushable.map((w) => [w.feed.id, w.wanted]));
   const memo = useForcePushMemo().data;
@@ -247,6 +255,13 @@ export function TradePage() {
                   {memo.note}
                 </span>
               )}
+              <button
+                className={styles.toolBtn}
+                title="the listings this lens feeds — ties, places, minimums"
+                onClick={() => setUexOpen(true)}
+              >
+                UEX listings…{lensFeeds.length > 0 ? ` (${lensFeeds.length})` : ''}
+              </button>
             </>
           )}
           <button className={styles.sellBtn} onClick={() => setDialog('sell')}>
@@ -318,6 +333,17 @@ export function TradePage() {
           materialsByUuid={materialsByUuid}
           itemsByUuid={itemsByUuid}
           locationsByUuid={locationsByUuid}
+        />
+      )}
+
+      {uexOpen && activeLens && (
+        <UexFeedsDialog
+          lensId={activeLens.id}
+          lensName={activeLens.name}
+          exposure={lensView}
+          nameOf={(uuid) => materialsByUuid.get(uuid)?.name ?? itemsByUuid.get(uuid)?.name ?? uuid}
+          uexItemIdOf={(uuid) => uexItemIds?.get(uuid) ?? null}
+          onClose={() => setUexOpen(false)}
         />
       )}
 

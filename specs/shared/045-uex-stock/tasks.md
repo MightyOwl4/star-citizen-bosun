@@ -15,9 +15,10 @@
 - [x] T7 `UexFeedSync` + test (one child per fed lens on the existing
       `useLensExposure`; the planned `useExposureInputs()` lift was
       not needed); mounted in App under the session gate
-- [ ] T8 relay on prod with `UEX_PRODUCTION=1` + its own
-      `UEX_KEY_SECRET`; hand test on one real
-      listing; feedback note for UEX drafted
+- [x] T8 relay on prod with `UEX_PRODUCTION=1` + its own
+      `UEX_KEY_SECRET`; hand test on one real listing (the first
+      sync updated the owner's UEX inventory, 2026-11-19); feedback
+      note for UEX drafted — posting is the owner's
 - [x] T9 changelog 0.16.0 "Stock on UEX" + docs copy; memory update
 
 - [x] T10 v2: `uexLensId` / `uexLocationOnly` preferences, settings
@@ -33,6 +34,14 @@
       cache) in the Trade tab bar; the wanted computation lifted into
       `app/useUexWanted.ts` + pure `feedWantedList` for the three readers
 
-Status 2026-11-19: built on dev (v3 included); relay deployed to both projects
-(prod with `UEX_PRODUCTION=1`); awaiting the owner's dry-run hand
-test on dev, the prod migration, and the real-listing test (T8).
+Status 2026-11-20: 0.16.0 shipped (release 2b3e49d); the first real
+sync landed on the owner's listings (T8 done bar the feedback note).
+v4 (the floor) built on dev as 0.16.1; migration 00088 applied to
+local, hosted dev and prod.
+
+- [x] T12 v4 (the floor): `uexMinListingAuec` preference + settings
+      field; migration 00088 (`min_stock`, `listing_price` + grants,
+      rls-audit whitelist); `feedWantedList` applies the floor
+      (`raw`/`held` beside `wanted`); matcher refreshes
+      price/title/location; dialog reads the shared wanted list, edits
+      the per-listing minimum, opens from the Trade tab bar; tests
