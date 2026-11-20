@@ -3,8 +3,10 @@ import styles from './CapturePage.module.scss';
 
 /**
  * Public page for the desktop companion (feature 005's capture
- * pipeline) — pitch on top, download at the bottom.
+ * pipeline) — pitch and download on top, the long read below, the
+ * download again with its fine print at the end.
  */
+const RELEASES = 'https://github.com/MightyOwl4/bosun-releases/releases/latest';
 export function CapturePage() {
   return (
     <article className={styles.page}>
@@ -19,6 +21,16 @@ export function CapturePage() {
         five materials, quality values you&rsquo;ll never remember by the
         time you dock. The old way: squint, alt-tab, type, typo, sigh.
         The Bosun way: <strong>press one hotkey.</strong>
+      </p>
+
+      <p className={styles.cta}>
+        <a className={styles.download} href={RELEASES} target="_blank" rel="noreferrer">
+          Download for Windows
+        </a>
+        <span className={styles.ctaNote}>
+          Free, early build, unsigned &mdash;{' '}
+          <a href="#get-it">what to expect when you run it</a>.
+        </span>
       </p>
 
       <h2>What it does</h2>
@@ -250,14 +262,9 @@ export function CapturePage() {
         EULA-friendly.
       </p>
 
-      <h2>Get it</h2>
+      <h2 id="get-it">Get it</h2>
       <p>
-        <a
-          className={styles.download}
-          href="https://github.com/MightyOwl4/bosun-releases/releases/latest"
-          target="_blank"
-          rel="noreferrer"
-        >
+        <a className={styles.download} href={RELEASES} target="_blank" rel="noreferrer">
           Download for Windows
         </a>
       </p>

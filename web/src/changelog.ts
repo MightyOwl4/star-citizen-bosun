@@ -24,6 +24,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.16.3',
+    date: '2026-11-20',
+    title: 'Front and centre',
+    sections: [
+      {
+        heading: 'Capture page',
+        items: [
+          'The download button sits right under the pitch, with a one-line pointer to the fine print; the long read about the helper and the box scan had pushed it to the very end of the page.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.16.2',
     date: '2026-11-20',
     title: 'Priced',
