@@ -115,8 +115,10 @@ export function CapturePage() {
           folder, <code>C:\Program Files\Tesseract-OCR</code>.
         </li>
         <li>
-          Neither route puts it on the PATH, and Bosun finds the{' '}
-          <code>tesseract</code> command there. In PowerShell, once:
+          Neither route puts it on the PATH. Bosun looks in that default
+          folder on its own, so if you kept it you are done with this
+          step. Installed somewhere else? Put the folder on your PATH. In
+          PowerShell, once:
           <pre className={styles.cmd}>
             <code>
               {"[Environment]::SetEnvironmentVariable('Path', [Environment]::GetEnvironmentVariable('Path','User') + ';C:\\Program Files\\Tesseract-OCR', 'User')"}
@@ -127,12 +129,9 @@ export function CapturePage() {
           <em>Path</em> &rarr; New &rarr; that folder.
         </li>
         <li>
-          Check it: open a <em>new</em> terminal and run{' '}
-          <code>tesseract --version</code>. A version line means it is
-          found.
-        </li>
-        <li>
-          Restart Bosun &mdash; it reads the PATH when it starts. From
+          Restart Bosun and read its window: the extractor line says{' '}
+          <code>tesseract found</code> or <code>tesseract not found</code>{' '}
+          (the tray menu and <code>bosun.log</code> carry the same line). From
           then on a digit the OCR is unsure about gets a second read;
           hover a cell in the confirm dialog and it says who read it
           (<em>tesseract</em>). Nothing else changes: no setting, no

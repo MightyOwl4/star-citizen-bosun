@@ -60,6 +60,16 @@ Actions variables and the build fails without them). A dev run has no
 defaults and reads `~/.bosun/config.json`; `config.json` and the
 environment override the build's values in that order.
 
+## Tesseract (optional second opinion on digits)
+
+`tesseract` is looked for on the PATH and then in
+`C:\Program Files\Tesseract-OCR` (the UB Mannheim installer and
+`winget install UB-Mannheim.TesseractOCR` both put it there and
+neither edits PATH; when found there pytesseract is pointed at it).
+The window's `extractor:` line, the tray menu and the startup log say
+`tesseract found` / `not found`. Absent, uncertain digits get a zoomed
+rapidocr second look instead.
+
 ## Vision helper (feature 041, optional)
 
 A user-run local vision-language model reads every refinery capture

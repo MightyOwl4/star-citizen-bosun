@@ -2,12 +2,42 @@
 
 from __future__ import annotations
 
+import os
+import shutil
 from functools import lru_cache
+from pathlib import Path
 
 import cv2
 import numpy as np
 
 from bosun.extract.models import Quad, WordBox
+
+
+def tesseract_path() -> str | None:
+    """Where the optional tesseract binary is, or None. pytesseract calls
+    the bare command, so PATH decides — but the UB Mannheim installer
+    (and winget) never touch PATH, so the default folder is checked too
+    and, when found there, told to pytesseract. The owner's own machine
+    ran without the second opinion for four months this way."""
+    found = shutil.which("tesseract")
+    if found:
+        return found
+    default = (Path(os.environ.get("ProgramFiles", r"C:\Program Files"))
+               / "Tesseract-OCR" / "tesseract.exe")
+    if default.is_file():
+        import pytesseract
+
+        pytesseract.pytesseract.tesseract_cmd = str(default)
+        return str(default)
+    return None
+
+
+def extractor_status(extractor: str) -> str:
+    """The window's and tray's extractor line, with the second opinion's
+    presence spelled out for the one extractor that uses it."""
+    if extractor != "local-ocr":
+        return extractor
+    return f"{extractor} · tesseract {'found' if tesseract_path() else 'not found'}"
 
 
 @lru_cache(maxsize=1)
