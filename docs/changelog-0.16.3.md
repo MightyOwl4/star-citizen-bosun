@@ -8,3 +8,6 @@
   pointer to the fine print (unsigned build, SmartScreen, SHA-256).
   The long read about the vision helper and the box scan had pushed
   it to the very end of the page. The button at the end stays.
+- Install steps for the optional Tesseract second opinion: the UB
+  Mannheim installer, the PATH entry it does not add itself, the
+  `tesseract --version` check, and a restart of Bosun.

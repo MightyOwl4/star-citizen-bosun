@@ -92,8 +92,50 @@ export function CapturePage() {
         is installed on your machine, Bosun quietly consults it as a
         second opinion on stubborn digits. Depending on your resolution
         and lighting it may or may not improve accuracy — the app is
-        complete without it and will never nag you to install it.
+        complete without it and will never nag you to install it. If you
+        want the second opinion:
       </p>
+      <ol className={styles.steps}>
+        <li>
+          Run the Windows installer from{' '}
+          <a
+            href="https://github.com/UB-Mannheim/tesseract/wiki"
+            target="_blank"
+            rel="noreferrer"
+          >
+            UB Mannheim
+          </a>{' '}
+          (<code>tesseract-ocr-w64-setup-*.exe</code>). The default
+          components are all Bosun uses &mdash; it only ever reads digits,
+          so no extra language packs. Keep the default folder,{' '}
+          <code>C:\Program Files\Tesseract-OCR</code>.
+        </li>
+        <li>
+          The installer does not put itself on the PATH, and Bosun finds
+          the <code>tesseract</code> command there. In PowerShell, once:
+          <pre className={styles.cmd}>
+            <code>
+              {"[Environment]::SetEnvironmentVariable('Path', [Environment]::GetEnvironmentVariable('Path','User') + ';C:\Program Files\Tesseract-OCR', 'User')"}
+            </code>
+          </pre>
+          Or by hand: Settings &rarr; System &rarr; About &rarr; Advanced
+          system settings &rarr; Environment Variables &rarr; your{' '}
+          <em>Path</em> &rarr; New &rarr; that folder.
+        </li>
+        <li>
+          Check it: open a <em>new</em> terminal and run{' '}
+          <code>tesseract --version</code>. A version line means it is
+          found.
+        </li>
+        <li>
+          Restart Bosun &mdash; it reads the PATH when it starts. From
+          then on a digit the OCR is unsure about gets a second read;
+          hover a cell in the confirm dialog and it says who read it
+          (<em>tesseract</em>). Nothing else changes: no setting, no
+          window, and if the binary is ever missing again the app simply
+          goes back to reading alone.
+        </li>
+      </ol>
 
       <h2 className={styles.helperHeading}>
         AI Vision helper

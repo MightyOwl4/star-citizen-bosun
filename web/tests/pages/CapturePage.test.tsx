@@ -18,6 +18,17 @@ describe('CapturePage', () => {
     expect(screen.getByText(/6\.6 GB of VRAM/)).toBeInTheDocument();
   });
 
+  it('tells how to install the optional Tesseract second opinion', () => {
+    render(<CapturePage />);
+    expect(screen.getByRole('link', { name: 'UB Mannheim' })).toHaveAttribute(
+      'href',
+      'https://github.com/UB-Mannheim/tesseract/wiki',
+    );
+    // the one step people miss: the installer leaves PATH alone
+    expect(screen.getByText(/Tesseract-OCR', 'User'\)/)).toBeInTheDocument();
+    expect(screen.getByText('tesseract --version')).toBeInTheDocument();
+  });
+
   it('puts the download under the pitch, before the long read, and again at the end', () => {
     render(<CapturePage />);
     const downloads = screen.getAllByRole('link', { name: /download for windows/i });

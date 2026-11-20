@@ -32,6 +32,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         heading: 'Capture page',
         items: [
           'The download button sits right under the pitch, with a one-line pointer to the fine print; the long read about the helper and the box scan had pushed it to the very end of the page.',
+          'Install steps for the optional Tesseract second opinion: the UB Mannheim installer, the PATH entry it does not add itself, the check, and a restart of Bosun.',
         ],
       },
     ],
