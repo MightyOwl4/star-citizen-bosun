@@ -24,6 +24,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.16.2',
+    date: '2026-11-20',
+    title: 'Priced',
+    sections: [
+      {
+        heading: 'UEX marketplace',
+        items: [
+          'The minimum listing value now actually sees the price: 0.16.1 read every listing without it, so no listing was ever under the floor. Ties pick the price up on the next pass of the UEX lens; a row the floor cannot judge yet says "no price on file".',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.16.1',
     date: '2026-11-20',
     title: 'The floor',
