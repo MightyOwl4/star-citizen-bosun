@@ -237,6 +237,49 @@ describe('v3: one wanted list for the reconciler, the button and the marks', () 
       [9, 0, null],
     ]);
   });
+  it('v4: the floor — a per-listing minimum wins over the value floor; under either the listing is held at 0', async () => {
+    const { applyFloor, feedWantedList, placeChainBuilder } = await import('@/lib/uex');
+    const base = { measure: 'scu' as const, min_stock: null, listing_price: 100_000 };
+    // 7 SCU × 100k = 700k: under a 1M value floor
+    expect(applyFloor(base, 7, { minValueAuec: 1_000_000 })).toEqual({
+      wanted: 0,
+      held: 'under the 1,000,000 aUEC minimum (700,000 aUEC listed)',
+    });
+    expect(applyFloor(base, 12, { minValueAuec: 1_000_000 })).toEqual({ wanted: 12, held: null });
+    // no floor, or no price to judge by: the honest number
+    expect(applyFloor(base, 7, { minValueAuec: 0 })).toEqual({ wanted: 7, held: null });
+    expect(applyFloor({ ...base, listing_price: null }, 7, { minValueAuec: 1_000_000 })).toEqual({ wanted: 7, held: null });
+    // the listing's own minimum replaces the value floor — both ways
+    expect(applyFloor({ ...base, min_stock: 15 }, 12, { minValueAuec: 0 })).toEqual({
+      wanted: 0,
+      held: 'under the 15 SCU minimum',
+    });
+    expect(applyFloor({ ...base, min_stock: 5 }, 7, { minValueAuec: 1_000_000 })).toEqual({ wanted: 7, held: null });
+    // sold out stays sold out; unknown stays unknown
+    expect(applyFloor({ ...base, min_stock: 5 }, 0, { minValueAuec: 0 })).toEqual({ wanted: 0, held: null });
+    expect(applyFloor(base, null, { minValueAuec: 1_000_000 })).toEqual({ wanted: null, held: null });
+
+    // and through the list: raw keeps the honest number
+    const places = placeChainBuilder([], []);
+    const exposure = {
+      exposed: [{ subjectUuid: 'm1', quality: 970, quantity: 7.4, unit: 'scu' as const }],
+      trace: [{ row: { holdingId: 1, subjectUuid: 'm1', quality: 970, unit: 'scu' as const }, steps: [{ action: 'exposed', quantity: 7.4 }] }],
+    };
+    const feed = {
+      id: 7,
+      subject_uuid: 'm1',
+      quality: 970,
+      unit: 'scu' as const,
+      measure: 'scu' as const,
+      listing_location: null,
+      wanted_stock: null,
+      location_note: null,
+      min_stock: null,
+      listing_price: 100_000,
+    };
+    const [w] = feedWantedList([feed], exposure, places, { rounding: 'cut', locationOnly: false, minValueAuec: 1_000_000 });
+    expect([w.raw, w.wanted, w.held]).toEqual([7, 0, 'under the 1,000,000 aUEC minimum (700,000 aUEC listed)']);
+  });
   it('feedsByCell groups feeds by subject and tier, skipping quality-less ones', async () => {
     const { feedsByCell } = await import('@/lib/uex');
     const m = feedsByCell(

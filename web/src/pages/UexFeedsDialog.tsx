@@ -7,10 +7,15 @@
  * quality, unit) asks for a confirm, never refuses: the owner knows
  * their ad. Feeds whose line the lens no longer exposes stay listed
  * (sold out) until the owner stops them.
+ *
+ * v4: the row reads the SAME wanted list the reconciler pushes (place
+ * split, floor), says when a listing is held under its floor, and
+ * takes the listing's own minimum.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { usePreferences } from '@/app/settings';
+import { useLensFeedWanted } from '@/app/useUexWanted';
 import { rowsPayload } from '@/lib/api/lensShare';
 import {
   lookupListing,
@@ -33,6 +38,7 @@ import {
   feedStock,
   parseListingRef,
   type FeedMeasure,
+  type FeedWanted,
   type UexListing,
 } from '@/lib/uex';
 import base from './WtsDialog.module.scss';
@@ -102,7 +108,9 @@ export function UexFeedsDialog({
       .sort((a, b) => nameOf(a.subjectUuid).localeCompare(nameOf(b.subjectUuid)) || (b.quality ?? -1) - (a.quality ?? -1));
   }, [exposure, nameOf]);
 
-  const lensFeeds = feeds.filter((f) => f.lens_id === lensId);
+  const lensFeeds = useMemo(() => feeds.filter((f) => f.lens_id === lensId), [feeds, lensId]);
+  const { wanted } = useLensFeedWanted(lensId, lensFeeds);
+  const wantById = new Map((wanted ?? []).map((w) => [w.feed.id, w]));
   const feedByKey = new Map(lensFeeds.map((f) => [lineKey(f.subject_uuid, f.quality, f.unit), f]));
   const orphans = lensFeeds.filter((f) => !lines.some((l) => l.key === lineKey(f.subject_uuid, f.quality, f.unit)));
   const paused = !account || account.status !== 'ok';
@@ -167,8 +175,10 @@ export function UexFeedsDialog({
                   <FeedCell
                     feed={feed}
                     line={l}
+                    want={wantById.get(feed.id)}
                     rounding={prefs.uexStockRounding}
                     onMeasure={(measure) => updateFeed.mutate({ id: feed.id, patch: { measure } })}
+                    onMin={(min_stock) => updateFeed.mutate({ id: feed.id, patch: { min_stock } })}
                     onStop={() => removeFeed.mutate(feed.id)}
                   />
                 ) : (
@@ -202,8 +212,10 @@ export function UexFeedsDialog({
               <FeedCell
                 feed={f}
                 line={null}
+                want={wantById.get(f.id)}
                 rounding={prefs.uexStockRounding}
                 onMeasure={(measure) => updateFeed.mutate({ id: f.id, patch: { measure } })}
+                onMin={(min_stock) => updateFeed.mutate({ id: f.id, patch: { min_stock } })}
                 onStop={() => removeFeed.mutate(f.id)}
               />
             </li>
@@ -233,23 +245,45 @@ export function UexFeedsDialog({
   );
 }
 
+/** the owner's typed minimum → the row's value: an integer ≥ 0, or null (cleared / noise) */
+const parseMin = (text: string): number | null => {
+  const t = text.trim();
+  if (t === '' || !/^\d+$/.test(t)) return null;
+  return Number(t);
+};
+
 function FeedCell({
   feed,
   line,
+  want,
   rounding,
   onMeasure,
+  onMin,
   onStop,
 }: {
   feed: UexFeedRow;
   line: Line | null;
+  /** the reconciler's own answer for this feed (place split, floor);
+   * undefined while its inputs load — the whole line then */
+  want: FeedWanted | undefined;
   rounding: 'cut' | 'round';
   onMeasure: (m: FeedMeasure) => void;
+  onMin: (m: number | null) => void;
   onStop: () => void;
 }) {
   const [confirmStop, setConfirmStop] = useState(false);
-  const wantsNow = line
-    ? feedStock({ quantity: line.quantity, unit: line.unit }, line.boxes, feed.measure, rounding)
-    : 0;
+  const [minText, setMinText] = useState(feed.min_stock === null ? '' : String(feed.min_stock));
+  useEffect(() => setMinText(feed.min_stock === null ? '' : String(feed.min_stock)), [feed.min_stock]);
+  const commitMin = () => {
+    const next = parseMin(minText);
+    if (next !== feed.min_stock) onMin(next);
+    else setMinText(feed.min_stock === null ? '' : String(feed.min_stock));
+  };
+  const wantsNow = want
+    ? want.wanted
+    : line
+      ? feedStock({ quantity: line.quantity, unit: line.unit }, line.boxes, feed.measure, rounding)
+      : 0;
   const synced = feed.error === null && feed.pushed_stock !== null && feed.pushed_stock === feed.wanted_stock;
   return (
     <div className={styles.feed}>
@@ -274,6 +308,25 @@ function FeedCell({
             </option>
           ))}
         </select>
+        <label
+          className={styles.minLabel}
+          title="this listing's own minimum, in what the number counts — under it the listing is held at sold out; empty = the account-wide value floor from Settings applies"
+        >
+          min
+          <input
+            className={styles.minInput}
+            inputMode="numeric"
+            aria-label="minimum stock"
+            placeholder="–"
+            value={minText}
+            onChange={(e) => setMinText(e.target.value)}
+            onBlur={commitMin}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') commitMin();
+            }}
+          />
+          {MEASURE_LABEL[feed.measure]}
+        </label>
         {feed.listing_expires && <span className={styles.meta}>expires {when(feed.listing_expires)}</span>}
       </div>
       {feed.location_note && (
@@ -297,6 +350,11 @@ function FeedCell({
           <span className={styles.pending}>
             wants {wantsNow} {MEASURE_LABEL[feed.measure]}
             {feed.pushed_stock !== null && ` · UEX has ${feed.pushed_stock}`}
+          </span>
+        )}
+        {want?.held && (
+          <span className={styles.held} title={`the stock would advertise ${want.raw} ${MEASURE_LABEL[feed.measure]}`}>
+            held — {want.held}
           </span>
         )}
         {!confirmStop ? (

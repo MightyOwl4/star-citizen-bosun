@@ -22,7 +22,10 @@ const setPref = vi.fn();
 vi.mock('@/lib/supabase/client', () => ({ supabase: {} }));
 vi.mock('@/lib/session', () => ({ currentUserId: () => 'user-1' }));
 vi.mock('@/app/settings', () => ({
-  useSettings: () => ({ prefs: { uexStockRounding: 'cut', uexLensId: null, uexLocationOnly: true }, setPref }),
+  useSettings: () => ({
+    prefs: { uexStockRounding: 'cut', uexLensId: null, uexLocationOnly: true, uexMinListingAuec: 0 },
+    setPref,
+  }),
 }));
 vi.mock('@/lib/api/lenses', () => ({
   useLenses: () => ({ data: { lenses: [{ id: 3, name: 'Ore', kind: 'materials', position: 0, created_at: '' }], rules: [] } }),

@@ -129,6 +129,8 @@ const COLUMN_GRANTS = new Set([
   'uex_feeds.listing_expires:UPDATE',
   'uex_feeds.listing_location:UPDATE', // v2: the matcher's reading of the listing's place (00087)
   'uex_feeds.location_note:UPDATE',
+  'uex_feeds.min_stock:UPDATE', // v4: the owner's per-listing floor; the listing's own price for the value floor (00088)
+  'uex_feeds.listing_price:UPDATE',
 ]);
 
 // tables whose UPDATE grant is column-scoped — they must NOT carry a

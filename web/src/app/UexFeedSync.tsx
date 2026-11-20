@@ -25,6 +25,7 @@ import { useItems, useMaterials } from '@/lib/api/crafting';
 import { toRuleSpecs, useLenses, useLensExposure } from '@/lib/api/lenses';
 import { useLensFeedWanted } from '@/app/useUexWanted';
 import {
+  listingDrift,
   pushFeed,
   useAddFeed,
   useOwnListings,
@@ -32,6 +33,7 @@ import {
   useUexAccount,
   useUexFeeds,
   useUexItemIds,
+  useUpdateFeed,
   writeWanted,
   type UexFeedRow,
 } from '@/lib/api/uex';
@@ -94,6 +96,7 @@ function LensFeedSync({
   const { data: listings } = useOwnListings(matcher ? username : null);
   const addFeed = useAddFeed();
   const removeFeed = useRemoveFeed();
+  const updateFeed = useUpdateFeed();
 
   // ---- the matcher: listings ↔ lines, on the UEX lens only ----------
   const match = useMemo(() => {
@@ -110,13 +113,22 @@ function LensFeedSync({
       uexItemId: itemIds?.get(l.subjectUuid) ?? null,
     }));
     // feeds of every lens count: a listing is fed once, anywhere
-    return matchListings(listings, lines, allFeeds);
+    const m = matchListings(listings, lines, allFeeds);
+    // v4: a fed listing whose price, title or place moved on UEX
+    // refreshes its row (the value floor reads the price from it)
+    const byId = new Map(listings.map((l) => [l.id, l]));
+    const refresh = allFeeds.flatMap((f) => {
+      const l = byId.get(f.listing_id);
+      const patch = l ? listingDrift(f, l) : null;
+      return patch ? [{ id: f.id, patch }] : [];
+    });
+    return { ...m, refresh };
   }, [matcher, lensData, listings, materials, items, itemIds, exposure, allFeeds]);
 
   const matchSig = useMemo(
     () =>
-      match && (match.add.length > 0 || match.prune.length > 0)
-        ? JSON.stringify({ a: match.add.map((m) => [m.listing.id, m.line.key]), p: match.prune })
+      match && (match.add.length > 0 || match.prune.length > 0 || match.refresh.length > 0)
+        ? JSON.stringify({ a: match.add.map((m) => [m.listing.id, m.line.key]), p: match.prune, r: match.refresh })
         : '',
     [match],
   );
@@ -142,6 +154,7 @@ function LensFeedSync({
           });
         }
         for (const id of match.prune) await removeFeed.mutateAsync(id);
+        for (const r of match.refresh) await updateFeed.mutateAsync(r);
       } catch (e) {
         reportError(e, { kind: 'uex-feed-match' });
       }

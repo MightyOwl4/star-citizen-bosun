@@ -31,6 +31,15 @@ export interface UexListing {
   /** unix seconds, null when the listing never expires */
   date_expiration: number | null;
   user_username: string | null;
+  /** v4: the price per `unit`, as UEX returns it (a numeric string) */
+  price?: string | number | null;
+}
+
+/** a listing's price as a number, null when UEX gives none */
+export function listingPrice(l: { price?: string | number | null }): number | null {
+  if (l.price === null || l.price === undefined || l.price === '') return null;
+  const n = Number(l.price);
+  return Number.isFinite(n) && n >= 0 ? n : null;
 }
 
 export type ListingRef = { id: number } | { slug: string };
@@ -282,10 +291,51 @@ export interface FeedWanted {
     listing_location: string | null;
     wanted_stock: number | null;
     location_note: string | null;
+    /** v4: the owner's floor for this listing, in `measure`; null =
+     * the account-wide value floor applies */
+    min_stock?: number | null;
+    /** v4: the listing's own price per unit, for the value floor */
+    listing_price?: number | null;
   };
   /** null = a boxes feed without box data: nothing honest to push */
   wanted: number | null;
   note: string | null;
+  /** v4: the honest number before the floor (= wanted unless held) */
+  raw: number | null;
+  /** v4: why the listing is held at sold out, null when it is not */
+  held: string | null;
+}
+
+/** the account-wide value floor */
+export interface FloorOpts {
+  /** aUEC; 0 = no value floor */
+  minValueAuec: number;
+}
+
+const auec = (n: number) => `${Math.round(n).toLocaleString('en-US')} aUEC`;
+
+/**
+ * v4: the floor. A per-listing minimum (in the feed's measure) wins
+ * over the account-wide value floor (the number times the listing's
+ * own price); a listing under its floor is pushed as sold out. No
+ * price known = no value floor to judge.
+ */
+export function applyFloor(
+  feed: { measure: FeedMeasure; min_stock?: number | null; listing_price?: number | null },
+  raw: number | null,
+  opts: FloorOpts,
+): { wanted: number | null; held: string | null } {
+  if (raw === null || raw === 0) return { wanted: raw, held: null };
+  if (feed.min_stock !== null && feed.min_stock !== undefined) {
+    return raw < feed.min_stock
+      ? { wanted: 0, held: `under the ${feed.min_stock} ${MEASURE_LABEL[feed.measure]} minimum` }
+      : { wanted: raw, held: null };
+  }
+  const price = feed.listing_price ?? null;
+  if (opts.minValueAuec > 0 && price !== null && raw * price < opts.minValueAuec) {
+    return { wanted: 0, held: `under the ${auec(opts.minValueAuec)} minimum (${auec(raw * price)} listed)` };
+  }
+  return { wanted: raw, held: null };
 }
 
 export interface PlaceIndex {
@@ -333,8 +383,15 @@ export function feedWantedList(
     trace: Parameters<typeof exposedByHolding>[0];
   },
   places: PlaceIndex,
-  opts: { rounding: StockRounding; locationOnly: boolean },
+  opts: { rounding: StockRounding; locationOnly: boolean; minValueAuec?: number },
 ): FeedWanted[] {
+  const floor: FloorOpts = { minValueAuec: opts.minValueAuec ?? 0 };
+  const out = (feed: FeedWanted['feed'], raw: number | null, note: string | null): FeedWanted => ({
+    feed,
+    raw,
+    note,
+    ...applyFloor(feed, raw, floor),
+  });
   const byHolding = exposedByHolding(exposure.trace);
   // the lines, with the boxes behind them merged across holdings
   const lines = new Map<string, { quantity: number; unit: 'scu' | 'count'; boxes?: BoxSpec[] }>();
@@ -347,26 +404,24 @@ export function feedWantedList(
   return feeds.map((f) => {
     const key = wantedLineKey(f.subject_uuid, f.quality, f.unit);
     const line = lines.get(key);
-    if (!line) return { feed: f, wanted: 0, note: null };
-    if (!opts.locationOnly) {
-      return { feed: f, wanted: feedStock(line, line.boxes, f.measure, opts.rounding), note: null };
-    }
+    if (!line) return out(f, 0, null);
+    if (!opts.locationOnly) return out(f, feedStock(line, line.boxes, f.measure, opts.rounding), null);
     const terms = locationTerms(f.listing_location);
     const at = sharesAtPlace(byHolding.get(key) ?? [], terms, places.chainOf, places.known);
     if (at.known === null) {
-      return {
-        feed: f,
-        wanted: feedStock(line, line.boxes, f.measure, opts.rounding),
-        note: terms.length === 0 ? 'listing names no place — whole release' : 'place not recognised — whole release',
-      };
+      return out(
+        f,
+        feedStock(line, line.boxes, f.measure, opts.rounding),
+        terms.length === 0 ? 'listing names no place — whole release' : 'place not recognised — whole release',
+      );
     }
     const quantity = at.shares.reduce((n, s) => n + s.quantity, 0);
     const boxes = at.shares.flatMap((s) => s.boxes ?? []);
-    return {
-      feed: f,
-      wanted: feedStock({ quantity, unit: line.unit }, boxes.length > 0 ? boxes : undefined, f.measure, opts.rounding),
-      note: `at ${at.known}`,
-    };
+    return out(
+      f,
+      feedStock({ quantity, unit: line.unit }, boxes.length > 0 ? boxes : undefined, f.measure, opts.rounding),
+      `at ${at.known}`,
+    );
   });
 }
 

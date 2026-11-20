@@ -31,6 +31,9 @@ export interface Preferences {
   /** 045 v2: a listing counts only the stock at its own location
    * (the UEX location text names the place); off = the whole release */
   uexLocationOnly: boolean;
+  /** 045 v4: a fed listing whose number × its UEX price falls under
+   * this is pushed as sold out; 0 = no floor */
+  uexMinListingAuec: number;
   /** The LIVE patch the profile tracks (016). ASSIGNED, never chosen:
    * a new profile silently adopts the current LIVE version, and only
    * the patch-roll wizard moves it. '' = not yet assigned (stamping
@@ -51,6 +54,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   uexStockRounding: 'cut',
   uexLensId: null,
   uexLocationOnly: true,
+  uexMinListingAuec: 0,
   currentPatch: '',
   recentLocations: '',
 };
@@ -102,6 +106,10 @@ export function sanitizePreferences(parsed: Partial<Preferences>): Preferences {
         typeof parsed.uexLocationOnly === 'boolean'
           ? parsed.uexLocationOnly
           : DEFAULT_PREFERENCES.uexLocationOnly,
+      uexMinListingAuec:
+        typeof parsed.uexMinListingAuec === 'number' && parsed.uexMinListingAuec >= 0
+          ? parsed.uexMinListingAuec
+          : DEFAULT_PREFERENCES.uexMinListingAuec,
       currentPatch:
         typeof parsed.currentPatch === 'string'
           ? parsed.currentPatch.trim()
