@@ -42,6 +42,24 @@ owns all windows); `pynput` for global hotkeys (swap for `keyboard` if
 elevation issues appear); OCR thread caps and below-normal process
 priority are mandatory (see RESEARCH.md §Decisions).
 
+## If it does not start, or misbehaves: `~/.bosun/bosun.log`
+
+The exe is windowed — no console — so the app writes everything it
+would have said to `%USERPROFILE%\.bosun\bosun.log` (1 MB, three old
+files kept): the startup line (version, Python, Windows build, config
+present or absent), the first-run vocabulary fetch, every scan-log
+entry, every push or read failure with its traceback, every uncaught
+exception on any thread, and Qt's own warnings. A failure before the
+window exists also puts a plain message box on screen naming the
+file. Ask for this file first when someone says "nothing happened".
+
+A release build carries the catalog URL and anon key as defaults
+(stamped by `bin/build-win.sh` from `BOSUN_SUPABASE_URL` /
+`BOSUN_SUPABASE_KEY`; the release workflow takes them from the repo's
+Actions variables and the build fails without them). A dev run has no
+defaults and reads `~/.bosun/config.json`; `config.json` and the
+environment override the build's values in that order.
+
 ## Vision helper (feature 041, optional)
 
 A user-run local vision-language model reads every refinery capture

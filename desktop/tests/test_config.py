@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from bosun import secretstore
+from bosun import _defaults, secretstore
 from bosun.config import load_config
 
 
@@ -139,3 +139,24 @@ def test_sweep_settings_default_and_read_from_the_sweep_block(tmp_path):
     data["sweep"]["mode"] = "sideways"  # an unknown mode falls back to the default
     path.write_text(json.dumps(data), encoding="utf-8")
     assert load_config(path).sweep_mode == "snap"
+
+
+def test_server_defaults_env_over_file_over_build(tmp_path, monkeypatch):
+    """A release build carries the catalog URL + anon key; config.json
+    overrides it, the environment overrides both. A fresh machine with
+    no config.json must still have a server (the 2026-11-20 silent exit)."""
+    monkeypatch.setattr(_defaults, "SUPABASE_URL", "https://built.test")
+    monkeypatch.setattr(_defaults, "SUPABASE_KEY", "anon-built")
+    monkeypatch.delenv("BOSUN_SUPABASE_URL", raising=False)
+    monkeypatch.delenv("BOSUN_SUPABASE_KEY", raising=False)
+    path = tmp_path / "config.json"
+    cfg = load_config(path)  # no file at all
+    assert (cfg.supabase_url, cfg.supabase_key) == ("https://built.test", "anon-built")
+    path.write_text(json.dumps({"supabase_url": "https://file.test"}), encoding="utf-8")
+    cfg = load_config(path)  # the file wins where it speaks, the build fills the rest
+    assert (cfg.supabase_url, cfg.supabase_key) == ("https://file.test", "anon-built")
+    monkeypatch.setenv("BOSUN_SUPABASE_URL", "https://env.test")
+    assert load_config(path).supabase_url == "https://env.test"
+    # the checked-in defaults are empty: a dev run reads the file
+    monkeypatch.undo()
+    assert _defaults.SUPABASE_URL == "" and _defaults.SUPABASE_KEY == ""

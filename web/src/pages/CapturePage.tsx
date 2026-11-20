@@ -313,7 +313,9 @@ export function CapturePage() {
       <p>
         Early build, and unsigned — Windows SmartScreen will raise an
         eyebrow the first time (&ldquo;More info&rdquo; →
-        &ldquo;Run anyway&rdquo;). Every release publishes its SHA-256
+        &ldquo;Run anyway&rdquo;). If nothing appears after that, the
+        app&rsquo;s log at <code>%USERPROFILE%\.bosun\bosun.log</code>{' '}
+        says why &mdash; bring it along. Every release publishes its SHA-256
         so you can verify exactly what you got. It&rsquo;s been ferrying
         real work orders from Ruin Station every day, but expect rough
         edges under the &rsquo;verse&rsquo;s creative lighting — bring

@@ -11,3 +11,6 @@
 - Install steps for the optional Tesseract second opinion: the UB
   Mannheim installer, the PATH entry it does not add itself, the
   `tesseract --version` check, and a restart of Bosun.
+- The fine print names the desktop app's log file
+  (`%USERPROFILE%\.bosun\bosun.log`, new in desktop 0.3.2) for when
+  nothing appears after "Run anyway".
