@@ -14,11 +14,12 @@ from __future__ import annotations
 
 
 def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
+    import logging
     import threading
     from collections import deque
     from pathlib import Path
 
-    from PyQt6.QtCore import QObject, Qt, pyqtSignal
+    from PyQt6.QtCore import QObject, Qt, pyqtSignal, qInstallMessageHandler
     from PyQt6.QtWidgets import (
         QApplication,
         QCheckBox,
@@ -34,11 +35,12 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     )
 
     from bosun._version import __version__
+    from bosun.applog import log_startup, show_fatal
     from bosun.auth import auth_path, get_valid_tokens, login
     from bosun.capture.dwell import DwellSettings, DwellWatcher
     from bosun.capture.hotkey import grab_primary_monitor, start_hotkey_listener
     from bosun.capture.sweep import SweepController, start_sweep_listener
-    from bosun.config import load_config
+    from bosun.config import config_path, load_config
     from bosun.extract.base import make_extractor
     from bosun.extract.boxes.pipeline import BoxHelper, read_sweep
     from bosun.extract.boxes.session import BOX, NONE, BoxSession
@@ -68,19 +70,41 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     from bosun.ui.tray import Tray, load_app_icon
     from bosun.vocab import default_cache_path, fetch_vocab, load_vocab, save_vocab
 
+    log = logging.getLogger("bosun")
+    log_startup(__version__, config_path())
     config = load_config()
+    log.info("extractor %s · hotkey %s · sweep %s/%s · helper %s",
+             config.extractor, config.hotkey, config.sweep_hotkey, config.sweep_mode,
+             "on" if config.helper.enabled else "off")
     vocab_path = default_cache_path()
     if vocab_path.exists():
         vocab = load_vocab(vocab_path)
     elif config.supabase_url:
-        vocab = fetch_vocab(config.supabase_url, config.supabase_key)
+        log.info("first run: fetching the vocabulary from %s", config.supabase_url)
+        try:
+            vocab = fetch_vocab(config.supabase_url, config.supabase_key)
+        except Exception as e:  # noqa: BLE001 — offline / wrong URL: say so, don't vanish
+            show_fatal(
+                "Bosun could not fetch the game vocabulary on its first start.\n\n"
+                f"{config.supabase_url}\n{type(e).__name__}: {str(e)[:200]}\n\n"
+                "Check your connection and start it again."
+            )
+            return 2
         save_vocab(vocab, vocab_path)
     else:
-        print("configure BOSUN_SUPABASE_URL (or ~/.bosun/config.json) first")
+        show_fatal(
+            "Bosun has no server to talk to: this build carries no default and "
+            f"{config_path()} names none.\n\n"
+            'Add "supabase_url" and "supabase_key" there (the values the web app '
+            "uses), or download a release build."
+        )
         return 2
 
     ledger = connect(default_ledger_path())
 
+    # Qt's own warnings (platform plugin, fonts, a null receiver) are
+    # stderr-only in a windowed build — route them into the file too
+    qInstallMessageHandler(lambda _mode, _ctx, msg: log.info("qt: %s", msg))
     app = QApplication([])
 
     # stock Qt text runs a notch small next to the RSI launcher — bump
@@ -173,6 +197,9 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
                  orders=orders, yield_rows=yield_rows, detail=detail,
                  capture_path=capture_path, readers=readers)
         log_list.insertItem(0, event_line(recent_scans(ledger, 1)[0]))
+        (log.warning if outcome == "error" else log.info)(
+            "scan %s %s%s%s", source, outcome,
+            f" · {station}" if station else "", f" · {detail}" if detail else "")
 
     # ---- capture pipeline (hotkey and file share it) ------------------
 
@@ -199,6 +226,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         except Exception as e:
             # scan log + sound here; the re-raise lets the confirm
             # dialog display the failure and stay open for a retry
+            log.exception("push failed")
             cue("failed")
             record(source, "error", detail=f"push failed: {str(e)[:180]}")
             raise
@@ -281,6 +309,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
                     retain_result(capture_path, "merged", outcome.screen.to_dict())
                 bridge.read_done.emit(outcome, capture_path, source)
             except Exception as e:  # log, never crash the tray app
+                log.exception("capture read failed (%s)", source)
                 bridge.read_failed.emit(str(e)[:200], capture_path, source)
 
         threading.Thread(target=worker, daemon=True, name="bosun-capture").start()
@@ -388,6 +417,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
                 missing = missing_rows(before, screen)
                 bridge.sweep_read_done.emit(outcome, capture_path, rows, before_known, missing)
             except Exception as e:  # log, never crash the tray app
+                log.exception("sweep read failed")
                 bridge.sweep_read_failed.emit(str(e)[:200], capture_path)
 
         threading.Thread(target=worker, daemon=True, name="bosun-sweep-read").start()
@@ -841,6 +871,8 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     # closing the window minimizes to the tray; Quit lives in its menu
     app.setQuitOnLastWindowClosed(False)
     window.show()
+    log.info("window up — armed on %s", config.hotkey)
     exit_code = app.exec()
     tray.hide()
+    log.info("exit %s", exit_code)
     return exit_code

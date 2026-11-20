@@ -18,7 +18,7 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from bosun import secretstore
+from bosun import _defaults, secretstore
 
 
 @dataclass(frozen=True)
@@ -137,8 +137,11 @@ def load_config(path: Path | None = None) -> Config:
     captures = data.get("captures", {}) or {}
     sweep = data.get("sweep", {}) or {}
     return Config(
-        supabase_url=os.environ.get("BOSUN_SUPABASE_URL", data.get("supabase_url", "")),
-        supabase_key=os.environ.get("BOSUN_SUPABASE_KEY", data.get("supabase_key", "")),
+        # env > config.json > the defaults stamped into a release build
+        supabase_url=(os.environ.get("BOSUN_SUPABASE_URL") or data.get("supabase_url")
+                      or _defaults.SUPABASE_URL),
+        supabase_key=(os.environ.get("BOSUN_SUPABASE_KEY") or data.get("supabase_key")
+                      or _defaults.SUPABASE_KEY),
         extractor=os.environ.get("BOSUN_EXTRACTOR", data.get("extractor", "local-ocr")),
         hotkey=data.get("hotkey", "<ctrl>+<alt>+r"),
         sweep_hotkey=sweep.get("hotkey", Config.sweep_hotkey),

@@ -31,6 +31,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
       - name: Build Windows executable
+        # the public catalog URL + anon key the exe falls back to when
+        # ~/.bosun/config.json names none (Actions → Variables); the
+        # build script fails the release when they are unset
+        env:
+          BOSUN_SUPABASE_URL: ${{ vars.BOSUN_SUPABASE_URL }}
+          BOSUN_SUPABASE_KEY: ${{ vars.BOSUN_SUPABASE_ANON_KEY }}
         run: ./bin/build-win.sh "$GITHUB_REF_NAME"
       - name: Rename exe with version
         run: cp build/win/dist/bosun.exe "build/win/dist/bosun-${GITHUB_REF_NAME}.exe"
@@ -64,6 +70,11 @@ jobs:
             ```
             Verify: `Get-FileHash bosun-${{ github.ref_name }}.exe` (PowerShell)
             and compare.
+
+            Windows SmartScreen stops an unsigned exe once: "More info" →
+            "Run anyway". If nothing appears after that, the log at
+            `%USERPROFILE%\.bosun\bosun.log` says why — bring it to the
+            Discord or an issue here.
 
   # Tell the Discord #announcements channel what shipped. Best-effort:
   # a Discord hiccup must never fail a release, hence continue-on-error

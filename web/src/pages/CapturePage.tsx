@@ -3,8 +3,10 @@ import styles from './CapturePage.module.scss';
 
 /**
  * Public page for the desktop companion (feature 005's capture
- * pipeline) — pitch on top, download at the bottom.
+ * pipeline) — pitch and download on top, the long read below, the
+ * download again with its fine print at the end.
  */
+const RELEASES = 'https://github.com/MightyOwl4/bosun-releases/releases/latest';
 export function CapturePage() {
   return (
     <article className={styles.page}>
@@ -19,6 +21,16 @@ export function CapturePage() {
         five materials, quality values you&rsquo;ll never remember by the
         time you dock. The old way: squint, alt-tab, type, typo, sigh.
         The Bosun way: <strong>press one hotkey.</strong>
+      </p>
+
+      <p className={styles.cta}>
+        <a className={styles.download} href={RELEASES} target="_blank" rel="noreferrer">
+          Download for Windows
+        </a>
+        <span className={styles.ctaNote}>
+          Free, early build, unsigned &mdash;{' '}
+          <a href="#get-it">what to expect when you run it</a>.
+        </span>
       </p>
 
       <h2>What it does</h2>
@@ -80,8 +92,50 @@ export function CapturePage() {
         is installed on your machine, Bosun quietly consults it as a
         second opinion on stubborn digits. Depending on your resolution
         and lighting it may or may not improve accuracy — the app is
-        complete without it and will never nag you to install it.
+        complete without it and will never nag you to install it. If you
+        want the second opinion:
       </p>
+      <ol className={styles.steps}>
+        <li>
+          Run the Windows installer from{' '}
+          <a
+            href="https://github.com/UB-Mannheim/tesseract/wiki"
+            target="_blank"
+            rel="noreferrer"
+          >
+            UB Mannheim
+          </a>{' '}
+          (<code>tesseract-ocr-w64-setup-*.exe</code>). The default
+          components are all Bosun uses &mdash; it only ever reads digits,
+          so no extra language packs. Keep the default folder,{' '}
+          <code>C:\Program Files\Tesseract-OCR</code>.
+        </li>
+        <li>
+          The installer does not put itself on the PATH, and Bosun finds
+          the <code>tesseract</code> command there. In PowerShell, once:
+          <pre className={styles.cmd}>
+            <code>
+              {"[Environment]::SetEnvironmentVariable('Path', [Environment]::GetEnvironmentVariable('Path','User') + ';C:\Program Files\Tesseract-OCR', 'User')"}
+            </code>
+          </pre>
+          Or by hand: Settings &rarr; System &rarr; About &rarr; Advanced
+          system settings &rarr; Environment Variables &rarr; your{' '}
+          <em>Path</em> &rarr; New &rarr; that folder.
+        </li>
+        <li>
+          Check it: open a <em>new</em> terminal and run{' '}
+          <code>tesseract --version</code>. A version line means it is
+          found.
+        </li>
+        <li>
+          Restart Bosun &mdash; it reads the PATH when it starts. From
+          then on a digit the OCR is unsure about gets a second read;
+          hover a cell in the confirm dialog and it says who read it
+          (<em>tesseract</em>). Nothing else changes: no setting, no
+          window, and if the binary is ever missing again the app simply
+          goes back to reading alone.
+        </li>
+      </ol>
 
       <h2 className={styles.helperHeading}>
         AI Vision helper
@@ -250,21 +304,18 @@ export function CapturePage() {
         EULA-friendly.
       </p>
 
-      <h2>Get it</h2>
+      <h2 id="get-it">Get it</h2>
       <p>
-        <a
-          className={styles.download}
-          href="https://github.com/MightyOwl4/bosun-releases/releases/latest"
-          target="_blank"
-          rel="noreferrer"
-        >
+        <a className={styles.download} href={RELEASES} target="_blank" rel="noreferrer">
           Download for Windows
         </a>
       </p>
       <p>
         Early build, and unsigned — Windows SmartScreen will raise an
         eyebrow the first time (&ldquo;More info&rdquo; →
-        &ldquo;Run anyway&rdquo;). Every release publishes its SHA-256
+        &ldquo;Run anyway&rdquo;). If nothing appears after that, the
+        app&rsquo;s log at <code>%USERPROFILE%\.bosun\bosun.log</code>{' '}
+        says why &mdash; bring it along. Every release publishes its SHA-256
         so you can verify exactly what you got. It&rsquo;s been ferrying
         real work orders from Ruin Station every day, but expect rough
         edges under the &rsquo;verse&rsquo;s creative lighting — bring

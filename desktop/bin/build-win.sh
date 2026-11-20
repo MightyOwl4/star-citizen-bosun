@@ -29,6 +29,27 @@ cat > "${ROOT_DIR}/src/bosun/_version.py" <<PYVER
 __version__ = "${VERSION}"
 PYVER
 
+# Server defaults: the exe must know the catalog without a config.json
+# (the first outside user, 2026-11-20, got a silent exit instead). A
+# release build refuses to ship without them; a dev build only warns.
+# Both values are public — the web app ships the same pair to every
+# browser. Supplied by the environment: locally from your shell, in CI
+# from the repo's Actions variables.
+if [[ -z "${BOSUN_SUPABASE_URL:-}" || -z "${BOSUN_SUPABASE_KEY:-}" ]]; then
+  if [[ "${VERSION}" != "dev" ]]; then
+    echo "[build-win] error: BOSUN_SUPABASE_URL / BOSUN_SUPABASE_KEY are unset — a release build must carry the server defaults" >&2
+    exit 1
+  fi
+  echo "[build-win] warning: no server defaults stamped (dev build reads ~/.bosun/config.json)" >&2
+fi
+echo "[build-win] Stamping server defaults: ${BOSUN_SUPABASE_URL:-<none>}"
+cat > "${ROOT_DIR}/src/bosun/_defaults.py" <<PYDEF
+"""Overwritten by bin/build-win.sh before PyInstaller runs."""
+
+SUPABASE_URL = "${BOSUN_SUPABASE_URL:-}"
+SUPABASE_KEY = "${BOSUN_SUPABASE_KEY:-}"
+PYDEF
+
 rm -rf "${BUILD_ROOT}"
 mkdir -p "${DIST_DIR}"
 

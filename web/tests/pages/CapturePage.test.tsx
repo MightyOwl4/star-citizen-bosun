@@ -18,11 +18,27 @@ describe('CapturePage', () => {
     expect(screen.getByText(/6\.6 GB of VRAM/)).toBeInTheDocument();
   });
 
-  it('still leads with the download', () => {
+  it('tells how to install the optional Tesseract second opinion', () => {
     render(<CapturePage />);
-    expect(screen.getByRole('link', { name: /download for windows/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'UB Mannheim' })).toHaveAttribute(
       'href',
-      expect.stringContaining('bosun-releases'),
+      'https://github.com/UB-Mannheim/tesseract/wiki',
     );
+    // the one step people miss: the installer leaves PATH alone
+    expect(screen.getByText(/Tesseract-OCR', 'User'\)/)).toBeInTheDocument();
+    expect(screen.getByText('tesseract --version')).toBeInTheDocument();
+  });
+
+  it('puts the download under the pitch, before the long read, and again at the end', () => {
+    render(<CapturePage />);
+    const downloads = screen.getAllByRole('link', { name: /download for windows/i });
+    expect(downloads).toHaveLength(2);
+    for (const a of downloads) expect(a).toHaveAttribute('href', expect.stringContaining('bosun-releases'));
+    const firstSection = screen.getByRole('heading', { name: 'What it does' });
+    // DOCUMENT_POSITION_FOLLOWING: the heading comes after the first button
+    expect(downloads[0].compareDocumentPosition(firstSection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // the fine print (SmartScreen, SHA-256) is one click away from the top
+    expect(screen.getByRole('link', { name: /what to expect/i })).toHaveAttribute('href', '#get-it');
+    expect(screen.getByRole('heading', { name: 'Get it' })).toHaveAttribute('id', 'get-it');
   });
 });
