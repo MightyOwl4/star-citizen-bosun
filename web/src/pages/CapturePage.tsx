@@ -97,7 +97,11 @@ export function CapturePage() {
       </p>
       <ol className={styles.steps}>
         <li>
-          Run the Windows installer from{' '}
+          Install it. In PowerShell:
+          <pre className={styles.cmd}>
+            <code>winget install UB-Mannheim.TesseractOCR</code>
+          </pre>
+          Or run the Windows installer from{' '}
           <a
             href="https://github.com/UB-Mannheim/tesseract/wiki"
             target="_blank"
@@ -105,14 +109,14 @@ export function CapturePage() {
           >
             UB Mannheim
           </a>{' '}
-          (<code>tesseract-ocr-w64-setup-*.exe</code>). The default
-          components are all Bosun uses &mdash; it only ever reads digits,
-          so no extra language packs. Keep the default folder,{' '}
-          <code>C:\Program Files\Tesseract-OCR</code>.
+          (<code>tesseract-ocr-w64-setup-*.exe</code>) by hand. The
+          default components are all Bosun uses &mdash; it only ever
+          reads digits, so no extra language packs. Keep the default
+          folder, <code>C:\Program Files\Tesseract-OCR</code>.
         </li>
         <li>
-          The installer does not put itself on the PATH, and Bosun finds
-          the <code>tesseract</code> command there. In PowerShell, once:
+          Neither route puts it on the PATH, and Bosun finds the{' '}
+          <code>tesseract</code> command there. In PowerShell, once:
           <pre className={styles.cmd}>
             <code>
               {"[Environment]::SetEnvironmentVariable('Path', [Environment]::GetEnvironmentVariable('Path','User') + ';C:\Program Files\Tesseract-OCR', 'User')"}

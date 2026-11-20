@@ -27,6 +27,7 @@ describe('CapturePage', () => {
     // the one step people miss: the installer leaves PATH alone
     expect(screen.getByText(/Tesseract-OCR', 'User'\)/)).toBeInTheDocument();
     expect(screen.getByText('tesseract --version')).toBeInTheDocument();
+    expect(screen.getByText('winget install UB-Mannheim.TesseractOCR')).toBeInTheDocument();
   });
 
   it('puts the download under the pitch, before the long read, and again at the end', () => {
