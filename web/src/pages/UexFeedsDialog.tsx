@@ -177,6 +177,7 @@ export function UexFeedsDialog({
                     line={l}
                     want={wantById.get(feed.id)}
                     rounding={prefs.uexStockRounding}
+                    valueFloor={prefs.uexMinListingAuec}
                     onMeasure={(measure) => updateFeed.mutate({ id: feed.id, patch: { measure } })}
                     onMin={(min_stock) => updateFeed.mutate({ id: feed.id, patch: { min_stock } })}
                     onStop={() => removeFeed.mutate(feed.id)}
@@ -214,6 +215,7 @@ export function UexFeedsDialog({
                 line={null}
                 want={wantById.get(f.id)}
                 rounding={prefs.uexStockRounding}
+                valueFloor={prefs.uexMinListingAuec}
                 onMeasure={(measure) => updateFeed.mutate({ id: f.id, patch: { measure } })}
                 onMin={(min_stock) => updateFeed.mutate({ id: f.id, patch: { min_stock } })}
                 onStop={() => removeFeed.mutate(f.id)}
@@ -257,6 +259,7 @@ function FeedCell({
   line,
   want,
   rounding,
+  valueFloor,
   onMeasure,
   onMin,
   onStop,
@@ -267,6 +270,8 @@ function FeedCell({
    * undefined while its inputs load — the whole line then */
   want: FeedWanted | undefined;
   rounding: 'cut' | 'round';
+  /** the account-wide value floor (aUEC); 0 = none */
+  valueFloor: number;
   onMeasure: (m: FeedMeasure) => void;
   onMin: (m: number | null) => void;
   onStop: () => void;
@@ -355,6 +360,11 @@ function FeedCell({
         {want?.held && (
           <span className={styles.held} title={`the stock would advertise ${want.raw} ${MEASURE_LABEL[feed.measure]}`}>
             held — {want.held}
+          </span>
+        )}
+        {!want?.held && valueFloor > 0 && feed.min_stock === null && feed.listing_price === null && (
+          <span className={styles.held} title="the price is read from the listing on the UEX lens; a hand tie takes it when made">
+            no price on file — the value floor cannot judge this listing yet
           </span>
         )}
         {!confirmStop ? (
