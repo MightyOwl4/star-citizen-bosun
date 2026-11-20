@@ -97,7 +97,11 @@ export function CapturePage() {
       </p>
       <ol className={styles.steps}>
         <li>
-          Run the Windows installer from{' '}
+          Install it. In PowerShell:
+          <pre className={styles.cmd}>
+            <code>winget install UB-Mannheim.TesseractOCR</code>
+          </pre>
+          Or run the Windows installer from{' '}
           <a
             href="https://github.com/UB-Mannheim/tesseract/wiki"
             target="_blank"
@@ -105,17 +109,19 @@ export function CapturePage() {
           >
             UB Mannheim
           </a>{' '}
-          (<code>tesseract-ocr-w64-setup-*.exe</code>). The default
-          components are all Bosun uses &mdash; it only ever reads digits,
-          so no extra language packs. Keep the default folder,{' '}
-          <code>C:\Program Files\Tesseract-OCR</code>.
+          (<code>tesseract-ocr-w64-setup-*.exe</code>) by hand. The
+          default components are all Bosun uses &mdash; it only ever
+          reads digits, so no extra language packs. Keep the default
+          folder, <code>C:\Program Files\Tesseract-OCR</code>.
         </li>
         <li>
-          The installer does not put itself on the PATH, and Bosun finds
-          the <code>tesseract</code> command there. In PowerShell, once:
+          Neither route puts it on the PATH. Bosun looks in that default
+          folder on its own, so if you kept it you are done with this
+          step. Installed somewhere else? Put the folder on your PATH. In
+          PowerShell, once:
           <pre className={styles.cmd}>
             <code>
-              {"[Environment]::SetEnvironmentVariable('Path', [Environment]::GetEnvironmentVariable('Path','User') + ';C:\Program Files\Tesseract-OCR', 'User')"}
+              {"[Environment]::SetEnvironmentVariable('Path', [Environment]::GetEnvironmentVariable('Path','User') + ';C:\\Program Files\\Tesseract-OCR', 'User')"}
             </code>
           </pre>
           Or by hand: Settings &rarr; System &rarr; About &rarr; Advanced
@@ -123,12 +129,9 @@ export function CapturePage() {
           <em>Path</em> &rarr; New &rarr; that folder.
         </li>
         <li>
-          Check it: open a <em>new</em> terminal and run{' '}
-          <code>tesseract --version</code>. A version line means it is
-          found.
-        </li>
-        <li>
-          Restart Bosun &mdash; it reads the PATH when it starts. From
+          Restart Bosun and read its window: the extractor line says{' '}
+          <code>tesseract found</code> or <code>tesseract not found</code>{' '}
+          (the tray menu and <code>bosun.log</code> carry the same line). From
           then on a digit the OCR is unsure about gets a second read;
           hover a cell in the confirm dialog and it says who read it
           (<em>tesseract</em>). Nothing else changes: no setting, no
@@ -185,16 +188,10 @@ export function CapturePage() {
           <tr>
             <td>16 GB and below</td>
             <td>
-              off the GPU: set <code>CUDA_VISIBLE_DEVICES=-1</code> for ollama
-              and it runs from system RAM on the CPU (~7 GB free RAM for the
-              8B, ~4 GB for the 4B)
+              off the GPU, from system RAM &mdash; see{' '}
+              <a href="#helper-cpu">the RAM path</a> below
             </td>
-            <td>
-              a minute or more per capture (estimate); raise the helper
-              timeout in <code>~/.bosun/config.json</code> (
-              <code>&quot;helper&quot;: {'{'}&quot;timeout_s&quot;: 180{'}'}</code>)
-              or it falls back to OCR alone
-            </td>
+            <td>a minute or more per capture (estimate)</td>
           </tr>
         </tbody>
       </table>
@@ -251,6 +248,48 @@ export function CapturePage() {
           dialog is up.
         </li>
       </ol>
+
+      <h3 id="helper-cpu" className={styles.subHeading}>
+        If you lack VRAM but have enough RAM (48 GB or more)
+      </h3>
+      <p>
+        The model runs from system RAM on the CPU instead. Slow &mdash; a
+        minute or more per capture, nobody has measured it yet &mdash; but
+        it works, and the game keeps its VRAM. The 8B needs about 7 GB of
+        RAM free next to the game, the 4B about 4 GB. Install ollama as
+        above, then in PowerShell, once:
+      </p>
+      <pre className={styles.cmd}>
+        <code>
+          {"ollama pull qwen3-vl:8b-instruct\n"}
+          {"[Environment]::SetEnvironmentVariable('OLLAMA_KEEP_ALIVE','-1','User')\n"}
+          {"[Environment]::SetEnvironmentVariable('OLLAMA_CONTEXT_LENGTH','8192','User')\n"}
+          {"[Environment]::SetEnvironmentVariable('CUDA_VISIBLE_DEVICES','-1','User')"}
+        </code>
+      </pre>
+      <p>
+        The first line fetches the model (about 6 GB; <code>qwen3-vl:4b-instruct</code>{' '}
+        is the lighter choice). The next two keep it loaded and its
+        context small, so it stays pinned in RAM between captures instead
+        of reloading each time. The last hides the GPU from ollama so it
+        never tries VRAM &mdash; note it hides the GPU from every CUDA
+        program started under your account, so clear it if you run other
+        CUDA tools. Then quit ollama from the tray icon and start it again
+        from the Start menu.
+      </p>
+      <p>
+        Finally give Bosun time to wait for the slow read. In{' '}
+        <code>%USERPROFILE%\.bosun\config.json</code> add:
+      </p>
+      <pre className={styles.cmd}>
+        <code>{'{\n  "helper": { "timeout_s": 180 }\n}'}</code>
+      </pre>
+      <p>
+        Without it the helper gives up at the default timeout and the
+        capture falls back to OCR alone. Bosun&rsquo;s window then reads{' '}
+        <code>ready</code> with the model&rsquo;s size resident, the same
+        as on a GPU.
+      </p>
       <p>
         Every capture is also kept losslessly in{' '}
         <code>~/.bosun/captures/</code> (the last 200) with what each

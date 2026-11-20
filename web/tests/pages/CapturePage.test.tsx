@@ -12,10 +12,19 @@ describe('CapturePage', () => {
     expect(screen.getByText(/hover each box tile and hold still/)).toBeInTheDocument();
     // the one model tag that works, and the two settings that keep it lean
     expect(screen.getByText('ollama pull qwen3-vl:8b-instruct')).toBeInTheDocument();
-    expect(screen.getByText(/OLLAMA_KEEP_ALIVE/)).toBeInTheDocument();
-    expect(screen.getByText(/OLLAMA_CONTEXT_LENGTH/)).toBeInTheDocument();
+    // once in the GPU steps, once in the RAM path's paste-able block
+    expect(screen.getAllByText(/OLLAMA_KEEP_ALIVE/)).toHaveLength(2);
+    expect(screen.getAllByText(/OLLAMA_CONTEXT_LENGTH/)).toHaveLength(2);
     // the VRAM honesty line
     expect(screen.getByText(/6\.6 GB of VRAM/)).toBeInTheDocument();
+    // the RAM path: its own section, one paste-able block, the timeout
+    expect(screen.getByRole('heading', { name: /lack VRAM but have enough RAM/ })).toHaveAttribute(
+      'id',
+      'helper-cpu',
+    );
+    expect(screen.getByText(/CUDA_VISIBLE_DEVICES','-1'/)).toBeInTheDocument();
+    expect(screen.getByText(/"timeout_s": 180/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /the RAM path/ })).toHaveAttribute('href', '#helper-cpu');
   });
 
   it('tells how to install the optional Tesseract second opinion', () => {
@@ -25,8 +34,10 @@ describe('CapturePage', () => {
       'https://github.com/UB-Mannheim/tesseract/wiki',
     );
     // the one step people miss: the installer leaves PATH alone
-    expect(screen.getByText(/Tesseract-OCR', 'User'\)/)).toBeInTheDocument();
-    expect(screen.getByText('tesseract --version')).toBeInTheDocument();
+    // the backslashes must survive the JSX string literal
+    expect(screen.getByText(/;C:\\Program Files\\Tesseract-OCR', 'User'\)/)).toBeInTheDocument();
+    expect(screen.getByText('tesseract found')).toBeInTheDocument();
+    expect(screen.getByText('winget install UB-Mannheim.TesseractOCR')).toBeInTheDocument();
   });
 
   it('puts the download under the pitch, before the long read, and again at the end', () => {

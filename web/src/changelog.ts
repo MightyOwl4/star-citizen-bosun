@@ -34,6 +34,7 @@ export const CHANGELOG: ChangelogEntry[] = [
           'The download button sits right under the pitch, with a one-line pointer to the fine print; the long read about the helper and the box scan had pushed it to the very end of the page.',
           'Install steps for the optional Tesseract second opinion: the UB Mannheim installer, the PATH entry it does not add itself, the check, and a restart of Bosun.',
           'The fine print names the desktop app\'s log file (%USERPROFILE%\\.bosun\\bosun.log, new in desktop 0.3.2) for when nothing appears after "Run anyway".',
+          'The vision helper\'s CPU path is its own small section, "If you lack VRAM but have enough RAM": one paste-able block (the pull, the two ollama variables that pin the model in RAM, the one that hides the GPU) and the Bosun timeout to add.',
         ],
       },
     ],

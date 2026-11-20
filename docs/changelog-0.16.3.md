@@ -14,3 +14,7 @@
 - The fine print names the desktop app's log file
   (`%USERPROFILE%\.bosun\bosun.log`, new in desktop 0.3.2) for when
   nothing appears after "Run anyway".
+- The vision helper's CPU path is its own small section, "If you lack
+  VRAM but have enough RAM": one paste-able block (the pull, the two
+  ollama variables that pin the model in RAM, the one that hides the
+  GPU) and the Bosun timeout to add.

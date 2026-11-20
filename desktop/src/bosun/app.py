@@ -46,6 +46,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     from bosun.extract.boxes.session import BOX, NONE, BoxSession
     from bosun.extract.helper.health import HelperState, HelperStatus, start_helper
     from bosun.extract.helper.pipeline import read_capture
+    from bosun.extract.local_ocr.engine import extractor_status, tesseract_path
     from bosun.ledger.captures import (
         default_captures_dir,
         retain_crops,
@@ -76,6 +77,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     log.info("extractor %s · hotkey %s · sweep %s/%s · helper %s",
              config.extractor, config.hotkey, config.sweep_hotkey, config.sweep_mode,
              "on" if config.helper.enabled else "off")
+    log.info("tesseract %s", tesseract_path() or "not found (PATH and the default folder)")
     vocab_path = default_cache_path()
     if vocab_path.exists():
         vocab = load_vocab(vocab_path)
@@ -768,7 +770,12 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         collect_btn.clicked.connect(start_collecting)
         sweep_row.addWidget(collect_btn)
         layout.addLayout(sweep_row)
-    layout.addWidget(QLabel(f"extractor: {config.extractor}"))
+    extractor_label = QLabel(f"extractor: {extractor_status(config.extractor)}")
+    extractor_label.setToolTip(
+        "tesseract is the optional second opinion on uncertain digits — "
+        "looked for on the PATH and in C:\\Program Files\\Tesseract-OCR"
+    )
+    layout.addWidget(extractor_label)
 
     helper_row = QHBoxLayout()
     helper_label = QLabel(helper_state["status"].line())
@@ -864,7 +871,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     tray = Tray(
         window=window,
         hotkey=config.hotkey,
-        extractor=config.extractor,
+        extractor=extractor_status(config.extractor),
         version=__version__,
         on_quit=app.quit,
     )
