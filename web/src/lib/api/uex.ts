@@ -404,6 +404,8 @@ interface RawListing {
   operation?: string | null;
   date_expiration?: number | null;
   user_username?: string | null;
+  /** per `unit`, a numeric string ("2000000") */
+  price?: string | number | null;
 }
 
 const num = (v: unknown): number | null => {
@@ -425,6 +427,7 @@ const toListing = (r: RawListing): UexListing => ({
   operation: r.operation ?? null,
   date_expiration: r.date_expiration ?? null,
   user_username: r.user_username ?? null,
+  price: r.price ?? null,
 });
 
 async function publicListings(query: string): Promise<UexListing[]> {
