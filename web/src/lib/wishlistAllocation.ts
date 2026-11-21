@@ -14,10 +14,13 @@
  * stock always carries a quality since 00032; null-quality rows are
  * item-kind loot and count as the target for precise claims — the
  * craft-consumption rule — but can never push toward a range goal).
- * Range claims consume ANY specified quality, BEST FIRST — the range
- * is the goal, not a filter: the fabricator goes the extra mile and
- * dredges below-range stock to fulfill (user call 2026-08-07: 50 q1000
- * + 8 q561 must craft, averaging q939). Slot outcomes use the real
+ * Range claims consume specified quality UP TO THE RANGE MAX, best
+ * first — the range is the goal, not a filter: the fabricator goes
+ * the extra mile and dredges below-range stock to fulfill (user call
+ * 2026-08-07: 50 q1000 + 8 q561 must craft, averaging q939). Stock
+ * ABOVE the max is never touched (user call 2026-11-21: a q970 Iron
+ * is a flex a 710–874 wish has no business locking; the explicit
+ * boundary is the ceiling). Slot outcomes use the real
  * fabricator model — the quantity-weighted blend of the mix; missing
  * units count at the goal quality (that is what you would buy).
  */
@@ -314,9 +317,10 @@ export function allocateWishlist(
             rows.filter((r) => r.quality === pick)
           : isRange(slot)
             ? // the range is the GOAL, not a filter — best-first over all
-              // specified stock; the blend reports what the mix yields
+              // specified stock up to the max (above it is over-spec the
+              // wish must not hold); the blend reports what the mix yields
               rows
-                .filter((r) => r.quality !== null)
+                .filter((r) => r.quality !== null && r.quality <= slot.max)
                 .sort((a, b) => b.quality! - a.quality!)
             : // precise: exact quality; null-quality (item loot) counts as
               // the target, consumed after specified stock

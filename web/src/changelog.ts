@@ -37,6 +37,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           'The vision helper\'s CPU path is its own small section, "If you lack VRAM but have enough RAM": one paste-able block (the pull, the two ollama variables that pin the model in RAM, the one that hides the GPU) and the Bosun timeout to add.',
         ],
       },
+      {
+        heading: 'Wishlist',
+        items: [
+          'A ranged slot never reaches above its range max. A wish ranged Iron 710–874 used to grab a q970 Iron first (best-first over everything) and lock it, with a q970 chevron outside its own ladder; the explicit boundary is now the ceiling. Dredging below the range to fulfil is unchanged.',
+        ],
+      },
     ],
   },
   {
