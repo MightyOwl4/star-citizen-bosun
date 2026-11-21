@@ -25,3 +25,7 @@
   stale now (something left or was consumed without naming a box):
   by quantity until a rescan, as before, but the list stays visible
   with "over by M since <date>".
+- The claims dialog follows a scan that lands while it is open. It
+  used to keep the held number it opened with and compare it against
+  the fresh boxes, flashing "stale" until closed and reopened; the row
+  is now read live, like the edit dialog already did.

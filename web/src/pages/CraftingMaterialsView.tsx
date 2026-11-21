@@ -52,6 +52,12 @@ export function CraftingMaterialsView({
   // plans pin, per holding; tier null from the Total column
   const [claims, setClaims] = useState<{ row: CraftingMaterialRow; tier: number | null } | null>(null);
   const [cardMaterial, setCardMaterial] = useState<MaterialRow | null>(null);
+  // a dialog keeps only WHICH row it opened on; the row itself is
+  // re-read every render so a refetch under an open dialog (a box
+  // scan landing while it is up) moves the held number together with
+  // the boxes query instead of showing yesterday's quantity "over" by
+  // today's boxes
+  const liveRow = (snap: CraftingMaterialRow) => rows.find((r) => r.material.uuid === snap.material.uuid) ?? snap;
   // refined uuid → its raw ore form (mining scalars live there)
   const rawByRefined = useMemo(
     () =>
@@ -157,7 +163,7 @@ export function CraftingMaterialsView({
       })}
       {dialogRow && (
         <LocationsDialog
-          row={dialogRow}
+          row={liveRow(dialogRow)}
           boxes={boxes}
           locationsByUuid={locationsByUuid}
           onOpenCard={() => setCardMaterial(dialogRow.material)}
@@ -166,7 +172,7 @@ export function CraftingMaterialsView({
       )}
       {claims && (
         <ClaimsDialog
-          row={claims.row}
+          row={liveRow(claims.row)}
           tier={claims.tier}
           boxes={boxes}
           locationsByUuid={locationsByUuid}
@@ -177,7 +183,7 @@ export function CraftingMaterialsView({
       {editRow && (
         <EditHoldingsDialog
           title={displayMaterialName(editRow.material.name)}
-          holdings={[...(rows.find((r) => r.material.uuid === editRow.material.uuid) ?? editRow).entries]
+          holdings={[...liveRow(editRow).entries]
             .sort(
               (a, b) =>
                 (locationsByUuid.get(a.locationUuid)?.name ?? '').localeCompare(locationsByUuid.get(b.locationUuid)?.name ?? '') ||
