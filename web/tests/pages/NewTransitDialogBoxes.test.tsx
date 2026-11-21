@@ -53,7 +53,7 @@ const boxRow = (holding_id: number, capacity: number, fill: number, count: numbe
 
 const holdings = [
   holding({ id: 1, quantity: 3 }), // 3 × 1 SCU, boxes known
-  holding({ id: 2, material_uuid: 'm-tin', quality: 700, quantity: 2.5 }), // boxes stale (say 2)
+  holding({ id: 2, material_uuid: 'm-tin', quality: 700, quantity: 1.5 }), // boxes over (say 2): stale
   holding({ id: 3, material_uuid: 'm-tin', quality: 500, quantity: 1 }), // unboxed
 ];
 const boxes = new Map<number, HoldingBoxRow[]>([
@@ -119,4 +119,27 @@ it('"load all of it" on a boxed row is by box', () => {
   open();
   fireEvent.click(screen.getByRole('button', { name: '3 SCU' }));
   expect(screen.getByRole('button', { name: 'pick boxes' })).toHaveAttribute('title', 'by box: 3 × 1 SCU · full');
+});
+
+it('a partial row (043 v2) still offers its boxes; the undescribed rest is taken by quantity', () => {
+  // 1 × 2 SCU known plus 0.5 that landed unboxed: the icon stays, "all" is
+  // by quantity (2.5 is not whole boxes), a typed 2 is the box
+  render(
+    <NewTransitDialog
+      holdings={[holding({ id: 5, material_uuid: 'm-tin', quality: 700, quantity: 2.5 })]}
+      storageLocations={[LOC]}
+      materialsByUuid={new Map([[GOLD.uuid, GOLD], [TIN.uuid, TIN]])}
+      itemsByUuid={new Map<string, ItemRow>()}
+      boxes={new Map([[5, [boxRow(5, 2, 2, 1)]]])}
+      onClose={() => {}}
+    />,
+  );
+  fireEvent.click(screen.getByText('Origin…'));
+  const pick = screen.getByRole('button', { name: 'pick boxes' });
+  expect(pick).toHaveAttribute('title', 'load whole boxes — pick which');
+  const [take] = screen.getAllByPlaceholderText('load…') as HTMLInputElement[];
+  fireEvent.change(take, { target: { value: '2' } });
+  expect(pick).toHaveAttribute('title', 'by box: 1 × 2 SCU · full');
+  fireEvent.change(take, { target: { value: '2.5' } });
+  expect(pick).toHaveAttribute('title', 'load whole boxes — pick which');
 });

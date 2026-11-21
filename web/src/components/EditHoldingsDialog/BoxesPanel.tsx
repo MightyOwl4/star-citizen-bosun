@@ -15,13 +15,14 @@ import {
   boxesAsText,
   fillIsFull,
   isStale,
+  undescribedOf,
   staleSince,
   sumBoxes,
   toSpec,
   validateBox,
   type BoxSpec,
 } from '@/lib/boxes';
-import { formatQty } from '@/lib/quantity';
+import { formatQty, round3 } from '@/lib/quantity';
 import type { HoldingBoxRow } from '@/types/materials';
 import { BoxesStrip } from './BoxGlyphs';
 import styles from './EditHoldingsDialog.module.scss';
@@ -74,6 +75,7 @@ export function BoxesPanel({
   const dirty = !sameLines(lines, seeded);
   const total = valid ? sumBoxes(specs) : null;
   const stale = isStale(quantity, stored);
+  const undescribed = undescribedOf(quantity, stored);
   const since = staleSince(rows);
   const busy = disabled || setBoxes.isPending;
   const [copied, setCopied] = useState(false);
@@ -105,9 +107,17 @@ export function BoxesPanel({
         {stale && (
           <span
             className={styles.staleChip}
-            title="the holding changed after its boxes were written — a craft, a move, a hand edit"
+            title="the boxes add up to more than the holding — something left or was consumed without naming boxes (a craft, a typed take, a sale); rescan or edit them"
           >
-            stale since {since ? since.slice(0, 10) : '?'} · total {formatQty(quantity)}, boxes {formatQty(sumBoxes(stored))}
+            over by {formatQty(round3(sumBoxes(stored) - quantity))} since {since ? since.slice(0, 10) : '?'} · total {formatQty(quantity)}, boxes {formatQty(sumBoxes(stored))}
+          </span>
+        )}
+        {undescribed > 0 && (
+          <span
+            className={styles.partialChip}
+            title="stock was added with unknown boxing (refinery output, a trade in, a transit landing) — the boxes listed still hold; scan to describe the rest"
+          >
+            + {formatQty(undescribed)} undescribed
           </span>
         )}
       </summary>

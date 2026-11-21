@@ -10,11 +10,20 @@
  * hint. Boxless, stale or piece-counted stock keeps the continuous
  * arithmetic verbatim, so nothing changes until boxes are known.
  *
+ * A PARTIAL holding (043 v2: boxes sum below the quantity) is its
+ * boxes plus an undescribed remainder. Holds land on the described
+ * boxes first (user, 2026-11-21: a hold pinned to real boxes is
+ * certain; one on undescribed stock is a promise about packaging
+ * nobody has seen — if the remainder could fit better, scan it);
+ * only a lock the boxes cannot absorb falls on the remainder. The
+ * remainder is free by quantity after that, exposed as a quantity
+ * line, never as a box.
+ *
  * `splitBoxes` is the one primitive in both directions: a budget B
  * over boxes S (an expose budget, a cap ceiling) is the same split
  * with stay = sum(S) − B — what leaves fits under B, whole boxes.
  */
-import { isStale, sumBoxes, toSpec, type BoxSpec } from '@/lib/boxes';
+import { boxState, sumBoxes, toSpec, type BoxSpec } from '@/lib/boxes';
 import { round3 } from '@/lib/quantity';
 import type { HoldingBoxRow, HoldingRow } from '@/types/materials';
 
@@ -31,6 +40,10 @@ export interface FreeSplit {
   leaving: BoxSpec[];
   /** boxes that must stay (empty when continuous) */
   staying: BoxSpec[];
+  /** 043 v2, partial holdings only: the SCU beyond the boxes, and how
+   * much of it is free after the lock the boxes could not absorb */
+  undescribed?: number;
+  undescribedFree?: number;
 }
 
 export interface BoxSplit {
@@ -140,8 +153,9 @@ export function splitBoxes(boxes: readonly BoxSpec[], stay: number): BoxSplit {
 
 /**
  * The three numbers of a holding. Continuous (today's arithmetic,
- * verbatim) when no boxes are given, the boxes are stale against the
- * quantity, or the list is empty; by box otherwise.
+ * verbatim) when no boxes are given, the boxes are over the quantity
+ * (stale), or the list is empty; by box otherwise — a partial holding
+ * by box for its boxes, by quantity for the remainder (043 v2).
  */
 export function freeOf(
   quantity: number,
@@ -154,7 +168,28 @@ export function freeOf(
     const left = round3(q - locked);
     return { locked: lock, free: left > 0 ? left : 0, bound: 0, byBox: false, leaving: [], staying: [] };
   };
-  if (!boxes || boxes.length === 0 || isStale(q, boxes)) return continuous();
+  if (!boxes || boxes.length === 0) return continuous();
+  const state = boxState(q, boxes);
+  if (state === 'over') return continuous();
+  if (state === 'partial') {
+    // boxes first, the remainder takes only what the boxes cannot
+    const boxed = sumBoxes(boxes);
+    const undescribed = round3(q - boxed);
+    const lockOnBoxes = Math.min(lock, boxed);
+    const lockOnRest = round3(lock - lockOnBoxes);
+    const inner = freeOf(boxed, lockOnBoxes, boxes);
+    const undescribedFree = Math.max(0, round3(undescribed - lockOnRest));
+    return {
+      locked: lock,
+      free: round3(inner.free + undescribedFree),
+      bound: inner.bound,
+      byBox: true,
+      leaving: inner.leaving,
+      staying: inner.staying,
+      undescribed,
+      undescribedFree,
+    };
+  }
   if (lock <= 0) {
     return { locked: 0, free: round3(q), bound: 0, byBox: true, leaving: [...boxes], staying: [] };
   }

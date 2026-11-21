@@ -370,8 +370,13 @@ function ClaimsDialog({
                     <>
                       <BoxesStrip boxes={specs} />
                       {stale && (
-                        <span className={styles.claimsStale} title="the boxes no longer add up to the holding — rescan or edit them">
+                        <span className={styles.claimsStale} title="the boxes add up to more than the holding — something left without naming boxes; rescan or edit them">
                           stale
+                        </span>
+                      )}
+                      {(split.undescribed ?? 0) > 0 && (
+                        <span className={styles.claimsNote} title="stock added with unknown boxing — the boxes hold, scan to describe the rest">
+                          + {formatQty(split.undescribed!)} undescribed
                         </span>
                       )}
                     </>
@@ -400,8 +405,16 @@ function ClaimsDialog({
                 <td className={styles.num}>{formatQty(split.free)}</td>
                 <td>
                   {split.byBox ? (
-                    split.leaving.length > 0 ? (
-                      <BoxesStrip boxes={split.leaving} />
+                    split.leaving.length > 0 || (split.undescribedFree ?? 0) > 0 ? (
+                      <>
+                        {split.leaving.length > 0 && <BoxesStrip boxes={split.leaving} />}
+                        {(split.undescribedFree ?? 0) > 0 && (
+                          <span className={styles.claimsNote}>
+                            {split.leaving.length > 0 ? ' + ' : ''}
+                            {formatQty(split.undescribedFree!)} by quantity (undescribed)
+                          </span>
+                        )}
+                      </>
                     ) : (
                       <span className={styles.claimsNote}>nothing — every box is pinned</span>
                     )

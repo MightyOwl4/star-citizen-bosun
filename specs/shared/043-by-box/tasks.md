@@ -89,3 +89,18 @@ rule was declined until the rule is confirmed by scans.
 
 `web/src/changelog.ts` 0.14.0 + `docs/changelog-0.14.0.md`; full
 web suite, `tsc -b`.
+
+## v2 — partial boxes (2026-11-21)
+
+- [x] V1 `boxState` / `undescribedOf`; `isStale` = over only; the
+  tier-cell note's "+ M undescribed" (`boxes.ts`, `boxes.test.ts`).
+- [x] V2 `freeOf` partial split, boxes first (scenarios 9, 10;
+  `freeOf.test.ts`).
+- [x] V3 `freeStock` two rows per partial holding; engine untouched
+  (scenario 9 exposure, budget under a box; `lensExposureBoxes.test.ts`).
+- [x] V4 Displays: boxes panel chips, claims dialog lines.
+- [x] V5 Scenario 13: the full web suite and `tsc -b` green with no
+  fixture changed outside the three "stale" tests that now read "over".
+- [ ] V6 Field check (owner): a refinery push onto a scanned holding
+  shows "+ M undescribed", the lens still lists the boxes, a hold lands
+  on a box, a rescan returns the holding to exact.

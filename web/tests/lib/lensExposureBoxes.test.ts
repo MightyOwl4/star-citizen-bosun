@@ -62,16 +62,52 @@ describe('freeStock with boxes', () => {
     expect(row.boxes).toEqual(GOLD_BOXES());
   });
 
-  it('a stale row walks the continuous path (scenario 3)', () => {
-    const [row] = freeStock([holding(7, 2.5)], new Map([[7, 0.4]]), new Map([[7, boxRows(7, GOLD_BOXES())]]));
-    expect(row.quantity).toBe(2.1);
+  it('an over row walks the continuous path (scenario 3)', () => {
+    const [row] = freeStock([holding(7, 2.0)], new Map([[7, 0.4]]), new Map([[7, boxRows(7, GOLD_BOXES())]]));
+    expect(row.quantity).toBe(1.6);
     expect(row.boxes).toBeUndefined();
+  });
+
+  it('a partial row is two rows: its boxes whole, its remainder by quantity (043 v2, scenario 9)', () => {
+    // 2 × 1 SCU full plus 0.6 of refined Gold that landed unboxed
+    const rows = freeStock([holding(7, 2.6)], new Map([[7, 0.4]]), new Map([[7, boxRows(7, [box(1, 1, 2)])]]));
+    expect(rows).toEqual([
+      { holdingId: 7, subjectUuid: GOLD, quality: 864, quantity: 1, unit: 'scu', held: 2, locked: 0.4, boxes: [box(1, 1, 2)] },
+      { holdingId: 7, subjectUuid: GOLD, quality: 864, quantity: 0.6, unit: 'scu', undescribed: true },
+    ]);
+    // a lock the boxes absorb whole leaves the remainder untouched (scenario 10)
+    const [boxed, rest] = freeStock([holding(7, 2.6)], new Map([[7, 1]]), new Map([[7, boxRows(7, [box(1, 1, 2)])]]));
+    expect(boxed).toMatchObject({ quantity: 1, locked: 1 });
+    expect(rest).toMatchObject({ quantity: 0.6, undescribed: true });
+    // a lock past the boxes eats the remainder; the boxed row drops when nothing of it is free
+    const only = freeStock([holding(7, 2.6)], new Map([[7, 2.3]]), new Map([[7, boxRows(7, [box(1, 1, 2)])]]));
+    expect(only).toEqual([{ holdingId: 7, subjectUuid: GOLD, quality: 864, quantity: 0.3, unit: 'scu', undescribed: true }]);
   });
 
   it('without a boxes map the rows are exactly today\'s', () => {
     expect(freeStock([holding(7, 2.202)], new Map([[7, 0.4]]))).toEqual([
       { holdingId: 7, subjectUuid: GOLD, quality: 864, quantity: 1.802, unit: 'scu' },
     ]);
+  });
+});
+
+describe('lensExposure — a partial holding (043 v2, scenario 9)', () => {
+  it('exposes the boxes by box and the remainder by quantity, as one line', () => {
+    const stock = freeStock([holding(7, 2.6)], new Map(), new Map([[7, boxRows(7, [box(1, 1, 2)])]]));
+    const r = lensExposure([rule('include')], stock, NO_BRIDGE);
+    expect(r.exposed).toEqual([{ subjectUuid: GOLD, quality: 864, quantity: 2.6, unit: 'scu' }]);
+    const boxedTrace = r.trace.find((t) => t.row.boxes !== undefined)!;
+    expect(boxedTrace.boxes?.exposed).toEqual([box(1, 1, 2)]);
+    const restTrace = r.trace.find((t) => t.row.undescribed)!;
+    expect(restTrace.steps.map((s) => [s.action, s.quantity])).toEqual([['exposed', 0.6]]);
+  });
+
+  it('an expose budget under one box still exposes the remainder by quantity', () => {
+    const stock = freeStock([holding(7, 2.6)], new Map(), new Map([[7, boxRows(7, [box(1, 1, 2)])]]));
+    const r = lensExposure([rule('include', 0.9)], stock, NO_BRIDGE);
+    // whole boxes do not fit under 0.9; the undescribed 0.6 does
+    expect(r.exposed.reduce((a, l) => a + l.quantity, 0)).toBeLessThanOrEqual(0.9);
+    expect(r.exposed.reduce((a, l) => a + l.quantity, 0)).toBeGreaterThan(0);
   });
 });
 

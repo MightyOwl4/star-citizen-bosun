@@ -216,3 +216,85 @@ a full 2 SCU one, then read the kiosk) would confirm it.
 - Choosing *which* identical box of a stack leaves (they are
   indistinguishable).
 - Box-aware pricing; a trade still prices per SCU.
+
+## v2 — partial boxes (user, 2026-11-21, after a week with box data)
+
+**Problem.** 042's stale rule is one word for two situations, and
+every reader (free-of, lens free stock, the transit, trade and
+pledge selectors, WTS, the Materials view) answers it the same way:
+drop to continuous arithmetic and hide the list. Adding refined or
+traded stock of unknown boxing on top of a well-described holding
+therefore wipes the description for every purpose — exported lenses
+lose their boxes, holds lose their box backing — although nothing
+about the known boxes changed. Too harsh. The rows themselves are
+never deleted; only the readers give up on them.
+
+**Rules.**
+
+1. **Three states, still derived, nothing stored.** From the same
+   two numbers, quantity and the sum of the box rows:
+   - **exact** — they agree: by box, as today.
+   - **partial** — boxes sum to *less* than the quantity: something
+     was added with unknown boxing (refinery output, a trade in, a
+     transit landing on stock that was there). The known boxes are
+     still true; the difference is the **undescribed** amount. The
+     holding is *N boxed + M undescribed*, and the readers treat it
+     so: whole boxes for the boxed part, continuous arithmetic for
+     the undescribed part.
+   - **over** — boxes sum to *more* than the quantity: something
+     left or was consumed without naming boxes (a typed take, a sale
+     by quantity, a craft). Some box changed and nobody knows which:
+     by quantity until the next scan or hand edit, as 042 says — but
+     the list stays *visible*, marked over with its "since" date,
+     instead of disappearing. Only this state is "stale" from now on.
+   An explicit stored flag was considered and declined: every writer
+   would have to set it (craft, take, set, the refinery push, trades,
+   transits), which is the design the derived rule exists to avoid,
+   and the derived rule misses only coincidences (a craft of 0.3
+   followed by an add of 0.3 reading as exact) — accepted.
+2. **Holds land on described boxes first** (user, 2026-11-21). A
+   lock on a partial holding is satisfied from the known boxes by
+   the rule-1 split; only when no boxes are known does it fall back
+   to the undescribed amount. A hold pinned to real boxes is certain;
+   a hold on undescribed stock is a promise about packaging nobody
+   has seen. If the undescribed part could give a better fit (less
+   bound), the answer is to scan it, not to guess — the claims dialog
+   says so ("0.6 undescribed — scan to let holds use it"). The
+   undescribed amount is therefore **free by quantity** after the
+   boxes have absorbed the locks, and is exposed by a lens as a
+   quantity line, never as a box.
+3. **Selectors offer what is known.** The transit, trade and
+   hand-over selectors on a partial holding offer the known boxes and
+   a typed quantity for the rest; a take typed against the
+   undescribed part shrinks the quantity and leaves the boxes as they
+   are (the holding stays partial, or becomes exact when the
+   undescribed part is used up). On an over holding the selectors
+   stay by quantity, as today.
+4. **Display.** The Materials boxes cell and the edit dialog's boxes
+   panel show the list with "+ M undescribed" beside it for a partial
+   holding, and the warn glyph with "over by M · since <date>" for an
+   over one. WTS and the lens preview list the boxes and add one
+   "M by quantity" line.
+
+**Acceptance scenarios (added).**
+
+9. **Given** Gold q864 as 2 × 1 SCU full, **When** 0.6 of refined
+   Gold lands on it (quantity 2.6, no box rows written), **Then** the
+   holding is partial: a lens exposes 2 × 1 SCU by box plus 0.6 by
+   quantity, a wishlist lock of 0.4 makes locked 0.4, one box stays,
+   free 1.6 (one box + 0.6 undescribed), bound 0.6 — and the claims
+   dialog shows "0.6 undescribed".
+10. **Given** the same holding and a lock of 1.0, **When** free stock
+    is computed, **Then** one box stays, free is 1.6 — not 1.0 with
+    the box kept whole for exposure: the lock takes boxes first.
+11. **Given** a holding whose boxes sum above its quantity, **When**
+    any reader runs, **Then** it behaves exactly as scenario 7 today
+    (by quantity), and the boxes list remains visible with "over by
+    M · since <date>".
+12. **Given** a partial holding, **When** a transit takes the two
+    boxes by the selector, **Then** the origin keeps the 0.6 as an
+    unboxed holding (no rows, not stale), and the destination gets
+    the two rows.
+13. **Given** no box rows anywhere, **When** everything is
+    evaluated, **Then** results are byte-identical (scenario 8 still
+    holds).
