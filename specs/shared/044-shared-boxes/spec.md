@@ -30,6 +30,25 @@ holding.
   shows the quantity alone. The note still shows when the switch is
   on — it describes the link, not the stock.
 
+## v2 — a permalink to a cell (user, 2026-11-22)
+
+A visitor (or the owner, pasting into a chat) can point at one cell:
+the dialog's state lives in the address — `?mat=<subject uuid>` with
+`&t=<tier>` for a tier cell, no `t` for the Total column. Opening a
+cell writes it, closing clears it (both replace the history entry,
+so Back leaves the page rather than replaying clicks), and a visitor
+landing on such an address sees the dialog open. The dialog gains a
+**Link** button beside Copy that puts the address on the clipboard.
+A query parameter, not a route: the share page has one URL.
+
+Rules:
+- the address is read against the unfiltered rows — a visitor's own
+  filters never hide the cell a link points at;
+- the opt-in gate stays: a link without boxes opens nothing, whatever
+  the address says;
+- an unknown material opens nothing; a tier that is not a whole number
+  opens the Total.
+
 ## Not in scope
 
 Org links; a per-location breakdown (the public page is location-less
