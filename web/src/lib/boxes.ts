@@ -4,11 +4,16 @@
  * The game stores a material as boxes — 1/2/4/8/16/24/32 SCU each,
  * filled to some fraction, identical boxes stacked on one slot (a
  * refinery hands over "3 × 4 SCU"). The ledger keeps the total in
- * holdings.quantity; holding_boxes describes it. STALE IS DERIVED:
- * a holding whose quantity differs from sum(count × fill) was changed
- * after its boxes were written (a craft, a move, a hand edit) and the
- * description no longer matches. No row has an "empty" state —
- * absence of rows means unboxed, not "no boxes".
+ * holdings.quantity; holding_boxes describes it. THE STATE IS DERIVED
+ * from the same two numbers (043 v2): `exact` when the boxes add up
+ * to the quantity; `partial` when they sum to LESS — stock was added
+ * with unknown boxing (refinery output, a trade in, a transit landing
+ * on stock that was there) and the known boxes are still true, the
+ * difference being the undescribed amount; `over` when they sum to
+ * MORE — something left or was consumed without naming boxes (a
+ * typed take, a sale, a craft), so some box changed and nobody knows
+ * which: by quantity until the next scan. Only `over` is "stale". No
+ * row has an "empty" state — absence of rows means unboxed.
  */
 import vocab from '../../../shared/vocab/box-capacities.json';
 import { formatQty, round3 } from '@/lib/quantity';
@@ -34,14 +39,32 @@ export function sumBoxes(rows: readonly BoxSpec[]): number {
   return round3(rows.reduce((acc, b) => acc + b.count * round3(b.fill), 0));
 }
 
+export type BoxState = 'none' | 'exact' | 'partial' | 'over';
+
 /**
- * Stale: boxes exist and no longer add up to the holding. A tolerance
+ * The description's state against the holding (043 v2). A tolerance
  * of half a milli-SCU absorbs float dust; the server rounds both
  * sides to 3 places so a true match is exact.
  */
+export function boxState(quantity: number, rows: readonly BoxSpec[]): BoxState {
+  if (rows.length === 0) return 'none';
+  const diff = round3(quantity) - sumBoxes(rows);
+  if (Math.abs(diff) < 0.0005) return 'exact';
+  return diff > 0 ? 'partial' : 'over';
+}
+
+/** the SCU a partial holding carries beyond its boxes; 0 otherwise */
+export function undescribedOf(quantity: number, rows: readonly BoxSpec[]): number {
+  return boxState(quantity, rows) === 'partial' ? round3(quantity - sumBoxes(rows)) : 0;
+}
+
+/**
+ * Stale: the boxes sum to MORE than the holding — some box changed
+ * and nobody knows which (043 v2: a partial description is not
+ * stale; its boxes still hold).
+ */
 export function isStale(quantity: number, rows: readonly BoxSpec[]): boolean {
-  if (rows.length === 0) return false;
-  return Math.abs(round3(quantity) - sumBoxes(rows)) >= 0.0005;
+  return boxState(quantity, rows) === 'over';
 }
 
 /** "since": the newest box row — the last time the description was true */
@@ -180,7 +203,8 @@ export interface BoxesLine {
  * A tier cell's box annotation (no new column — the hover text lists
  * the boxes per location, a stale holding gets the warn glyph with
  * the stale text, and an unboxed holding the muted "unknown" glyph
- * so a rescan is visibly owed). All three undefined when no line has
+ * so a rescan is visibly owed; a partial holding's line says how
+ * much is undescribed, 043 v2). All three undefined when no line has
  * boxes and none is held; `unknown` names the places that hold stock
  * without a box row.
  */
@@ -194,7 +218,11 @@ export function boxesNote(lines: readonly BoxesLine[]): { hint?: string; stale?:
       continue;
     }
     const specs = l.rows.map(toSpec);
-    hints.push(`${l.place}: ${specs.map(describeBox).join(', ')}`);
+    const undescribed = undescribedOf(l.quantity, specs);
+    hints.push(
+      `${l.place}: ${specs.map(describeBox).join(', ')}` +
+        (undescribed > 0 ? ` + ${formatQty(undescribed)} undescribed` : ''),
+    );
     if (isStale(l.quantity, specs)) {
       const since = staleSince(l.rows);
       stales.push(

@@ -220,6 +220,26 @@ describe('allocateWishlist — range claims', () => {
     expect(s.blendedQuality).toBe(Math.round(0.4 * 907 + 0.6 * 747));
   });
 
+  it('never reaches above the range max: a q970 Iron is not a 710–874 wish to lock', () => {
+    // prod, 2026-11-21: a Helix wish ranged Iron 710–874 locked the one
+    // q970 Iron (a flex) and showed a q970 chevron outside its ladder
+    const def = slot({ min: 710, max: 874, qtyPerUnit: 0.64, stops: [710, 874, 970, 1000] });
+    const flex = row(IRON, 970, 1);
+    const stock = [flex, row(IRON, 874, 0.3), row(IRON, 710, 5)];
+    const [a] = allocateWishlist([entry({ slots: [def] })], stock);
+    const s = a.slots[0];
+    expect(s.reserved).toEqual([
+      { holdingId: expect.any(Number), quality: 874, qty: 0.3 },
+      { holdingId: expect.any(Number), quality: 710, qty: 0.34 },
+    ]);
+    expect(s.reserved.some((r) => r.holdingId === flex.id)).toBe(false);
+    expect(s.missing).toBe(0);
+    // with only the flex in stock the wish goes wanting rather than taking it
+    const [b] = allocateWishlist([entry({ slots: [def] })], [row(IRON, 970, 1)]);
+    expect(b.slots[0].reserved).toEqual([]);
+    expect(b.slots[0].missing).toBe(0.64);
+  });
+
   it('50 q1000 + 8 q561 toward ×58 at 965–1000 crafts at Σq939', () => {
     const def = slot({ subjectUuid: 'item-feyn', name: 'Feynmaline', unit: 'count', qtyPerUnit: 58, min: 965, max: 1000, stops: [965, 1000] });
     const stock = [row('item-feyn', 1000, 50), row('item-feyn', 561, 8)];

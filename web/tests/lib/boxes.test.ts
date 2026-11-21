@@ -1,7 +1,8 @@
 import {
-  CAPACITIES,
   boxesAsText,
   boxesNote,
+  boxState,
+  CAPACITIES,
   describeBox,
   fillIsFull,
   groupBoxes,
@@ -11,6 +12,7 @@ import {
   sumBoxes,
   toPayload,
   toSpec,
+  undescribedOf,
   validateBox,
 } from '@/lib/boxes';
 import type { HoldingBoxRow } from '@/types/materials';
@@ -33,14 +35,19 @@ it('sumBoxes: count × fill, rounded to the milli-SCU', () => {
   expect(sumBoxes([])).toBe(0);
 });
 
-it('stale is derived: boxes that no longer add up to the holding', () => {
+it('the state is derived (043 v2): exact, partial below, over above — only over is stale', () => {
   const boxes = [{ capacity: 4, fill: 4, count: 1 }, { capacity: 1, fill: 0.722, count: 1 }];
-  expect(isStale(4.722, boxes)).toBe(false);
-  expect(isStale(4.7220001, boxes)).toBe(false); // dust
-  expect(isStale(4.5, boxes)).toBe(true); // a craft took some
-  expect(isStale(9, boxes)).toBe(true); // a hand edit raised it
-  // no boxes = unboxed, never stale
+  expect(boxState(4.722, boxes)).toBe('exact');
+  expect(boxState(4.7220001, boxes)).toBe('exact'); // dust
+  expect(boxState(4.5, boxes)).toBe('over'); // a craft took some: which box? unknown
+  expect(boxState(9, boxes)).toBe('partial'); // refined output landed: the boxes still hold
+  expect(boxState(4.5, [])).toBe('none');
+  expect(isStale(4.5, boxes)).toBe(true);
+  expect(isStale(9, boxes)).toBe(false);
   expect(isStale(4.5, [])).toBe(false);
+  expect(undescribedOf(9, boxes)).toBe(4.278);
+  expect(undescribedOf(4.5, boxes)).toBe(0);
+  expect(undescribedOf(4.722, boxes)).toBe(0);
 });
 
 it('staleSince is the newest row; null without rows', () => {

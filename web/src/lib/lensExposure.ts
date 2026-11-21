@@ -79,6 +79,9 @@ export interface FreeStockRow {
   /** 043 — ALL the holding's boxes, present only when known and not
    * stale; the engine then moves whole boxes */
   boxes?: BoxSpec[];
+  /** 043 v2 — this row is the undescribed remainder of a partial
+   * holding (its boxes ride a sibling row): by quantity, never a box */
+  undescribed?: true;
 }
 
 export interface ExposureLine {
@@ -134,7 +137,9 @@ export interface LensExposure {
 
 /** Holdings → free stock: wishlist reservations come off first, rows
  * with nothing left drop out. Locations survive into nothing — a
- * lens aggregates them away by design (privacy + row count). */
+ * lens aggregates them away by design (privacy + row count). A
+ * partial holding (043 v2) becomes two rows: its boxes, moved whole,
+ * and its undescribed remainder, moved by quantity. */
 export function freeStock(
   holdings: HoldingRow[],
   reserved: Map<number, number>,
@@ -145,19 +150,28 @@ export function freeStock(
   return holdings.flatMap((h) => {
     const split = freeOfHolding(h, reserved, boxes);
     if (split.free <= 0) return [];
-    const row: FreeStockRow = {
+    const base = {
       holdingId: h.id,
       subjectUuid: h.material_uuid ?? h.item_uuid!,
       quality: h.quality,
-      quantity: split.free,
       unit: h.unit,
     };
-    if (split.byBox) {
-      row.held = round3(Number(h.quantity));
-      row.locked = split.locked;
-      row.boxes = boxes!.get(h.id)!.map(toSpec);
+    if (!split.byBox) return [{ ...base, quantity: split.free }];
+    const specs = boxes!.get(h.id)!.map(toSpec);
+    const out: FreeStockRow[] = [];
+    const restFree = split.undescribedFree ?? 0;
+    const boxedFree = round3(split.free - restFree);
+    if (boxedFree > 0) {
+      out.push({
+        ...base,
+        quantity: boxedFree,
+        held: round3(Number(h.quantity) - (split.undescribed ?? 0)),
+        locked: round3(Math.min(split.locked, sumBoxes(specs))),
+        boxes: specs,
+      });
     }
-    return [row];
+    if (restFree > 0) out.push({ ...base, quantity: restFree, undescribed: true });
+    return out;
   });
 }
 

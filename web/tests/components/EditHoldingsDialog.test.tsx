@@ -162,14 +162,24 @@ it('Copy puts the boxes on the clipboard as chat text, straight away, and says s
   expect(screen.queryByRole('dialog', { name: /copy/i })).toBeNull(); // no confirmation box
 });
 
-it('a holding that moved on after its boxes were written shows the stale chip with both numbers', () => {
+it('a holding whose boxes exceed it shows the over chip with both numbers (043 v2: stale = over)', () => {
   boxesApi.data = new Map([[1, [box({ count: 3 }), box({ id: 2, capacity_scu: 1, fill_scu: 0.722, written_at: '2026-11-10T09:00:00Z' })]]]);
   render(
     <EditHoldingsDialog title="Iron" holdings={[{ ...IRON[0], quantity: 11.222 }]} allowQuality allowBoxes qualityOptions={[900, 874]} onClose={() => {}} />,
   );
-  expect(screen.getByText('stale since 2026-11-10 · total 11.222, boxes 12.722')).toBeInTheDocument();
+  expect(screen.getByText('over by 1.5 since 2026-11-10 · total 11.222, boxes 12.722')).toBeInTheDocument();
+  expect(screen.queryByText(/undescribed/)).toBeNull();
   // Set total is live even without edits: the fix IS re-applying the boxes
   expect(screen.getByRole('button', { name: 'Set total from boxes' })).toBeEnabled();
+});
+
+it('a holding with more than its boxes describe is partial: the boxes hold, the rest is undescribed (043 v2)', () => {
+  boxesApi.data = new Map([[1, [box({ count: 3 }), box({ id: 2, capacity_scu: 1, fill_scu: 0.722, written_at: '2026-11-10T09:00:00Z' })]]]);
+  render(
+    <EditHoldingsDialog title="Iron" holdings={[{ ...IRON[0], quantity: 13.5 }]} allowQuality allowBoxes qualityOptions={[900, 874]} onClose={() => {}} />,
+  );
+  expect(screen.getByText('+ 0.778 undescribed')).toBeInTheDocument();
+  expect(screen.queryByText(/over by/)).toBeNull();
 });
 
 it('add a box line, fill it, set the total: the RPC gets the rounded specs', async () => {

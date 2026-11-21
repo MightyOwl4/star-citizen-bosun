@@ -152,3 +152,18 @@ def test_material_matches_despite_stray_punctuation(vocab):
     )
     assert f.value is not None
     assert f.status is FieldStatus.OK
+
+
+def test_a_unit_or_a_number_is_not_a_material(vocab):
+    """Field 2026-11-19: "SCU" fuzzed to SCRAP and "1.00SCU" to NITROGEN,
+    a whole-looking read with the capacity line where the name should
+    be. Such a read is unmatched, so it counts as torn and is retried."""
+    from bosun.extract.models import Field, FieldStatus
+    from bosun.extract.validate import match_material
+
+    for raw in ("SCU", "1.00SCU", "1.00 SCU", "X1", "X10", "12"):
+        f = match_material(Field(None, raw, 0.8, FieldStatus.UNMATCHED, "rapidocr"), vocab, 517)
+        assert f.value is None and f.status is FieldStatus.UNMATCHED, raw
+    # a few letters are a name: IRON still matches (TIN would too — three)
+    f = match_material(Field(None, "IRON", 0.9, FieldStatus.UNMATCHED, "rapidocr"), vocab, None)
+    assert f.value is not None and f.status is FieldStatus.OK

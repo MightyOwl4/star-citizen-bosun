@@ -6,7 +6,11 @@ Clustering is by position only (a cluster is a tile, whatever the
 frames read on it), centroid-assigned in frame order so a slow pass
 across the grid cannot chain neighbours together: a read joins the
 nearest cluster within `radius` (half a tile pitch) or opens one. A
-revisit lands in the tile's existing cluster.
+revisit lands in the tile's existing cluster. A group keyed by the
+grid's cell carries a position too, so a hover the labels could not
+place still joins its tile's group by distance (field, 2026-11-19:
+one torn and one whole read of one tile, 33 px apart, became two
+q947 boxes because the cell-keyed group had no position to join).
 
 The vote is per field: the most read value wins, ties by confidence;
 a winner without a strict majority is LOW_CONF and the runner-up is
@@ -45,23 +49,38 @@ def cluster(reads: Sequence[BoxRead], radius: float,
     groups: list[list[BoxRead]] = []
     centroids: list[tuple[float, float] | None] = []
     pages: list[int] = []
-    by_cell: dict[Hashable, list[BoxRead]] = {}
+    by_cell: dict[Hashable, int] = {}
+
+    def join(i: int, r: BoxRead) -> None:
+        g = groups[i]
+        g.append(r)
+        if r.tile_xy is None:
+            return
+        x, y = r.tile_xy
+        c = centroids[i]
+        if c is None:
+            centroids[i] = (float(x), float(y))
+        else:
+            n = sum(1 for m in g if m.tile_xy is not None)
+            centroids[i] = (c[0] + (x - c[0]) / n, c[1] + (y - c[1]) / n)
+
+    def open_group(r: BoxRead) -> int:
+        groups.append([r])
+        centroids.append(None if r.tile_xy is None else (float(r.tile_xy[0]), float(r.tile_xy[1])))
+        pages.append(r.page)
+        return len(groups) - 1
+
     for r in sorted(reads, key=lambda r: (r.page, r.frame_index)):
         key = cell_of(r) if cell_of is not None and r.tile_xy is not None else None
         if key is not None:
-            g = by_cell.get(key)
-            if g is None:
-                g = by_cell[key] = [r]
-                groups.append(g)
-                centroids.append(None)
-                pages.append(r.page)
+            i = by_cell.get(key)
+            if i is None:
+                by_cell[key] = open_group(r)
             else:
-                g.append(r)
+                join(i, r)
             continue
         if r.tile_xy is None:
-            groups.append([r])
-            centroids.append(None)
-            pages.append(r.page)
+            open_group(r)
             continue
         x, y = r.tile_xy
         best = None
@@ -72,15 +91,9 @@ def cluster(reads: Sequence[BoxRead], radius: float,
             if d <= radius * radius and (best is None or d < best[0]):
                 best = (d, i)
         if best is None:
-            groups.append([r])
-            centroids.append((float(x), float(y)))
-            pages.append(r.page)
+            open_group(r)
         else:
-            g = groups[best[1]]
-            g.append(r)
-            n = len(g)
-            cx, cy = centroids[best[1]]  # type: ignore[misc]
-            centroids[best[1]] = (cx + (x - cx) / n, cy + (y - cy) / n)
+            join(best[1], r)
     return groups
 
 
@@ -111,8 +124,25 @@ def vote(group: Sequence[BoxRead]) -> BoxRead:
     and once whole; two torn reads made the box Taranite at 1 SCU)."""
     if len(group) == 1:
         return copy.deepcopy(group[0])
-    group = [r for r in group if r.whole()] or list(group)
+    torn = [r for r in group if not r.whole()]
+    whole = [r for r in group if r.whole()]
+    group = whole or list(group)
     winners = {name: _winner([getattr(r, name) for r in group]) for name in VOTED_FIELDS}
+    # a field the whole reads hold only loosely yields to a firm torn
+    # majority at least as large (field, 2026-11-19: twelve torn reads
+    # said Stileron, the one whole read's "1.00SCU" fuzzed to Nitrogen
+    # and won the box)
+    if whole and torn:
+        for name in ("material", "quality"):
+            win, _runner, _strict = winners[name]
+            if win.value is not None and win.status in _FIRM:
+                continue
+            tw, _tr, tstrict = _winner([getattr(r, name) for r in torn])
+            firm = sum(1 for r in torn
+                       if getattr(r, name).value == tw.value and getattr(r, name).status in _FIRM)
+            enough = tstrict and firm >= max(2, len(group))
+            if tw.value is not None and enough and tw.value != win.value:
+                winners[name] = (tw, win if win.value is not None else None, True)
 
     def agreement(r: BoxRead) -> tuple[int, float, int]:
         n = sum(getattr(r, k).value == w[0].value for k, w in winners.items())

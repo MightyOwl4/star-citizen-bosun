@@ -194,6 +194,18 @@ def pair_total(boxes: list[BoxRead]) -> float:
     return box_total(boxes)
 
 
+def drop_box(screen: BoxScreen, b: BoxRead) -> bool:
+    """Take one box out of the scan (a tile read twice, a tooltip that
+    was not a box): the pair it sat under shrinks by it, or goes when it
+    was the last — Confirm then leaves that pair alone at the location.
+    Returns whether the box was in the scan."""
+    for i, x in enumerate(screen.boxes):
+        if x is b:
+            del screen.boxes[i]
+            return True
+    return False
+
+
 def live_coverage(screen: BoxScreen) -> list[str]:
     """The tile-count warnings for the boxes AS THEY STAND — recomputed
     after an edit, so a pair whose boxes were fixed to the right quality
@@ -430,14 +442,16 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
                 if not it.isHidden() and it.checkState(0) == Qt.CheckState.Checked]
 
     def regroup() -> None:
-        """A box's material or quality changed: the pairs again, and a
-        'not in the scan' pair the edit now covers drops off that list."""
+        """A box's material or quality changed, or a box was dropped: the
+        pairs again, and a 'not in the scan' pair the edit now covers
+        drops off that list."""
         rows[:] = regroup_rows(rows, missing, screen)
         populate(rows)
         paint_warnings()
         now = set(scanned_pairs(screen))
         for m, it in gone_items:
             it.setHidden((m.material, m.quality) in now)
+        ok_btn.setEnabled(location_ok() and bool(rows))
 
     COL_FIELD = {0: "material", 1: "quality", 5: "count", 6: "capacity", 7: "fill"}
 
@@ -519,6 +533,21 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
             regroup()
         tree.blockSignals(False)
 
+    # a box that should not be in the scan (a tile read twice, a tooltip
+    # that was no box): out, pairs regrouped (field, 2026-11-19 — a
+    # doubled q947 box forced the whole scan to be redone)
+    def drop_current() -> None:
+        item = tree.currentItem()
+        entry = item_box.get(id(item)) if item is not None else None
+        if entry is None:
+            return
+        tree.blockSignals(True)
+        drop_box(screen, entry[0])
+        regroup()
+        paint_errors()
+        error_label.setVisible(False)
+        tree.blockSignals(False)
+
     def context_menu(pos) -> None:
         item = tree.itemAt(pos)
         if item is None:
@@ -526,17 +555,21 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
         tree.setCurrentItem(item)
         c = tree.columnAt(pos.x())
         entry = item_box.get(id(item))
-        f = field_of(entry[0], c) if entry and c in COL_FIELD else None
-        if f is None or f.alt is None:
+        if entry is None:
             return
+        f = field_of(entry[0], c) if c in COL_FIELD else None
         menu = QMenu(tree)
-        shown = name_of.get(f.alt[0], f.alt[0]) if isinstance(f.alt[0], str) else f.alt[0]
-        menu.addAction(f"Use other reading: {shown}").triggered.connect(swap_current)
+        if f is not None and f.alt is not None:
+            shown = name_of.get(f.alt[0], f.alt[0]) if isinstance(f.alt[0], str) else f.alt[0]
+            menu.addAction(f"Use other reading: {shown}").triggered.connect(swap_current)
+        menu.addAction("Drop this box from the scan").triggered.connect(drop_current)
         menu.exec(tree.viewport().mapToGlobal(pos))
 
     tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
     tree.customContextMenuRequested.connect(context_menu)
     QShortcut(QKeySequence("Ctrl+Space"), tree, activated=swap_current,
+              context=Qt.ShortcutContext.WidgetShortcut)
+    QShortcut(QKeySequence("Delete"), tree, activated=drop_current,
               context=Qt.ShortcutContext.WidgetShortcut)
 
     # ---- warnings + legend
@@ -559,6 +592,8 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
     hint = QLabel(
         f"{swatch('amber', caution_bg)} = unsure read or a tile count that does not match — "
         f"check it &nbsp;·&nbsp; {swatch('red', error_bg)} = cannot be pushed, fix it "
+        "&nbsp;·&nbsp; double-click a box cell to edit it (material, quality, count, "
+        "capacity, fill) &nbsp;·&nbsp; Del or right-click drops a box from the scan "
         "&nbsp;·&nbsp; Confirm REPLACES these pairs at the location and DELETES the ticked "
         "pairs below; everything else there stays"
     )

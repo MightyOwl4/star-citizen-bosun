@@ -24,6 +24,27 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.16.4',
+    date: '2026-11-21',
+    title: 'Ceiling',
+    sections: [
+      {
+        heading: 'Wishlist',
+        items: [
+          'A ranged slot never reaches above its range max. A wish ranged Iron 710–874 used to grab a q970 Iron first (best-first over everything) and lock it, with a q970 chevron outside its own ladder; the explicit boundary is now the ceiling. Dredging below the range to fulfil is unchanged.',
+        ],
+      },
+      {
+        heading: 'Boxes',
+        items: [
+          'Adding stock on top of described boxes no longer wipes the description. A holding whose boxes add up to less than its quantity is "partial": the boxes still hold — lenses expose them by box, the transit, trade and hand-over selectors still offer them — and the difference is "undescribed", exposed by quantity. The boxes panel and the claims dialog say "+ M undescribed".',
+          'Holds land on described boxes first. A lock on a partial holding pins real boxes before it touches the undescribed amount; if the undescribed part could fit a hold better, scanning it is the way.',
+          'Only a holding whose boxes add up to MORE than its quantity is stale now (something left or was consumed without naming a box): by quantity until a rescan, as before, but the list stays visible with "over by M since <date>".',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.16.3',
     date: '2026-11-20',
     title: 'Front and centre',

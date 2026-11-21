@@ -381,3 +381,34 @@ crafting leaves boxes stale on purpose.
   the transit-source sell keep their client paths.
 - `move_holding` (equip/locker) and `craft_item` are untouched; both
   leave boxes stale by 042's rule.
+
+## v2 — partial boxes (2026-11-21)
+
+Pure functions only; no migration, no RPC change, no new column.
+
+- `boxes.ts`: `boxState(quantity, rows)` → `none | exact | partial |
+  over`, `undescribedOf()`; `isStale` narrows to `over`. Every reader
+  that filtered "stale" boxes out (the transit, trade and hand-over
+  selectors, the org wishlist, the claims dialog, the tier-cell note)
+  therefore keeps a partial holding's boxes with no change of its own.
+- `freeOf.ts`: a partial holding splits its boxes by the existing
+  primitive with the lock capped at the boxes' sum (rule 2: holds
+  land on described boxes first); the remainder takes only the lock
+  the boxes could not absorb and is free by quantity after that.
+  `FreeSplit` gains `undescribed` and `undescribedFree` (partial only;
+  absent otherwise, so every existing equality test holds).
+- `lensExposure.ts`: `freeStock` hands the engine TWO rows for a
+  partial holding — the boxed row (held = boxes' sum, the lock the
+  boxes absorbed, the boxes) and an `undescribed` row by quantity.
+  The engine is untouched: each row walks its existing path, the
+  exposure lines aggregate by (subject, quality, unit) as before, the
+  trace shows both rows.
+- Display: the edit dialog's boxes panel says "+ M undescribed"
+  (muted chip) and "over by M since <date>" (warn chip); the claims
+  dialog lists "+ M undescribed" beside the boxes and "M by quantity
+  (undescribed)" among what may leave; the tier-cell hover appends
+  "+ M undescribed" to the boxes line.
+
+Decision taken here: an `over` holding stays by quantity in every
+reader (as v1's stale did) and its list stays visible — no heuristic
+guesses which box a craft or a typed take changed.

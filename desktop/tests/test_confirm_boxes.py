@@ -180,3 +180,25 @@ def test_a_gem_with_an_unread_chip_asks_for_its_count():
     gem = box(capacity=0.001, fill=0.001, count=None)
     assert describe_box(gem) == "? pieces"
     assert box_problem(gem) == "count must be a positive whole number"
+
+
+def test_drop_box_shrinks_its_pair_or_removes_it(vocab):
+    """Field 2026-11-19: a tile read twice gave two q947 boxes and the
+    whole scan had to be redone. Dropping one keeps the pair with the
+    other; dropping a pair's last box removes the pair, which Confirm
+    then leaves alone at the location."""
+    from bosun.sync.boxes import DiffRow
+    from bosun.ui.confirm_boxes import drop_box, regroup_rows
+
+    twin_a, twin_b = box(quality=947, fill=0.911), box(quality=947, fill=0.911)
+    lone = box(quality=874, fill=0.913)
+    s = screen(twin_a, twin_b, lone)
+    rows = [DiffRow(IRON, 947, 0.911, 1.822, [twin_a, twin_b]),
+            DiffRow(IRON, 874, 0.913, 0.913, [lone])]
+    assert drop_box(s, twin_b) is True
+    assert drop_box(s, twin_b) is False  # already gone
+    out = regroup_rows(rows, [], s)
+    assert [(r.quality, r.scanned, len(r.boxes)) for r in out] == [(947, 0.911, 1), (874, 0.913, 1)]
+    assert drop_box(s, lone) is True
+    out = regroup_rows(out, [], s)
+    assert [(r.quality, len(r.boxes)) for r in out] == [(947, 1)]

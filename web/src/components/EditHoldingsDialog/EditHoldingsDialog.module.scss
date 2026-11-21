@@ -338,6 +338,15 @@
   font-size: 0.72rem;
 }
 
+// 043 v2: a partial description — the boxes hold, the rest is unknown
+.partialChip {
+  @include mixins.chip;
+
+  border-color: var(--border);
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+}
+
 .boxesBody {
   display: flex;
   flex-direction: column;

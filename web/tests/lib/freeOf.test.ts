@@ -21,14 +21,56 @@ describe('freeOf — continuous (no boxes: today\'s arithmetic, verbatim)', () =
     expect(freeOf(1, 1.5).locked).toBe(1);
   });
 
-  it('stale boxes are ignored: the description no longer matches', () => {
-    const r = freeOf(2.5, 0.4, gold()); // boxes add up to 2.202, not 2.5
+  it('over boxes are ignored: something left without naming a box', () => {
+    const r = freeOf(2.0, 0.4, gold()); // boxes add up to 2.202, the holding is 2.0
     expect(r.byBox).toBe(false);
-    expect(r.free).toBe(2.1);
+    expect(r.free).toBe(1.6);
+    expect(r.undescribed).toBeUndefined();
   });
 
   it('an empty box list is unboxed', () => {
     expect(freeOf(1, 0.2, []).byBox).toBe(false);
+  });
+});
+
+describe('freeOf — partial holdings (043 v2, scenarios 9 and 10)', () => {
+  // Gold q864 as 2 × 1 SCU full, then 0.6 of refined Gold landed on it
+  const two = () => [box(1, 1, 2)];
+
+  it('scenario 9: boxes by box, the 0.6 by quantity; a 0.4 lock pins one box', () => {
+    const r = freeOf(2.6, 0.4, two());
+    expect(r.byBox).toBe(true);
+    expect(r.undescribed).toBe(0.6);
+    expect(r.locked).toBe(0.4);
+    expect(r.staying).toEqual([box(1, 1)]);
+    expect(r.leaving).toEqual([box(1, 1)]);
+    expect(r.bound).toBe(0.6);
+    expect(r.undescribedFree).toBe(0.6);
+    expect(r.free).toBe(1.6); // one box + the undescribed 0.6
+  });
+
+  it('scenario 10: a lock of 1.0 takes a box first, the 0.6 stays free by quantity', () => {
+    const r = freeOf(2.6, 1.0, two());
+    expect(r.staying).toEqual([box(1, 1)]);
+    expect(r.bound).toBe(0);
+    expect(r.undescribedFree).toBe(0.6);
+    expect(r.free).toBe(1.6);
+  });
+
+  it('a lock the boxes cannot absorb falls on the remainder', () => {
+    const r = freeOf(2.6, 2.3, two());
+    expect(r.staying).toEqual([box(1, 1, 2)]);
+    expect(r.leaving).toEqual([]);
+    expect(r.undescribedFree).toBe(0.3);
+    expect(r.free).toBe(0.3);
+    expect(freeOf(2.6, 2.6, two()).free).toBe(0);
+  });
+
+  it('no lock: every box and the remainder are free', () => {
+    const r = freeOf(2.6, 0, two());
+    expect(r.free).toBe(2.6);
+    expect(r.leaving).toEqual([box(1, 1, 2)]);
+    expect(r.undescribedFree).toBe(0.6);
   });
 });
 
