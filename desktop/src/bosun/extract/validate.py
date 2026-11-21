@@ -77,7 +77,14 @@ def match_material(field: Field[str], vocab: Vocab, quality_hint: int | None) ->
     # strip stray punctuation — on short names one dot sinks the score
     # below threshold ("TIN." vs TIN, seen live)
     query = re.sub(r"[^A-Z0-9 ]", " ", field.raw.upper()).strip()
-    if not query:
+    # a unit or a number is not a name: "SCU", "1.00SCU", "X1" are the
+    # capacity line or a stack chip read where the name should be, and
+    # fuzzing them snapped to SCRAP and NITROGEN (field, 2026-11-19).
+    # Fewer than three letters beyond those tokens → unmatched, so the
+    # read counts as torn and the tile is retried.
+    letters = re.sub(r"SCU|X\d*|[^A-Z]", "", query)
+    if not query or len(letters) < 3:
+        field.value = None
         field.status = FieldStatus.UNMATCHED
         field.conf = 0.0
         return field

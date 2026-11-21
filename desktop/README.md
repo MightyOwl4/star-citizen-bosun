@@ -239,6 +239,14 @@ chord and sweep the cursor over the tiles, frames at `fps` until
 release or `max_s`. It has no per-box feedback and costs more OCR;
 kept for anyone who prefers it.
 
+**In the review.** Double-click a box cell to edit it (material,
+quality, count, capacity, fill — the pairs regroup after a material
+or quality fix); Ctrl+Space or right-click swaps in the other
+reader's value where the two disagreed; Del or right-click drops a
+box from the scan (a tile read twice, a tooltip that was no box) —
+the pair shrinks by it or goes, and Confirm leaves a gone pair alone
+at the location.
+
 **Captures folder.** A sweep keeps its sharpest frame as
 `<stamp>-sweep.png` plus one tooltip crop per box (`.tip<N>.png`)
 and the usual sidecars, under the same `captures.keep` prune. With

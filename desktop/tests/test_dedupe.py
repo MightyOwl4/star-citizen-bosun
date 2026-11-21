@@ -123,3 +123,40 @@ def test_torn_reads_never_outvote_a_whole_one():
     # all torn: they vote among themselves as before
     r = vote(torn)
     assert r.material.value == TARANITE and r.quality.value is None
+
+
+def test_a_hover_the_labels_cannot_place_joins_its_tiles_cell_group_by_distance():
+    """Field 2026-11-19: one tile hovered twice 33 px apart — the labels
+    placed one hover in its cell, not the other — became two q947 boxes
+    because a cell-keyed group carried no position to join."""
+    placed = br(frame=2, xy=(3327, 851), fill=None)  # torn: no fill
+    unplaced = br(frame=4, xy=(3299, 868), fill=0.911)
+    other = br(frame=5, xy=(3737, 830), quality=747)
+    cells = {(3327, 851): 7, (3737, 830): 9}
+    groups = cluster([placed, unplaced, other], 152,
+                     cell_of=lambda r: (r.page, cells[r.tile_xy]) if r.tile_xy in cells else None)
+    assert [len(g) for g in groups] == [2, 1]
+    out = dedupe([placed, unplaced, other], 152,
+                 cell_of=lambda r: (r.page, cells[r.tile_xy]) if r.tile_xy in cells else None)
+    assert [(r.quality.value, r.fill.value) for r in out] == [(970, 0.911), (747, 1.0)]
+
+
+def test_a_firm_torn_majority_wins_a_field_the_whole_read_holds_loosely():
+    """Field 2026-11-19: twelve torn reads of one tile said Stileron q517
+    (no fill); the one whole read had "1.00SCU" for a name, fuzzed to
+    Nitrogen at low confidence, and won the box."""
+    STILERON = "8cd317a3-df9b-4315-8ac3-0f1fca42dfd4"
+    NITROGEN = "8ee121cc-0000-4000-8000-000000000000"
+    torn = [br(material=STILERON, quality=517, fill=None, frame=i) for i in range(7, 19)]
+    whole = br(material=NITROGEN, quality=517, fill=0.179, frame=19)
+    whole.material.status = FieldStatus.LOW_CONF
+    whole.material.conf = 0.55
+    r = vote(torn + [whole])
+    assert (r.material.value, r.quality.value, r.fill.value) == (STILERON, 517, 0.179)
+    assert r.material.status == FieldStatus.OK
+    assert r.material.alt == (NITROGEN, VOTE)  # the whole read's name, one swap away
+    # a whole read that is FIRM keeps its field against any number of torn reads
+    firm = br(material=NITROGEN, quality=517, fill=0.179, frame=19)
+    assert vote(torn + [firm]).material.value == NITROGEN
+    # one torn read against one loose whole read is no majority
+    assert vote(torn[:1] + [whole]).material.value == NITROGEN
