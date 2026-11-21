@@ -168,6 +168,33 @@ describe('UexFeedSync', () => {
     expect(pushFeed).not.toHaveBeenCalled();
   });
 
+  it('a feed written but never answered (a lost relay call) is poked again without a write, once per pass', async () => {
+    // BOSUN-J 2026-11-21: wanted_stock 7 landed, the POST to the relay
+    // got no response; pushed stayed 3, error null — "wants 7 · UEX
+    // has 3" for good, since the number no longer drifted
+    feeds = [feed({ wanted_stock: 7, pushed_stock: 3, error: null })];
+    const view = mount();
+    await vi.advanceTimersByTimeAsync(1600);
+    expect(writeWanted).not.toHaveBeenCalled();
+    expect(pushFeed).toHaveBeenCalledTimes(1);
+    expect(pushFeed).toHaveBeenCalledWith(7);
+    view.rerender(
+      <QueryClientProvider client={new QueryClient()}>
+        <UexFeedSync />
+      </QueryClientProvider>,
+    );
+    await vi.advanceTimersByTimeAsync(1600);
+    expect(pushFeed).toHaveBeenCalledTimes(1);
+  });
+
+  it('a feed UEX refused is not poked again by itself', async () => {
+    feeds = [feed({ wanted_stock: 7, pushed_stock: 3, error: 'invalid_in_stock' })];
+    mount();
+    await vi.advanceTimersByTimeAsync(1600);
+    expect(writeWanted).not.toHaveBeenCalled();
+    expect(pushFeed).not.toHaveBeenCalled();
+  });
+
   it('a line the lens no longer exposes is pushed as 0', async () => {
     feeds = [feed({ subject_uuid: '33333333-0000-4000-8000-000000000002', wanted_stock: 4 })];
     mount();

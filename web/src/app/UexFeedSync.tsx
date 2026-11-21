@@ -166,15 +166,28 @@ function LensFeedSync({
 
   // ---- which feeds want a different integer than the row holds -------
   const { wanted } = useLensFeedWanted(lensId, feeds);
-  const drifted = useMemo<Array<{ id: number; wanted: number; note: string | null }> | null>(() => {
+  const drifted = useMemo<Array<{ id: number; wanted: number; note: string | null; unpushed?: true }> | null>(() => {
     if (!wanted) return null;
+    // the wanted list carries the feed's line shape; the push state is on the row
+    const rowById = new Map(feeds.map((f) => [f.id, f]));
     return wanted.flatMap((w) => {
       // null = a boxes feed without box data: nothing honest to push
       if (w.wanted === null) return [];
-      if (w.wanted === w.feed.wanted_stock && w.note === w.feed.location_note) return [];
+      if (w.wanted === w.feed.wanted_stock && w.note === w.feed.location_note) {
+        // the row already says so but UEX never heard it and never
+        // refused it: the relay call was lost between the write and
+        // the answer (a dropped fetch, a navigation). Nothing to
+        // write — poke the relay again. Still no timers (038 H3):
+        // the retry rides the next pass, a reload included.
+        const row = rowById.get(w.feed.id);
+        if (row && row.error === null && row.pushed_stock !== row.wanted_stock) {
+          return [{ id: w.feed.id, wanted: w.wanted, note: w.note, unpushed: true as const }];
+        }
+        return [];
+      }
       return [{ id: w.feed.id, wanted: w.wanted, note: w.note }];
     });
-  }, [wanted]);
+  }, [wanted, feeds]);
 
   // one write per distinct drift: a re-render before the refetch lands
   // (or a failed write) must not push the same numbers again — the
@@ -191,7 +204,9 @@ function LensFeedSync({
     const timer = window.setTimeout(async () => {
       lastSig.current = sig;
       try {
-        const ids = await writeWanted(drifted);
+        const toWrite = drifted.filter((d) => !d.unpushed).map(({ id, wanted, note }) => ({ id, wanted, note }));
+        const written = toWrite.length > 0 ? await writeWanted(toWrite) : [];
+        const ids = [...written, ...drifted.filter((d) => d.unpushed).map((d) => d.id)];
         for (const id of ids) {
           const a = await pushFeed(id);
           // a refused key pauses the account; the next pass sees it

@@ -12,7 +12,7 @@
  * the page says "click on any cell" and a cell opens the box list.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
 import { BoxGlyph } from '@/components/EditHoldingsDialog/BoxGlyphs';
@@ -62,10 +62,13 @@ export function SharedLensPage() {
   const [qMin, setQMin] = useState('');
   const [qMax, setQMax] = useState('');
   const [meaningfulOnly, setMeaningfulOnly] = useState(true);
-  // 044: the cell (or Total) whose boxes are open
-  const [boxesOpen, setBoxesOpen] = useState<{ row: CraftingMaterialRow; tier: number | null } | null>(
-    null,
-  );
+  // 044 v2: the cell (or Total) whose boxes are open lives in the URL
+  // — `?mat=<uuid>&t=<tier>` (no `t` for the Total column) — so the
+  // address bar IS the permalink to that cell; opening a cell writes
+  // it, closing clears it, and a visitor landing on it sees it open
+  const [searchParams, setSearchParams] = useSearchParams();
+  const matParam = searchParams.get('mat');
+  const tierParam = searchParams.get('t');
 
   // the shared rows as synthetic location-less holdings — the same
   // conversion the Materials lens view makes
@@ -121,6 +124,35 @@ export function SharedLensPage() {
     return rows;
   }, [craftingRows, nameFilter, meaningfulOnly]);
 
+  // the permalink reads the UNFILTERED rows: a visitor's own filters
+  // never hide the cell a link points at (the flag gate stays)
+  const boxesOpen = useMemo<{ row: CraftingMaterialRow; tier: number | null } | null>(() => {
+    if (!matParam || bundle?.with_boxes !== true) return null;
+    const row = craftingRows.find((r) => r.material.uuid === matParam);
+    if (!row) return null;
+    const t = tierParam === null ? NaN : Number(tierParam);
+    return { row, tier: Number.isInteger(t) && t >= 0 ? t : null };
+  }, [matParam, tierParam, craftingRows, bundle]);
+  const openBoxes = (key: string | number, tier: number | null) =>
+    setSearchParams(
+      (p) => {
+        p.set('mat', String(key));
+        if (tier === null) p.delete('t');
+        else p.set('t', String(tier));
+        return p;
+      },
+      { replace: true },
+    );
+  const closeBoxes = () =>
+    setSearchParams(
+      (p) => {
+        p.delete('mat');
+        p.delete('t');
+        return p;
+      },
+      { replace: true },
+    );
+
   const nameSuggestions = useMemo(() => {
     if (!nameFilter.trim()) return [];
     const names = [...new Set(craftingRows.map((r) => displayMaterialName(r.material.name)))];
@@ -171,10 +203,6 @@ export function SharedLensPage() {
   });
   const pinned = bundle.game_version;
   const withBoxes = bundle.with_boxes === true;
-  const openBoxes = (rows: CraftingMaterialRow[], key: string | number, tier: number | null) => {
-    const row = rows.find((r) => r.material.uuid === key);
-    if (row) setBoxesOpen({ row, tier });
-  };
   // the OWNER'S inventory patch (their rolled profile, stamped with
   // the payload), clean of build noise; the dataset build is only a
   // name-resolution detail and stays in the tooltip
@@ -327,8 +355,8 @@ export function SharedLensPage() {
                       total: r.total,
                       unit: r.unit,
                     }))}
-                    onCellClick={withBoxes ? (r, tier) => openBoxes(groupRows, r.key, tier) : undefined}
-                    onTotalClick={withBoxes ? (r) => openBoxes(groupRows, r.key, null) : undefined}
+                    onCellClick={withBoxes ? (r, tier) => openBoxes(r.key, tier) : undefined}
+                    onTotalClick={withBoxes ? (r) => openBoxes(r.key, null) : undefined}
                   />
                 </section>
               );
@@ -342,7 +370,7 @@ export function SharedLensPage() {
           row={boxesOpen.row}
           tier={boxesOpen.tier}
           boxesByHolding={boxesByHolding}
-          onClose={() => setBoxesOpen(null)}
+          onClose={closeBoxes}
         />
       )}
 
@@ -393,6 +421,8 @@ function SharedBoxesDialog({
   onClose: () => void;
 }) {
   const [copied, setCopied] = useState(false);
+  // v2: the address bar already points here; Link puts it on the clipboard
+  const [linkCopied, setLinkCopied] = useState(false);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -421,6 +451,11 @@ function SharedBoxesDialog({
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1600);
   };
+  const copyLink = async () => {
+    await navigator.clipboard.writeText(window.location.href);
+    setLinkCopied(true);
+    window.setTimeout(() => setLinkCopied(false), 1600);
+  };
 
   return (
     <div className={styles.overlay} onClick={onClose}>
@@ -445,6 +480,14 @@ function SharedBoxesDialog({
             onClick={() => void copy()}
           >
             {copied ? 'Copied ✓' : 'Copy'}
+          </button>
+          <button
+            className={styles.copyBtn}
+            disabled={linkCopied}
+            title="copy a link that opens this very cell"
+            onClick={() => void copyLink()}
+          >
+            {linkCopied ? 'Link copied ✓' : 'Link'}
           </button>
           <button className={styles.close} title="close" onClick={onClose}>
             ✕

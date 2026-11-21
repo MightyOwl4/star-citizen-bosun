@@ -8,7 +8,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { vi } from 'vitest';
 import { SharedLensPage } from '@/pages/SharedLensPage';
 import type { MaterialRow } from '@/types/crafting';
@@ -64,18 +64,35 @@ const BUNDLE = {
   ],
 };
 
-function wrapper({ children }: { children: ReactNode }) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return (
-    <MemoryRouter initialEntries={['/l/abc123def456']}>
-      <QueryClientProvider client={client}>
-        <Routes>
-          <Route path="/l/:slug" element={children} />
-        </Routes>
-      </QueryClientProvider>
-    </MemoryRouter>
-  );
+// the address bar, readable from the test (v2: the open cell lives there)
+function Where() {
+  const loc = useLocation();
+  return <output data-testid="where">{loc.pathname + loc.search}</output>;
 }
+const where = () => screen.getByTestId('where').textContent;
+
+const wrapperAt = (entry: string) =>
+  function Wrapper({ children }: { children: ReactNode }) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return (
+      <MemoryRouter initialEntries={[entry]}>
+        <QueryClientProvider client={client}>
+          <Routes>
+            <Route
+              path="/l/:slug"
+              element={
+                <>
+                  {children}
+                  <Where />
+                </>
+              }
+            />
+          </Routes>
+        </QueryClientProvider>
+      </MemoryRouter>
+    );
+  };
+const wrapper = wrapperAt('/l/abc123def456');
 
 it('with boxes: the note shows, a cell opens that tier, the Total every tier; Copy gives the chat text', async () => {
   const writeText = vi.fn(async () => {});
@@ -90,6 +107,8 @@ it('with boxes: the note shows, a cell opens that tier, the Total every tier; Co
   fireEvent.click(cells[0]);
   let dlg = screen.getByRole('dialog', { name: 'box availability' });
   expect(dlg).toHaveTextContent('Gold · box availability · T4');
+  // v2: the open cell is in the address bar — the permalink
+  expect(where()).toBe('/l/abc123def456?mat=m-gold&t=4');
   expect(dlg).toHaveTextContent('q864 · 3.202 SCU');
   const rows = within(dlg).getAllByRole('listitem');
   expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual(['3 × 1 SCU · full', '1 × 1 SCU · 0.202']);
@@ -103,9 +122,11 @@ it('with boxes: the note shows, a cell opens that tier, the Total every tier; Co
   expect(await within(dlg).findByText('Copied ✓')).toBeInTheDocument();
   fireEvent.keyDown(window, { key: 'Escape' });
   expect(screen.queryByRole('dialog')).toBeNull();
+  expect(where()).toBe('/l/abc123def456');
 
   fireEvent.click(cells[2]);
   dlg = screen.getByRole('dialog', { name: 'box availability' });
+  expect(where()).toBe('/l/abc123def456?mat=m-gold');
   expect(dlg).toHaveTextContent('q864 · 3.202 SCU');
   expect(dlg).toHaveTextContent('q500 · 1 SCU');
   expect(dlg).toHaveTextContent('boxes not recorded — ask the owner');
@@ -113,6 +134,41 @@ it('with boxes: the note shows, a cell opens that tier, the Total every tier; Co
   expect(writeText).toHaveBeenLastCalledWith(
     'Gold q864 — 3.202 SCU\n1 SCU - 3 pcs\n0.202 SCU - 1 pcs\n\nGold q500 — 1 SCU',
   );
+});
+
+it('v2: a link that names a cell lands with it open; Link copies the address; a filter never hides it', async () => {
+  const writeText = vi.fn(async () => {});
+  Object.assign(navigator, { clipboard: { writeText } });
+  answer.current = BUNDLE;
+  render(<SharedLensPage />, { wrapper: wrapperAt('/l/abc123def456?mat=m-gold&t=4') });
+  const dlg = screen.getByRole('dialog', { name: 'box availability' });
+  expect(dlg).toHaveTextContent('Gold · box availability · T4');
+  expect(dlg).toHaveTextContent('q864 · 3.202 SCU');
+  expect(dlg).not.toHaveTextContent('q500');
+  fireEvent.click(within(dlg).getByRole('button', { name: 'Link' }));
+  expect(writeText).toHaveBeenCalledWith(window.location.href);
+  expect(await within(dlg).findByText('Link copied ✓')).toBeInTheDocument();
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(where()).toBe('/l/abc123def456');
+});
+
+it('v2: a link naming a cell the list does not have, or a tier that is not one, opens nothing or the Total', () => {
+  answer.current = BUNDLE;
+  const { unmount } = render(<SharedLensPage />, { wrapper: wrapperAt('/l/abc123def456?mat=m-nope&t=4') });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  unmount();
+  render(<SharedLensPage />, { wrapper: wrapperAt('/l/abc123def456?mat=m-gold&t=x') });
+  const dlg = screen.getByRole('dialog', { name: 'box availability' });
+  expect(dlg).toHaveTextContent('Gold · box availability');
+  expect(dlg).not.toHaveTextContent('· T');
+  expect(dlg).toHaveTextContent('q500 · 1 SCU');
+});
+
+it('v2: without the flag a cell link opens nothing', () => {
+  answer.current = { ...BUNDLE, with_boxes: false, rows: BUNDLE.rows.map(({ boxes: _b, ...r }) => r) };
+  render(<SharedLensPage />, { wrapper: wrapperAt('/l/abc123def456?mat=m-gold&t=4') });
+  expect(screen.queryByRole('dialog')).toBeNull();
 });
 
 it('without the flag the page is as before: no note, nothing to click', () => {
