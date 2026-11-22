@@ -70,29 +70,37 @@ it('prices an empty bucket per SCU and flags unreliable prices with a glyph, not
   expect(screen.getAllByTestId('warn-mark')).toHaveLength(1);
 });
 
-it('a stale box description (042) draws the warn glyph with the stale text; sound cells draw none', () => {
+it('a stale box description (042) draws the corner box mark in its stale kind; sound cells draw none', () => {
   const perTier = Array.from({ length: 8 }, () => null) as TierTableRow['perTier'][number][];
   perTier[4] = { quantity: 11.222, qualityValue: 874, hint: 'Everus Harbor: 3 × 4 SCU · full', stale: 'Everus Harbor: boxes stale since 2026-11-10 · total 11.222, boxes 12' };
   perTier[2] = { quantity: 2, qualityValue: 588, hint: 'MIC-L5: 1 × 2 SCU · full' };
   render(<TierTable headerLabel="Material" rows={[row({ perTier, total: 13.222 })]} />);
-  expect(screen.getAllByTestId('stale-mark')).toHaveLength(1);
-  expect(screen.getByTestId('stale-mark')).toHaveAttribute('title', 'Everus Harbor: boxes stale since 2026-11-10 · total 11.222, boxes 12');
+  const marks = screen.getAllByTestId('box-mark');
+  expect(marks).toHaveLength(1);
+  expect(marks[0]).toHaveAttribute('data-kind', 'stale');
+  expect(marks[0]).toHaveAttribute('title', 'Everus Harbor: boxes stale since 2026-11-10 · total 11.222, boxes 12');
+  // out of the flow: the number is alone in its span, the mark sits in the corner slot
+  expect(screen.getByText('11.222').textContent).toBe('11.222');
   expect(screen.getByText('11.222').closest('td')).toHaveAttribute('title', 'Everus Harbor: 3 × 4 SCU · full');
-  expect(screen.queryByTestId('unknown-mark')).toBeNull();
 });
 
-it('a holding without boxes (042) draws the muted unknown glyph, beside a stale mark when the cell has both', () => {
+it('a holding without boxes (042) or with undescribed stock (043 v2) draws the same muted mark; stale wins the colour', () => {
   const perTier = Array.from({ length: 8 }, () => null) as TierTableRow['perTier'][number][];
   perTier[4] = { quantity: 9.334, qualityValue: 860, unknown: 'MIC-L5: boxes unknown — scan or enter them' };
+  perTier[3] = { quantity: 2.5, qualityValue: 700, partial: 'Everus Harbor: 0.5 SCU undescribed — scan to describe it' };
   perTier[2] = {
     quantity: 13,
     qualityValue: 588,
     stale: 'Everus Harbor: boxes stale since 2026-11-10 · total 11, boxes 12',
     unknown: 'MIC-L5: boxes unknown — scan or enter them',
   };
-  render(<TierTable headerLabel="Material" rows={[row({ perTier, total: 22.334 })]} />);
-  expect(screen.getAllByTestId('unknown-mark')).toHaveLength(2);
-  expect(screen.getAllByTestId('stale-mark')).toHaveLength(1);
+  render(<TierTable headerLabel="Material" rows={[row({ perTier, total: 24.834 })]} />);
+  const marks = screen.getAllByTestId('box-mark');
+  expect(marks).toHaveLength(3);
+  expect(marks.map((m) => m.getAttribute('data-kind'))).toEqual(['owed', 'owed', 'stale']);
+  expect(marks[0]).toHaveAttribute('title', 'MIC-L5: boxes unknown — scan or enter them');
+  expect(marks[1]).toHaveAttribute('title', 'Everus Harbor: 0.5 SCU undescribed — scan to describe it');
+  // one mark carries every note of its cell
+  expect(marks[2]).toHaveAttribute('title', 'Everus Harbor: boxes stale since 2026-11-10 · total 11, boxes 12\nMIC-L5: boxes unknown — scan or enter them');
   expect(screen.getByText('9.334').closest('td')).not.toHaveAttribute('title');
-  expect(screen.getAllByTestId('unknown-mark')[0]).toHaveAttribute('title', 'MIC-L5: boxes unknown — scan or enter them');
 });

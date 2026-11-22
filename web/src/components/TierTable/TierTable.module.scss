@@ -224,13 +224,26 @@ th.tierCol,
   color: var(--warning);
 }
 
-// 042: boxes never written — quieter than stale, a rescan is owed
-.unknownMark {
+// 042/043 v2: the box description owed (never written, or boxes below
+// the holding) or outgrown (boxes above it — stale): one hollow frame
+// with a question mark in the cell's corner. Owed is muted, stale
+// wears the warning colour.
+.boxMark {
   display: inline-block;
-  margin-left: 3px;
-  vertical-align: -1px;
+  line-height: 0;
   color: var(--text-secondary);
-  opacity: 0.7;
+  opacity: 0.75;
+
+  svg {
+    display: block;
+    width: 0.7rem;
+    height: 0.7rem;
+  }
+
+  &[data-kind='stale'] {
+    color: var(--warning);
+    opacity: 1;
+  }
 }
 
 // ---- $compact (phone triage): tooltips still carry the ranges; the
@@ -260,11 +273,15 @@ th.tierCol,
 }
 
 /* 043: the box-bound surplus beside a lock — a hint, muted */
-// 045 v3: a corner mark over the cell content, out of the flow
+// 045 v3: a corner mark over the cell content, out of the flow (the
+// UEX wordmark, the box mark — side by side when a cell has both)
 .corner {
   position: absolute;
   top: 2px;
   inset-inline-end: 3px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   line-height: 0;
   pointer-events: auto;
 

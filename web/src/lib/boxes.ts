@@ -208,10 +208,17 @@ export interface BoxesLine {
  * boxes and none is held; `unknown` names the places that hold stock
  * without a box row.
  */
-export function boxesNote(lines: readonly BoxesLine[]): { hint?: string; stale?: string; unknown?: string } {
+export function boxesNote(lines: readonly BoxesLine[]): {
+  hint?: string;
+  stale?: string;
+  unknown?: string;
+  /** 043 v2: boxes below the holding — the rest is undescribed, a scan is owed */
+  partial?: string;
+} {
   const hints: string[] = [];
   const stales: string[] = [];
   const unknowns: string[] = [];
+  const partials: string[] = [];
   for (const l of lines) {
     if (l.rows.length === 0) {
       if (l.quantity > 0) unknowns.push(`${l.place}: boxes unknown — scan or enter them`);
@@ -228,11 +235,14 @@ export function boxesNote(lines: readonly BoxesLine[]): { hint?: string; stale?:
       stales.push(
         `${l.place}: boxes stale since ${since ? since.slice(0, 10) : '?'} · total ${formatQty(l.quantity)}, boxes ${formatQty(sumBoxes(specs))}`,
       );
+    } else if (undescribed > 0) {
+      partials.push(`${l.place}: ${formatQty(undescribed)} SCU undescribed — scan to describe it`);
     }
   }
   return {
     hint: hints.length > 0 ? hints.join('\n') : undefined,
     stale: stales.length > 0 ? stales.join('\n') : undefined,
     unknown: unknowns.length > 0 ? unknowns.join('\n') : undefined,
+    partial: partials.length > 0 ? partials.join('\n') : undefined,
   };
 }

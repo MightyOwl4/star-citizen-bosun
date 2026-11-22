@@ -29,14 +29,17 @@ export interface TierCell {
   /** 045 v3: a mark pinned to the cell's top-right corner, out of the
    * flow (the UEX wordmark on a cell a listing answers for) */
   corner?: ReactNode;
-  /** boxes (042) no longer add up to the holding: the warn glyph with
-   * this as its tooltip — the cell stays as it is, the description is
-   * what went stale */
+  /** boxes (042) add up to MORE than the holding (043 v2: over):
+   * something left without naming a box — the box mark in the
+   * cell's corner, in the warning colour, with this as its tooltip */
   stale?: string;
   /** boxes (042) were never written for a held SCU holding in the
-   * cell: the muted hollow-box glyph with this as its tooltip — a
-   * rescan is owed, nothing is wrong */
+   * cell: the muted box mark with this as its tooltip — a scan is
+   * owed, nothing is wrong */
   unknown?: string;
+  /** boxes (043 v2) add up to LESS than the holding: the rest is
+   * undescribed — the same muted box mark, a scan is owed */
+  partial?: string;
   /** kiosk vs UEX bucket totals + the user's worth-the-trip verdict.
    * With `quantity` 0 the cell is a priced, empty bucket: it renders
    * the per-SCU pair instead of totals (024). `unreliable` draws the
@@ -84,22 +87,16 @@ function WarnIcon() {
   );
 }
 
-/** a hollow, dashed box: the description is missing, not wrong */
-function UnknownBoxIcon() {
+/** the box description is in question: the hollow frame the box
+ * glyphs (042) use for a 1/2 SCU or partial box, a question mark in
+ * it — pinned to the cell's corner like the UEX mark, out of the flow */
+function BoxQueryIcon() {
   return (
-    <svg width={10} height={10} viewBox="0 0 100 100" aria-hidden>
-      <rect
-        x={10}
-        y={10}
-        width={80}
-        height={80}
-        rx={8}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={11}
-        strokeDasharray="22 14"
-        strokeLinecap="round"
-      />
+    <svg viewBox="0 0 100 100" aria-hidden>
+      <rect x={6} y={6} width={88} height={88} rx={4} fill="none" stroke="currentColor" strokeWidth={9} />
+      <text x={50} y={76} textAnchor="middle" fontSize={68} fontWeight={800} fill="currentColor">
+        ?
+      </text>
     </svg>
   );
 }
@@ -187,26 +184,28 @@ export function TierTable({
                     >
                       {cell ? (
                         <>
-                          {cell.corner && <span className={styles.corner}>{cell.corner}</span>}
+                          {(cell.corner || cell.stale || cell.unknown || cell.partial) && (
+                            <span className={styles.corner}>
+                              {cell.corner}
+                              {(cell.stale || cell.unknown || cell.partial) && (
+                                <span
+                                  className={styles.boxMark}
+                                  data-kind={cell.stale ? 'stale' : 'owed'}
+                                  data-testid="box-mark"
+                                  title={[cell.stale, cell.unknown, cell.partial].filter(Boolean).join('\n')}
+                                >
+                                  <BoxQueryIcon />
+                                </span>
+                              )}
+                            </span>
+                          )}
                           {cell.verdict && (
                             <span className={styles.lensMark} data-verdict={cell.verdict}>
                               <ApertureIcon size={20} />
                             </span>
                           )}
                           {cell.quantity > 0 ? (
-                            <span className={styles.qty}>
-                              {formatQty(cell.quantity)}
-                              {cell.stale && (
-                                <span className={styles.warnMark} title={cell.stale} data-testid="stale-mark">
-                                  <WarnIcon />
-                                </span>
-                              )}
-                              {cell.unknown && (
-                                <span className={styles.unknownMark} title={cell.unknown} data-testid="unknown-mark">
-                                  <UnknownBoxIcon />
-                                </span>
-                              )}
-                            </span>
+                            <span className={styles.qty}>{formatQty(cell.quantity)}</span>
                           ) : (
                             <span
                               className={styles.zero}
