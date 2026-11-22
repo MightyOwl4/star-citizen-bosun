@@ -145,6 +145,13 @@ it('boxesNote lists boxes per place in the hover text and flags stale holdings',
     stale: 'Everus Harbor: boxes stale since 2026-11-08 · total 11.222, boxes 12.722',
     unknown: 'MIC-L5: boxes unknown — scan or enter them',
   });
+  // 043 v2: stock on top of the boxes is partial — named, and not stale
+  expect(boxesNote([{ place: 'Everus Harbor', quantity: 13.5, rows: sound }])).toEqual({
+    hint: 'Everus Harbor: 3 × 4 SCU · full, 1 × 1 SCU · 0.722 + 0.778 undescribed',
+    stale: undefined,
+    unknown: undefined,
+    partial: 'Everus Harbor: 0.778 SCU undescribed — scan to describe it',
+  });
   // a holding with no box row is unknown, not stale; an empty one says nothing
   expect(boxesNote([{ place: 'MIC-L5', quantity: 4, rows: [] }])).toEqual({
     hint: undefined,

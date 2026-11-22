@@ -31,6 +31,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       {
         heading: 'Boxes',
         items: [
+          'The Materials grid marks every cell whose box description is in question, with one mark: the hollow box frame with a question mark in the cell\'s top-right corner, where the UEX mark sits on the Trade grid. Muted when a scan is owed (no boxes written, or stock added on top of described boxes — that case drew nothing before), in the warning colour when the boxes add up to more than the holding. The hover text names the place and the amount.',
           'The claims dialog follows a scan that lands while it is open. It used to keep the held number it opened with and compare it against the fresh boxes, flashing "stale" until closed and reopened; the row is now read live, like the edit dialog already did.',
         ],
       },

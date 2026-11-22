@@ -499,8 +499,9 @@ function locationRows(
 }
 
 /** the cells with their box annotations (042): hover text listing the
- * boxes per location, the stale text where the holding moved on, and
- * the "unknown" mark on an SCU holding with no box row at all. The
+ * boxes per location, the stale text where the holding moved on, the
+ * partial text (043 v2) where stock landed on top of described boxes,
+ * and the "unknown" mark on an SCU holding with no box row at all. The
  * unknown mark only appears once the user has boxes somewhere: a
  * ledger that never scanned is not nagged on every cell. Pieces
  * (gems) never have boxes. */
@@ -520,12 +521,13 @@ function withBoxes(
         .map((e) => ({ place: name(e.locationUuid), quantity: e.quantity, rows: boxes.get(e.holdingId) ?? [] })),
     );
     const unknown = unit === 'scu' ? note.unknown : undefined;
-    if (!note.hint && !note.stale && !unknown) return cell;
+    if (!note.hint && !note.stale && !unknown && !note.partial) return cell;
     return {
       ...cell,
       hint: [cell.hint, note.hint].filter(Boolean).join('\n') || undefined,
       stale: note.stale,
       unknown,
+      partial: note.partial,
     };
   });
 }
