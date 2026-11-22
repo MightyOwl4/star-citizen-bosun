@@ -11,7 +11,7 @@ import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { vi } from 'vitest';
 import { SharedLensPage } from '@/pages/SharedLensPage';
-import type { MaterialRow } from '@/types/crafting';
+import type { ItemRow, MaterialRow } from '@/types/crafting';
 
 vi.mock('@/app/gameVersion', () => ({
   useGameVersion: () => ({ selected: { id: 14, build: '4.10.3', channel: 'LIVE' } }),
@@ -33,9 +33,15 @@ const GOLD_ORE = {
   ...GOLD, uuid: 'm-gold-ore', name: 'Gold (Ore)', kind: 'raw_resource', category: 'Ore',
   refines_to_uuid: 'm-gold', has_ship_mineables: true,
 } as MaterialRow;
+// a gem: a hand-mined commodity that items point at — counted in pieces
+const BERADOM = {
+  ...GOLD, uuid: 'm-ber', name: 'Beradom', kind: 'raw_resource', category: 'Mineral', unit: 'count',
+  refines_to_uuid: null, has_fps_mineables: true,
+} as MaterialRow;
+const BERADOM_ITEM = { uuid: 'i-ber', name: 'Beradom', commodity_uuid: 'm-ber' } as ItemRow;
 vi.mock('@/lib/api/crafting', () => ({
-  useMaterials: () => ({ data: [GOLD, GOLD_ORE] }),
-  useItems: () => ({ data: [] }),
+  useMaterials: () => ({ data: [GOLD, GOLD_ORE, BERADOM] }),
+  useItems: () => ({ data: [BERADOM_ITEM] }),
 }));
 vi.mock('@/lib/api/materials', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/api/materials')>()),
@@ -163,6 +169,15 @@ it('v2: a link naming a cell the list does not have, or a tier that is not one, 
   expect(dlg).toHaveTextContent('Gold · box availability');
   expect(dlg).not.toHaveTextContent('· T');
   expect(dlg).toHaveTextContent('q500 · 1 SCU');
+});
+
+it('pieces (gems) are never boxed: the dialog shows the line alone, no "boxes not recorded"', () => {
+  answer.current = { ...BUNDLE, rows: [{ subject_uuid: 'm-ber', quality: 881, quantity: 1, unit: 'count' }] };
+  render(<SharedLensPage />, { wrapper: wrapperAt('/l/abc123def456?mat=m-ber&t=4') });
+  const dlg = screen.getByRole('dialog', { name: 'box availability' });
+  expect(dlg).toHaveTextContent('Beradom · box availability · T4');
+  expect(dlg).toHaveTextContent('q881 · 1 ×');
+  expect(dlg).not.toHaveTextContent('boxes not recorded');
 });
 
 it('v2: without the flag a cell link opens nothing', () => {

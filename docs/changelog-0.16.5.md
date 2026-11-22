@@ -18,6 +18,8 @@
 
 ## Shared lenses
 
+- A gem line no longer says "boxes not recorded — ask the owner":
+  pieces are never boxed, the count is the whole answer.
 - A cell has a permalink. On a link that shares boxes, the open cell
   rides the address bar (`?mat=…&t=4`; no `t` for the Total column):
   copy it from the bar or with the new Link button beside Copy, and
