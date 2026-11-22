@@ -517,9 +517,9 @@ function SharedBoxesDialog({
                   ),
                 )}
               </div>
-            ) : (
+            ) : row.unit === 'scu' ? (
               <p className={styles.boxUnknown}>boxes not recorded — ask the owner</p>
-            )}
+            ) : null /* pieces (gems) are never boxed: the line is the whole answer */}
           </section>
         ))}
       </div>
