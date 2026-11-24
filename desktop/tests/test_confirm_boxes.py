@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from bosun.extract.boxes.models import BoxRead, BoxScreen
 from bosun.extract.models import Field, FieldStatus
+from bosun.sync.boxes import Before, BeforeBox
 from bosun.ui.confirm_boxes import (
     LocationState,
     apply_box_edit,
@@ -16,6 +17,7 @@ from bosun.ui.confirm_boxes import (
     fmt_qty,
     location_state,
     pair_total,
+    refetch_pairs,
     screen_problems,
 )
 
@@ -202,3 +204,30 @@ def test_drop_box_shrinks_its_pair_or_removes_it(vocab):
     assert drop_box(s, lone) is True
     out = regroup_rows(out, [], s)
     assert [(r.quality, len(r.boxes)) for r in out] == [(947, 1)]
+
+
+def test_refetch_pairs_rebuilds_before_and_deletions_for_the_picked_location():
+    # the scan: iron q970 (1 SCU) and q874 (1 SCU); the sweep guessed Ruin
+    s = screen(box(quality=970), box(quality=874), location=fld(RUIN, raw="Ruin Station"))
+    lorville = "0d1a3b4c-0000-4000-8000-00000000000b"
+    ledgers = {
+        lorville: {
+            (IRON, 970): Before(7, 2.0, [BeforeBox(1, 1.0, 2, "scan")]),
+            (IRON, 664): Before(8, 0.5, [BeforeBox(1, 0.5, 1, "scan")]),
+        },
+    }
+    rows, missing, known = refetch_pairs(lambda uuid: ledgers[uuid], s, lorville)
+    assert known
+    # Lorville's own Before: q970 had 2, q874 nothing
+    assert [(r.quality, r.before, r.delta) for r in rows] == [(970, 2.0, -1.0), (874, None, 1.0)]
+    # and Lorville's own deletion — not Ruin's
+    assert [(m.quality, m.quantity) for m in missing] == [(664, 0.5)]
+
+    # the ledger could not be asked: every Before unknown, nothing proposed for deletion
+    def down(_uuid):
+        raise OSError("offline")
+
+    rows, missing, known = refetch_pairs(down, s, lorville)
+    assert not known
+    assert [r.before for r in rows] == [None, None]
+    assert missing == []

@@ -245,7 +245,10 @@ or quality fix); Ctrl+Space or right-click swaps in the other
 reader's value where the two disagreed; Del or right-click drops a
 box from the scan (a tile read twice, a tooltip that was no box) —
 the pair shrinks by it or goes, and Confirm leaves a gone pair alone
-at the location.
+at the location. Picking another location asks the ledger for that
+place: the Before column and the "not in the scan" list become its
+own, so a deletion proposed for the first guess never carries over
+(offline, Before reads "?" and nothing is deleted).
 
 **Captures folder.** A sweep keeps its sharpest frame as
 `<stamp>-sweep.png` plus one tooltip crop per box (`.tip<N>.png`)

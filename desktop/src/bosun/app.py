@@ -447,6 +447,16 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         record("sweep", "pushed", station=screen.location.raw, yield_rows=n,
                detail=f"{what} · build {build}")
 
+    def fetch_before_for(location_uuid: str):
+        """The review moved to another location: that place's ledger,
+        as the signed-in user (raises when signed out or offline — the
+        dialog then shows Before unknown and deletes nothing)."""
+        tokens = get_valid_tokens(config.supabase_url, config.supabase_key)
+        if tokens is None:
+            raise ValueError("not signed in")
+        with rest_client(config.supabase_url, config.supabase_key, tokens.access_token) as c:
+            return fetch_before(c, tokens.user_id, location_uuid)
+
     def on_sweep_read_done(outcome, capture_path, rows, before_known: bool, missing) -> None:
         path_str = str(capture_path) if capture_path else ""
         screen = outcome.screen
@@ -466,6 +476,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
             submitted = show_confirm_boxes_dialog(
                 screen, rows, on_submit=push_boxes_and_notify, vocab=vocab,
                 header=outcome.header_line(), before_known=before_known, missing=missing,
+                fetch_before=fetch_before_for,
             )
             retain_result(capture_path, "confirmed" if submitted else "dismissed",
                           screen.to_dict())

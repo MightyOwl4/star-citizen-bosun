@@ -12,7 +12,7 @@ rules test headless."""
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from bosun.extract.boxes.models import BoxRead, BoxScreen
@@ -20,7 +20,17 @@ from bosun.extract.boxes.pipeline import coverage_warnings
 from bosun.extract.boxes.vocab import CAPACITIES_SCU, snap_capacity
 from bosun.extract.models import Field, FieldStatus
 from bosun.extract.validate import match_material, match_station, parse_float, snap_quality
-from bosun.sync.boxes import BeforeBox, DiffRow, MissingRow, box_total, scanned_pairs
+from bosun.sync.boxes import (
+    Before,
+    BeforeBox,
+    DiffRow,
+    MissingRow,
+    Pair,
+    box_total,
+    diff,
+    missing_rows,
+    scanned_pairs,
+)
 from bosun.ui.confirm import _uncertain, provenance_text, swap_alt
 from bosun.ui.geometry import Geometry, load_geometry, save_geometry
 from bosun.vocab import Vocab
@@ -259,16 +269,38 @@ def regroup_rows(rows: Sequence[DiffRow], missing: Sequence[MissingRow],
     return out
 
 
+FetchBefore = Callable[[str], "dict[Pair, Before] | None"]
+
+
+def refetch_pairs(fetch: FetchBefore, screen: BoxScreen,
+                  location_uuid: str) -> tuple[list[DiffRow], list[MissingRow], bool]:
+    """The ledger's side of the diff for ANOTHER location: (rows,
+    missing, known). The user moved the review to a place the sweep was
+    not read against, so its Before column and its 'not in the scan'
+    list are fetched afresh — a deletion proposed for the first guess
+    never carries over (field, 2026-11-23: a scan guessed Ruin, the
+    user picked Lorville, Ruin's deletion stayed ticked). Unreachable:
+    every Before unknown, nothing to delete, known False."""
+    try:
+        before = fetch(location_uuid)
+    except Exception:
+        return diff(None, screen), [], False
+    return diff(before, screen), missing_rows(before, screen), True
+
+
 def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
                               vocab: Vocab | None = None, header: str | None = None,
                               before_known: bool = True,
-                              missing: Sequence[MissingRow] = ()) -> bool:
+                              missing: Sequence[MissingRow] = (),
+                              fetch_before: FetchBefore | None = None) -> bool:
     """Returns True when the user confirmed (on_submit ran without
     raising), False when dismissed. `rows` is the diff for the location
     the sweep was read against and `missing` that location's pairs the
-    scan did not see; a location change blanks the Before column and
-    disables the deletions, since both were fetched for the other
-    place. `on_submit(screen, delete)` gets the ticked pairs."""
+    scan did not see. A location change asks `fetch_before(uuid)` for
+    that place's ledger and rebuilds both (cached per place); without
+    it, the change blanks the Before column and disables the deletions,
+    since both were fetched for the other place. `on_submit(screen,
+    delete)` gets the ticked pairs."""
     from PyQt6.QtCore import Qt, QTimer
     from PyQt6.QtGui import QColor, QFont, QKeySequence, QShortcut
     from PyQt6.QtWidgets import (
@@ -404,34 +436,43 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
 
     # ---- the location's pairs the scan did not see (ticked = deleted)
     missing = list(missing)
-    gone_box = QCheckBox(
-        f"Delete inventory not in the scan — {len(missing)} qualit"
-        f"{'ies' if len(missing) != 1 else 'y'} of the scanned ores held at this location "
-        "that the kiosk did not show"
-    )
-    gone_box.setChecked(bool(missing))
-    gone_box.setVisible(bool(missing))
+    gone_box = QCheckBox()
     gone_list = QTreeWidget()
     GONE_COLS = ["Material", "Quality", "Quantity", "Boxes"]
     gone_list.setColumnCount(len(GONE_COLS))
     gone_list.setHeaderLabels(GONE_COLS)
     gone_list.setRootIsDecorated(False)
     gone_items: list[tuple[MissingRow, QTreeWidgetItem]] = []
-    for m in missing:
-        it = QTreeWidgetItem(gone_list)
-        it.setFlags((it.flags() | Qt.ItemFlag.ItemIsUserCheckable) & ~editable)
-        it.setCheckState(0, Qt.CheckState.Checked)
-        it.setText(0, name_of.get(m.material, m.material))
-        it.setText(1, str(m.quality))
-        it.setText(2, fmt_qty(m.quantity))
-        it.setText(3, ", ".join(f"{b.count} × {b.capacity} SCU · {fmt_qty(b.fill)}"
-                                for b in m.boxes) or "unboxed")
-        gone_items.append((m, it))
-    for c in range(len(GONE_COLS)):
-        gone_list.resizeColumnToContents(c)
-    gone_list.setVisible(bool(missing))
-    gone_list.setEnabled(gone_box.isChecked())
     gone_box.toggled.connect(gone_list.setEnabled)
+
+    def fill_gone(current: list[MissingRow]) -> None:
+        """The 'not in the scan' list from scratch — at open, and again
+        when the review moves to another location."""
+        gone_list.clear()
+        gone_items.clear()
+        gone_box.setText(
+            f"Delete inventory not in the scan — {len(current)} qualit"
+            f"{'ies' if len(current) != 1 else 'y'} of the scanned ores held at this "
+            "location that the kiosk did not show"
+        )
+        for m in current:
+            it = QTreeWidgetItem(gone_list)
+            it.setFlags((it.flags() | Qt.ItemFlag.ItemIsUserCheckable) & ~editable)
+            it.setCheckState(0, Qt.CheckState.Checked)
+            it.setText(0, name_of.get(m.material, m.material))
+            it.setText(1, str(m.quality))
+            it.setText(2, fmt_qty(m.quantity))
+            it.setText(3, ", ".join(f"{b.count} × {b.capacity} SCU · {fmt_qty(b.fill)}"
+                                    for b in m.boxes) or "unboxed")
+            gone_items.append((m, it))
+        for c in range(len(GONE_COLS)):
+            gone_list.resizeColumnToContents(c)
+        gone_box.setChecked(bool(current))
+        gone_box.setVisible(bool(current))
+        gone_list.setVisible(bool(current))
+        gone_list.setEnabled(gone_box.isChecked())
+
+    fill_gone(missing)
     layout.addWidget(gone_box)
     layout.addWidget(gone_list, 1)
 
@@ -611,20 +652,49 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
     def location_ok() -> bool:
         return loc_box.currentText().strip().upper() in known_upper
 
+    # the ledger's side per location: the one the sweep was read
+    # against seeds it; another pick fetches its own (once)
+    canonical = {n.upper(): n for n in station_names}
+    initial_uuid = screen.location.value if screen.location is not None else None
+    ledger: dict[str, tuple[list[DiffRow], list[MissingRow], bool]] = {}
+    if initial_uuid is not None:
+        ledger[initial_uuid] = (list(rows), list(missing), before_known)
+
+    def relocate(uuid: str) -> None:
+        """The Before column and the deletions for the picked place."""
+        nonlocal before_known
+        if uuid not in ledger:
+            loc_note.setText("asking the ledger …")
+            loc_note.repaint()
+            ledger[uuid] = refetch_pairs(fetch_before, screen, uuid)
+        fresh_rows, fresh_missing, known = ledger[uuid]
+        before_known = known
+        missing[:] = list(fresh_missing)
+        rows[:] = regroup_rows(fresh_rows, missing, screen)
+        fill_gone(missing)
+        regroup()
+        gone_box.setEnabled(True)
+        if not known:
+            paint_location("caution", "ledger unreachable — Before unknown, nothing deleted")
+
     def on_location_text(t: str) -> None:
         if location_ok():
             same = t.strip() == initial_text.strip()
             paint_location(state.level if same else "ok",
                            state.note if same else "picked by you")
-            gone_box.setEnabled(same)  # fetched for the other place
-            if not same:
-                for _row, top in pair_items:
-                    top.setText(2, "?")
-                    top.setText(4, "?")
-            elif before_known:
-                for row, top in pair_items:
-                    top.setText(2, fmt_qty(row.before))
-                    top.setText(4, f"{row.delta:+.3f}".rstrip("0").rstrip("."))
+            uuid = vocab.stations.get(canonical[t.strip().upper()]) if vocab else None
+            if fetch_before is not None and uuid is not None:
+                relocate(uuid)
+            else:
+                gone_box.setEnabled(same)  # fetched for the other place
+                if not same:
+                    for _row, top in pair_items:
+                        top.setText(2, "?")
+                        top.setText(4, "?")
+                elif before_known:
+                    for row, top in pair_items:
+                        top.setText(2, fmt_qty(row.before))
+                        top.setText(4, f"{row.delta:+.3f}".rstrip("0").rstrip("."))
         else:
             paint_location("error", "⚠ pick the location from the list")
         ok_btn.setEnabled(location_ok() and bool(rows))
