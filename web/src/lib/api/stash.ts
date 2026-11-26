@@ -62,8 +62,7 @@ export function useCraftItem() {
       if (error) throw new Error(error.message);
     },
     onSuccess: () => {
-      holdingsChanged(qc, userId);
-      void qc.invalidateQueries({ queryKey: queryKeys.stash.slotQualities(userId) });
+      holdingsChanged(qc, userId); // holdings, history, slot mixes
       void qc.invalidateQueries({ queryKey: queryKeys.wishlist(userId) });
       void qc.invalidateQueries({ queryKey: queryKeys.craftLog(userId) });
     },
