@@ -255,9 +255,11 @@ own, so a deletion proposed for the first guess never carries over
 and the usual sidecars, under the same `captures.keep` prune. With
 `"captures": {"evidence": true}` (or `BOSUN_EVIDENCE=1`) it also
 keeps a per-frame log in the `.ocr` sidecar (every shot's cursor,
-page and raw OCR text) and the finder window of every shot that read
-no tooltip (`.miss<N>.png`), and a collection that ends with no box
-keeps its frames too — the debugging corpus; off by default.
+page and raw OCR text), the finder window of every shot that read
+no tooltip (`.miss<N>.png`) or read one torn (`.torn<N>.png` — the
+finder drew a panel and a field went unread; the quad it drew is in
+the log line), and a collection that ends with no box keeps its
+frames too — the debugging corpus; off by default.
 `uv run python -m bosun.replay --kind boxes` scores the tooltip
 readers (material, quality, capacity, fill, empty) and the finder's
 detection rate; `uv run python -m bosun.extract --sweep <dir>` reads

@@ -392,6 +392,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
                     retain_crops(capture_path, outcome.crops)
                     if config.captures_evidence:
                         retain_crops(capture_path, outcome.misses, kind="miss")
+                        retain_crops(capture_path, outcome.torn, kind="torn")
                         retain_crops(capture_path, {i: sweep.frames[i].img
                                                     for i in outcome.grid_frames}, kind="grid")
                 if not config.captures_evidence:

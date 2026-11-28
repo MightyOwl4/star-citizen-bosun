@@ -31,6 +31,7 @@ _STEM = re.compile(
 )
 CROP_KIND = "tip"
 MISS_KIND = "miss"  # a frame's finder window when no tooltip was found
+TORN_KIND = "torn"  # the window when a tooltip was found but read torn
 
 
 def default_captures_dir() -> Path:

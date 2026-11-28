@@ -284,11 +284,31 @@ def test_the_sidecar_logs_every_frame_and_the_misses_keep_their_window(vocab):
     assert set(out.misses) == {1}
     x0, y0, x1, y1 = log[1]["window"]
     assert out.misses[1].shape[:2] == (y1 - y0, x1 - x0)
+    assert out.torn == {}
     # the grid frames (sharpest, first, last of the page) and their words
     assert out.grid_frames == [0, 1]
     assert set(out.ocr["grid_words"]) == {"0", "1"}
     assert [w[0] for w in out.ocr["grid_words"]["0"]] == [w.text for w in GRID]
     assert all(len(w) == 4 for w in out.ocr["grid_words"]["0"])
+
+
+def test_a_torn_read_keeps_the_finder_window_too(vocab):
+    """2026-11-28: a scrollbar taken for the tooltip's right side cut
+    the fill's unit off eleven reads of one tile, and none kept a pixel
+    — the finder's failures are exactly the ones to collect. A torn
+    read (found, a field unread) leaves its window like a miss does,
+    apart from the misses."""
+    torn = ocr_read(quality=874, fill=0.336)
+    torn.fill = Field(None, "0.138", 0.0, FieldStatus.MISSING, "rapidocr")
+    tiles = Tiles({A: torn})
+    big = SweepFrame(np.zeros((400, 600, 3), np.uint8), A, 0.0)  # room for a window
+    sw = Sweep(frames=[big], mode="dwell", ended_by="done", duration_s=0.5)
+    out = read_sweep(sw, vocab, frame_reader=tiles, grid_reader=lambda img: GRID)
+    log = out.ocr["frame_reads"]
+    assert log[0]["found"] is True and log[0]["fill_status"] == "missing"
+    assert out.misses == {} and set(out.torn) == {0}
+    x0, y0, x1, y1 = log[0]["window"]
+    assert out.torn[0].shape[:2] == (y1 - y0, x1 - x0)
 
 
 def test_a_partial_box_never_stacks_whatever_the_chip_says(vocab):
