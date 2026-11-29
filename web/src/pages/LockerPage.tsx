@@ -230,9 +230,13 @@ export function LockerPage() {
   const { data: locations = [], isPending: locsPending } = useLocations(versionId);
   const { data: vehicles = [] } = useVehicles(versionId);
   const { data: fleet = [] } = useFleet();
-  const { data: holdings = [], isPending: holdingsPending } = useHoldings();
+  const {
+    data: holdings = [], isPending: holdingsPending, isFetching: holdingsFetching,
+  } = useHoldings();
   const { data: kits = [], isPending: kitsPending } = useLockerKits();
-  const { data: lockerSlots = [], isPending: slotsPending } = useLockerSlots();
+  const {
+    data: lockerSlots = [], isPending: slotsPending, isFetching: slotsFetching,
+  } = useLockerSlots();
   const { data: allLoadouts = [] } = useFleetLoadouts();
 
   const wornKit = wornKitOf(kits);
@@ -287,9 +291,11 @@ export function LockerPage() {
 
   const isPending = itemsPending || locsPending || holdingsPending || kitsPending || slotsPending;
 
-  // a worn row must link a unit that actually sits at worn (028)
+  // a worn row must link a unit that actually sits at worn (028) —
+  // judged between refetches only: wearing a unit re-keys it (00050)
+  // and the slots come back before the holdings do
   useEffect(() => {
-    if (isPending || !wornKit) return;
+    if (isPending || holdingsFetching || slotsFetching || !wornKit) return;
     const byId = new Map(holdings.map((h) => [h.id, h]));
     for (const r of wornRows) {
       const breach = loadoutLinkBroken({
@@ -300,7 +306,7 @@ export function LockerPage() {
       });
       if (breach) reportInvariant(breach.name, { key: breach.key, ...breach.ctx });
     }
-  }, [isPending, wornKit, wornRows, holdings]);
+  }, [isPending, holdingsFetching, slotsFetching, wornKit, wornRows, holdings]);
 
   if (!version) return <p className={styles.hint}>No dataset synced yet.</p>;
   if (isPending) {

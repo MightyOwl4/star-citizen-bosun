@@ -28,6 +28,21 @@ export function scrubUrl(url: string): string {
   return q === -1 ? url : url.slice(0, q);
 }
 
+/**
+ * A fetch that never reached a server: the browser's own words for
+ * offline, a dropped connection, a tab put to sleep mid-request. The
+ * user's network, not the app — and the only errors Sentry ever got
+ * from phones (BOSUN-H, -J, -K: a PATCH that found no network).
+ */
+const TRANSPORT_FAILURE =
+  /Failed to fetch|NetworkError when attempting to fetch resource|Load failed|network connection was lost|Failed to send a request to the Edge Function/;
+
+/** exported for the test: true when every exception in the event is a transport failure */
+export function isTransportFailure(event: Pick<Sentry.ErrorEvent, 'exception'>): boolean {
+  const values = event.exception?.values ?? [];
+  return values.length > 0 && values.every((v) => TRANSPORT_FAILURE.test(v.value ?? ''));
+}
+
 /** exported for the test: scrubs request/breadcrumb URLs in place */
 export function scrubEvent<T extends Sentry.ErrorEvent>(event: T): T {
   if (event.request?.url) event.request.url = scrubUrl(event.request.url);
@@ -51,7 +66,7 @@ export function initReporting(): void {
     // errors only: no replay, no tracing, no profiling
     integrations: [],
     tracesSampleRate: 0,
-    beforeSend: (event) => scrubEvent(event),
+    beforeSend: (event) => (isTransportFailure(event) ? null : scrubEvent(event)),
     beforeBreadcrumb: dropBreadcrumb,
   });
 }

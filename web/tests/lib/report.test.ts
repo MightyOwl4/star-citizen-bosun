@@ -11,12 +11,39 @@ vi.mock('@sentry/react', () => ({ ...sentry, ErrorBoundary: () => null }));
 import type { ErrorEvent } from '@sentry/react';
 import {
   dropBreadcrumb,
+  initReporting,
+  isTransportFailure,
   reportInvariant,
   reportingEnabled,
   resetReporting,
   scrubEvent,
   scrubUrl,
 } from '@/lib/report';
+
+it('a fetch that found no network is not an app error — dropped before it leaves', () => {
+  // the wording is the browser's, wrapped by the query layer with the host
+  const offline = {
+    exception: { values: [{ type: 'Error', value: 'TypeError: NetworkError when attempting to fetch resource. (x.supabase.co)' }] },
+  };
+  const chrome = { exception: { values: [{ type: 'TypeError', value: 'Failed to fetch' }] } };
+  const edge = { exception: { values: [{ type: 'Error', value: 'Failed to send a request to the Edge Function' }] } };
+  const real = { exception: { values: [{ type: 'Error', value: 'permission denied for table lens_shares' }] } };
+  expect(isTransportFailure(offline)).toBe(true);
+  expect(isTransportFailure(chrome)).toBe(true);
+  expect(isTransportFailure(edge)).toBe(true);
+  expect(isTransportFailure(real)).toBe(false);
+  expect(isTransportFailure({ exception: { values: [] } })).toBe(false);
+  expect(isTransportFailure({})).toBe(false);
+
+  vi.stubEnv('VITE_SENTRY_DSN', 'https://k@o1.ingest.sentry.io/1');
+  vi.stubEnv('PROD', true);
+  initReporting();
+  const beforeSend = sentry.init.mock.calls[0][0].beforeSend as (e: ErrorEvent) => ErrorEvent | null;
+  expect(beforeSend({ type: undefined, ...chrome } as ErrorEvent)).toBeNull();
+  const kept = beforeSend({ type: undefined, ...real, request: { url: 'https://x/rest?user_id=eq.1' } } as ErrorEvent);
+  expect(kept?.request?.url).toBe('https://x/rest');
+  vi.unstubAllEnvs();
+});
 
 it('breadcrumbs: input, clicks and console lines never leave (038 L5)', () => {
   expect(dropBreadcrumb({ category: 'ui.input' })).toBeNull();
