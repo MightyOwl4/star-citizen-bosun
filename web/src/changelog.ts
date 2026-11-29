@@ -24,6 +24,56 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.17.0',
+    date: '2026-11-29',
+    title: 'Kits, second pass',
+    sections: [
+      {
+        heading: 'Locker',
+        items: [
+          'A kit is a list of gear, not a box of units. Each line names a piece at a quality on one of the character\'s attachment points; the link to a stash unit is a preference, not a claim. Several kits may list the same gun — one crafted P6 serves both the FPS set and the industrial set — and a unit a stowed kit lists is free to wear by hand. A line whose unit has left (worn, moved, sold, rolled by a patch) keeps the piece and reads "away".',
+          'Look inside a kit: the piece count on its card opens the contents — Armor, Weapons with their rails, Utility — each line with its quality, source, and whether the unit sits at the kit\'s place.',
+          'Stow in part: both "Stow worn as a new kit…" and the new "Stow worn here…" on every kit open a checklist of what you wear. Unticked pieces stay on you (the undersuit you wear under everything need not ride into every kit); a gun takes its rails along. Stowing into a kit that already lists the point replaces that line.',
+          'Equip in part: a kit dresses only the points it names and leaves the rest of what you wear alone. A line already worn as listed is kept in hand; a worn piece the kit displaces lands loose at the kit\'s place; armor the kit swaps hands its guns to the incoming piece\'s same-named points. Gear is remembered by attachment point ("stowed weapon 2"), not by which piece provided it, so a weapons-only kit dresses over any armor that has the points.',
+          'A kit is a shortcut, best effort against its list: equipping takes a matching free unit at the kit\'s place for every line and says what it could not find or place in a line under the Kits title — nothing is faked to look complete.',
+        ],
+      },
+      {
+        heading: 'Materials',
+        items: [
+          'The by-location view of a Stash row names the kits that list a unit beside its place ("Lorville · FPS kit") — a reminder, not a filter.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '0.16.6',
+    date: '2026-11-29',
+    title: 'After the equip',
+    sections: [
+      {
+        heading: 'Fleet',
+        items: [
+          'A crafted part shows its true stats the moment it is equipped. Moving a unit from the Stash onto a ship gives it a new ledger row, and the per-slot qualities that follow it were not re-read with it, so the ship page priced every slot at the flat average quality (a q934 Helix II read +34% instead of +37.2%) until something else refreshed the page. The same stale read wrote a false "crafted-without-mix" report for every such equip and unequip.',
+          'The ship page and the Locker judge their data-integrity checks only once every refetch has landed. The moment after an equip or a wear, the loadout already named the unit\'s new row while the holdings still listed the old one, and that split second was reported as a broken link on every equip.',
+        ],
+      },
+      {
+        heading: 'Patch roll',
+        items: [
+          'Worn gear rides the body through a patch the way parts ride their hull: with "parts aboard ships and worn gear stay put" ticked, the roll leaves the worn kit\'s units where they are. Untick it and they move home like everything else. The 4.10.2 roll sent a worn Defiance Arms to Lorville while the Locker kept pointing at it.',
+          'A locker link follows its unit. A slot whose unit rolls home — worn or in a stowed kit — releases it and keeps the piece as a loose pick; the receipt counts the released links.',
+        ],
+      },
+      {
+        heading: 'Reporting',
+        items: [
+          'A request that never found a network (a phone between cells, a tab put to sleep) is no longer reported as an application error.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.16.5',
     date: '2026-11-21',
     title: 'Follow-through',

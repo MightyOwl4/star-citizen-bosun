@@ -58,7 +58,7 @@ const itemPorts = new Map<string, ItemPortRow[]>([
 ]);
 
 const row = (slot_key: string, item_uuid: string, holding_id: number | null = null): LockerSlotRow =>
-  ({ kit_id: 'worn', slot_key, item_uuid, holding_id, quality: null, updated_at: '' });
+  ({ kit_id: 'worn', slot_key, item_uuid, holding_id, quality: null, from_stash: holding_id !== null, updated_at: '' });
 
 describe('gearPortRule', () => {
   it('keeps weapons, knife, gadgets and rails; drops the consumable class', () => {

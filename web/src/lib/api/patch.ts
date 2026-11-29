@@ -65,6 +65,8 @@ export interface RollPatchReceipt {
   moved: number;
   aboard_kept: number;
   unequipped: number;
+  /** locker slots that released a unit which rolled home (00090) */
+  gear_unlinked: number;
   wishlist_reset: number;
   archived: number;
 }
@@ -92,6 +94,7 @@ export function useRollPatch() {
       void qc.invalidateQueries({ queryKey: queryKeys.stash.slotQualities(userId) });
       void qc.invalidateQueries({ queryKey: queryKeys.wishlist(userId) });
       void qc.invalidateQueries({ queryKey: ['fleet', userId] });
+      void qc.invalidateQueries({ queryKey: queryKeys.locker.slots(userId) });
     },
   });
 }

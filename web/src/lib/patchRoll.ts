@@ -11,11 +11,14 @@ export interface PatchRollFlags {
   deleteMaterials: boolean;
   /** gems survive by default; the pessimist's toggle */
   deleteGems: boolean;
-  /** parts equipped on ships stay aboard (4.10 reality: true); false =
-   * they land at home and the ports forget them */
+  /** parts equipped on ships stay aboard and worn gear stays on the
+   * body (4.10 reality: true); false = they land at home and the
+   * ports and locker slots forget them */
   partsStayAboard: boolean;
-  /** the user's ship ids — a holding located there is "aboard" */
-  shipIds: ReadonlySet<string>;
+  /** the user's ship ids and the worn kit's id — a holding located
+   * there is aboard a hull or on the body (035: a worn unit's
+   * location IS the worn kit) */
+  aboardIds: ReadonlySet<string>;
 }
 
 export interface PatchRollPlan {
@@ -27,7 +30,7 @@ export interface PatchRollPlan {
   moved: number;
   /** rows already at home, untouched */
   staying: number;
-  /** rows aboard ships, left alone */
+  /** rows aboard ships or worn, left alone */
   aboardKept: number;
 }
 
@@ -74,7 +77,7 @@ export function planPatchRoll(
       plan.staying += 1;
       continue;
     }
-    if (flags.partsStayAboard && h.location_uuid !== null && flags.shipIds.has(h.location_uuid)) {
+    if (flags.partsStayAboard && h.location_uuid !== null && flags.aboardIds.has(h.location_uuid)) {
       plan.aboardKept += 1;
       continue;
     }

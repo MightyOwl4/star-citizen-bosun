@@ -16,6 +16,12 @@ export function holdingsChanged(qc: QueryClient, userId: string): void {
   void qc.invalidateQueries({ queryKey: queryKeys.materials.holdings(userId) });
   // every stock change is a history row (031)
   void qc.invalidateQueries({ queryKey: queryKeys.history(userId) });
+  // a crafted unit's slot mix is keyed by holding id, and move_holding
+  // (00050) re-keys it: the unit lands under a NEW id with its mix
+  // copied across. Left cached, the ship page read the new id, found
+  // no mix and showed the flat-average stat (and reported
+  // crafted-without-mix) until the next refetch — 2026-11-26.
+  void qc.invalidateQueries({ queryKey: queryKeys.stash.slotQualities(userId) });
 }
 
 /** take quantities OUT of holdings rows (022 pledge hand-over

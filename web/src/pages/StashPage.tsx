@@ -11,6 +11,7 @@ import { holdingLocationUnknown, unparsableBuild } from '@/lib/invariants';
 import { reportInvariant } from '@/lib/report';
 import { shipDisplayName, useFleet, useFleetLoadouts } from '@/lib/api/fleet';
 import { useLockerKits, useLockerSlots, wornKitOf } from '@/lib/api/locker';
+import { kitMembership } from '@/lib/kits';
 import { TierMark } from '@/components/TierMark/TierMark';
 import { EditHoldingsDialog } from '@/components/EditHoldingsDialog/EditHoldingsDialog';
 import { ClockIcon, PencilIcon } from '@/components/Icons/Icons';
@@ -86,16 +87,25 @@ function PinIcon() {
 function LocationsDialog({
   row,
   placeNames,
+  kitsOf,
   onClose,
 }: {
   row: StashRow;
   placeNames: Map<string, PlaceName>;
+  /** the stowed kits listing a holding (046) — a quiet reminder */
+  kitsOf: ReadonlyMap<number, string[]>;
   onClose: () => void;
 }) {
   const name = (uuid: string) => placeLabel(placeNames, uuid);
   const byLocation = new Map<string, number>();
+  const kitsAt = new Map<string, string[]>();
   for (const e of row.entries) {
     byLocation.set(e.locationUuid, (byLocation.get(e.locationUuid) ?? 0) + e.quantity);
+    for (const k of kitsOf.get(e.holdingId) ?? []) {
+      const list = kitsAt.get(e.locationUuid) ?? [];
+      if (!list.includes(k)) list.push(k);
+      kitsAt.set(e.locationUuid, list);
+    }
   }
   return (
     <div className={styles.overlay} onClick={onClose}>
@@ -118,7 +128,15 @@ function LocationsDialog({
           .sort(([a], [b]) => name(a).localeCompare(name(b)))
           .map(([uuid, qty]) => (
             <div key={uuid} className={styles.locRow}>
-              <span className={styles.locName}>{name(uuid)}</span>
+              <span className={styles.locName}>
+                {name(uuid)}
+                {(kitsAt.get(uuid) ?? []).length > 0 && (
+                  <span className={styles.locKit} title="listed by these kits — a reminder, not a claim">
+                    {' · '}
+                    {kitsAt.get(uuid)!.join(', ')}
+                  </span>
+                )}
+              </span>
               <span className={styles.locCount}>× {formatQty(qty)}</span>
             </div>
           ))}
@@ -186,6 +204,8 @@ export function StashPage() {
     () => buildPlaceNames(locations, fleet, new Map(vehicles.map((v) => [v.uuid, v])), wornKit?.id),
     [locations, fleet, vehicles, wornKit?.id],
   );
+  // 046: which stowed kits list a unit — the by-location dialog says so
+  const kitsOf = useMemo(() => kitMembership(lockerKits, lockerSlots), [lockerKits, lockerSlots]);
   // rows dressed for the place facet
   const placedRows = useMemo<PlacedRow[]>(
     () =>
@@ -468,6 +488,7 @@ export function StashPage() {
         <LocationsDialog
           row={dialogRow}
           placeNames={placeNames}
+          kitsOf={kitsOf}
           onClose={() => setDialogRow(null)}
         />
       )}

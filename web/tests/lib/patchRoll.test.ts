@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-const NO_SHIPS = { partsStayAboard: true, shipIds: new Set<string>() };
+const NO_SHIPS = { partsStayAboard: true, aboardIds: new Set<string>() };
 import { planPatchRoll } from '@/lib/patchRoll';
 import type { HoldingRow } from '@/types/materials';
 
@@ -29,6 +29,24 @@ function holding(partial: Partial<HoldingRow>): HoldingRow {
 const GEMS = new Set(['gem-item', 'gem-commodity']);
 
 describe('planPatchRoll — the wizard preview mirrors roll_patch()', () => {
+  it('a worn unit rides the body like a part rides its hull (its location is the worn kit)', () => {
+    // 2026-10-14: the roll sent a worn Defiance Arms to Lorville while
+    // the Locker kept its link — the worn kit is a kept place now
+    const WORN = 'kit-worn';
+    const holdings = [
+      holding({ item_uuid: 'arms', location_uuid: WORN }),
+      holding({ item_uuid: 'helmet', location_uuid: AWAY_A }),
+    ];
+    const stay = planPatchRoll(holdings, GEMS, HOME, {
+      deleteMaterials: false, deleteGems: false, partsStayAboard: true, aboardIds: new Set([WORN]),
+    });
+    expect(stay).toMatchObject({ aboardKept: 1, moved: 1 });
+    const strip = planPatchRoll(holdings, GEMS, HOME, {
+      deleteMaterials: false, deleteGems: false, partsStayAboard: false, aboardIds: new Set([WORN]),
+    });
+    expect(strip).toMatchObject({ aboardKept: 0, moved: 2 });
+  });
+
   it('splits the wipe by group: materials flag, gems flag', () => {
     const holdings = [
       holding({ material_uuid: 'mat-1', unit: 'scu' }),
@@ -150,14 +168,14 @@ describe('planPatchRoll — parts aboard ships (00053)', () => {
 
   it('stay aboard (4.10 reality): the aboard unit is neither moved nor merged', () => {
     const plan = planPatchRoll(holdings(), GEMS, HOME, {
-      deleteMaterials: true, deleteGems: false, partsStayAboard: true, shipIds: ships,
+      deleteMaterials: true, deleteGems: false, partsStayAboard: true, aboardIds: ships,
     });
     expect(plan).toMatchObject({ aboardKept: 1, moved: 1, merged: 0, staying: 1 });
   });
 
   it('landed at home: the aboard unit travels like any away row', () => {
     const plan = planPatchRoll(holdings(), GEMS, HOME, {
-      deleteMaterials: true, deleteGems: false, partsStayAboard: false, shipIds: ships,
+      deleteMaterials: true, deleteGems: false, partsStayAboard: false, aboardIds: ships,
     });
     // two away rows of the same key: one promoted, one merged
     expect(plan).toMatchObject({ aboardKept: 0, moved: 1, merged: 1, staying: 1 });

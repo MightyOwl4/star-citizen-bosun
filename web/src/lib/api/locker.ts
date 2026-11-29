@@ -12,6 +12,7 @@ import { withChannel } from '@/lib/api/channel';
 import { holdingsChanged, moveHolding } from '@/lib/api/holdingsMutations';
 import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
+import type { EquipStep, StowRow } from '@/lib/kits';
 import type { LockerSlotRow } from '@/lib/locker';
 
 function unwrap<T>(result: { data: T | null; error: { message: string } | null }): T {
@@ -59,7 +60,7 @@ export function useLockerSlots() {
       unwrap<LockerSlotRow[]>(
         await supabase
           .from('locker_slots')
-          .select('kit_id, slot_key, item_uuid, holding_id, quality, updated_at')
+          .select('kit_id, slot_key, item_uuid, holding_id, quality, from_stash, updated_at')
           .order('kit_id')
           .order('slot_key'),
       ),
@@ -133,6 +134,7 @@ export function useEquipGearSlot() {
               item_uuid: input.itemUuid,
               holding_id: holdingId,
               quality: input.quality,
+              from_stash: holdingId !== null,
               updated_at: new Date().toISOString(),
             },
             { onConflict: 'kit_id,slot_key' },
@@ -232,19 +234,31 @@ export function useDeleteKit() {
   });
 }
 
-async function kitRpc(fn: 'stow_worn' | 'equip_kit', kitId: string): Promise<void> {
-  const { error } = await withChannel(supabase.rpc(fn, { p_kit_id: kitId }), {
-    channel: 'equip',
-  });
+async function kitRpc<T>(
+  fn: 'stow_worn' | 'equip_kit',
+  args: Record<string, unknown>,
+): Promise<T> {
+  const { data, error } = await withChannel(supabase.rpc(fn, args), { channel: 'equip' });
   if (error) throw new Error(error.message);
+  return data as T;
 }
 
-/** worn → the (empty) kit: pieces land at its location, linked */
+export interface StowReceipt {
+  stowed: number;
+}
+
+/**
+ * Worn → a kit, in part (046): the picked worn rows move in under
+ * their point keys — linked units land at the kit's location, a line
+ * the kit already lists at that point is replaced. The kit need not
+ * be empty.
+ */
 export function useStowWorn() {
   const userId = currentUserId();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (kitId: string) => kitRpc('stow_worn', kitId),
+    mutationFn: (input: { kitId: string; rows: StowRow[] }) =>
+      kitRpc<StowReceipt>('stow_worn', { p_kit_id: input.kitId, p_rows: input.rows }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.locker.kits(userId) });
       void qc.invalidateQueries({ queryKey: queryKeys.locker.slots(userId) });
@@ -253,12 +267,24 @@ export function useStowWorn() {
   });
 }
 
-/** kit → worn; what you wore lands loose at the kit's location */
+export interface EquipReceipt {
+  stripped: number;
+  rehomed: number;
+  dressed: number;
+}
+
+/**
+ * A kit → worn, by the steps `equipPlan` computed: displaced worn
+ * pieces land loose at the kit's location, swapped armor hands its
+ * gear to the incoming piece, the kit's lines dress their points.
+ * The kit's own rows stay — it is a recipe, not a box.
+ */
 export function useEquipKit() {
   const userId = currentUserId();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (kitId: string) => kitRpc('equip_kit', kitId),
+    mutationFn: (input: { kitId: string; steps: EquipStep[] }) =>
+      kitRpc<EquipReceipt>('equip_kit', { p_kit_id: input.kitId, p_steps: input.steps }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.locker.kits(userId) });
       void qc.invalidateQueries({ queryKey: queryKeys.locker.slots(userId) });

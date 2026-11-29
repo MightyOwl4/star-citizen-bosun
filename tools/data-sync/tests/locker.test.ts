@@ -1,8 +1,10 @@
 /**
- * Integration tests for migration 00058 (feature 035): locker kits,
- * the worn singleton, the widened holding-delete trigger, and the two
- * kit-swap functions (stow_worn / equip_kit) — including the strip
- * merge case the plan flagged. Runs in its own isolated pg database.
+ * Integration tests for migrations 00058 (035) and 00091 (046): locker
+ * kits, the worn singleton, the holding-delete trigger (worn rows go,
+ * a stowed kit's line is released), and the two kit functions in
+ * their plan-taking shape — stow_worn(kit, rows) and equip_kit(kit,
+ * steps) — including the strip-merge case the 035 plan flagged. Runs
+ * in its own isolated pg database.
  */
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -50,21 +52,38 @@ const kitAt = async (locationUuid: string | null, name = '') =>
     )
   ).rows[0].id as string;
 
+/** a slot row; from_stash follows the link, as the app writes it */
 const slot = (kitId: string, slotKey: string, itemUuid: string, holdingId: number | null) =>
   pool.query(
-    `insert into locker_slots (kit_id, slot_key, item_uuid, holding_id, quality)
-     values ($1, $2, $3, $4, 800)`,
+    `insert into locker_slots (kit_id, slot_key, item_uuid, holding_id, quality, from_stash)
+     values ($1, $2, $3, $4::bigint, 800, $4::bigint is not null)`,
     [kitId, slotKey, itemUuid, holdingId],
   );
 
+const rowsOf = async (kitId: string) =>
+  (
+    await pool.query(
+      `select s.slot_key, s.item_uuid, s.from_stash, h.location_uuid as at, h.quantity
+         from locker_slots s left join holdings h on h.id = s.holding_id
+        where s.kit_id = $1 order by s.slot_key`,
+      [kitId],
+    )
+  ).rows;
+
+const cleanup = async () => {
+  await pool.query('delete from locker_kits where user_id = $1', [TEST_USER]);
+  await pool.query('delete from holdings where user_id = $1', [TEST_USER]);
+};
+
 /** run fn(client) inside a transaction that carries the auth claim */
-async function asUser(fn: (client: { query: typeof pool.query }) => Promise<unknown>) {
+async function asUser<T>(fn: (client: { query: typeof pool.query }) => Promise<T>): Promise<T> {
   const client = await pool.connect();
   try {
     await client.query('begin');
     await client.query(`select set_config('request.jwt.claim.sub', $1, true)`, [TEST_USER]);
-    await fn(client);
+    const out = await fn(client);
     await client.query('commit');
+    return out;
   } catch (e) {
     await client.query('rollback');
     throw e;
@@ -73,58 +92,69 @@ async function asUser(fn: (client: { query: typeof pool.query }) => Promise<unkn
   }
 }
 
-describe('locker (00058)', () => {
+const stow = (kitId: string, rows: unknown[]) =>
+  asUser(async (c) => (await c.query('select stow_worn($1, $2::jsonb) as r', [kitId, JSON.stringify(rows)])).rows[0].r);
+const equip = (kitId: string, steps: unknown[]) =>
+  asUser(async (c) => (await c.query('select equip_kit($1, $2::jsonb) as r', [kitId, JSON.stringify(steps)])).rows[0].r);
+
+describe('locker (00058 + 00091)', () => {
   it('one worn loadout per user; slots need an item', async () => {
     const worn = await kitAt(null);
     await expect(kitAt(null)).rejects.toThrow(/locker_worn_singleton/);
     await expect(slot(worn, 'torso', null as unknown as string, null)).rejects.toThrow(
       /null value/,
     );
-    await pool.query('delete from locker_kits where id = $1', [worn]);
+    await cleanup();
   });
 
-  it('deleting a backing holding DELETES its slot rows (no empty state)', async () => {
+  it('deleting a backing holding DELETES a worn row but RELEASES a stowed kit\'s line', async () => {
     const worn = await kitAt(null);
     const h = await holdingAt(worn);
     await slot(worn, 'torso', ITEM, h);
     await slot(worn, 'torso/14', KNIFE, null); // loose child stays
-    await pool.query('delete from holdings where id = $1', [h]);
-    const left = await pool.query('select slot_key from locker_slots where kit_id = $1', [worn]);
-    expect(left.rows).toEqual([{ slot_key: 'torso/14' }]);
-    await pool.query('delete from locker_kits where id = $1', [worn]);
+    const kit = await kitAt(LOC, 'bunker heavy');
+    const hKit = await holdingAt(LOC);
+    await slot(kit, 'torso', ITEM, hKit);
+
+    await pool.query('delete from holdings where id = any($1::bigint[])', [[h, hKit]]);
+
+    expect(await rowsOf(worn)).toEqual([
+      { slot_key: 'torso/14', item_uuid: KNIFE, from_stash: false, at: null, quantity: null },
+    ]);
+    // the kit keeps the piece, the link is gone: "away"
+    expect(await rowsOf(kit)).toEqual([
+      { slot_key: 'torso', item_uuid: ITEM, from_stash: true, at: null, quantity: null },
+    ]);
+    await cleanup();
   });
 
-  it('stow_worn moves linked units to the kit location and refuses a full kit', async () => {
+  it('stow_worn in part: picked rows move under their point keys; a filled kit takes more; a missing worn key refuses', async () => {
     const worn = await kitAt(null);
     const h = await holdingAt(worn);
     await slot(worn, 'torso', ITEM, h);
     await slot(worn, 'legs', KNIFE, null);
     const kit = await kitAt(LOC, 'bunker heavy');
 
-    await asUser((c) => c.query('select stow_worn($1)', [kit]));
-
-    const kitRows = await pool.query(
-      `select s.slot_key, s.item_uuid, h.location_uuid as at
-         from locker_slots s left join holdings h on h.id = s.holding_id
-        where s.kit_id = $1 order by s.slot_key`,
-      [kit],
-    );
-    expect(kitRows.rows).toEqual([
-      { slot_key: 'legs', item_uuid: KNIFE, at: null },
-      { slot_key: 'torso', item_uuid: ITEM, at: LOC },
+    expect(await stow(kit, [{ worn_key: 'torso', kit_key: 'torso' }])).toEqual({ stowed: 1 });
+    expect(await rowsOf(kit)).toEqual([
+      { slot_key: 'torso', item_uuid: ITEM, from_stash: true, at: LOC, quantity: '1' },
     ]);
-    expect(
-      (await pool.query('select 1 from locker_slots where kit_id = $1', [worn])).rows,
-    ).toEqual([]);
-    // a second stow into the now-filled kit refuses
-    await expect(asUser((c) => c.query('select stow_worn($1)', [kit]))).rejects.toThrow(
-      /not empty/,
-    );
-    await pool.query('delete from locker_kits where id = any($1::uuid[])', [[worn, kit]]);
-    await pool.query('delete from holdings where user_id = $1', [TEST_USER]);
+    // the unticked piece stays worn
+    expect((await rowsOf(worn)).map((r) => r.slot_key)).toEqual(['legs']);
+
+    // the kit is not empty and still takes the rest, by point
+    expect(await stow(kit, [{ worn_key: 'legs', kit_key: 'utility_attach_1' }])).toEqual({ stowed: 1 });
+    expect((await rowsOf(kit)).map((r) => [r.slot_key, r.from_stash])).toEqual([
+      ['torso', true],
+      ['utility_attach_1', false],
+    ]);
+    expect(await rowsOf(worn)).toEqual([]);
+
+    await expect(stow(kit, [{ worn_key: 'helmet', kit_key: 'helmet' }])).rejects.toThrow(/is not worn/);
+    await cleanup();
   });
 
-  it('equip_kit swaps: strip merges into the kit-linked stack, dress re-splits', async () => {
+  it('equip_kit by steps: the strip merges into the kit-linked stack, the dress re-splits, the kit\'s rows stay', async () => {
     // worn: one linked unit of X q800; kit at LOC links ANOTHER unit of
     // the SAME item+quality — the strip lands on the kit's stack (merge)
     const worn = await kitAt(null);
@@ -133,56 +163,84 @@ describe('locker (00058)', () => {
     const kit = await kitAt(LOC, 'salvage light');
     const hKit = await holdingAt(LOC);
     await slot(kit, 'torso', ITEM, hKit);
-    await slot(kit, 'legs', KNIFE, null);
+    await slot(kit, 'utility_attach_1', KNIFE, null);
 
-    await asUser((c) => c.query('select equip_kit($1)', [kit]));
+    expect(
+      await equip(kit, [
+        { op: 'strip', key: 'torso' },
+        { op: 'dress', worn_key: 'torso', kit_key: 'torso', holding_id: hKit },
+        { op: 'dress', worn_key: 'legs/2', kit_key: 'utility_attach_1', holding_id: null },
+      ]),
+    ).toEqual({ stripped: 1, rehomed: 0, dressed: 2 });
 
-    // worn now carries the kit's two slots; the linked one sits at worn
-    const wornRows = await pool.query(
-      `select s.slot_key, s.item_uuid, h.location_uuid as at, h.quantity
-         from locker_slots s left join holdings h on h.id = s.holding_id
-        where s.kit_id = $1 order by s.slot_key`,
-      [worn],
-    );
-    expect(wornRows.rows).toEqual([
-      { slot_key: 'legs', item_uuid: KNIFE, at: null, quantity: null },
-      { slot_key: 'torso', item_uuid: ITEM, at: worn, quantity: '1' },
+    // worn carries both; the linked unit sits at worn
+    expect(await rowsOf(worn)).toEqual([
+      { slot_key: 'legs/2', item_uuid: KNIFE, from_stash: false, at: null, quantity: null },
+      { slot_key: 'torso', item_uuid: ITEM, from_stash: true, at: worn, quantity: '1' },
     ]);
-    // the kit is an empty shell at its location; the stripped unit
-    // stayed behind there as loose stash
-    expect((await pool.query('select 1 from locker_slots where kit_id = $1', [kit])).rows).toEqual(
-      [],
-    );
+    // the kit still lists both (a recipe), its stack at LOC holds the
+    // stripped unit — the dress re-split one off the merged pair
+    expect((await rowsOf(kit)).map((r) => [r.slot_key, r.at, r.quantity])).toEqual([
+      ['torso', LOC, '1'],
+      ['utility_attach_1', null, null],
+    ]);
     expect(
       (await pool.query('select name from locker_kits where id = $1', [kit])).rows,
     ).toEqual([{ name: 'salvage light' }]);
-    const atLoc = await pool.query(
-      `select quantity from holdings where user_id = $1 and location_uuid = $2`,
-      [TEST_USER, LOC],
-    );
-    expect(atLoc.rows).toEqual([{ quantity: '1' }]);
-    await pool.query('delete from locker_kits where id = any($1::uuid[])', [[worn, kit]]);
-    await pool.query('delete from holdings where user_id = $1', [TEST_USER]);
+    await cleanup();
   });
 
-  it('equip_kit creates the worn header when absent; auth is required', async () => {
+  it('equip_kit refuses a unit elsewhere, one that does not match, and one already claimed', async () => {
+    const worn = await kitAt(null);
+    const kit = await kitAt(LOC, 'picky');
+    const away = await holdingAt(worn); // not at the kit's place
+    const other = await holdingAt(LOC, KNIFE);
+    const claimed = await holdingAt(LOC);
+    await slot(kit, 'torso', ITEM, claimed);
+    await slot(worn, 'arms', ITEM, claimed); // a worn row already claims it (contrived)
+
+    const dress = (holding_id: number) => [{ op: 'dress', worn_key: 'torso', kit_key: 'torso', holding_id }];
+    await expect(equip(kit, dress(away))).rejects.toThrow(/not at the kit's location/);
+    await expect(equip(kit, dress(other))).rejects.toThrow(/is not the kit's torso/);
+    await expect(equip(kit, dress(claimed))).rejects.toThrow(/already equipped/);
+    await expect(equip(kit, [{ op: 'dance' }])).rejects.toThrow(/unknown step/);
+    await cleanup();
+  });
+
+  it('equip_kit creates the worn header when absent, re-homes through the two-phase rename, and needs auth', async () => {
     const kit = await kitAt(LOC, 'starter');
     const h = await holdingAt(LOC, KNIFE);
-    await slot(kit, 'legs/2', KNIFE, h);
+    await slot(kit, 'utility_attach_1', KNIFE, h);
+    const steps = [{ op: 'dress', worn_key: 'legs/2', kit_key: 'utility_attach_1', holding_id: h }];
 
-    await expect(pool.query('select equip_kit($1)', [kit])).rejects.toThrow(/not signed in/);
-    await asUser((c) => c.query('select equip_kit($1)', [kit]));
+    await expect(
+      pool.query('select equip_kit($1, $2::jsonb)', [kit, JSON.stringify(steps)]),
+    ).rejects.toThrow(/not signed in/);
+    expect(await equip(kit, steps)).toEqual({ stripped: 0, rehomed: 0, dressed: 1 });
 
     const worn = await pool.query(
       `select id from locker_kits where user_id = $1 and location_uuid is null`,
       [TEST_USER],
     );
     expect(worn.rows).toHaveLength(1);
-    const rows = await pool.query(
-      `select s.slot_key, h.location_uuid as at from locker_slots s
-         join holdings h on h.id = s.holding_id where s.kit_id = $1`,
-      [worn.rows[0].id],
-    );
-    expect(rows.rows).toEqual([{ slot_key: 'legs/2', at: worn.rows[0].id }]);
+    const wornId = worn.rows[0].id as string;
+    expect(await rowsOf(wornId)).toEqual([
+      { slot_key: 'legs/2', item_uuid: KNIFE, from_stash: true, at: wornId, quantity: '1' },
+    ]);
+    // the unit left the kit's place: its line is released, kept
+    expect(await rowsOf(kit)).toEqual([
+      { slot_key: 'utility_attach_1', item_uuid: KNIFE, from_stash: true, at: null, quantity: null },
+    ]);
+
+    // a swap of two keys survives the rename (the '~' phase)
+    await slot(wornId, 'legs/3', ITEM, null);
+    expect(
+      await equip(kit, [{ op: 'rehome', moves: [{ from: 'legs/2', to: 'legs/3' }, { from: 'legs/3', to: 'legs/2' }] }]),
+    ).toEqual({ stripped: 0, rehomed: 2, dressed: 0 });
+    expect((await rowsOf(wornId)).map((r) => [r.slot_key, r.item_uuid])).toEqual([
+      ['legs/2', ITEM],
+      ['legs/3', KNIFE],
+    ]);
+    await cleanup();
   });
 });

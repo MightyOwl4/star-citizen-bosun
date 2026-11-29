@@ -18,10 +18,82 @@ export interface LockerSlotRow {
   item_uuid: string;
   holding_id: number | null;
   quality: number | null;
+  /** the line came from a stash unit (046): true with holding_id null
+   * = the unit left ("away"); false = a loose pick, nothing tracked */
+  from_stash: boolean;
   updated_at: string;
 }
 
 export type BodySlotKey = 'helmet' | 'undersuit' | 'torso' | 'arms' | 'legs' | 'backpack';
+
+const BODY_KEYS = new Set<string>(['helmet', 'undersuit', 'torso', 'arms', 'legs', 'backpack']);
+
+export function isBodyKey(key: string): key is BodySlotKey {
+  return BODY_KEYS.has(key);
+}
+
+/** the game hangs a point on the outermost piece offering it */
+export const PROVIDER_ORDER: readonly BodySlotKey[] = [
+  'backpack', 'torso', 'arms', 'legs', 'undersuit', 'helmet',
+];
+export const providerRank = (p: BodySlotKey): number => PROVIDER_ORDER.indexOf(p);
+
+/** one manageable point a worn body piece offers */
+export interface BodyPoint {
+  /** the character-level point name — the port's name */
+  point: string;
+  /** the worn key the point renders under: '<root>/<ordinal>' */
+  key: string;
+  provider: BodySlotKey;
+  port: ItemPortRow;
+  rule: GearPortRule;
+}
+
+/**
+ * Every manageable point the given body pieces offer (046 shares it
+ * with the kit planner). `body` maps a root key to the item worn
+ * there.
+ */
+export function bodyPoints(
+  body: ReadonlyMap<string, ItemRow>,
+  itemPortsByItem: ReadonlyMap<string, readonly ItemPortRow[]>,
+): BodyPoint[] {
+  const out: BodyPoint[] = [];
+  for (const def of BODY_SLOTS) {
+    const piece = body.get(def.key);
+    if (!piece) continue;
+    for (const ip of itemPortsByItem.get(piece.uuid) ?? []) {
+      if (!ip.editable) continue;
+      const rule = gearPortRule(ip);
+      if (!rule) continue;
+      out.push({ point: ip.name, key: `${def.key}/${ip.ordinal}`, provider: def.key, port: ip, rule });
+    }
+  }
+  return out;
+}
+
+/**
+ * The keys the worn view SHOWS: the character has one of each point,
+ * so an occupied point silences its empty twins and an all-empty
+ * group keeps only the outermost piece's slot.
+ */
+export function shownPointKeys(
+  points: readonly BodyPoint[],
+  occupied: ReadonlySet<string>,
+): Set<string> {
+  const byPoint = new Map<string, BodyPoint[]>();
+  for (const p of points) byPoint.set(p.point, [...(byPoint.get(p.point) ?? []), p]);
+  const shown = new Set<string>();
+  for (const group of byPoint.values()) {
+    const taken = group.filter((c) => occupied.has(c.key));
+    if (taken.length > 0) {
+      for (const c of taken) shown.add(c.key);
+    } else {
+      shown.add([...group].sort((a, b) => providerRank(a.provider) - providerRank(b.provider))[0]!.key);
+    }
+  }
+  return shown;
+}
 
 export interface BodySlotDef {
   key: BodySlotKey;
@@ -149,33 +221,13 @@ export function lockerView(
   // utility loops. The character has ONE of each point, so a point
   // occupied anywhere silences its empty twins, and an all-empty group
   // keeps only the outermost piece's slot — where the game hangs it.
-  const PROVIDER_ORDER: readonly BodySlotKey[] = [
-    'backpack', 'torso', 'arms', 'legs', 'undersuit', 'helmet',
-  ];
-  const byPointName = new Map<string, { key: string; provider: BodySlotKey; occupied: boolean }[]>();
+  const body = new Map<string, ItemRow>();
   for (const def of BODY_SLOTS) {
     const row = byKey.get(def.key);
     const piece = row ? itemsByUuid.get(row.item_uuid) : undefined;
-    for (const ip of piece ? (itemPortsByItem.get(piece.uuid) ?? []) : []) {
-      if (!ip.editable || !gearPortRule(ip)) continue;
-      const key = `${def.key}/${ip.ordinal}`;
-      const list = byPointName.get(ip.name) ?? [];
-      list.push({ key, provider: def.key, occupied: byKey.has(key) });
-      byPointName.set(ip.name, list);
-    }
+    if (piece) body.set(def.key, piece);
   }
-  const shownMounts = new Set<string>();
-  for (const group of byPointName.values()) {
-    const occupied = group.filter((c) => c.occupied);
-    if (occupied.length > 0) {
-      for (const c of occupied) shownMounts.add(c.key);
-    } else {
-      const top = [...group].sort(
-        (a, b) => PROVIDER_ORDER.indexOf(a.provider) - PROVIDER_ORDER.indexOf(b.provider),
-      )[0];
-      shownMounts.add(top.key);
-    }
-  }
+  const shownMounts = shownPointKeys(bodyPoints(body, itemPortsByItem), new Set(byKey.keys()));
 
   const views: SlotView[] = [];
   for (const def of BODY_SLOTS) {
@@ -248,6 +300,47 @@ export function lockerView(
     }
   }
   return views;
+}
+
+export interface LabelledView {
+  view: SlotView;
+  /** the loadout name — "Weapon 1", "Sidearm", "Utility 2", "Gadget" */
+  label: string;
+}
+
+/**
+ * The page's grouping of worn views (user, 2026-09-07): the armor
+ * worn, then every weapon point in one place (mains first, numbered),
+ * then the utility loops leading the gadget loop — the game's own
+ * panel order. Shared by the page and the stow checklist (046).
+ */
+export function wornGroups(views: readonly SlotView[]): {
+  armor: SlotView[];
+  weapons: LabelledView[];
+  utility: LabelledView[];
+} {
+  let mains = 0;
+  const weapons = views
+    .filter((v) => v.slot.depth === 1 && v.slot.kind === 'gun')
+    .sort((a, b) => Number(a.slot.name !== 'stowed weapon') - Number(b.slot.name !== 'stowed weapon'))
+    .map((view) => ({
+      view,
+      label: view.slot.name === 'stowed weapon' ? `Weapon ${++mains}` : 'Sidearm',
+    }));
+  let utils = 0;
+  const utility = views
+    .filter((v) => v.slot.depth === 1 && (v.slot.itemType === 'Gadget' || v.slot.name === 'utility'))
+    .sort((a, b) => Number(a.slot.itemType === 'Gadget') - Number(b.slot.itemType === 'Gadget'))
+    .map((view) => ({
+      view,
+      label: view.slot.itemType === 'Gadget' ? 'Gadget' : `Utility ${++utils}`,
+    }));
+  return { armor: views.filter((v) => v.slot.depth === 0), weapons, utility };
+}
+
+/** the rails under a gun's (or tool's) key */
+export function railsOf(views: readonly SlotView[], key: string): SlotView[] {
+  return views.filter((v) => v.slot.depth === 2 && v.slot.key.startsWith(`${key}/`));
 }
 
 /** every item uuid whose ports the view needs: worn pieces AND the

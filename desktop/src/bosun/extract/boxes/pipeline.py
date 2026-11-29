@@ -33,7 +33,7 @@ from dataclasses import dataclass, field
 import numpy as np
 from rapidfuzz import fuzz
 
-from bosun.capture.sweep import Sweep
+from bosun.capture.sweep import Sweep, SweepFrame
 from bosun.extract.boxes.dedupe import dedupe
 from bosun.extract.boxes.merge import merge_box, settle_quality
 from bosun.extract.boxes.models import BoxRead, BoxScreen
@@ -119,6 +119,11 @@ class SweepOutcome:
     #: the finder window of every frame that read NO tooltip (frame index →
     #: crop): kept beside the capture so a miss can be replayed
     misses: dict[int, np.ndarray] = field(default_factory=dict)
+    #: the finder window of every frame whose tooltip read TORN (found,
+    #: but a field unread): the finder's own failures — 2026-11-28, a
+    #: scrollbar taken for the panel's right side cut the fill's unit off
+    #: eleven reads running, and none of them kept a pixel
+    torn: dict[int, np.ndarray] = field(default_factory=dict)
     #: the frames the grid was read off (each page's sharpest, first and
     #: last), so a label that did not read can be looked at
     grid_frames: list[int] = field(default_factory=list)
@@ -207,18 +212,27 @@ def read_sweep(
     reads: list[TooltipRead] = []
     frame_log: list[dict] = []  # every frame, found or not: the sidecar's evidence
     misses: dict[int, np.ndarray] = {}
+    torn: dict[int, np.ndarray] = {}
+
+    def window_of(i: int, fr: SweepFrame, into: dict[int, np.ndarray], entry: dict) -> None:
+        s = scale if scale is not None else fr.img.shape[1] / REFERENCE_WIDTH
+        x0, y0, x1, y1 = finder_window(fr.img.shape, fr.cursor_xy, s)
+        if x1 - x0 >= 20 and y1 - y0 >= 20:
+            into[i] = fr.img[y0:y1, x0:x1]
+            entry["window"] = [x0, y0, x1, y1]
+
     for i, fr in enumerate(frames):
         tr = frame_reader(fr.img, fr.cursor_xy, vocab, scale)
         entry = {"frame": i, "page": fr.page, "cursor": list(fr.cursor_xy), "t": round(fr.t, 3)}
         if tr is None:
-            s = scale if scale is not None else fr.img.shape[1] / REFERENCE_WIDTH
-            x0, y0, x1, y1 = finder_window(fr.img.shape, fr.cursor_xy, s)
-            if x1 - x0 >= 20 and y1 - y0 >= 20:
-                misses[i] = fr.img[y0:y1, x0:x1]
-                entry["window"] = [x0, y0, x1, y1]
+            window_of(i, fr, misses, entry)
             entry["found"] = False
             frame_log.append(entry)
             continue
+        if not tr.read.whole():
+            # torn: the finder drew a quad and the read lost a field — keep
+            # the window the finder saw, the quad is in the log beside it
+            window_of(i, fr, torn, entry)
         tr.frame_index = i
         tr.read.frame_index = i
         tr.read.tile_xy = fr.cursor_xy
@@ -322,7 +336,7 @@ def read_sweep(
         ocr=_ocr_sidecar(voted, len(frames), len(reads), si, frames[si].cursor_xy, pitch, tiles),
         ocr_ms=ocr_ms, frames=len(frames), tooltips=len(reads), sharpest_index=si,
         crops={r.frame_index: crops[r.frame_index] for r in voted if r.frame_index in crops},
-        misses=misses, grid_frames=sorted(grid_frames),
+        misses=misses, torn=torn, grid_frames=sorted(grid_frames),
     )
     outcome.ocr["frame_reads"] = frame_log
     # the grid frames' words as read (evidence: a label that did not

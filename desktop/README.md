@@ -245,16 +245,21 @@ or quality fix); Ctrl+Space or right-click swaps in the other
 reader's value where the two disagreed; Del or right-click drops a
 box from the scan (a tile read twice, a tooltip that was no box) —
 the pair shrinks by it or goes, and Confirm leaves a gone pair alone
-at the location.
+at the location. Picking another location asks the ledger for that
+place: the Before column and the "not in the scan" list become its
+own, so a deletion proposed for the first guess never carries over
+(offline, Before reads "?" and nothing is deleted).
 
 **Captures folder.** A sweep keeps its sharpest frame as
 `<stamp>-sweep.png` plus one tooltip crop per box (`.tip<N>.png`)
 and the usual sidecars, under the same `captures.keep` prune. With
 `"captures": {"evidence": true}` (or `BOSUN_EVIDENCE=1`) it also
 keeps a per-frame log in the `.ocr` sidecar (every shot's cursor,
-page and raw OCR text) and the finder window of every shot that read
-no tooltip (`.miss<N>.png`), and a collection that ends with no box
-keeps its frames too — the debugging corpus; off by default.
+page and raw OCR text), the finder window of every shot that read
+no tooltip (`.miss<N>.png`) or read one torn (`.torn<N>.png` — the
+finder drew a panel and a field went unread; the quad it drew is in
+the log line), and a collection that ends with no box keeps its
+frames too — the debugging corpus; off by default.
 `uv run python -m bosun.replay --kind boxes` scores the tooltip
 readers (material, quality, capacity, fill, empty) and the finder's
 detection rate; `uv run python -m bosun.extract --sweep <dir>` reads

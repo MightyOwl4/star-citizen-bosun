@@ -73,9 +73,9 @@ export function ShipPage() {
   const { data: ports = [] } = useVehiclePorts(versionId, vehicle?.uuid ?? null);
   const { data: vstats = [] } = useVehicleStats(versionId, vehicle?.uuid ?? null);
   const { data: items = [] } = useItems(versionId);
-  const { data: holdings = [], isSuccess: holdingsOk } = useHoldings();
+  const { data: holdings = [], isSuccess: holdingsOk, isFetching: holdingsFetching } = useHoldings();
   const { data: locations = [] } = useLocations(versionId);
-  const { data: loadout = [] } = useLoadout(ship?.id ?? null);
+  const { data: loadout = [], isFetching: loadoutFetching } = useLoadout(ship?.id ?? null);
   // every ship's links — the equip dialog must not offer a unit that
   // is already equipped on another ship, or worn in the Locker (035)
   const { data: allLoadouts = [] } = useFleetLoadouts();
@@ -86,7 +86,7 @@ export function ShipPage() {
   const { data: blueprints = [] } = useBlueprints(versionId);
   const { data: modifiers = [] } = useSlotModifiers(versionId);
   const { data: properties = [] } = useCraftingProperties(versionId);
-  const { data: slotQualities = [], isSuccess: slotQOk } = useHoldingSlotQualities();
+  const { data: slotQualities = [], isSuccess: slotQOk, isFetching: slotQFetching } = useHoldingSlotQualities();
   const rename = useRenameShip();
   const remove = useRemoveShip();
   const writeOffShip = useWriteOffShip();
@@ -138,9 +138,15 @@ export function ShipPage() {
     }
     return by;
   }, [views, slotQByHolding, blueprints, modifiers, propNames]);
-  // invariants (028): reported once, never changing what renders
+  // invariants (028): reported once, never changing what renders.
+  // Judged only between refetches: an equip re-keys the unit (00050)
+  // and the loadout, the holdings and the slot mixes come back one
+  // at a time — a loadout read against the holdings of a moment ago
+  // is a "missing" link and a mix-less craft for that moment, not a
+  // breach (2026-11-17 and -28, every equip)
   useEffect(() => {
     if (!holdingsOk || !slotQOk || blueprints.length === 0) return;
+    if (holdingsFetching || loadoutFetching || slotQFetching) return;
     const holdingsById = new Map(holdings.map((h) => [h.id, h]));
     const slotted = new Set(modifiers.map((m) => m.blueprint_uuid));
     const bpByOutput = new Map(blueprints.map((b) => [b.output_item_uuid, b]));
@@ -160,7 +166,10 @@ export function ShipPage() {
       });
       if (mix) reportInvariant(mix.name, { key: mix.key, ...mix.ctx });
     }
-  }, [holdingsOk, slotQOk, holdings, loadout, blueprints, modifiers, slotQByHolding, shipId]);
+  }, [
+    holdingsOk, slotQOk, holdingsFetching, loadoutFetching, slotQFetching,
+    holdings, loadout, blueprints, modifiers, slotQByHolding, shipId,
+  ]);
   const aboard = useMemo(() => aboardHoldings(shipId, holdings), [shipId, holdings]);
   const storageLocations = useMemo(() => storageLocationsOf(locations), [locations]);
   // "aboard <ship>" for units parked on other ships, "worn" for gear
@@ -418,7 +427,11 @@ export function ShipPage() {
           items={items}
           itemsByUuid={itemsByUuid}
           locationNames={placeNames}
-          linksByHolding={linksByHolding([...allLoadouts, ...lockerSlots])}
+          // claims are fleet ports and WORN rows; a stowed kit's link
+          // is a preference, not a claim (046)
+          linksByHolding={linksByHolding([
+            ...allLoadouts, ...lockerSlots.filter((s) => s.kit_id === wornKitId),
+          ])}
           busy={equip.isPending}
           onPick={async (pick) => {
             if (pick.restoreStock) {
