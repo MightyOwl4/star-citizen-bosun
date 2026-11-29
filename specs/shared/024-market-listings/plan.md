@@ -14,7 +14,9 @@ the sync connection is the owner and bypasses).
   unit text, currency text, quality int null, price numeric,
   game_version text null, star_system_code text null, seen_on date,
   fetched_at timestamptz default now())` — index `(commodity_uuid,
-  seen_on)`, `(id_listing)`. public read.
+  seen_on)`, `(id_listing)`. RLS, no policy (public read until 00089,
+  2026-11-23 — the raw trail feeds the aggregates, nothing public
+  ever read it).
 - `market_listings (id_listing bigint pk, uex_item_id int,
   commodity_uuid uuid null, id_category int null, user_username text
   null, operation text, unit text, title text, description text null,
