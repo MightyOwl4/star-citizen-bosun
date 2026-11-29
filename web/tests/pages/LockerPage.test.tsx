@@ -68,9 +68,11 @@ vi.mock('@/lib/api/locker', async (importOriginal) => ({
   }),
   useLockerSlots: () => ({
     data: [
-      { kit_id: WORN, slot_key: 'torso', item_uuid: ADP, holding_id: 11, quality: null, updated_at: '' },
-      { kit_id: WORN, slot_key: 'torso/0', item_uuid: KARNA, holding_id: 12, quality: null, updated_at: '' },
-      { kit_id: KIT, slot_key: 'legs', item_uuid: ADP, holding_id: null, quality: null, updated_at: '' },
+      { kit_id: WORN, slot_key: 'torso', item_uuid: ADP, holding_id: 11, quality: null, from_stash: true, updated_at: '' },
+      { kit_id: WORN, slot_key: 'torso/0', item_uuid: KARNA, holding_id: 12, quality: null, from_stash: true, updated_at: '' },
+      { kit_id: KIT, slot_key: 'legs', item_uuid: ADP, holding_id: null, quality: null, from_stash: false, updated_at: '' },
+      // a stash line whose unit left — "away" (046)
+      { kit_id: KIT, slot_key: 'wep_stocked_2', item_uuid: KARNA, holding_id: null, quality: 900, from_stash: true, updated_at: '' },
     ],
     isPending: false,
   }),
@@ -112,12 +114,21 @@ it('renders the worn loadout, its mounts, and the kits rail', () => {
   // the gun's optics rail renders; the magazine rail never does
   expect(screen.getByText('optics')).toBeInTheDocument();
   expect(screen.queryByText(/magazine/i)).toBeNull();
-  // the kit card with its place and count
+  // the kit card with its place and count — the count says how many
+  // stash lines have left, and opens the contents (046)
   expect(screen.getByText('bunker heavy')).toBeInTheDocument();
-  expect(screen.getByText(/Everus Harbor · 1 piece/)).toBeInTheDocument();
+  expect(screen.getByText(/Everus Harbor ·/)).toBeInTheDocument();
+  const count = screen.getByRole('button', { name: '2 pieces · 1 away' });
   expect(screen.getByRole('button', { name: 'Equip' })).toBeInTheDocument();
-  // a non-empty kit offers no "Stow worn here"
-  expect(screen.queryByRole('button', { name: 'Stow worn here' })).toBeNull();
+  // a kit takes worn pieces in part, empty or not
+  expect(screen.getByRole('button', { name: 'Stow worn here…' })).toBeInTheDocument();
+  fireEvent.click(count);
+  const contents = screen.getByRole('dialog');
+  expect(contents).toHaveTextContent('Weapon 1');
+  expect(contents).toHaveTextContent('q900');
+  expect(contents).toHaveTextContent('away');
+  fireEvent.click(screen.getByTitle('close'));
+  expect(screen.queryByRole('dialog')).toBeNull();
 
   // the torso carries the linked Karna: unequip is blocked, change explains
   const torsoRow = screen.getByText('ADP Core').closest('div')!;

@@ -427,7 +427,11 @@ export function ShipPage() {
           items={items}
           itemsByUuid={itemsByUuid}
           locationNames={placeNames}
-          linksByHolding={linksByHolding([...allLoadouts, ...lockerSlots])}
+          // claims are fleet ports and WORN rows; a stowed kit's link
+          // is a preference, not a claim (046)
+          linksByHolding={linksByHolding([
+            ...allLoadouts, ...lockerSlots.filter((s) => s.kit_id === wornKitId),
+          ])}
           busy={equip.isPending}
           onPick={async (pick) => {
             if (pick.restoreStock) {
