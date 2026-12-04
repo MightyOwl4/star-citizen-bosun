@@ -17,7 +17,14 @@ import { holdingsChanged } from '@/lib/api/holdingsMutations';
 import { withChannel, tradeRef } from '@/lib/api/channel';
 import type { BoxSpec } from '@/lib/boxes';
 import type { TransitPick } from '@/lib/logistics';
-import { lineAmount, planCargoDecrements, recordSellPayload, type CargoPick } from '@/lib/trade';
+import {
+  bundleLine,
+  isBundleLine,
+  lineAmount,
+  planCargoDecrements,
+  recordSellPayload,
+  type CargoPick,
+} from '@/lib/trade';
 import { round3 } from '@/lib/quantity';
 import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
@@ -128,10 +135,15 @@ async function insertTrade(
   return created.id;
 }
 
-export type PricedHoldingPick = TransitPick & { unitPrice: number };
-export type PricedCargoPick = CargoPick & { unitPrice: number };
+/** unitPrice null = the pick rides in the bundle, unpriced (047) */
+export type PricedHoldingPick = TransitPick & { unitPrice: number | null };
+export type PricedCargoPick = CargoPick & { unitPrice: number | null };
 
-export type SellInput = TradeHead & { recordedBuild: string } & (
+export type SellInput = TradeHead & {
+  recordedBuild: string;
+  /** the bundle's money when any pick is unpriced (047); null otherwise */
+  bundleTotal: number | null;
+} & (
     | { source: 'location'; locationUuid: string; picks: PricedHoldingPick[] }
     | { source: 'transit'; transit: Transit; picks: PricedCargoPick[] }
   );
@@ -155,21 +167,26 @@ export function useRecordSell() {
               recordedBuild: input.recordedBuild,
             },
             input.picks,
+            input.bundleTotal,
           ),
         );
         if (error) throw new Error(error.message);
         return;
       }
 
-      const lines = input.picks.map((p) => ({
+      const lines: Array<Omit<TradeLineRow, 'id' | 'trade_id'>> = input.picks.map((p) => ({
         material_uuid: p.cargo.material_uuid,
         item_uuid: p.cargo.item_uuid,
         quality: p.cargo.quality,
         quantity: p.take,
         unit: p.cargo.unit,
         unit_price: p.unitPrice,
-        amount: lineAmount(p.take, p.unitPrice),
+        amount: p.unitPrice === null ? null : lineAmount(p.take, p.unitPrice),
       }));
+      // the bundle line carries what the unpriced picks left out (047)
+      if (input.bundleTotal !== null && input.picks.some((p) => p.unitPrice === null)) {
+        lines.push(bundleLine(input.bundleTotal));
+      }
       await insertTrade(
         userId,
         {
@@ -410,6 +427,7 @@ export function useDeleteTrade() {
     mutationFn: async ({ trade, rollback }: { trade: Trade; rollback: boolean }) => {
       if (rollback) {
         for (const l of trade.lines) {
+          if (isBundleLine(l)) continue; // money only, no stock (047)
           if (trade.direction === 'buy') {
             await removeStock(userId, trade, l);
           } else {

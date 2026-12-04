@@ -122,6 +122,10 @@ export function TradeDialog({
   const [transitId, setTransitId] = useState<number | null>(null);
   /** per source-row id: { take, price } as typed */
   const [takes, setTakes] = useState<Record<number, { take: string; price: string }>>({});
+  /** 047: one price for the lot — picked lines may go unpriced, the
+   * bundle total carries their money; never for kiosk sells */
+  const [bundle, setBundle] = useState(false);
+  const [bundleTotal, setBundleTotal] = useState('');
   /** holding id → the boxes chosen to leave (043: the row sells "by box") */
   const [byBox, setByBox] = useState<Record<number, BoxSpec[]>>({});
   // a location row's boxes when they can be picked: SCU, known, not stale
@@ -180,6 +184,9 @@ export function TradeDialog({
     quality: number | null,
     take: number,
   ): string => {
+    // a bundle takes no guesses: a line's price is typed or it is
+    // in the bundle (047)
+    if (bundle) return '';
     // kiosk deals track the terminal economy; player deals land near
     // the UEX player-market bracket averages
     const p = resolveSellPrice(
@@ -272,10 +279,19 @@ export function TradeDialog({
         }),
     [sellRows, takes, perScu],
   );
+  // in a bundle an empty price is "in the bundle", a typed one must
+  // parse; otherwise every picked line needs its price (047)
   const sellInvalid = sellPicks.filter(
-    (p) => !(p.take > 0 && p.take <= p.row.available + 0.005) || p.total === null,
+    (p) =>
+      !(p.take > 0 && p.take <= p.row.available + 0.005) ||
+      (p.total === null && (!bundle || p.priceRaw.trim() !== '')),
   ).length;
-  const sellTotal = sellPicks.reduce((acc, p) => acc + (p.total ?? 0), 0);
+  const bundleNeeded = bundle && sellPicks.some((p) => p.priceRaw.trim() === '');
+  const bundleParsed = parseAuec(bundleTotal);
+  const bundleBad = bundleNeeded && bundleParsed === null;
+  const sellTotal =
+    sellPicks.reduce((acc, p) => acc + (p.total ?? 0), 0) +
+    (bundleNeeded ? (bundleParsed ?? 0) : 0);
 
   // fill one row with its FULL (display-rounded — no 3.639999) amount;
   // typed prices survive, empty ones get the market estimate
@@ -304,6 +320,7 @@ export function TradeDialog({
   const canSell =
     sellPicks.length > 0 &&
     sellInvalid === 0 &&
+    !bundleBad &&
     (source === 'location' ? location !== null : transit !== null) &&
     !busy;
   // why the button is disabled — the form has no mandatory-field marks
@@ -314,35 +331,44 @@ export function TradeDialog({
       : source === 'transit' && transit === null
         ? 'pick a transit to sell from'
         : sellPicks.length === 0
-          ? `fill quantity + ${perScu ? 'price' : 'total'} on at least one row`
-          : null;
+          ? bundle
+            ? 'fill a quantity on at least one row'
+            : `fill quantity + ${perScu ? 'price' : 'total'} on at least one row`
+          : bundleBad && bundleTotal.trim() === ''
+            ? 'type the bundle total'
+            : null;
 
   const submitSell = async () => {
     setBusy(true);
     setError(null);
     try {
+      // an unpriced pick (bundle on, nothing typed) carries null; the
+      // bundle total goes along only when something is unpriced (047)
+      const unitPriceOf = (p: (typeof sellPicks)[number]): number | null =>
+        p.unit ?? (p.total === null ? null : p.total / p.take);
+      const bundleMoney = bundleNeeded ? bundleParsed : null;
       if (source === 'location' && location) {
         const picks: PricedHoldingPick[] = sellPicks.map((p) => ({
           holding: holdings.find((h) => h.id === p.row.id)!,
           take: p.take,
-          unitPrice: p.unit ?? p.total! / p.take,
+          unitPrice: unitPriceOf(p),
           boxes: byBox[p.row.id],
         }));
         if (picks.some((p) => !pickValid(p))) throw new Error('invalid pick');
         await sell.mutateAsync({
           facility, peerHandle: peer.trim(), recordedBuild, source: 'location',
-          locationUuid: location.uuid, picks,
+          locationUuid: location.uuid, picks, bundleTotal: bundleMoney,
         });
       } else if (transit) {
         const picks: PricedCargoPick[] = sellPicks.map((p) => ({
           cargo: transit.cargo.find((c: TransitCargoRow) => c.id === p.row.id)!,
           take: p.take,
-          unitPrice: p.unit ?? p.total! / p.take,
+          unitPrice: unitPriceOf(p),
         }));
         if (picks.some((p) => !cargoPickValid(p))) throw new Error('invalid pick');
         await sell.mutateAsync({
           facility, peerHandle: peer.trim(), recordedBuild, source: 'transit',
-          transit, picks,
+          transit, picks, bundleTotal: bundleMoney,
         });
       }
       onClose();
@@ -583,6 +609,8 @@ export function TradeDialog({
                       ),
                     );
                   }
+                  // the kiosk pays per SCU, one commodity at a time — no bundle (047)
+                  if (f === 'commodity') setBundle(false);
                   // kiosks sell q0 stock, always — lock picked rows in
                   if (mode === 'buy' && f === 'commodity') {
                     setBuyRows((rs) =>
@@ -649,12 +677,38 @@ export function TradeDialog({
               </span>
               <button
                 className={styles.segBtn}
-                title="fill every row: full quantity, market-estimate totals"
+                title={
+                  bundle
+                    ? 'fill every row: full quantity, prices left to the bundle'
+                    : 'fill every row: full quantity, market-estimate totals'
+                }
                 onClick={sellAll}
                 disabled={sellRows.length === 0}
               >
                 Sell all
               </button>
+              {!perScu && (
+                <button
+                  className={bundle ? styles.segActive : styles.segBtn}
+                  aria-pressed={bundle}
+                  title="one price for the lot: lines you leave unpriced ride in the bundle total — no price is invented for them"
+                  onClick={() => {
+                    const next = !bundle;
+                    setBundle(next);
+                    // the prefilled estimates are guesses — a bundle keeps
+                    // only what you type
+                    if (next) {
+                      setTakes((ts) =>
+                        Object.fromEntries(
+                          Object.entries(ts).map(([id, t]) => [id, { ...t, price: '' }]),
+                        ),
+                      );
+                    }
+                  }}
+                >
+                  bundle
+                </button>
+              )}
               {source === 'location' ? (
                 locationPicker(location, setLocation, 'Stock at…')
               ) : (
@@ -713,7 +767,9 @@ export function TradeDialog({
               {[...sellPinned, ...sellVisible].map((r, i) => {
                 const t = takes[r.id] ?? { take: '', price: '' };
                 const badTake = t.take !== '' && !(Number(t.take) > 0 && Number(t.take) <= r.available + 0.005);
-                const badPrice = t.take !== '' && parseAuec(t.price) === null;
+                // in a bundle an empty price is fine ("in bundle"), a typed one must parse
+                const badPrice =
+                  t.take !== '' && parseAuec(t.price) === null && (!bundle || t.price.trim() !== '');
                 const lastPinned =
                   sellPinned.length > 0 && sellVisible.length > 0 && i === sellPinned.length - 1;
                 const specs = pickable(r.id);
@@ -779,13 +835,21 @@ export function TradeDialog({
                     <input
                       className={badPrice ? styles.inputBad : styles.input}
                       placeholder={
-                        perScu ? (r.unit === 'scu' ? 'aUEC/SCU' : 'aUEC each') : 'total aUEC'
+                        perScu
+                          ? r.unit === 'scu'
+                            ? 'aUEC/SCU'
+                            : 'aUEC each'
+                          : bundle
+                            ? 'in bundle'
+                            : 'total aUEC'
                       }
                       inputMode="numeric"
                       title={
                         perScu
                           ? "the kiosk's per-SCU price — its on-screen total can lie (it sums only one box stack)"
-                          : 'what the deal settled at, for this line'
+                          : bundle
+                            ? 'leave empty to let this line ride in the bundle; type a figure only when this line settled on its own'
+                            : 'what the deal settled at, for this line'
                       }
                       value={t.price}
                       onChange={(e) =>
@@ -814,11 +878,24 @@ export function TradeDialog({
                   {sellInvalid} row{sellInvalid > 1 ? 's' : ''} invalid
                 </span>
               )}
+              {bundle && (
+                <input
+                  className={bundleBad && bundleTotal.trim() !== '' ? styles.inputBad : styles.input}
+                  placeholder="bundle total aUEC"
+                  aria-label="bundle total"
+                  inputMode="numeric"
+                  title="what the lot settled at — covers every line left unpriced (0 when the rest was thrown in)"
+                  value={bundleTotal}
+                  onChange={(e) => setBundleTotal(e.target.value)}
+                />
+              )}
               <span className={styles.dealTotal}>
                 {sellTotal > 0 ? `${formatAuec(sellTotal)} aUEC` : ''}
               </span>
               <button className={styles.submit} disabled={!canSell} onClick={() => void submitSell()}>
-                {busy ? 'Recording…' : `Sell ${sellPicks.length} line${sellPicks.length === 1 ? '' : 's'}`}
+                {busy
+                  ? 'Recording…'
+                  : `Sell ${sellPicks.length} line${sellPicks.length === 1 ? '' : 's'}${bundleNeeded ? ' · bundle' : ''}`}
               </button>
             </footer>
           </>

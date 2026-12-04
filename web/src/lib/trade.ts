@@ -387,6 +387,33 @@ export function lineAmount(quantity: number, unitPrice: number): number {
   return Math.round(quantity * unitPrice);
 }
 
+// ---- bundle (047) ----------------------------------------------------
+
+/**
+ * The bundle line: a trade struck as one price for a set carries its
+ * money on one subject-less line, and the goods lines in it carry no
+ * money at all (null price, null amount — their quantity stays exact).
+ * Any split across the pieces would be fiction.
+ */
+export function isBundleLine(l: { material_uuid: string | null; item_uuid: string | null }): boolean {
+  return l.material_uuid === null && l.item_uuid === null;
+}
+
+/** the bundle line as a row to insert (the transit path writes lines
+ * itself; the location path leaves it to record_sell) */
+export function bundleLine(total: number): {
+  material_uuid: null;
+  item_uuid: null;
+  quality: null;
+  quantity: 1;
+  unit: 'count';
+  unit_price: number;
+  amount: number;
+} {
+  const t = Math.round(total);
+  return { material_uuid: null, item_uuid: null, quality: null, quantity: 1, unit: 'count', unit_price: t, amount: t };
+}
+
 export interface SellHead {
   facility: 'commodity' | 'uex' | 'discord';
   peerHandle: string;
@@ -394,19 +421,23 @@ export interface SellHead {
   recordedBuild: string;
 }
 
-/** the record_sell(p_head, p_lines) call (00083) for a sell from a
- * location, one transaction: the server copies each holding's identity
- * into the line, keeps the boxes handed over and shrinks the origin */
+/** the record_sell(p_head, p_lines) call (00083, 00092) for a sell
+ * from a location, one transaction: the server copies each holding's
+ * identity into the line, keeps the boxes handed over, shrinks the
+ * origin, and adds the bundle line when `bundleTotal` covers unpriced
+ * picks (unit_price null) */
 export function recordSellPayload(
   head: SellHead,
-  picks: ReadonlyArray<TransitPick & { unitPrice: number }>,
-): { p_head: Record<string, string>; p_lines: Array<Record<string, unknown>> } {
+  picks: ReadonlyArray<TransitPick & { unitPrice: number | null }>,
+  bundleTotal: number | null = null,
+): { p_head: Record<string, string | number>; p_lines: Array<Record<string, unknown>> } {
   return {
     p_head: {
       facility: head.facility,
       peer_handle: head.peerHandle,
       location_uuid: head.locationUuid,
       recorded_build: head.recordedBuild,
+      ...(bundleTotal !== null ? { bundle_total: Math.round(bundleTotal) } : {}),
     },
     p_lines: picks.map((p) => ({
       holding_id: p.holding.id,
@@ -460,10 +491,13 @@ export function filterTradeLog<
     if (f.direction != null && t.direction !== f.direction) continue;
     if (f.location != null && t.location_uuid !== f.location) continue;
     if (subjects.size > 0) {
-      const lines = t.lines.filter(
+      const goods = t.lines.filter(
         (l) => subjects.has(l.material_uuid ?? '') || subjects.has(l.item_uuid ?? ''),
       );
-      if (lines.length === 0) continue;
+      if (goods.length === 0) continue;
+      // a bundle line rides along: it is the only money a bundled
+      // deal's goods brought (047)
+      const lines = t.lines.filter((l) => goods.includes(l) || isBundleLine(l));
       out.push({ ...t, lines });
     } else {
       out.push(t);
@@ -497,7 +531,7 @@ export function peerAliases(
 export interface BalanceTrade {
   direction: 'buy' | 'sell';
   recorded_build: string;
-  lines: Array<{ amount: number }>;
+  lines: Array<{ amount: number | null }>;
 }
 
 /** The patch a trade belongs to — mixed stamps ("4.10" typed on patch
@@ -518,7 +552,8 @@ export function tradeBalances(trades: BalanceTrade[]): {
   const perPatch = new Map<string, number>();
   let total = 0;
   for (const t of trades) {
-    const sum = t.lines.reduce((acc, l) => acc + Number(l.amount), 0);
+    // an unpriced line (in a bundle, 047) counts nothing of its own
+    const sum = t.lines.reduce((acc, l) => acc + Number(l.amount ?? 0), 0);
     const signed = t.direction === 'sell' ? sum : -sum;
     total += signed;
     const patch = tradePatch(t.recorded_build);

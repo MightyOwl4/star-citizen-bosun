@@ -2,11 +2,14 @@ import { uexBracketFor } from '@/lib/quality';
 import {
   assessHoldings,
   buildPriceBook,
+  bundleLine,
   cargoPickValid,
+  isBundleLine,
   lineAmount,
   filterTradeLog,
   peerAliases,
   planCargoDecrements,
+  recordSellPayload,
   resolveBuyPrice,
   resolveSellPrice,
   tradeBalances,
@@ -462,5 +465,54 @@ describe('estimates (024)', () => {
     expect(rep.get(7)).toEqual({ quality: 999, fromEstimate: true });
     expect(rep.get(6)).toEqual({ quality: 998, fromEstimate: false }); // bracket 7 average
     expect(rep.get(2)).toBeUndefined();
+  });
+});
+
+describe('bundle (047)', () => {
+  const HOLDING = {
+    id: 7, user_id: 'u', material_uuid: STILERON, item_uuid: null, location_uuid: 'loc',
+    quality: 958, quantity: 1, unit: 'scu', recorded_build: '4.10', updated_at: '',
+  } as unknown as HoldingRow;
+
+  it('a bundle line has no subject; the builder rounds to whole aUEC', () => {
+    expect(isBundleLine({ material_uuid: null, item_uuid: null })).toBe(true);
+    expect(isBundleLine({ material_uuid: STILERON, item_uuid: null })).toBe(false);
+    expect(bundleLine(9_500_000.4)).toEqual({
+      material_uuid: null, item_uuid: null, quality: null, quantity: 1, unit: 'count',
+      unit_price: 9_500_000, amount: 9_500_000,
+    });
+  });
+
+  it('the resource filter keeps the bundle line with the goods it covered', () => {
+    const bundle = { material_uuid: null, item_uuid: null };
+    const trades = [
+      {
+        facility: 'uex', traded_at: '2026-12-04T12:00:00Z', location_uuid: 'loc' as string | null,
+        lines: [{ material_uuid: STILERON, item_uuid: null }, { material_uuid: null, item_uuid: GEM_ITEM }, bundle],
+      },
+    ];
+    const got = filterTradeLog(trades, { from: null, to: null, facility: null, subjects: [STILERON] });
+    expect(got[0].lines).toEqual([{ material_uuid: STILERON, item_uuid: null }, bundle]);
+    // a subject not in the deal: the bundle alone never matches
+    expect(
+      filterTradeLog(trades, { from: null, to: null, facility: null, subjects: ['nope'] }),
+    ).toEqual([]);
+  });
+
+  it('balances count an unpriced line as nothing of its own', () => {
+    const { total } = tradeBalances([
+      { direction: 'sell', recorded_build: '4.10', lines: [{ amount: null }, { amount: null }, { amount: 40_000_000 }] },
+    ]);
+    expect(total).toBe(40_000_000);
+  });
+
+  it('recordSellPayload carries null unit prices and the bundle total only when given', () => {
+    const head = { facility: 'uex' as const, peerHandle: 'p', locationUuid: 'loc', recordedBuild: '4.10' };
+    const picks = [{ holding: HOLDING, take: 1, unitPrice: null }];
+    expect(recordSellPayload(head, picks, 40_000_000)).toEqual({
+      p_head: { facility: 'uex', peer_handle: 'p', location_uuid: 'loc', recorded_build: '4.10', bundle_total: 40_000_000 },
+      p_lines: [{ holding_id: 7, quantity: 1, unit_price: null }],
+    });
+    expect(recordSellPayload(head, [{ holding: HOLDING, take: 1, unitPrice: 2 }]).p_head).not.toHaveProperty('bundle_total');
   });
 });
