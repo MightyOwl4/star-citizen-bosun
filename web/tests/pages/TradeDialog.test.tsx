@@ -165,3 +165,27 @@ it('buy: a flat commodity locks to q0 whatever the facility', () => {
   expect(q).toBeDisabled();
   expect(q).toHaveValue('0');
 });
+
+it('sell: bundle (047) — unpriced lines pass, the lot total is required, the payload carries nulls + the total; the kiosk has no switch', () => {
+  mount('sell');
+  // kiosk: no bundle
+  expect(screen.queryByRole('button', { name: 'bundle' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'uex' }));
+  fireEvent.click(screen.getByRole('button', { name: 'bundle' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Stock at…' }));
+  // the full agricium stock, no price typed — "in bundle"
+  fireEvent.click(screen.getByRole('button', { name: '2 SCU' }));
+  expect(screen.getAllByPlaceholderText('in bundle')[0]).toHaveValue('');
+  expect(screen.queryByText(/invalid/)).toBeNull();
+  const submit = screen.getByRole('button', { name: 'Sell 1 line · bundle' });
+  expect(submit).toBeDisabled();
+  expect(screen.getByText('type the bundle total')).toBeInTheDocument();
+
+  fireEvent.change(screen.getByLabelText('bundle total'), { target: { value: '9.5M' } });
+  expect(submit).toBeEnabled();
+  fireEvent.click(submit);
+  expect(sellSpy).toHaveBeenCalledTimes(1);
+  const input = sellSpy.mock.calls[0][0];
+  expect(input.bundleTotal).toBe(9_500_000);
+  expect(input.picks.map((p: { unitPrice: number | null; take: number }) => [p.take, p.unitPrice])).toEqual([[2, null]]);
+});

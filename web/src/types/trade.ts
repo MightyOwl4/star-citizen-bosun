@@ -45,10 +45,11 @@ export interface TradeLineRow {
   quality: number | null;
   quantity: number;
   unit: 'scu' | 'count';
-  /** aUEC per unit */
-  unit_price: number;
-  /** line total as dealt */
-  amount: number;
+  /** aUEC per unit — null with `amount`: the line rode in a bundle
+   * (047), no price of its own was agreed */
+  unit_price: number | null;
+  /** line total as dealt (aUEC, never the quantity); null in a bundle */
+  amount: number | null;
 }
 
 /** the boxes a sell line handed over (043, 00083) */

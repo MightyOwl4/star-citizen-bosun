@@ -11,7 +11,7 @@ import { BoxesStrip } from '@/components/EditHoldingsDialog/BoxGlyphs';
 import { Segmented } from '@/components/Segmented/Segmented';
 import { formatAuec } from '@/lib/auec';
 import { useDeleteTrade, useTrades, type Trade } from '@/lib/api/trade';
-import { filterTradeLog, peerAliases, tradeBalances, tradePatch } from '@/lib/trade';
+import { filterTradeLog, isBundleLine, peerAliases, tradeBalances, tradePatch } from '@/lib/trade';
 import { displayMaterialName } from '@/lib/elementCodes';
 import { fuzzyFilter } from '@/lib/fuzzy';
 import type { ItemRow, LocationRow, MaterialRow } from '@/types/crafting';
@@ -81,7 +81,7 @@ export function TradeLogView({
     const seen = new Map<string, string>();
     for (const t of trades) {
       for (const l of t.lines) {
-        const uuid = l.material_uuid ?? l.item_uuid;
+        const uuid = l.material_uuid ?? l.item_uuid; // a bundle line has none (047)
         if (uuid && !seen.has(uuid)) seen.set(uuid, lineName(l));
       }
     }
@@ -116,7 +116,7 @@ export function TradeLogView({
     () => filterTradeLog(trades, { from, to, facility, direction, subjects, location: loc }),
     [trades, from, to, facility, direction, subjects, loc],
   );
-  const total = (t: Trade) => t.lines.reduce((acc, l) => acc + Number(l.amount), 0);
+  const total = (t: Trade) => t.lines.reduce((acc, l) => acc + Number(l.amount ?? 0), 0);
   const balances = useMemo(() => tradeBalances(filtered), [filtered]);
   // patch demarcation: separators render at every patch boundary in
   // the time-ordered flow, each carrying that patch's subtotal over
@@ -325,22 +325,41 @@ export function TradeLogView({
             )}
           </div>
           <div className={styles.lines}>
-            {t.lines.map((l) => (
-              <span key={l.id} className={styles.lineChip}>
-                {lineName(l)}
-                {l.quality !== null && <span className={styles.q}>q{l.quality}</span>}
-                <span className={styles.qty}>
-                  {l.unit === 'scu' ? `${Number(l.quantity)} SCU` : `×${Number(l.quantity)}`}
+            {t.lines.map((l) =>
+              isBundleLine(l) ? (
+                // 047: the lot's money on its own chip — the goods it
+                // covers carry no price of their own
+                <span
+                  key={l.id}
+                  className={styles.bundleChip}
+                  title="one price for the lot — the lines marked 'in bundle' settled together at this figure"
+                >
+                  bundle
+                  <span className={styles.amount}>{formatAuec(Number(l.amount))}</span>
                 </span>
-                {l.boxes.length > 0 && (
-                  <span className={styles.lineBoxes}>
-                    <BoxesStrip boxes={l.boxes} />
+              ) : (
+                <span key={l.id} className={styles.lineChip}>
+                  {lineName(l)}
+                  {l.quality !== null && <span className={styles.q}>q{l.quality}</span>}
+                  <span className={styles.qty}>
+                    {l.unit === 'scu' ? `${Number(l.quantity)} SCU` : `×${Number(l.quantity)}`}
                   </span>
-                )}
-                <span className={styles.unitPrice}>@{formatAuec(Number(l.unit_price))}</span>
-                <span className={styles.amount}>{formatAuec(Number(l.amount))}</span>
-              </span>
-            ))}
+                  {l.boxes.length > 0 && (
+                    <span className={styles.lineBoxes}>
+                      <BoxesStrip boxes={l.boxes} />
+                    </span>
+                  )}
+                  {l.unit_price === null || l.amount === null ? (
+                    <span className={styles.inBundle}>in bundle</span>
+                  ) : (
+                    <>
+                      <span className={styles.unitPrice}>@{formatAuec(Number(l.unit_price))}</span>
+                      <span className={styles.amount}>{formatAuec(Number(l.amount))}</span>
+                    </>
+                  )}
+                </span>
+              ),
+            )}
           </div>
         </div>
         </Fragment>
