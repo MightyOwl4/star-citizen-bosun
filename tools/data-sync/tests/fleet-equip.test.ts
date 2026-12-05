@@ -59,13 +59,14 @@ const holdingAt = async (locationUuid: string, quality: number, qty = 1, itemUui
     )
   ).rows[0].id as number;
 
-/** every laser/module unit the user holds: where, which quality, how many */
+/** every unit the user holds — where ('ship' or 'loc'), which quality,
+ * how many — in an order no random uuid can shuffle */
 const stock = async () =>
   (
     await pool.query(
-      `select location_uuid as at, quality, quantity::int as n from holdings
-        where user_id = $1 order by quality, location_uuid`,
-      [TEST_USER],
+      `select case when location_uuid = $2 then 'ship' else 'loc' end as at, quality, quantity::int as n
+         from holdings where user_id = $1 order by quality, 1`,
+      [TEST_USER, ship],
     )
   ).rows;
 
@@ -107,8 +108,8 @@ describe('equip_port (00093)', () => {
     await equip('97', LASER, h);
     expect(await ports()).toEqual([{ slot_key: '97', item_uuid: LASER, quality: 840, at: ship }]);
     expect(await stock()).toEqual([
-      { at: LOC, quality: 840, n: 1 },
-      { at: ship, quality: 840, n: 1 },
+      { at: 'loc', quality: 840, n: 1 },
+      { at: 'ship', quality: 840, n: 1 },
     ]);
   });
 
@@ -118,8 +119,8 @@ describe('equip_port (00093)', () => {
     expect(await ports()).toEqual([{ slot_key: '97', item_uuid: LASER, quality: 840, at: ship }]);
     // nothing stranded aboard: the q688 is back at the location
     expect(await stock()).toEqual([
-      { at: LOC, quality: 688, n: 1 },
-      { at: ship, quality: 840, n: 1 },
+      { at: 'loc', quality: 688, n: 1 },
+      { at: 'ship', quality: 840, n: 1 },
     ]);
   });
 
@@ -128,8 +129,8 @@ describe('equip_port (00093)', () => {
     await equip('97', LASER, await holdingAt(LOC, 840));
     expect(await ports()).toEqual([{ slot_key: '97', item_uuid: LASER, quality: 840, at: ship }]);
     expect(await stock()).toEqual([
-      { at: LOC, quality: 840, n: 1 },
-      { at: ship, quality: 840, n: 1 },
+      { at: 'loc', quality: 840, n: 1 },
+      { at: 'ship', quality: 840, n: 1 },
     ]);
   });
 
@@ -143,9 +144,9 @@ describe('equip_port (00093)', () => {
       { slot_key: '97', item_uuid: LASER, quality: 840, at: ship },
     ]);
     expect(await stock()).toEqual([
-      { at: LOC, quality: 688, n: 1 },
-      { at: ship, quality: 688, n: 1 },
-      { at: ship, quality: 840, n: 1 },
+      { at: 'loc', quality: 688, n: 1 },
+      { at: 'ship', quality: 688, n: 1 },
+      { at: 'ship', quality: 840, n: 1 },
     ]);
   });
 

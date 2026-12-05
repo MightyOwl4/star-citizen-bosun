@@ -198,7 +198,7 @@ export function EquipDialog({
           <span className={base.footLeft}>
             <span className={base.tip}>
               {displaced
-                ? `a stash pick swaps: the ${displaced.name} lands where the new part came from. Stock, library and already-aboard picks have no such place — unequip first`
+                ? `a stash pick swaps: the ${displaced.name} lands where the new part came from. Picks with no origin (stock, library, ${aboardLabel}) have no such place — unequip first`
                 : tip}
             </span>
           </span>

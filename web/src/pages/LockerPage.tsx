@@ -713,14 +713,13 @@ export function LockerPage() {
           busy={equip.isPending}
           aboardLabel="already worn"
           noun="slot"
+          swapsLinked
           tip="stash picks move the unit onto your character and link it; library picks are loose — nothing tracked"
           onPick={async (pick) => {
             await equip.mutateAsync({
               slotKey: equipSlot.slot.key,
               itemUuid: pick.item!.uuid,
-              quality: pick.holding?.quality ?? null,
               fromHoldingId: pick.holding?.id,
-              alreadyWorn: pick.aboard === true,
             });
             setEquipSlot(null);
           }}

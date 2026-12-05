@@ -67,34 +67,15 @@ export function useLockerSlots() {
   });
 }
 
-/** the worn kit's id, creating the header on first use; the partial
- * unique index makes the create race-safe — on conflict, re-select */
-async function ensureWornKit(userId: string): Promise<string> {
-  const existing = unwrap<{ id: string }[]>(
-    await supabase.from('locker_kits').select('id').eq('user_id', userId).is('location_uuid', null),
-  );
-  if (existing[0]) return existing[0].id;
-  const inserted = await supabase
-    .from('locker_kits')
-    .insert({ user_id: userId, location_uuid: null, name: '' })
-    .select('id');
-  if (inserted.error) {
-    if (inserted.error.code === '23505') {
-      const again = unwrap<{ id: string }[]>(
-        await supabase.from('locker_kits').select('id').eq('user_id', userId).is('location_uuid', null),
-      );
-      if (again[0]) return again[0].id;
-    }
-    throw new Error(inserted.error.message);
-  }
-  return inserted.data![0].id;
-}
-
 /**
- * Equip a gear slot on the worn loadout. From Stash: one unit moves
- * onto the worn kit id and the row links it. Loose: just the catalog
- * item. Children of the slot are dropped first — swapping a torso
- * must not leave its old mounts' rows dangling under the new piece.
+ * Equip a gear slot on the worn loadout, server-side and whole
+ * (equip_gear_slot, 00094). From Stash: one unit moves onto the worn
+ * kit id and the row links it; a stash piece it replaces lands where
+ * the incoming unit came from. Loose: just the catalog item. A
+ * replacement with no origin — a library pick, a unit already worn —
+ * is refused while a stash piece sits on the slot: unequip first.
+ * The slot's children go — swapping a torso must not leave its old
+ * mounts' rows dangling under the new piece.
  */
 export function useEquipGearSlot() {
   const userId = currentUserId();
@@ -103,44 +84,19 @@ export function useEquipGearSlot() {
     mutationFn: async (input: {
       slotKey: string;
       itemUuid: string;
-      quality: number | null;
-      /** the Stash holding to draw one unit from; omitted = loose */
+      /** the Stash holding to draw one unit from (worn already or
+       * not — the server reads where it sits); omitted = loose */
       fromHoldingId?: number;
-      /** the unit already sits at worn — link it, move nothing */
-      alreadyWorn?: boolean;
     }) => {
-      const wornId = await ensureWornKit(userId);
-      let holdingId: number | null = null;
-      if (input.fromHoldingId !== undefined) {
-        holdingId = input.alreadyWorn
-          ? input.fromHoldingId
-          : await moveHolding(input.fromHoldingId, 1, wornId);
-      }
-      unwrap(
-        await supabase
-          .from('locker_slots')
-          .delete()
-          .eq('kit_id', wornId)
-          .like('slot_key', `${input.slotKey}/%`)
-          .select('kit_id'),
+      const { error } = await withChannel(
+        supabase.rpc('equip_gear_slot', {
+          p_slot_key: input.slotKey,
+          p_item_uuid: input.itemUuid,
+          p_from_holding_id: input.fromHoldingId ?? null,
+        }),
+        { channel: 'equip' },
       );
-      unwrap(
-        await supabase
-          .from('locker_slots')
-          .upsert(
-            {
-              kit_id: wornId,
-              slot_key: input.slotKey,
-              item_uuid: input.itemUuid,
-              holding_id: holdingId,
-              quality: input.quality,
-              from_stash: holdingId !== null,
-              updated_at: new Date().toISOString(),
-            },
-            { onConflict: 'kit_id,slot_key' },
-          )
-          .select('kit_id'),
-      );
+      if (error) throw new Error(error.message);
     },
     onSuccess: (_r, input) => {
       void qc.invalidateQueries({ queryKey: queryKeys.locker.kits(userId) });
