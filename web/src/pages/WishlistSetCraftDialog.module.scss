@@ -49,3 +49,27 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+// how many suits this run crafts
+.units {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+}
+
+.unitBtn {
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-1);
+  color: inherit;
+  cursor: pointer;
+  padding: 0 7px;
+  font: inherit;
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+}

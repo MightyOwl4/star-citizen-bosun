@@ -1,6 +1,7 @@
 /**
- * Integration tests for migration 00095 (048): craft_set — the pieces
- * of a wishlist set crafted together, uniformly, whole or not at all.
+ * Integration tests for migrations 00095 + 00096 (048): craft_set —
+ * the pieces of a wishlist set crafted together (one suit or several),
+ * uniformly, whole or not at all.
  * Runs in its own isolated pg database.
  */
 import { fileURLToPath } from 'node:url';
@@ -58,11 +59,11 @@ const mat = async (materialUuid: string, quality: number, qty: number, locationU
     )
   ).rows[0].id as number;
 
-const wish = async (blueprintUuid: string, setGroup: string | null, user = TEST_USER) =>
+const wish = async (blueprintUuid: string, setGroup: string | null, user = TEST_USER, count = 1) =>
   (
     await pool.query(
-      `insert into wishlist_entries (user_id, blueprint_uuid, set_group) values ($1, $2, $3) returning id`,
-      [user, blueprintUuid, setGroup],
+      `insert into wishlist_entries (user_id, blueprint_uuid, set_group, count) values ($1, $2, $3, $4) returning id`,
+      [user, blueprintUuid, setGroup, count],
     )
   ).rows[0].id as number;
 
@@ -129,7 +130,7 @@ const state = async () => ({
     .rows[0].n as number,
 });
 
-describe('craft_set (00095)', () => {
+describe('craft_set (00095, 00096)', () => {
   it('crafts every piece from one quality per slot, logs each, +1s each entry', async () => {
     const a = await mat(MAT_A, 900, 5);
     const b = await mat(MAT_B, 800, 2);
@@ -152,6 +153,25 @@ describe('craft_set (00095)', () => {
     // the blueprint on the log comes from each piece's entry
     const bps = await pool.query('select blueprint_uuid from craft_log where user_id = $1 order by id', [TEST_USER]);
     expect(bps.rows.map((r) => r.blueprint_uuid)).toEqual([BP_HELMET, BP_CORE]);
+  });
+
+  it('crafts two suits in one run — each piece twice, from the same one quality', async () => {
+    const a = await mat(MAT_A, 900, 6);
+    const b = await mat(MAT_B, 800, 4);
+    const helmet = await wish(BP_HELMET, SET, TEST_USER, 2);
+    const core = await wish(BP_CORE, SET, TEST_USER, 3);
+    const h = () => piece(HELMET, helmet, 900, 800, [{ holding_id: a, take: 1 }, { holding_id: b, take: 0.5 }]);
+    const c = () => piece(CORE, core, 900, 800, [{ holding_id: a, take: 2 }, { holding_id: b, take: 1.5 }]);
+    expect(await craftSet([h(), c(), h(), c()])).toBe(4);
+    expect(await state()).toEqual({
+      mats: [], // both piles used up exactly
+      products: [
+        { item: HELMET, q: 850, n: 2 },
+        { item: CORE, q: 850, n: 2 },
+      ],
+      crafted: [2, 2],
+      logged: 4,
+    });
   });
 
   describe('refuses, and nothing changes', () => {
@@ -180,8 +200,24 @@ describe('craft_set (00095)', () => {
 
     it('a single piece', () => refused([good(HELMET, helmet)], /two or more pieces/));
 
-    it('the same entry twice', () =>
-      refused([good(HELMET, helmet), good(CORE, helmet)], /its own wishlist entry/));
+    it('one entry named twice is still a single piece', () =>
+      refused([good(HELMET, helmet), good(CORE, helmet)], /two or more pieces/));
+
+    it('one piece more often than the other', () =>
+      refused([good(HELMET, helmet), good(CORE, core), good(HELMET, helmet)], /same number of times/));
+
+    it('more suits than a piece still wants', () =>
+      refused(
+        [good(HELMET, helmet), good(CORE, core), good(HELMET, helmet), good(CORE, core)],
+        /does not want that many/,
+      ));
+
+    it('more than six suits', async () => {
+      await pool.query('update wishlist_entries set count = 7 where id = any($1::bigint[])', [[helmet, core]]);
+      before = await state();
+      const seven = Array.from({ length: 7 }, () => [good(HELMET, helmet), good(CORE, core)]).flat();
+      await refused(seven, /six suits at most/);
+    });
 
     it('a slot at a different quality on one piece', () =>
       refused(

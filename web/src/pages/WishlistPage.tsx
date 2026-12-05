@@ -693,7 +693,7 @@ function SetBlock({
           </button>
           <button
             className={styles.setAction}
-            title="craft one of every piece — only out of the same materials at the same exact qualities; opens the plan first"
+            title="craft every piece, one suit or several — only out of the same materials at the same exact qualities; opens the plan first"
             onClick={onCraft}
           >
             Craft set
