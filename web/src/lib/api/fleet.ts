@@ -8,6 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
 import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
+import { withChannel } from '@/lib/api/channel';
 import { holdingsChanged, moveHolding } from '@/lib/api/holdingsMutations';
 import type { VehicleRow } from '@/types/crafting';
 
@@ -165,10 +166,12 @@ export function useFleetLoadouts() {
 }
 
 /**
- * Equip a port. From Stash: one unit of the holding moves aboard
- * (`move_holding` → location = ship id) and the row links the aboard
- * holding. Loose: just the catalog item. A previously linked unit on
- * that port is moved back first when `previousDestination` says where.
+ * Equip a port, server-side and whole (equip_port, 00093). From Stash:
+ * one unit of the holding moves aboard and the row links it; a stash
+ * part it replaces lands where the incoming unit came from. Loose:
+ * just the catalog item. A replacement with no origin — a library
+ * pick, the stock part, a unit already aboard — is refused while a
+ * stash part sits on the port: unequip first.
  */
 export function useEquipPort() {
   const userId = currentUserId();
@@ -178,47 +181,30 @@ export function useEquipPort() {
       shipId: string;
       slotKey: string;
       itemUuid: string;
-      quality: number | null;
-      /** the Stash holding to draw one unit from; omitted = loose */
+      /** the Stash holding to draw one unit from (aboard already or
+       * not — the server reads where it sits); omitted = loose */
       fromHoldingId?: number;
-      /** the holding already sits on the ship — link it, move nothing */
-      alreadyAboard?: boolean;
       /** put the hull's stock part back: the row goes away (030) */
       restoreStock?: boolean;
     }) => {
       if (input.restoreStock) {
-        unwrap(
-          await supabase
-            .from('fleet_loadout')
-            .delete()
-            .eq('ship_id', input.shipId)
-            .or(`slot_key.eq.${input.slotKey},slot_key.like.${input.slotKey}/%`)
-            .select('ship_id'),
-        );
+        const { error } = await supabase.rpc('restore_stock_port', {
+          p_ship_id: input.shipId,
+          p_slot_key: input.slotKey,
+        });
+        if (error) throw new Error(error.message);
         return;
       }
-      let holdingId: number | null = null;
-      if (input.fromHoldingId !== undefined) {
-        holdingId = input.alreadyAboard
-          ? input.fromHoldingId
-          : await moveHolding(input.fromHoldingId, 1, input.shipId);
-      }
-      unwrap(
-        await supabase
-          .from('fleet_loadout')
-          .upsert(
-            {
-              ship_id: input.shipId,
-              slot_key: input.slotKey,
-              item_uuid: input.itemUuid,
-              holding_id: holdingId,
-              quality: input.quality,
-              updated_at: new Date().toISOString(),
-            },
-            { onConflict: 'ship_id,slot_key' },
-          )
-          .select('ship_id'),
+      const { error } = await withChannel(
+        supabase.rpc('equip_port', {
+          p_ship_id: input.shipId,
+          p_slot_key: input.slotKey,
+          p_item_uuid: input.itemUuid,
+          p_from_holding_id: input.fromHoldingId ?? null,
+        }),
+        { channel: 'equip' },
       );
+      if (error) throw new Error(error.message);
     },
     onSuccess: (_r, input) => {
       void qc.invalidateQueries({ queryKey: queryKeys.fleetLoadout(userId, input.shipId) });

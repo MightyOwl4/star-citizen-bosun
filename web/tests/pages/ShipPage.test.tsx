@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { ShipPage } from '@/pages/ShipPage';
@@ -97,4 +97,15 @@ it('renders hero, header, base stats and the loadout; removal waits for the part
   expect(remove).toBeEnabled();
   fireEvent.click(remove);
   expect(screen.getByRole('alertdialog')).toHaveTextContent(/1 part from your stash is still aboard/);
+});
+
+it('equipping over a stash part: picks with no place for it to land wait for an unequip (00093)', () => {
+  render(<ShipPage />, { wrapper });
+  fireEvent.click(screen.getByRole('button', { name: 'Change…' }));
+  const dialog = screen.getByRole('dialog');
+  // stock and library picks are loose — the linked FR-66 could not land anywhere
+  const blocked = within(dialog).getAllByTitle(/unequip the FR-66 first/);
+  expect(blocked.length).toBeGreaterThanOrEqual(2);
+  for (const b of blocked) expect(b).toBeDisabled();
+  expect(dialog).toHaveTextContent(/the FR-66 lands where the new part came from/);
 });
