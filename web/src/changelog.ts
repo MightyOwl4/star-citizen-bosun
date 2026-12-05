@@ -24,6 +24,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.18.0',
+    date: '2026-12-05',
+    title: 'The whole suit',
+    sections: [
+      {
+        heading: 'Wishlist',
+        items: [
+          'Armor pieces wished together from an item\'s crafting page now stay a set: a rule header sits over them with the set\'s name and its own controls, and the pieces keep their full width and every control of their own. Sets you fanned out before show up linked too — nothing to redo.',
+          'Craft set makes one of every open piece in a single go, and only uniformly: each slot is filled from one exact quality that covers the whole set, the same material and quality in every piece, at one location. The dialog offers the qualities that qualify (a pick outside the wish is marked and yours to make) or says which slot falls short and by how much. Whole or not at all — blends stay with the per-piece craft.',
+          'A set is counted on its header: the quantity there is written to every piece, and the pieces\' own counters are switched off while they belong to it. A set whose pieces already differ shows the range and is levelled by the first press.',
+          'A set moves as one — the header arrows carry the block, a piece\'s arrows reorder it among its siblings, and changing the tier on any piece takes the whole set along. Remove clears every piece after asking, Break up cuts the link and leaves the pieces as ordinary entries, and "out" on a piece lets just that one go.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.17.2',
     date: '2026-12-05',
     title: 'A fair swap',

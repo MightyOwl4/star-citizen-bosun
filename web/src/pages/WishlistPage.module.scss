@@ -569,3 +569,154 @@
 
 // full-page gate while the allocation inputs load — one paint, no waves
 
+
+// ---- sets (048): a rule header over full-width pieces ------------------
+// no wrapper box — the header's tick + fading hairline opens the set,
+// the pieces' accent edge and tighter stack hold it together, and the
+// normal gap after the last piece closes it
+.setBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-block: var(--space-2);
+}
+
+.setHead {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 1.6rem;
+
+  // tick, then the hairline fading out across the span
+  &::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 50%;
+    height: 2px;
+    background: linear-gradient(
+      to right,
+      var(--accent) 0,
+      var(--accent) 1.25rem,
+      color-mix(in srgb, var(--accent) 45%, transparent) 1.25rem,
+      color-mix(in srgb, var(--accent) 20%, transparent) 55%,
+      var(--border)
+    );
+  }
+}
+
+.setLabel {
+  @include mixins.section-label;
+
+  position: relative;
+  margin-inline-start: 1.75rem;
+  padding-inline: var(--space-2);
+  background: var(--bg);
+  color: var(--accent);
+}
+
+.setActions {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-inline-end: var(--space-3);
+  padding-inline: var(--space-2);
+  background: var(--bg);
+}
+
+// a piece's own counter: shown, not usable — the set header counts
+.counterOff {
+  opacity: 0.45;
+}
+
+.setCounter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-inline-end: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: var(--accent);
+}
+
+.setAction,
+.setActionDanger {
+  @include mixins.section-label;
+
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  padding: 2px 6px;
+
+  &:hover {
+    color: var(--accent);
+  }
+}
+
+.setActionDanger:hover {
+  color: var(--danger);
+}
+
+// recolours the panel's own left border — the card loses no width
+.cardInSet {
+  border-inline-start-color: var(--accent);
+}
+
+.confirmOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 55%);
+}
+
+.confirmDialog {
+  @include mixins.panel;
+
+  width: min(26rem, 90vw);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.confirmTitle {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.confirmText {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.confirmList {
+  margin: 0;
+  padding-inline-start: var(--space-4);
+  font-size: 0.9rem;
+}
+
+.confirmFoot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.confirmDanger {
+  background: transparent;
+  border: 1px solid var(--danger);
+  color: var(--danger);
+  border-radius: var(--radius-1);
+  padding: 4px 10px;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+}
