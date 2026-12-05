@@ -1,0 +1,51 @@
+// the set craft dialog (048) borrows the per-piece dialog's grid and
+// chips; only what is its own lives here
+
+.rule {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+
+.offWish {
+  margin-inline-start: 4px;
+  color: var(--warning);
+  font-size: 0.7rem;
+}
+
+.hint {
+  align-self: center;
+  color: var(--warning);
+  font-size: 0.78rem;
+}
+
+.short {
+  grid-column: 1 / -1;
+  color: var(--warning);
+  font-size: 0.8rem;
+  padding-bottom: var(--space-1);
+}
+
+.pieces {
+  list-style: none;
+  margin: 0;
+  padding: var(--space-2) 0 0;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.88rem;
+}
+
+.piece {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.pieceName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

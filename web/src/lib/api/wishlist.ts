@@ -7,6 +7,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
 import { fetchAllPages } from '@/lib/api/paging';
+import { holdingsChanged } from '@/lib/api/holdingsMutations';
 import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
 import type { PresetValue } from '@/lib/api/presets';
@@ -273,3 +274,144 @@ export function useSetWishlistOffset() {
   });
 }
 
+
+// ---- sets (048) --------------------------------------------------------
+
+/** Remove every OPEN piece of a set. Fulfilled pieces are records and
+ * stay in "Crafted"; presets are kept. One statement. */
+export function useRemoveSet() {
+  const userId = currentUserId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { setGroup: string; entryIds: number[] }) => {
+      unwrap(
+        await supabase
+          .from('wishlist_entries')
+          .delete()
+          .eq('set_group', input.setGroup)
+          .in('id', input.entryIds)
+          .select('id'),
+      );
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.wishlist(userId) }),
+  });
+}
+
+/** Break up a set: the link goes, every piece stays as a stand-alone
+ * entry. One statement — archived and fulfilled pieces let go too. */
+export function useBreakUpSet() {
+  const userId = currentUserId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (setGroup: string) => {
+      unwrap(
+        await supabase
+          .from('wishlist_entries')
+          .update({ set_group: null })
+          .eq('user_id', userId)
+          .eq('set_group', setGroup)
+          .select('id'),
+      );
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.wishlist(userId) }),
+  });
+}
+
+/** Take one piece out of its set; it stays on the wishlist. */
+export function useTakeOutOfSet() {
+  const userId = currentUserId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (entryId: number) => {
+      unwrap(
+        await supabase.from('wishlist_entries').update({ set_group: null }).eq('id', entryId).select('id'),
+      );
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.wishlist(userId) }),
+  });
+}
+
+/** The set's quantity, written over every piece (048) — the one place
+ * a set is counted (the pieces' own counters are off on the page).
+ * One statement; fulfilled pieces follow too (a raised quantity
+ * reopens them), archived ones are left alone. */
+export function useSetSetCount() {
+  const userId = currentUserId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { setGroup: string; count: number }) => {
+      unwrap(
+        await supabase
+          .from('wishlist_entries')
+          .update({ count: input.count })
+          .eq('user_id', userId)
+          .eq('set_group', input.setGroup)
+          .is('archived_at', null)
+          .select('id'),
+      );
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.wishlist(userId) }),
+  });
+}
+
+/** Write several positions (a block move), with a tier when the block
+ * changes tier. Like the swap: one update per row — order only, a
+ * refetch settles any gap. */
+export function useSetWishlistPositions() {
+  const userId = currentUserId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (moves: { id: number; position: number; tier?: number }[]) => {
+      for (const m of moves) {
+        unwrap(
+          await supabase
+            .from('wishlist_entries')
+            .update(m.tier === undefined ? { position: m.position } : { position: m.position, tier: m.tier })
+            .eq('id', m.id)
+            .select('id'),
+        );
+      }
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: queryKeys.wishlist(userId) }),
+  });
+}
+
+export interface SetCraftInput {
+  itemUuid: string;
+  quality: number;
+  slotQualities: { slotOrdinal: number; quality: number; materialUuid: string }[];
+  deductions: { holdingId: number; take: number }[];
+  wishlistEntryId: number;
+}
+
+/** Craft the pieces of a set in one transaction (craft_set, 00095):
+ * uniform or refused, whole or not at all. */
+export function useCraftSet() {
+  const userId = currentUserId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { locationUuid: string; recordedBuild: string; crafts: SetCraftInput[] }) => {
+      const { error } = await supabase.rpc('craft_set', {
+        p_crafts: input.crafts.map((c) => ({
+          item_uuid: c.itemUuid,
+          quality: c.quality,
+          location_uuid: input.locationUuid,
+          recorded_build: input.recordedBuild,
+          slot_qualities: c.slotQualities.map((s) => ({
+            ordinal: s.slotOrdinal,
+            quality: s.quality,
+            material_uuid: s.materialUuid,
+          })),
+          deductions: c.deductions.map((d) => ({ holding_id: d.holdingId, take: d.take })),
+          wishlist_entry_id: c.wishlistEntryId,
+        })),
+      });
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => {
+      holdingsChanged(qc, userId); // holdings, history, slot mixes
+      void qc.invalidateQueries({ queryKey: queryKeys.wishlist(userId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.craftLog(userId) });
+    },
+  });
+}

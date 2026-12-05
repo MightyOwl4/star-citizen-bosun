@@ -6,7 +6,7 @@
  * and pricing answers both "what does the gap cost to buy" and "what
  * is the product worth", per click for range presets.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { sinceFocusSync } from '@/lib/query';
 import { Link, Navigate, NavLink, useParams } from 'react-router';
 import { useArchiveWishlistEntry } from '@/lib/api/craftLog';
@@ -37,7 +37,12 @@ import { useBlueprintFlags } from '@/lib/api/blueprintFlags';
 import { useCommodityAverages, useMarketAverages, useMarketEstimates } from '@/lib/api/prices';
 import {
   useAllPresets,
+  useBreakUpSet,
+  useRemoveSet,
   useRemoveWishlistEntry,
+  useSetSetCount,
+  useSetWishlistPositions,
+  useTakeOutOfSet,
   useSetWishlistOffset,
   useSwapWishlistPositions,
   useUpdateWishlistEntry,
@@ -64,7 +69,9 @@ import {
   type StockRow,
 } from '@/lib/wishlistAllocation';
 import { buildAllocEntries, holdingsToStock, makeStopsFor } from '@/lib/wishlistResolve';
+import { liveSetGroups, moveFragment, setFragments } from '@/lib/wishlistSet';
 import { WishlistCraftDialog } from './WishlistCraftDialog';
+import { WishlistSetCraftDialog } from './WishlistSetCraftDialog';
 import styles from './WishlistPage.module.scss';
 
 const TIER_LABEL = ['must have', 'desired', 'nice to have'] as const;
@@ -158,6 +165,12 @@ export function WishlistPage() {
   const swap = useSwapWishlistPositions();
   const remove = useRemoveWishlistEntry();
   const setOffset = useSetWishlistOffset();
+  // sets (048): the pieces of a fan-out stay linked
+  const removeSet = useRemoveSet();
+  const breakUpSet = useBreakUpSet();
+  const takeOut = useTakeOutOfSet();
+  const setPositions = useSetWishlistPositions();
+  const setSetCount = useSetSetCount();
 
   const book = useMemo(
     () => buildPriceBook(marketPrices, commodityPrices, estimates),
@@ -275,6 +288,13 @@ export function WishlistPage() {
   const [openWidgets, setOpenWidgets] = useState<Map<number, string>>(new Map());
   // the craft flow (Stash intake): which entry's craft dialog is open
   const [craftFor, setCraftFor] = useState<number | null>(null);
+  // 048: the set whose craft dialog / remove confirm is open
+  const [craftSetFor, setCraftSetFor] = useState<string | null>(null);
+  const [removeSetFor, setRemoveSetFor] = useState<string | null>(null);
+  const liveSets = useMemo(() => liveSetGroups(resolved.map((r) => r.row)), [resolved]);
+  const piecesOf = (group: string) => resolved.filter((r) => r.row.set_group === group);
+  const craftedIn = (group: string) =>
+    (wishlist?.entries ?? []).filter((e) => e.set_group === group && e.count - e.crafted_count <= 0).length;
   const storageLocations = useMemo(
     () =>
       storageLocationsOf(locationsQ.data ?? []),
@@ -300,7 +320,18 @@ export function WishlistPage() {
     const positions = resolved
       .filter((e) => e.row.tier === tier)
       .map((e) => e.row.position);
-    update.mutate({ id: r.row.id, tier, position: Math.max(-1, ...positions) + 1 });
+    const end = Math.max(-1, ...positions) + 1;
+    // a set travels whole (user, 2026-12-05): re-tiering one piece
+    // takes every piece along, in the order they stood
+    const group = r.row.set_group;
+    if (group !== null && liveSets.has(group)) {
+      const pieces = piecesOf(group).sort(
+        (a, b) => a.row.tier - b.row.tier || a.row.position - b.row.position,
+      );
+      setPositions.mutate(pieces.map((p, i) => ({ id: p.row.id, position: end + i, tier })));
+      return;
+    }
+    update.mutate({ id: r.row.id, tier, position: end });
   };
 
   if (!(TABS as readonly string[]).includes(tab)) return <Navigate to="/wishlist/plan" replace />;
@@ -369,7 +400,17 @@ export function WishlistPage() {
                 })()}
               </span>
             </header>
-            {list.map((r, i) => (
+            {(() => {
+              // the arrows never break a set (user, 2026-12-05): a piece
+              // moves among its siblings only, a free entry steps past a
+              // whole set — both callers hand in what ↑↓ may do
+              const card = (
+                r: ResolvedEntry,
+                inSet: boolean,
+                up: (() => void) | null,
+                down: (() => void) | null,
+              ) => {
+                return (
               <EntryCard
                 key={r.row.id}
                 r={r}
@@ -377,8 +418,8 @@ export function WishlistPage() {
                 openWidget={openWidgets.get(r.row.id) ?? null}
                 onWidget={(w) => setWidget(r.row.id, w)}
                 onCount={(count) => update.mutate({ id: r.row.id, count })}
-                onMoveUp={i > 0 ? () => move(list, i, -1) : null}
-                onMoveDown={i < list.length - 1 ? () => move(list, i, 1) : null}
+                onMoveUp={up}
+                onMoveDown={down}
                 onTier={(t) => moveTier(r, t)}
                 onRemove={() => remove.mutate(r.row.id)}
                 onOffset={(slotOrdinal, subjectUuid, offset) =>
@@ -390,9 +431,50 @@ export function WishlistPage() {
                 statMap={statsByItem?.get(r.outputItemUuid)}
                 outputType={itemsByUuid.get(r.outputItemUuid)?.type ?? null}
                 onCraft={() => setCraftFor(r.row.id)}
+                inSet={inSet}
+                onTakeOut={inSet ? () => takeOut.mutate(r.row.id) : null}
                 bpMissing={bpFlags !== undefined && bpFlags.get(r.row.blueprint_uuid)?.owned !== true}
               />
-            ))}
+                );
+              };
+              const fragments = setFragments(list, (r) => r.row.set_group, liveSets);
+              return fragments.map((f, fi) => {
+                const shift = (dir: -1 | 1) => {
+                  const moves = moveFragment(fragments, fi, dir, (e) => ({ id: e.row.id, position: e.row.position }));
+                  if (moves && moves.length > 0) setPositions.mutate(moves);
+                };
+                const blockUp = fi > 0 ? () => shift(-1) : null;
+                const blockDown = fi < fragments.length - 1 ? () => shift(1) : null;
+                if (f.group === null) return card(f.entries[0], false, blockUp, blockDown);
+                const group = f.group;
+                const all = piecesOf(group);
+                return (
+                  <SetBlock
+                    key={`set-${group}-${f.entries[0].row.id}`}
+                    name={all.find((r) => r.preset !== null)?.preset?.name ?? ''}
+                    total={all.length}
+                    here={f.entries.length}
+                    crafted={craftedIn(group)}
+                    counts={all.map((r) => r.row.count)}
+                    onCount={(count) => setSetCount.mutate({ setGroup: group, count })}
+                    onMoveUp={blockUp}
+                    onMoveDown={blockDown}
+                    onCraft={() => setCraftSetFor(group)}
+                    onBreakUp={() => breakUpSet.mutate(group)}
+                    onRemove={() => setRemoveSetFor(group)}
+                  >
+                    {f.entries.map((r, k) =>
+                      card(
+                        r,
+                        true,
+                        k > 0 ? () => move(f.entries, k, -1) : null,
+                        k < f.entries.length - 1 ? () => move(f.entries, k, 1) : null,
+                      ),
+                    )}
+                  </SetBlock>
+                );
+              });
+            })()}
           </section>
         ),
       )}
@@ -426,7 +508,12 @@ export function WishlistPage() {
                 <span className={styles.headControls}>
                   <button
                     className={styles.ctl}
-                    title="wish one more — reopens the entry"
+                    title={
+                      e.set_group !== null && liveSets.has(e.set_group)
+                        ? 'part of a set — its quantity is set on the set header'
+                        : 'wish one more — reopens the entry'
+                    }
+                    disabled={e.set_group !== null && liveSets.has(e.set_group)}
                     onClick={() => update.mutate({ id: e.id, count: e.count + 1 })}
                   >
                     +1
@@ -453,6 +540,58 @@ export function WishlistPage() {
         );
       })()}
 
+      {craftSetFor !== null && piecesOf(craftSetFor).length >= 2 && (
+        <WishlistSetCraftDialog
+          name={piecesOf(craftSetFor).find((r) => r.preset !== null)?.preset?.name ?? ''}
+          pieces={piecesOf(craftSetFor).map((r) => ({
+            entry: r.alloc,
+            itemUuid: r.outputItemUuid,
+            itemName: r.outputName,
+          }))}
+          craftedCount={craftedIn(craftSetFor)}
+          stockByLocation={stockByLocation}
+          storageLocations={storageLocations}
+          recordedBuild={currentBuild}
+          onClose={() => setCraftSetFor(null)}
+        />
+      )}
+      {removeSetFor !== null && (
+        <div className={styles.confirmOverlay} onClick={() => setRemoveSetFor(null)}>
+          <div
+            className={styles.confirmDialog}
+            role="alertdialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className={styles.confirmTitle}>Remove the set?</h3>
+            <p className={styles.confirmText}>
+              These wishes leave the wishlist — presets are kept, crafted pieces stay in the log:
+            </p>
+            <ul className={styles.confirmList}>
+              {piecesOf(removeSetFor).map((r) => (
+                <li key={r.row.id}>{r.outputName}</li>
+              ))}
+            </ul>
+            <footer className={styles.confirmFoot}>
+              <button className={styles.ctl} onClick={() => setRemoveSetFor(null)}>
+                Keep
+              </button>
+              <button
+                className={styles.confirmDanger}
+                disabled={removeSet.isPending}
+                onClick={() =>
+                  removeSet.mutate(
+                    { setGroup: removeSetFor, entryIds: piecesOf(removeSetFor).map((r) => r.row.id) },
+                    { onSettled: () => setRemoveSetFor(null) },
+                  )
+                }
+              >
+                Remove {piecesOf(removeSetFor).length} pieces
+              </button>
+            </footer>
+          </div>
+        </div>
+      )}
       {craftFor !== null &&
         (() => {
           const r = resolved.find((x) => x.row.id === craftFor);
@@ -471,6 +610,112 @@ export function WishlistPage() {
           );
         })()}
     </div>
+  );
+}
+
+/**
+ * A set on the wishlist (048): no box — a rule header (tick, label,
+ * fading line, the bulk actions on the right) over the pieces, which
+ * keep their full width and stack tighter than free-standing entries.
+ */
+function SetBlock({
+  name,
+  total,
+  here,
+  crafted,
+  counts,
+  onCount,
+  onMoveUp,
+  onMoveDown,
+  onCraft,
+  onBreakUp,
+  onRemove,
+  children,
+}: {
+  name: string;
+  /** open pieces of the whole set */
+  total: number;
+  /** pieces under THIS header (a moved-away piece heads its own) */
+  here: number;
+  /** pieces already fulfilled */
+  crafted: number;
+  /** the open pieces' quantities — they may differ */
+  counts: number[];
+  /** write ONE quantity over every piece */
+  onCount: (count: number) => void;
+  onMoveUp: (() => void) | null;
+  onMoveDown: (() => void) | null;
+  onCraft: () => void;
+  onBreakUp: () => void;
+  onRemove: () => void;
+  children: ReactNode;
+}) {
+  // the set's quantity is THE quantity: the pieces' own counters are
+  // off. Counts that differ (from before the header ruled) are
+  // levelled by the first press
+  const lo = Math.min(...counts);
+  const hi = Math.max(...counts);
+  const mixed = lo !== hi;
+  return (
+    <section className={styles.setBlock} aria-label={`set ${name}`}>
+      <header className={styles.setHead}>
+        <span className={styles.setLabel}>
+          Set{name ? ` · ${name}` : ''} · {total} piece{total === 1 ? '' : 's'}
+          {here < total && ` · ${here} here`}
+          {crafted > 0 && ` · ${crafted} crafted`}
+        </span>
+        <span className={styles.setActions}>
+          <span className={styles.setCounter} aria-label="set quantity">
+            <button
+              className={styles.counterBtn}
+              title={mixed ? `set every piece to ×${lo}` : 'one fewer of every piece'}
+              disabled={!mixed && lo <= 1}
+              onClick={() => onCount(mixed ? lo : lo - 1)}
+            >
+              −
+            </button>
+            <span title={mixed ? 'the pieces differ — − or + levels them' : 'quantity of every piece'}>
+              {mixed ? `×${lo}–${hi}` : `×${lo}`}
+            </span>
+            <button
+              className={styles.counterBtn}
+              title={mixed ? `set every piece to ×${hi}` : 'one more of every piece'}
+              onClick={() => onCount(mixed ? hi : hi + 1)}
+            >
+              +
+            </button>
+          </span>
+          <button className={styles.ctl} title="move the set up" disabled={!onMoveUp} onClick={onMoveUp ?? undefined}>
+            ↑
+          </button>
+          <button className={styles.ctl} title="move the set down" disabled={!onMoveDown} onClick={onMoveDown ?? undefined}>
+            ↓
+          </button>
+          <button
+            className={styles.setAction}
+            title="craft one of every piece — only out of the same materials at the same exact qualities; opens the plan first"
+            onClick={onCraft}
+          >
+            Craft set
+          </button>
+          <button
+            className={styles.setAction}
+            title="cut the link — the pieces stay on the wishlist as separate entries"
+            onClick={onBreakUp}
+          >
+            Break up
+          </button>
+          <button
+            className={styles.setActionDanger}
+            title="remove every piece of the set from the wishlist — asks first"
+            onClick={onRemove}
+          >
+            Remove
+          </button>
+        </span>
+      </header>
+      {children}
+    </section>
   );
 }
 
@@ -526,6 +771,8 @@ function EntryCard({
   outputType,
   onCraft,
   bpMissing,
+  inSet = false,
+  onTakeOut = null,
 }: {
   r: ResolvedEntry;
   alloc: EntryAllocation;
@@ -551,6 +798,9 @@ function EntryCard({
   onCraft: () => void;
   /** the blueprint is not marked Owned — you cannot start this craft */
   bpMissing: boolean;
+  /** a piece of a set (048): accent edge, and it can be taken out */
+  inSet?: boolean;
+  onTakeOut?: (() => void) | null;
 }) {
   const cost = missingCost(alloc);
   const value = productValue(r, alloc.productQuality);
@@ -578,7 +828,7 @@ function EntryCard({
         );
 
   return (
-    <article className={styles.card}>
+    <article className={inSet ? `${styles.card} ${styles.cardInSet}` : styles.card}>
       <header className={styles.cardHead}>
         <Link className={styles.cardName} to={`/crafting/${r.row.blueprint_uuid}`}>
           {r.outputName}
@@ -595,16 +845,19 @@ function EntryCard({
           {r.preset ? r.preset.name : 'T3 baseline'}
           {r.presetGone && <span className={styles.presetGone}> · linked preset gone</span>}
         </span>
-        <span className={styles.counter}>
+        <span
+          className={inSet ? `${styles.counter} ${styles.counterOff}` : styles.counter}
+          title={inSet ? 'a set is counted on its header — take the piece out to count it alone' : undefined}
+        >
           <button
             className={styles.counterBtn}
-            disabled={r.row.count <= 1}
+            disabled={inSet || r.row.count <= 1}
             onClick={() => onCount(r.row.count - 1)}
           >
             −
           </button>
           ×{r.row.count}
-          <button className={styles.counterBtn} onClick={() => onCount(r.row.count + 1)}>
+          <button className={styles.counterBtn} disabled={inSet} onClick={() => onCount(r.row.count + 1)}>
             +
           </button>
         </span>
@@ -663,6 +916,15 @@ function EntryCard({
               </option>
             ))}
           </select>
+          {onTakeOut && (
+            <button
+              className={styles.ctl}
+              title="take this piece out of the set — it stays on the wishlist as its own entry"
+              onClick={onTakeOut}
+            >
+              ⤴ out
+            </button>
+          )}
           <button className={styles.ctlDanger} title="remove from wishlist" onClick={onRemove}>
             ✕
           </button>
