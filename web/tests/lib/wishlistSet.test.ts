@@ -5,6 +5,8 @@
 import type { AllocEntry, AllocSlot, StockRow } from '@/lib/wishlistAllocation';
 import {
   bestSetLocation,
+  bestSetStart,
+  maxSetUnits,
   liveSetGroups,
   meetsWish,
   moveFragment,
@@ -159,6 +161,27 @@ describe('uniformSetPlan', () => {
     const odd = piece(3, [slot(0, B, 1, 900), slot(1, B, 1, 700)]);
     expect(uniformSetPlan([helmet, odd], []).structureProblem).toMatch(/slot structure/);
     expect(uniformSetPlan([helmet], []).structureProblem).toMatch(/two or more/);
+  });
+
+  it('several suits: the need scales, one quality still covers all, takes go suit by suit', () => {
+    const two = [{ ...helmet, count: 2 }, { ...core, count: 3 }];
+    expect(maxSetUnits(two)).toBe(2);
+    expect(maxSetUnits([{ ...helmet, count: 9 }, { ...core, count: 8 }])).toBe(6);
+    // q950 covers one suit (3) but not two (6); q900 covers both
+    const rows = [stock(2, A, 950, 5), stock(3, A, 900, 6), stock(4, B, 700, 4)];
+    const plan = uniformSetPlan(two, rows, undefined, 2);
+    expect(plan.slots.map((s) => [s.need, s.pick])).toEqual([[6, 900], [4, 700]]);
+    expect(plan.crafts!.map((c) => [c.entryId, c.deductions])).toEqual([
+      [1, [{ holdingId: 3, take: 1 }, { holdingId: 4, take: 0.5 }]],
+      [2, [{ holdingId: 3, take: 2 }, { holdingId: 4, take: 1.5 }]],
+      [1, [{ holdingId: 3, take: 1 }, { holdingId: 4, take: 0.5 }]],
+      [2, [{ holdingId: 3, take: 2 }, { holdingId: 4, take: 1.5 }]],
+    ]);
+    // more suits than the pieces want is no plan at all
+    expect(uniformSetPlan(two, rows, undefined, 3).crafts).toBeNull();
+    // the dialog opens on the most suits some place crafts as wished
+    expect(bestSetStart(two, new Map([['here', rows]]))).toEqual({ units: 2, location: 'here' });
+    expect(bestSetStart(two, new Map([['here', rows.slice(0, 1).concat(rows[2])]]))).toEqual({ units: 1, location: 'here' });
   });
 
   it('bestSetLocation: the first place the set crafts as wished', () => {

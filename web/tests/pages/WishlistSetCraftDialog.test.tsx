@@ -113,3 +113,26 @@ it('a refused craft crafts nothing and says so', async () => {
   expect(await screen.findByText(/nothing crafted — craft_set: not uniform/)).toBeInTheDocument();
   expect(onClose).not.toHaveBeenCalled();
 });
+
+it('pieces wanting two open on two suits when the stock covers them, and step down', async () => {
+  craftSpy.mockClear();
+  const two = PIECES.map((p) => ({ ...p, entry: { ...p.entry, count: 2 } }));
+  render(
+    <WishlistSetCraftDialog
+      name="q900"
+      pieces={two}
+      craftedCount={0}
+      stockByLocation={STOCK}
+      storageLocations={[THIN, GOOD]}
+      recordedBuild="4.10"
+      onClose={vi.fn()}
+    />,
+  );
+  // 4 SCU of q900 at Ruin Station covers 2 × (0.5 + 1.5)
+  expect(screen.getByRole('button', { name: 'Craft 2 × 2 pieces' })).toBeEnabled();
+  expect(screen.getByTitle(/2 is the most one run crafts/)).toBeDisabled();
+  fireEvent.click(screen.getByTitle('one suit fewer'));
+  fireEvent.click(screen.getByRole('button', { name: 'Craft 2 pieces' }));
+  await waitFor(() => expect(craftSpy).toHaveBeenCalled());
+  expect(craftSpy.mock.calls[0][0].crafts).toHaveLength(2);
+});

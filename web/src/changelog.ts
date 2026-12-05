@@ -24,6 +24,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.18.1',
+    date: '2026-12-05',
+    title: 'Suits by the batch',
+    sections: [
+      {
+        heading: 'Wishlist',
+        items: [
+          'Craft set takes several suits in one run: the dialog has a suit counter, up to what every open piece still wants and six at most — the same cap as a single item. The rule is unchanged and covers the whole run: each slot is filled from one exact quality that covers every unit of every piece, or nothing is crafted. The dialog opens on the most suits some location can make as wished.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.18.0',
     date: '2026-12-05',
     title: 'The whole suit',

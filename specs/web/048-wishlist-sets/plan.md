@@ -101,7 +101,7 @@ up and take out act at once — nothing is lost by them.
 - Block move writes several positions client-side (as the existing
   swap does, non-atomic); positions are cosmetic-plus-priority and a
   refetch settles them. Acceptable; no function for it.
-- The fab's batch cap (6) is per item; a set run is one unit of each
-  piece, so it never applies.
+- The fab's batch cap (6) is per item: a set run crafts up to six
+  suits (00096), every piece the same number of times.
 - Org wishlists (022) never carry `set_group` (`orgNeeds` sets null) —
   unaffected.

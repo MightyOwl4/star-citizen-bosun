@@ -2,11 +2,13 @@
  * Wishlist sets (048): entries born together from the armor-set
  * fan-out share a `set_group` (00060). A set is a LINK between full
  * entries — no row of its own. This module groups them for the page
- * and plans the uniform craft: every piece filled with the same ONE
- * exact quality per slot, at one location, or not at all.
+ * and plans the uniform craft: every piece — of one suit or several —
+ * filled with the same ONE exact quality per slot, at one location,
+ * or not at all.
  */
 import { round3 } from '@/lib/quantity';
 import {
+  FAB_BATCH_LIMIT,
   allocateWishlist,
   type AllocEntry,
   type AllocSlot,
@@ -88,7 +90,7 @@ export interface SetSlotPlan {
   ordinal: number;
   name: string;
   unit: 'scu' | 'count';
-  /** combined need of every piece */
+  /** combined need of every piece, times the suits crafted */
   need: number;
   /** held qualities whose pile covers the whole need, best first */
   candidates: SetSlotCandidate[];
@@ -109,8 +111,8 @@ export interface SetPlan {
   /** the pieces cannot share a plan at all (slot structure differs) */
   structureProblem: string | null;
   slots: SetSlotPlan[];
-  /** one craft per piece — null unless EVERY slot of EVERY piece is
-   * covered from its single picked quality */
+  /** one craft per piece per suit — null unless EVERY slot of EVERY
+   * unit is covered from its single picked quality */
   crafts: SetPieceCraft[] | null;
 }
 
@@ -121,8 +123,14 @@ export function meetsWish(slot: AllocSlot, quality: number): boolean {
   return isPrecise(slot) ? quality === slot.min : quality >= slot.min && quality <= slot.max;
 }
 
+/** how many suits one run may craft: every open piece must still
+ * want that many, and the fab takes six of a kind as one job */
+export function maxSetUnits(pieces: readonly AllocEntry[]): number {
+  return Math.max(1, Math.min(FAB_BATCH_LIMIT, ...pieces.map((p) => p.count)));
+}
+
 /**
- * Plan one unit of every piece out of `stock` (ONE location's rows).
+ * Plan `units` of every piece out of `stock` (ONE location's rows).
  * `picks` are the operator's per-slot choices (ordinal → quality);
  * a slot without one takes the default: the best covering quality
  * that meets every piece's wish — and none when nothing does (a
@@ -132,7 +140,11 @@ export function uniformSetPlan(
   pieces: readonly AllocEntry[],
   stock: readonly StockRow[],
   picks: ReadonlyMap<number, number> = new Map(),
+  units = 1,
 ): SetPlan {
+  if (units < 1 || units > maxSetUnits(pieces)) {
+    return { structureProblem: 'more suits than the pieces still want, or than one run takes', slots: [], crafts: null };
+  }
   if (pieces.length < 2) return { structureProblem: 'a set craft needs two or more pieces', slots: [], crafts: null };
   const [head, ...rest] = pieces;
   const sig = (p: AllocEntry) =>
@@ -146,7 +158,7 @@ export function uniformSetPlan(
     .sort((a, b) => a.ordinal - b.ordinal)
     .map((def) => {
       const defs = pieces.map((p) => p.slots.find((s) => s.ordinal === def.ordinal)!);
-      const need = round3(defs.reduce((acc, s) => acc + s.qtyPerUnit, 0));
+      const need = round3(defs.reduce((acc, s) => acc + s.qtyPerUnit, 0) * units);
       const perQ = new Map<number, number>();
       for (const r of stock) {
         if (r.subjectUuid !== def.subjectUuid || r.quality === null) continue;
@@ -175,30 +187,70 @@ export function uniformSetPlan(
   // the takes: the pieces allocate TOGETHER, each slot narrowed to its
   // one picked quality — twin slots of one material compete honestly
   const allocs = allocateWishlist(
-    pieces.map((p) => ({ ...p, count: 1 })),
+    pieces.map((p) => ({ ...p, count: units })),
     [...stock],
     chosen,
   );
   if (allocs.some((a) => a.slots.some((s) => s.missing > 0))) {
     return { structureProblem: null, slots, crafts: null };
   }
-  const crafts = allocs.map((a) => ({
-    entryId: a.entryId,
-    productQuality: a.productQuality,
-    slots: a.slots.map((s) => ({ ordinal: s.ordinal, quality: chosen.get(s.ordinal)!, subjectUuid: s.subjectUuid })),
-    deductions: a.slots.flatMap((s) => s.reserved.map((r) => ({ holdingId: r.holdingId, take: r.qty }))),
-  }));
+  // suit by suit: each piece's reserve is chunked into per-unit takes
+  // (bookkeeping only — every unit is the same product)
+  const pools = allocs.map((a) => {
+    const piece = pieces.find((p) => p.id === a.entryId)!;
+    return a.slots.map((s) => ({
+      perUnit: piece.slots.find((d) => d.ordinal === s.ordinal)!.qtyPerUnit,
+      left: s.reserved.map((r) => ({ holdingId: r.holdingId, left: r.qty })),
+    }));
+  });
+  const crafts: SetPieceCraft[] = [];
+  for (let k = 0; k < units; k++) {
+    allocs.forEach((a, ai) => {
+      const deductions: SetPieceCraft['deductions'] = [];
+      for (const pool of pools[ai]) {
+        let need = pool.perUnit;
+        for (const p of pool.left) {
+          if (need <= 0) break;
+          if (p.left <= 0) continue;
+          const take = round3(Math.min(p.left, need));
+          p.left = round3(p.left - take);
+          need = round3(need - take);
+          deductions.push({ holdingId: p.holdingId, take });
+        }
+      }
+      crafts.push({
+        entryId: a.entryId,
+        productQuality: a.productQuality,
+        slots: a.slots.map((s) => ({ ordinal: s.ordinal, quality: chosen.get(s.ordinal)!, subjectUuid: s.subjectUuid })),
+        deductions,
+      });
+    });
+  }
   return { structureProblem: null, slots, crafts };
 }
 
-/** the first location whose stock crafts the set as wished (default
- * picks only) — where the dialog opens */
+/** the first location whose stock crafts `units` suits as wished
+ * (default picks only) */
 export function bestSetLocation(
   pieces: readonly AllocEntry[],
   stockByLocation: ReadonlyMap<string, StockRow[]>,
+  units = 1,
 ): string | null {
   for (const [uuid, rows] of stockByLocation) {
-    if (uniformSetPlan(pieces, rows).crafts !== null) return uuid;
+    if (uniformSetPlan(pieces, rows, undefined, units).crafts !== null) return uuid;
   }
   return null;
+}
+
+/** where the dialog opens: the most suits (up to the cap) some
+ * location crafts as wished, and that location */
+export function bestSetStart(
+  pieces: readonly AllocEntry[],
+  stockByLocation: ReadonlyMap<string, StockRow[]>,
+): { units: number; location: string | null } {
+  for (let n = maxSetUnits(pieces); n >= 1; n--) {
+    const location = bestSetLocation(pieces, stockByLocation, n);
+    if (location !== null) return { units: n, location };
+  }
+  return { units: 1, location: null };
 }

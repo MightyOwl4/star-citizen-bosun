@@ -38,7 +38,7 @@ delete-a-preset dialog reads it. This feature surfaces it.
    piece of the set from the Wishlist. Presets are kept (they are
    removed, as today, from the crafting page). Pieces already
    fulfilled stay in "Crafted" — they are records, not wishes.
-3. **Craft the set.** One action crafts one unit of every piece that
+3. **Craft the set.** One action crafts every piece (one suit or several) that
    still has quantity to craft, at one location. It is allowed only
    when the craft is uniform; otherwise the dialog says, per slot,
    why not. Per-piece crafting stays exactly as it is.
@@ -79,12 +79,19 @@ default: the operator may pick another quality by hand (the chip says
 
 ## Which pieces a run crafts
 
-One run crafts one unit of each piece with quantity remaining
+One run crafts the same number of each piece with quantity remaining
 (count − crafted > 0). When every piece has quantity remaining that
 is the whole suit; when some are already fulfilled it is the
 remainder, and the dialog says which pieces are skipped. Two or more
-pieces are needed — one piece is the ordinary craft dialog. Wishing
-two suits means running it twice.
+pieces are needed — one piece is the ordinary craft dialog.
+
+Several suits go in one run (user call 2026-12-05: the game's
+crafting is clumsy enough, the books just follow): the dialog has a
+suit counter, from 1 up to what EVERY open piece still wants and six
+at most (the fab's job size, as in the per-piece craft). The uniform
+rule covers the whole run — one exact quality per slot must cover
+every unit of every piece. The dialog opens on the most suits some
+location crafts as wished.
 
 ## Where the container sits
 
@@ -127,7 +134,6 @@ highest. Nothing is stored for the set itself.
 ## Out of scope
 
 - Sets on the organisation wishlist (022) — pledges are per need.
-- Crafting several suits in one run.
 - Linking stand-alone entries into a set by hand (user call: fan-out
   is the only way a set is born).
 - A stored set-level quantity, or pieces kept in step with each
