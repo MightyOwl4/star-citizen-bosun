@@ -42,6 +42,7 @@ export function EquipDialog({
   aboardLabel = 'already aboard',
   noun = 'port',
   tip = 'stash picks move the unit aboard and link it; library picks are loose — nothing tracked',
+  swapsLinked = false,
 }: {
   /** the place equipped units live at: a ship id, or the worn kit id (035) */
   placeId: string;
@@ -59,6 +60,10 @@ export function EquipDialog({
   aboardLabel?: string;
   noun?: string;
   tip?: string;
+  /** equipping over a stash part is a swap (00093): the old unit
+   * lands where the new one came from, so a pick with no origin —
+   * stock, already at the place, the library — waits for an unequip */
+  swapsLinked?: boolean;
 }) {
   const [query, setQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -82,6 +87,10 @@ export function EquipDialog({
         : library.slice(0, 12),
     [query, library],
   );
+
+  // the stash part this pick would push off the port, if any
+  const displaced = swapsLinked && view.equipped?.holdingId != null ? view.equipped : null;
+  const noLanding = displaced ? `unequip the ${displaced.name} first — this pick has no place for it to land` : undefined;
 
   const pick = async (p: EquipPick) => {
     setError(null);
@@ -109,7 +118,12 @@ export function EquipDialog({
             <h4 className={styles.sectionTitle}>Stock</h4>
             <ul className={styles.list}>
               <li>
-                <button className={styles.row} disabled={busy} onClick={() => void pick({ restoreStock: true })}>
+                <button
+                  className={styles.row}
+                  disabled={busy || displaced !== null}
+                  title={noLanding}
+                  onClick={() => void pick({ restoreStock: true })}
+                >
                   <span className={styles.rowName}>{view.slot.stock?.name ?? view.slot.stockName}</span>
                   <span className={styles.rowMeta}>
                     <span>the hull&apos;s default part — restore it</span>
@@ -130,7 +144,8 @@ export function EquipDialog({
                 <li key={c.holding.id}>
                   <button
                     className={styles.row}
-                    disabled={busy}
+                    disabled={busy || (displaced !== null && c.aboard)}
+                    title={displaced && c.aboard ? noLanding : undefined}
                     onClick={() => void pick({ item: c.item, holding: c.holding, aboard: c.aboard })}
                   >
                     <span className={styles.rowName}>{c.item.name}</span>
@@ -160,7 +175,12 @@ export function EquipDialog({
             <ul className={styles.list}>
               {hits.map((i) => (
                 <li key={i.uuid}>
-                  <button className={styles.row} disabled={busy} onClick={() => void pick({ item: i })}>
+                  <button
+                    className={styles.row}
+                    disabled={busy || displaced !== null}
+                    title={noLanding}
+                    onClick={() => void pick({ item: i })}
+                  >
                     <span className={styles.rowName}>{i.name}</span>
                     <span className={styles.rowMeta}>
                       {i.size !== null && <span>S{i.size}</span>}
@@ -176,7 +196,11 @@ export function EquipDialog({
 
         <footer className={base.foot}>
           <span className={base.footLeft}>
-            <span className={base.tip}>{tip}</span>
+            <span className={base.tip}>
+              {displaced
+                ? `a stash pick swaps: the ${displaced.name} lands where the new part came from. Picks with no origin (stock, library, ${aboardLabel}) have no such place — unequip first`
+                : tip}
+            </span>
           </span>
           {error && <span className={base.error}>{error}</span>}
         </footer>

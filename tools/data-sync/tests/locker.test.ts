@@ -244,3 +244,73 @@ describe('locker (00058 + 00091)', () => {
     await cleanup();
   });
 });
+
+describe('equip_gear_slot (00094)', () => {
+  const gear = (slotKey: string, itemUuid: string, from: number | null) =>
+    asUser((c) => c.query('select equip_gear_slot($1, $2, $3) as id', [slotKey, itemUuid, from]));
+  const wornId = async () =>
+    (await pool.query(`select id from locker_kits where user_id = $1 and location_uuid is null`, [TEST_USER]))
+      .rows[0].id as string;
+  /** where ('worn' or 'loc'), which quality, how many — uuid-order-proof */
+  const stock = async () =>
+    (
+      await pool.query(
+        `select case when location_uuid = $2 then 'loc' else 'worn' end as at, quality, quantity::int as n
+           from holdings where user_id = $1 order by quality, 1`,
+        [TEST_USER, LOC],
+      )
+    ).rows;
+
+  it('creates the worn loadout on first equip and links the unit', async () => {
+    await gear('torso', ITEM, await holdingAt(LOC, ITEM, 2, 700));
+    const worn = await wornId();
+    expect(await rowsOf(worn)).toEqual([
+      { slot_key: 'torso', item_uuid: ITEM, from_stash: true, at: worn, quantity: '1' },
+    ]);
+    expect(await stock()).toEqual([
+      { at: 'loc', quality: 700, n: 1 },
+      { at: 'worn', quality: 700, n: 1 },
+    ]);
+    await cleanup();
+  });
+
+  it('equipping over a linked piece swaps: the old unit lands where the new one came from', async () => {
+    await gear('torso', ITEM, await holdingAt(LOC, ITEM, 1, 700));
+    await gear('torso/14', KNIFE, null); // a loose mount goes with the old piece
+    await gear('torso', ITEM, await holdingAt(LOC, ITEM, 1, 900));
+    const worn = await wornId();
+    expect(await rowsOf(worn)).toEqual([
+      { slot_key: 'torso', item_uuid: ITEM, from_stash: true, at: worn, quantity: '1' },
+    ]);
+    // nothing stranded on the character: the q700 is back at the location
+    expect(await stock()).toEqual([
+      { at: 'loc', quality: 700, n: 1 },
+      { at: 'worn', quality: 900, n: 1 },
+    ]);
+    await cleanup();
+  });
+
+  it('a pick with no origin is refused over a linked piece, and nothing changes', async () => {
+    await gear('torso', ITEM, await holdingAt(LOC, ITEM, 1, 700));
+    const worn = await wornId();
+    await expect(gear('torso', KNIFE, null)).rejects.toThrow(/unequip the piece on this slot first/);
+    const already = await holdingAt(worn, ITEM, 1, 900);
+    await expect(gear('torso', ITEM, already)).rejects.toThrow(/unequip the piece on this slot first/);
+    // …but it links fine on a free slot, once
+    await gear('legs', ITEM, already);
+    await expect(gear('arms', ITEM, already)).rejects.toThrow(/already worn/);
+    expect((await rowsOf(worn)).map((r) => [r.slot_key, r.at])).toEqual([
+      ['legs', worn],
+      ['torso', worn],
+    ]);
+    await cleanup();
+  });
+
+  it('a piece whose mounts hold linked gear is not swapped', async () => {
+    await gear('torso', ITEM, null);
+    await gear('torso/14', KNIFE, await holdingAt(LOC, KNIFE, 1, 500));
+    await expect(gear('torso', ITEM, await holdingAt(LOC, ITEM, 1, 900))).rejects.toThrow(/linked gear sits on it/);
+    expect((await rowsOf(await wornId())).map((r) => r.slot_key)).toEqual(['torso', 'torso/14']);
+    await cleanup();
+  });
+});

@@ -433,10 +433,11 @@ export function ShipPage() {
             ...allLoadouts, ...lockerSlots.filter((s) => s.kit_id === wornKitId),
           ])}
           busy={equip.isPending}
+          swapsLinked
           onPick={async (pick) => {
             if (pick.restoreStock) {
               await equip.mutateAsync({
-                shipId: ship.id, slotKey: equipPort.slot.key, itemUuid: '', quality: null, restoreStock: true,
+                shipId: ship.id, slotKey: equipPort.slot.key, itemUuid: '', restoreStock: true,
               });
               setEquipPort(null);
               return;
@@ -445,9 +446,7 @@ export function ShipPage() {
               shipId: ship.id,
               slotKey: equipPort.slot.key,
               itemUuid: pick.item!.uuid,
-              quality: pick.holding?.quality ?? null,
               fromHoldingId: pick.holding?.id,
-              alreadyAboard: pick.aboard === true,
             });
             setEquipPort(null);
           }}
