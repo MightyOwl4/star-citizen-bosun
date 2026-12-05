@@ -16,3 +16,4 @@ supabase/.temp/
 scratchpad/
 .mcp.json
 .mcp.json.tmp
+docs/changelog*
