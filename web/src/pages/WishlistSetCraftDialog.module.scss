@@ -50,26 +50,31 @@
   white-space: nowrap;
 }
 
-// how many suits this run crafts
-.units {
+// how many suits this run crafts — beside the craft button
+.suits {
+  margin-inline-start: auto;
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  font-family: var(--font-mono);
-  font-size: 0.9rem;
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+
+  // the craft button no longer pushes itself right; the pair does
+  + button {
+    margin-inline-start: 0;
+  }
 }
 
-.unitBtn {
-  background: transparent;
+.suitSelect {
+  background: var(--bg-raised);
   border: 1px solid var(--border);
   border-radius: var(--radius-1);
-  color: inherit;
-  cursor: pointer;
-  padding: 0 7px;
-  font: inherit;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  padding: 3px 6px;
 
   &:disabled {
-    opacity: 0.4;
-    cursor: default;
+    opacity: 0.5;
   }
 }

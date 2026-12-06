@@ -74,7 +74,7 @@ it('opens where the set crafts as wished and sends one whole plan', async () => 
   const onClose = mount();
   expect(screen.getByText('Ruin Station')).toBeInTheDocument();
   expect(screen.getByText(/1 already crafted, skipped/)).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Craft 2 pieces' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Craft' }));
   await waitFor(() => expect(onClose).toHaveBeenCalled());
   expect(craftSpy).toHaveBeenCalledWith({
     locationUuid: GOOD.uuid,
@@ -97,7 +97,7 @@ it('opens where the set crafts as wished and sends one whole plan', async () => 
 it('where only an off-wish quality covers the set, nothing is chosen until the operator picks', () => {
   mount();
   fireEvent.click(screen.getByRole('button', { name: 'go MIC-L5' }));
-  const craft = screen.getByRole('button', { name: 'Craft 2 pieces' });
+  const craft = screen.getByRole('button', { name: 'Craft' });
   expect(craft).toBeDisabled();
   expect(screen.getByText(/a slot has no single quality for the whole set/)).toBeInTheDocument();
   // q900 (1 SCU) does not cover 2 SCU — only the q960 pile is offered, marked off wish
@@ -109,7 +109,7 @@ it('where only an off-wish quality covers the set, nothing is chosen until the o
 it('a refused craft crafts nothing and says so', async () => {
   const onClose = mount();
   craftSpy.mockRejectedValueOnce(new Error('craft_set: not uniform'));
-  fireEvent.click(screen.getByRole('button', { name: 'Craft 2 pieces' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Craft' }));
   expect(await screen.findByText(/nothing crafted — craft_set: not uniform/)).toBeInTheDocument();
   expect(onClose).not.toHaveBeenCalled();
 });
@@ -129,10 +129,13 @@ it('pieces wanting two open on two suits when the stock covers them, and step do
     />,
   );
   // 4 SCU of q900 at Ruin Station covers 2 × (0.5 + 1.5)
-  expect(screen.getByRole('button', { name: 'Craft 2 × 2 pieces' })).toBeEnabled();
-  expect(screen.getByTitle(/2 is the most one run crafts/)).toBeDisabled();
-  fireEvent.click(screen.getByTitle('one suit fewer'));
-  fireEvent.click(screen.getByRole('button', { name: 'Craft 2 pieces' }));
+  const suits = screen.getByRole<HTMLSelectElement>('combobox', { name: 'suits to craft' });
+  expect(suits.value).toBe('2');
+  // any number up to the most, never more
+  expect([...suits.options].map((o) => o.value)).toEqual(['1', '2']);
+  expect(screen.getByRole('button', { name: 'Craft' })).toBeEnabled();
+  fireEvent.change(suits, { target: { value: '1' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Craft' }));
   await waitFor(() => expect(craftSpy).toHaveBeenCalled());
   expect(craftSpy.mock.calls[0][0].crafts).toHaveLength(2);
 });

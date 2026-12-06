@@ -24,6 +24,20 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.18.2',
+    date: '2026-12-06',
+    title: 'Pick your batch',
+    sections: [
+      {
+        heading: 'Wishlist',
+        items: [
+          'Craft set: how many suits to craft is now a selector right beside the Craft button, any number from one up to the most a run allows — the small stepper in the dialog header was easy to miss.',
+          'The dialog opens on that maximum (what every open piece still wants, six at most), at the location that covers the most of it as wished. When your stock falls short of the maximum the dialog says so, and you step the selector down.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.18.1',
     date: '2026-12-05',
     title: 'Suits by the batch',

@@ -242,15 +242,17 @@ export function bestSetLocation(
   return null;
 }
 
-/** where the dialog opens: the most suits (up to the cap) some
- * location crafts as wished, and that location */
+/** where the dialog opens: on the most suits one run may craft (the
+ * operator steps down, never has to step up), at the location that
+ * crafts the most of them as wished */
 export function bestSetStart(
   pieces: readonly AllocEntry[],
   stockByLocation: ReadonlyMap<string, StockRow[]>,
 ): { units: number; location: string | null } {
-  for (let n = maxSetUnits(pieces); n >= 1; n--) {
+  const units = maxSetUnits(pieces);
+  for (let n = units; n >= 1; n--) {
     const location = bestSetLocation(pieces, stockByLocation, n);
-    if (location !== null) return { units: n, location };
+    if (location !== null) return { units, location };
   }
-  return { units: 1, location: null };
+  return { units, location: null };
 }

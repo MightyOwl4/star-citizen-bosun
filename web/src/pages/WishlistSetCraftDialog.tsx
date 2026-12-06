@@ -1,5 +1,5 @@
 /**
- * Craft a wishlist set (048): one suit or several (every open piece,
+ * Craft a wishlist set (048): one suit or several, picked beside the craft button (every open piece,
  * up to what each still wants and the fab's six), at one location,
  * UNIFORMLY — each slot filled from ONE exact quality that
  * covers the combined need, the same in every piece — or not at all.
@@ -49,7 +49,7 @@ export function WishlistSetCraftDialog({
   // which would replan under the confirmed dialog
   const [frozen] = useState({ pieces, stockByLocation });
   const entries = useMemo(() => frozen.pieces.map((p) => p.entry), [frozen]);
-  // opens on the most suits some location crafts as wished
+  // opens on the most suits a run may craft, at the place that covers most of them
   const [start] = useState(() => bestSetStart(pieces.map((p) => p.entry), stockByLocation));
   const maxUnits = maxSetUnits(entries);
   const [units, setUnits] = useState(start.units);
@@ -116,35 +116,6 @@ export function WishlistSetCraftDialog({
       <div className={styles.dialog} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         <header className={styles.head}>
           <h3 className={styles.title}>Craft the set{name ? ` · ${name}` : ''}</h3>
-          <span className={own.units}>
-            <button
-              className={own.unitBtn}
-              title="one suit fewer"
-              disabled={busy || units <= 1}
-              onClick={() => {
-                setUnits(units - 1);
-                setPicks(new Map()); // the piles that cover change with the need
-              }}
-            >
-              −
-            </button>
-            ×{units}
-            <button
-              className={own.unitBtn}
-              title={
-                units >= maxUnits
-                  ? `${maxUnits} is the most one run crafts — what every open piece still wants, six at most`
-                  : 'one suit more'
-              }
-              disabled={busy || units >= maxUnits}
-              onClick={() => {
-                setUnits(units + 1);
-                setPicks(new Map());
-              }}
-            >
-              +
-            </button>
-          </span>
           <span className={styles.max}>
             {frozen.pieces.length} pieces, {units} of each
             {craftedCount > 0 && ` · ${craftedCount} already crafted, skipped`}
@@ -237,12 +208,34 @@ export function WishlistSetCraftDialog({
           ) : (
             <span className={styles.note}>{why ?? 'materials are deducted from inventory — all pieces or none'}</span>
           )}
+          <label
+            className={own.suits}
+            title={
+              maxUnits === 1
+                ? 'one suit is the most this run crafts � what every open piece still wants'
+                : `up to ${maxUnits} in one run � what every open piece still wants, six at most`
+            }
+          >
+            Suits
+            <select
+              className={own.suitSelect}
+              aria-label="suits to craft"
+              value={units}
+              disabled={busy || maxUnits === 1}
+              onChange={(e) => {
+                setUnits(Number(e.target.value));
+                setPicks(new Map()); // the piles that cover change with the need
+              }}
+            >
+              {Array.from({ length: maxUnits }, (_, i) => i + 1).map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
           <button className={styles.craftBtn} disabled={busy || !plan?.crafts} onClick={() => void submit()}>
-            {busy
-              ? 'Crafting…'
-              : units === 1
-                ? `Craft ${frozen.pieces.length} pieces`
-                : `Craft ${units} × ${frozen.pieces.length} pieces`}
+            {busy ? 'Crafting�' : 'Craft'}
           </button>
         </footer>
       </div>
