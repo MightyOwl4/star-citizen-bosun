@@ -212,8 +212,8 @@ export function WishlistSetCraftDialog({
             className={own.suits}
             title={
               maxUnits === 1
-                ? 'one suit is the most this run crafts — what every open piece still wants'
-                : `up to ${maxUnits} in one run — what every open piece still wants, six at most`
+                ? 'one suit is the most this run crafts â€” what every open piece still wants'
+                : `up to ${maxUnits} in one run â€” what every open piece still wants, six at most`
             }
           >
             Suits
@@ -235,7 +235,7 @@ export function WishlistSetCraftDialog({
             </select>
           </label>
           <button className={styles.craftBtn} disabled={busy || !plan?.crafts} onClick={() => void submit()}>
-            {busy ? 'Crafting…' : 'Craft'}
+            {busy ? 'Craftingâ€¦' : 'Craft'}
           </button>
         </footer>
       </div>
