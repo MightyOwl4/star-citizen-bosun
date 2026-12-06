@@ -86,12 +86,12 @@ remainder, and the dialog says which pieces are skipped. Two or more
 pieces are needed — one piece is the ordinary craft dialog.
 
 Several suits go in one run (user call 2026-12-05: the game's
-crafting is clumsy enough, the books just follow): the dialog has a
-suit counter, from 1 up to what EVERY open piece still wants and six
+crafting is clumsy enough, the books just follow): beside the Craft button sits a
+suit selector (2026-12-06), any number from 1 up to what EVERY open piece still wants and six
 at most (the fab's job size, as in the per-piece craft). The uniform
 rule covers the whole run — one exact quality per slot must cover
-every unit of every piece. The dialog opens on the most suits some
-location crafts as wished.
+every unit of every piece. The dialog opens on that maximum (user call 2026-12-06), at the
+location that crafts the most of them as wished.
 
 ## Where the container sits
 

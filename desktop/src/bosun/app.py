@@ -28,6 +28,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         QLabel,
         QListWidget,
         QMainWindow,
+        QMessageBox,
         QPushButton,
         QSlider,
         QVBoxLayout,
@@ -54,6 +55,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         retain_result,
     )
     from bosun.ledger.db import connect, default_ledger_path, log_scan, recent_scans
+    from bosun.startup import ALREADY_UP, OFF, RUNNING, bring_up
     from bosun.state import last_box_location, remember_box_location
     from bosun.sync.boxes import diff, fetch_before, missing_rows, push_boxes, tally
     from bosun.sync.client import rest_client
@@ -61,6 +63,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     from bosun.ui.collect_boxes import CollectWindow
     from bosun.ui.confirm import show_confirm_dialog
     from bosun.ui.confirm_boxes import show_confirm_boxes_dialog
+    from bosun.ui.settings import show_settings_dialog
     from bosun.ui.sounds import (
         AudioPrefs,
         load_audio_prefs,
@@ -127,6 +130,9 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         auth_done = pyqtSignal(object)
         auth_failed = pyqtSignal(str)
         helper_probed = pyqtSignal(object, object)  # reader | None, HelperStatus
+        startup_note = pyqtSignal(str)  # the helper line while the command runs
+        startup_failed = pyqtSignal(str)  # the startup command's alert (049)
+        startup_skipped = pyqtSignal(str)  # …and its "already running" warning
         read_done = pyqtSignal(object, object, str)  # ReadOutcome, capture path, source
         read_failed = pyqtSignal(str, object, str)  # message, capture path, source
         # the box sweep (042): frames on the sweep thread, the read on the worker
@@ -154,6 +160,14 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         helper_retry.setEnabled(False)
 
         def worker() -> None:
+            # the startup command only helps the helper along: whatever
+            # becomes of it (failed, skipped, even a bug here), the probe
+            # still runs and a helper that answers is used
+            try:
+                bring_helper_up()
+            except Exception as e:  # noqa: BLE001
+                log.info("startup command: unexpected %s: %s", type(e).__name__, e)
+                bridge.startup_failed.emit(f"The startup command could not be run.\n\n{e}")
             try:
                 reader, status = start_helper(config, vocab)
             except Exception as e:  # the probe must never take the app down
@@ -171,6 +185,71 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         helper_retry.setVisible(status.state is not HelperState.OFF)
 
     bridge.helper_probed.connect(on_helper_probed)
+
+    # ---- the startup command (feature 049): bring the helper up ------
+    # Runs on the probe's worker thread, before the probe: only when a
+    # command is set, the helper is on, and nothing answers yet. A
+    # failure is an alert, never a stop — the probe then reports the
+    # helper unreachable and the app works OCR-only, as without it.
+    started: dict = {}  # "process": what Bosun started, stopped on quit
+
+    def bring_helper_up() -> None:
+        h = config.helper
+        if not config.startup.command or not h.enabled or config.extractor != "local-ocr":
+            return
+        from bosun.extract.helper.client import HelperClient
+
+        def is_up() -> bool:
+            return HelperClient(h.base_url, h.model, h.timeout_s).list_models() is not None
+
+        if not is_up():
+            bridge.startup_note.emit("vision helper: starting it (startup command)…")
+        outcome = bring_up(config.startup.command, config.startup.wait_s, is_up, started)
+        if outcome.state not in (OFF, RUNNING):
+            log.info("startup command: %s", outcome.state)
+        if outcome.alert:
+            bridge.startup_failed.emit(outcome.message)
+        elif outcome.state == ALREADY_UP and not started.get("warned"):
+            started["warned"] = True  # once per session, not on every Retry
+            bridge.startup_skipped.emit(outcome.message)
+
+    def startup_box(message: str) -> None:
+        box = QMessageBox(QMessageBox.Icon.Warning, "Bosun — startup command", message,
+                          QMessageBox.StandardButton.Ok, window)
+        box.setModal(False)  # an alert, not a gate: the app is already usable
+        box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        box.show()
+
+    def on_startup_failed(message: str) -> None:
+        startup_box(message + "\n\nBosun carries on: a vision helper that answers anyway "
+                              "is still used — check it runs the model you meant. "
+                              "Retry on the helper line tries the command again.")
+
+    bridge.startup_note.connect(lambda text: helper_label.setText(text))
+    bridge.startup_failed.connect(on_startup_failed)
+    bridge.startup_skipped.connect(startup_box)
+
+    def stop_started() -> None:
+        proc = started.get("process")
+        if proc is not None:
+            proc.stop()
+
+    app.aboutToQuit.connect(stop_started)
+
+    # ---- settings (feature 049): the dialog over config.json ---------
+    restart = {"wanted": False}
+
+    def open_settings() -> None:
+        if not show_settings_dialog(window):
+            return
+        ask = QMessageBox.question(
+            window, "Bosun — settings saved",
+            "Saved. The changes take effect when Bosun starts.\n\nRestart Bosun now?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.Yes)
+        if ask == QMessageBox.StandardButton.Yes:
+            restart["wanted"] = True
+            app.quit()
 
     def on_hotkey() -> None:
         bridge.captured.emit(grab_primary_monitor(), "hotkey")
@@ -870,6 +949,9 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     audio_row.addStretch(1)
     # closing the window only minimizes to the tray — give the window
     # itself a real way out instead of a trip to the tray context menu
+    settings_btn = QPushButton("Settings…")
+    settings_btn.clicked.connect(open_settings)
+    audio_row.addWidget(settings_btn)
     exit_btn = QPushButton("Quit")
     exit_btn.clicked.connect(app.quit)
     audio_row.addWidget(exit_btn)
@@ -886,6 +968,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         extractor=extractor_status(config.extractor),
         version=__version__,
         on_quit=app.quit,
+        on_settings=lambda: (window.show(), window.raise_(), open_settings()),
     )
     # closing the window minimizes to the tray; Quit lives in its menu
     app.setQuitOnLastWindowClosed(False)
@@ -893,5 +976,24 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     log.info("window up — armed on %s", config.hotkey)
     exit_code = app.exec()
     tray.hide()
+    if restart["wanted"]:
+        # after the loop ended: this instance's hotkeys and the model it
+        # started are released before the next one claims them
+        import os
+        import subprocess
+        import sys
+
+        again = ([sys.executable, *sys.argv[1:]] if getattr(sys, "frozen", False)
+                 else [sys.executable, "-m", "bosun", *sys.argv[1:]])
+        log.info("restarting: %s", " ".join(again))
+        env = dict(os.environ)
+        # a one-file build must unpack afresh, not reuse this instance's
+        # temp folder (which is deleted as we exit)
+        env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+        env.pop("_MEIPASS2", None)
+        try:
+            subprocess.Popen(again, close_fds=True, env=env)  # noqa: S603 — ourselves, same arguments
+        except OSError as e:
+            log.info("restart failed: %s", e)
     log.info("exit %s", exit_code)
     return exit_code

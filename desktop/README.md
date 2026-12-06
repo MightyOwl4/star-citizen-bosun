@@ -60,6 +60,47 @@ Actions variables and the build fails without them). A dev run has no
 defaults and reads `~/.bosun/config.json`; `config.json` and the
 environment override the build's values in that order.
 
+## Settings and the startup command (feature 049)
+
+**Settings…** (main window, tray menu) is a form over
+`~/.bosun/config.json`: the startup command, the vision helper
+(on/off, endpoint, model name, timeout), the hotkeys and box-scan
+keys, and how many captures are kept. The file stays the source of
+truth and hand-editable — the dialog writes only the keys it shows
+and keeps everything else (providers and their sealed keys, the dwell
+fine-tuning). A value equal to its default is removed from the file
+rather than pinned. Settings are read once at start, so saving offers
+**Restart Bosun now**. A setting an environment variable overrides is
+shown greyed.
+
+The **startup command** is one command line Bosun runs at start to
+bring the vision helper up, so the model need not be started by hand:
+
+```json
+"startup": {"command": "ollama serve", "wait_s": 60}
+```
+
+- It runs only when the helper is on and nothing answers the helper
+  endpoint yet — a server that is already up is left alone, and a
+  warning says the command was skipped (once per session).
+- It runs hidden (no console window); its output goes to
+  `~/.bosun/startup.log`. Bosun then waits up to `wait_s` seconds for
+  the endpoint to answer and probes the helper as usual.
+- If it cannot be started, exits with an error, or the endpoint never
+  answers, Bosun shows an alert with the command's last output and
+  carries on: a helper that answers anyway is still used (the alert
+  is your cue to check it is the model you meant), otherwise it works
+  OCR-only; **Retry** on the helper line tries again. A
+  command that returns cleanly at once (a launcher handing off to a
+  background service) is not a failure.
+- When Bosun quits it stops everything the command started that is
+  still running — also what outlives the command itself (`ollama run
+  <model>` launches the Ollama app and returns; the app and its server
+  are stopped too). A server that was already up before Bosun is not
+  touched.
+
+The command runs with your own rights, as if typed in a terminal.
+
 ## Tesseract (optional second opinion on digits)
 
 `tesseract` is looked for on the PATH and then in

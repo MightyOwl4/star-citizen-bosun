@@ -179,9 +179,9 @@ describe('uniformSetPlan', () => {
     ]);
     // more suits than the pieces want is no plan at all
     expect(uniformSetPlan(two, rows, undefined, 3).crafts).toBeNull();
-    // the dialog opens on the most suits some place crafts as wished
+    // the dialog opens on the most suits a run may craft, where most of them craft as wished
     expect(bestSetStart(two, new Map([['here', rows]]))).toEqual({ units: 2, location: 'here' });
-    expect(bestSetStart(two, new Map([['here', rows.slice(0, 1).concat(rows[2])]]))).toEqual({ units: 1, location: 'here' });
+    expect(bestSetStart(two, new Map([['here', rows.slice(0, 1).concat(rows[2])]]))).toEqual({ units: 2, location: 'here' });
   });
 
   it('bestSetLocation: the first place the set crafts as wished', () => {

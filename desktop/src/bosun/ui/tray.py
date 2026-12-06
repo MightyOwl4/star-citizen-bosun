@@ -51,6 +51,7 @@ class Tray:
         extractor: str,
         version: str,
         on_quit: Callable[[], None],
+        on_settings: Callable[[], None] | None = None,
     ) -> None:
         from PyQt6.QtGui import QAction
         from PyQt6.QtWidgets import QMenu, QSystemTrayIcon
@@ -71,6 +72,10 @@ class Tray:
         show_item = QAction("Show window", menu)
         show_item.triggered.connect(lambda: (window.show(), window.raise_()))
         menu.addAction(show_item)
+        if on_settings is not None:
+            settings_item = QAction("Settings…", menu)
+            settings_item.triggered.connect(lambda: on_settings())
+            menu.addAction(settings_item)
         quit_item = QAction("Quit", menu)
         quit_item.triggered.connect(on_quit)
         menu.addAction(quit_item)
