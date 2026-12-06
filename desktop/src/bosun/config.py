@@ -44,6 +44,16 @@ class Helper:
 
 
 @dataclass(frozen=True)
+class Startup:
+    """The startup command (feature 049): one shell line the player
+    sets, run at start to bring the vision helper up when nothing
+    answers its endpoint. Empty = no command."""
+
+    command: str = ""
+    wait_s: float = 60.0  # how long the endpoint gets to answer after it
+
+
+@dataclass(frozen=True)
 class Config:
     supabase_url: str = ""
     supabase_key: str = ""
@@ -67,6 +77,7 @@ class Config:
     page_key: str | None = "rshift"  # the page key: scrolled the warehouse; null = none
     providers: tuple[Provider, ...] = field(default_factory=tuple)
     helper: Helper = field(default_factory=Helper)
+    startup: Startup = field(default_factory=Startup)
     captures_keep: int = 200  # retained captures (feature 041); 0 keeps none
     # extended box-scan evidence (042): a per-frame log in the sidecar and
     # the finder window of every shot that read no tooltip, kept as crops.
@@ -136,6 +147,9 @@ def load_config(path: Path | None = None) -> Config:
     )
     captures = data.get("captures", {}) or {}
     sweep = data.get("sweep", {}) or {}
+    st = data.get("startup", {}) or {}
+    startup = Startup(command=str(st.get("command") or "").strip(),
+                      wait_s=max(1.0, float(st.get("wait_s", Startup.wait_s))))
     return Config(
         # env > config.json > the defaults stamped into a release build
         supabase_url=(os.environ.get("BOSUN_SUPABASE_URL") or data.get("supabase_url")
@@ -161,8 +175,160 @@ def load_config(path: Path | None = None) -> Config:
         if "page_key" in sweep else Config.page_key,
         providers=tuple(providers),
         helper=helper,
+        startup=startup,
         captures_keep=max(0, int(captures.get("keep", 200))),
         captures_evidence=(os.environ["BOSUN_EVIDENCE"] not in ("", "0", "false", "no")
                            if "BOSUN_EVIDENCE" in os.environ
                            else bool(captures.get("evidence", False))),
     )
+
+
+# ---- the settings dialog's contract (feature 049) ----------------------
+#
+# The dialog edits a fixed set of keys; the file stays the source of
+# truth and hand-editable. (section | None, key) → the default. A value
+# equal to its default is REMOVED from the file rather than pinned, so
+# a later change of defaults still reaches the player.
+
+SettingKey = tuple[str | None, str]
+
+SETTINGS: dict[SettingKey, object] = {
+    ("startup", "command"): Startup.command,
+    ("startup", "wait_s"): Startup.wait_s,
+    ("helper", "enabled"): Helper.enabled,
+    ("helper", "base_url"): Helper.base_url,
+    ("helper", "model"): Helper.model,
+    ("helper", "timeout_s"): Helper.timeout_s,
+    (None, "hotkey"): Config.hotkey,
+    ("sweep", "hotkey"): Config.sweep_hotkey,
+    ("sweep", "mode"): Config.sweep_mode,
+    ("sweep", "snap_key"): Config.snap_key,
+    ("sweep", "page_key"): Config.page_key,
+    ("captures", "keep"): Config.captures_keep,
+    ("captures", "evidence"): Config.captures_evidence,
+}
+
+SWEEP_MODES = ("snap", "dwell", "hold")
+
+# settings an environment variable wins over (the dialog greys them)
+_ENV_OVERRIDES: dict[SettingKey, str] = {
+    ("helper", "enabled"): "BOSUN_HELPER",
+    ("helper", "base_url"): "BOSUN_HELPER_URL",
+    ("helper", "model"): "BOSUN_HELPER_MODEL",
+    ("captures", "evidence"): "BOSUN_EVIDENCE",
+}
+
+
+def env_overrides() -> dict[SettingKey, str]:
+    """The settings an environment variable currently overrides → its name."""
+    return {k: name for k, name in _ENV_OVERRIDES.items() if name in os.environ}
+
+
+def _read_file(path: Path) -> dict:
+    if not path.exists():
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return data if isinstance(data, dict) else {}
+
+
+def read_settings(path: Path | None = None) -> dict[SettingKey, object]:
+    """The dialog's values as the FILE has them (defaults filled in,
+    environment overrides NOT applied — the dialog edits the file)."""
+    data = _read_file(path or config_path())
+    out: dict[SettingKey, object] = {}
+    for (section, key), default in SETTINGS.items():
+        holder = data if section is None else (data.get(section) or {})
+        out[(section, key)] = holder[key] if isinstance(holder, dict) and key in holder else default
+    return out
+
+
+def apply_settings(data: dict, values: dict[SettingKey, object]) -> dict:
+    """`data` (the parsed file) with the dialog's values written in:
+    non-default set, default removed, an emptied section dropped.
+    Everything the dialog does not own is carried over untouched."""
+    out = json.loads(json.dumps(data))  # deep copy; the file is plain JSON
+    for (section, key), value in values.items():
+        if (section, key) not in SETTINGS:
+            continue
+        default = SETTINGS[(section, key)]
+        holder = out if section is None else out.get(section)
+        if value == default and type(value) is type(default):
+            if isinstance(holder, dict):
+                holder.pop(key, None)
+                if section is not None and not holder:
+                    del out[section]
+            continue
+        if section is None:
+            out[key] = value
+        else:
+            if not isinstance(holder, dict):
+                holder = out[section] = {}
+            holder[key] = value
+    return out
+
+
+def save_settings(values: dict[SettingKey, object], path: Path | None = None) -> None:
+    """Write the dialog's values into config.json. Raises OSError /
+    ValueError (unreadable or broken file) — the dialog says so."""
+    path = path or config_path()
+    data = apply_settings(_read_file(path), values)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    try:
+        path.chmod(0o600)
+    except OSError:
+        pass
+
+
+def _hotkey_ok(hotkey: str) -> bool:
+    from bosun.capture.hotkey import parse_win_hotkey
+
+    try:
+        parse_win_hotkey(hotkey)
+        return True
+    except ValueError:
+        pass
+    try:  # combos RegisterHotKey cannot express may still suit the hook
+        from pynput import keyboard
+
+        keyboard.HotKey.parse(hotkey)
+        return True
+    except Exception:  # noqa: BLE001 — unparsable, or no pynput backend here
+        return False
+
+
+def settings_problems(values: dict[SettingKey, object]) -> list[str]:
+    """Why these values cannot be saved, in words; [] = fine."""
+    from bosun.capture.dwell import VK
+
+    problems: list[str] = []
+    refinery = str(values.get((None, "hotkey"), "")).strip()
+    scan = str(values.get(("sweep", "hotkey"), "")).strip()
+    for label, hk in (("refinery hotkey", refinery), ("box-scan chord", scan)):
+        if not hk or not _hotkey_ok(hk):
+            problems.append(f"{label}: {hk or '(empty)'} is not a hotkey Bosun can use — "
+                            "write it like <ctrl>+<alt>+r")
+    if refinery and refinery.lower() == scan.lower():
+        problems.append("the refinery hotkey and the box-scan chord are the same")
+    if values.get(("sweep", "mode")) not in SWEEP_MODES:
+        problems.append(f"scan mode must be one of {', '.join(SWEEP_MODES)}")
+    for label, k in (("snapshot key", ("sweep", "snap_key")), ("page key", ("sweep", "page_key"))):
+        v = values.get(k)
+        if v is not None and str(v).lower() not in VK:
+            problems.append(f"{label}: {v} is not a key name Bosun knows "
+                            f"({', '.join(sorted(VK))})")
+    snap, page = values.get(("sweep", "snap_key")), values.get(("sweep", "page_key"))
+    if snap is not None and snap == page:
+        problems.append("the snapshot key and the page key are the same")
+    url = str(values.get(("helper", "base_url"), "")).strip()
+    if not url.lower().startswith(("http://", "https://")):
+        problems.append("helper endpoint must start with http:// or https://")
+    if not str(values.get(("helper", "model"), "")).strip():
+        problems.append("helper model name is empty — give the name the endpoint lists it under")
+    for label, k, low in (("helper timeout", ("helper", "timeout_s"), 1),
+                          ("startup wait", ("startup", "wait_s"), 1),
+                          ("captures kept", ("captures", "keep"), 0)):
+        v = values.get(k)
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or v < low:
+            problems.append(f"{label} must be a number of at least {low}")
+    return problems
