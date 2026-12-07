@@ -438,9 +438,15 @@ async function publicListings(query: string): Promise<UexListing[]> {
     cache: 'no-store',
   });
   if (!res.ok) throw new Error(`UEX answered ${res.status}`);
-  const body = (await res.json()) as { status?: string; data?: RawListing[] };
-  if (body.status !== 'ok' || !Array.isArray(body.data)) throw new Error(body.status ?? 'UEX answered oddly');
-  return body.data.map(toListing);
+  const body = (await res.json()) as { status?: string; data?: RawListing[] | RawListing | false | null };
+  if (body.status !== 'ok') throw new Error(body.status ?? 'UEX answered oddly');
+  // a list for ?username=, ONE OBJECT for ?id= / ?slug= (seen
+  // 2026-12-08; it was a list in November) — both are taken
+  if (Array.isArray(body.data)) return body.data.map(toListing);
+  if (body.data && typeof body.data === 'object' && typeof body.data.id === 'number') return [toListing(body.data)];
+  // an id UEX does not know answers `data: false`
+  if (!body.data) return [];
+  throw new Error('UEX answered oddly');
 }
 
 /** one listing by id or slug; null when UEX has none */

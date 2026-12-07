@@ -41,4 +41,22 @@ describe('the public listing lookup', () => {
     expect(l?.location).toBe('Ruin Station - Pyro');
     expect(l?.is_sold_out).toBe(false);
   });
+
+  it('takes a single listing answered as one object, not a list (UEX, 2026-12-08)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ status: 'ok', data: raw }) })),
+    );
+    const l = await lookupListing({ slug: 'stileron-q517-abc' });
+    expect(l?.id).toBe(180260);
+    expect(l?.price).toBe('350000');
+  });
+
+  it('no listing is null, not an error', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ status: 'ok', data: false }) })),
+    );
+    expect(await lookupListing({ id: 1 })).toBeNull();
+  });
 });
