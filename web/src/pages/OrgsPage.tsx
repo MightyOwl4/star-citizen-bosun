@@ -8,7 +8,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { PageHelp } from '@/components/PageHelp/PageHelp';
-import { useCreateOrg, useJoinOrg, useMyOrgs, useSwapAttachments } from '@/lib/api/orgs';
+import { isContributor, useCreateOrg, useJoinOrg, useMyOrgs, useSwapAttachments } from '@/lib/api/orgs';
 import styles from './OrgsPage.module.scss';
 
 const MAX_ORG_NAME = 80;
@@ -20,7 +20,7 @@ export function OrgsPage() {
   const swap = useSwapAttachments();
   // the exclusivity drain runs over these, top to bottom — only
   // contributing memberships take part, so only they get the arrows
-  const contributing = memberships.filter((m) => m.lens_id !== null);
+  const contributing = memberships.filter(isContributor);
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -95,8 +95,8 @@ export function OrgsPage() {
                   <span className={styles.orgName}>{m.org?.name ?? `org ${m.org_id}`}</span>
                   <span className={styles.badges}>
                     {m.role === 'owner' && <span className={styles.roleBadge}>owner</span>}
-                    <span className={m.lens_id !== null ? styles.contributing : styles.viewing}>
-                      {m.lens_id !== null ? 'contributing' : 'viewing'}
+                    <span className={isContributor(m) ? styles.contributing : styles.viewing}>
+                      {isContributor(m) ? 'contributing' : 'viewing'}
                     </span>
                   </span>
                 </Link>

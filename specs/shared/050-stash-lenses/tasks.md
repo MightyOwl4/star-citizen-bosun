@@ -27,14 +27,14 @@
 - [x] C4 tests
 
 ## Part D — organisations
-- [ ] D1 migration 00098 + SQL tests
-- [ ] D2 `api/orgs.ts`: stash attach/detach, contributions with
+- [x] D1 migration 00098 + SQL tests
+- [x] D2 `api/orgs.ts`: stash attach/detach, contributions with
       shelf + stats
-- [ ] D3 `OrgContributionSync`: the stash drain; diff with stats
-- [ ] D4 org Stash section
-- [ ] D5 attach UI per shelf
-- [ ] D6 org stash lenses + org share sync
-- [ ] D7 tests
+- [x] D3 `OrgContributionSync`: the stash drain; diff with stats
+- [x] D4 org Stash section
+- [x] D5 attach UI per shelf
+- [x] D6 org stash lenses + org share sync
+- [x] D7 tests
 
 ## Wrap
 - [ ] W1 help texts (Lenses primer, PageHelp), changelog entry

@@ -157,3 +157,20 @@ export function statsText(stats: SharedItemStats | null): string {
   if (stats.prime) return `${stats.prime.pct} ${stats.prime.name}`;
   return stats.lines.map((l) => `${l.pct} ${l.name}`).join(' · ');
 }
+
+/** stats equality, field by field — the stored side round-trips
+ * through jsonb (keys reorder), so serialized forms are never compared.
+ * Absent and null are the same "no stats". */
+export function sameSharedStats(
+  a: SharedItemStats | null | undefined,
+  b: SharedItemStats | null | undefined,
+): boolean {
+  if (a == null || b == null) return (a ?? null) === (b ?? null);
+  const pa = a.prime ?? null;
+  const pb = b.prime ?? null;
+  if ((pa === null) !== (pb === null)) return false;
+  if (pa && pb && (pa.name !== pb.name || pa.pct !== pb.pct)) return false;
+  const la = a.lines ?? [];
+  const lb = b.lines ?? [];
+  return la.length === lb.length && la.every((x, i) => x.name === lb[i].name && x.pct === lb[i].pct);
+}

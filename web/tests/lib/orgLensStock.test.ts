@@ -1,5 +1,6 @@
 import type { OrgContributionRow } from '@/lib/api/orgs';
-import { contributionsToStock, saneQuantity } from '@/lib/orgLensStock';
+import { contributionsToStock, orgStashPayload, saneQuantity } from '@/lib/orgLensStock';
+import { poolStash } from '@/pages/OrgStash';
 
 const row = (id: number, quantity: unknown): OrgContributionRow =>
   ({
@@ -30,4 +31,39 @@ it('poisoned rows drop out of the stock instead of poisoning the payload', () =>
     [1, 3],
     [4, 0.5],
   ]);
+});
+
+// ---- 050: the org's gear shelf --------------------------------------
+
+describe('orgStashPayload / poolStash (050)', () => {
+  const HELMET = '33333333-3333-4333-8333-333333333333';
+  const stats = (pct: string) => ({ prime: { name: 'Damage reduction', pct }, lines: [] });
+  const gearRow = (id: number, member: number, quantity: number, pct: string | null, quality = 883) =>
+    ({
+      id, member_id: member, org_id: 10, user_id: `user-${member}`, subject_uuid: HELMET, quality, quantity,
+      unit: 'count', shelf: 'items', stats: pct === null ? null : stats(pct), updated_at: `2026-12-0${id}T10:00:00Z`,
+    }) as OrgContributionRow;
+  const line = (quality: number, quantity: number) => ({ subjectUuid: HELMET, quality, quantity, unit: 'count' as const });
+
+  it('a line carries its stats only when every roll behind it reads the same', () => {
+    const same = orgStashPayload([line(883, 3)], [gearRow(1, 1, 2, '+45%'), gearRow(2, 2, 1, '+45%')]);
+    expect(same).toEqual({
+      kind: 'items',
+      rows: [{ subject_uuid: HELMET, quality: 883, quantity: 3, unit: 'count', stats: stats('+45%') }],
+    });
+    const mixed = orgStashPayload([line(883, 3)], [gearRow(1, 1, 2, '+45%'), gearRow(2, 2, 1, '+41%')]);
+    expect(mixed.rows[0]).toEqual({ subject_uuid: HELMET, quality: 883, quantity: 3, unit: 'count' });
+  });
+
+  it('the Stash tab pools by item, quality and roll, naming the holders', () => {
+    const lines = poolStash(
+      [gearRow(1, 1, 2, '+45%'), gearRow(2, 2, 1, '+45%'), gearRow(3, 2, 4, '+41%')],
+      (memberId) => (memberId === 1 ? 'ann' : 'bob'),
+      () => ({ name: 'Defiance Helmet', type: 'Armor', subtype: 'Helmet' }),
+    );
+    expect(lines.map((l) => [l.total, l.holders.map((h) => `${h.handle}:${h.quantity}`), l.asOf])).toEqual([
+      [3, ['ann:2', 'bob:1'], '2026-12-02T10:00:00Z'],
+      [4, ['bob:4'], '2026-12-03T10:00:00Z'],
+    ]);
+  });
 });

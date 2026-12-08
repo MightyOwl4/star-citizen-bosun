@@ -13,7 +13,7 @@ import { mergeBoxes, type BoxSpec } from '@/lib/boxes';
 import type { ExposureLine, LensRowTrace } from '@/lib/lensExposure';
 import { queryKeys } from '@/lib/query';
 import type { StashRow } from '@/lib/stash';
-import { sharedStatsOf, type SharedItemStats } from '@/lib/stashLens';
+import { sameSharedStats, sharedStatsOf, type SharedItemStats } from '@/lib/stashLens';
 import { currentUserId } from '@/lib/session';
 import { supabase } from '@/lib/supabase/client';
 
@@ -145,15 +145,6 @@ export function stashRowsPayload(exposed: ExposureLine[], stashRows: readonly St
   };
 }
 
-const sameStats = (a: SharedItemStats | undefined, b: SharedItemStats | undefined): boolean => {
-  if (a === undefined || b === undefined) return a === b;
-  if ((a.prime === null) !== (b.prime === null)) return false;
-  if (a.prime && b.prime && (a.prime.name !== b.prime.name || a.prime.pct !== b.prime.pct)) return false;
-  const la = a.lines ?? [];
-  const lb = b.lines ?? [];
-  return la.length === lb.length && la.every((x, i) => x.name === lb[i].name && x.pct === lb[i].pct);
-};
-
 /** field-by-field, never JSON.stringify: the stored side round-trips
  * through jsonb, which reorders object keys (shipped as a PATCH every
  * 2s per live link until 0.8.2) */
@@ -170,7 +161,7 @@ export function samePayload(a: SharedLensPayload, b: SharedLensPayload | null | 
       r.unit !== o.unit
     )
       return false;
-    if (!sameStats(r.stats, o.stats)) return false;
+    if (!sameSharedStats(r.stats, o.stats)) return false;
     const ba = r.boxes ?? [];
     const bb = o.boxes ?? [];
     return (

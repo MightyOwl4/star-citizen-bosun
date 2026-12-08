@@ -19,7 +19,9 @@ import { TabStrip } from '@/components/TabStrip/TabStrip';
 import { useItems, useMaterials } from '@/lib/api/crafting';
 import { lensesOfKind, useLenses } from '@/lib/api/lenses';
 import {
+  contributionsOfShelf,
   contributorCount,
+  isContributor,
   useDestroyOrg,
   useOrgPledges,
   useDetachLens,
@@ -45,6 +47,7 @@ import { displayMaterialName } from '@/lib/elementCodes';
 import { formatQty, round3 } from '@/lib/quantity';
 import { currentUserId } from '@/lib/session';
 import { OrgInventory } from './OrgInventory';
+import { OrgStash } from './OrgStash';
 import { OrgTrade } from './OrgTrade';
 import { OrgLenses } from './OrgLenses';
 import { OrgWishlist } from './OrgWishlist';
@@ -52,6 +55,7 @@ import styles from './OrgPage.module.scss';
 
 export const ORG_SECTIONS = [
   'materials',
+  'stash',
   'trade',
   'wishlist',
   'contributors',
@@ -111,6 +115,9 @@ export function OrgShell({ orgId, section }: { orgId: number; section: OrgSectio
   const isOwner = mine?.role === 'owner';
   const { data: members = [], isPending: membersPending } = useOrgMembers(isMember ? orgId : null);
   const { data: contributions = [] } = useOrgContributions(isMember ? orgId : null);
+  // 050: the pool has two shelves; every reader names the one it means
+  const matContributions = useMemo(() => contributionsOfShelf(contributions, 'materials'), [contributions]);
+  const gearContributions = useMemo(() => contributionsOfShelf(contributions, 'items'), [contributions]);
   const [error, setError] = useState<string | null>(null);
   const fail = (err: { message: string }) => setError(err.message);
 
@@ -141,6 +148,7 @@ export function OrgShell({ orgId, section }: { orgId: number; section: OrgSectio
       <TabStrip
         tabs={[
           { to: `${base}/materials`, label: 'Materials' },
+          { to: `${base}/stash`, label: 'Stash' },
           { to: `${base}/trade`, label: 'Trade' },
           { to: `${base}/wishlist`, label: 'Wishlist' },
           { to: `${base}/contributors`, label: 'Contributors' },
@@ -154,11 +162,17 @@ export function OrgShell({ orgId, section }: { orgId: number; section: OrgSectio
 
       {section === 'materials' && (
         <>
-          <YourLens orgId={orgId} mine={mine} onError={fail} />
-          <OrgInventory contributions={contributions} members={members} />
+          <YourLens orgId={orgId} mine={mine} kind="materials" onError={fail} />
+          <OrgInventory contributions={matContributions} members={members} />
         </>
       )}
-      {section === 'trade' && <OrgTrade contributions={contributions} />}
+      {section === 'stash' && (
+        <>
+          <YourLens orgId={orgId} mine={mine} kind="items" onError={fail} />
+          <OrgStash contributions={gearContributions} members={members} />
+        </>
+      )}
+      {section === 'trade' && <OrgTrade contributions={matContributions} />}
       {section === 'wishlist' && (
         <OrgWishlist orgId={orgId} mine={mine} members={members} isOwner={isOwner} onError={fail} />
       )}
@@ -401,38 +415,45 @@ function Profile({
 function YourLens({
   orgId,
   mine,
+  kind,
   onError,
 }: {
   orgId: number;
-  mine: { lens_id: number | null };
+  mine: { lens_id: number | null; stash_lens_id: number | null };
+  /** 050: one attachment per shelf — a materials lens, a stash lens */
+  kind: 'materials' | 'items';
   onError: (e: { message: string }) => void;
 }) {
   const { data: lensData } = useLenses();
   const attach = useAttachLens(orgId);
   const detach = useDetachLens(orgId);
   const [picked, setPicked] = useState('');
-  // 050: the materials attachment takes a materials lens
-  const lenses = lensesOfKind(lensData?.lenses, 'materials');
-  const attached = lenses.find((l) => l.id === mine.lens_id);
+  // each attachment takes a lens of its own shelf
+  const lenses = lensesOfKind(lensData?.lenses, kind);
+  const attachedId = (kind === 'items' ? mine.stash_lens_id : mine.lens_id) ?? null;
+  const attached = lenses.find((l) => l.id === attachedId);
+  const stash = kind === 'items';
 
   return (
     <section className={styles.section}>
-      <h2 className={styles.sectionTitle}>Your lens</h2>
-      {mine.lens_id !== null ? (
+      <h2 className={styles.sectionTitle}>{stash ? 'Your stash lens' : 'Your lens'}</h2>
+      {attachedId !== null ? (
         <div className={styles.lensRow}>
           <span>
-            Contributing through <strong>{attached?.name ?? `lens ${mine.lens_id}`}</strong> —
-            what it exposes feeds this org's pool.
+            Contributing through <strong>{attached?.name ?? `lens ${attachedId}`}</strong> —
+            {stash
+              ? ' the free pieces it lets out show in this org’s Stash. View-only: nobody can claim them.'
+              : ' what it exposes feeds this org’s pool.'}
           </span>
           <ArmButton
             label="detach"
-            onFire={() => detach.mutate(undefined, { onError })}
+            onFire={() => detach.mutate({ kind }, { onError })}
           />
         </div>
       ) : lenses.length === 0 ? (
         <p className={styles.hint}>
-          You are viewing. To contribute, first{' '}
-          <Link to="/storage/lenses">build a lens</Link> — it decides exactly
+          {stash ? 'You share no gear here. To show some, first' : 'You are viewing. To contribute, first'}{' '}
+          <Link to="/storage/lenses">build a {stash ? 'stash ' : ''}lens</Link> — it decides exactly
           what of yours this org may see.
         </p>
       ) : (
@@ -442,7 +463,7 @@ function YourLens({
             value={picked}
             onChange={(e) => setPicked(e.target.value)}
           >
-            <option value="">pick a lens…</option>
+            <option value="">{stash ? 'pick a stash lens…' : 'pick a lens…'}</option>
             {lenses.map((l) => (
               <option key={l.id} value={String(l.id)}>{l.name}</option>
             ))}
@@ -541,7 +562,7 @@ function Roster({
         </thead>
         <tbody>
           {members.map((m) => {
-            const contributing = m.lens_id !== null;
+            const contributing = isContributor(m);
             const exp = exposure.get(m.id);
             const self = m.user_id === userId;
             return (
@@ -608,7 +629,7 @@ function Roster({
                         {contributing && (
                           <ArmButton
                             label="detach lens"
-                            onFire={() => forceDetach.mutate(m.user_id, { onError })}
+                            onFire={() => forceDetach.mutate({ targetUserId: m.user_id }, { onError })}
                           />
                         )}
                         {m.role === 'member' && (

@@ -1,10 +1,12 @@
 import {
   diffContributions,
   drainContributions,
+  drainStashContributions,
   type ContributionLine,
   type StoredContribution,
 } from '@/lib/orgContributions';
 import type { FreeStockRow, LensRuleSpec } from '@/lib/lensExposure';
+import type { StashRow } from '@/lib/stash';
 
 const IRON = '11111111-1111-4111-8111-111111111111';
 const GOLD = '22222222-2222-4222-8222-222222222222';
@@ -52,7 +54,7 @@ describe('drainContributions — the exclusive drain', () => {
       noBridge,
     );
     expect(lines).toEqual([
-      { member_id: 1, org_id: 10, subject_uuid: IRON, quality: 681, quantity: 5, unit: 'scu' },
+      { member_id: 1, org_id: 10, subject_uuid: IRON, quality: 681, quantity: 5, unit: 'scu', shelf: 'materials', stats: null },
     ]);
   });
 
@@ -71,9 +73,9 @@ describe('drainContributions — the exclusive drain', () => {
     // lines come out in the engine's working order: subject, best
     // quality first — IRON (1111…) sorts before GOLD (2222…)
     expect(lines).toEqual([
-      { member_id: 1, org_id: 10, subject_uuid: IRON, quality: 681, quantity: 3.25, unit: 'scu' },
-      { member_id: 2, org_id: 20, subject_uuid: IRON, quality: 681, quantity: 1.75, unit: 'scu' },
-      { member_id: 2, org_id: 20, subject_uuid: GOLD, quality: 907, quantity: 1.239, unit: 'scu' },
+      { member_id: 1, org_id: 10, subject_uuid: IRON, quality: 681, quantity: 3.25, unit: 'scu', shelf: 'materials', stats: null },
+      { member_id: 2, org_id: 20, subject_uuid: IRON, quality: 681, quantity: 1.75, unit: 'scu', shelf: 'materials', stats: null },
+      { member_id: 2, org_id: 20, subject_uuid: GOLD, quality: 907, quantity: 1.239, unit: 'scu', shelf: 'materials', stats: null },
     ]);
   });
 
@@ -98,16 +100,16 @@ describe('drainContributions — the exclusive drain', () => {
       noBridge,
     );
     expect(lines).toEqual([
-      { member_id: 1, org_id: 10, subject_uuid: IRON, quality: 681, quantity: 3, unit: 'scu' },
-      { member_id: 2, org_id: 20, subject_uuid: IRON, quality: 681, quantity: 2, unit: 'scu' },
+      { member_id: 1, org_id: 10, subject_uuid: IRON, quality: 681, quantity: 3, unit: 'scu', shelf: 'materials', stats: null },
+      { member_id: 2, org_id: 20, subject_uuid: IRON, quality: 681, quantity: 2, unit: 'scu', shelf: 'materials', stats: null },
     ]);
   });
 });
 
 describe('diffContributions — the reconciler diff', () => {
   const desired: ContributionLine[] = [
-    { member_id: 1, org_id: 10, subject_uuid: IRON, quality: 681, quantity: 3.25, unit: 'scu' },
-    { member_id: 1, org_id: 10, subject_uuid: GOLD, quality: null, quantity: 0.682, unit: 'scu' },
+    { member_id: 1, org_id: 10, subject_uuid: IRON, quality: 681, quantity: 3.25, unit: 'scu', shelf: 'materials', stats: null },
+    { member_id: 1, org_id: 10, subject_uuid: GOLD, quality: null, quantity: 0.682, unit: 'scu', shelf: 'materials', stats: null },
   ];
 
   it('fixed point: a state diffed against itself writes nothing', () => {
@@ -138,11 +140,59 @@ describe('diffContributions — the reconciler diff', () => {
 
   it('null quality and quality 0 are different lines', () => {
     const d: ContributionLine[] = [
-      { member_id: 1, org_id: 10, subject_uuid: IRON, quality: 0, quantity: 1, unit: 'scu' },
+      { member_id: 1, org_id: 10, subject_uuid: IRON, quality: 0, quantity: 1, unit: 'scu', shelf: 'materials', stats: null },
     ];
     const stored: StoredContribution[] = [
       { id: 1, member_id: 1, subject_uuid: IRON, quality: null, quantity: 1, unit: 'scu' },
     ];
     expect(diffContributions(d, stored)).toEqual({ upserts: [d[0]], deleteIds: [1] });
+  });
+});
+
+// ---- 050: the stash shelf ------------------------------------------
+
+describe('the stash shelf', () => {
+  const HELMET = '33333333-3333-4333-8333-333333333333';
+  const gear: FreeStockRow[] = [{ holdingId: 9, subjectUuid: HELMET, quality: 883, quantity: 3, unit: 'count' }];
+  const row = (pct: string): StashRow =>
+    ({ key: `${HELMET}|883`, itemUuid: HELMET, quality: 883, primeStat: { name: 'Damage reduction', pct }, ingredients: [] }) as unknown as StashRow;
+  const drained = () =>
+    drainStashContributions(
+      [
+        { memberId: 1, orgId: 10, rules: expose(HELMET, 2) },
+        { memberId: 2, orgId: 20, rules: exposeAll },
+      ],
+      gear,
+      new Map(),
+      [row('+45%')],
+    );
+
+  it('drains the pieces in attachment order onto the items shelf, stats as text', () => {
+    const stats = { prime: { name: 'Damage reduction', pct: '+45%' }, lines: [] };
+    expect(drained()).toEqual([
+      { member_id: 1, org_id: 10, subject_uuid: HELMET, quality: 883, quantity: 2, unit: 'count', shelf: 'items', stats },
+      { member_id: 2, org_id: 20, subject_uuid: HELMET, quality: 883, quantity: 1, unit: 'count', shelf: 'items', stats },
+    ]);
+  });
+
+  it('fixed point through jsonb; a re-rolled stat or a moved shelf is a write', () => {
+    const desired = drained();
+    // the stored side: keys reordered by the database
+    const stored: StoredContribution[] = desired.map((d, i) => ({
+      id: i + 1,
+      member_id: d.member_id,
+      subject_uuid: d.subject_uuid,
+      quality: d.quality,
+      quantity: String(d.quantity),
+      unit: d.unit,
+      shelf: 'items',
+      stats: { lines: [], prime: { pct: '+45%', name: 'Damage reduction' } },
+    }));
+    expect(diffContributions(desired, stored)).toEqual({ upserts: [], deleteIds: [] });
+    const rerolled = stored.map((s) => ({ ...s, stats: { lines: [], prime: { pct: '+46%', name: 'Damage reduction' } } }));
+    expect(diffContributions(desired, rerolled).upserts).toHaveLength(2);
+    // a row read before the shelves existed counts as materials
+    const preShelf = stored.map(({ shelf: _s, ...rest }) => rest);
+    expect(diffContributions(desired, preShelf).upserts).toHaveLength(2);
   });
 });
