@@ -12,7 +12,7 @@ import { useItems } from '@/lib/api/crafting';
 import type { OrgContributionRow, OrgMemberRow } from '@/lib/api/orgs';
 import { fuzzyScore, WORD_START_SCORE } from '@/lib/fuzzy';
 import { formatQty } from '@/lib/quantity';
-import { stashTypeOf, statsText, type SharedItemStats } from '@/lib/stashLens';
+import { SET_TYPE, stashTypeOf, statsText, type SharedItemStats } from '@/lib/stashLens';
 import shared from './SharedLensPage.module.scss';
 import styles from './OrgPage.module.scss';
 
@@ -33,11 +33,13 @@ const fmtWhen = (iso: string): string =>
   new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 
 /** pooled lines: one per item × quality × stats text (two members'
- * pieces of one quality may still be different rolls) */
+ * pieces of one quality may still be different rolls). 051: a set line
+ * is its member's own subject, so sets never pool across members —
+ * two halves are not a suit. */
 export function poolStash(
   contributions: readonly OrgContributionRow[],
   handleOf: (memberId: number, userId: string) => string,
-  describe: (itemUuid: string) => { name: string; type: string; subtype: string },
+  describe: (itemUuid: string, stats: SharedItemStats | null) => { name: string; type: string; subtype: string },
 ): PoolLine[] {
   const by = new Map<string, PoolLine>();
   for (const c of contributions) {
@@ -47,7 +49,7 @@ export function poolStash(
       line = {
         key,
         itemUuid: c.subject_uuid,
-        ...describe(c.subject_uuid),
+        ...describe(c.subject_uuid, c.stats ?? null),
         quality: c.quality,
         stats: c.stats ?? null,
         total: 0,
@@ -92,17 +94,27 @@ export function OrgStash({
     return poolStash(
       memberFilter === '' ? contributions : contributions.filter((c) => c.member_id === Number(memberFilter)),
       (memberId, userId) => handles.get(memberId) ?? userId.slice(0, 8),
-      (uuid) => {
+      (uuid, stats) => {
+        if (stats?.set) return { name: stats.set.name, type: SET_TYPE, subtype: '—' };
         const item = byUuid.get(uuid);
         return { name: item?.name ?? '(unknown item)', ...stashTypeOf(item, null) };
       },
     );
   }, [contributions, members, items, memberFilter]);
+  const itemName = useMemo(() => {
+    const byUuid = new Map(items.map((i) => [i.uuid, i.name]));
+    return (uuid: string) => byUuid.get(uuid) ?? '(unknown item)';
+  }, [items]);
 
   const types = useMemo(() => [...new Set(lines.map((l) => l.type))].filter((t) => t !== '—').sort(), [lines]);
   const min = qMin === '' ? null : Number(qMin);
   const visible = lines.filter((l) => {
-    if (nameFilter.trim() && fuzzyScore(nameFilter, l.name) < WORD_START_SCORE) return false;
+    if (
+      nameFilter.trim() &&
+      fuzzyScore(nameFilter, l.name) < WORD_START_SCORE &&
+      !(l.stats?.set?.pieces ?? []).some((p) => fuzzyScore(nameFilter, itemName(p.item_uuid)) >= WORD_START_SCORE)
+    )
+      return false;
     if (typeFilter && l.type !== typeFilter) return false;
     if (min !== null && (l.quality === null || l.quality < min)) return false;
     return true;
@@ -205,9 +217,17 @@ export function OrgStash({
                   {l.type}
                   {l.subtype !== '—' && ` › ${l.subtype}`}
                 </td>
-                <td className={shared.stashQ}>{l.quality === null ? 'n/a' : `q${l.quality}`}</td>
+                <td className={shared.stashQ}>
+                  {l.quality === null ? (l.stats?.set ? 'mixed' : 'n/a') : `q${l.quality}`}
+                </td>
                 <td>
                   <div className={shared.stashStats}>
+                    {l.stats?.set?.pieces.map((p, i) => (
+                      <span key={i} className={shared.stashStat}>
+                        {itemName(p.item_uuid)}
+                        {p.quality !== null && p.quality !== l.quality && ` q${p.quality}`}
+                      </span>
+                    ))}
                     {l.stats?.prime && (
                       <strong className={shared.stashPrime}>
                         {l.stats.prime.pct} {l.stats.prime.name}

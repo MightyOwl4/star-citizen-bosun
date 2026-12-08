@@ -7,7 +7,8 @@
 import type { OrgContributionRow } from '@/lib/api/orgs';
 import type { SharedLensPayload } from '@/lib/api/lensShare';
 import type { ExposureLine, FreeStockRow } from '@/lib/lensExposure';
-import { sameSharedStats, type SharedItemStats } from '@/lib/stashLens';
+import { itemCategoryMap, sameSharedStats, SET_CATEGORY, type SharedItemStats } from '@/lib/stashLens';
+import type { BlueprintRow, ItemRow } from '@/types/crafting';
 import { round3 } from '@/lib/quantity';
 
 /** the DB caps quantities (00078), but a pool row is another member's
@@ -30,6 +31,21 @@ export function contributionsToStock(contributions: OrgContributionRow[]): FreeS
       unit: c.unit,
     }))
     .filter((r) => r.quantity > 0);
+}
+
+/**
+ * 051: the category map an org STASH lens matches by — the catalog's
+ * types, plus "All sets" for every set line in the pool (a set is the
+ * contributing member's own subject; its row says so in `stats.set`).
+ */
+export function orgGearCategories(
+  items: readonly ItemRow[],
+  blueprints: readonly BlueprintRow[],
+  gear: readonly OrgContributionRow[],
+): Map<string, string> {
+  const map = itemCategoryMap(items, blueprints);
+  for (const c of gear) if (c.stats?.set) map.set(c.subject_uuid, SET_CATEGORY);
+  return map;
 }
 
 /**

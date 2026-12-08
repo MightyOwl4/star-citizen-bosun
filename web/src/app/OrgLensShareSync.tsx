@@ -25,8 +25,7 @@ import {
   useUpdateOrgLensShare,
 } from '@/lib/api/orgs';
 import { categoryMap, lensExposure } from '@/lib/lensExposure';
-import { contributionsToStock, orgStashPayload } from '@/lib/orgLensStock';
-import { itemCategoryMap } from '@/lib/stashLens';
+import { contributionsToStock, orgGearCategories, orgStashPayload } from '@/lib/orgLensStock';
 
 export function OrgLensShareSync() {
   const { data: memberships } = useMyOrgs();
@@ -80,7 +79,7 @@ function OrgSync({ orgId }: { orgId: number }) {
         // the item types are not in yet: leave the link as it is
         if (!blueprints) return [];
         payload = orgStashPayload(
-          lensExposure(specs, contributionsToStock(gear), new Map(), itemCategoryMap(items, blueprints)).exposed,
+          lensExposure(specs, contributionsToStock(gear), new Map(), orgGearCategories(items, blueprints, gear)).exposed,
           gear,
         );
       } else if (kind === 'materials') {

@@ -34,8 +34,8 @@ import {
 } from '@/lib/api/orgs';
 import { displayMaterialName } from '@/lib/elementCodes';
 import { categoryMap, lensExposure } from '@/lib/lensExposure';
-import { contributionsToStock, orgStashPayload } from '@/lib/orgLensStock';
-import { itemCategoryMap, itemCategoryOptions, stashTypeOf } from '@/lib/stashLens';
+import { contributionsToStock, orgGearCategories, orgStashPayload } from '@/lib/orgLensStock';
+import { itemCategoryOptions, stashTypeOf } from '@/lib/stashLens';
 import { formatQty, round3 } from '@/lib/quantity';
 import styles from './OrgLenses.module.scss';
 
@@ -81,7 +81,7 @@ export function OrgLenses({
   const gearStock = useMemo(() => contributionsToStock(gear), [gear]);
   const anyStash = lenses.some((l) => l.kind === 'items');
   const { data: blueprints = [] } = useBlueprints(anyStash ? versionId : null);
-  const itemCategories = useMemo(() => itemCategoryMap(items, blueprints), [items, blueprints]);
+  const itemCategories = useMemo(() => orgGearCategories(items, blueprints, gear), [items, blueprints, gear]);
   const noBridge = useMemo(() => new Map<string, string>(), []);
   const fullKinds = (['materials', 'items'] as const).filter(
     (k) => lenses.filter((l) => l.kind === k).length >= MAX_ORG_LENSES,
@@ -317,7 +317,11 @@ function RuleEditor({
   );
   const nameOf = useMemo(() => {
     const m = new Map(materials.map((x) => [x.uuid, displayMaterialName(x.name)]));
-    if (gear !== null) for (const i of items) if (!m.has(i.uuid)) m.set(i.uuid, i.name);
+    if (gear !== null) {
+      for (const i of items) if (!m.has(i.uuid)) m.set(i.uuid, i.name);
+      // 051: a member's set names itself in its pool row
+      for (const c of gear) if (c.stats?.set) m.set(c.subject_uuid, `${c.stats.set.name} (set)`);
+    }
     return (uuid: string) => m.get(uuid) ?? uuid.slice(0, 8);
   }, [materials, items, gear]);
   // a stash lens picks among what the pool holds, and their types
@@ -326,11 +330,16 @@ function RuleEditor({
     const byUuid = new Map(items.map((i) => [i.uuid, i]));
     const bpByOutput = new Map(blueprints.map((b) => [b.output_item_uuid, b]));
     const uuids = [...new Set(gear.map((c) => c.subject_uuid))];
+    const setNames = new Map(gear.flatMap((c) => (c.stats?.set ? [[c.subject_uuid, `${c.stats.set.name} (set)`] as const] : [])));
     return {
       candidates: uuids
-        .map((uuid) => ({ uuid, name: byUuid.get(uuid)?.name ?? uuid.slice(0, 8), unit: 'count' as const }))
+        .map((uuid) => ({ uuid, name: setNames.get(uuid) ?? byUuid.get(uuid)?.name ?? uuid.slice(0, 8), unit: 'count' as const }))
         .sort((a, b) => a.name.localeCompare(b.name)),
-      categories: itemCategoryOptions(uuids.map((uuid) => stashTypeOf(byUuid.get(uuid), bpByOutput.get(uuid)))),
+      categories: itemCategoryOptions(
+        uuids.filter((u) => !setNames.has(u)).map((uuid) => stashTypeOf(byUuid.get(uuid), bpByOutput.get(uuid))),
+        false,
+        setNames.size > 0,
+      ),
     };
   }, [gear, items, blueprints]);
   const itemCommodity = useMemo(

@@ -99,11 +99,24 @@ export function drainStashContributions(
   categoryBySubject: Map<string, string>,
   stashRows: readonly StashRow[],
 ): ContributionLine[] {
-  const statsByLine = new Map(stashRows.map((r) => [`${r.itemUuid}|${r.quality ?? ''}`, sharedStatsOf(r)]));
+  const statsByLine = new Map(stashRows.map((r) => [`${r.itemUuid}|${r.quality ?? ''}`, poolStats(sharedStatsOf(r))]));
   return drainContributions(attachments, stock, new Map(), categoryBySubject, 'items').map((l) => ({
     ...l,
     stats: statsByLine.get(`${l.subject_uuid}|${l.quality ?? ''}`) ?? null,
   }));
+}
+
+/** 051: a set line tells the pool its name and pieces, but not each
+ * piece's stats — a pool row's stats stay under 2 KB (00098) */
+export function poolStats(stats: SharedItemStats | null): SharedItemStats | null {
+  if (!stats?.set) return stats;
+  return {
+    ...stats,
+    set: {
+      name: stats.set.name,
+      pieces: stats.set.pieces.map((p) => ({ item_uuid: p.item_uuid, quality: p.quality })),
+    },
+  };
 }
 
 export interface ContributionDiff {
