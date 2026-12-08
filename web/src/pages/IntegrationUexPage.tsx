@@ -29,6 +29,7 @@ export function IntegrationUexPage() {
   const { data: lensData } = useLenses();
   // 050: the materials UEX lens is a materials lens
   const lenses = lensesOfKind(lensData?.lenses, 'materials');
+  const stashLenses = lensesOfKind(lensData?.lenses, 'items');
   const [key, setKey] = useState('');
   const [confirmForget, setConfirmForget] = useState(false);
   // free-typed M/k amount ("1M") — committed when it parses
@@ -163,6 +164,24 @@ export function IntegrationUexPage() {
               </option>
             ))}
           </select>
+          <p className={base.hint}>
+            Gear has its own: a <strong>stash lens</strong> feeds the listings of crafted
+            and looted items, in whole pieces. A listing for a whole set is tied by hand
+            to one of its pieces and follows that piece&apos;s count.
+          </p>
+          <select
+            className={styles.lensSelect}
+            aria-label="UEX stash lens"
+            value={prefs.uexStashLensId ?? ''}
+            onChange={(e) => setPref('uexStashLensId', e.target.value === '' ? null : Number(e.target.value))}
+          >
+            <option value="">no UEX stash lens — no gear listing is fed</option>
+            {stashLenses.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </select>
           <label
             className={styles.switchRow}
             title="800 Stileron split between Lorville and Ruin Station must not advertise 800 at Lorville"
@@ -257,6 +276,7 @@ export function IntegrationUexPage() {
                       // no key, no UEX lens: the mark and the sync offer
                       // go with it (the ties stay, paused, for a new key)
                       setPref('uexLensId', null);
+                      setPref('uexStashLensId', null);
                     },
                   })
                 }

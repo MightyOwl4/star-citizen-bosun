@@ -28,6 +28,9 @@ export interface Preferences {
   /** 045 v2: the one lens whose lines feed the player's UEX listings;
    * null = no UEX lens, no automatic feeds. */
   uexLensId: number | null;
+  /** 050: the same for gear — the one STASH lens whose lines feed
+   * the player's UEX listings; null = no gear listing is fed. */
+  uexStashLensId: number | null;
   /** 045 v2: a listing counts only the stock at its own location
    * (the UEX location text names the place); off = the whole release */
   uexLocationOnly: boolean;
@@ -53,6 +56,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   uexMinGainAuec: 1_000_000,
   uexStockRounding: 'cut',
   uexLensId: null,
+  uexStashLensId: null,
   uexLocationOnly: true,
   uexMinListingAuec: 0,
   currentPatch: '',
@@ -102,6 +106,10 @@ export function sanitizePreferences(parsed: Partial<Preferences>): Preferences {
         typeof parsed.uexLensId === 'number' && Number.isInteger(parsed.uexLensId) && parsed.uexLensId > 0
           ? parsed.uexLensId
           : DEFAULT_PREFERENCES.uexLensId,
+      uexStashLensId:
+        typeof parsed.uexStashLensId === 'number' && Number.isInteger(parsed.uexStashLensId) && parsed.uexStashLensId > 0
+          ? parsed.uexStashLensId
+          : DEFAULT_PREFERENCES.uexStashLensId,
       uexLocationOnly:
         typeof parsed.uexLocationOnly === 'boolean'
           ? parsed.uexLocationOnly

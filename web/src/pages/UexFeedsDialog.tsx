@@ -67,9 +67,12 @@ export function UexFeedsDialog({
   nameOf,
   uexItemIdOf,
   onClose,
+  stash = false,
 }: {
   lensId: number;
   lensName: string;
+  /** 050: a stash lens — its matcher is the UEX STASH lens preference */
+  stash?: boolean;
   /** what the SAVED lens exposes now */
   exposure: LensExposure;
   nameOf: (uuid: string) => string;
@@ -83,7 +86,9 @@ export function UexFeedsDialog({
   const addFeed = useAddFeed();
   const removeFeed = useRemoveFeed();
   const updateFeed = useUpdateFeed();
-  const isUexLens = prefs.uexLensId === lensId;
+  // each shelf has its own UEX lens: materials, or gear (050)
+  const uexPref = stash ? prefs.uexStashLensId : prefs.uexLensId;
+  const isUexLens = uexPref === lensId;
   const { data: listings } = useOwnListings(isUexLens ? (account?.uex_username ?? null) : null);
 
   useEffect(() => {
@@ -146,8 +151,10 @@ export function UexFeedsDialog({
 
         {!isUexLens && (
           <p className={styles.hint}>
-            {prefs.uexLensId === null ? 'No UEX lens is set' : 'This is not the UEX lens'} — listings match
-            themselves on the UEX lens, chosen in{' '}
+            {uexPref === null
+              ? `No UEX ${stash ? 'stash ' : ''}lens is set`
+              : `This is not the UEX ${stash ? 'stash ' : ''}lens`}{' '}
+            — listings match themselves on the UEX {stash ? 'stash ' : ''}lens, chosen in{' '}
             <Link to="/settings/integrations/uex">Settings → Integrations</Link>. Hand ties work here.
           </p>
         )}
@@ -187,6 +194,7 @@ export function UexFeedsDialog({
                     line={l}
                     username={account?.uex_username ?? null}
                     uexItemId={uexItemIdOf(l.subjectUuid)}
+                    stash={stash}
                     busy={addFeed.isPending}
                     onTie={(listing, measure) =>
                       addFeed.mutate({
@@ -390,10 +398,12 @@ function TieCell({
   line,
   username,
   uexItemId,
+  stash,
   busy,
   onTie,
 }: {
   line: Line;
+  stash: boolean;
   username: string | null;
   uexItemId: number | null;
   busy: boolean;
@@ -454,6 +464,12 @@ function TieCell({
             <li key={m}>{m}</li>
           ))}
         </ul>
+        {/* 050: no sets yet (051) — a set's ad rides one of its pieces */}
+        {stash && candidate.mismatch.some((m) => m.includes('different item')) && (
+          <p className={styles.hint}>
+            Fine for a set listing: tied here, it follows this piece&apos;s count.
+          </p>
+        )}
         <div className={styles.state}>
           <button
             className={styles.tieBtn}

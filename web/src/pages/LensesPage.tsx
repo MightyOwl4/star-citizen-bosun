@@ -570,7 +570,7 @@ export function LensesPage() {
   const [wtsOpen, setWtsOpen] = useState(false);
   // 045: the lens's UEX ties — the dialog works on the SAVED rules
   const [uexOpen, setUexOpen] = useState(false);
-  const { uexLensId } = usePreferences();
+  const { uexLensId, uexStashLensId } = usePreferences();
   const { data: uexFeeds = [] } = useUexFeeds();
   const { data: uexItemIds } = useUexItemIds();
   const uexItemIdOf = (uuid: string): number | null => uexItemIds?.get(uuid) ?? null;
@@ -940,7 +940,7 @@ export function LensesPage() {
                 <button className={styles.lensName} onClick={() => setSelectedId(l.id)}>
                   {l.name}
                   {l.kind === 'items' && <span className={styles.shelfTag}>stash</span>}
-                  {l.id === uexLensId && <UexMark />}
+                  {(l.id === uexLensId || l.id === uexStashLensId) && <UexMark />}
                 </button>
                 <button
                   className={styles.tinyBtn}
@@ -1282,6 +1282,7 @@ export function LensesPage() {
           exposure={exposure}
           nameOf={nameOf}
           uexItemIdOf={uexItemIdOf}
+          stash={isStash}
           onClose={() => setUexOpen(false)}
         />
       )}

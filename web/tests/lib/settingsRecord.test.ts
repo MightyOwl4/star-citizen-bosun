@@ -18,6 +18,7 @@ describe('settings record conversions', () => {
       uexMinGainAuec: 2_500_000,
       uexStockRounding: 'round' as const,
       uexLensId: 3,
+      uexStashLensId: 5,
       uexLocationOnly: false,
       uexMinListingAuec: 2_000_000,
       currentPatch: '4.10',

@@ -20,11 +20,11 @@
 - [x] B4 tests
 
 ## Part C — UEX
-- [ ] C1 preference `uexStashLensId` + Integrations page
-- [ ] C2 `UexFeedSync` / `useUexWanted` for a stash lens
-- [ ] C3 `UexFeedsDialog` on a stash lens; hand tie allowed across
+- [x] C1 preference `uexStashLensId` + Integrations page
+- [x] C2 `UexFeedSync` / `useUexWanted` for a stash lens
+- [x] C3 `UexFeedsDialog` on a stash lens; hand tie allowed across
       items, with a note
-- [ ] C4 tests
+- [x] C4 tests
 
 ## Part D — organisations
 - [ ] D1 migration 00098 + SQL tests

@@ -22,7 +22,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useGameVersion } from '@/app/gameVersion';
 import { usePreferences } from '@/app/settings';
 import { useItems, useMaterials } from '@/lib/api/crafting';
-import { toRuleSpecs, useLenses, useLensExposure } from '@/lib/api/lenses';
+import { useLensView } from '@/lib/api/lensView';
 import { useLensFeedWanted } from '@/app/useUexWanted';
 import {
   listingDrift,
@@ -50,6 +50,8 @@ export function UexFeedSync() {
   if (!account || account.status !== 'ok' || !feeds) return null;
   const lensIds = new Set(feeds.map((f) => f.lens_id));
   if (prefs.uexLensId !== null) lensIds.add(prefs.uexLensId);
+  // 050: the stash UEX lens matches gear listings the same way
+  if (prefs.uexStashLensId !== null) lensIds.add(prefs.uexStashLensId);
   if (lensIds.size === 0) return null;
   return (
     <>
@@ -59,7 +61,7 @@ export function UexFeedSync() {
           lensId={id}
           feeds={feeds.filter((f) => f.lens_id === id)}
           allFeeds={feeds}
-          matcher={id === prefs.uexLensId}
+          matcher={id === prefs.uexLensId || id === prefs.uexStashLensId}
           username={account.uex_username}
         />
       ))}
@@ -85,11 +87,12 @@ function LensFeedSync({
 }) {
   const { selected: version } = useGameVersion();
   const versionId = version?.id ?? null;
-  const { data: lensData } = useLenses();
   const qc = useQueryClient();
   const userId = currentUserId();
-  const specs = useMemo(() => (lensData ? toRuleSpecs(lensData.rules, lensId) : null), [lensData, lensId]);
-  const exposure = useLensExposure(specs, versionId);
+  // 050: the lens's own shelf — and `ready`, so an unloaded Stash is
+  // never mistaken for an empty one
+  const view = useLensView(lensId, versionId);
+  const exposure = view.exposure;
   const { data: materials } = useMaterials(versionId);
   const { data: items } = useItems(versionId);
   const { data: itemIds } = useUexItemIds();
@@ -100,7 +103,7 @@ function LensFeedSync({
 
   // ---- the matcher: listings ↔ lines, on the UEX lens only ----------
   const match = useMemo(() => {
-    if (!matcher || !lensData || !listings || !materials || !items) return null;
+    if (!matcher || !view.ready || !listings || !materials || !items) return null;
     const nameOf = new Map<string, string>();
     for (const m of materials) nameOf.set(m.uuid, m.name);
     for (const i of items) nameOf.set(i.uuid, i.name);
@@ -123,7 +126,7 @@ function LensFeedSync({
       return patch ? [{ id: f.id, patch }] : [];
     });
     return { ...m, refresh };
-  }, [matcher, lensData, listings, materials, items, itemIds, exposure, allFeeds]);
+  }, [matcher, view.ready, listings, materials, items, itemIds, exposure, allFeeds]);
 
   const matchSig = useMemo(
     () =>
