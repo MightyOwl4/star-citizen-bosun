@@ -17,7 +17,7 @@ import { useGameVersion } from '@/app/gameVersion';
 import { PencilIcon } from '@/components/Icons/Icons';
 import { TabStrip } from '@/components/TabStrip/TabStrip';
 import { useItems, useMaterials } from '@/lib/api/crafting';
-import { useLenses } from '@/lib/api/lenses';
+import { lensesOfKind, useLenses } from '@/lib/api/lenses';
 import {
   contributorCount,
   useDestroyOrg,
@@ -411,7 +411,8 @@ function YourLens({
   const attach = useAttachLens(orgId);
   const detach = useDetachLens(orgId);
   const [picked, setPicked] = useState('');
-  const lenses = lensData?.lenses ?? [];
+  // 050: the materials attachment takes a materials lens
+  const lenses = lensesOfKind(lensData?.lenses, 'materials');
   const attached = lenses.find((l) => l.id === mine.lens_id);
 
   return (

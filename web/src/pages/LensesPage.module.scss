@@ -676,3 +676,81 @@
   opacity: 0.8;
   white-space: nowrap;
 }
+
+// ---- 050: the stash lens preview (the Stash's rows, lit) ----------
+
+.stashTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+
+  th {
+    text-align: start;
+    font-weight: 500;
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+    padding: 2px var(--space-2);
+    border-bottom: 1px solid var(--border);
+  }
+
+  td {
+    padding: 3px var(--space-2);
+    border-bottom: 1px solid var(--border);
+  }
+}
+
+.stashRow {
+  cursor: pointer;
+
+  &:hover {
+    background: var(--bg-hover);
+  }
+}
+
+.stashRowIdle {
+  color: var(--text-secondary);
+}
+
+.stashMarkCol {
+  width: 22px;
+}
+
+.stashType {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+
+.stashQ {
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.stashPrime {
+  color: var(--accent);
+}
+
+.stashNum {
+  text-align: end !important;
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.stashInUse {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+// the shelf a lens is over, in the lens list
+.shelfTag {
+  margin-inline-start: var(--space-1);
+  color: var(--text-secondary);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.newRow {
+  display: flex;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+}

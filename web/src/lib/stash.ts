@@ -9,6 +9,7 @@
 import { evaluatePiecewise, formatDelta, modifierDelta } from '@/lib/craftQuality';
 import { patchOf } from '@/lib/patch';
 import { buildSlotMeta } from '@/lib/slotMeta';
+import { stashTypeOf } from '@/lib/stashLens';
 import { primaryKeys, TIER_RANK, type StatTier } from '@/lib/statPriority';
 import { round3 } from '@/lib/quantity';
 import { uniqueItemByCommodity } from '@/lib/wishlistAllocation';
@@ -259,8 +260,7 @@ export function aggregateStash(
         bpUuid: bp?.uuid ?? null,
         name: item?.name ?? '(unknown item)',
         quality: g.quality,
-        type: item?.type_label ?? bp?.fab_type ?? '—',
-        subtype: item?.sub_type_label ?? bp?.fab_subtype ?? '—',
+        ...stashTypeOf(item, bp),
         classifier: item?.classifier ?? '—',
         grade: item?.grade ?? '—',
         size: item?.size !== null && item?.size !== undefined ? String(item.size) : '—',

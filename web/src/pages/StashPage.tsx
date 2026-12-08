@@ -14,10 +14,10 @@ import { useLockerKits, useLockerSlots, wornKitOf } from '@/lib/api/locker';
 import { kitMembership } from '@/lib/kits';
 import { TierMark } from '@/components/TierMark/TierMark';
 import { EditHoldingsDialog } from '@/components/EditHoldingsDialog/EditHoldingsDialog';
-import { ClockIcon, PencilIcon } from '@/components/Icons/Icons';
+import { ApertureIcon, ClockIcon, PencilIcon } from '@/components/Icons/Icons';
 import { Loading } from '@/components/Loading/Loading';
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
 import { usePreferences } from '@/app/settings';
 import { effectiveCurrentPatch, useCurrentBuild } from '@/lib/currentBuild';
@@ -36,6 +36,8 @@ import {
 } from '@/lib/api/crafting';
 import { useAllQualityTiers, useHoldings } from '@/lib/api/materials';
 import { useHoldingSlotQualities } from '@/lib/api/stash';
+import { lensesOfKind, toRuleSpecs, useLenses } from '@/lib/api/lenses';
+import { useStashLensExposure } from '@/lib/api/stashLens';
 import { facetMatches, facetOptions, type FacetDef } from '@/lib/facets';
 import { fuzzyScore, WORD_START_SCORE } from '@/lib/fuzzy';
 import { formatQty } from '@/lib/quantity';
@@ -182,6 +184,27 @@ export function StashPage() {
     [holdings, items, blueprints, slots, modifiers, properties, slotQualities],
   );
 
+  // ---- 050: view the Stash THROUGH a stash lens — what its rules
+  // expose of the free pieces (never a mounted or worn one), places
+  // aggregated away. Managing lenses lives on the Lenses tab.
+  const [activeLensId, setActiveLensId] = useState<number | null>(null);
+  const { data: lensData } = useLenses();
+  const shelfLenses = useMemo(() => lensesOfKind(lensData?.lenses, 'items'), [lensData]);
+  const activeLens = shelfLenses.find((l) => l.id === activeLensId) ?? null;
+  const lensSpecs = useMemo(
+    () => (activeLens && lensData ? toRuleSpecs(lensData.rules, activeLens.id) : null),
+    [lensData, activeLens],
+  );
+  const lensView = useStashLensExposure(lensSpecs, versionId);
+  const shownRows = useMemo(() => {
+    if (!activeLens) return rows;
+    const out = new Map(lensView.exposure.exposed.map((l) => [`${l.subjectUuid}|${l.quality ?? ''}`, l.quantity]));
+    return rows.flatMap((r) => {
+      const exposed = out.get(r.key) ?? 0;
+      return exposed > 0 ? [{ ...r, count: exposed }] : [];
+    });
+  }, [rows, activeLens, lensView.exposure]);
+
   // 027: holdings aboard a ship name the ship, not "(unknown location)"
   const { data: fleet = [], isPending: fleetPending } = useFleet();
   const { data: vehicles = [] } = useVehicles(versionId);
@@ -209,11 +232,11 @@ export function StashPage() {
   // rows dressed for the place facet
   const placedRows = useMemo<PlacedRow[]>(
     () =>
-      rows.map((r) => ({
+      shownRows.map((r) => ({
         ...r,
         places: [...new Set(r.entries.map((e) => placeLabel(placeNames, e.locationUuid)))],
       })),
-    [rows, placeNames],
+    [shownRows, placeNames],
   );
   // invariants (028): a holding nobody can place, a build nobody can parse
   useEffect(() => {
@@ -319,8 +342,34 @@ export function StashPage() {
           }))}
           anyActive={anyFilter}
           onClear={clearAll}
-          count={{ visible: visible.length, total: rows.length }}
+          count={{ visible: visible.length, total: shownRows.length }}
         />
+        <span className={styles.lensRow}>
+          {activeLens && (
+            <span className={styles.lensNote}>
+              what “{activeLens.name}” exposes — pieces not in use, all locations
+            </span>
+          )}
+          {shelfLenses.length === 0 ? (
+            <span className={styles.lensNote}>
+              define stash lenses in the <Link to="/storage/lenses">Lenses tab</Link>
+            </span>
+          ) : (
+            shelfLenses.map((l) => (
+              <button
+                key={l.id}
+                className={l.id === activeLensId ? styles.lensChipActive : styles.lensChip}
+                title="view your stash through this lens"
+                onClick={() => setActiveLensId(activeLensId === l.id ? null : l.id)}
+              >
+                {l.name}
+              </button>
+            ))
+          )}
+          <Link className={styles.lensIcon} to="/storage/lenses" title="Lenses — what of yours the world may see">
+            <ApertureIcon size={18} />
+          </Link>
+        </span>
       </div>
 
       {rows.length === 0 && (
@@ -329,7 +378,11 @@ export function StashPage() {
         </p>
       )}
 
-      {rows.length > 0 && (
+      {rows.length > 0 && activeLens && shownRows.length === 0 && (
+        <p className={styles.hint}>“{activeLens.name}” exposes nothing right now.</p>
+      )}
+
+      {shownRows.length > 0 && (
         <div className={styles.scroll}>
           <table className={styles.table}>
             <thead>

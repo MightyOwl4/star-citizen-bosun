@@ -1,0 +1,159 @@
+/**
+ * Stash lenses (050, pure): the inputs a lens of kind `items` runs on.
+ * The engine (lensExposure) is shelf-agnostic; this is the Stash shelf
+ * — which holdings it sees, what of them is free, and how its
+ * categories are spelled.
+ *
+ * Free = not in use. A unit mounted on a ship port (027) or worn (035)
+ * is never exposed; a stowed kit is a list, never a claim (046), so
+ * gear a kit merely lists stays free. The personal wishlist claims
+ * materials, not finished gear, and takes nothing here.
+ */
+import type { ExposureLine, FreeStockRow } from '@/lib/lensExposure';
+import { round3 } from '@/lib/quantity';
+import type { StashRow } from '@/lib/stash';
+import { uniqueItemByCommodity } from '@/lib/wishlistAllocation';
+import type { BlueprintRow, ItemRow } from '@/types/crafting';
+import type { HoldingRow } from '@/types/materials';
+
+const UNKNOWN = '—';
+
+/** the Stash's own type and subtype of an item — the page's facets and
+ * the lens categories read this one function, so they cannot drift */
+export function stashTypeOf(
+  item: Pick<ItemRow, 'type_label' | 'sub_type_label'> | undefined,
+  bp: Pick<BlueprintRow, 'fab_type' | 'fab_subtype'> | null | undefined,
+): { type: string; subtype: string } {
+  return {
+    type: item?.type_label ?? bp?.fab_type ?? UNKNOWN,
+    subtype: item?.sub_type_label ?? bp?.fab_subtype ?? UNKNOWN,
+  };
+}
+
+/** every item category key starts with this — a materials family
+ * ('mineral' | 'hand') never does */
+export const ITEM_CATEGORY_PREFIX = 'item:';
+
+/** `item:<type>` or `item:<type>/<subtype>`; the engine lets a type
+ * rule match every subtype under it */
+export function itemCategoryKey(type: string, subtype?: string | null): string {
+  return subtype ? `${ITEM_CATEGORY_PREFIX}${type}/${subtype}` : `${ITEM_CATEGORY_PREFIX}${type}`;
+}
+
+/** "Armor › Helmet" for a key, as the editor and the trace name it */
+export function itemCategoryLabel(key: string): string {
+  const body = key.startsWith(ITEM_CATEGORY_PREFIX) ? key.slice(ITEM_CATEGORY_PREFIX.length) : key;
+  const cut = body.indexOf('/');
+  return cut === -1 ? `all ${body}` : `${body.slice(0, cut)} › ${body.slice(cut + 1)}`;
+}
+
+/** item uuid → its full category key, against the current catalog
+ * (a category rule follows the catalog, 039 rule 5) */
+export function itemCategoryMap(items: readonly ItemRow[], blueprints: readonly BlueprintRow[]): Map<string, string> {
+  const bpByOutput = new Map(blueprints.map((b) => [b.output_item_uuid, b]));
+  const map = new Map<string, string>();
+  for (const i of items) {
+    const t = stashTypeOf(i, bpByOutput.get(i.uuid));
+    if (t.type === UNKNOWN) continue;
+    map.set(i.uuid, itemCategoryKey(t.type, t.subtype === UNKNOWN ? null : t.subtype));
+  }
+  return map;
+}
+
+export interface ItemCategoryOption {
+  key: string;
+  label: string;
+}
+
+/** the categories worth offering: the types and subtypes of what the
+ * player actually holds, types first */
+export function itemCategoryOptions(rows: ReadonlyArray<Pick<StashRow, 'type' | 'subtype'>>): ItemCategoryOption[] {
+  const keys = new Set<string>();
+  for (const r of rows) {
+    if (r.type === UNKNOWN) continue;
+    keys.add(itemCategoryKey(r.type));
+    if (r.subtype !== UNKNOWN) keys.add(itemCategoryKey(r.type, r.subtype));
+  }
+  return [...keys].sort((a, b) => a.localeCompare(b)).map((key) => ({ key, label: itemCategoryLabel(key) }));
+}
+
+/**
+ * Item holdings → the free stock a stash lens decides about. Gem twins
+ * stay out (they live on Materials through the commodity bridge);
+ * `mounted` is links per holding over fleet ports AND worn rows — a
+ * merged holding of n backs up to n links, the rest is free.
+ */
+export function stashLensStock(
+  holdings: readonly HoldingRow[],
+  mounted: ReadonlyMap<number, number>,
+  items: readonly ItemRow[],
+): FreeStockRow[] {
+  const gems = new Set(uniqueItemByCommodity([...items]).values());
+  const out: FreeStockRow[] = [];
+  for (const h of holdings) {
+    if (h.item_uuid === null || gems.has(h.item_uuid)) continue;
+    const free = round3(Number(h.quantity) - (mounted.get(h.id) ?? 0));
+    if (free <= 0) continue;
+    out.push({ holdingId: h.id, subjectUuid: h.item_uuid, quality: h.quality, quantity: free, unit: 'count' });
+  }
+  return out;
+}
+
+const lineKey = (subject: string, quality: number | null) => `${subject}|${quality ?? ''}`;
+
+export interface StashLensLine {
+  row: StashRow;
+  /** free pieces of the row — what the lens gets to decide about */
+  held: number;
+  /** of those, what the lens exposes */
+  exposed: number;
+  /** pieces in use (mounted or worn): never the lens's business */
+  inUse: number;
+}
+
+/** the Stash rows lit by a lens: per item × quality, held free vs
+ * exposed. Rows with nothing free (all in use) are kept with held 0 so
+ * the preview can say why they are missing from the count. */
+export function stashLensLines(
+  rows: readonly StashRow[],
+  stock: readonly FreeStockRow[],
+  exposed: readonly ExposureLine[],
+): StashLensLine[] {
+  const free = new Map<string, number>();
+  for (const s of stock) {
+    const k = lineKey(s.subjectUuid, s.quality);
+    free.set(k, round3((free.get(k) ?? 0) + s.quantity));
+  }
+  const out = new Map<string, number>();
+  for (const e of exposed) {
+    const k = lineKey(e.subjectUuid, e.quality);
+    out.set(k, round3((out.get(k) ?? 0) + e.quantity));
+  }
+  return rows.map((row) => {
+    const k = lineKey(row.itemUuid, row.quality);
+    const held = free.get(k) ?? 0;
+    return { row, held, exposed: out.get(k) ?? 0, inUse: round3(row.count - held) };
+  });
+}
+
+/** the crafted stats others may see (050 decision 4): the resulting
+ * numbers as text, never the slot qualities behind them */
+export interface SharedItemStats {
+  prime: { name: string; pct: string } | null;
+  lines: Array<{ name: string; pct: string }>;
+}
+
+export function sharedStatsOf(row: Pick<StashRow, 'primeStat' | 'ingredients'>): SharedItemStats | null {
+  const lines = row.ingredients
+    .filter((i) => i.propName !== null && i.valuePct !== null)
+    .map((i) => ({ name: i.propName!, pct: i.valuePct! }));
+  if (row.primeStat === null && lines.length === 0) return null;
+  return { prime: row.primeStat, lines };
+}
+
+/** "+18.8% Damage · +5.66% Fire rate" — one line of chat text */
+export function statsText(stats: SharedItemStats | null): string {
+  if (!stats) return '';
+  if (stats.prime) return `${stats.prime.pct} ${stats.prime.name}`;
+  return stats.lines.map((l) => `${l.pct} ${l.name}`).join(' · ');
+}

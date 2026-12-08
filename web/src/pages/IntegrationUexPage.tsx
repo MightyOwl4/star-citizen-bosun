@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useSettings } from '@/app/settings';
-import { useLenses } from '@/lib/api/lenses';
+import { lensesOfKind, useLenses } from '@/lib/api/lenses';
 import { formatAuec, parseAuec } from '@/lib/auec';
 import { isRelayStatus, statusText, useCheckUexKey, useForgetUexKey, useRelayPing, useUexAccount } from '@/lib/api/uex';
 import base from './IntegrationScmdbPage.module.scss';
@@ -27,7 +27,8 @@ export function IntegrationUexPage() {
   const { prefs, setPref } = useSettings();
   const ping = useRelayPing();
   const { data: lensData } = useLenses();
-  const lenses = lensData?.lenses ?? [];
+  // 050: the materials UEX lens is a materials lens
+  const lenses = lensesOfKind(lensData?.lenses, 'materials');
   const [key, setKey] = useState('');
   const [confirmForget, setConfirmForget] = useState(false);
   // free-typed M/k amount ("1M") — committed when it parses

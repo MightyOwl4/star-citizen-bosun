@@ -1,8 +1,9 @@
 /**
  * Storage → Lenses (021): the lens manager as its own tab — create,
  * order and edit lenses, each a self-contained outbound filter over
- * the MATERIALS shelf (other shelves get their own lens kinds later,
- * 00063). Rules read top to bottom, first match decides, reserves
+ * ONE shelf: Materials, or since 050 the Stash (a lens never mixes
+ * shelves, 00063). The stash branches are marked `isStash`: other
+ * subjects, pieces only, and the Stash's rows as the preview. Rules read top to bottom, first match decides, reserves
  * always first, nothing exposed until an expose rule says so. The
  * preview is the Materials tier grid lit by the lens: green cells
  * fully exposed, red hidden, amber partial. WTS copy and the share
@@ -30,8 +31,10 @@ import { useItems, useMaterials } from '@/lib/api/crafting';
 import { aggregateCraftingMaterials, useAllQualityTiers, useHoldings } from '@/lib/api/materials';
 import { useAllReservations } from '@/lib/api/reservations';
 import {
+  LENS_KIND_LABEL,
   MAX_LENSES,
   MAX_RULES,
+  lensesOfKind,
   toRuleSpecs,
   useCreateLens,
   useDeleteLens,
@@ -39,9 +42,12 @@ import {
   useLensExposure,
   useSaveLens,
   useSwapLenses,
+  type LensKind,
   type LensRuleRow,
   type NewLensRule,
 } from '@/lib/api/lenses';
+import { useStashLensExposure } from '@/lib/api/stashLens';
+import { itemCategoryOptions, stashLensLines, statsText, sharedStatsOf, type StashLensLine } from '@/lib/stashLens';
 import {
   MAX_SHARES,
   MAX_SHARE_NAME,
@@ -66,6 +72,7 @@ import { craftingFamilyFor, rawForMap } from '@/lib/materialFamily';
 import { tierIndexFor } from '@/lib/quality';
 import { formatQty, round3 } from '@/lib/quantity';
 import type { HoldingRow } from '@/types/materials';
+import { StashLensPreview } from './StashLensPreview';
 import { StorageTabs } from './StorageTabs';
 import { UexFeedsDialog } from './UexFeedsDialog';
 import { WtsDialog } from './WtsDialog';
@@ -544,6 +551,12 @@ export function LensesPage() {
   const [showFiltered, setShowFiltered] = useState(true);
   // the clicked preview cell whose decision chain is on display
   const [chainCell, setChainCell] = useState<{ uuid: string; tier: number } | null>(null);
+  // 050: a stash row has no tier column — its chain is keyed by quality
+  const [chainItem, setChainItem] = useState<{ uuid: string; quality: number | null } | null>(null);
+  const closeChain = () => {
+    setChainCell(null);
+    setChainItem(null);
+  };
   const [wtsOpen, setWtsOpen] = useState(false);
   // 045: the lens's UEX ties — the dialog works on the SAVED rules
   const [uexOpen, setUexOpen] = useState(false);
@@ -577,6 +590,8 @@ export function LensesPage() {
       gemCommodities.has(itemCommodity.get(uuid) ?? uuid) ? 'count' : 'scu';
   }, [itemCommodity]);
   const ruleUnits = (r: EditRule): RuleUnits => {
+    // 050: gear is counted, whatever the subject
+    if (isStash) return 'count';
     if (r.subjectCategory === 'mineral') return 'scu';
     if (r.subjectCategory === 'hand') return 'count';
     if (!r.subjectUuids || r.subjectUuids.length === 0) return 'mixed';
@@ -586,6 +601,7 @@ export function LensesPage() {
 
   // the page lands on the first lens; a deleted selection falls back
   const selected = lenses.find((l) => l.id === selectedId) ?? lenses[0] ?? null;
+  const isStash = selected?.kind === 'items';
   const storedRules = useMemo(
     () => (data?.rules ?? []).filter((r) => r.lens_id === selected?.id),
     [data, selected],
@@ -619,7 +635,10 @@ export function LensesPage() {
     ) : null),
     [rules, selected],
   );
-  const exposure = useLensExposure(specs, versionId);
+  // one lens, one shelf: only the selected lens's own engine input runs
+  const materialsExposure = useLensExposure(isStash ? null : specs, versionId);
+  const stash = useStashLensExposure(isStash ? specs : null, versionId);
+  const exposure = isStash ? stash.exposure : materialsExposure;
 
   const lensShares = allShares.filter((s) => s.lens_id === selected?.id);
   const copyShareLink = async (s: LensShareRow) => {
@@ -631,7 +650,7 @@ export function LensesPage() {
   // subject candidates: the materials shelf only (00063 — these are
   // materials lenses); gem commodities count in pieces, and gem items
   // are reachable through their commodity spelling
-  const candidates = useMemo<SubjectPick[]>(() => {
+  const materialCandidates = useMemo<SubjectPick[]>(() => {
     const rawFor = rawForMap(materials);
     const gemCommodities = new Set(itemCommodity.values());
     return materials
@@ -642,6 +661,37 @@ export function LensesPage() {
         unit: gemCommodities.has(m.uuid) ? ('count' as const) : ('scu' as const),
       }));
   }, [materials, itemCommodity]);
+  // 050: a stash lens names what the Stash holds — one pick per item
+  const stashCandidates = useMemo<SubjectPick[]>(() => {
+    const seen = new Map<string, SubjectPick>();
+    for (const r of stash.inputs.rows) seen.set(r.itemUuid, { uuid: r.itemUuid, name: r.name, unit: 'count' });
+    return [...seen.values()];
+  }, [stash.inputs.rows]);
+  const stashCategories = useMemo(() => itemCategoryOptions(stash.inputs.rows), [stash.inputs.rows]);
+  const candidates = isStash ? stashCandidates : materialCandidates;
+  // the Stash's rows lit by the lens, grouped the way the eye reads gear
+  const stashLines = useMemo<StashLensLine[]>(
+    () =>
+      stashLensLines(stash.inputs.rows, stash.inputs.stock, exposure.exposed).sort(
+        (a, b) =>
+          a.row.type.localeCompare(b.row.type) ||
+          a.row.subtype.localeCompare(b.row.subtype) ||
+          a.row.name.localeCompare(b.row.name) ||
+          (b.row.quality ?? -1) - (a.row.quality ?? -1),
+      ),
+    [stash.inputs, exposure],
+  );
+  const stashSellText = useMemo(
+    () =>
+      stashLines
+        .filter((l) => l.exposed > 0)
+        .map((l) => {
+          const stats = statsText(sharedStatsOf(l.row));
+          return `${l.row.name}${l.row.quality === null ? '' : ` q${l.row.quality}`} ×${formatQty(l.exposed)}${stats ? ` — ${stats}` : ''}`;
+        })
+        .join('\n'),
+    [stashLines],
+  );
 
   // ---- the preview grid: the Materials layout lit by the lens ------
   // held = free stock on the materials shelf (what the lens gets to
@@ -717,6 +767,11 @@ export function LensesPage() {
 
   // the clicked cell's stock rows, straight from the engine's trace
   const chainRows = useMemo(() => {
+    if (chainItem) {
+      return exposure.trace.filter(
+        (t) => t.row.subjectUuid === chainItem.uuid && t.row.quality === chainItem.quality,
+      );
+    }
     if (!chainCell) return [];
     return exposure.trace.filter((t) => {
       const uuid = itemCommodity.get(t.row.subjectUuid) ?? t.row.subjectUuid;
@@ -726,7 +781,7 @@ export function LensesPage() {
         tierIndexFor(t.row.quality) === chainCell.tier
       );
     });
-  }, [chainCell, exposure, itemCommodity]);
+  }, [chainCell, chainItem, exposure, itemCommodity]);
 
   // trace rule indexes line up with the edited rule list (toRuleSpecs
   // keeps order), so the chain can speak in the editor's own rows
@@ -800,21 +855,31 @@ export function LensesPage() {
 
   if (!version) return <p className={styles.hint}>No dataset synced yet.</p>;
 
-  const newLensBtn = (
-    <button
-      className={styles.newBtn}
-      disabled={lenses.length >= MAX_LENSES || createLens.isPending}
-      title={lenses.length >= MAX_LENSES ? `up to ${MAX_LENSES} lenses` : undefined}
-      onClick={() =>
-        createLens.mutate(
-          { name: 'New lens', position: lenses.length },
-          { onSuccess: (row) => setSelectedId(row.id) },
-        )
-      }
-    >
-      + New lens
-    </button>
-  );
+  // one button per shelf: the kind is chosen at birth and never changes
+  const newLensFor = (kind: LensKind) => {
+    const full = lensesOfKind(lenses, kind).length >= MAX_LENSES;
+    return (
+      <button
+        key={kind}
+        className={styles.newBtn}
+        disabled={full || createLens.isPending}
+        title={
+          full
+            ? `up to ${MAX_LENSES} ${LENS_KIND_LABEL[kind].toLowerCase()} lenses`
+            : `a lens over your ${LENS_KIND_LABEL[kind]} — it never touches the other shelf`
+        }
+        onClick={() =>
+          createLens.mutate(
+            { name: kind === 'items' ? 'New stash lens' : 'New lens', position: lenses.length, kind },
+            { onSuccess: (row) => setSelectedId(row.id) },
+          )
+        }
+      >
+        + {LENS_KIND_LABEL[kind]} lens
+      </button>
+    );
+  };
+  const newLensBtn = <div className={styles.newRow}>{newLensFor('materials')}{newLensFor('items')}</div>;
 
   return (
     <div className={styles.page}>
@@ -864,6 +929,7 @@ export function LensesPage() {
               <div key={l.id} className={l.id === selected?.id ? styles.lensRowActive : styles.lensRow}>
                 <button className={styles.lensName} onClick={() => setSelectedId(l.id)}>
                   {l.name}
+                  {l.kind === 'items' && <span className={styles.shelfTag}>stash</span>}
                   {l.id === uexLensId && <UexMark />}
                 </button>
                 <button
@@ -1008,6 +1074,9 @@ export function LensesPage() {
                         candidates={candidates}
                         nameOf={nameOf}
                         onChange={(p) => patch(r.key, p)}
+                        {...(isStash
+                          ? { quickCategories: [], searchCategories: stashCategories, noun: 'item' as const }
+                          : {})}
                       />
                     </div>
                     <input
@@ -1107,7 +1176,17 @@ export function LensesPage() {
                     filtered quantities
                   </label>
                 </h4>
-                {heldRows.length === 0 ? (
+                {isStash ? (
+                  stashLines.length === 0 ? (
+                    <p className={styles.hint}>nothing in the Stash to filter</p>
+                  ) : (
+                    <StashLensPreview
+                      lines={stashLines}
+                      showFiltered={showFiltered}
+                      onRowClick={(l) => setChainItem({ uuid: l.row.itemUuid, quality: l.row.quality })}
+                    />
+                  )
+                ) : heldRows.length === 0 ? (
                   <p className={styles.hint}>no free materials stock to filter</p>
                 ) : (
                   GROUPS.map((g) => {
@@ -1126,10 +1205,10 @@ export function LensesPage() {
                     );
                   })
                 )}
-                {exposure.exposed.length === 0 && heldRows.length > 0 && (
+                {exposure.exposed.length === 0 && (isStash ? stashLines.some((l) => l.held > 0) : heldRows.length > 0) && (
                   <p className={styles.hint}>the window is shut — nothing exposed yet</p>
                 )}
-                {offGrid.length > 0 && (
+                {!isStash && offGrid.length > 0 && (
                   <p className={styles.withheld}>
                     also exposed (no quality tier):{' '}
                     {offGrid
@@ -1180,9 +1259,12 @@ export function LensesPage() {
         </div>
       )}
 
-      {wtsOpen && (
-        <WtsDialog rows={exposureToWtsRows(exposure.exposed, nameOf)} onClose={() => setWtsOpen(false)} />
-      )}
+      {wtsOpen &&
+        (isStash ? (
+          <WtsDialog rows={[]} text={stashSellText} onClose={() => setWtsOpen(false)} />
+        ) : (
+          <WtsDialog rows={exposureToWtsRows(exposure.exposed, nameOf)} onClose={() => setWtsOpen(false)} />
+        ))}
       {uexOpen && selected !== null && (
         <UexFeedsDialog
           lensId={selected.id}
@@ -1209,8 +1291,8 @@ export function LensesPage() {
         />
       )}
 
-      {chainCell && (
-        <div className={styles.chainOverlay} onClick={() => setChainCell(null)}>
+      {(chainCell || chainItem) && (
+        <div className={styles.chainOverlay} onClick={closeChain}>
           <div
             className={styles.chainDialog}
             role="dialog"
@@ -1219,14 +1301,17 @@ export function LensesPage() {
           >
             <h4 className={styles.chainTitle}>
               <span>
-                {nameOf(chainCell.uuid)} · T{chainCell.tier} — decision chain
+                {chainItem
+                  ? `${nameOf(chainItem.uuid)}${chainItem.quality === null ? '' : ` · q${chainItem.quality}`}`
+                  : `${nameOf(chainCell!.uuid)} · T${chainCell!.tier}`}{' '}
+                — decision chain
               </span>
-              <button className={styles.tinyBtn} title="close" onClick={() => setChainCell(null)}>
+              <button className={styles.tinyBtn} title="close" onClick={closeChain}>
                 ✕
               </button>
             </h4>
             {chainRows.length === 0 ? (
-              <p className={styles.hint}>no free stock in this cell</p>
+              <p className={styles.hint}>no free stock {chainItem ? 'on this line' : 'in this cell'}</p>
             ) : (
               chainRows.map((t) => {
                 const unit = t.row.unit === 'scu' ? 'SCU' : 'pcs';

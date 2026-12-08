@@ -10,10 +10,14 @@ import styles from './WtsDialog.module.scss';
 
 export function WtsDialog({
   rows,
+  text: fixedText,
   onClose,
   pool = false,
 }: {
   rows: WtsRow[];
+  /** 050: the post as given (a stash lens writes its own lines — gear
+   * has no tier grid to compose from); `rows` is ignored then */
+  text?: string;
   onClose: () => void;
   /** org pool mode: the rows are member pledges-of-view, already free
    * stock — the footer speaks pool, not personal reservations */
@@ -30,7 +34,7 @@ export function WtsDialog({
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const text = useMemo(() => buildWtsText(rows, { bold }), [rows, bold]);
+  const text = useMemo(() => fixedText ?? buildWtsText(rows, { bold }), [fixedText, rows, bold]);
 
   const copy = async () => {
     await navigator.clipboard.writeText(text);
@@ -48,14 +52,16 @@ export function WtsDialog({
       >
         <header className={styles.head}>
           <h3 className={styles.title}>Discord sell post</h3>
-          <label className={styles.boldToggle}>
-            <input
-              type="checkbox"
-              checked={bold}
-              onChange={(e) => setBold(e.target.checked)}
-            />
-            bold qualities (Discord markdown)
-          </label>
+          {fixedText === undefined && (
+            <label className={styles.boldToggle}>
+              <input
+                type="checkbox"
+                checked={bold}
+                onChange={(e) => setBold(e.target.checked)}
+              />
+              bold qualities (Discord markdown)
+            </label>
+          )}
           <button className={styles.close} title="close" onClick={onClose}>
             ✕
           </button>
@@ -70,7 +76,9 @@ export function WtsDialog({
 
         <footer className={styles.foot}>
           <span className={styles.note}>
-            {pool
+            {fixedText !== undefined
+              ? 'mounted and worn gear left out'
+              : pool
               ? "members' pledged and wishlist-reserved stock never reaches the pool; unspecified-quality lines left out"
               : 'wishlist-reserved and unspecified-quality stock left out'}
           </span>

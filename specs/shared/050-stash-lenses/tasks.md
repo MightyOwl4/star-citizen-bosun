@@ -1,17 +1,17 @@
 # 050 — tasks
 
 ## Part A — stash lenses
-- [ ] A1 migration 00097: item categories on `lens_rules`
-- [ ] A2 `lib/stashLens.ts` + tests (stock, mounted, categories, lines)
-- [ ] A3 engine: category prefix match + test (materials unchanged)
-- [ ] A4 `api/lenses.ts`: kind on create, per-kind cap,
+- [x] A1 migration 00097: item categories on `lens_rules`
+- [x] A2 `lib/stashLens.ts` + tests (stock, mounted, categories, lines)
+- [x] A3 engine: category prefix match + test (materials unchanged)
+- [x] A4 `api/lenses.ts`: kind on create, per-kind cap,
       `useLensExposure(kind)`, `useStashLensInputs`
-- [ ] A5 kind filters on every lens consumer (the hazard)
-- [ ] A6 LensesPage: shelf in the list, two create buttons, item
+- [x] A5 kind filters on every lens consumer (the hazard)
+- [x] A6 LensesPage: shelf in the list, two create buttons, item
       subjects + categories in the editor
-- [ ] A7 `StashLensPreview` + decision chain
-- [ ] A8 StashPage view-through; stash WTS text
-- [ ] A9 page tests
+- [x] A7 `StashLensPreview` + decision chain
+- [x] A8 StashPage view-through; stash WTS text
+- [x] A9 page tests
 
 ## Part B — sharing
 - [ ] B1 payload: `kind`, row `stats`; `rowsPayload` / `samePayload`

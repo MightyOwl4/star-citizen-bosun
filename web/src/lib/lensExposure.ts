@@ -254,7 +254,11 @@ export function lensExposure(
   );
   const matchesSubject = (ri: number, r: LensRuleSpec, row: FreeStockRow) => {
     if (r.subjectCategory !== null) {
-      return categoryBySubject.get(canon(row.subjectUuid)) === r.subjectCategory;
+      // equal, or sitting under it: `item:Armor` takes `item:Armor/Helmet`
+      // (050). Material families carry no '/', so they match by equality
+      // exactly as before.
+      const cat = categoryBySubject.get(canon(row.subjectUuid));
+      return cat !== undefined && (cat === r.subjectCategory || cat.startsWith(`${r.subjectCategory}/`));
     }
     const set = subjectSets[ri];
     return set === null || set.has(canon(row.subjectUuid));

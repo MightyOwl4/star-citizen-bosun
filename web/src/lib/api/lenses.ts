@@ -1,8 +1,8 @@
 /**
  * Lenses (021): named outbound filters over the player's own stock.
  * One read serves lenses + rules; mutations are plain own-row writes
- * (RLS-scoped). Caps are client-enforced — 5 lenses, 30 rules each
- * (raising later is painless, lowering strands data). Exposure is
+ * (RLS-scoped). Caps are client-enforced — 5 lenses per kind, 30
+ * rules each (raising later is painless, lowering strands data). Exposure is
  * computed here, not stored: `useLensExposure` composes the same
  * cached queries Materials already runs and feeds the pure engine.
  */
@@ -29,9 +29,24 @@ import { supabase } from '@/lib/supabase/client';
 export const MAX_LENSES = 5;
 export const MAX_RULES = 30;
 
-/** one lens, one shelf (00063): the UI builds materials lenses only
- * for now — the other kinds are model seams, not features yet */
+/** one lens, one shelf (00063): materials lenses, and since 050 stash
+ * lenses (`items`); `commodities` stays a model seam */
 export type LensKind = 'materials' | 'commodities' | 'items';
+
+/** THE kind gate (050): every consumer names its shelf. A stash lens
+ * run over materials stock (or the reverse) would expose the wrong
+ * shelf through an "everything" rule — never read `lenses` unfiltered
+ * outside the Lenses page's own list. */
+export function lensesOfKind<T extends { kind: LensKind }>(lenses: readonly T[] | undefined, kind: LensKind): T[] {
+  return (lenses ?? []).filter((l) => l.kind === kind);
+}
+
+/** the shelf's name, as the user reads it */
+export const LENS_KIND_LABEL: Record<LensKind, string> = {
+  materials: 'Materials',
+  items: 'Stash',
+  commodities: 'Commodities',
+};
 
 export interface LensRow {
   id: number;
@@ -108,13 +123,11 @@ export function useCreateLens() {
   const userId = currentUserId();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ name, position }: { name: string; position: number }): Promise<LensRow> =>
+    mutationFn: async ({ name, position, kind = 'materials' }: { name: string; position: number; kind?: LensKind }): Promise<LensRow> =>
       unwrap(
         await supabase
           .from('lenses')
-          // kind rides the DB default ('materials') until the UI
-          // builds the other shelves' lenses
-          .insert({ user_id: userId, name, position })
+          .insert({ user_id: userId, name, position, kind })
           .select('id, name, kind, position, created_at')
           .single(),
       ),
@@ -223,9 +236,9 @@ export function toRuleSpecs(rules: LensRuleRow[], lensId: number): LensRuleSpec[
     }));
 }
 
-/** what one lens exposes right now — free stock through its rules.
- * Every lens is a materials lens today, so the stock is scoped to the
- * crafting shelf here; when other kinds arrive this takes the kind. */
+/** what one MATERIALS lens exposes right now — free stock through its
+ * rules, scoped to the crafting shelf. A stash lens goes through
+ * api/stashLens.ts (050); callers pick by `lens.kind`. */
 export function useLensExposure(
   rules: LensRuleSpec[] | null,
   versionId: number | null,
