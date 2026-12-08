@@ -118,8 +118,8 @@ it('with boxes: the note shows, a cell opens that tier, the Total every tier; Co
   expect(dlg).toHaveTextContent('q864 · 3.202 SCU');
   const rows = within(dlg).getAllByRole('listitem');
   expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual(['3 × 1 SCU · full', '1 × 1 SCU · 0.202']);
-  // the full box is its glyph and a count; the partial spells its fill, nothing else does
-  expect(rows[0]).toHaveTextContent(/^3×$/);
+  // every row spells what a box holds: its size when full, its fill when partial
+  expect(rows[0]).toHaveTextContent(/^3×1$/);
   expect(rows[1]).toHaveTextContent(/^0\.202$/);
   expect(dlg.querySelector('pre')).toBeNull();
   expect(dlg).not.toHaveTextContent('q500');
@@ -174,8 +174,9 @@ it('v2: a link naming a cell the list does not have, or a tier that is not one, 
 it('pieces (gems) are never boxed: the dialog shows the line alone, no "boxes not recorded"', () => {
   answer.current = { ...BUNDLE, rows: [{ subject_uuid: 'm-ber', quality: 881, quantity: 1, unit: 'count' }] };
   render(<SharedLensPage />, { wrapper: wrapperAt('/l/abc123def456?mat=m-ber&t=4') });
-  const dlg = screen.getByRole('dialog', { name: 'box availability' });
-  expect(dlg).toHaveTextContent('Beradom · box availability · T4');
+  const dlg = screen.getByRole('dialog', { name: 'availability' });
+  expect(dlg).toHaveTextContent('Beradom · availability · T4');
+  expect(dlg).not.toHaveTextContent('box availability');
   expect(dlg).toHaveTextContent('q881 · 1 ×');
   expect(dlg).not.toHaveTextContent('boxes not recorded');
 });

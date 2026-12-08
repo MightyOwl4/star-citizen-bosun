@@ -438,6 +438,8 @@ function SharedBoxesDialog({
     .filter((e) => tier === null || (e.quality !== null && tierIndexFor(e.quality) === tier))
     .map((e) => ({ e, boxes: boxesByHolding.get(e.holdingId) ?? [] }))
     .sort((a, b) => (b.e.quality ?? -1) - (a.e.quality ?? -1));
+  // pieces (gems) are never boxed: the dialog is plain availability there
+  const what = row.unit === 'scu' ? 'box availability' : 'availability';
   const qLabel = (q: number | null) => (q === null ? 'no quality' : `q${q}`);
   const text = lines
     .map(
@@ -463,14 +465,14 @@ function SharedBoxesDialog({
         className={styles.dialog}
         role="dialog"
         aria-modal="true"
-        aria-label="box availability"
+        aria-label={what}
         onClick={(e) => e.stopPropagation()}
       >
         <header className={styles.dialogHeader}>
           <h4 className={styles.dialogTitle}>
             {name}
             <span className={styles.dialogMeta}>
-              {' '}· box availability{tier !== null && ` · T${tier}`}
+              {' '}· {what}{tier !== null && ` · T${tier}`}
             </span>
           </h4>
           <button
@@ -499,8 +501,9 @@ function SharedBoxesDialog({
               {qLabel(l.e.quality)} · {formatQty(l.e.quantity)} {unitLabel}
             </p>
             {l.boxes.length > 0 ? (
-              // one glyph per box row, biggest first; only a partial box
-              // spells its fill after the glyph (a full one is its icon).
+              // one glyph per box row, biggest first, its content after the
+              // glyph: the size for a full box, the fill for a partial one
+              // (first-timers do not read the glyphs — owner, 2026-12-08).
               // A long list is cut in half into two columns side by side.
               <div className={styles.boxCols}>
                 {splitRows([...l.boxes].sort((a, b) => b.capacity - a.capacity || b.fill - a.fill)).map(
@@ -510,7 +513,7 @@ function SharedBoxesDialog({
                         <li key={i} className={styles.boxRow} aria-label={describeBox(b)}>
                           <span className={styles.boxCount}>{b.count > 1 ? `${b.count}×` : ''}</span>
                           <BoxGlyph capacity={b.capacity} />
-                          <span className={styles.boxFill}>{fillIsFull(b) ? '' : formatQty(b.fill)}</span>
+                          <span className={styles.boxFill}>{formatQty(fillIsFull(b) ? b.capacity : b.fill)}</span>
                         </li>
                       ))}
                     </ul>
