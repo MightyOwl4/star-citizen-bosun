@@ -13,10 +13,40 @@
   margin-inline: auto;
 }
 
+// filters on one line, the lens row under them on the right
 .head {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: var(--space-2);
+}
+
+// lines shown / in view — under the grid, where no lens chip can push it
+.count {
+  margin: 0;
+  text-align: right;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+
+// 051: a set's lines unfolded under it
+.rowChild {
+  cursor: pointer;
+  background: color-mix(in srgb, var(--accent) 4%, transparent);
+
+  &:hover {
+    background: color-mix(in srgb, var(--accent) 9%, transparent);
+  }
+
+  td:first-child {
+    padding-inline-start: calc(var(--space-3) + 1.4em);
+  }
+}
+
+.fold {
+  display: inline-block;
+  width: 1.4em;
+  color: var(--text-secondary);
 }
 
 .transferBtn {
@@ -310,12 +340,11 @@
 // ---- 050: the lens view-through (the Materials page's strip) -------
 
 .lensRow {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: var(--space-2);
-  margin-inline-start: auto;
 }
 
 .lensChip {

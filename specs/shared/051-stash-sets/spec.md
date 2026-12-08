@@ -73,8 +73,11 @@ tradeable bundle. The three do not merge.
 5. **Collapsed line.** A set shows as one line — "3 × Morozov suit",
    the complete sets over all places, per place in its detail — that
    opens to its pieces and says what an incomplete one is missing.
-   With sets collapsed (a switch, on by default) the piece lines show
-   their spares only; switched off, the Stash reads as before 051.
+   Sets fold (owner, 2026-12-08, after the first look): a line a
+   set lists lives UNDER its set — "› Morozov suit" unfolds to its
+   lines and reads "⌵ Morozov suit" — and never beside it. The
+   "sets folded" switch (on by default) turns the folding off and the
+   Stash reads flat, as before 051.
 6. **Marks.** A piece row says which set lists it, as it says which
    kit does.
 

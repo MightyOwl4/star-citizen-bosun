@@ -33,7 +33,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         items: [
           'Stash lines can be grouped into a named set — a suit, a gun with its attachments, a bundle of ship components. A set is a list, never a claim: nothing is reserved or locked. It counts as complete where one free piece of every line sits at the same place, and the scarcest piece decides how many.',
           'Crafting a set on the Wishlist leaves a Stash set behind, named after the suit. Crafting the same suit again at the same quality simply raises its count. By hand: "+ Set" on the Stash.',
-          'A set shows as one line on the Stash ("set of 5", counted in complete sets); its dialog lists the pieces, the count per place and what the next set is missing, and lets you rename it, change its pieces or break it up. With "sets collapsed" on, the piece lines show their spares only.',
+          'A set shows as one folded line on the Stash ("set of 5", counted in complete sets): click it to unfold its lines underneath. The pencil opens the set — pieces, the count per place, what the next set is missing, rename, break up. "sets folded" switches back to the flat list.',
         ],
       },
       {
@@ -43,6 +43,7 @@ export const CHANGELOG: ChangelogEntry[] = [
           'Share links list a set as one line with its pieces and their crafted stats underneath. It can be found by the name of any piece.',
           'UEX: a sell listing for a whole set ties itself to the set its title names (UEX lists full sets as its own items, so the title is what there is to go by), and its stock follows the number of sets your UEX stash lens exposes. The tie is marked auto and can be removed like any other.',
           'Organisations: a set you contribute shows on the org Stash tab as your set — sets are never pooled across members, two halves are not a suit. Org stash lenses can name "All sets".',
+          'The Stash filters sit on one line again, with the lens chips under them and the line count below the grid.',
           'Sell and Transfer offer the complete sets at the chosen place: one click adds a whole set (a sale becomes a bundle with one price). Taking a piece alone still works — the dialog says which set it breaks. Editing a piece and equipping one carry the same reminder.',
         ],
       },
