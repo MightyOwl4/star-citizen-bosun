@@ -60,6 +60,18 @@ export interface StashRow {
   /** patch identities of the aggregated holdings (016) — usually one;
    * merged stock recorded across patches shows them all */
   patches: string[];
+  /** 051: this row is a SET, not an item — `itemUuid` is the set's id,
+   * `count` its complete sets, `entries` one per place. Its pieces,
+   * each with the crafted stats others may see */
+  set?: {
+    name: string;
+    pieces: Array<{
+      itemUuid: string;
+      quality: number | null;
+      name: string;
+      stats: { prime: { name: string; pct: string } | null; lines: Array<{ name: string; pct: string }> } | null;
+    }>;
+  };
 }
 
 export interface CraftIngredient {

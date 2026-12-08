@@ -130,6 +130,8 @@ export const queryKeys = {
   // only the per-slot ingredient qualities get their own key.
   stash: {
     slotQualities: (userId: string) => ['stash', userId, 'slotQualities'] as const,
+    // 051: the player's sets (lists of Stash lines)
+    sets: (userId: string) => ['stash', userId, 'sets'] as const,
   },
   presets: (userId: string, itemUuid: string) =>
     ['presets', userId, itemUuid] as const,

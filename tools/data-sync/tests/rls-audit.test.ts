@@ -56,6 +56,8 @@ const AUTH_WRITE = new Set([
   'integrations',
   'uex_accounts', // DELETE = forget the key; the relay writes it (service role) (00086)
   'uex_feeds', // lens line → UEX listing ties, own rows; wanted_* column-scoped (00086)
+  'stash_sets', // named lists of Stash lines, own rows; name column-scoped (00099)
+  'stash_set_pieces', // a set's lines, own rows via the composite FK to the set (00099)
   'fleet',
   'fleet_loadout', // per-port equipment, own rows via the parent ship (00045)
   'fleet_share', // public ship links, own rows; anon reads via shared_ship() only (00048)
@@ -122,6 +124,8 @@ const COLUMN_GRANTS = new Set([
   'org_pledges.quantity:UPDATE',
   'lenses.name:UPDATE',
   'lenses.position:UPDATE',
+  'stash_sets.name:UPDATE', // rename; ownership and id never move (00099)
+  'stash_sets.updated_at:UPDATE',
   'uex_feeds.measure:UPDATE', // the client's half of a feed; pushed_*/error are the relay's (00086)
   'uex_feeds.wanted_stock:UPDATE',
   'uex_feeds.wanted_at:UPDATE',
@@ -137,7 +141,7 @@ const COLUMN_GRANTS = new Set([
 
 // tables whose UPDATE grant is column-scoped — they must NOT carry a
 // table-wide UPDATE (that is the hole 00078 closed)
-const COLUMN_ONLY_UPDATE = new Set(['users', 'orgs', 'org_members', 'org_pledges', 'lenses', 'uex_feeds']);
+const COLUMN_ONLY_UPDATE = new Set(['users', 'orgs', 'org_members', 'org_pledges', 'lenses', 'uex_feeds', 'stash_sets']);
 
 describe('RLS audit', () => {
   it('every public table enforces row level security', async () => {

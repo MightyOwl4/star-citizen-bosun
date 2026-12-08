@@ -12,6 +12,11 @@ vi.mock('@/lib/api/wishlist', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useCraftSet: () => ({ mutateAsync: craftSpy, isPending: false }),
 }));
+const createSetSpy = vi.fn().mockResolvedValue(undefined);
+vi.mock('@/lib/api/stashSets', () => ({
+  useStashSets: () => ({ data: [] }),
+  useCreateStashSet: () => ({ mutateAsync: createSetSpy, isPending: false }),
+}));
 vi.mock('@/components/LocationPicker/LocationPicker', () => ({
   LocationPicker: ({
     picked,
@@ -55,6 +60,7 @@ const STOCK = new Map<string, StockRow[]>([
 
 function mount() {
   craftSpy.mockClear();
+  createSetSpy.mockClear();
   const onClose = vi.fn();
   render(
     <WishlistSetCraftDialog
@@ -92,6 +98,11 @@ it('opens where the set crafts as wished and sends one whole plan', async () => 
       },
     ],
   });
+  // 051: the crafted lines become a Stash set, named after the suit
+  expect(createSetSpy).toHaveBeenCalledWith({
+    name: 'Defiance',
+    pieces: [{ itemUuid: 'i-helmet', quality: 900 }, { itemUuid: 'i-core', quality: 900 }],
+  });
 });
 
 it('where only an off-wish quality covers the set, nothing is chosen until the operator picks', () => {
@@ -112,6 +123,7 @@ it('a refused craft crafts nothing and says so', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Craft' }));
   expect(await screen.findByText(/nothing crafted — craft_set: not uniform/)).toBeInTheDocument();
   expect(onClose).not.toHaveBeenCalled();
+  expect(createSetSpy).not.toHaveBeenCalled();
 });
 
 it('pieces wanting two open on two suits when the stock covers them, and step down', async () => {

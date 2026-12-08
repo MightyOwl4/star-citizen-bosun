@@ -47,6 +47,7 @@ import {
   type NewLensRule,
 } from '@/lib/api/lenses';
 import { useStashLensExposure } from '@/lib/api/stashLens';
+import { useStashSets } from '@/lib/api/stashSets';
 import { itemCategoryOptions, stashLensLines, statsText, sharedStatsOf, type StashLensLine } from '@/lib/stashLens';
 import {
   MAX_SHARES,
@@ -587,10 +588,13 @@ export function LensesPage() {
       new Map(items.filter((i) => i.commodity_uuid !== null).map((i) => [i.uuid, i.commodity_uuid!])),
     [items],
   );
+  // 051: a set is a subject too — its id names it in a rule
+  const { data: stashSets = [] } = useStashSets();
+  const setsById = useMemo(() => new Map(stashSets.map((s) => [s.id, s])), [stashSets]);
   const nameOf = (uuid: string): string => {
     const m = materialsByUuid.get(uuid);
     if (m) return displayMaterialName(m.name);
-    return itemsByUuid.get(uuid)?.name ?? '(unknown)';
+    return itemsByUuid.get(uuid)?.name ?? setsById.get(uuid)?.name ?? '(unknown)';
   };
   // effective unit of what a rule's subject can match — categories pin
   // it (Ore = SCU shelf, Mineral = pieces), sets derive from members
@@ -674,15 +678,22 @@ export function LensesPage() {
   // 050: a stash lens names what the Stash holds — one pick per item
   const stashCandidates = useMemo<SubjectPick[]>(() => {
     const seen = new Map<string, SubjectPick>();
-    for (const r of stash.inputs.rows) seen.set(r.itemUuid, { uuid: r.itemUuid, name: r.name, unit: 'count' });
+    // 051: every set, complete right now or not — a rule outlives the stock
+    for (const s of stashSets) seen.set(s.id, { uuid: s.id, name: `${s.name} (set)`, unit: 'count' });
+    for (const r of stash.inputs.rows) {
+      if (!r.set) seen.set(r.itemUuid, { uuid: r.itemUuid, name: r.name, unit: 'count' });
+    }
     return [...seen.values()];
-  }, [stash.inputs.rows]);
-  const stashCategories = useMemo(() => itemCategoryOptions(stash.inputs.rows, true), [stash.inputs.rows]);
+  }, [stash.inputs.rows, stashSets]);
+  const stashCategories = useMemo(
+    () => itemCategoryOptions(stash.inputs.rows, true, stashSets.length > 0),
+    [stash.inputs.rows, stashSets.length],
+  );
   const candidates = isStash ? stashCandidates : materialCandidates;
   // the Stash's rows lit by the lens, grouped the way the eye reads gear
   const stashLines = useMemo<StashLensLine[]>(
     () =>
-      stashLensLines(stash.inputs.rows, stash.inputs.stock, exposure.exposed).sort(
+      stashLensLines(stash.inputs.rows, stash.inputs.stock, exposure.exposed, stash.inputs.inSets).sort(
         (a, b) =>
           a.row.type.localeCompare(b.row.type) ||
           a.row.subtype.localeCompare(b.row.subtype) ||
@@ -923,7 +934,10 @@ export function LensesPage() {
           A lens belongs to one shelf. A <strong>materials</strong> lens never touches your
           gear; a <strong>stash</strong> lens runs the same rules over the Stash — whole
           pieces, by item or by type, and only the free ones: what is mounted on a ship
-          or worn is never offered. Gear a stored kit lists stays free — the preview marks
+          or worn is never offered. A <strong>set</strong> (grouped on the Stash tab) is one
+          line to a lens: its complete sets leave whole — by a rule naming the set,{' '}
+          <strong>All sets</strong>, or everything — and rules over items and types see
+          only the spare pieces. Gear a stored kit lists stays free — the preview marks
           it “in kit”, and the <strong>Stored kits</strong> subject names those pieces in
           a rule (hide them, or expose nothing else). Its share links, its UEX listings and its org
           attachment work the same way; others see the crafted stats of a piece, never

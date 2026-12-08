@@ -37,7 +37,10 @@ import {
 import { useAllQualityTiers, useHoldings } from '@/lib/api/materials';
 import { useHoldingSlotQualities } from '@/lib/api/stash';
 import { lensesOfKind, toRuleSpecs, useLenses } from '@/lib/api/lenses';
-import { useStashLensExposure } from '@/lib/api/stashLens';
+import { useStashLensExposure, useStashLensInputs } from '@/lib/api/stashLens';
+import { useStashSets } from '@/lib/api/stashSets';
+import { setStashRow } from '@/lib/stashLens';
+import { setByLine } from '@/lib/stashSets';
 import { facetMatches, facetOptions, type FacetDef } from '@/lib/facets';
 import { fuzzyScore, WORD_START_SCORE } from '@/lib/fuzzy';
 import { formatQty } from '@/lib/quantity';
@@ -47,6 +50,7 @@ import { aggregateStash, tradableItems, type StashRow } from '@/lib/stash';
 import { PAGE_SIZE, useUrlTableState } from '@/lib/urlTableState';
 import { BulkAddDialog } from './BulkAddDialog';
 import { NewTransitDialog } from './NewTransitDialog';
+import { StashSetDialog } from './StashSetDialog';
 import { TradeLauncher } from './TradeLauncher';
 import styles from './StashPage.module.scss';
 
@@ -196,14 +200,37 @@ export function StashPage() {
     [lensData, activeLens],
   );
   const lensView = useStashLensExposure(lensSpecs, versionId);
+
+  // ---- 051: sets. A set is a named list of lines; it stands as a row
+  // of its own (count = complete sets), and with sets collapsed the
+  // piece rows show their spares only.
+  const { data: sets = [] } = useStashSets();
+  const stashInputs = useStashLensInputs(versionId);
+  const [collapseSets, setCollapseSets] = useState(true);
+  const [setDialog, setSetDialog] = useState<string | 'new' | null>(null);
+  const setRows = useMemo(
+    () => stashInputs.standings.map((s) => setStashRow(s, rows)),
+    [stashInputs.standings, rows],
+  );
+  const listedBy = useMemo(() => setByLine(sets), [sets]);
+
   const shownRows = useMemo(() => {
-    if (!activeLens) return rows;
-    const out = new Map(lensView.exposure.exposed.map((l) => [`${l.subjectUuid}|${l.quality ?? ''}`, l.quantity]));
-    return rows.flatMap((r) => {
-      const exposed = out.get(r.key) ?? 0;
-      return exposed > 0 ? [{ ...r, count: exposed }] : [];
+    if (activeLens) {
+      const out = new Map(lensView.exposure.exposed.map((l) => [`${l.subjectUuid}|${l.quality ?? ''}`, l.quantity]));
+      return [...setRows, ...rows].flatMap((r) => {
+        const exposed = out.get(r.key) ?? 0;
+        return exposed > 0 ? [{ ...r, count: exposed }] : [];
+      });
+    }
+    if (!collapseSets || setRows.length === 0) return rows;
+    const spares = rows.flatMap((r) => {
+      const left = r.count - (stashInputs.inSets.get(r.key) ?? 0);
+      return left > 0 ? [{ ...r, count: left }] : [];
     });
-  }, [rows, activeLens, lensView.exposure]);
+    return [...setRows, ...spares].sort(
+      (a, b) => a.name.localeCompare(b.name) || (b.quality ?? -1) - (a.quality ?? -1),
+    );
+  }, [rows, setRows, activeLens, lensView.exposure, collapseSets, stashInputs.inSets]);
 
   // 027: holdings aboard a ship name the ship, not "(unknown location)"
   const { data: fleet = [], isPending: fleetPending } = useFleet();
@@ -309,6 +336,13 @@ export function StashPage() {
           >
             ⇄ Transfer
           </button>
+          <button
+            className={styles.transferBtn}
+            title="group Stash lines into a named set — a suit, a gun with its attachments"
+            onClick={() => setSetDialog('new')}
+          >
+            + Set
+          </button>
           <TradeLauncher initialKind="stash" />
           <button className={styles.addBtn} onClick={() => setBulkOpen(true)}>
             + Add loot
@@ -349,6 +383,19 @@ export function StashPage() {
             <span className={styles.lensNote}>
               what “{activeLens.name}” exposes — pieces not in use, all locations
             </span>
+          )}
+          {sets.length > 0 && !activeLens && (
+            <button
+              className={collapseSets ? styles.lensChipActive : styles.lensChip}
+              title={
+                collapseSets
+                  ? 'complete sets stand as one line and the pieces show their spares — click to list every piece'
+                  : 'every piece is listed — click to collapse complete sets into one line each'
+              }
+              onClick={() => setCollapseSets(!collapseSets)}
+            >
+              sets collapsed
+            </button>
           )}
           {shelfLenses.length === 0 ? (
             <span className={styles.lensNote}>
@@ -399,7 +446,36 @@ export function StashPage() {
               </tr>
             </thead>
             <tbody>
-              {paged.map((r) => (
+              {paged.map((r) =>
+                r.set ? (
+                  <tr key={r.key} className={styles.row} onClick={() => setSetDialog(r.itemUuid)}>
+                    <td className={styles.nameCol}>
+                      {r.name}
+                      <span className={styles.patchBadge} title="a set: a named list of Stash lines, counted in complete sets at one place">
+                        set of {r.set.pieces.length}
+                      </span>
+                    </td>
+                    <td className={styles.qualityCol}>{r.quality !== null ? `q${r.quality}` : <span className={styles.na}>mixed</span>}</td>
+                    <td className={styles.setPieces} colSpan={INGREDIENT_COLUMNS}>
+                      {r.set.pieces.map((p) => p.name || '(no longer held)').join(' · ')}
+                    </td>
+                    <td className={styles.countCol} title={r.count === 0 ? 'no complete set at any one place — open it to see what is missing' : undefined}>
+                      × {formatQty(r.count)}
+                    </td>
+                    <td className={styles.actionsCol}>
+                      <button
+                        className={styles.listBtn}
+                        title="the set: pieces, standing per place, rename, break up"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSetDialog(r.itemUuid);
+                        }}
+                      >
+                        <PencilIcon size={16} />
+                      </button>
+                    </td>
+                  </tr>
+                ) : (
                 <tr
                   key={r.key}
                   className={styles.row}
@@ -423,6 +499,11 @@ export function StashPage() {
                         title="recorded under an earlier patch — quality may have re-rolled"
                       >
                         from {stalePatches(r).join(', ')}
+                      </span>
+                    )}
+                    {listedBy.has(r.key) && (
+                      <span className={styles.patchBadge} title="a piece of this set — a list, not a claim">
+                        {listedBy.get(r.key)!.name}
                       </span>
                     )}
                   </td>
@@ -509,7 +590,8 @@ export function StashPage() {
                     </button>
                   </td>
                 </tr>
-              ))}
+                ),
+              )}
             </tbody>
           </table>
         </div>
@@ -562,6 +644,15 @@ export function StashPage() {
         />
       )}
 
+      {setDialog !== null && (
+        <StashSetDialog
+          standing={setDialog === 'new' ? null : (stashInputs.standings.find((s) => s.set.id === setDialog) ?? null)}
+          sets={sets}
+          rows={rows}
+          placeName={(uuid) => placeLabel(placeNames, uuid)}
+          onClose={() => setSetDialog(null)}
+        />
+      )}
       {transitOpen && (
         <NewTransitDialog
           holdings={holdings}

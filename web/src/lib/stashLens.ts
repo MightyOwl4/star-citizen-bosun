@@ -12,6 +12,7 @@
 import type { ExposureLine, FreeStockRow } from '@/lib/lensExposure';
 import { round3 } from '@/lib/quantity';
 import type { StashRow } from '@/lib/stash';
+import { standSets, type FreeUnits, type SetStanding, type StashSet } from '@/lib/stashSets';
 import { uniqueItemByCommodity } from '@/lib/wishlistAllocation';
 import type { BlueprintRow, ItemRow } from '@/types/crafting';
 import type { HoldingRow } from '@/types/materials';
@@ -47,9 +48,17 @@ export function itemCategoryKey(type: string, subtype?: string | null): string {
 export const KIT_CATEGORY = `${ITEM_CATEGORY_PREFIX}@kits`;
 export const KIT_CATEGORY_LABEL = 'Stored kits';
 
+/** 051: every Stash set. A set is a subject of its own (its id), and
+ * this is the category all of them sit in */
+export const SET_CATEGORY = `${ITEM_CATEGORY_PREFIX}@sets`;
+export const SET_CATEGORY_LABEL = 'All sets';
+/** the Stash type a set row reads as — never offered as a type rule */
+export const SET_TYPE = 'Set';
+
 /** "Armor › Helmet" for a key, as the editor and the trace name it */
 export function itemCategoryLabel(key: string): string {
   if (key === KIT_CATEGORY) return KIT_CATEGORY_LABEL;
+  if (key === SET_CATEGORY) return SET_CATEGORY_LABEL;
   const body = key.startsWith(ITEM_CATEGORY_PREFIX) ? key.slice(ITEM_CATEGORY_PREFIX.length) : key;
   const cut = body.indexOf('/');
   return cut === -1 ? `all ${body}` : `${body.slice(0, cut)} › ${body.slice(cut + 1)}`;
@@ -80,15 +89,20 @@ export function itemCategoryOptions(
   /** offer "Stored kits" too — only where kits are known: one's own
    * Stash, never an org's pooled gear */
   withKits = false,
+  /** offer "All sets" (051) — wherever set lines can appear */
+  withSets = false,
 ): ItemCategoryOption[] {
-  const types = typeCategoryOptions(rows);
-  return withKits ? [{ key: KIT_CATEGORY, label: KIT_CATEGORY_LABEL }, ...types] : types;
+  return [
+    ...(withSets ? [{ key: SET_CATEGORY, label: SET_CATEGORY_LABEL }] : []),
+    ...(withKits ? [{ key: KIT_CATEGORY, label: KIT_CATEGORY_LABEL }] : []),
+    ...typeCategoryOptions(rows),
+  ];
 }
 
 function typeCategoryOptions(rows: ReadonlyArray<Pick<StashRow, 'type' | 'subtype'>>): ItemCategoryOption[] {
   const keys = new Set<string>();
   for (const r of rows) {
-    if (r.type === UNKNOWN) continue;
+    if (r.type === UNKNOWN || r.type === SET_TYPE) continue;
     keys.add(itemCategoryKey(r.type));
     if (r.subtype !== UNKNOWN) keys.add(itemCategoryKey(r.type, r.subtype));
   }
@@ -142,19 +156,103 @@ export function stashLensStock(
   mounted: ReadonlyMap<number, number>,
   items: readonly ItemRow[],
   kitted: ReadonlyMap<number, number> = new Map(),
+  sets: readonly StashSet[] = [],
 ): FreeStockRow[] {
+  const units = stashFreeUnits(holdings, mounted, items, kitted);
+  return stockOfUnits(units, standSets(sets, units));
+}
+
+/** the free units behind the stock: per holding, loose and kit-listed */
+export function stashFreeUnits(
+  holdings: readonly HoldingRow[],
+  mounted: ReadonlyMap<number, number>,
+  items: readonly ItemRow[],
+  kitted: ReadonlyMap<number, number> = new Map(),
+): FreeUnits[] {
   const gems = new Set(uniqueItemByCommodity([...items]).values());
-  const out: FreeStockRow[] = [];
+  const out: FreeUnits[] = [];
   for (const h of holdings) {
     if (h.item_uuid === null || gems.has(h.item_uuid)) continue;
     const free = round3(Number(h.quantity) - (mounted.get(h.id) ?? 0));
     if (free <= 0) continue;
-    const inKit = Math.min(free, kitted.get(h.id) ?? 0);
-    const row = { holdingId: h.id, subjectUuid: h.item_uuid, quality: h.quality, unit: 'count' as const };
-    if (free - inKit > 0) out.push({ ...row, quantity: round3(free - inKit) });
-    if (inKit > 0) out.push({ ...row, quantity: inKit, tag: KIT_CATEGORY });
+    const kit = Math.min(free, kitted.get(h.id) ?? 0);
+    out.push({
+      holdingId: h.id, itemUuid: h.item_uuid, quality: h.quality, locationUuid: h.location_uuid ?? '',
+      loose: round3(free - kit), kit,
+    });
   }
   return out;
+}
+
+/**
+ * Free units → stock rows (051). The units that make complete sets
+ * leave their piece rows and stand as ONE row of the set per place,
+ * counted in sets: the subject is the set's id, the quality the one
+ * its pieces share, the holding the first piece's (a real place, for
+ * a listing's place split). A set that needs a kit-listed piece is
+ * tagged like one. What is left on a piece row is its spares.
+ */
+export function stockOfUnits(
+  units: readonly FreeUnits[],
+  stood: { standings: readonly SetStanding[]; taken: ReadonlyMap<number, { loose: number; kit: number }> },
+): FreeStockRow[] {
+  const out: FreeStockRow[] = [];
+  for (const u of units) {
+    const t = stood.taken.get(u.holdingId) ?? { loose: 0, kit: 0 };
+    const row = { holdingId: u.holdingId, subjectUuid: u.itemUuid, quality: u.quality, unit: 'count' as const };
+    const loose = round3(u.loose - t.loose);
+    const kit = round3(u.kit - t.kit);
+    if (loose > 0) out.push({ ...row, quantity: loose });
+    if (kit > 0) out.push({ ...row, quantity: kit, tag: KIT_CATEGORY });
+  }
+  for (const s of stood.standings) {
+    for (const p of s.places) {
+      if (p.complete <= 0) continue;
+      const row = { holdingId: p.anchorHoldingId, subjectUuid: s.set.id, quality: s.quality, unit: 'count' as const };
+      if (p.complete - p.kit > 0) out.push({ ...row, quantity: p.complete - p.kit });
+      if (p.kit > 0) out.push({ ...row, quantity: p.kit, tag: KIT_CATEGORY });
+    }
+  }
+  return out;
+}
+
+/** a set as a Stash row (051): the line every reader of Stash rows —
+ * the lens preview, a share payload, the org drain — joins to. Its
+ * pieces carry the crafted stats of their own rows. */
+export function setStashRow(standing: SetStanding, rows: readonly StashRow[]): StashRow {
+  const byKey = new Map(rows.map((r) => [r.key, r]));
+  const { set } = standing;
+  return {
+    key: `${set.id}|${standing.quality ?? ''}`,
+    itemUuid: set.id,
+    bpUuid: null,
+    name: set.name,
+    quality: standing.quality,
+    type: SET_TYPE,
+    subtype: UNKNOWN,
+    classifier: UNKNOWN,
+    grade: UNKNOWN,
+    size: UNKNOWN,
+    ingredients: [],
+    primeStat: null,
+    count: standing.complete,
+    entries: standing.places
+      .filter((p) => p.complete > 0)
+      .map((p) => ({ holdingId: p.anchorHoldingId, locationUuid: p.locationUuid, quantity: p.complete })),
+    patches: [],
+    set: {
+      name: set.name,
+      pieces: set.pieces.map((p) => {
+        const row = byKey.get(`${p.itemUuid}|${p.quality ?? ''}`);
+        return {
+          itemUuid: p.itemUuid,
+          quality: p.quality,
+          name: row?.name ?? '',
+          stats: row ? sharedStatsOf(row) : null,
+        };
+      }),
+    },
+  };
 }
 
 const lineKey = (subject: string, quality: number | null) => `${subject}|${quality ?? ''}`;
@@ -169,6 +267,9 @@ export interface StashLensLine {
   inUse: number;
   /** of the free pieces, how many a stored kit lists */
   inKits: number;
+  /** pieces that stand in complete sets (051): the lens decides about
+   * them on the set's line, not here */
+  inSets: number;
 }
 
 /** the Stash rows lit by a lens: per item × quality, held free vs
@@ -178,6 +279,8 @@ export function stashLensLines(
   rows: readonly StashRow[],
   stock: readonly FreeStockRow[],
   exposed: readonly ExposureLine[],
+  /** units per line that complete sets use (051) */
+  inSets: ReadonlyMap<string, number> = new Map(),
 ): StashLensLine[] {
   const free = new Map<string, number>();
   const kits = new Map<string, number>();
@@ -194,7 +297,11 @@ export function stashLensLines(
   return rows.map((row) => {
     const k = lineKey(row.itemUuid, row.quality);
     const held = free.get(k) ?? 0;
-    return { row, held, exposed: out.get(k) ?? 0, inUse: round3(row.count - held), inKits: kits.get(k) ?? 0 };
+    const sets = inSets.get(k) ?? 0;
+    return {
+      row, held, exposed: out.get(k) ?? 0, inUse: round3(row.count - held - sets), inKits: kits.get(k) ?? 0,
+      inSets: sets,
+    };
   });
 }
 
@@ -203,9 +310,31 @@ export function stashLensLines(
 export interface SharedItemStats {
   prime: { name: string; pct: string } | null;
   lines: Array<{ name: string; pct: string }>;
+  /** 051: the line is a SET — its name and pieces, so a reader with
+   * no access to the owner's sets can still render it */
+  set?: SharedSetInfo;
 }
 
-export function sharedStatsOf(row: Pick<StashRow, 'primeStat' | 'ingredients'>): SharedItemStats | null {
+export interface SharedSetInfo {
+  name: string;
+  pieces: Array<{ item_uuid: string; quality: number | null; stats?: SharedItemStats | null }>;
+}
+
+export function sharedStatsOf(row: Pick<StashRow, 'primeStat' | 'ingredients' | 'set'>): SharedItemStats | null {
+  if (row.set) {
+    return {
+      prime: null,
+      lines: [],
+      set: {
+        name: row.set.name,
+        pieces: row.set.pieces.map((p) => ({
+          item_uuid: p.itemUuid,
+          quality: p.quality,
+          ...(p.stats ? { stats: p.stats } : {}),
+        })),
+      },
+    };
+  }
   const lines = row.ingredients
     .filter((i) => i.propName !== null && i.valuePct !== null)
     .map((i) => ({ name: i.propName!, pct: i.valuePct! }));
@@ -216,6 +345,7 @@ export function sharedStatsOf(row: Pick<StashRow, 'primeStat' | 'ingredients'>):
 /** "+18.8% Damage · +5.66% Fire rate" — one line of chat text */
 export function statsText(stats: SharedItemStats | null): string {
   if (!stats) return '';
+  if (stats.set) return `set of ${stats.set.pieces.length}`;
   if (stats.prime) return `${stats.prime.pct} ${stats.prime.name}`;
   return stats.lines.map((l) => `${l.pct} ${l.name}`).join(' · ');
 }
@@ -234,5 +364,16 @@ export function sameSharedStats(
   if (pa && pb && (pa.name !== pb.name || pa.pct !== pb.pct)) return false;
   const la = a.lines ?? [];
   const lb = b.lines ?? [];
-  return la.length === lb.length && la.every((x, i) => x.name === lb[i].name && x.pct === lb[i].pct);
+  if (la.length !== lb.length || !la.every((x, i) => x.name === lb[i].name && x.pct === lb[i].pct)) return false;
+  const sa = a.set ?? null;
+  const sb = b.set ?? null;
+  if (sa === null || sb === null) return sa === sb;
+  return (
+    sa.name === sb.name &&
+    sa.pieces.length === sb.pieces.length &&
+    sa.pieces.every((p, i) => {
+      const o = sb.pieces[i];
+      return p.item_uuid === o.item_uuid && (p.quality ?? null) === (o.quality ?? null) && sameSharedStats(p.stats, o.stats);
+    })
+  );
 }
