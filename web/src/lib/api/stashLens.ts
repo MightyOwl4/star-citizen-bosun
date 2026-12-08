@@ -19,7 +19,7 @@ import { useHoldingSlotQualities } from '@/lib/api/stash';
 import { lensExposure, type FreeStockRow, type LensExposure, type LensRuleSpec } from '@/lib/lensExposure';
 import { linksByHolding } from '@/lib/loadout';
 import { aggregateStash, type StashRow } from '@/lib/stash';
-import { itemCategoryMap, stashLensStock } from '@/lib/stashLens';
+import { itemCategoryMap, kittedByHolding, stashLensStock } from '@/lib/stashLens';
 
 export interface StashLensInputs {
   /** every input has answered — never compute (or write) before this */
@@ -66,8 +66,7 @@ export function useStashLensInputs(versionId: number | null, enabled = true): St
     const mounted = linksByHolding([...loadouts.data!, ...wornRows]);
     // …but the pieces a STORED kit lists are told apart, so a rule can
     // name them ("hide Stored kits")
-    const stored = new Set(kits.data!.filter((k) => k.location_uuid !== null).map((k) => k.id));
-    const kitted = linksByHolding(lockerSlots.data!.filter((s) => stored.has(s.kit_id)));
+    const kitted = kittedByHolding(kits.data!, lockerSlots.data!, holdings.data!);
     return {
       ready: true,
       stock: stashLensStock(holdings.data!, mounted, items.data!, kitted),

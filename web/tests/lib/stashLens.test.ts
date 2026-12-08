@@ -12,6 +12,7 @@ import {
   itemCategoryMap,
   itemCategoryOptions,
   KIT_CATEGORY,
+  kittedByHolding,
   sharedStatsOf,
   stashLensLines,
   stashLensStock,
@@ -170,6 +171,30 @@ describe('stored kits', () => {
     expect(
       traceOf([rule({ kind: 'exclude', subjectCategory: KIT_CATEGORY, final: true }), rule({})]),
     ).toEqual([[null, true], [KIT_CATEGORY, false]]);
+  });
+
+  it('counts a kit line by its link, an away line by the identical piece at the kit place, a loose line never', () => {
+    const kits = [{ id: 'stored', location_uuid: 'loc' }, { id: 'worn', location_uuid: null }];
+    const slot = (kit_id: string, item_uuid: string, holding_id: number | null, quality: number | null, from_stash: boolean) =>
+      ({ kit_id, item_uuid, holding_id, quality, from_stash });
+    const held = [
+      holding(1, 'helmet', 883, 2),
+      holding(2, 'pistol', 963, 1),
+      holding(3, 'core', 700, 1, { location_uuid: 'elsewhere' }),
+      holding(4, 'core', 500, 1),
+    ];
+    const by = kittedByHolding(
+      kits,
+      [
+        slot('stored', 'helmet', 1, 883, true), // linked
+        slot('stored', 'pistol', null, 963, true), // away, an identical piece is here
+        slot('stored', 'core', null, 700, true), // away, the piece is somewhere else
+        slot('stored', 'core', null, 500, false), // loose pick: nothing tracked
+        slot('worn', 'helmet', 1, 883, true), // worn is a claim, not a kit listing
+      ],
+      held,
+    );
+    expect([...by]).toEqual([[1, 1], [2, 1]]);
   });
 
   it('labels and offers the subject only where kits are known', () => {

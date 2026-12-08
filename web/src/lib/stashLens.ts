@@ -96,6 +96,38 @@ function typeCategoryOptions(rows: ReadonlyArray<Pick<StashRow, 'type' | 'subtyp
 }
 
 /**
+ * Units per holding that STORED kits list. A line's own link counts;
+ * an "away" line (its unit was consumed — the holding row went, so the
+ * link dropped) counts against the identical piece sitting at the
+ * kit's location, if one has arrived since: that is the unit equipping
+ * the kit would draw (equipPlan's fallback), so a lens must see it as
+ * the kit's. Identical pieces at one place are ONE holding, so a
+ * deduction always spends the spare before the link can drop. Loose
+ * lines track nothing.
+ */
+export function kittedByHolding(
+  kits: ReadonlyArray<{ id: string; location_uuid: string | null }>,
+  slots: ReadonlyArray<{
+    kit_id: string; item_uuid: string; holding_id: number | null; quality: number | null; from_stash: boolean;
+  }>,
+  holdings: readonly HoldingRow[],
+): Map<number, number> {
+  const placeOf = new Map(kits.filter((k) => k.location_uuid !== null).map((k) => [k.id, k.location_uuid!]));
+  const by = new Map<number, number>();
+  for (const s of slots) {
+    const place = placeOf.get(s.kit_id);
+    if (place === undefined || !s.from_stash) continue;
+    const id =
+      s.holding_id ??
+      holdings.find(
+        (h) => h.item_uuid === s.item_uuid && h.location_uuid === place && (h.quality ?? null) === (s.quality ?? null),
+      )?.id;
+    if (id !== undefined) by.set(id, (by.get(id) ?? 0) + 1);
+  }
+  return by;
+}
+
+/**
  * Item holdings → the free stock a stash lens decides about. Gem twins
  * stay out (they live on Materials through the commodity bridge);
  * `mounted` is links per holding over fleet ports AND worn rows — a
