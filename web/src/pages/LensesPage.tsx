@@ -677,7 +677,7 @@ export function LensesPage() {
     for (const r of stash.inputs.rows) seen.set(r.itemUuid, { uuid: r.itemUuid, name: r.name, unit: 'count' });
     return [...seen.values()];
   }, [stash.inputs.rows]);
-  const stashCategories = useMemo(() => itemCategoryOptions(stash.inputs.rows), [stash.inputs.rows]);
+  const stashCategories = useMemo(() => itemCategoryOptions(stash.inputs.rows, true), [stash.inputs.rows]);
   const candidates = isStash ? stashCandidates : materialCandidates;
   // the Stash's rows lit by the lens, grouped the way the eye reads gear
   const stashLines = useMemo<StashLensLine[]>(
@@ -923,7 +923,9 @@ export function LensesPage() {
           A lens belongs to one shelf. A <strong>materials</strong> lens never touches your
           gear; a <strong>stash</strong> lens runs the same rules over the Stash — whole
           pieces, by item or by type, and only the free ones: what is mounted on a ship
-          or worn is never offered. Its share links, its UEX listings and its org
+          or worn is never offered. Gear a stored kit lists stays free — the preview marks
+          it “in kit”, and the <strong>Stored kits</strong> subject names those pieces in
+          a rule (hide them, or expose nothing else). Its share links, its UEX listings and its org
           attachment work the same way; others see the crafted stats of a piece, never
           the materials behind them.
         </p>

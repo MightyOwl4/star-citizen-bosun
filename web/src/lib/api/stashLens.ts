@@ -64,9 +64,13 @@ export function useStashLensInputs(versionId: number | null, enabled = true): St
     const worn = wornKitOf(kits.data!);
     const wornRows = worn ? lockerSlots.data!.filter((s) => s.kit_id === worn.id) : [];
     const mounted = linksByHolding([...loadouts.data!, ...wornRows]);
+    // …but the pieces a STORED kit lists are told apart, so a rule can
+    // name them ("hide Stored kits")
+    const stored = new Set(kits.data!.filter((k) => k.location_uuid !== null).map((k) => k.id));
+    const kitted = linksByHolding(lockerSlots.data!.filter((s) => stored.has(s.kit_id)));
     return {
       ready: true,
-      stock: stashLensStock(holdings.data!, mounted, items.data!),
+      stock: stashLensStock(holdings.data!, mounted, items.data!, kitted),
       rows: aggregateStash(
         holdings.data!, items.data!, blueprints.data!, slots.data!, modifiers.data!, properties.data!,
         slotQualities.data!,

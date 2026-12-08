@@ -76,6 +76,15 @@ export function StashLensPreview({
                 ) : (
                   <>
                     × {formatQty(showFiltered ? l.exposed : l.held)}
+                    {l.inKits > 0 && (
+                      <span
+                        className={styles.stashInKit}
+                        title="listed by a stored kit — still free, so a lens may expose it; a “Stored kits” rule names these pieces"
+                      >
+                        {' '}
+                        {formatQty(l.inKits)} in kit
+                      </span>
+                    )}
                     {l.inUse > 0 && <span className={styles.stashInUse}> +{formatQty(l.inUse)} in use</span>}
                   </>
                 )}

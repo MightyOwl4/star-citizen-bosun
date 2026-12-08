@@ -65,7 +65,12 @@ second shelf.
   is not in use: a unit mounted on a ship port (027) or worn (035) is
   never exposed. A stowed **kit** is a list, never a claim (046), so
   gear a kit merely lists stays exposable; the preview marks it so
-  the owner is not surprised when a sale hollows out a kit.
+  the owner is not surprised when a sale hollows out a kit. Those
+  pieces are also a rule subject of their own, **Stored kits**
+  (owner ask 2026-12-08), beside the type categories: "hide Stored
+  kits" keeps every kit whole, and any quantity budget spends loose
+  pieces before kit ones. It exists only over one's own Stash — an
+  org's pooled gear knows nothing of kits.
 - **In transit** stays out, as for materials.
 - The personal wishlist claims materials, not finished gear, so it
   takes nothing from the Stash.

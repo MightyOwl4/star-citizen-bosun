@@ -15,10 +15,10 @@ const row = (name: string, quality: number, over: Partial<StashRow> = {}): Stash
   }) as StashRow;
 
 const LINES: StashLensLine[] = [
-  { row: row('Defiance Helmet', 883, { primeStat: { name: 'Damage reduction', pct: '+45%' } }), held: 3, exposed: 3, inUse: 0 },
-  { row: row('Defiance Core', 883, { subtype: 'Torso' }), held: 2, exposed: 1, inUse: 1 },
-  { row: row('Coda Pistol', 963, { type: 'Personal Weapon', subtype: '—' }), held: 1, exposed: 0, inUse: 0 },
-  { row: row('Stoneskin Undersuit', 500), held: 0, exposed: 0, inUse: 1 },
+  { row: row('Defiance Helmet', 883, { primeStat: { name: 'Damage reduction', pct: '+45%' } }), held: 3, exposed: 3, inUse: 0, inKits: 1 },
+  { row: row('Defiance Core', 883, { subtype: 'Torso' }), held: 2, exposed: 1, inUse: 1, inKits: 0 },
+  { row: row('Coda Pistol', 963, { type: 'Personal Weapon', subtype: '—' }), held: 1, exposed: 0, inUse: 0, inKits: 0 },
+  { row: row('Stoneskin Undersuit', 500), held: 0, exposed: 0, inUse: 1, inKits: 0 },
 ];
 
 it('marks every free line with its verdict and counts what the lens exposes', () => {
@@ -27,7 +27,7 @@ it('marks every free line with its verdict and counts what the lens exposes', ()
   expect(rows.map((r) => r.getAttribute('data-verdict'))).toEqual(['full', 'part', 'none', 'in-use']);
   expect(rows[0]).toHaveTextContent('Defiance Helmet');
   expect(rows[0]).toHaveTextContent('+45% / q883');
-  expect(rows[0]).toHaveTextContent('× 3');
+  expect(rows[0]).toHaveTextContent("× 3 1 in kit");
   expect(rows[1]).toHaveTextContent('Armor › Torso');
   expect(rows[1]).toHaveTextContent('× 1 +1 in use');
   expect(rows[1]).toHaveAttribute('title', 'exposes 1 of 2');

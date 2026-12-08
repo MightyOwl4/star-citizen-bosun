@@ -40,8 +40,16 @@ export function itemCategoryKey(type: string, subtype?: string | null): string {
   return subtype ? `${ITEM_CATEGORY_PREFIX}${type}/${subtype}` : `${ITEM_CATEGORY_PREFIX}${type}`;
 }
 
+/** the one category that is not a catalog type: free pieces a stored
+ * (stowed) kit lists. It rides the stock ROW as its tag — kit
+ * membership belongs to a unit, not to an item — and fits the same
+ * `item:` key space, so the rule grammar and its storage are unchanged */
+export const KIT_CATEGORY = `${ITEM_CATEGORY_PREFIX}@kits`;
+export const KIT_CATEGORY_LABEL = 'Stored kits';
+
 /** "Armor › Helmet" for a key, as the editor and the trace name it */
 export function itemCategoryLabel(key: string): string {
+  if (key === KIT_CATEGORY) return KIT_CATEGORY_LABEL;
   const body = key.startsWith(ITEM_CATEGORY_PREFIX) ? key.slice(ITEM_CATEGORY_PREFIX.length) : key;
   const cut = body.indexOf('/');
   return cut === -1 ? `all ${body}` : `${body.slice(0, cut)} › ${body.slice(cut + 1)}`;
@@ -67,7 +75,17 @@ export interface ItemCategoryOption {
 
 /** the categories worth offering: the types and subtypes of what the
  * player actually holds, types first */
-export function itemCategoryOptions(rows: ReadonlyArray<Pick<StashRow, 'type' | 'subtype'>>): ItemCategoryOption[] {
+export function itemCategoryOptions(
+  rows: ReadonlyArray<Pick<StashRow, 'type' | 'subtype'>>,
+  /** offer "Stored kits" too — only where kits are known: one's own
+   * Stash, never an org's pooled gear */
+  withKits = false,
+): ItemCategoryOption[] {
+  const types = typeCategoryOptions(rows);
+  return withKits ? [{ key: KIT_CATEGORY, label: KIT_CATEGORY_LABEL }, ...types] : types;
+}
+
+function typeCategoryOptions(rows: ReadonlyArray<Pick<StashRow, 'type' | 'subtype'>>): ItemCategoryOption[] {
   const keys = new Set<string>();
   for (const r of rows) {
     if (r.type === UNKNOWN) continue;
@@ -82,11 +100,16 @@ export function itemCategoryOptions(rows: ReadonlyArray<Pick<StashRow, 'type' | 
  * stay out (they live on Materials through the commodity bridge);
  * `mounted` is links per holding over fleet ports AND worn rows — a
  * merged holding of n backs up to n links, the rest is free.
+ * `kitted` is links per holding over STORED kits: those pieces stay
+ * free (a kit is a list, never a claim — 046) but ride a row of their
+ * own tagged KIT_CATEGORY, so a rule can name them. With some units in
+ * use, the kit's pieces are assumed to be among the free ones.
  */
 export function stashLensStock(
   holdings: readonly HoldingRow[],
   mounted: ReadonlyMap<number, number>,
   items: readonly ItemRow[],
+  kitted: ReadonlyMap<number, number> = new Map(),
 ): FreeStockRow[] {
   const gems = new Set(uniqueItemByCommodity([...items]).values());
   const out: FreeStockRow[] = [];
@@ -94,7 +117,10 @@ export function stashLensStock(
     if (h.item_uuid === null || gems.has(h.item_uuid)) continue;
     const free = round3(Number(h.quantity) - (mounted.get(h.id) ?? 0));
     if (free <= 0) continue;
-    out.push({ holdingId: h.id, subjectUuid: h.item_uuid, quality: h.quality, quantity: free, unit: 'count' });
+    const inKit = Math.min(free, kitted.get(h.id) ?? 0);
+    const row = { holdingId: h.id, subjectUuid: h.item_uuid, quality: h.quality, unit: 'count' as const };
+    if (free - inKit > 0) out.push({ ...row, quantity: round3(free - inKit) });
+    if (inKit > 0) out.push({ ...row, quantity: inKit, tag: KIT_CATEGORY });
   }
   return out;
 }
@@ -109,6 +135,8 @@ export interface StashLensLine {
   exposed: number;
   /** pieces in use (mounted or worn): never the lens's business */
   inUse: number;
+  /** of the free pieces, how many a stored kit lists */
+  inKits: number;
 }
 
 /** the Stash rows lit by a lens: per item × quality, held free vs
@@ -120,9 +148,11 @@ export function stashLensLines(
   exposed: readonly ExposureLine[],
 ): StashLensLine[] {
   const free = new Map<string, number>();
+  const kits = new Map<string, number>();
   for (const s of stock) {
     const k = lineKey(s.subjectUuid, s.quality);
     free.set(k, round3((free.get(k) ?? 0) + s.quantity));
+    if (s.tag === KIT_CATEGORY) kits.set(k, round3((kits.get(k) ?? 0) + s.quantity));
   }
   const out = new Map<string, number>();
   for (const e of exposed) {
@@ -132,7 +162,7 @@ export function stashLensLines(
   return rows.map((row) => {
     const k = lineKey(row.itemUuid, row.quality);
     const held = free.get(k) ?? 0;
-    return { row, held, exposed: out.get(k) ?? 0, inUse: round3(row.count - held) };
+    return { row, held, exposed: out.get(k) ?? 0, inUse: round3(row.count - held), inKits: kits.get(k) ?? 0 };
   });
 }
 

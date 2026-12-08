@@ -11,6 +11,7 @@ import {
   itemCategoryLabel,
   itemCategoryMap,
   itemCategoryOptions,
+  KIT_CATEGORY,
   sharedStatsOf,
   stashLensLines,
   stashLensStock,
@@ -126,6 +127,61 @@ describe('item categories', () => {
       itemCategoryMap(ITEMS, []),
     );
     expect(out.exposed).toEqual([{ subjectUuid: 'helmet', quality: 883, quantity: 2, unit: 'count' }]);
+  });
+});
+
+describe('stored kits', () => {
+  // helmet: 3 held, 1 worn, 1 listed by a stored kit → 1 loose + 1 kit
+  const stock = () =>
+    stashLensStock(
+      [holding(1, 'helmet', 883, 3), holding(2, 'pistol', 963, 1)],
+      new Map([[1, 1]]),
+      ITEMS,
+      new Map([[1, 1], [2, 5]]),
+    );
+  const cats = itemCategoryMap(ITEMS, []);
+  const rule = (over: Partial<LensRuleSpec>): LensRuleSpec => ({
+    kind: 'include', subjectUuids: null, subjectCategory: null, qualityMin: null, qualityMax: null,
+    maxQuantity: null, ...over,
+  });
+  const out = (rules: LensRuleSpec[]) =>
+    lensExposure(rules, stock(), NO_BRIDGE, cats).exposed.map((l) => [l.subjectUuid, l.quantity]);
+
+  it('splits a holding into loose and kit pieces, never past what is free', () => {
+    expect(stock().map((s) => [s.holdingId, s.quantity, s.tag ?? null])).toEqual([
+      [1, 1, null],
+      [1, 1, KIT_CATEGORY],
+      [2, 1, KIT_CATEGORY],
+    ]);
+  });
+
+  it('kit pieces stay exposable until a rule names them', () => {
+    expect(out([rule({})])).toEqual([['helmet', 2], ['pistol', 1]]);
+    expect(out([rule({}), rule({ kind: 'exclude', subjectCategory: KIT_CATEGORY })])).toEqual([['helmet', 1]]);
+    expect(out([rule({ subjectCategory: KIT_CATEGORY })])).toEqual([['helmet', 1], ['pistol', 1]]);
+  });
+
+  it('a budget spends loose pieces first, and a break on kits leaves loose stock in the chain', () => {
+    const traceOf = (rules: LensRuleSpec[]) =>
+      lensExposure(rules, stock(), NO_BRIDGE, cats)
+        .trace.filter((t) => t.row.subjectUuid === 'helmet')
+        .map((t) => [t.row.tag ?? null, t.steps.some((s) => s.action === 'exposed' && s.quantity > 0)]);
+    expect(traceOf([rule({ subjectUuids: ['helmet'], maxQuantity: 1 })])).toEqual([[null, true], [KIT_CATEGORY, false]]);
+    expect(
+      traceOf([rule({ kind: 'exclude', subjectCategory: KIT_CATEGORY, final: true }), rule({})]),
+    ).toEqual([[null, true], [KIT_CATEGORY, false]]);
+  });
+
+  it('labels and offers the subject only where kits are known', () => {
+    expect(itemCategoryLabel(KIT_CATEGORY)).toBe('Stored kits');
+    const rows = [{ type: 'Armor', subtype: 'Helmet' }];
+    expect(itemCategoryOptions(rows, true)[0].key).toBe(KIT_CATEGORY);
+    expect(itemCategoryOptions(rows).some((o) => o.key === KIT_CATEGORY)).toBe(false);
+  });
+
+  it('the lines count kit pieces among the free ones', () => {
+    const rows = [{ key: 'h', itemUuid: 'helmet', quality: 883, count: 3 } as StashRow];
+    expect(stashLensLines(rows, stock(), []).map((l) => [l.held, l.inUse, l.inKits])).toEqual([[2, 1, 1]]);
   });
 });
 

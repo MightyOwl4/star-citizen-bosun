@@ -33,7 +33,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         items: [
           'The Stash gets everything Materials has: a lens can now be made for gear. It runs the same rule chain — expose, hide, keep, cap, quality windows — over whole pieces, picked by item or by type and subtype ("Armor", "Armor › Helmet"). Only free pieces are ever offered: what is mounted on a ship or worn stays yours.',
           'Lenses are per shelf: a materials lens never touches the Stash and a stash lens never touches materials. Up to five of each.',
-          'The preview lists what the lens lets out per item and quality, with what is held and what is in use; a click shows the decision chain. The Stash page can be viewed through a saved stash lens, and "Sell post" gives the list as chat text.',
+          'The preview lists what the lens lets out per item and quality, with what is held and what is in use; a click shows the decision chain. Free pieces that a stored kit lists are marked "in kit", and "Stored kits" is a rule subject of its own: hide them in one rule, and a budget always spends loose pieces first. The Stash page can be viewed through a saved stash lens, and "Sell post" gives the list as chat text.',
         ],
       },
       {

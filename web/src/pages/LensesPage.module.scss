@@ -740,6 +740,12 @@
   font-size: 0.75rem;
 }
 
+// free pieces a stored kit lists — a reminder, not a verdict
+.stashInKit {
+  color: var(--accent);
+  font-size: 0.75rem;
+}
+
 // the shelf a lens is over, in the lens list
 .shelfTag {
   margin-inline-start: var(--space-1);

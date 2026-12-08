@@ -38,4 +38,5 @@
 
 ## Wrap
 - [x] W1 help texts (Lenses primer, PageHelp), changelog entry
+- [x] W1b kit mark in the preview + `Stored kits` rule subject (row tag `item:@kits`, no migration)
 - [ ] W2 owner smoke on dev (two accounts for part D)
