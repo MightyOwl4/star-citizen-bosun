@@ -5,7 +5,9 @@
  * links the unit; picking from the library is loose.
  */
 import { useEffect, useMemo, useState } from 'react';
+import { useStashSets } from '@/lib/api/stashSets';
 import { fuzzyFilter, WORD_START_SCORE } from '@/lib/fuzzy';
+import { lineKeyOf, setByLine } from '@/lib/stashSets';
 import { catalogCandidates, stashCandidates, type SlotView } from '@/lib/loadout';
 import type { ItemRow } from '@/types/crafting';
 import type { HoldingRow } from '@/types/materials';
@@ -66,6 +68,11 @@ export function EquipDialog({
   swapsLinked?: boolean;
 }) {
   const [query, setQuery] = useState('');
+  // 051: a stash pick that a set lists says so
+  const { data: stashSets = [] } = useStashSets();
+  const listedBy = useMemo(() => setByLine(stashSets), [stashSets]);
+  const setOf = (h: HoldingRow): string | undefined =>
+    h.item_uuid === null ? undefined : listedBy.get(lineKeyOf(h.item_uuid, h.quality))?.name;
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -152,6 +159,11 @@ export function EquipDialog({
                     <span className={styles.rowMeta}>
                       {c.holding.quality !== null && <span className={styles.q}>q{c.holding.quality}</span>}
                       {Number(c.holding.quantity) > 1 && <span>×{Number(c.holding.quantity)}</span>}
+                      {setOf(c.holding) && (
+                        <span title="a piece of this set — equipping it can leave a set incomplete (a set is a list, not a lock)">
+                          set: {setOf(c.holding)}
+                        </span>
+                      )}
                       <span>{c.aboard ? aboardLabel : (locationNames.get(c.holding.location_uuid) ?? '(unknown location)')}</span>
                     </span>
                   </button>

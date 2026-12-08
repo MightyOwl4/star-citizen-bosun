@@ -152,3 +152,33 @@ describe('what a set craft leaves behind', () => {
     expect(suggestSetName(['P4-AR Rifle', 'Gamma Scope'])).toBe('P4-AR Rifle');
   });
 });
+
+describe('what a take does to the sets at a place', () => {
+  const row = (id: number, itemUuid: string, available: number, take: number, quality: number | null = 883) =>
+    ({ id, itemUuid, quality, available, take });
+
+  it('counts the whole sets a take carries and the ones it breaks', async () => {
+    const { setTakeImpact } = await import('@/lib/stashSets');
+    const rows = (h: number, c: number, a: number) => [row(1, 'helmet', 3, h), row(2, 'core', 3, c), row(3, 'arms', 4, a)];
+    const impact = (h: number, c: number, a: number) => {
+      const [i] = setTakeImpact([SUIT], rows(h, c, a));
+      return [i.before, i.whole, i.broken];
+    };
+    expect(impact(0, 0, 0)).toEqual([3, 0, 0]);
+    // two whole suits leave one
+    expect(impact(2, 2, 2)).toEqual([3, 2, 0]);
+    // a helmet alone breaks one suit; a spare arm breaks none
+    expect(impact(1, 0, 0)).toEqual([3, 0, 1]);
+    expect(impact(0, 0, 1)).toEqual([3, 0, 0]);
+    // two suits and one more helmet: two whole, the third broken
+    expect(impact(3, 2, 2)).toEqual([3, 2, 1]);
+    expect(setTakeImpact([SUIT], rows(0, 0, 0))[0].rowIds).toEqual([1, 2, 3]);
+  });
+
+  it('names only sets complete among the rows', async () => {
+    const { setTakeImpact } = await import('@/lib/stashSets');
+    expect(setTakeImpact([SUIT], [row(1, 'helmet', 3, 1), row(2, 'core', 3, 0)])).toEqual([]);
+    expect(setTakeImpact([SUIT], [row(1, 'helmet', 3, 1), row(2, 'core', 0, 0), row(3, 'arms', 2, 0)])).toEqual([]);
+    expect(setTakeImpact([SUIT], [row(1, 'helmet', 3, 1), row(2, 'core', 3, 0), row(3, 'arms', 2, 0, 910)])).toEqual([]);
+  });
+});

@@ -85,6 +85,10 @@ tradeable bundle. The three do not merge.
 8. **Move** (logistics): N sets from one location to another, all
    pieces together or nothing.
 9. **Edit / remove**: the count of sets can be corrected as a whole.
+   *(NOT BUILT in 0.20.0 — a set owns no units, so its count is
+   corrected by editing a piece; the edit dialog names the set. Open
+   for the owner to call: a real "write off N sets" action, or drop
+   the line.)*
 10. **Patch roll**: a set survives the roll with its pieces; what a
     wipe takes, the count reflects.
 11. **Alone is allowed.** Any single-piece action on a set piece

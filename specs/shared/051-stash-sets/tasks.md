@@ -10,20 +10,20 @@
 ## Part B — lenses and sharing
 - [x] B1 stock absorption + inputs (rows, category, ready)
 - [x] B2 picker subjects (All sets, each set), preview
-- [ ] B3 share payload `stats.set` + shared page set lines
+- [x] B3 share payload `stats.set` + shared page set lines
 
 ## Part C — UEX
-- [ ] C1 set match lines, auto tie by title, names in the dialog
+- [x] C1 set match lines, auto tie by title, names in the dialog
 
 ## Part D — orgs
-- [ ] D1 contributions carry `stats.set`; Org Stash set lines
-- [ ] D2 org stash lens: All sets; org share payload
+- [x] D1 contributions carry `stats.set`; Org Stash set lines
+- [x] D2 org stash lens: All sets; org share payload
 
 ## Part E — actions
-- [ ] E1 sell N sets (bundle)
-- [ ] E2 move N sets
-- [ ] E3 warnings on breaking a set
+- [x] E1 sell N sets (bundle)
+- [x] E2 move N sets
+- [x] E3 warnings on breaking a set
 
 ## Wrap
-- [ ] W1 help, changelog
+- [x] W1 help, changelog
 - [ ] W2 owner smoke

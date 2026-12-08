@@ -5,6 +5,7 @@
  * against stock and subtracted when the transit starts.
  */
 import { useEffect, useMemo, useState } from 'react';
+import { SetPicks } from '@/components/SetPicks/SetPicks';
 import { LocationPicker } from '@/components/LocationPicker/LocationPicker';
 import { Segmented } from '@/components/Segmented/Segmented';
 import { BoxPicker } from '@/components/BoxSelector/BoxSelector';
@@ -231,6 +232,21 @@ export function NewTransitDialog({
               onChange={(e) => setNameQuery(e.target.value)}
             />
           </div>
+          {/* 051: whole sets load with one click; a piece loaded alone says what it breaks */}
+          <SetPicks
+            rows={atOrigin.map((h) => ({
+              id: h.id, itemUuid: h.item_uuid, quality: h.quality, available: Number(h.quantity),
+              take: Number(takes[h.id] ?? '') || 0,
+            }))}
+            verb="load"
+            onAdd={(ids) =>
+              setTakes((ts) => {
+                const next = { ...ts };
+                for (const id of ids) next[id] = String((Number(ts[id] ?? '') || 0) + 1);
+                return next;
+              })
+            }
+          />
           <div className={styles.stock}>
             {atOrigin.length === 0 && (
               <p className={styles.hint}>nothing held at {origin.name}</p>

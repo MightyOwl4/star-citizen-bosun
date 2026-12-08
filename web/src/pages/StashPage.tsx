@@ -638,6 +638,7 @@ export function StashPage() {
             quality: editRow.quality,
             unit: 'count' as const,
             equippedOn: equippedOn.get(e.holdingId),
+            inSet: listedBy.get(editRow.key)?.name,
           }))}
           allowLost
           onClose={() => setEditRow(null)}

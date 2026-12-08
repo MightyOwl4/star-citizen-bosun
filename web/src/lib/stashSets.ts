@@ -198,3 +198,49 @@ export function suggestSetName(names: readonly string[]): string {
   const shared = words[0].filter((w) => words.every((ws) => ws.includes(w)));
   return shared.length > 0 ? shared.join(' ') : names[0];
 }
+
+/** a row a dialog can take units from: a holding at ONE place */
+export interface TakeRow {
+  id: number;
+  itemUuid: string | null;
+  quality: number | null;
+  available: number;
+  /** what the dialog is about to take off it */
+  take: number;
+}
+
+export interface SetTakeImpact {
+  set: StashSet;
+  /** the rows of the set's pieces, in piece order */
+  rowIds: number[];
+  /** complete sets among the rows before the take */
+  before: number;
+  /** whole sets the take carries (every piece taken that many times) */
+  whole: number;
+  /** complete sets the take leaves incomplete — pieces taken alone */
+  broken: number;
+}
+
+/**
+ * What a take does to the sets at one place (the sell and transfer
+ * dialogs): how many whole sets it carries, and how many it breaks by
+ * taking a piece alone. Only sets complete among the rows are named —
+ * a set that is not complete here cannot be broken here.
+ */
+export function setTakeImpact(sets: readonly StashSet[], rows: readonly TakeRow[]): SetTakeImpact[] {
+  const byLine = new Map<string, TakeRow>();
+  for (const r of rows) if (r.itemUuid !== null) byLine.set(lineKeyOf(r.itemUuid, r.quality), r);
+  const out: SetTakeImpact[] = [];
+  for (const set of sets) {
+    if (set.pieces.length < 2) continue;
+    const mine = set.pieces.map((p) => byLine.get(lineKeyOf(p.itemUuid, p.quality)));
+    if (mine.some((r) => r === undefined)) continue;
+    const here = mine as TakeRow[];
+    const before = Math.min(...here.map((r) => Math.floor(r.available)));
+    if (before <= 0) continue;
+    const whole = Math.min(before, ...here.map((r) => Math.floor(r.take)));
+    const after = Math.max(0, Math.min(...here.map((r) => Math.floor(r.available - r.take))));
+    out.push({ set, rowIds: here.map((r) => r.id), before, whole, broken: Math.max(0, before - after - whole) });
+  }
+  return out;
+}

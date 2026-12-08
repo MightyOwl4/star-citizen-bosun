@@ -88,8 +88,12 @@ never depends on it).
 - Move N sets: the transfer dialog adds every piece at the origin.
 - Selling / moving / mounting a single unit that a complete set
   needs: the dialog warns, and proceeds.
-- Patch roll: sets are lists of item + quality; nothing to migrate —
-  verified by test, not by code.
+- Patch roll: nothing to do. A set lists item + quality, and
+  `roll_patch` (00090) moves holdings home without touching either —
+  the pieces gather at the home location and the sets stand there.
+- Edit: the edit dialog and the equip dialog name the set a line
+  belongs to; a whole-set count edit was dropped (a set owns no
+  units — its count is corrected by correcting a piece).
 
 ## Order
 

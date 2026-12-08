@@ -17,6 +17,8 @@ vi.mock('@/lib/api/trade', async (importOriginal) => ({
   useRecordBuy: () => ({ mutateAsync: buySpy }),
 }));
 // the picker's autocomplete is its own test subject — one click picks
+// 051: no sets in these fixtures — the set picks render nothing
+vi.mock('@/lib/api/stashSets', () => ({ useStashSets: () => ({ data: [] }) }));
 vi.mock('@/components/LocationPicker/LocationPicker', () => ({
   LocationPicker: ({
     picked,
