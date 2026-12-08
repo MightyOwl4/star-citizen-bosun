@@ -919,6 +919,14 @@ export function LensesPage() {
           step by step. On the Materials tab, the lens row under the filters views your
           stock through a saved lens.
         </p>
+        <p className={styles.helpText}>
+          A lens belongs to one shelf. A <strong>materials</strong> lens never touches your
+          gear; a <strong>stash</strong> lens runs the same rules over the Stash — whole
+          pieces, by item or by type, and only the free ones: what is mounted on a ship
+          or worn is never offered. Its share links, its UEX listings and its org
+          attachment work the same way; others see the crafted stats of a piece, never
+          the materials behind them.
+        </p>
       </PageHelp>
 
       {lenses.length === 0 ? (

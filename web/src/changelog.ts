@@ -24,6 +24,42 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.19.0',
+    date: '2026-12-08',
+    title: 'Gear on the shelf',
+    sections: [
+      {
+        heading: 'Stash lenses',
+        items: [
+          'The Stash gets everything Materials has: a lens can now be made for gear. It runs the same rule chain — expose, hide, keep, cap, quality windows — over whole pieces, picked by item or by type and subtype ("Armor", "Armor › Helmet"). Only free pieces are ever offered: what is mounted on a ship or worn stays yours.',
+          'Lenses are per shelf: a materials lens never touches the Stash and a stash lens never touches materials. Up to five of each.',
+          'The preview lists what the lens lets out per item and quality, with what is held and what is in use; a click shows the decision chain. The Stash page can be viewed through a saved stash lens, and "Sell post" gives the list as chat text.',
+        ],
+      },
+      {
+        heading: 'Sharing',
+        items: [
+          'A share link on a stash lens is a gear list — item, type, quality, count and the crafted stats that make the piece worth asking about. Visitors never see the materials or slot qualities behind a piece. Filter by name, type and quality, copy the list as text, or copy a link that points at one line.',
+        ],
+      },
+      {
+        heading: 'UEX',
+        items: [
+          'Gear listings can be fed too: pick a UEX stash lens in Settings → Integrations and your live sell listings tie themselves to its lines by item and quality, in whole pieces. Hand ties work on any stash lens.',
+          'There are no sets yet: a listing for a whole suit is tied by hand to one of its pieces and follows the count of that piece.',
+        ],
+      },
+      {
+        heading: 'Organisations',
+        items: [
+          'A membership can carry a stash lens beside the materials one, and the org gets a Stash tab: the pooled gear by item, quality and roll, who holds how many, and how fresh the claim is. View-only — nobody can claim or pledge gear; ask the member.',
+          'Either lens makes you a contributing member. Detaching one leaves the other and its rows alone.',
+          'Org lenses are created on a shelf: a stash org lens runs over the pooled gear and shares as a gear list.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.18.3',
     date: '2026-12-08',
     title: 'Spelled out',

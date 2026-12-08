@@ -37,5 +37,5 @@
 - [x] D7 tests
 
 ## Wrap
-- [ ] W1 help texts (Lenses primer, PageHelp), changelog entry
+- [x] W1 help texts (Lenses primer, PageHelp), changelog entry
 - [ ] W2 owner smoke on dev (two accounts for part D)
