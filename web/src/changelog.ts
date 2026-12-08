@@ -24,6 +24,26 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.18.3',
+    date: '2026-12-08',
+    title: 'Spelled out',
+    sections: [
+      {
+        heading: 'Shared lenses',
+        items: [
+          'Box availability spells every box: a whole box now shows its size after the glyph, as a partial one shows its fill — the page is often read by someone who has never seen the box icons.',
+          'A material counted in pieces is never boxed, so its dialog is titled plain "availability".',
+        ],
+      },
+      {
+        heading: 'UEX',
+        items: [
+          'Tying a listing by hand from a pasted link works again: UEX changed the shape of its single-listing answer and the lookup refused it. Automatic matching was not affected.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.18.2',
     date: '2026-12-06',
     title: 'Pick your batch',
