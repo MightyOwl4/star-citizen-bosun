@@ -7,6 +7,7 @@
 import { useMemo, useState } from 'react';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
 import { fuzzyFilter } from '@/lib/fuzzy';
+import { ITEM_CATEGORY_PREFIX, itemCategoryLabel } from '@/lib/stashLens';
 import styles from './LensRuleControls.module.scss';
 
 export interface SubjectCandidate {
@@ -24,7 +25,16 @@ export const CATEGORIES = [
 ] as const;
 
 export function categoryLabel(value: string): string {
+  // 050: a stash lens names the Stash's own type / subtype
+  if (value.startsWith(ITEM_CATEGORY_PREFIX)) return itemCategoryLabel(value);
   return CATEGORIES.find((c) => c.value === value)?.label ?? value;
+}
+
+/** a category offered through the search box (050: item types are too
+ * many for buttons) */
+export interface CategoryCandidate {
+  key: string;
+  label: string;
 }
 
 /** per-rule subject ceiling — keeps the chip row readable and the
@@ -33,29 +43,55 @@ export function categoryLabel(value: string): string {
  * overflow the chip row even on wide screens */
 export const MAX_SUBJECTS = 5;
 
+const NO_CATEGORIES: readonly CategoryCandidate[] = [];
+
 export function SubjectPicker({
   subjectUuids,
   subjectCategory,
   candidates,
   nameOf,
   onChange,
+  quickCategories = CATEGORIES,
+  searchCategories = NO_CATEGORIES,
+  noun = 'material',
 }: {
   subjectUuids: string[] | null;
   subjectCategory: string | null;
   candidates: SubjectCandidate[];
   nameOf: (uuid: string) => string;
   onChange: (p: { subjectUuids: string[] | null; subjectCategory: string | null }) => void;
+  /** one-click category buttons (materials: the two families) */
+  quickCategories?: ReadonlyArray<{ value: string; label: string }>;
+  /** categories found by typing (stash: types and subtypes held) */
+  searchCategories?: readonly CategoryCandidate[];
+  /** what a subject is called on this shelf */
+  noun?: 'material' | 'item';
 }) {
   const [query, setQuery] = useState('');
   const picked = subjectUuids ?? [];
   const pickedSet = useMemo(() => new Set(picked), [picked]);
-  const hits = useMemo(
-    () =>
-      query.trim() === ''
-        ? []
-        : fuzzyFilter(query, candidates.filter((c) => !pickedSet.has(c.uuid)), (c) => c.name, 8),
-    [query, candidates, pickedSet],
-  );
+  type Hit = { uuid: string; name: string; category: boolean };
+  const hits = useMemo<Hit[]>(() => {
+    if (query.trim() === '') return [];
+    // a category replaces the whole subject, so it is offered only
+    // while nothing is picked yet
+    const cats: Hit[] =
+      picked.length === 0
+        ? fuzzyFilter(query, [...searchCategories], (c) => c.label, 4).map((c) => ({
+            uuid: c.key,
+            name: c.label,
+            category: true,
+          }))
+        : [];
+    const subjects: Hit[] = fuzzyFilter(
+      query,
+      candidates.filter((c) => !pickedSet.has(c.uuid)),
+      (c) => c.name,
+      8,
+    ).map((c) => ({ uuid: c.uuid, name: c.name, category: false }));
+    return [...cats, ...subjects];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, candidates, pickedSet, searchCategories]);
 
   return (
     <div className={styles.subject}>
@@ -87,13 +123,18 @@ export function SubjectPicker({
       {subjectCategory === null && picked.length < MAX_SUBJECTS && (
         <span className={styles.addBox}>
           <Autocomplete
-            placeholder={picked.length === 0 ? 'every material…' : 'add…'}
+            placeholder={picked.length === 0 ? `every ${noun}…` : 'add…'}
             query={query}
             onQuery={setQuery}
             hits={hits}
             keyOf={(c) => c.uuid}
             renderHit={(c) => c.name}
             onPick={(c) => {
+              if (c.category) {
+                onChange({ subjectUuids: null, subjectCategory: c.uuid });
+                setQuery('');
+                return;
+              }
               if (picked.length >= MAX_SUBJECTS) return;
               onChange({ subjectUuids: [...picked, c.uuid], subjectCategory: null });
               setQuery('');
@@ -102,13 +143,13 @@ export function SubjectPicker({
         </span>
       )}
       {subjectCategory === null && picked.length >= MAX_SUBJECTS && (
-        <span className={styles.maxNote} title={`a rule targets at most ${MAX_SUBJECTS} materials — reach for a category or a quality window instead`}>
+        <span className={styles.maxNote} title={`a rule targets at most ${MAX_SUBJECTS} ${noun}s — reach for a category or a quality window instead`}>
           {MAX_SUBJECTS} max
         </span>
       )}
       {subjectCategory === null && picked.length === 0 && (
         <span className={styles.catBtns}>
-          {CATEGORIES.map((c) => (
+          {quickCategories.map((c) => (
             <button
               key={c.value}
               type="button"

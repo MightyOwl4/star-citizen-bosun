@@ -16,11 +16,13 @@ import {
 } from '@/components/LensRuleControls/QuantityControl';
 import { SubjectPicker } from '@/components/LensRuleControls/SubjectPicker';
 import { useCurrentBuild } from '@/lib/currentBuild';
-import { useItems, useMaterials } from '@/lib/api/crafting';
+import { useBlueprints, useItems, useMaterials } from '@/lib/api/crafting';
 import { toRuleSpecs, type LensRuleRow } from '@/lib/api/lenses';
 import { lensShareUrl, rowsPayload } from '@/lib/api/lensShare';
 import {
   MAX_ORG_LENSES,
+  contributionsOfShelf,
+  type OrgContributionRow,
   useCreateOrgLens,
   useCreateOrgLensShare,
   useDeleteOrgLens,
@@ -32,7 +34,8 @@ import {
 } from '@/lib/api/orgs';
 import { displayMaterialName } from '@/lib/elementCodes';
 import { categoryMap, lensExposure } from '@/lib/lensExposure';
-import { contributionsToStock } from '@/lib/orgLensStock';
+import { contributionsToStock, orgStashPayload } from '@/lib/orgLensStock';
+import { itemCategoryMap, itemCategoryOptions, stashTypeOf } from '@/lib/stashLens';
 import { formatQty, round3 } from '@/lib/quantity';
 import styles from './OrgLenses.module.scss';
 
@@ -64,6 +67,7 @@ export function OrgLenses({
   const createShare = useCreateOrgLensShare(orgId);
   const deleteShare = useDeleteOrgLensShare(orgId);
   const [newName, setNewName] = useState('');
+  const [newKind, setNewKind] = useState<'materials' | 'items'>('materials');
   const [editing, setEditing] = useState<number | null>(null);
   const [copied, setCopied] = useState<number | null>(null);
 
@@ -71,7 +75,17 @@ export function OrgLenses({
     () => new Map(items.filter((i) => i.commodity_uuid !== null).map((i) => [i.uuid, i.commodity_uuid!])),
     [items],
   );
-  const stock = useMemo(() => contributionsToStock(contributions), [contributions]);
+  // 050: an org lens runs over ONE shelf of the pool, by its kind
+  const stock = useMemo(() => contributionsToStock(contributionsOfShelf(contributions, 'materials')), [contributions]);
+  const gear = useMemo(() => contributionsOfShelf(contributions, 'items'), [contributions]);
+  const gearStock = useMemo(() => contributionsToStock(gear), [gear]);
+  const anyStash = lenses.some((l) => l.kind === 'items');
+  const { data: blueprints = [] } = useBlueprints(anyStash ? versionId : null);
+  const itemCategories = useMemo(() => itemCategoryMap(items, blueprints), [items, blueprints]);
+  const noBridge = useMemo(() => new Map<string, string>(), []);
+  const fullKinds = (['materials', 'items'] as const).filter(
+    (k) => lenses.filter((l) => l.kind === k).length >= MAX_ORG_LENSES,
+  );
 
   if (!isOwner && lenses.length === 0) return null;
 
@@ -86,13 +100,17 @@ export function OrgLenses({
       <ul className={styles.lensList}>
         {lenses.map((lens) => {
           const specs = toRuleSpecs(lensData?.rules ?? [], lens.id);
-          const exposure = lensExposure(specs, stock, itemCommodity, categoryMap(materials));
+          const isStash = lens.kind === 'items';
+          const exposure = isStash
+            ? lensExposure(specs, gearStock, noBridge, itemCategories)
+            : lensExposure(specs, stock, itemCommodity, categoryMap(materials));
           const total = round3(exposure.exposed.reduce((a, l) => a + l.quantity, 0));
           const lensShares = shares.filter((s) => s.lens_id === lens.id);
           return (
             <li key={lens.id} className={styles.lens}>
               <div className={styles.lensHead}>
                 <span className={styles.lensName}>{lens.name}</span>
+                <span className={styles.hint}>{isStash ? 'stash' : 'materials'} ·</span>
                 <span className={styles.hint}>
                   exposes {exposure.exposed.length} line{exposure.exposed.length === 1 ? '' : 's'} · {formatQty(total)} total
                 </span>
@@ -113,6 +131,7 @@ export function OrgLenses({
                   orgId={orgId}
                   lensId={lens.id}
                   lensName={lens.name}
+                  gear={isStash ? gear : null}
                   existing={(lensData?.rules ?? []).filter((r) => r.lens_id === lens.id)}
                   onDone={() => setEditing(null)}
                   onError={onError}
@@ -135,7 +154,7 @@ export function OrgLenses({
                             name,
                             live: mode === 'live',
                             one_off: mode === 'one-off',
-                            payload: rowsPayload(exposure.exposed),
+                            payload: isStash ? orgStashPayload(exposure.exposed, gear) : rowsPayload(exposure.exposed),
                             game_version_id: versionId,
                             recorded_build: currentBuild || null,
                           },
@@ -182,17 +201,25 @@ export function OrgLenses({
         })}
       </ul>
 
-      {isOwner && lenses.length < MAX_ORG_LENSES && (
+      {isOwner && fullKinds.length < 2 && (
         <form
           className={styles.addRow}
           onSubmit={(e) => {
             e.preventDefault();
             const name = newName.trim();
             if (name.length === 0) return;
-            createLens.mutate({ name, position: lenses.length }, { onError });
+            createLens.mutate({ name, position: lenses.length, kind: newKind }, { onError });
             setNewName('');
           }}
         >
+          <select
+            aria-label="lens shelf"
+            value={newKind}
+            onChange={(e) => setNewKind(e.target.value as typeof newKind)}
+          >
+            <option value="materials" disabled={fullKinds.includes('materials')}>materials</option>
+            <option value="items" disabled={fullKinds.includes('items')}>stash</option>
+          </select>
           <input
             value={newName}
             maxLength={80}
@@ -202,7 +229,7 @@ export function OrgLenses({
           <button
             type="submit"
             className={styles.primaryBtn}
-            disabled={newName.trim().length === 0 || createLens.isPending}
+            disabled={newName.trim().length === 0 || createLens.isPending || fullKinds.includes(newKind)}
           >
             create
           </button>
@@ -252,6 +279,7 @@ function RuleEditor({
   orgId,
   lensId,
   lensName,
+  gear,
   existing,
   onDone,
   onError,
@@ -259,6 +287,9 @@ function RuleEditor({
   orgId: number;
   lensId: number;
   lensName: string;
+  /** 050: the gear shelf when this is a STASH lens (subjects are the
+   * pooled items and their types), null for a materials lens */
+  gear: OrgContributionRow[] | null;
   existing: LensRuleRow[];
   onDone: () => void;
   onError: (e: { message: string }) => void;
@@ -267,6 +298,7 @@ function RuleEditor({
   const versionId = version?.id ?? null;
   const { data: materials = [] } = useMaterials(versionId);
   const { data: items = [] } = useItems(versionId);
+  const { data: blueprints = [] } = useBlueprints(gear !== null ? versionId : null);
   const save = useSaveOrgLens(orgId);
   const [rules, setRules] = useState<EditRule[]>(
     existing.map((r) => ({
@@ -285,22 +317,39 @@ function RuleEditor({
   );
   const nameOf = useMemo(() => {
     const m = new Map(materials.map((x) => [x.uuid, displayMaterialName(x.name)]));
+    if (gear !== null) for (const i of items) if (!m.has(i.uuid)) m.set(i.uuid, i.name);
     return (uuid: string) => m.get(uuid) ?? uuid.slice(0, 8);
-  }, [materials]);
+  }, [materials, items, gear]);
+  // a stash lens picks among what the pool holds, and their types
+  const pooled = useMemo(() => {
+    if (gear === null) return null;
+    const byUuid = new Map(items.map((i) => [i.uuid, i]));
+    const bpByOutput = new Map(blueprints.map((b) => [b.output_item_uuid, b]));
+    const uuids = [...new Set(gear.map((c) => c.subject_uuid))];
+    return {
+      candidates: uuids
+        .map((uuid) => ({ uuid, name: byUuid.get(uuid)?.name ?? uuid.slice(0, 8), unit: 'count' as const }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+      categories: itemCategoryOptions(uuids.map((uuid) => stashTypeOf(byUuid.get(uuid), bpByOutput.get(uuid)))),
+    };
+  }, [gear, items, blueprints]);
   const itemCommodity = useMemo(
     () => new Map(items.filter((i) => i.commodity_uuid !== null).map((i) => [i.uuid, i.commodity_uuid!])),
     [items],
   );
   const candidates = useMemo(() => {
+    if (pooled !== null) return pooled.candidates;
     const gemCommodities = new Set(itemCommodity.values());
     return materials.map((m) => ({
       uuid: m.uuid,
       name: displayMaterialName(m.name),
       unit: gemCommodities.has(m.uuid) ? ('count' as const) : ('scu' as const),
     }));
-  }, [materials, itemCommodity]);
+  }, [materials, itemCommodity, pooled]);
   const unitByUuid = useMemo(() => new Map(candidates.map((c) => [c.uuid, c.unit])), [candidates]);
   const ruleUnits = (r: EditRule): RuleUnits => {
+    // gear is counted in pieces, whatever the rule names
+    if (pooled !== null) return 'count';
     if (r.subject_category === 'mineral') return 'scu';
     if (r.subject_category === 'hand') return 'count';
     if (!r.subject_uuids || r.subject_uuids.length === 0) return 'mixed';
@@ -327,6 +376,9 @@ function RuleEditor({
               subjectCategory={r.subject_category}
               candidates={candidates}
               nameOf={nameOf}
+              {...(pooled !== null
+                ? { quickCategories: [], searchCategories: pooled.categories, noun: 'item' as const }
+                : {})}
               onChange={(p) =>
                 patch(r.key, { subject_uuids: p.subjectUuids, subject_category: p.subjectCategory })
               }

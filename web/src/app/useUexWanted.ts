@@ -9,7 +9,7 @@ import { useMemo } from 'react';
 import { useGameVersion } from '@/app/gameVersion';
 import { usePreferences } from '@/app/settings';
 import { useLocations } from '@/lib/api/crafting';
-import { toRuleSpecs, useLenses, useLensExposure } from '@/lib/api/lenses';
+import { useLensView } from '@/lib/api/lensView';
 import { useHoldings } from '@/lib/api/materials';
 import type { UexFeedRow } from '@/lib/api/uex';
 import { feedWantedList, placeChainBuilder, type FeedWanted } from '@/lib/uex';
@@ -21,17 +21,14 @@ export function useLensFeedWanted(
 ): { wanted: FeedWanted[] | null; exposure: LensExposure; ready: boolean } {
   const { selected: version } = useGameVersion();
   const versionId = version?.id ?? null;
-  const { data: lensData } = useLenses();
   const prefs = usePreferences();
   const { data: holdings } = useHoldings();
   const { data: locations } = useLocations(versionId);
-  const specs = useMemo(
-    () => (lensData && lensId !== null ? toRuleSpecs(lensData.rules, lensId) : null),
-    [lensData, lensId],
-  );
-  const exposure = useLensExposure(specs, versionId);
+  // 050: whichever shelf the lens is over; not ready = no numbers
+  const view = useLensView(lensId, versionId);
+  const exposure = view.exposure;
   const places = useMemo(() => placeChainBuilder(locations ?? [], holdings ?? []), [locations, holdings]);
-  const ready = !!lensData && !!holdings && !!locations && lensId !== null;
+  const ready = view.ready && !!holdings && !!locations && lensId !== null;
   const wanted = useMemo(
     () =>
       ready

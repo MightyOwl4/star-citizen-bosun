@@ -9,7 +9,7 @@ import {
   useHoldings,
 } from '@/lib/api/materials';
 import { minusClaims, useAllReservations, useHardClaims } from '@/lib/api/reservations';
-import { toRuleSpecs, useLenses, useLensExposure } from '@/lib/api/lenses';
+import { lensesOfKind, toRuleSpecs, useLenses, useLensExposure } from '@/lib/api/lenses';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
 import { LocationPicker } from '@/components/LocationPicker/LocationPicker';
 import { useRefineryOrders } from '@/lib/api/refinery';
@@ -69,7 +69,9 @@ export function MaterialsPage() {
   // here they are strictly a view filter.
   const [activeLensId, setActiveLensId] = useState<number | null>(null);
   const { data: lensData } = useLenses();
-  const activeLens = lensData?.lenses.find((l) => l.id === activeLensId) ?? null;
+  // 050: this shelf's lenses only — a stash lens never filters materials
+  const shelfLenses = useMemo(() => lensesOfKind(lensData?.lenses, 'materials'), [lensData]);
+  const activeLens = shelfLenses.find((l) => l.id === activeLensId) ?? null;
   const lensSpecs = useMemo(
     () => (activeLens && lensData ? toRuleSpecs(lensData.rules, activeLens.id) : null),
     [lensData, activeLens],
@@ -325,12 +327,12 @@ export function MaterialsPage() {
                     what “{activeLens.name}” exposes — free stock only, all locations
                   </span>
                 )}
-                {(lensData?.lenses ?? []).length === 0 ? (
+                {shelfLenses.length === 0 ? (
                   <span className={styles.lensNote}>
                     define lenses in the <Link to="/storage/lenses">Lenses tab</Link>
                   </span>
                 ) : (
-                  (lensData?.lenses ?? []).map((l) => (
+                  shelfLenses.map((l) => (
                     <button
                       key={l.id}
                       className={l.id === activeLensId ? styles.lensChipActive : styles.lensChip}

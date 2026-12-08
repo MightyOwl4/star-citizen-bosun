@@ -377,3 +377,84 @@
   color: var(--text-secondary);
   font-style: italic;
 }
+
+// ---- 050: a stash lens's public page — a gear list ----------------
+
+.stashSearch,
+.stashSelect {
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-1);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 3px 8px;
+}
+
+.stashSearch {
+  min-width: 180px;
+}
+
+.stashTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+
+  th {
+    text-align: start;
+    font-weight: 500;
+    color: var(--text-secondary);
+    font-size: 0.78rem;
+    padding: 3px var(--space-2);
+    border-bottom: 1px solid var(--border);
+  }
+
+  td {
+    padding: 5px var(--space-2);
+    border-bottom: 1px solid var(--border);
+    vertical-align: baseline;
+  }
+}
+
+.stashRowPointed {
+  background: var(--bg-raised);
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.stashType {
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+}
+
+.stashQ,
+.stashNum {
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.stashNum {
+  text-align: end !important;
+}
+
+.stashStats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--space-2);
+}
+
+.stashPrime {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.stashStat {
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+}
+
+.stashLinkCol {
+  width: 1%;
+  white-space: nowrap;
+  text-align: end;
+}

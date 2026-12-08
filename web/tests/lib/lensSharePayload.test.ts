@@ -3,7 +3,8 @@
  * across the holdings behind an aggregated line, only when the caller
  * passes the exposure's trace (personal links that opted in).
  */
-import { rowsPayload, samePayload } from '@/lib/api/lensShare';
+import { rowsPayload, samePayload, stashRowsPayload } from '@/lib/api/lensShare';
+import type { StashRow } from '@/lib/stash';
 import type { BoxSpec } from '@/lib/boxes';
 import type { ExposureLine, LensRowTrace } from '@/lib/lensExposure';
 
@@ -50,4 +51,57 @@ it('samePayload: boxes count, field by field — the sync must push when only th
   expect(samePayload(a, rowsPayload([line(864, 2)]))).toBe(false);
   expect(samePayload(a, null)).toBe(false);
   expect(samePayload({ rows: [] }, { rows: [] })).toBe(true);
+});
+
+// ---- 050: a stash lens's payload ------------------------------------
+
+const gear = (subjectUuid: string, quality: number, quantity: number): ExposureLine => ({
+  subjectUuid, quality, quantity, unit: 'count',
+});
+const stashRow = (itemUuid: string, quality: number, over: Partial<StashRow> = {}): StashRow =>
+  ({ key: `${itemUuid}|${quality}`, itemUuid, quality, primeStat: null, ingredients: [], ...over }) as StashRow;
+
+it('stashRowsPayload: a gear list — kind items, stats as text, never a slot quality or a box', () => {
+  const rows = [
+    stashRow('helmet', 883, {
+      primeStat: { name: 'Damage reduction', pct: '+45%' },
+      ingredients: [
+        { slotOrdinal: 0, propName: 'Damage reduction', tier: 'primary', quality: 907, valuePct: '+30%' },
+      ] as StashRow['ingredients'],
+    }),
+    stashRow('pistol', 963),
+  ];
+  const payload = stashRowsPayload([gear('helmet', 883, 2), gear('pistol', 963, 1)], rows);
+  expect(payload).toEqual({
+    kind: 'items',
+    rows: [
+      {
+        subject_uuid: 'helmet', quality: 883, quantity: 2, unit: 'count',
+        stats: { prime: { name: 'Damage reduction', pct: '+45%' }, lines: [{ name: 'Damage reduction', pct: '+30%' }] },
+      },
+      // nothing known about the pistol's stats: no stats key at all
+      { subject_uuid: 'pistol', quality: 963, quantity: 1, unit: 'count' },
+    ],
+  });
+  expect(JSON.stringify(payload)).not.toContain('907');
+});
+
+it('samePayload: the kind and the stats count, key order does not', () => {
+  const rows = [stashRow('helmet', 883, { primeStat: { name: 'Damage reduction', pct: '+45%' } })];
+  const a = stashRowsPayload([gear('helmet', 883, 2)], rows);
+  // the stored side: round-tripped through jsonb, keys reordered
+  const stored = JSON.parse(
+    JSON.stringify({
+      rows: [{ stats: { lines: [], prime: { pct: '+45%', name: 'Damage reduction' } }, unit: 'count', quantity: 2, quality: 883, subject_uuid: 'helmet' }],
+      kind: 'items',
+    }),
+  );
+  expect(samePayload(a, stored)).toBe(true);
+  // a re-rolled stat is a drift
+  const rerolled = stashRowsPayload([gear('helmet', 883, 2)], [stashRow('helmet', 883, { primeStat: { name: 'Damage reduction', pct: '+46%' } })]);
+  expect(samePayload(rerolled, stored)).toBe(false);
+  // stats appearing or vanishing is a drift
+  expect(samePayload(stashRowsPayload([gear('helmet', 883, 2)], []), stored)).toBe(false);
+  // the same rows under another kind are another payload
+  expect(samePayload({ rows: a.rows }, stored)).toBe(false);
 });

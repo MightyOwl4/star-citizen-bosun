@@ -87,6 +87,8 @@ const SECDEF = new Set([
   'is_org_owner', // org RLS probe, owner flavor (00068)
   'org_contributor_count', // the draft-org test (< 2 = draft) (00068)
   'org_lens_count', // the org-lens 5-cap probe — a lenses policy may not count lenses itself (00074)
+  'org_lens_kind_count', // the same probe per lens kind — five org lenses per shelf (00098)
+  'lenses_cap_per_kind', // BEFORE INSERT cap: five personal lenses per kind (00098)
   'create_org', // org + first owner, atomic, joined-cap checked (00068)
   'join_org', // invite redemption, all member caps checked (00068)
   'set_member_role', // promote/demote with the last-owner guard (00068)
@@ -286,6 +288,7 @@ describe('RLS audit', () => {
       'is_org_owner',
       'org_contributor_count',
       'org_lens_count', // the insert policy calls it as the inserting user (00074)
+      'org_lens_kind_count', // the per-kind insert policy, the same way (00098)
       'create_org', // org + first owner, atomic (00068)
       'join_org', // invite redemption, caps checked (00068)
       'set_member_role', // promote/demote, last-owner guard (00068)

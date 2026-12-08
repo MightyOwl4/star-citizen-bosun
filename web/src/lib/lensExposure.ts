@@ -82,6 +82,11 @@ export interface FreeStockRow {
   /** 043 v2 — this row is the undescribed remainder of a partial
    * holding (its boxes ride a sibling row): by quantity, never a box */
   undescribed?: true;
+  /** 050 — a category the ROW carries beside its subject's catalog
+   * one (the Stash: pieces a stored kit lists). A category rule naming
+   * it matches the row; a tagged row sorts after its untagged peers, so
+   * a budget spends loose stock first */
+  tag?: string;
 }
 
 export interface ExposureLine {
@@ -254,7 +259,12 @@ export function lensExposure(
   );
   const matchesSubject = (ri: number, r: LensRuleSpec, row: FreeStockRow) => {
     if (r.subjectCategory !== null) {
-      return categoryBySubject.get(canon(row.subjectUuid)) === r.subjectCategory;
+      if (row.tag !== undefined && row.tag === r.subjectCategory) return true;
+      // equal, or sitting under it: `item:Armor` takes `item:Armor/Helmet`
+      // (050). Material families carry no '/', so they match by equality
+      // exactly as before.
+      const cat = categoryBySubject.get(canon(row.subjectUuid));
+      return cat !== undefined && (cat === r.subjectCategory || cat.startsWith(`${r.subjectCategory}/`));
     }
     const set = subjectSets[ri];
     return set === null || set.has(canon(row.subjectUuid));
@@ -286,6 +296,7 @@ export function lensExposure(
       (a, b) =>
         canon(a.subjectUuid).localeCompare(canon(b.subjectUuid)) ||
         (b.quality ?? -1) - (a.quality ?? -1) ||
+        Number(a.tag !== undefined) - Number(b.tag !== undefined) ||
         a.holdingId - b.holdingId,
     );
 
@@ -338,12 +349,14 @@ export function lensExposure(
   // document order) — precomputed because keeps jump the queue, yet a
   // keep BELOW a break must leave that stock alone. Matching is pure
   // (subject + window), so this equals what the chain walk decides.
-  const breakIdx = new Map<number, number>();
+  // keyed by row, not holding: sibling rows of one holding may match
+  // different rules (050 tags)
+  const breakIdx = new Map<Row, number>();
   for (const row of rows) {
     const b = rules.findIndex(
       (r, ri) => r.kind !== 'reserve' && r.final === true && matches(ri, r, row),
     );
-    breakIdx.set(row.holdingId, b === -1 ? Infinity : b);
+    breakIdx.set(row, b === -1 ? Infinity : b);
   }
 
   // keeps first, in their own document order — but never past a break.
@@ -363,7 +376,7 @@ export function lensExposure(
         }
       } else if (want <= 0) break;
       if (want <= 0) continue;
-      if (ri > breakIdx.get(row.holdingId)!) continue;
+      if (ri > breakIdx.get(row)!) continue;
       if (unclaimed(row) <= 0 || !matches(ri, r, row)) continue;
       const take = Math.min(unclaimed(row), want);
       if (boxed(row)) row.kept = round3(row.kept + take);

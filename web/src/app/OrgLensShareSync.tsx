@@ -11,10 +11,11 @@
 import { useEffect, useMemo } from 'react';
 import { useGameVersion } from '@/app/gameVersion';
 import { useCurrentBuild } from '@/lib/currentBuild';
-import { useItems, useMaterials } from '@/lib/api/crafting';
+import { useBlueprints, useItems, useMaterials } from '@/lib/api/crafting';
 import { toRuleSpecs } from '@/lib/api/lenses';
-import { rowsPayload, type SharedLensPayload } from '@/lib/api/lensShare';
+import { rowsPayload, samePayload, type SharedLensPayload } from '@/lib/api/lensShare';
 import {
+  contributionsOfShelf,
   contributorCount,
   useMyOrgs,
   useOrgContributions,
@@ -24,7 +25,8 @@ import {
   useUpdateOrgLensShare,
 } from '@/lib/api/orgs';
 import { categoryMap, lensExposure } from '@/lib/lensExposure';
-import { contributionsToStock } from '@/lib/orgLensStock';
+import { contributionsToStock, orgStashPayload } from '@/lib/orgLensStock';
+import { itemCategoryMap } from '@/lib/stashLens';
 
 export function OrgLensShareSync() {
   const { data: memberships } = useMyOrgs();
@@ -50,6 +52,10 @@ function OrgSync({ orgId }: { orgId: number }) {
   const { data: contributions = [] } = useOrgContributions(orgId);
   const { data: items } = useItems(versionId);
   const { data: materials } = useMaterials(versionId);
+  // 050: only an org with a stash lens needs the blueprints (they
+  // refine an item's type for the category match)
+  const anyStash = lenses.some((l) => l.kind === 'items');
+  const { data: blueprints } = useBlueprints(anyStash ? versionId : null);
   const update = useUpdateOrgLensShare(orgId);
 
   // memoised on the query result: a fresh array every render would
@@ -63,29 +69,32 @@ function OrgSync({ orgId }: { orgId: number }) {
     const itemCommodity = new Map(
       items.filter((i) => i.commodity_uuid !== null).map((i) => [i.uuid, i.commodity_uuid!]),
     );
-    const stock = contributionsToStock(contributions);
+    const stock = contributionsToStock(contributionsOfShelf(contributions, 'materials'));
+    const gear = contributionsOfShelf(contributions, 'items');
+    const kindOf = new Map(lensData.lenses.map((l) => [l.id, l.kind]));
     return live.flatMap((s) => {
       const specs = toRuleSpecs(lensData.rules, s.lens_id);
-      const payload = rowsPayload(
-        lensExposure(specs, stock, itemCommodity, categoryMap(materials)).exposed,
-      );
+      const kind = kindOf.get(s.lens_id);
+      let payload: SharedLensPayload;
+      if (kind === 'items') {
+        // the item types are not in yet: leave the link as it is
+        if (!blueprints) return [];
+        payload = orgStashPayload(
+          lensExposure(specs, contributionsToStock(gear), new Map(), itemCategoryMap(items, blueprints)).exposed,
+          gear,
+        );
+      } else if (kind === 'materials') {
+        payload = rowsPayload(lensExposure(specs, stock, itemCommodity, categoryMap(materials)).exposed);
+      } else {
+        // a shelf this build does not know
+        return [];
+      }
       // field-by-field, never JSON.stringify (0.8.2)
-      const stored = s.payload?.rows ?? [];
-      const sameRows =
-        payload.rows.length === stored.length &&
-        payload.rows.every((r, i) => {
-          const o = stored[i];
-          return (
-            r.subject_uuid === o.subject_uuid &&
-            r.quality === o.quality &&
-            r.quantity === o.quantity &&
-            r.unit === o.unit
-          );
-        });
+      const sameRows = samePayload(payload, (s.payload ?? null) as SharedLensPayload | null);
       const samePatch = (s.recorded_build ?? '') === (currentBuild || '');
       return sameRows && samePatch ? [] : [{ id: s.id, payload }];
     });
-  }, [lensData, items, materials, live, contributions, isDraft, currentBuild]);
+  }, [lensData, items, materials, blueprints, live, contributions, isDraft, currentBuild]);
 
   useEffect(() => {
     // a rejected PATCH (a CHECK on the payload, a lapsed session) must

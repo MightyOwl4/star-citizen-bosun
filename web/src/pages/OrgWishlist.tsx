@@ -35,6 +35,7 @@ import { fuzzyFilter } from '@/lib/fuzzy';
 import {
   useConfirmPledge,
   useHandOverPledge,
+  contributionsOfShelf,
   useOrgContributions,
   useOrgPledges,
   useOrgWishlist,
@@ -99,7 +100,9 @@ export function OrgWishlist({
   const versionId = version?.id ?? null;
   const { data: entries = [] } = useOrgWishlist(orgId);
   const { data: pledges = [] } = useOrgPledges(orgId);
-  const { data: contributions = [] } = useOrgContributions(orgId);
+  // the wishlist is about materials: the gear shelf (050) stays out
+  const { data: allContributions } = useOrgContributions(orgId);
+  const contributions = useMemo(() => contributionsOfShelf(allContributions ?? [], 'materials'), [allContributions]);
   const { data: blueprints = [] } = useBlueprints(versionId);
   const { data: slots = [] } = useBlueprintSlots(versionId);
   const { data: options = [] } = useSlotOptions(versionId);

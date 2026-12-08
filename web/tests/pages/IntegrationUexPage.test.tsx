@@ -27,7 +27,8 @@ vi.mock('@/app/settings', () => ({
     setPref,
   }),
 }));
-vi.mock('@/lib/api/lenses', () => ({
+vi.mock('@/lib/api/lenses', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api/lenses')>()),
   useLenses: () => ({ data: { lenses: [{ id: 3, name: 'Ore', kind: 'materials', position: 0, created_at: '' }], rules: [] } }),
 }));
 vi.mock('@/lib/api/uex', async (importOriginal) => ({

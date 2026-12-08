@@ -63,7 +63,7 @@ const listing = (over: Partial<UexListing> = {}): UexListing => ({
 
 let feeds: UexFeedRow[] = [];
 let listings: UexListing[] = [];
-let prefs = { uexStockRounding: 'cut', uexLensId: null as number | null, uexLocationOnly: false, uexMinListingAuec: 0 };
+let prefs = { uexStockRounding: 'cut', uexLensId: null as number | null, uexStashLensId: null as number | null, uexLocationOnly: false, uexMinListingAuec: 0 };
 const trace = {
   exposed: [{ subjectUuid: M1, quality: 970, quantity: 7.4, unit: 'scu' as const }],
   withheld: [],
@@ -84,10 +84,9 @@ vi.mock('@/lib/supabase/client', () => ({ supabase: {} }));
 vi.mock('@/lib/session', () => ({ currentUserId: () => 'user-1' }));
 vi.mock('@/app/gameVersion', () => ({ useGameVersion: () => ({ selected: { id: 14 } }) }));
 vi.mock('@/app/settings', () => ({ usePreferences: () => prefs }));
-vi.mock('@/lib/api/lenses', () => ({
-  useLenses: () => ({ data: { lenses: [], rules: [] } }),
-  toRuleSpecs: () => [],
-  useLensExposure: () => exposure,
+let viewReady = true;
+vi.mock('@/lib/api/lensView', () => ({
+  useLensView: () => ({ exposure, ready: viewReady, kind: 'materials' }),
 }));
 vi.mock('@/lib/api/crafting', () => ({
   useMaterials: () => ({ data: [{ uuid: M1, name: 'Stileron' }] }),
@@ -138,9 +137,10 @@ describe('UexFeedSync', () => {
     addFeed.mutateAsync.mockClear();
     removeFeed.mutateAsync.mockClear();
     updateFeed.mutateAsync.mockClear();
-    prefs = { uexStockRounding: 'cut', uexLensId: null, uexLocationOnly: false, uexMinListingAuec: 0 };
+    prefs = { uexStockRounding: 'cut', uexLensId: null, uexStashLensId: null, uexLocationOnly: false, uexMinListingAuec: 0 };
     listings = [];
     exposure = trace;
+    viewReady = true;
   });
   afterEach(() => vi.useRealTimers());
 
@@ -237,7 +237,7 @@ describe('UexFeedSync', () => {
   });
 
   it('v2: a listing at Lorville counts only the Lorville stock, and says so', async () => {
-    prefs = { uexStockRounding: 'cut', uexLensId: null, uexLocationOnly: true, uexMinListingAuec: 0 };
+    prefs = { uexStockRounding: 'cut', uexLensId: null, uexStashLensId: null, uexLocationOnly: true, uexMinListingAuec: 0 };
     feeds = [feed({ listing_location: 'Kel-To - Teasa Spaceport - Lorville' })];
     mount();
     await vi.advanceTimersByTimeAsync(1600);
@@ -246,7 +246,7 @@ describe('UexFeedSync', () => {
   });
 
   it('v2: a place Bosun does not know gets the whole release, and says so', async () => {
-    prefs = { uexStockRounding: 'cut', uexLensId: null, uexLocationOnly: true, uexMinListingAuec: 0 };
+    prefs = { uexStockRounding: 'cut', uexLensId: null, uexStashLensId: null, uexLocationOnly: true, uexMinListingAuec: 0 };
     feeds = [feed({ listing_location: 'Somewhere - Nowhere' })];
     mount();
     await vi.advanceTimersByTimeAsync(1600);
@@ -254,7 +254,7 @@ describe('UexFeedSync', () => {
   });
 
   it('v2: on the UEX lens the matcher ties a live listing to its line and prunes a gone one', async () => {
-    prefs = { uexStockRounding: 'cut', uexLensId: 3, uexLocationOnly: false, uexMinListingAuec: 0 };
+    prefs = { uexStockRounding: 'cut', uexLensId: 3, uexStashLensId: null, uexLocationOnly: false, uexMinListingAuec: 0 };
     listings = [listing()];
     feeds = [feed({ id: 8, listing_id: 99, subject_uuid: 'other', auto: true, wanted_stock: 0, pushed_stock: 0 })];
     mount();
@@ -267,7 +267,7 @@ describe('UexFeedSync', () => {
   });
 
   it('v4: a listing under the value floor is pushed as sold out; its own minimum overrides', async () => {
-    prefs = { uexStockRounding: 'cut', uexLensId: null, uexLocationOnly: false, uexMinListingAuec: 1_000_000 };
+    prefs = { uexStockRounding: 'cut', uexLensId: null, uexStashLensId: null, uexLocationOnly: false, uexMinListingAuec: 1_000_000 };
     // 7 SCU × 100k = 700k < 1M
     feeds = [feed({ listing_price: 100_000 })];
     mount();
@@ -282,12 +282,30 @@ describe('UexFeedSync', () => {
   });
 
   it('v4: on the UEX lens a fed listing whose price moved refreshes its row', async () => {
-    prefs = { uexStockRounding: 'cut', uexLensId: 3, uexLocationOnly: false, uexMinListingAuec: 0 };
+    prefs = { uexStockRounding: 'cut', uexLensId: 3, uexStashLensId: null, uexLocationOnly: false, uexMinListingAuec: 0 };
     listings = [listing({ price: '250000' })];
     feeds = [feed({ wanted_stock: 7, pushed_stock: 7, listing_price: 100_000, listing_title: 'Stileron Q970' })];
     mount();
     await vi.advanceTimersByTimeAsync(1200);
     expect(addFeed.mutateAsync).not.toHaveBeenCalled();
     expect(updateFeed.mutateAsync).toHaveBeenCalledWith({ id: 7, patch: { listing_price: 250_000 } });
+  });
+
+  it('050: the UEX stash lens matches gear listings too, and an unready shelf writes nothing', async () => {
+    // lens 3 is the STASH UEX lens here: the matcher runs on it
+    prefs = { uexStockRounding: 'cut', uexLensId: null, uexStashLensId: 3, uexLocationOnly: false, uexMinListingAuec: 0 };
+    listings = [listing()];
+    feeds = [];
+    // the Stash has not answered: an empty exposure must not tie or prune
+    viewReady = false;
+    const first = mount();
+    await vi.advanceTimersByTimeAsync(1600);
+    expect(addFeed.mutateAsync).not.toHaveBeenCalled();
+    expect(writeWanted).not.toHaveBeenCalled();
+    first.unmount();
+    viewReady = true;
+    mount();
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(addFeed.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ lensId: 3, auto: true }));
   });
 });

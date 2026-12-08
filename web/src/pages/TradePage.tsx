@@ -29,7 +29,7 @@ import { feedsByCell } from '@/lib/uex';
 import { useCurrentBuild } from '@/lib/currentBuild';
 import { useHoldingBoxes } from '@/lib/api/boxes';
 import { useItems, useLocations, useMaterials } from '@/lib/api/crafting';
-import { toRuleSpecs, useLenses, useLensExposure } from '@/lib/api/lenses';
+import { lensesOfKind, toRuleSpecs, useLenses, useLensExposure } from '@/lib/api/lenses';
 import {
   aggregateCraftingMaterials,
   useAllQualityTiers,
@@ -81,7 +81,9 @@ export function TradePage() {
   const [activeLensId, setActiveLensId] = useState<number | null>(null);
   const { data: lensData } = useLenses();
   const prefs = usePreferences();
-  const activeLens = lensData?.lenses.find((l) => l.id === activeLensId) ?? null;
+  // 050: the market grid is the materials shelf — its lenses only
+  const shelfLenses = useMemo(() => lensesOfKind(lensData?.lenses, 'materials'), [lensData]);
+  const activeLens = shelfLenses.find((l) => l.id === activeLensId) ?? null;
   const lensSpecs = useMemo(
     () => (activeLens && lensData ? toRuleSpecs(lensData.rules, activeLens.id) : null),
     [lensData, activeLens],
@@ -300,12 +302,12 @@ export function TradePage() {
                   what “{activeLens.name}” exposes — free stock only, all locations
                 </span>
               )}
-              {(lensData?.lenses ?? []).length === 0 ? (
+              {shelfLenses.length === 0 ? (
                 <span className={styles.lensNote}>
                   define lenses in the <Link to="/storage/lenses">Lenses tab</Link>
                 </span>
               ) : (
-                (lensData?.lenses ?? []).map((l) => (
+                shelfLenses.map((l) => (
                   <button
                     key={l.id}
                     className={l.id === activeLensId ? styles.lensChipActive : styles.lensChip}

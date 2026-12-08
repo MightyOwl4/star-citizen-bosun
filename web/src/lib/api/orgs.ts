@@ -10,6 +10,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { LensRuleRow } from '@/lib/api/lenses';
 import { fetchAllPages } from '@/lib/api/paging';
 import { makeSlug } from '@/lib/api/share';
+import type { OrgShelf } from '@/lib/orgContributions';
+import type { SharedItemStats } from '@/lib/stashLens';
 import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
 import { supabase } from '@/lib/supabase/client';
@@ -33,6 +35,8 @@ export interface OrgMemberRow {
   role: 'owner' | 'member';
   /** attached lens — non-null means CONTRIBUTING member */
   lens_id: number | null;
+  /** 050: the attached STASH lens — either one makes a contributor */
+  stash_lens_id: number | null;
   /** the member's own org-attachment drain order (exclusivity) */
   position: number;
   joined_at: string;
@@ -54,6 +58,9 @@ export interface OrgContributionRow {
   quality: number | null;
   quantity: number;
   unit: 'scu' | 'count';
+  /** 050: which shelf the row is on; gear rows carry their stats */
+  shelf: OrgShelf;
+  stats: SharedItemStats | null;
   updated_at: string;
 }
 
@@ -73,7 +80,7 @@ function unwrap<T>(result: { data: T | null; error: { message: string } | null }
   return result.data;
 }
 
-const MEMBER_COLS = 'id, org_id, user_id, role, lens_id, position, joined_at';
+const MEMBER_COLS = 'id, org_id, user_id, role, lens_id, stash_lens_id, position, joined_at';
 
 type RawMember = Omit<OrgMemberRow, 'handle'>;
 
@@ -137,8 +144,17 @@ export function useOrgMembers(orgId: number | null) {
 
 /** fewer than two contributing members = the org is a DRAFT */
 export function contributorCount(members: OrgMemberRow[]): number {
-  return members.filter((m) => m.lens_id !== null).length;
+  return members.filter(isContributor).length;
 }
+
+/** contributor = a lens attached on EITHER shelf (050) */
+export const isContributor = (m: Pick<OrgMemberRow, 'lens_id' | 'stash_lens_id'>): boolean =>
+  // loose on purpose: a row cached from before 00098 has no stash column
+  m.lens_id != null || m.stash_lens_id != null;
+
+/** one shelf of the pool — every reader names the shelf it means */
+export const contributionsOfShelf = (rows: readonly OrgContributionRow[], shelf: OrgShelf): OrgContributionRow[] =>
+  rows.filter((r) => (r.shelf ?? 'materials') === shelf);
 
 export function useOrgContributions(orgId: number | null) {
   return useQuery({
@@ -148,7 +164,7 @@ export function useOrgContributions(orgId: number | null) {
       fetchAllPages<OrgContributionRow>((from, to) =>
         supabase
           .from('org_contributions')
-          .select('id, member_id, org_id, user_id, subject_uuid, quality, quantity, unit, updated_at')
+          .select('id, member_id, org_id, user_id, subject_uuid, quality, quantity, unit, shelf, stats, updated_at')
           .eq('org_id', orgId!)
           .order('id')
           .range(from, to),
@@ -167,7 +183,7 @@ export function useMyContributions(enabled: boolean) {
       fetchAllPages<OrgContributionRow>((from, to) =>
         supabase
           .from('org_contributions')
-          .select('id, member_id, org_id, user_id, subject_uuid, quality, quantity, unit, updated_at')
+          .select('id, member_id, org_id, user_id, subject_uuid, quality, quantity, unit, shelf, stats, updated_at')
           .eq('user_id', userId)
           .order('id')
           .range(from, to),
@@ -193,6 +209,8 @@ export function useReconcileContributions() {
         quality: number | null;
         quantity: number;
         unit: 'scu' | 'count';
+        shelf: OrgShelf;
+        stats: SharedItemStats | null;
       }>;
       deleteIds: number[];
       /** the orgs whose pools moved — for invalidation */
@@ -327,11 +345,13 @@ export function useAttachLens(orgId: number | null) {
 export function useDetachLens(orgId: number | null) {
   const invalidate = useInvalidateOrg(orgId);
   return useMutation({
-    mutationFn: async (targetUserId?: string) =>
+    // 050: `kind` detaches one shelf; none = both (a force-detach)
+    mutationFn: async (arg?: { targetUserId?: string; kind?: OrgShelf }) =>
       unwrap(
         await supabase.rpc('detach_lens', {
           p_org_id: orgId!,
-          p_user_id: targetUserId ?? null,
+          p_user_id: arg?.targetUserId ?? null,
+          p_kind: arg?.kind ?? null,
         }),
       ),
     onSuccess: invalidate,
@@ -674,6 +694,7 @@ export interface OrgLensData {
   rules: LensRuleRow[];
 }
 
+/** per kind since 00098 */
 export const MAX_ORG_LENSES = 5;
 
 export function useOrgLenses(orgId: number | null) {
@@ -710,11 +731,20 @@ export function useOrgLenses(orgId: number | null) {
 export function useCreateOrgLens(orgId: number | null) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ name, position }: { name: string; position: number }) => {
+    mutationFn: async ({
+      name,
+      position,
+      kind = 'materials',
+    }: {
+      name: string;
+      position: number;
+      /** 050: the shelf of the pool the lens runs over */
+      kind?: OrgShelf;
+    }) => {
       unwrap(
         await supabase
           .from('lenses')
-          .insert({ org_id: orgId!, name, position })
+          .insert({ org_id: orgId!, name, position, kind })
           .select('id'),
       );
     },

@@ -5,7 +5,9 @@
  * identity for its deterministic ordering and traces.
  */
 import type { OrgContributionRow } from '@/lib/api/orgs';
-import type { FreeStockRow } from '@/lib/lensExposure';
+import type { SharedLensPayload } from '@/lib/api/lensShare';
+import type { ExposureLine, FreeStockRow } from '@/lib/lensExposure';
+import { sameSharedStats, type SharedItemStats } from '@/lib/stashLens';
 import { round3 } from '@/lib/quantity';
 
 /** the DB caps quantities (00078), but a pool row is another member's
@@ -28,4 +30,39 @@ export function contributionsToStock(contributions: OrgContributionRow[]): FreeS
       unit: c.unit,
     }))
     .filter((r) => r.quantity > 0);
+}
+
+/**
+ * 050: an org STASH lens's exposure → the share payload (a gear
+ * list). A line pools the members' pieces of one item × quality; its
+ * stats ride along only when every member's roll reads the same —
+ * two different rolls under one line would be a lie about one of them.
+ */
+export function orgStashPayload(
+  exposed: readonly ExposureLine[],
+  gear: readonly OrgContributionRow[],
+): SharedLensPayload {
+  const statsByLine = new Map<string, SharedItemStats | null | 'mixed'>();
+  for (const c of gear) {
+    const key = `${c.subject_uuid}|${c.quality ?? ''}`;
+    const stats = c.stats ?? null;
+    if (!statsByLine.has(key)) statsByLine.set(key, stats);
+    else {
+      const seen = statsByLine.get(key)!;
+      if (seen !== 'mixed' && !sameSharedStats(seen, stats)) statsByLine.set(key, 'mixed');
+    }
+  }
+  return {
+    kind: 'items',
+    rows: exposed.map((l) => {
+      const stats = statsByLine.get(`${l.subjectUuid}|${l.quality ?? ''}`) ?? null;
+      return {
+        subject_uuid: l.subjectUuid,
+        quality: l.quality,
+        quantity: l.quantity,
+        unit: l.unit,
+        ...(stats !== null && stats !== 'mixed' ? { stats } : {}),
+      };
+    }),
+  };
 }

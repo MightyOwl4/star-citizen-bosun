@@ -12,6 +12,11 @@
  */
 import { lensExposure, type FreeStockRow, type LensRuleSpec } from '@/lib/lensExposure';
 import { round3 } from '@/lib/quantity';
+import type { StashRow } from '@/lib/stash';
+import { sameSharedStats, sharedStatsOf, type SharedItemStats } from '@/lib/stashLens';
+
+/** 050: the pool's two shelves */
+export type OrgShelf = 'materials' | 'items';
 
 export interface OrgAttachment {
   /** org_members.id — the row contributions are keyed to */
@@ -29,6 +34,11 @@ export interface ContributionLine {
   quality: number | null;
   quantity: number;
   unit: 'scu' | 'count';
+  /** 050: always written — one upsert carries both shelves, and
+   * PostgREST wants every row of a bulk write to have the same keys */
+  shelf: OrgShelf;
+  /** gear only: the crafted stats as text, never slot qualities */
+  stats: SharedItemStats | null;
 }
 
 /** a stored org_contributions row as the API returns it — quantity
@@ -40,6 +50,9 @@ export interface StoredContribution {
   quality: number | null;
   quantity: number | string;
   unit: 'scu' | 'count';
+  /** absent on a row read before 00098 = materials */
+  shelf?: OrgShelf;
+  stats?: SharedItemStats | null;
 }
 
 /**
@@ -52,6 +65,7 @@ export function drainContributions(
   stock: FreeStockRow[],
   itemCommodity: Map<string, string>,
   categoryBySubject: Map<string, string> = new Map(),
+  shelf: OrgShelf = 'materials',
 ): ContributionLine[] {
   let pool = stock;
   const out: ContributionLine[] = [];
@@ -65,11 +79,31 @@ export function drainContributions(
         quality: line.quality,
         quantity: round3(line.quantity),
         unit: line.unit,
+        shelf,
+        stats: null,
       });
     }
     pool = result.remaining;
   }
   return out;
+}
+
+/**
+ * 050: the same exclusive drain over the STASH — the member's stash
+ * attachments in their order over the free pieces; each line carries
+ * the stats of its Stash row (item × quality) when there are any.
+ */
+export function drainStashContributions(
+  attachments: OrgAttachment[],
+  stock: FreeStockRow[],
+  categoryBySubject: Map<string, string>,
+  stashRows: readonly StashRow[],
+): ContributionLine[] {
+  const statsByLine = new Map(stashRows.map((r) => [`${r.itemUuid}|${r.quality ?? ''}`, sharedStatsOf(r)]));
+  return drainContributions(attachments, stock, new Map(), categoryBySubject, 'items').map((l) => ({
+    ...l,
+    stats: statsByLine.get(`${l.subject_uuid}|${l.quality ?? ''}`) ?? null,
+  }));
 }
 
 export interface ContributionDiff {
@@ -98,7 +132,12 @@ export function diffContributions(
     const key = lineKey(d.member_id, d.subject_uuid, d.quality, d.unit);
     desiredKeys.add(key);
     const match = storedByKey.get(key);
-    if (match === undefined || round3(Number(match.quantity)) !== round3(d.quantity)) {
+    if (
+      match === undefined ||
+      round3(Number(match.quantity)) !== round3(d.quantity) ||
+      (match.shelf ?? 'materials') !== d.shelf ||
+      !sameSharedStats(match.stats, d.stats)
+    ) {
       upserts.push(d);
     }
   }
