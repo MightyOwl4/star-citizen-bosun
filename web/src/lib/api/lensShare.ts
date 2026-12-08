@@ -12,6 +12,8 @@ import { makeSlug } from '@/lib/api/share';
 import { mergeBoxes, type BoxSpec } from '@/lib/boxes';
 import type { ExposureLine, LensRowTrace } from '@/lib/lensExposure';
 import { queryKeys } from '@/lib/query';
+import type { StashRow } from '@/lib/stash';
+import { sharedStatsOf, type SharedItemStats } from '@/lib/stashLens';
 import { currentUserId } from '@/lib/session';
 import { supabase } from '@/lib/supabase/client';
 
@@ -21,6 +23,9 @@ export const MAX_SHARE_NAME = 20;
 /** the shared advert: exposure lines, uuids resolved by the visitor
  * against the pinned catalog */
 export interface SharedLensPayload {
+  /** 050: the shelf the rows are from — absent = materials (every
+   * link before stash lenses); `items` makes the page a gear list */
+  kind?: 'items';
   rows: Array<{
     subject_uuid: string;
     quality: number | null;
@@ -30,6 +35,9 @@ export interface SharedLensPayload {
      * across the holdings of the subject + quality — personal links
      * that opted in only, absent otherwise */
     boxes?: BoxSpec[];
+    /** 050, stash rows only: the crafted stats as text — what makes
+     * the piece worth asking about. Never the slot qualities. */
+    stats?: SharedItemStats;
   }>;
 }
 
@@ -115,11 +123,43 @@ export function rowsPayload(exposed: ExposureLine[], trace?: LensRowTrace[]): Sh
   };
 }
 
+/**
+ * 050: a stash lens's exposure → the payload. Each line carries the
+ * stats of its Stash row (item × quality) when there are any; boxes
+ * never — gear is not boxed.
+ */
+export function stashRowsPayload(exposed: ExposureLine[], stashRows: readonly StashRow[]): SharedLensPayload {
+  const statsByLine = new Map(stashRows.map((r) => [`${r.itemUuid}|${r.quality ?? ''}`, sharedStatsOf(r)]));
+  return {
+    kind: 'items',
+    rows: exposed.map((l) => {
+      const stats = statsByLine.get(`${l.subjectUuid}|${l.quality ?? ''}`) ?? null;
+      return {
+        subject_uuid: l.subjectUuid,
+        quality: l.quality,
+        quantity: l.quantity,
+        unit: l.unit,
+        ...(stats ? { stats } : {}),
+      };
+    }),
+  };
+}
+
+const sameStats = (a: SharedItemStats | undefined, b: SharedItemStats | undefined): boolean => {
+  if (a === undefined || b === undefined) return a === b;
+  if ((a.prime === null) !== (b.prime === null)) return false;
+  if (a.prime && b.prime && (a.prime.name !== b.prime.name || a.prime.pct !== b.prime.pct)) return false;
+  const la = a.lines ?? [];
+  const lb = b.lines ?? [];
+  return la.length === lb.length && la.every((x, i) => x.name === lb[i].name && x.pct === lb[i].pct);
+};
+
 /** field-by-field, never JSON.stringify: the stored side round-trips
  * through jsonb, which reorders object keys (shipped as a PATCH every
  * 2s per live link until 0.8.2) */
 export function samePayload(a: SharedLensPayload, b: SharedLensPayload | null | undefined): boolean {
   const rb = b?.rows ?? [];
+  if ((a.kind ?? null) !== (b?.kind ?? null)) return false;
   if (a.rows.length !== rb.length) return false;
   return a.rows.every((r, i) => {
     const o = rb[i];
@@ -130,6 +170,7 @@ export function samePayload(a: SharedLensPayload, b: SharedLensPayload | null | 
       r.unit !== o.unit
     )
       return false;
+    if (!sameStats(r.stats, o.stats)) return false;
     const ba = r.boxes ?? [];
     const bb = o.boxes ?? [];
     return (

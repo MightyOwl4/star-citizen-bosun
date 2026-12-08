@@ -23,6 +23,7 @@ import { toRuleSpecs, useLenses } from '@/lib/api/lenses';
 import {
   rowsPayload,
   samePayload,
+  stashRowsPayload,
   useLensShares,
   useUpdateLensShare,
   type LensShareRow,
@@ -31,6 +32,7 @@ import {
 import { useHoldingBoxes } from '@/lib/api/boxes';
 import { useHoldings } from '@/lib/api/materials';
 import { useAllReservations } from '@/lib/api/reservations';
+import { stashExposure, useStashLensInputs } from '@/lib/api/stashLens';
 import { categoryMap, freeStock, lensExposure, materialsLensStock } from '@/lib/lensExposure';
 
 export function LensShareSync() {
@@ -51,6 +53,14 @@ function LiveShareSync({ shares }: { shares: LensShareRow[] }) {
   const reserved = useAllReservations(versionId);
   const boxes = useHoldingBoxes().data;
   const update = useUpdateLensShare();
+  // 050: a link on a stash lens is fed from the Stash shelf — its
+  // inputs mount only when such a link is live
+  const kindOf = useMemo(
+    () => new Map((lensData?.lenses ?? []).map((l) => [l.id, l.kind])),
+    [lensData],
+  );
+  const anyStash = shares.some((s) => kindOf.get(s.lens_id) === 'items');
+  const stash = useStashLensInputs(versionId, anyStash);
 
   // which live links have drifted from what their lens exposes now
   const drifted = useMemo<Array<{ id: number; payload: SharedLensPayload }> | null>(() => {
@@ -61,15 +71,26 @@ function LiveShareSync({ shares }: { shares: LensShareRow[] }) {
     const stock = materialsLensStock(freeStock(holdings, reserved, boxes), materials, itemCommodity);
     return shares.flatMap((s) => {
       const specs = toRuleSpecs(lensData.rules, s.lens_id);
-      const exposure = lensExposure(specs, stock, itemCommodity, categoryMap(materials));
-      // 044: the boxes ride along only for a link that opted in
-      const payload = rowsPayload(exposure.exposed, s.with_boxes ? exposure.trace : undefined);
+      const kind = kindOf.get(s.lens_id);
+      // a lens of a shelf this build does not know is left alone
+      if (kind !== 'materials' && kind !== 'items') return [];
+      let payload: SharedLensPayload;
+      if (kind === 'items') {
+        // never write before the Stash has answered: an unready shelf
+        // would publish an empty list
+        if (!stash.ready) return [];
+        payload = stashRowsPayload(stashExposure(specs, stash).exposed, stash.rows);
+      } else {
+        const exposure = lensExposure(specs, stock, itemCommodity, categoryMap(materials));
+        // 044: the boxes ride along only for a link that opted in
+        payload = rowsPayload(exposure.exposed, s.with_boxes ? exposure.trace : undefined);
+      }
       const sameRows = samePayload(payload, s.payload);
       // a patch roll must reach the link even when the rows survive it
       const samePatch = (s.recorded_build ?? '') === (currentBuild || '');
       return sameRows && samePatch ? [] : [{ id: s.id, payload }];
     });
-  }, [lensData, shares, holdings, materials, items, reserved, currentBuild]);
+  }, [lensData, shares, holdings, materials, items, reserved, currentBuild, kindOf, stash]);
 
   useEffect(() => {
     // never retry a rejected PATCH on a timer (038 H3): the next real

@@ -56,9 +56,11 @@ import {
   useCreateLensShare,
   useDeleteLensShare,
   useLensShares,
+  stashRowsPayload,
   useUpdateLensShare,
   type LensShareRow,
 } from '@/lib/api/lensShare';
+import type { StashRow } from '@/lib/stash';
 import { useUexFeeds, useUexItemIds } from '@/lib/api/uex';
 import { displayMaterialName } from '@/lib/elementCodes';
 import {
@@ -249,6 +251,7 @@ function ShareDialog({
   lensName,
   share,
   exposure,
+  stashRows,
   versionId,
   recordedBuild,
   onClose,
@@ -256,6 +259,9 @@ function ShareDialog({
   lensId: number;
   lensName: string;
   share: LensShareRow | null;
+  /** 050: set for a stash lens — the payload is a gear list with the
+   * rows' crafted stats, and there are no boxes to offer */
+  stashRows: readonly StashRow[] | null;
   /** what the saved lens exposes now — the payload is built here, per
    * the boxes switch (044) */
   exposure: LensExposure;
@@ -279,7 +285,10 @@ function ShareDialog({
   const [withDiscord, setWithDiscord] = useState(share ? share.discord_id !== null : true);
   // 044: boxes on the public page — explicit opt-in, personal links only
   const [withBoxes, setWithBoxes] = useState(share?.with_boxes ?? false);
-  const payload = rowsPayload(exposure.exposed, withBoxes ? exposure.trace : undefined);
+  const payload =
+    stashRows !== null
+      ? stashRowsPayload(exposure.exposed, stashRows)
+      : rowsPayload(exposure.exposed, withBoxes ? exposure.trace : undefined);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [copied, setCopied] = useState(false);
   const burned = share !== null && share.consumed_at !== null;
@@ -422,7 +431,8 @@ function ShareDialog({
           </span>
           one-off — burns after the first outside open
         </label>
-        <label
+        {/* gear is not boxed: a stash lens has no boxes to offer (050) */}
+        {stashRows === null && <label
           className={styles.switchWrap}
           title="visitors click any cell to see the boxes this lens releases, biggest first — for the ad that links here"
         >
@@ -436,7 +446,7 @@ function ShareDialog({
             <span className={styles.switchKnob} />
           </span>
           boxes on the page — a click on any cell shows box availability
-        </label>
+        </label>}
         {(discord !== null || (share !== null && share.discord_id !== null)) && (
           <label
             className={styles.switchWrap}
@@ -1282,6 +1292,7 @@ export function LensesPage() {
           lensName={selected.name}
           share={shareEdit}
           exposure={exposure}
+          stashRows={isStash ? stash.inputs.rows : null}
           versionId={versionId}
           recordedBuild={currentBuild}
           onClose={() => {

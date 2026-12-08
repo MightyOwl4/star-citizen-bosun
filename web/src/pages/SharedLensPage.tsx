@@ -10,6 +10,8 @@
  * is the only thing it asks the backend for besides the public
  * catalog snapshot. A link that opted in (044) carries its boxes:
  * the page says "click on any cell" and a cell opens the box list.
+ * A link on a STASH lens (050, payload `kind: 'items'`) is a gear
+ * list instead of the grid — SharedStashList.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
@@ -32,6 +34,7 @@ import { patchOf } from '@/lib/patch';
 import { tierIndexFor } from '@/lib/quality';
 import { formatQty } from '@/lib/quantity';
 import type { HoldingRow } from '@/types/materials';
+import { SharedStashList } from './SharedStashList';
 import styles from './SharedLensPage.module.scss';
 
 const GROUPS = [
@@ -202,7 +205,9 @@ export function SharedLensPage() {
     hour12: false,
   });
   const pinned = bundle.game_version;
-  const withBoxes = bundle.with_boxes === true;
+  // 050: a stash lens shares gear — no tiers, no boxes
+  const isStash = bundle.kind === 'items';
+  const withBoxes = bundle.with_boxes === true && !isStash;
   // the OWNER'S inventory patch (their rolled profile, stamped with
   // the payload), clean of build noise; the dataset build is only a
   // name-resolution detail and stays in the tooltip
@@ -214,7 +219,7 @@ export function SharedLensPage() {
       <header className={styles.head}>
         <h2 className={styles.title}>{bundle.name}</h2>
         <p className={styles.meta}>
-          shared stock
+          {isStash ? 'shared gear' : 'shared stock'}
           {/* one name only: the Discord contact (when offered) IS the
               owner's name here; the handle covers the rest */}
           {bundle.discord ? (
@@ -270,6 +275,8 @@ export function SharedLensPage() {
 
       {bundle.rows.length === 0 ? (
         <p className={styles.hint}>Nothing on the shelf right now.</p>
+      ) : isStash ? (
+        <SharedStashList rows={bundle.rows} items={items} />
       ) : (
         <section>
           <div className={styles.filterBar}>

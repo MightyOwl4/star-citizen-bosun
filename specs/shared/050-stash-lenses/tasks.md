@@ -14,10 +14,10 @@
 - [x] A9 page tests
 
 ## Part B — sharing
-- [ ] B1 payload: `kind`, row `stats`; `rowsPayload` / `samePayload`
-- [ ] B2 `LensShareSync` by kind; share dialog without boxes switch
-- [ ] B3 SharedLensPage stash layout, permalink, Copy
-- [ ] B4 tests
+- [x] B1 payload: `kind`, row `stats`; `rowsPayload` / `samePayload`
+- [x] B2 `LensShareSync` by kind; share dialog without boxes switch
+- [x] B3 SharedLensPage stash layout, permalink, Copy
+- [x] B4 tests
 
 ## Part C — UEX
 - [ ] C1 preference `uexStashLensId` + Integrations page
