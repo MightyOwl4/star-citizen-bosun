@@ -11,7 +11,7 @@ import { useSearchParams } from 'react-router';
 import type { SharedLensPayload } from '@/lib/api/lensShare';
 import { fuzzyScore, WORD_START_SCORE } from '@/lib/fuzzy';
 import { formatQty } from '@/lib/quantity';
-import { stashTypeOf, statsText } from '@/lib/stashLens';
+import { SET_TYPE, stashTypeOf, statsText } from '@/lib/stashLens';
 import type { ItemRow } from '@/types/crafting';
 import styles from './SharedLensPage.module.scss';
 
@@ -23,6 +23,8 @@ interface Line {
   name: string;
   type: string;
   subtype: string;
+  /** 051: the pieces of a set line, named against the catalog */
+  pieces: Array<{ name: string; quality: number | null; stats: string }> | null;
 }
 
 const lineKeyOf = (uuid: string, quality: number | null) => `${uuid}|${quality ?? ''}`;
@@ -41,15 +43,27 @@ export function SharedStashList({ rows, items }: { rows: PayloadRow[]; items: It
     const byUuid = new Map(items.map((i) => [i.uuid, i]));
     return rows
       .map((row) => {
+        const key = lineKeyOf(row.subject_uuid, row.quality);
+        // 051: a set line names itself and its pieces — the subject is
+        // the owner's set, not a catalog item
+        const set = row.stats?.set;
+        if (set) {
+          return {
+            key,
+            row,
+            name: set.name,
+            type: SET_TYPE,
+            subtype: '—',
+            pieces: set.pieces.map((p) => ({
+              name: byUuid.get(p.item_uuid)?.name ?? '(unknown item)',
+              quality: p.quality,
+              stats: statsText(p.stats ?? null),
+            })),
+          };
+        }
         const item = byUuid.get(row.subject_uuid);
         const t = stashTypeOf(item, null);
-        return {
-          key: lineKeyOf(row.subject_uuid, row.quality),
-          row,
-          name: item?.name ?? '(unknown item)',
-          type: t.type,
-          subtype: t.subtype,
-        };
+        return { key, row, name: item?.name ?? '(unknown item)', type: t.type, subtype: t.subtype, pieces: null };
       })
       .sort(
         (a, b) =>
@@ -65,14 +79,22 @@ export function SharedStashList({ rows, items }: { rows: PayloadRow[]; items: It
   const visible = lines.filter((l) => {
     // the line a link points at is never filtered away
     if (l.key === pointed) return true;
-    if (nameFilter.trim() && fuzzyScore(nameFilter, l.name) < WORD_START_SCORE) return false;
+    // a set answers to its own name and to any of its pieces'
+    if (
+      nameFilter.trim() &&
+      fuzzyScore(nameFilter, l.name) < WORD_START_SCORE &&
+      !(l.pieces ?? []).some((p) => fuzzyScore(nameFilter, p.name) >= WORD_START_SCORE)
+    )
+      return false;
     if (typeFilter && l.type !== typeFilter) return false;
     if (min !== null && (l.row.quality === null || l.row.quality < min)) return false;
     return true;
   });
 
   const textOf = (l: Line): string => {
-    const stats = statsText(l.row.stats ?? null);
+    const stats = l.pieces
+      ? `set: ${l.pieces.map((p) => `${p.name}${p.quality !== null && p.quality !== l.row.quality ? ` q${p.quality}` : ''}`).join(', ')}`
+      : statsText(l.row.stats ?? null);
     return `${l.name}${l.row.quality === null ? '' : ` q${l.row.quality}`} ×${formatQty(l.row.quantity)}${stats ? ` — ${stats}` : ''}`;
   };
   const flash = (what: string) => {
@@ -180,9 +202,18 @@ export function SharedStashList({ rows, items }: { rows: PayloadRow[]; items: It
                   {l.type}
                   {l.subtype !== '—' && ` › ${l.subtype}`}
                 </td>
-                <td className={styles.stashQ}>{l.row.quality === null ? 'n/a' : `q${l.row.quality}`}</td>
+                <td className={styles.stashQ}>
+                  {l.row.quality === null ? (l.pieces ? 'mixed' : 'n/a') : `q${l.row.quality}`}
+                </td>
                 <td>
                   <div className={styles.stashStats}>
+                  {l.pieces?.map((p, i) => (
+                    <span key={i} className={styles.stashStat}>
+                      {p.name}
+                      {p.quality !== null && p.quality !== l.row.quality && ` q${p.quality}`}
+                      {p.stats && ` — ${p.stats}`}
+                    </span>
+                  ))}
                   {l.row.stats?.prime && (
                     <strong className={styles.stashPrime}>
                       {l.row.stats.prime.pct} {l.row.stats.prime.name}

@@ -122,3 +122,40 @@ it('Link points the address at a line; a link naming a line lands with it marked
   const lines = screen.getAllByRole('row').slice(1).map((r) => r.getAttribute('data-line'));
   expect(lines).toEqual(['i-helmet|883', 'i-pistol|963']);
 });
+
+it('051: a set is one line — its name, its pieces with their stats, counted in sets', async () => {
+  const writeText = vi.fn(async (_text: string) => {});
+  Object.assign(navigator, { clipboard: { writeText } });
+  answer.current = {
+    ...BUNDLE,
+    rows: [
+      ...BUNDLE.rows.slice(0, 1),
+      {
+        subject_uuid: 'set-1', quality: 883, quantity: 2, unit: 'count',
+        stats: {
+          prime: null, lines: [],
+          set: {
+            name: 'Defiance suit',
+            pieces: [
+              { item_uuid: 'i-helmet', quality: 883, stats: { prime: { name: 'Damage reduction', pct: '+45%' }, lines: [] } },
+              { item_uuid: 'i-gone', quality: 910 },
+            ],
+          },
+        },
+      },
+    ],
+  };
+  render(<SharedLensPage />, { wrapper: wrapperAt('/l/abc123def456') });
+  const set = screen.getAllByRole('row').find((r) => r.getAttribute('data-line') === 'set-1|883')!;
+  expect(set).toHaveTextContent('Defiance suit');
+  expect(set).toHaveTextContent('Set');
+  expect(set).toHaveTextContent('Defiance Helmet — +45% Damage reduction');
+  // a piece at another quality than the set's says so
+  expect(set).toHaveTextContent('(unknown item) q910');
+  expect(set).toHaveTextContent('× 2');
+  // a set answers to the name of a piece
+  fireEvent.change(screen.getByPlaceholderText('Item name…'), { target: { value: 'helmet' } });
+  expect(screen.getAllByRole('row').slice(1).map((r) => r.getAttribute('data-line'))).toEqual(['set-1|883']);
+  fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+  expect(writeText).toHaveBeenCalledWith('Defiance suit q883 ×2 — set: Defiance Helmet, (unknown item) q910');
+});

@@ -147,6 +147,8 @@ export interface MatchLine {
   /** the subject's display name, for the title fallback */
   name: string;
   uexItemId: number | null;
+  /** 051: the line is a Stash SET — no catalog item, no UEX item id */
+  set?: boolean;
 }
 
 export interface MatchResult {
@@ -165,11 +167,19 @@ export interface MatchResult {
  * takes a line only when the subject has exactly one. Fed listings
  * and fed lines are left alone; auto feeds whose listing is no
  * longer live are pruned (a hand tie stays until the owner stops it).
+ *
+ * 051: a SET line has no item to match by. UEX's "Full Set" items are
+ * its own aggregates with no game id, so a set takes a listing whose
+ * item is no catalog item (`catalogItemIds` = every UEX id the price
+ * sync maps to an item) and whose title contains the set's name. When
+ * several lines answer by name, the longest name wins — "Defiance
+ * suit" before "Defiance".
  */
 export function matchListings(
   listings: readonly UexListing[],
   lines: readonly MatchLine[],
   feeds: ReadonlyArray<{ id: number; listing_id: number; subject_uuid: string; quality: number | null; unit: string; auto: boolean }>,
+  catalogItemIds: ReadonlySet<number> = new Set(),
 ): MatchResult {
   const live = new Set(listings.map((l) => l.id));
   const fedListings = new Set(feeds.map((f) => f.listing_id));
@@ -180,13 +190,19 @@ export function matchListings(
     if (l.operation && l.operation !== 'sell') continue;
     if (fedListings.has(l.id)) continue;
     const title = l.title.toLowerCase();
-    const bySubject = lines.filter(
-      (ln) =>
-        !fedLines.has(ln.key) &&
-        (ln.uexItemId !== null && l.id_item !== null
-          ? ln.uexItemId === l.id_item
-          : ln.name !== '' && title.includes(ln.name.toLowerCase())),
-    );
+    const named = (ln: MatchLine) => ln.name !== '' && title.includes(ln.name.toLowerCase());
+    const bySubject = lines
+      .filter(
+        (ln) =>
+          !fedLines.has(ln.key) &&
+          (ln.set
+            ? (l.id_item === null || !catalogItemIds.has(l.id_item)) && named(ln)
+            : ln.uexItemId !== null && l.id_item !== null
+              ? ln.uexItemId === l.id_item
+              : named(ln)),
+      )
+      // an id match is exact; among name matches the most specific leads
+      .sort((a, b) => Number(b.uexItemId !== null) - Number(a.uexItemId !== null) || b.name.length - a.name.length);
     const byQuality =
       l.quality === null ? (bySubject.length === 1 ? bySubject : []) : bySubject.filter((ln) => ln.quality === l.quality);
     const line = byQuality[0];
