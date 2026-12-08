@@ -1,6 +1,6 @@
 # 050 — Stash lenses: the Stash as a first-class citizen
 
-**Status**: spec CLARIFIED 2026-12-08 — ready for plan
+**Status**: spec CLARIFIED 2026-12-08 · plan + tasks 2026-12-08
 · **Scope**: shared — web + migrations; the rule engine is the one
 021/039 built (and the one the 037 daemon will read).
 
@@ -57,9 +57,10 @@ second shelf.
 - **The shelf** is exactly the Stash page: item holdings, minus the
   commodities-in-disguise (gems) that live on Materials.
 - **A line** is the Stash's own row: item × exact quality, summed
-  over places, in pieces. Two units of one item at one quality but
-  crafted from different slot qualities are different gear (their
-  stats differ) and stay told apart wherever stats are shown.
+  over places, in pieces — and its crafted stats are the ones the
+  Stash page shows for that row (plan note 2026-12-08: the Stash
+  does not tell apart two units of one item at one quality crafted
+  from different slot mixes; neither does a lens).
 - **Free stock** — what any stash lens may expose — is the unit that
   is not in use: a unit mounted on a ship port (027) or worn (035) is
   never exposed. A stowed **kit** is a list, never a claim (046), so
