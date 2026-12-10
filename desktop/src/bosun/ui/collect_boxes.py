@@ -167,7 +167,11 @@ class CollectWindow:
 
     def _finished(self, _code) -> None:
         g = self._dialog.geometry()
-        save_geometry("collect", Geometry(g.width(), g.height(), g.x(), g.y()))
+        # position = the FRAME's corner, which is what move() restores;
+        # geometry()'s x/y is the client area, a title bar lower — saved
+        # that way the window crept down on every open
+        at = self._dialog.pos()
+        save_geometry("collect", Geometry(g.width(), g.height(), at.x(), at.y()))
         if self._closing_for in ("", "cancel"):  # the X button or Cancel
             self._closing_for = "cancel"
             self._on_cancel()
