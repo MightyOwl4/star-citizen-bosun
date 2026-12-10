@@ -1,0 +1,122 @@
+/**
+ * The harbor watch (052; the seed of 037's daemon) — the pure part:
+ * how often each job runs, and what is worth telling the owner.
+ *
+ * One process on one box owns the clock for the jobs GitHub's
+ * scheduler cannot be trusted with. Crash-only: everything that must
+ * survive a restart is in the database.
+ */
+import type { WatchResult } from './patchwatch-run.ts';
+
+export interface Pace {
+  /** minutes between forum reads when nothing is close */
+  watchMin: number;
+  /** minutes between forum reads while a release candidate is open */
+  watchRcMin: number;
+  /** minutes between UEX version polls */
+  uexMin: number;
+  /** hours between game-data syncs */
+  syncHours: number;
+}
+
+export const DEFAULT_PACE: Pace = { watchMin: 10, watchRcMin: 5, uexMin: 60, syncHours: 3 };
+
+const MIN = 60_000;
+const MAX_BACKOFF_MS = 60 * MIN;
+
+function positive(raw: string | undefined, fallback: number, min: number, max: number): number {
+  const n = Number(raw);
+  return raw !== undefined && Number.isFinite(n) && n >= min && n <= max ? n : fallback;
+}
+
+/** the pace from the environment; nonsense falls back, never to zero */
+export function paceFromEnv(env: Record<string, string | undefined>): Pace {
+  return {
+    watchMin: positive(env.HARBOR_WATCH_MIN, DEFAULT_PACE.watchMin, 2, 720),
+    watchRcMin: positive(env.HARBOR_WATCH_RC_MIN, DEFAULT_PACE.watchRcMin, 2, 720),
+    uexMin: positive(env.HARBOR_UEX_MIN, DEFAULT_PACE.uexMin, 10, 1440),
+    syncHours: positive(env.HARBOR_SYNC_HOURS, DEFAULT_PACE.syncHours, 1, 48),
+  };
+}
+
+/**
+ * When the forum is read next. Close to a release (an RC is open, or a
+ * LIVE title waits for its thread to confirm) the watch looks more
+ * often; after failures it backs off, doubling up to an hour, so a
+ * forum that refuses us is not hammered.
+ */
+export function nextWatchDelayMs(pace: Pace, last: WatchResult | null, failures: number): number {
+  if (failures > 0) {
+    return Math.min(pace.watchMin * MIN * 2 ** (failures - 1), MAX_BACKOFF_MS);
+  }
+  const close = last !== null && (last.rcOpen || last.candidate !== null);
+  return (close ? Math.min(pace.watchRcMin, pace.watchMin) : pace.watchMin) * MIN;
+}
+
+/** consecutive failed forum reads before the watch calls itself blind */
+export const BLIND_AFTER = 3;
+/** a LIVE title unconfirmed by its thread for this long is reported */
+export const CANDIDATE_REPORT_MS = 60 * MIN;
+/** the sources may disagree this long after a forum-declared release */
+export const DISAGREE_AFTER_MS = 24 * 60 * MIN;
+
+export interface Notice {
+  level: 'info' | 'warning' | 'error';
+  message: string;
+  /** one notice per key per process: repeats are swallowed */
+  key: string;
+  extra?: Record<string, unknown>;
+}
+
+/** what a finished forum tick is worth saying */
+export function watchNotices(res: WatchResult, now: Date): Notice[] {
+  const out: Notice[] = [];
+  if (res.released) {
+    out.push({
+      level: 'info',
+      key: `released:${res.released}`,
+      message: `patch watch: ${res.released} is LIVE (declared from the forum)`,
+      extra: { previous: res.knownLive },
+    });
+  }
+  if (res.candidate && now.getTime() - res.candidate.since.getTime() >= CANDIDATE_REPORT_MS) {
+    out.push({
+      level: 'warning',
+      key: `candidate:${res.candidate.version}`,
+      message: `patch watch: a LIVE title for ${res.candidate.version} is unconfirmed by its thread for over an hour`,
+      extra: { since: res.candidate.since.toISOString() },
+    });
+  }
+  return out;
+}
+
+/** the forum cannot be read: said once when it starts, once when it ends */
+export function blindNotice(failures: number, error: unknown): Notice | null {
+  if (failures !== BLIND_AFTER) return null;
+  return {
+    level: 'warning',
+    key: 'blind',
+    message: `patch watch is blind: ${BLIND_AFTER} forum reads failed in a row — the UEX poll carries on`,
+    extra: { error: String(error).slice(0, 300) },
+  };
+}
+
+/**
+ * The forum declared a release UEX still does not show a day later —
+ * a human should look (nothing is undone automatically).
+ */
+export function disagreeNotice(
+  declared: { version: string; seenAt: Date } | null,
+  uexLive: string,
+  uexIsOlder: boolean,
+  now: Date,
+): Notice | null {
+  if (!declared || !uexIsOlder) return null;
+  if (now.getTime() - declared.seenAt.getTime() < DISAGREE_AFTER_MS) return null;
+  return {
+    level: 'warning',
+    key: `disagree:${declared.version}`,
+    message: `patch watch declared ${declared.version} live over a day ago, UEX still says ${uexLive}`,
+    extra: { declaredAt: declared.seenAt.toISOString() },
+  };
+}

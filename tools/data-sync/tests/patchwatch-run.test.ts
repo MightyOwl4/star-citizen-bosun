@@ -94,6 +94,17 @@ it('the same news twice writes once: the tick rate is not a write rate', async (
   expect((await cycleRows())[0].updated_at.toISOString()).toBe('2026-12-10T12:00:00.000Z');
 });
 
+it('a long PTU scrolls its first builds off the page: the count and the since-date hold', async () => {
+  await runPatchWatch(pool, forum(THREADS).f, new Date('2026-12-10T12:00:00Z'));
+  const newestFive = THREADS.filter((t) => / 5\.0 PTU Patch Notes/.test(t.subject))
+    .sort((x, y) => y.time_created - x.time_created).slice(0, 5);
+  const res = await runPatchWatch(pool, forum(newestFive).f, new Date('2026-12-10T12:10:00Z'));
+  expect(res.changed).toBe(0);
+  const [row] = await cycleRows();
+  expect(row.builds).toBe(17);
+  expect(row.ptu_since.toISOString().slice(0, 10)).toBe('2026-11-13');
+});
+
 it('a release: the LIVE title and its own opening agree — recorded once, with the persistence line', async () => {
   const { f, calls } = forum([...THREADS, LIVE_5], { [LIVE_5.slug]: RELEASED_5 });
   await runPatchWatch(pool, forum(THREADS).f, new Date('2026-12-17T15:50:00Z'));

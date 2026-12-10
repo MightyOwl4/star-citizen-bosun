@@ -100,6 +100,9 @@ export async function runPatchWatch(pool: pg.Pool, forum: Forum, now: Date = new
   for (const c of cycle.inFlight) {
     // the row only moves when a fact does (is distinct from) — a quiet
     // tick rewrites nothing and updated_at keeps meaning "last news"
+    // The forum page holds the 50 newest threads: a long PTU scrolls
+    // its own first builds off it, so the count never shrinks and the
+    // "since" dates never move later (greatest / least).
     const res = await pool.query(
       `insert into patch_cycle
          (version_key, version, channel, audience, rc, build, builds,
@@ -107,8 +110,11 @@ export async function runPatchWatch(pool: pg.Pool, forum: Forum, now: Date = new
        values ($1, $2, 'PTU', $3, $4, $5, $6, $7, $8, $9, $10, $11)
        on conflict (version_key) do update set
          version = excluded.version, audience = excluded.audience, rc = excluded.rc,
-         build = excluded.build, builds = excluded.builds, ptu_since = excluded.ptu_since,
-         rc_since = excluded.rc_since, thread_url = excluded.thread_url,
+         build = excluded.build,
+         builds = greatest(patch_cycle.builds, excluded.builds),
+         ptu_since = least(patch_cycle.ptu_since, excluded.ptu_since),
+         rc_since = least(patch_cycle.rc_since, excluded.rc_since),
+         thread_url = excluded.thread_url,
          live_thread_url = excluded.live_thread_url, updated_at = excluded.updated_at
        where patch_cycle.channel = 'PTU' and
          (patch_cycle.version, patch_cycle.audience, patch_cycle.rc, patch_cycle.build,
@@ -116,7 +122,9 @@ export async function runPatchWatch(pool: pg.Pool, forum: Forum, now: Date = new
           patch_cycle.thread_url, patch_cycle.live_thread_url)
          is distinct from
          (excluded.version, excluded.audience, excluded.rc, excluded.build,
-          excluded.builds, excluded.ptu_since, excluded.rc_since,
+          greatest(patch_cycle.builds, excluded.builds),
+          least(patch_cycle.ptu_since, excluded.ptu_since),
+          least(patch_cycle.rc_since, excluded.rc_since),
           excluded.thread_url, excluded.live_thread_url)`,
       [
         c.key, c.version, c.audience, c.rc, c.build, c.builds, c.ptuSince, c.rcSince,

@@ -12,9 +12,9 @@
 - [x] B3 apply to dev
 
 ## C. Daemon
-- [ ] C1 `harbor.mts`: timers, per-job failure isolation, Sentry, one-shot scripts
-- [ ] C2 Dockerfile/compose service for the box, `.env.example`
-- [ ] C3 runbook `HARBOR.md` (provision, first reachability check, deploy, update, removing a wrong row)
+- [x] C1 `harbor.mts`: timers, per-job failure isolation, Sentry, one-shot scripts
+- [x] C2 Dockerfile/compose service for the box, `.env.example`
+- [x] C3 runbook `HARBOR.md` (provision, first reachability check, deploy, update, removing a wrong row)
 
 ## D. Web
 - [ ] D1 `usePatchCycle` + the quiet line in `PatchBanner` and Settings, tests

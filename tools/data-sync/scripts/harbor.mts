@@ -1,0 +1,147 @@
+/**
+ * The harbor watch (052): `npm run harbor` — the long-running process
+ * on the box. Three jobs on its own clock:
+ *
+ *   patch watch   forum → patch_cycle / pu_versions   10 min (5 near a release)
+ *   uex poll      UEX's LIVE version, second opinion  hourly
+ *   data sync     the wiki snapshot (`npm run sync`)  every 3 h
+ *
+ * A job that fails logs, may report, and waits for its next turn; it
+ * never takes the others down. Docker's `restart: always` is the
+ * supervisor and the single-instance guarantee. See HARBOR.md.
+ */
+import { spawn } from 'node:child_process';
+import { makePool } from '../src/db.ts';
+import {
+  BLIND_AFTER,
+  blindNotice,
+  disagreeNotice,
+  nextWatchDelayMs,
+  paceFromEnv,
+  watchNotices,
+} from '../src/harbor.ts';
+import { compareVersions } from '../src/patchwatch.ts';
+import { pollUexVersion, runPatchWatch, spectrumForum, type WatchResult } from '../src/patchwatch-run.ts';
+import { makeReporter } from '../src/report.ts';
+
+const pace = paceFromEnv(process.env);
+const reporter = makeReporter(process.env.SENTRY_DSN);
+const pool = makePool();
+const forum = spectrumForum();
+const log = (line: string) => console.log(`${new Date().toISOString()} [harbor] ${line}`);
+
+let stopping = false;
+const timers = new Set<NodeJS.Timeout>();
+function later(ms: number, job: () => Promise<void>): void {
+  if (stopping) return;
+  const t = setTimeout(() => {
+    timers.delete(t);
+    void job();
+  }, ms);
+  timers.add(t);
+}
+
+// ---- patch watch ----------------------------------------------------
+let watchFailures = 0;
+async function watchTick(): Promise<void> {
+  let result: WatchResult | null = null;
+  try {
+    result = await runPatchWatch(pool, forum);
+    if (watchFailures >= BLIND_AFTER) {
+      reporter.clear('blind');
+      await reporter.say({ level: 'info', key: `sees:${Date.now()}`, message: 'patch watch can read the forum again' });
+    }
+    watchFailures = 0;
+    if (result.changed > 0 || result.released) {
+      log(`watch: known ${result.knownLive ?? '-'} · in flight ${result.inFlight.map((c) => c.version).join(', ') || '-'} · changed ${result.changed}`);
+    }
+    for (const n of watchNotices(result, new Date())) await reporter.say(n);
+  } catch (e) {
+    watchFailures += 1;
+    log(`watch failed (${watchFailures}): ${String(e).slice(0, 200)}`);
+    const n = blindNotice(watchFailures, e);
+    if (n) await reporter.say(n);
+  }
+  later(nextWatchDelayMs(pace, result, watchFailures), watchTick);
+}
+
+// ---- uex second opinion --------------------------------------------
+async function uexTick(): Promise<void> {
+  const token = process.env.UEX_API_TOKEN;
+  if (token) {
+    try {
+      const { live, recorded } = await pollUexVersion(pool, token);
+      if (recorded) {
+        log(`uex: ${live} is LIVE (recorded by the UEX poll)`);
+        await reporter.say({ level: 'info', key: `uex-released:${live}`, message: `UEX poll: ${live} is LIVE (the forum had not declared it)` });
+      }
+      const declared = await pool.query<{ version: string; seen_at: Date }>(
+        `select version, seen_at from pu_versions where source = 'spectrum' order by seen_at desc limit 1`,
+      );
+      const d = declared.rows[0];
+      const n = disagreeNotice(
+        d ? { version: d.version, seenAt: d.seen_at } : null,
+        live,
+        d ? compareVersions(live, d.version) < 0 : false,
+        new Date(),
+      );
+      if (n) await reporter.say(n);
+    } catch (e) {
+      log(`uex failed: ${String(e).slice(0, 200)}`);
+    }
+  }
+  later(pace.uexMin * 60_000, uexTick);
+}
+
+// ---- game-data sync -------------------------------------------------
+const SYNC_TIMEOUT_MS = 45 * 60_000;
+let syncFailures = 0;
+function runSync(): Promise<number> {
+  return new Promise((resolve) => {
+    // its own process: the sync CLI exits on its own terms and holds
+    // far more memory than the watch should ever keep
+    const child = spawn('npx', ['tsx', 'src/cli.ts', '--channel', 'LIVE', '--trigger', 'schedule'], {
+      stdio: 'inherit',
+      env: process.env,
+    });
+    const kill = setTimeout(() => child.kill('SIGKILL'), SYNC_TIMEOUT_MS);
+    child.on('exit', (code) => {
+      clearTimeout(kill);
+      resolve(code ?? 1);
+    });
+    child.on('error', () => {
+      clearTimeout(kill);
+      resolve(1);
+    });
+  });
+}
+async function syncTick(): Promise<void> {
+  log('sync: starting');
+  const code = await runSync();
+  log(`sync: exit ${code}`);
+  syncFailures = code === 0 ? 0 : syncFailures + 1;
+  if (syncFailures === 3) {
+    await reporter.say({ level: 'warning', key: `sync-failing:${Date.now()}`, message: 'game-data sync failed three times in a row on the box' });
+  }
+  later(pace.syncHours * 3_600_000, syncTick);
+}
+
+// ---- lifecycle ------------------------------------------------------
+async function stop(signal: string): Promise<void> {
+  if (stopping) return;
+  stopping = true;
+  log(`${signal}: stopping`);
+  for (const t of timers) clearTimeout(t);
+  await pool.end().catch(() => {});
+  process.exit(0);
+}
+process.on('SIGTERM', () => void stop('SIGTERM'));
+process.on('SIGINT', () => void stop('SIGINT'));
+
+log(`up — watch ${pace.watchMin} min (${pace.watchRcMin} near a release), uex ${pace.uexMin} min, sync ${pace.syncHours} h` +
+  `${process.env.SENTRY_DSN ? '' : ' · no SENTRY_DSN: notices go to the log only'}` +
+  `${process.env.UEX_API_TOKEN ? '' : ' · no UEX_API_TOKEN: the second opinion is off'}`);
+void watchTick();
+later(30_000, uexTick);
+// the first sync waits a few minutes so a crash-loop cannot hammer the wiki
+later(5 * 60_000, syncTick);

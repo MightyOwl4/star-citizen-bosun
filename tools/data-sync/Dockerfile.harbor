@@ -1,0 +1,21 @@
+# The harbor watch (052) — the image the box runs. Build context: the
+# REPO ROOT (the sync code reads shared/vocab beside it), so paths
+# inside the image mirror the repo. See HARBOR.md.
+FROM node:24-slim
+
+ENV NODE_ENV=production \
+    NPM_CONFIG_UPDATE_NOTIFIER=false \
+    NPM_CONFIG_FUND=false
+
+WORKDIR /repo/tools/data-sync
+COPY tools/data-sync/package.json tools/data-sync/package-lock.json ./
+# tsx runs the TypeScript directly and is a dev dependency: install all
+RUN npm ci --include=dev && npm cache clean --force
+COPY tools/data-sync/src ./src
+COPY tools/data-sync/scripts ./scripts
+COPY tools/data-sync/supabase-ca.crt tools/data-sync/tsconfig.json ./
+COPY shared /repo/shared
+
+# nothing here needs root
+USER node
+CMD ["npx", "tsx", "scripts/harbor.mts"]

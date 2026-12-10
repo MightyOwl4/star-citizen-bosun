@@ -1,0 +1,29 @@
+# The harbor watch on the box (052):
+#   docker compose -f docker-compose.harbor.yml up -d --build
+# One container, restarted forever: Docker is the supervisor and the
+# single-instance guarantee. Secrets come from .env.harbor (never in git).
+name: bosun-harbor
+
+services:
+  harbor:
+    build:
+      context: ../..
+      dockerfile: tools/data-sync/Dockerfile.harbor
+    restart: always
+    env_file: .env.harbor
+    init: true
+    stop_grace_period: 30s
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /home/node/.npm
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 700m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"

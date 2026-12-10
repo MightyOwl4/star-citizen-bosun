@@ -10,6 +10,8 @@
     "sync:catalog-items": "tsx scripts/backfill-catalog-items.mts",
     "sync:prices": "tsx scripts/sync-prices.mts",
     "sync:market": "tsx scripts/sync-market.mts",
+    "patch-watch": "tsx scripts/patch-watch.mts",
+    "harbor": "tsx scripts/harbor.mts",
     "migrate": "tsx scripts/apply-migrations.mts",
     "polyfill:images": "tsx scripts/polyfill-images.mts",
     "test": "vitest",
