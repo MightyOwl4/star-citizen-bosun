@@ -3,6 +3,7 @@
 ## A. Reader
 - [ ] A1 title fixture: the 200 sampled threads as test data
 - [ ] A2 `classifyThread` + `readCycle` + version order, tests over the fixture
+- [ ] A2b `readOpening` + `confirmRelease`, tests over the nine real LIVE openings (incl. the stale build numbers)
 - [ ] A3 forum fetch (one POST, manners, back-off) behind an interface the tests fake
 
 ## B. Feed

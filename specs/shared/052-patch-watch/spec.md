@@ -67,9 +67,17 @@ What the history says about timing (13 releases, 4.2 → 4.10.3):
    attentive once an RC exists; that is when a release is days away.
    The forum read is cheap enough that even the quiet pace meets the
    30-minute goal — the pace mostly governs what is *triggered* after.
-3. **Declares the release.** A LIVE thread (new, or a renamed one)
-   whose version is newer than the newest known LIVE version is the
-   release. It is recorded in `pu_versions` at once — the same row the
+3. **Declares the release — on two agreeing facts.** A LIVE thread
+   whose version is newer than the newest known LIVE version is a
+   *candidate*. Its opening lines are then read (owner, 2026-12-10),
+   and it becomes the release only when they say so in CIG's fixed
+   wording — *"Alpha Patch 4.10.3 has now been released onto the LIVE
+   Environment! Launcher should now show: VERSION 4.10.3-LIVE.…"* —
+   for the same version. All nine LIVE threads sampled (4.7 → 4.10.3,
+   hotfix point releases included) open with that sentence. A
+   candidate whose body does not confirm stays a candidate and is
+   re-read each tick; after an hour unconfirmed it is reported. The
+   release is recorded in `pu_versions` at once — the same row the
    UEX poll would have written hours later — so every existing
    consumer (the patch-roll prompt, "from 4.9" badges, share-link
    patch tags) moves with no change.
@@ -86,16 +94,23 @@ What the history says about timing (13 releases, 4.2 → 4.10.3):
 ## Guard rails
 
 - **A title is a claim, not a fact.** Only a version that parses
-  cleanly, is *newer* than the current one and sits on a thread posted
-  by CIG staff in that forum is accepted. A malformed or backwards
-  title is logged and ignored, never written.
+  cleanly, is *newer* than the current one, sits on a thread posted
+  by CIG staff in that forum and is confirmed by the thread's own
+  opening sentence is accepted. A malformed or backwards title is
+  logged and ignored, never written.
+- **The build number in the notes is not trusted.** CIG copy-pastes
+  that line: 4.10.1 and 4.10.3 both read `LIVE.12650677`, 4.8 and 4.9
+  both `LIVE.1825000`, and the 4.8.2 notes say "Alpha Patch 4.8.1".
+  The body confirms the *version and the channel*; the build stays
+  what the game-data sync reports.
 - **A false "live" is the expensive mistake** (it prompts users to
   roll their inventory). So: PTU and RC threads never write
   `pu_versions`; only LIVE does. If the two sources disagree for more
   than a day after a forum-declared release, that is reported to
   Sentry for a human to look at — nothing is undone automatically.
-- **Polite reading.** One request per poll, an honest client name, no
-  thread bodies, back-off on errors. The endpoint is Spectrum's own
+- **Polite reading.** One request per poll, an honest client name,
+  back-off on errors. A thread body is fetched only for a LIVE
+  candidate — a handful of requests per release, none in between. The endpoint is Spectrum's own
   web API, not a published one: it can change or be closed to
   datacenter addresses (scmdb did exactly that), in which case the
   watch reports itself blind and the UEX poll carries on as today.
@@ -112,10 +127,23 @@ What the history says about timing (13 releases, 4.2 → 4.10.3):
   CIG's notes, so the days before a release can be used to prepare
   (finish refining, decide what to craft, read the wipe rules).
 
+## CIG's persistence line (found while sampling, proposed)
+
+Directly under the release sentence every LIVE thread carries
+*"Long Term Persistence: Preserved"* (4.9 → 4.10.3), *"Enabled"*
+(4.7, 4.8.x) or *"Not Preserved"* (4.8, with a note: "a full wipe of
+LTP with only earned blueprints being preserved"). Since the body is
+read anyway, that line is recorded verbatim and shown with the patch
+prompt as **what CIG states** — never as what Bosun concludes: 4.10.2
+was "Preserved" and still lost crafted guns. It sets no wizard
+default. Drop this section if it is more than wanted.
+
 ## Non-goals
 
 - No patch-notes content: Bosun links to CIG's thread, it does not
-  copy, summarise or parse the notes.
+  copy or summarise the notes. Of a LIVE thread it reads the opening
+  lines only: the release sentence, and the one-line persistence
+  statement beneath it (below).
 - No PTU game data. PTU builds are tracked as a calendar, not synced.
 - No wipe prediction. What a patch wipes stays a per-patch human
   judgement (see the patch-roll rules).

@@ -17,6 +17,15 @@ feed table, one small daemon on the box, one line in the web app.
   `knownLive`, if any.
 - Accepted only when the thread's author carries the forum's
   Developer badge (every one of the 200 sampled threads does).
+- `readOpening(thread)` → `{ version, channel, ltp }` from the first
+  text blocks of a thread body: the release sentence (regex over
+  "has now been released onto the LIVE Environment", version from the
+  sentence, cross-checked with the `VERSION x.y.z-LIVE` token's
+  prefix, build digits ignored) and the "Long Term Persistence: …"
+  line verbatim (≤ 80 chars, else dropped). Fixture: the nine real
+  LIVE thread openings, 4.7 → 4.10.3.
+- `confirmRelease(candidate, opening)`: same version (4.10 = 4.10.0)
+  and channel LIVE, or it stays a candidate.
 - Version order: numeric by dotted part; `4.10` = `4.10.0`.
 - Fixture: the 200 real thread titles fetched 2026-12-10, checked in
   as test data — every LIVE release since 4.2 must be found, at the
@@ -30,6 +39,9 @@ feed table, one small daemon on the box, one line in the web app.
   read (it is CIG's public calendar), written by the sync role only.
 - `pu_versions` gains `source text not null default 'uex'`
   (`'spectrum'` for a forum-declared release). Still append-only.
+- `patch_cycle` also carries `candidate_since timestamptz` (a LIVE
+  title not yet confirmed by its body) and `ltp text` (CIG's
+  persistence line, verbatim).
 - Explicit Data API grants; `bosun_sync` gets insert on
   `pu_versions` and insert/update on `patch_cycle`, nothing else new.
 - Applied to dev when written; prod through the release workflow.
@@ -50,6 +62,8 @@ One Node process, internal timers, crash-only (all state in the DB):
 - A failed job logs, reports to Sentry (`daemon` environment) and
   waits for its next tick; three consecutive forum failures report
   the watch as blind once, not every tick.
+- A LIVE candidate costs one more POST per tick (the thread body)
+  until confirmed; unconfirmed for an hour → one Sentry report.
 - Request manners: one POST per tick, `User-Agent: bosun-patch-watch
   (+https://sc-bosun.space)`, 20 s timeout, exponential back-off to
   1 h on 4xx/5xx.
@@ -86,6 +100,9 @@ box has caught one real release; then their `schedule:` blocks go and
   Settings patch section gain the quiet line: *"5.0 is in PTU for all
   waves · RC1 since Tuesday"* → CIG's thread. Shown only for a version
   newer than the current LIVE one; gone the moment it releases.
+- The patch prompt for a forum-declared release shows CIG's
+  persistence line as a quote with the thread link ("CIG: Long Term
+  Persistence: Preserved"), worded as CIG's statement.
 - No new prompt, no dismiss state: it is one line of text.
 
 ## Risks
