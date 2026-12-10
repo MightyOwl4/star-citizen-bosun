@@ -12,7 +12,7 @@ import {
   watchNotices,
 } from '../src/harbor.ts';
 import type { WatchResult } from '../src/patchwatch-run.ts';
-import { makeReporter, sentryEnvelope, sentryTarget } from '../src/report.ts';
+import { heartbeatUrl, makeReporter, sendHeartbeat, sentryEnvelope, sentryTarget } from '../src/report.ts';
 
 const quiet: WatchResult = { knownLive: '4.10.3', inFlight: [], released: null, candidate: null, rcOpen: false, changed: 0 };
 const MIN = 60_000;
@@ -108,4 +108,26 @@ it('reporter: says a thing once per key, never throws, and works without a DSN',
   const silent = vi.fn() as unknown as typeof fetch;
   await makeReporter(undefined, silent, () => {}).say({ level: 'info', key: 'k', message: 'm' });
   expect(silent).not.toHaveBeenCalled();
+});
+
+it('heartbeat: one check-in that also defines the monitor; absence is what Sentry alerts on', async () => {
+  const dsn = 'https://abc123@o1.ingest.sentry.io/4507';
+  expect(heartbeatUrl(dsn)).toBe('https://o1.ingest.sentry.io/api/4507/cron/bosun-harbor/abc123/?environment=daemon');
+  expect(heartbeatUrl(undefined)).toBeNull();
+  const calls: { url: string; body: unknown }[] = [];
+  const ok = (async (url: string, init: RequestInit) => {
+    calls.push({ url, body: JSON.parse(String(init.body)) });
+    return new Response('{}', { status: 202 });
+  }) as unknown as typeof fetch;
+  expect(await sendHeartbeat(dsn, ok)).toBe(true);
+  expect(calls[0].body).toEqual({
+    status: 'ok',
+    monitor_config: { schedule: { type: 'interval', value: 10, unit: 'minute' }, checkin_margin: 20, timezone: 'UTC' },
+  });
+  // no DSN: nothing is sent, and that is not an error
+  expect(await sendHeartbeat(undefined, ok)).toBe(false);
+  expect(calls).toHaveLength(1);
+  // a refusal is thrown so the daemon can say so
+  const refused = (async () => new Response('nope', { status: 403 })) as unknown as typeof fetch;
+  await expect(sendHeartbeat(dsn, refused)).rejects.toThrow(/heartbeat -> 403/);
 });

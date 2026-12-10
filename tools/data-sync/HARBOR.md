@@ -124,10 +124,24 @@ docker image prune -f
 | `harbor crashed (…)` | error: a bug outside any job; the process exited and Docker restarted it | read the stack in the event; many of these in a row = a crash loop |
 | `harbor is up` | info: the process started (a deploy, a reboot, or after a crash) | nothing, unless you did not expect it |
 
-What Sentry **cannot** tell you is that the box is gone: a dead box
-sends nothing. Until a heartbeat exists, the sign is absence — no
-`harbor is up` after a deploy, `patch_cycle.updated_at` not moving
-during a PTU week — and the GitHub crons quietly doing all the work.
+**A dead box** sends nothing, so it is caught by absence: every 10
+minutes the daemon checks in to the Sentry cron monitor `bosun-harbor`
+(environment `daemon`; created by the first check-in, nothing to set
+up). Twenty minutes late and Sentry opens a "missed check-in" issue —
+so a box that stopped, hung or lost its network is noticed within
+about half an hour. The free plan includes exactly one monitor; this
+is it. If Sentry refuses the check-in, the daemon says so once a day
+(`Sentry did not accept the heartbeat`).
+
+Prove both paths on the box right before the first start:
+
+```sh
+docker compose -f docker-compose.harbor.yml run --rm harbor \
+  npx tsx scripts/harbor-test-notice.mts --heartbeat
+```
+
+Planned downtime: mute the monitor in Sentry (Crons → bosun-harbor)
+or expect one "missed" issue.
 
 Declare a release by hand (owner connection):
 

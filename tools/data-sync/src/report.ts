@@ -25,6 +25,49 @@ export function sentryTarget(dsn: string | undefined): SentryTarget | null {
   }
 }
 
+/** the one cron monitor the box checks in to (the free plan has one) */
+export const HEARTBEAT_MONITOR = 'bosun-harbor';
+/** minutes between heartbeats, and how late one may be before Sentry
+ * calls it missed: a dead box is noticed within about half an hour */
+export const HEARTBEAT_MIN = 10;
+export const HEARTBEAT_MARGIN_MIN = 20;
+
+/** Sentry's HTTP check-in endpoint for a monitor, from the same DSN:
+ * https://<host>/api/<project>/cron/<slug>/<public key>/ */
+export function heartbeatUrl(dsn: string | undefined, slug = HEARTBEAT_MONITOR): string | null {
+  const target = sentryTarget(dsn);
+  if (!target) return null;
+  const u = new URL(target.dsn);
+  const project = u.pathname.replace(/^\/+|\/+$/g, '');
+  return `https://${u.host}/api/${project}/cron/${slug}/${u.username}/?environment=daemon`;
+}
+
+/**
+ * "The box is alive": one check-in that also creates or updates the
+ * monitor (an interval schedule), so nothing has to be set up in
+ * Sentry by hand. What Sentry alerts on is the ABSENCE of these — the
+ * one failure the box cannot report itself. Throws when not accepted.
+ */
+export async function sendHeartbeat(dsn: string | undefined, fetchImpl: typeof fetch = fetch): Promise<boolean> {
+  const url = heartbeatUrl(dsn);
+  if (!url) return false;
+  const res = await fetchImpl(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      status: 'ok',
+      monitor_config: {
+        schedule: { type: 'interval', value: HEARTBEAT_MIN, unit: 'minute' },
+        checkin_margin: HEARTBEAT_MARGIN_MIN,
+        timezone: 'UTC',
+      },
+    }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!res.ok) throw new Error(`heartbeat -> ${res.status}`);
+  return true;
+}
+
 export function sentryEnvelope(target: SentryTarget, notice: Notice, now: Date, release?: string): string {
   const eventId = randomUUID().replace(/-/g, '');
   const event = {

@@ -24,7 +24,7 @@ import {
 } from '../src/harbor.ts';
 import { compareVersions } from '../src/patchwatch.ts';
 import { pollUexVersion, runPatchWatch, spectrumForum, type WatchResult } from '../src/patchwatch-run.ts';
-import { makeReporter } from '../src/report.ts';
+import { HEARTBEAT_MIN, makeReporter, sendHeartbeat } from '../src/report.ts';
 
 const pace = paceFromEnv(process.env);
 const reporter = makeReporter(process.env.SENTRY_DSN);
@@ -133,6 +133,25 @@ async function syncTick(): Promise<void> {
   later(pace.syncHours * 3_600_000, syncTick);
 }
 
+// ---- heartbeat ------------------------------------------------------
+// On its own clock, whatever the jobs are doing: it says the BOX is
+// alive. Sentry alerts when these stop — the one thing a dead box
+// cannot report. A refused heartbeat is itself reported, once a day.
+async function heartbeatTick(): Promise<void> {
+  try {
+    await sendHeartbeat(process.env.SENTRY_DSN);
+  } catch (e) {
+    log(`heartbeat failed: ${String(e).slice(0, 160)}`);
+    await reporter.say({
+      level: 'warning',
+      key: `heartbeat:${new Date().toISOString().slice(0, 10)}`,
+      message: 'harbor: Sentry did not accept the heartbeat — a dead box would go unnoticed',
+      extra: { error: String(e).slice(0, 300) },
+    });
+  }
+  later(HEARTBEAT_MIN * 60_000, heartbeatTick);
+}
+
 // ---- lifecycle ------------------------------------------------------
 async function stop(signal: string): Promise<void> {
   if (stopping) return;
@@ -164,6 +183,7 @@ void reporter.say({
   message: 'harbor is up',
   extra: { pace, sentry: Boolean(process.env.SENTRY_DSN), uex: Boolean(process.env.UEX_API_TOKEN) },
 });
+void heartbeatTick();
 void watchTick();
 later(30_000, uexTick);
 // the first sync waits a few minutes so a crash-loop cannot hammer the wiki
