@@ -157,6 +157,14 @@ default. Drop this section if it is more than wanted.
 2. **The cycle is shown**: one quiet line, linking to CIG's thread.
 3. **On release: nothing extra.** No data chase (see 4 above), no
    Discord post.
+4. **CIG's persistence line is kept** — "important info it is".
+5. **The GitHub crons stay as the safety net.** The box is what makes
+   Bosun timely; the existing schedules are what makes it eventually
+   right if the box is down.
+6. **Why the notes' build number can differ**: CIG also ships
+   unannounced hotfixes within a patch (one or two in 4.10.3), so a
+   stale number may be a superseded build as much as a typo. Either
+   way it is not read.
 
 ## Considered and left out
 

@@ -88,11 +88,14 @@ One Node process, internal timers, crash-only (all state in the DB):
   datacenter addresses, the watch cannot live there and the fallback
   is decided then (spec: guard rails).
 
-## 5. Retiring the crons
+## 5. The GitHub crons stay (owner, 2026-12-10)
 
-`pu-version.yml` and `data-sync.yml` keep their schedules until the
-box has caught one real release; then their `schedule:` blocks go and
-`workflow_dispatch` stays as the manual door.
+`pu-version.yml` and `data-sync.yml` keep their schedules for good,
+as the net under the box: the box makes Bosun learn in time, the
+crons make sure it learns at all if the box is down. Both writers are
+idempotent, and 00100 makes `pu_versions` refuse a second spelling of
+a patch it already holds ("5.0" after "5.0.0"), so they cannot
+disagree into two rows.
 
 ## 6. Web
 

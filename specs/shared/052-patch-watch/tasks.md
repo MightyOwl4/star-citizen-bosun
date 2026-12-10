@@ -1,9 +1,9 @@
 # 052 — Patch watch: tasks
 
 ## A. Reader
-- [ ] A1 title fixture: the 200 sampled threads as test data
-- [ ] A2 `classifyThread` + `readCycle` + version order, tests over the fixture
-- [ ] A2b `readOpening` + `confirmRelease`, tests over the nine real LIVE openings (incl. the stale build numbers)
+- [x] A1 title fixture: the 200 sampled threads as test data
+- [x] A2 `classifyThread` + `readCycle` + version order, tests over the fixture
+- [x] A2b `readOpening` + `confirmRelease`, tests over the nine real LIVE openings (incl. the stale build numbers)
 - [ ] A3 forum fetch (one POST, manners, back-off) behind an interface the tests fake
 
 ## B. Feed
@@ -23,4 +23,4 @@
 ## E. Owner
 - [ ] E1 boot the instance, run the reachability check
 - [ ] E2 `bosun_sync` credentials + deploy key on the box, start the daemon
-- [ ] E3 after the first caught release: drop the two cron schedules
+- [ ] E3 re-run `supabase/roles/bosun_sync.sql` on dev + prod (two new grants)
