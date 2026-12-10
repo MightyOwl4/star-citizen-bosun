@@ -15,7 +15,9 @@ import { makePool } from '../src/db.ts';
 import {
   BLIND_AFTER,
   blindNotice,
+  crashNotice,
   disagreeNotice,
+  failingNotice,
   nextWatchDelayMs,
   paceFromEnv,
   watchNotices,
@@ -66,6 +68,7 @@ async function watchTick(): Promise<void> {
 }
 
 // ---- uex second opinion --------------------------------------------
+let uexFailures = 0;
 async function uexTick(): Promise<void> {
   const token = process.env.UEX_API_TOKEN;
   if (token) {
@@ -86,8 +89,12 @@ async function uexTick(): Promise<void> {
         new Date(),
       );
       if (n) await reporter.say(n);
+      uexFailures = 0;
     } catch (e) {
-      log(`uex failed: ${String(e).slice(0, 200)}`);
+      uexFailures += 1;
+      log(`uex failed (${uexFailures}): ${String(e).slice(0, 200)}`);
+      const f = failingNotice('uex poll', uexFailures, e, new Date());
+      if (f) await reporter.say(f);
     }
   }
   later(pace.uexMin * 60_000, uexTick);
@@ -120,9 +127,9 @@ async function syncTick(): Promise<void> {
   const code = await runSync();
   log(`sync: exit ${code}`);
   syncFailures = code === 0 ? 0 : syncFailures + 1;
-  if (syncFailures === 3) {
-    await reporter.say({ level: 'warning', key: `sync-failing:${Date.now()}`, message: 'game-data sync failed three times in a row on the box' });
-  }
+  // the sync's own output (and its error) is in the container log
+  const f = failingNotice('game-data sync', syncFailures, `exit ${code}`, new Date());
+  if (f) await reporter.say(f);
   later(pace.syncHours * 3_600_000, syncTick);
 }
 
@@ -135,12 +142,28 @@ async function stop(signal: string): Promise<void> {
   await pool.end().catch(() => {});
   process.exit(0);
 }
+// a bug outside any job's try/catch: tell the owner, then die and let
+// Docker bring a clean process back (crash-only — no limping on)
+async function crash(kind: string, error: unknown): Promise<void> {
+  console.error(error);
+  if (!stopping) await reporter.say(crashNotice(kind, error, new Date()));
+  process.exit(1);
+}
+process.on('uncaughtException', (e) => void crash('uncaught exception', e));
+process.on('unhandledRejection', (e) => void crash('unhandled rejection', e));
 process.on('SIGTERM', () => void stop('SIGTERM'));
 process.on('SIGINT', () => void stop('SIGINT'));
 
 log(`up — watch ${pace.watchMin} min (${pace.watchRcMin} near a release), uex ${pace.uexMin} min, sync ${pace.syncHours} h` +
   `${process.env.SENTRY_DSN ? '' : ' · no SENTRY_DSN: notices go to the log only'}` +
   `${process.env.UEX_API_TOKEN ? '' : ' · no UEX_API_TOKEN: the second opinion is off'}`);
+// said on every start: a deploy shows as one event, a crash loop as many
+void reporter.say({
+  level: 'info',
+  key: 'up',
+  message: 'harbor is up',
+  extra: { pace, sentry: Boolean(process.env.SENTRY_DSN), uex: Boolean(process.env.UEX_API_TOKEN) },
+});
 void watchTick();
 later(30_000, uexTick);
 // the first sync waits a few minutes so a crash-loop cannot hammer the wiki

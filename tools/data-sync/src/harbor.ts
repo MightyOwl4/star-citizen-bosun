@@ -101,6 +101,34 @@ export function blindNotice(failures: number, error: unknown): Notice | null {
   };
 }
 
+/** consecutive failures of a timed job before the owner is told */
+export const FAILING_AFTER = 3;
+
+/** a job (uex poll, data sync) keeps failing: said at the third in a
+ * row, once — the log has every one */
+export function failingNotice(job: string, failures: number, error: unknown, now: Date): Notice | null {
+  if (failures !== FAILING_AFTER) return null;
+  return {
+    level: 'warning',
+    // dated: the same job failing again next week is news again
+    key: `failing:${job}:${now.toISOString().slice(0, 10)}`,
+    message: `harbor: ${job} failed ${FAILING_AFTER} times in a row`,
+    extra: { error: String(error).slice(0, 300) },
+  };
+}
+
+/** the process itself fell over — reported before it exits and Docker
+ * brings it back */
+export function crashNotice(kind: string, error: unknown, now: Date): Notice {
+  const e = error instanceof Error ? error : new Error(String(error));
+  return {
+    level: 'error',
+    key: `crash:${now.getTime()}`,
+    message: `harbor crashed (${kind}): ${e.message.slice(0, 200)}`,
+    extra: { stack: (e.stack ?? '').slice(0, 2000) },
+  };
+}
+
 /**
  * The forum declared a release UEX still does not show a day later —
  * a human should look (nothing is undone automatically).

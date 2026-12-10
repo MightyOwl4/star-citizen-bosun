@@ -4,7 +4,9 @@ import {
   BLIND_AFTER,
   DEFAULT_PACE,
   blindNotice,
+  crashNotice,
   disagreeNotice,
+  failingNotice,
   nextWatchDelayMs,
   paceFromEnv,
   watchNotices,
@@ -53,6 +55,19 @@ it('notices: the sources may disagree for a day, then a human is asked', () => {
   expect(disagreeNotice(declared, '4.10.3', true, new Date('2026-12-18T17:00:00Z'))).toMatchObject({ key: 'disagree:5.0.0' });
   expect(disagreeNotice(declared, '5.0.0', false, new Date('2026-12-19T00:00:00Z'))).toBeNull();
   expect(disagreeNotice(null, '4.10.3', false, new Date())).toBeNull();
+});
+
+it('notices: a job failing three times in a row is said once that day; a crash always, with its stack', () => {
+  const now = new Date('2026-12-17T16:00:00Z');
+  expect(failingNotice('uex poll', 2, 'x', now)).toBeNull();
+  expect(failingNotice('uex poll', 3, new Error('GET game_versions -> 503'), now)).toMatchObject({
+    level: 'warning', key: 'failing:uex poll:2026-12-17', extra: { error: 'Error: GET game_versions -> 503' },
+  });
+  expect(failingNotice('uex poll', 4, 'x', now)).toBeNull();
+  const crash = crashNotice('unhandled rejection', new TypeError('boom'), now);
+  expect(crash).toMatchObject({ level: 'error', message: 'harbor crashed (unhandled rejection): boom' });
+  expect(String(crash.extra?.stack)).toContain('TypeError: boom');
+  expect(crashNotice('uncaught exception', 'just a string', now).message).toContain('just a string');
 });
 
 it('sentry: the DSN becomes the envelope endpoint; a bad one is no target', () => {

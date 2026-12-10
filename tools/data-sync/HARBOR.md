@@ -119,7 +119,15 @@ docker image prune -f
 | `patch watch is blind` | three forum reads failed in a row | check the log; Spectrum down, changed, or refusing the address. UEX + the GitHub crons carry on |
 | `a LIVE title for X is unconfirmed … over an hour` | CIG posted a LIVE thread whose opening is not the usual sentence | read the thread; declare by hand if it is a release (below) |
 | `declared X live over a day ago, UEX still says Y` | the sources disagree | look; if the forum was wrong, remove the row (below) |
-| `game-data sync failed three times in a row` | wiki or DB trouble | `logs`, then `npm run sync` by hand |
+| `harbor: game-data sync failed 3 times in a row` | wiki or DB trouble | `logs`, then `npm run sync` by hand |
+| `harbor: uex poll failed 3 times in a row` | UEX down or the token expired | check the token; the forum watch is unaffected |
+| `harbor crashed (…)` | error: a bug outside any job; the process exited and Docker restarted it | read the stack in the event; many of these in a row = a crash loop |
+| `harbor is up` | info: the process started (a deploy, a reboot, or after a crash) | nothing, unless you did not expect it |
+
+What Sentry **cannot** tell you is that the box is gone: a dead box
+sends nothing. Until a heartbeat exists, the sign is absence — no
+`harbor is up` after a deploy, `patch_cycle.updated_at` not moving
+during a PTU week — and the GitHub crons quietly doing all the work.
 
 Declare a release by hand (owner connection):
 
