@@ -23,6 +23,7 @@ import { useGameVersion } from '@/app/gameVersion';
 import { usePreferences } from '@/app/settings';
 import { useItems, useMaterials } from '@/lib/api/crafting';
 import { useLensView } from '@/lib/api/lensView';
+import { useStashSets } from '@/lib/api/stashSets';
 import { useLensFeedWanted } from '@/app/useUexWanted';
 import {
   listingDrift,
@@ -96,6 +97,8 @@ function LensFeedSync({
   const { data: materials } = useMaterials(versionId);
   const { data: items } = useItems(versionId);
   const { data: itemIds } = useUexItemIds();
+  // 051: a stash lens may expose sets — subjects with a name of their own
+  const { data: stashSets } = useStashSets();
   const { data: listings } = useOwnListings(matcher ? username : null);
   const addFeed = useAddFeed();
   const removeFeed = useRemoveFeed();
@@ -107,16 +110,18 @@ function LensFeedSync({
     const nameOf = new Map<string, string>();
     for (const m of materials) nameOf.set(m.uuid, m.name);
     for (const i of items) nameOf.set(i.uuid, i.name);
+    const setNames = new Map((stashSets ?? []).map((s) => [s.id, s.name]));
     const lines: MatchLine[] = exposure.exposed.map((l) => ({
       key: lineKey(l.subjectUuid, l.quality, l.unit),
       subjectUuid: l.subjectUuid,
       quality: l.quality,
       unit: l.unit,
-      name: nameOf.get(l.subjectUuid) ?? '',
+      name: nameOf.get(l.subjectUuid) ?? setNames.get(l.subjectUuid) ?? '',
       uexItemId: itemIds?.get(l.subjectUuid) ?? null,
+      ...(setNames.has(l.subjectUuid) ? { set: true } : {}),
     }));
     // feeds of every lens count: a listing is fed once, anywhere
-    const m = matchListings(listings, lines, allFeeds);
+    const m = matchListings(listings, lines, allFeeds, new Set(itemIds?.values() ?? []));
     // v4: a fed listing whose price, title or place moved on UEX
     // refreshes its row (the value floor reads the price from it)
     const byId = new Map(listings.map((l) => [l.id, l]));
@@ -126,7 +131,7 @@ function LensFeedSync({
       return patch ? [{ id: f.id, patch }] : [];
     });
     return { ...m, refresh };
-  }, [matcher, view.ready, listings, materials, items, itemIds, exposure, allFeeds]);
+  }, [matcher, view.ready, listings, materials, items, itemIds, stashSets, exposure, allFeeds]);
 
   const matchSig = useMemo(
     () =>

@@ -33,6 +33,15 @@ DIGIT_CONFUSIONS = str.maketrans(
 TIME_RE = re.compile(r"(?:(\d+)\s*h)?\s*(?:(\d+)\s*m)?\s*(?:(\d+)\s*s)?", re.IGNORECASE)
 
 
+def arithmetic_holds(todo: int, done: int, yield_: int) -> bool:
+    """to do + done is the yield, or ONE ABOVE it — never below. The
+    kiosk rounds to do and done up and the yield down: of 275 in-progress
+    rows in the field corpus (2026-12-10) 186 summed to yield + 1, 89 to
+    the yield, none to yield - 1. So a sum below the yield is a misread,
+    not rounding."""
+    return 0 <= (todo + done) - yield_ <= 1
+
+
 def repair_digits(raw: str) -> str:
     return raw.translate(DIGIT_CONFUSIONS)
 
@@ -176,7 +185,7 @@ def segment_merged_digits(row: MaterialRow, tiers: tuple[int, ...]) -> bool:
     """OCR fused the four numeric cells into one digit run (e.g.
     "33016521439213"). Domain constraints make the split deterministic:
     QUALITY must be a tier constant PREFIX, and the remainder must cut
-    into yield/todo/done with todo + done = yield (±1). A unique
+    into yield/todo/done with todo + done = yield (or one above). A unique
     solution is triple-corroborated — strong evidence."""
     digits = re.sub(r"\D", "", repair_digits(row.quality.raw))
     if len(digits) < 4:
@@ -195,7 +204,7 @@ def segment_merged_digits(row: MaterialRow, tiers: tuple[int, ...]) -> bool:
         for i in range(1, len(rest) - 1):
             for j in range(i + 1, len(rest)):
                 y, t, d = int(rest[:i]), int(rest[i:j]), int(rest[j:])
-                if abs((t + d) - y) <= 1:
+                if arithmetic_holds(t, d, y):
                     solutions.append((tier, y, t, d))
     exact = [s for s in solutions if s[2] + s[3] == s[1]]
     pool = exact or solutions
@@ -249,7 +258,7 @@ def check_row_arithmetic(row: MaterialRow) -> MaterialRow:
     y, t, d = row.yield_cscu.value, row.todo_cscu.value, row.done_cscu.value
     if y is None or t is None or d is None:
         return row
-    if abs((t + d) - y) <= 1:  # the screen occasionally rounds by 1
+    if arithmetic_holds(t, d, y):  # the screen rounds the pair up
         for f in (row.yield_cscu, row.todo_cscu, row.done_cscu):
             f.conf = max(f.conf, 0.95)
             if f.status is FieldStatus.LOW_CONF:

@@ -30,6 +30,7 @@ export function FilterBar({
   anyActive,
   onClear,
   count,
+  oneLine = false,
 }: {
   search?: { value: string; placeholder: string; onChange: (v: string) => void };
   selects: FilterSelectProps[];
@@ -38,9 +39,12 @@ export function FilterBar({
   anyActive: boolean;
   onClear: () => void;
   count?: { visible: number; total: number };
+  /** keep every control on ONE line: selects shrink (and clip a long
+   * option) instead of wrapping under the search */
+  oneLine?: boolean;
 }) {
   return (
-    <div className={styles.bar}>
+    <div className={oneLine ? styles.barOneLine : styles.bar}>
       <span className={styles.label}>filter</span>
       {search && (
         <input

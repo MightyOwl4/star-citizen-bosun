@@ -35,8 +35,11 @@ export function StashLensPreview({
         {lines.map((l) => {
           const none = l.held <= 0;
           const verdict = none ? null : l.exposed <= 0 ? 'none' : l.exposed >= l.held ? 'full' : 'part';
+          const allInSets = none && l.inSets > 0 && l.inUse <= 0;
           const hint = none
-            ? 'every piece is mounted or worn — in use is never exposed'
+            ? allInSets
+              ? 'every free piece stands in a complete set — the line of the set decides'
+              : 'every piece is mounted or worn — in use is never exposed'
             : verdict === 'full'
               ? 'fully exposed'
               : verdict === 'none'
@@ -61,7 +64,15 @@ export function StashLensPreview({
                   </span>
                 )}
               </td>
-              <td>{l.row.name}</td>
+              <td>
+                {l.row.name}
+                {l.row.set && (
+                  <span className={styles.stashInUse} title={l.row.set.pieces.map((p) => p.name).join(' · ')}>
+                    {' '}
+                    · set of {l.row.set.pieces.length}
+                  </span>
+                )}
+              </td>
               <td className={styles.stashType}>
                 {l.row.type}
                 {l.row.subtype !== '—' && ` › ${l.row.subtype}`}
@@ -72,7 +83,7 @@ export function StashLensPreview({
               </td>
               <td className={styles.stashNum}>
                 {none ? (
-                  <span className={styles.stashInUse}>in use</span>
+                  <span className={styles.stashInUse}>{allInSets ? 'in sets' : 'in use'}</span>
                 ) : (
                   <>
                     × {formatQty(showFiltered ? l.exposed : l.held)}
@@ -83,6 +94,12 @@ export function StashLensPreview({
                       >
                         {' '}
                         {formatQty(l.inKits)} in kit
+                      </span>
+                    )}
+                    {l.inSets > 0 && (
+                      <span className={styles.stashInUse} title="these pieces stand in complete sets — the line of the set decides about them">
+                        {' '}
+                        +{formatQty(l.inSets)} in sets
                       </span>
                     )}
                     {l.inUse > 0 && <span className={styles.stashInUse}> +{formatQty(l.inUse)} in use</span>}

@@ -1,0 +1,36 @@
+@use '../../styles/mixins';
+
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.label {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.chip {
+  @include mixins.chip;
+
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+.warn {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--warning);
+}

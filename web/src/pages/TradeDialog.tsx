@@ -13,6 +13,7 @@
  * renders the Buy-or-Sell chooser (shelf entry points).
  */
 import { useEffect, useMemo, useState } from 'react';
+import { SetPicks } from '@/components/SetPicks/SetPicks';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
 import { BoxPicker } from '@/components/BoxSelector/BoxSelector';
 import { LocationPicker } from '@/components/LocationPicker/LocationPicker';
@@ -749,6 +750,33 @@ export function TradeDialog({
                 onChange={(e) => setNameQuery(e.target.value)}
               />
             </div>
+            {/* 051: whole sets sell with one click (as a bundle — one price
+                for the suit); a piece sold alone says what it breaks */}
+            {source === 'location' && (
+              <SetPicks
+                rows={sellRows.map((r) => ({
+                  id: r.id, itemUuid: r.itemUuid, quality: r.quality, available: r.available,
+                  take: Number(takes[r.id]?.take ?? '') || 0,
+                }))}
+                verb="sell"
+                onAdd={(ids) => {
+                  const asBundle = !perScu;
+                  if (asBundle) setBundle(true);
+                  setTakes((ts) => {
+                    // a bundle keeps only typed prices: switching it on
+                    // here drops the estimates, as the bundle button does
+                    const next: typeof ts = asBundle && !bundle
+                      ? Object.fromEntries(Object.entries(ts).map(([id, t]) => [id, { ...t, price: '' }]))
+                      : { ...ts };
+                    for (const id of ids) {
+                      const cur = next[id] ?? { take: '', price: '' };
+                      next[id] = { take: String((Number(cur.take) || 0) + 1), price: asBundle ? '' : cur.price };
+                    }
+                    return next;
+                  });
+                }}
+              />
+            )}
             <div className={styles.stock}>
               {sellRows.length > 0 && sellPinned.length === 0 && sellVisible.length === 0 && (
                 <p className={styles.hint}>nothing matches the filter</p>

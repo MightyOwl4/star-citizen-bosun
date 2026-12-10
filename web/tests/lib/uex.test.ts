@@ -137,6 +137,32 @@ describe('matchListings (v2)', () => {
     expect(r.add.map((a) => a.listing.id)).toEqual([1]);
     expect(r.unmatched).toEqual([]);
   });
+  it('051: a set line takes a listing whose item is no catalog item and whose title names the set', async () => {
+    const { matchListings } = await import('@/lib/uex');
+    const set = line({ key: 'set-1:883:count', subjectUuid: 'set-1', quality: 883, unit: 'count', name: 'Defiance', uexItemId: null, set: true });
+    const helmet = line({ key: 'h:883:count', subjectUuid: 'h', quality: 883, unit: 'count', name: 'Defiance Helmet', uexItemId: 4399 });
+    const catalog = new Set([4399, 777]);
+    const r = matchListings(
+      [
+        // UEX's own "Full Set" item: no game id, so not in the catalog map
+        ad({ id: 1, id_item: 5137, title: 'Defiance full set', quality: 883, unit: 'unit' }),
+        // the helmet's own listing names the suit too — it is the helmet's
+        ad({ id: 2, id_item: 4399, title: 'Defiance Helmet', quality: 883, unit: 'unit' }),
+        // another catalog item whose title merely mentions the name
+        ad({ id: 3, id_item: 777, title: 'Stileron for Defiance crafts', quality: 883 }),
+        // a set listing of another quality
+        ad({ id: 4, id_item: 5137, title: 'Defiance full set', quality: 700, unit: 'unit' }),
+      ],
+      [set, helmet],
+      [],
+      catalog,
+    );
+    expect(r.add.map((a) => [a.listing.id, a.line.key, a.measure])).toEqual([
+      [1, 'set-1:883:count', 'pieces'],
+      [2, 'h:883:count', 'pieces'],
+    ]);
+    expect(r.unmatched.map((u) => u.id)).toEqual([3, 4]);
+  });
   it('prunes auto feeds whose listing is gone, never a hand tie', async () => {
     const { matchListings } = await import('@/lib/uex');
     const r = matchListings(

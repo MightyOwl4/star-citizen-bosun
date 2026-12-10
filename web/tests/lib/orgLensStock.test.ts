@@ -1,5 +1,5 @@
 import type { OrgContributionRow } from '@/lib/api/orgs';
-import { contributionsToStock, orgStashPayload, saneQuantity } from '@/lib/orgLensStock';
+import { contributionsToStock, orgGearCategories, orgStashPayload, saneQuantity } from '@/lib/orgLensStock';
 import { poolStash } from '@/pages/OrgStash';
 
 const row = (id: number, quantity: unknown): OrgContributionRow =>
@@ -65,5 +65,26 @@ describe('orgStashPayload / poolStash (050)', () => {
       [3, ['ann:2', 'bob:1'], '2026-12-02T10:00:00Z'],
       [4, ['bob:4'], '2026-12-03T10:00:00Z'],
     ]);
+  });
+
+  it('051: a set line belongs to its member — named by its row, never pooled, and it answers to All sets', () => {
+    const setStats = (name: string) => ({ prime: null, lines: [], set: { name, pieces: [{ item_uuid: HELMET, quality: 883 }] } });
+    const setRow = (id: number, member: number, subject: string, name: string) =>
+      ({ ...gearRow(id, member, 2, null), subject_uuid: subject, stats: setStats(name) }) as OrgContributionRow;
+    const gear = [setRow(1, 1, 'set-ann', 'Defiance suit'), setRow(2, 2, 'set-bob', 'Defiance suit'), gearRow(3, 2, 1, '+45%')];
+    const lines = poolStash(
+      gear,
+      (memberId) => (memberId === 1 ? 'ann' : 'bob'),
+      (_uuid, stats) => (stats?.set ? { name: stats.set.name, type: 'Set', subtype: '—' } : { name: 'Defiance Helmet', type: 'Armor', subtype: 'Helmet' }),
+    );
+    expect(lines.map((l) => [l.name, l.type, l.total, l.holders.map((h) => h.handle)])).toEqual([
+      ['Defiance Helmet', 'Armor', 1, ['bob']],
+      ['Defiance suit', 'Set', 2, ['ann']],
+      ['Defiance suit', 'Set', 2, ['bob']],
+    ]);
+    expect(orgGearCategories([], [], gear).get('set-ann')).toBe('item:@sets');
+    // the org's link passes the set descriptor through
+    const payload = orgStashPayload([{ subjectUuid: 'set-ann', quality: 883, quantity: 2, unit: 'count' }], gear);
+    expect(payload.rows[0].stats).toEqual(setStats('Defiance suit'));
   });
 });

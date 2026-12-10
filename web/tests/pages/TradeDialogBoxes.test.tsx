@@ -14,6 +14,8 @@ vi.mock('@/lib/api/trade', async (importOriginal) => ({
   useRecordSell: () => ({ mutateAsync: sellSpy }),
   useRecordBuy: () => ({ mutateAsync: vi.fn() }),
 }));
+// 051: no sets in these fixtures — the set picks render nothing
+vi.mock('@/lib/api/stashSets', () => ({ useStashSets: () => ({ data: [] }) }));
 vi.mock('@/components/LocationPicker/LocationPicker', () => ({
   LocationPicker: ({
     picked,

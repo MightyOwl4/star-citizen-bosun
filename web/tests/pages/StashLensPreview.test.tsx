@@ -15,10 +15,10 @@ const row = (name: string, quality: number, over: Partial<StashRow> = {}): Stash
   }) as StashRow;
 
 const LINES: StashLensLine[] = [
-  { row: row('Defiance Helmet', 883, { primeStat: { name: 'Damage reduction', pct: '+45%' } }), held: 3, exposed: 3, inUse: 0, inKits: 1 },
-  { row: row('Defiance Core', 883, { subtype: 'Torso' }), held: 2, exposed: 1, inUse: 1, inKits: 0 },
-  { row: row('Coda Pistol', 963, { type: 'Personal Weapon', subtype: '—' }), held: 1, exposed: 0, inUse: 0, inKits: 0 },
-  { row: row('Stoneskin Undersuit', 500), held: 0, exposed: 0, inUse: 1, inKits: 0 },
+  { row: row('Defiance Helmet', 883, { primeStat: { name: 'Damage reduction', pct: '+45%' } }), held: 3, exposed: 3, inUse: 0, inKits: 1, inSets: 0 },
+  { row: row('Defiance Core', 883, { subtype: 'Torso' }), held: 2, exposed: 1, inUse: 1, inKits: 0, inSets: 0 },
+  { row: row('Coda Pistol', 963, { type: 'Personal Weapon', subtype: '—' }), held: 1, exposed: 0, inUse: 0, inKits: 0, inSets: 0 },
+  { row: row('Stoneskin Undersuit', 500), held: 0, exposed: 0, inUse: 1, inKits: 0, inSets: 0 },
 ];
 
 it('marks every free line with its verdict and counts what the lens exposes', () => {

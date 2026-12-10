@@ -11,6 +11,8 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { LocationPicker } from '@/components/LocationPicker/LocationPicker';
 import { useCraftSet } from '@/lib/api/wishlist';
+import { useCreateStashSet, useStashSets } from '@/lib/api/stashSets';
+import { adoptCraftedSet, suggestSetName } from '@/lib/stashSets';
 import { formatQty } from '@/lib/quantity';
 import type { AllocEntry, StockRow } from '@/lib/wishlistAllocation';
 import { bestSetStart, maxSetUnits, uniformSetPlan } from '@/lib/wishlistSet';
@@ -45,6 +47,9 @@ export function WishlistSetCraftDialog({
   onClose: () => void;
 }) {
   const craft = useCraftSet();
+  // 051: the suit leaves a Stash set behind
+  const { data: stashSets } = useStashSets();
+  const createSet = useCreateStashSet();
   // freeze at mount: the craft invalidates holdings and the wishlist,
   // which would replan under the confirmed dialog
   const [frozen] = useState({ pieces, stockByLocation });
@@ -79,21 +84,33 @@ export function WishlistSetCraftDialog({
     if (!location || !plan?.crafts) return;
     setError(null);
     try {
-      await craft.mutateAsync({
-        locationUuid: location.uuid,
-        recordedBuild,
-        crafts: plan.crafts.map((c) => ({
-          itemUuid: frozen.pieces.find((p) => p.entry.id === c.entryId)!.itemUuid,
-          quality: c.productQuality,
-          slotQualities: c.slots.map((s) => ({
-            slotOrdinal: s.ordinal,
-            quality: s.quality,
-            materialUuid: s.subjectUuid,
-          })),
-          deductions: c.deductions,
-          wishlistEntryId: c.entryId,
+      const crafts = plan.crafts.map((c) => ({
+        itemUuid: frozen.pieces.find((p) => p.entry.id === c.entryId)!.itemUuid,
+        quality: c.productQuality,
+        slotQualities: c.slots.map((s) => ({
+          slotOrdinal: s.ordinal,
+          quality: s.quality,
+          materialUuid: s.subjectUuid,
         })),
-      });
+        deductions: c.deductions,
+        wishlistEntryId: c.entryId,
+      }));
+      await craft.mutateAsync({ locationUuid: location.uuid, recordedBuild, crafts });
+      // 051: the crafted lines become a Stash set, unless they are one
+      // already (the same suit again) or another set lists one of them.
+      // The craft never depends on it: a set can be made by hand.
+      // named after what the pieces' names share (the preset name is a
+      // quality label, not a suit)
+      const adopt = stashSets
+        ? adoptCraftedSet(stashSets, crafts, suggestSetName(frozen.pieces.map((p) => p.itemName)))
+        : null;
+      if (adopt) {
+        try {
+          await createSet.mutateAsync(adopt);
+        } catch {
+          // the suit is crafted either way
+        }
+      }
       onClose();
     } catch (e) {
       // whole or not at all: nothing was crafted

@@ -26,6 +26,8 @@ export interface EditableHolding {
   unit: 'scu' | 'count';
   /** where this unit is equipped, when it is: a ship, or the locker (035) */
   equippedOn?: string;
+  /** the Stash set that lists this line (051) — a reminder, not a lock */
+  inSet?: string;
 }
 
 interface Draft {
@@ -167,6 +169,8 @@ export function EditHoldingsDialog({
             : 'Quality is a fact of the item; moves happen in Logistics.'}
           {allowLost && ' Lost… writes a unit off as lost (kept in History); delete is for corrections.'}
           {holdings.some((h) => h.equippedOn) && ' Deleting an equipped unit leaves its slot empty.'}
+          {holdings.some((h) => h.inSet) &&
+            ` A piece of the set “${holdings.find((h) => h.inSet)!.inSet}”: fewer of it here can leave a set incomplete.`}
         </p>
 
         {holdings.length === 0 ? (

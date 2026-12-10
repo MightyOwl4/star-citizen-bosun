@@ -175,6 +175,33 @@ describe('the stash shelf', () => {
     ]);
   });
 
+  it('051: a set line tells the pool its name and pieces, without stats per piece; a rename is a write', () => {
+    const SET = '44444444-4444-4444-8444-444444444444';
+    const setRow = (name: string): StashRow =>
+      ({
+        key: `${SET}|883`, itemUuid: SET, quality: 883, primeStat: null, ingredients: [],
+        set: { name, pieces: [{ itemUuid: HELMET, quality: 883, name: 'Helmet', stats: { prime: null, lines: [{ name: 'x', pct: '+1%' }] } }] },
+      }) as unknown as StashRow;
+    const drain = (name: string) =>
+      drainStashContributions(
+        [{ memberId: 1, orgId: 10, rules: exposeAll }],
+        [{ holdingId: 9, subjectUuid: SET, quality: 883, quantity: 2, unit: 'count' }],
+        new Map(),
+        [setRow(name)],
+      );
+    const desired = drain('Defiance suit');
+    expect(desired[0].stats).toEqual({
+      prime: null, lines: [],
+      set: { name: 'Defiance suit', pieces: [{ item_uuid: HELMET, quality: 883 }] },
+    });
+    const stored: StoredContribution[] = desired.map((d, i) => ({
+      id: i + 1, member_id: d.member_id, subject_uuid: d.subject_uuid, quality: d.quality,
+      quantity: String(d.quantity), unit: d.unit, shelf: 'items', stats: JSON.parse(JSON.stringify(d.stats)),
+    }));
+    expect(diffContributions(desired, stored)).toEqual({ upserts: [], deleteIds: [] });
+    expect(diffContributions(drain('Renamed'), stored).upserts).toHaveLength(1);
+  });
+
   it('fixed point through jsonb; a re-rolled stat or a moved shelf is a write', () => {
     const desired = drained();
     // the stored side: keys reordered by the database

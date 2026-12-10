@@ -13,6 +13,8 @@ import type { ItemRow, LocationRow, MaterialRow } from '@/types/crafting';
 vi.mock('@/lib/api/logistics', () => ({
   useCreateTransit: () => ({ mutateAsync: vi.fn() }),
 }));
+// 051: no sets in these fixtures — the set picks render nothing
+vi.mock('@/lib/api/stashSets', () => ({ useStashSets: () => ({ data: [] }) }));
 vi.mock('@/components/LocationPicker/LocationPicker', () => ({
   LocationPicker: ({
     picked,

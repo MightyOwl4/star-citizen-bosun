@@ -37,7 +37,10 @@ import {
 import { useAllQualityTiers, useHoldings } from '@/lib/api/materials';
 import { useHoldingSlotQualities } from '@/lib/api/stash';
 import { lensesOfKind, toRuleSpecs, useLenses } from '@/lib/api/lenses';
-import { useStashLensExposure } from '@/lib/api/stashLens';
+import { useStashLensExposure, useStashLensInputs } from '@/lib/api/stashLens';
+import { useStashSets } from '@/lib/api/stashSets';
+import { setStashRow } from '@/lib/stashLens';
+import { setByLine } from '@/lib/stashSets';
 import { facetMatches, facetOptions, type FacetDef } from '@/lib/facets';
 import { fuzzyScore, WORD_START_SCORE } from '@/lib/fuzzy';
 import { formatQty } from '@/lib/quantity';
@@ -47,6 +50,7 @@ import { aggregateStash, tradableItems, type StashRow } from '@/lib/stash';
 import { PAGE_SIZE, useUrlTableState } from '@/lib/urlTableState';
 import { BulkAddDialog } from './BulkAddDialog';
 import { NewTransitDialog } from './NewTransitDialog';
+import { StashSetDialog } from './StashSetDialog';
 import { TradeLauncher } from './TradeLauncher';
 import styles from './StashPage.module.scss';
 
@@ -196,14 +200,43 @@ export function StashPage() {
     [lensData, activeLens],
   );
   const lensView = useStashLensExposure(lensSpecs, versionId);
+
+  // ---- 051: sets. A set is a named list of lines; it stands as a row
+  // of its own (count = complete sets), and with sets collapsed the
+  // piece rows show their spares only.
+  const { data: sets = [] } = useStashSets();
+  const stashInputs = useStashLensInputs(versionId);
+  const [collapseSets, setCollapseSets] = useState(true);
+  const [setDialog, setSetDialog] = useState<string | 'new' | null>(null);
+  const setRows = useMemo(
+    () => stashInputs.standings.map((s) => setStashRow(s, rows)),
+    [stashInputs.standings, rows],
+  );
+  const listedBy = useMemo(() => setByLine(sets), [sets]);
+
   const shownRows = useMemo(() => {
-    if (!activeLens) return rows;
-    const out = new Map(lensView.exposure.exposed.map((l) => [`${l.subjectUuid}|${l.quality ?? ''}`, l.quantity]));
-    return rows.flatMap((r) => {
-      const exposed = out.get(r.key) ?? 0;
-      return exposed > 0 ? [{ ...r, count: exposed }] : [];
+    if (activeLens) {
+      const out = new Map(lensView.exposure.exposed.map((l) => [`${l.subjectUuid}|${l.quality ?? ''}`, l.quantity]));
+      return [...setRows, ...rows].flatMap((r) => {
+        const exposed = out.get(r.key) ?? 0;
+        return exposed > 0 ? [{ ...r, count: exposed }] : [];
+      });
+    }
+    if (!collapseSets || setRows.length === 0) return rows;
+    // folded: a line a set lists lives under its set, never beside it
+    return [...setRows, ...rows.filter((r) => !listedBy.has(r.key))].sort(
+      (a, b) => a.name.localeCompare(b.name) || (b.quality ?? -1) - (a.quality ?? -1),
+    );
+  }, [rows, setRows, activeLens, lensView.exposure, collapseSets, listedBy]);
+  const [openSets, setOpenSets] = useState<ReadonlySet<string>>(new Set());
+  // a set's lines as the Stash holds them, in the set's order
+  const piecesOf = (setRow: StashRow): StashRow[] => {
+    const byKey = new Map(rows.map((r) => [r.key, r]));
+    return (setRow.set?.pieces ?? []).flatMap((p) => {
+      const row = byKey.get(`${p.itemUuid}|${p.quality ?? ''}`);
+      return row ? [row] : [];
     });
-  }, [rows, activeLens, lensView.exposure]);
+  };
 
   // 027: holdings aboard a ship name the ship, not "(unknown location)"
   const { data: fleet = [], isPending: fleetPending } = useFleet();
@@ -275,7 +308,11 @@ export function StashPage() {
   const visible = useMemo(
     () =>
       placedRows.filter((r) => {
-        if (nameFilter.trim() && fuzzyScore(nameFilter, r.name) < WORD_START_SCORE)
+        if (
+          nameFilter.trim() &&
+          fuzzyScore(nameFilter, r.name) < WORD_START_SCORE &&
+          !(r.set?.pieces ?? []).some((p) => fuzzyScore(nameFilter, p.name) >= WORD_START_SCORE)
+        )
           return false;
         return facetMatches(r, FACETS, facetValues);
       }),
@@ -290,119 +327,11 @@ export function StashPage() {
     [visible, page],
   );
 
-  if (!version) {
-    return <p className={styles.hint}>No dataset synced yet — run the data sync first.</p>;
-  }
-
-  // the strip renders during loading too — tab navigation must not be
-  // trapped behind the stash query
-  const materialsByUuid = new Map(materials.map((m) => [m.uuid, m]));
-  const itemsByUuid = new Map(items.map((i) => [i.uuid, i]));
-  const tabs = (
-    <StorageTabs
-      action={
-        <>
-          <button
-            className={styles.transferBtn}
-            title="move holdings between locations"
-            onClick={() => setTransitOpen(true)}
-          >
-            ⇄ Transfer
-          </button>
-          <TradeLauncher initialKind="stash" />
-          <button className={styles.addBtn} onClick={() => setBulkOpen(true)}>
-            + Add loot
-          </button>
-        </>
-      }
-    />
-  );
-
-  if (isPending) {
-    return (
-      <div className={styles.page}>
-        {tabs}
-        <Loading label="loading stash …" />
-      </div>
-    );
-  }
-
-  return (
-    <div className={styles.page}>
-      {tabs}
-      <div className={styles.head}>
-        <FilterBar
-          search={{ value: nameFilter, placeholder: 'Item name…', onChange: setFilter('q') }}
-          selects={FACETS.map((f) => ({
-            key: f.key,
-            all: f.all,
-            options: facetOpts.get(f.key) ?? [],
-            value: facetValues[f.key],
-            onChange: setFilter(f.key),
-          }))}
-          anyActive={anyFilter}
-          onClear={clearAll}
-          count={{ visible: visible.length, total: shownRows.length }}
-        />
-        <span className={styles.lensRow}>
-          {activeLens && (
-            <span className={styles.lensNote}>
-              what “{activeLens.name}” exposes — pieces not in use, all locations
-            </span>
-          )}
-          {shelfLenses.length === 0 ? (
-            <span className={styles.lensNote}>
-              define stash lenses in the <Link to="/storage/lenses">Lenses tab</Link>
-            </span>
-          ) : (
-            shelfLenses.map((l) => (
-              <button
-                key={l.id}
-                className={l.id === activeLensId ? styles.lensChipActive : styles.lensChip}
-                title="view your stash through this lens"
-                onClick={() => setActiveLensId(activeLensId === l.id ? null : l.id)}
-              >
-                {l.name}
-              </button>
-            ))
-          )}
-          <Link className={styles.lensIcon} to="/storage/lenses" title="Lenses — what of yours the world may see">
-            <ApertureIcon size={18} />
-          </Link>
-        </span>
-      </div>
-
-      {rows.length === 0 && (
-        <p className={styles.hint}>
-          Nothing stashed yet — add items you own, or craft something.
-        </p>
-      )}
-
-      {rows.length > 0 && activeLens && shownRows.length === 0 && (
-        <p className={styles.hint}>“{activeLens.name}” exposes nothing right now.</p>
-      )}
-
-      {shownRows.length > 0 && (
-        <div className={styles.scroll}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th className={styles.nameCol}>Name</th>
-                <th className={styles.qualityCol}>Quality</th>
-                {Array.from({ length: INGREDIENT_COLUMNS }, (_, i) => (
-                  <th key={i} className={styles.ingCol}>
-                    Ingredient {i + 1}
-                  </th>
-                ))}
-                <th className={styles.countCol}>Count</th>
-                <th className={styles.actionsCol} aria-label="actions" />
-              </tr>
-            </thead>
-            <tbody>
-              {paged.map((r) => (
+  // one piece line; `child` = unfolded under its set (051)
+  const renderPiece = (r: StashRow, child = false) => (
                 <tr
-                  key={r.key}
-                  className={styles.row}
+                  key={child ? `in-set:${r.key}` : r.key}
+                  className={child ? styles.rowChild : styles.row}
                   onClick={() => {
                     if (!r.bpUuid) return;
                     // the configurator opens AT this unit's slot mix —
@@ -423,6 +352,11 @@ export function StashPage() {
                         title="recorded under an earlier patch — quality may have re-rolled"
                       >
                         from {stalePatches(r).join(', ')}
+                      </span>
+                    )}
+                    {!child && listedBy.has(r.key) && (
+                      <span className={styles.patchBadge} title="a piece of this set — a list, not a claim">
+                        {listedBy.get(r.key)!.name}
                       </span>
                     )}
                   </td>
@@ -509,10 +443,195 @@ export function StashPage() {
                     </button>
                   </td>
                 </tr>
-              ))}
+  );
+
+  if (!version) {
+    return <p className={styles.hint}>No dataset synced yet — run the data sync first.</p>;
+  }
+
+  // the strip renders during loading too — tab navigation must not be
+  // trapped behind the stash query
+  const materialsByUuid = new Map(materials.map((m) => [m.uuid, m]));
+  const itemsByUuid = new Map(items.map((i) => [i.uuid, i]));
+  const tabs = (
+    <StorageTabs
+      action={
+        <>
+          <button
+            className={styles.transferBtn}
+            title="move holdings between locations"
+            onClick={() => setTransitOpen(true)}
+          >
+            ⇄ Transfer
+          </button>
+          <button
+            className={styles.transferBtn}
+            title="group Stash lines into a named set — a suit, a gun with its attachments"
+            onClick={() => setSetDialog('new')}
+          >
+            + Set
+          </button>
+          <TradeLauncher initialKind="stash" />
+          <button className={styles.addBtn} onClick={() => setBulkOpen(true)}>
+            + Add loot
+          </button>
+        </>
+      }
+    />
+  );
+
+  if (isPending) {
+    return (
+      <div className={styles.page}>
+        {tabs}
+        <Loading label="loading stash …" />
+      </div>
+    );
+  }
+
+  return (
+    <div className={styles.page}>
+      {tabs}
+      <div className={styles.head}>
+        <FilterBar
+          search={{ value: nameFilter, placeholder: 'Item name…', onChange: setFilter('q') }}
+          selects={FACETS.map((f) => ({
+            key: f.key,
+            all: f.all,
+            options: facetOpts.get(f.key) ?? [],
+            value: facetValues[f.key],
+            onChange: setFilter(f.key),
+          }))}
+          anyActive={anyFilter}
+          onClear={clearAll}
+          oneLine
+        />
+        <span className={styles.lensRow}>
+          {activeLens && (
+            <span className={styles.lensNote}>
+              what “{activeLens.name}” exposes — pieces not in use, all locations
+            </span>
+          )}
+          {sets.length > 0 && !activeLens && (
+            <button
+              className={collapseSets ? styles.lensChipActive : styles.lensChip}
+              title={
+                collapseSets
+                  ? 'the lines of a set fold under it (click a set to unfold) — click here to list every line flat'
+                  : 'every line is listed flat — click to fold the lines of a set under it'
+              }
+              onClick={() => setCollapseSets(!collapseSets)}
+            >
+              sets folded
+            </button>
+          )}
+          {shelfLenses.length === 0 ? (
+            <span className={styles.lensNote}>
+              define stash lenses in the <Link to="/storage/lenses">Lenses tab</Link>
+            </span>
+          ) : (
+            shelfLenses.map((l) => (
+              <button
+                key={l.id}
+                className={l.id === activeLensId ? styles.lensChipActive : styles.lensChip}
+                title="view your stash through this lens"
+                onClick={() => setActiveLensId(activeLensId === l.id ? null : l.id)}
+              >
+                {l.name}
+              </button>
+            ))
+          )}
+          <Link className={styles.lensIcon} to="/storage/lenses" title="Lenses — what of yours the world may see">
+            <ApertureIcon size={18} />
+          </Link>
+        </span>
+      </div>
+
+      {rows.length === 0 && (
+        <p className={styles.hint}>
+          Nothing stashed yet — add items you own, or craft something.
+        </p>
+      )}
+
+      {rows.length > 0 && activeLens && shownRows.length === 0 && (
+        <p className={styles.hint}>“{activeLens.name}” exposes nothing right now.</p>
+      )}
+
+      {shownRows.length > 0 && (
+        <div className={styles.scroll}>
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th className={styles.nameCol}>Name</th>
+                <th className={styles.qualityCol}>Quality</th>
+                {Array.from({ length: INGREDIENT_COLUMNS }, (_, i) => (
+                  <th key={i} className={styles.ingCol}>
+                    Ingredient {i + 1}
+                  </th>
+                ))}
+                <th className={styles.countCol}>Count</th>
+                <th className={styles.actionsCol} aria-label="actions" />
+              </tr>
+            </thead>
+            <tbody>
+              {paged.flatMap((r) => {
+                if (!r.set) return [renderPiece(r)];
+                const open = openSets.has(r.itemUuid);
+                return [
+                  <tr
+                    key={r.key}
+                    className={styles.row}
+                    aria-expanded={open}
+                    onClick={() =>
+                      setOpenSets((prev) => {
+                        const next = new Set(prev);
+                        if (!next.delete(r.itemUuid)) next.add(r.itemUuid);
+                        return next;
+                      })
+                    }
+                  >
+                    <td className={styles.nameCol}>
+                      <span className={styles.fold} aria-hidden>
+                        {open ? '⌵' : '›'}
+                      </span>
+                      {r.name}
+                      <span className={styles.patchBadge} title="a set: a named list of Stash lines, counted in complete sets at one place">
+                        set of {r.set.pieces.length}
+                      </span>
+                    </td>
+                    <td className={styles.qualityCol}>{r.quality !== null ? `q${r.quality}` : <span className={styles.na}>mixed</span>}</td>
+                    <td className={styles.setPieces} colSpan={INGREDIENT_COLUMNS}>
+                      {r.set.pieces.map((p) => p.name || '(no longer held)').join(' · ')}
+                    </td>
+                    <td className={styles.countCol} title={r.count === 0 ? 'no complete set at any one place — open it to see what is missing' : undefined}>
+                      × {formatQty(r.count)}
+                    </td>
+                    <td className={styles.actionsCol}>
+                      <button
+                        className={styles.listBtn}
+                        title="the set: pieces, standing per place, rename, break up"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSetDialog(r.itemUuid);
+                        }}
+                      >
+                        <PencilIcon size={16} />
+                      </button>
+                    </td>
+                  </tr>
+                  ,
+                  ...(open ? piecesOf(r).map((p) => renderPiece(p, true)) : []),
+                ];
+              })}
             </tbody>
           </table>
         </div>
+      )}
+
+      {shownRows.length > 0 && (
+        <p className={styles.count} title="lines shown / lines in the Stash view">
+          {visible.length} / {shownRows.length}
+        </p>
       )}
 
       {pageCount > 1 && (
@@ -556,12 +675,22 @@ export function StashPage() {
             quality: editRow.quality,
             unit: 'count' as const,
             equippedOn: equippedOn.get(e.holdingId),
+            inSet: listedBy.get(editRow.key)?.name,
           }))}
           allowLost
           onClose={() => setEditRow(null)}
         />
       )}
 
+      {setDialog !== null && (
+        <StashSetDialog
+          standing={setDialog === 'new' ? null : (stashInputs.standings.find((s) => s.set.id === setDialog) ?? null)}
+          sets={sets}
+          rows={rows}
+          placeName={(uuid) => placeLabel(placeNames, uuid)}
+          onClose={() => setSetDialog(null)}
+        />
+      )}
       {transitOpen && (
         <NewTransitDialog
           holdings={holdings}
