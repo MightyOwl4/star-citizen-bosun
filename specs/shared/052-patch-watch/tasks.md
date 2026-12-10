@@ -4,12 +4,12 @@
 - [x] A1 title fixture: the 200 sampled threads as test data
 - [x] A2 `classifyThread` + `readCycle` + version order, tests over the fixture
 - [x] A2b `readOpening` + `confirmRelease`, tests over the nine real LIVE openings (incl. the stale build numbers)
-- [ ] A3 forum fetch (one POST, manners, back-off) behind an interface the tests fake
+- [x] A3 forum fetch (one POST, manners, back-off) behind an interface the tests fake
 
 ## B. Feed
-- [ ] B1 migration 00100: `patch_cycle`, `pu_versions.source`, grants; SQL + RLS audit tests
-- [ ] B2 writer: upsert the cycle, insert the release (append-only), idempotent per tick
-- [ ] B3 apply to dev
+- [x] B1 migration 00100: `patch_cycle`, `pu_versions.source`, grants; SQL + RLS audit tests
+- [x] B2 writer: upsert the cycle, insert the release (append-only), idempotent per tick
+- [x] B3 apply to dev
 
 ## C. Daemon
 - [ ] C1 `harbor.mts`: timers, per-job failure isolation, Sentry, one-shot scripts
