@@ -17,8 +17,8 @@
 - [x] C3 runbook `HARBOR.md` (provision, first reachability check, deploy, update, removing a wrong row)
 
 ## D. Web
-- [ ] D1 `usePatchCycle` + the quiet line in `PatchBanner` and Settings, tests
-- [ ] D2 changelog
+- [x] D1 `usePatchCycle` + the quiet line in `PatchBanner` and Settings, tests
+- [ ] D2 changelog — held until the box is live (nothing shows before that)
 
 ## E. Owner
 - [ ] E1 boot the instance, run the reachability check

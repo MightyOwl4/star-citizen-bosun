@@ -13,9 +13,10 @@
 import { useEffect, useState } from 'react';
 import { WarnTriangleIcon } from '@/components/Icons/Icons';
 import { usePreferences, useSettings } from '@/app/settings';
-import { usePuVersions } from '@/lib/api/patch';
+import { usePatchCycle, usePuVersions } from '@/lib/api/patch';
 import { useAuth } from '@/lib/auth';
 import { buildNewer } from '@/lib/patch';
+import { releaseStatement } from '@/lib/patchCycle';
 import { PatchRollDialog } from '@/pages/PatchRollDialog';
 import styles from './PatchBanner.module.scss';
 
@@ -24,6 +25,7 @@ export function PatchBanner() {
   const prefs = usePreferences();
   const { setPref } = useSettings();
   const { data: feed } = usePuVersions();
+  const { data: cycle } = usePatchCycle();
   const [open, setOpen] = useState(false);
 
   // the FULL feed version ("4.10.2") — point releases wipe too
@@ -43,6 +45,9 @@ export function PatchBanner() {
   const since = feed?.current?.seen_at
     ? new Date(feed.current.seen_at).toLocaleDateString()
     : null;
+  // 052: what CIG's release notes state about persistence — quoted,
+  // never concluded (4.10.2 was "Preserved" and still lost crafted guns)
+  const cig = releaseStatement(cycle ?? [], liveVersion);
 
   return (
     <>
@@ -51,6 +56,20 @@ export function PatchBanner() {
         <span className={styles.text}>
           Patch <span className={styles.mono}>{liveVersion}</span> is live
           {since && ` (since ${since})`} — roll your Bosun profile to catch up.
+          {cig && (
+            <span className={styles.cig}>
+              {cig.ltp !== null && (
+                <span title="CIG’s own line in the release notes — what they state, not a promise about your items">
+                  CIG: “Long Term Persistence: {cig.ltp}”
+                </span>
+              )}
+              {cig.url && (
+                <a href={cig.url} target="_blank" rel="noreferrer">
+                  release notes ↗
+                </a>
+              )}
+            </span>
+          )}
         </span>
         <button className={styles.rollBtn} onClick={() => setOpen(true)}>
           Roll the patch…

@@ -14,6 +14,7 @@ import { supabase } from '@/lib/supabase/client';
 import { displayHandle, useAuth } from '@/lib/auth';
 import { useSettings } from '@/app/settings';
 import { type FontScale } from '@/lib/preferences';
+import { PatchCycleLine } from '@/components/PatchCycleLine/PatchCycleLine';
 import { PatchRollDialog } from '@/pages/PatchRollDialog';
 import styles from './SettingsPage.module.scss';
 
@@ -309,6 +310,7 @@ export function SettingsPage() {
             Roll the patch…
           </button>
         </div>
+        <PatchCycleLine />
       </section>
       {rolling && (
         <PatchRollDialog
