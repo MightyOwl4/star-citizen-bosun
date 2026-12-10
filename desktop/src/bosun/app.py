@@ -56,7 +56,12 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     )
     from bosun.ledger.db import connect, default_ledger_path, log_scan, recent_scans
     from bosun.startup import ALREADY_UP, OFF, RUNNING, bring_up
-    from bosun.state import last_box_location, remember_box_location
+    from bosun.state import (
+        hide_startup_skipped,
+        last_box_location,
+        remember_box_location,
+        startup_skipped_hidden,
+    )
     from bosun.sync.boxes import diff, fetch_before, missing_rows, push_boxes, tally
     from bosun.sync.client import rest_client
     from bosun.sync.refinery import push_screen
@@ -213,12 +218,24 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
             started["warned"] = True  # once per session, not on every Retry
             bridge.startup_skipped.emit(outcome.message)
 
-    def startup_box(message: str) -> None:
+    def startup_box(message: str, *, hideable: bool = False) -> None:
         box = QMessageBox(QMessageBox.Icon.Warning, "Bosun — startup command", message,
                           QMessageBox.StandardButton.Ok, window)
         box.setModal(False)  # an alert, not a gate: the app is already usable
         box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        if hideable:
+            again = QCheckBox("Don't show this again")
+            box.setCheckBox(again)
+            box.finished.connect(lambda _=0: again.isChecked() and hide_startup_skipped())
         box.show()
+
+    def on_startup_skipped(message: str) -> None:
+        # a runner that starts with Windows answers before Bosun every
+        # time: an expected state for that player, not news (the log
+        # line still says it). Failures are never silenced.
+        if startup_skipped_hidden():
+            return
+        startup_box(message, hideable=True)
 
     def on_startup_failed(message: str) -> None:
         startup_box(message + "\n\nBosun carries on: a vision helper that answers anyway "
@@ -227,7 +244,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
 
     bridge.startup_note.connect(lambda text: helper_label.setText(text))
     bridge.startup_failed.connect(on_startup_failed)
-    bridge.startup_skipped.connect(startup_box)
+    bridge.startup_skipped.connect(on_startup_skipped)
 
     def stop_started() -> None:
         proc = started.get("process")
