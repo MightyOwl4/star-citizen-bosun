@@ -167,3 +167,14 @@ def test_a_unit_or_a_number_is_not_a_material(vocab):
     # a few letters are a name: IRON still matches (TIN would too — three)
     f = match_material(Field(None, "IRON", 0.9, FieldStatus.UNMATCHED, "rapidocr"), vocab, None)
     assert f.value is not None and f.status is FieldStatus.OK
+
+
+def test_arithmetic_accepts_the_yield_or_one_above_never_below():
+    """The kiosk rounds to do and done up: the sum is the yield or
+    yield + 1 (field corpus 2026-12-10: 186 / 89 / none below)."""
+    from bosun.extract.validate import arithmetic_holds
+
+    assert arithmetic_holds(750, 157, 907)
+    assert arithmetic_holds(750, 157, 906)  # rounding: one above
+    assert not arithmetic_holds(750, 157, 908)  # one below is a misread
+    assert not arithmetic_holds(750, 157, 905)

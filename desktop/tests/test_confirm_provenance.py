@@ -101,3 +101,12 @@ def test_yield_evidence_ignores_the_pair_on_completed_orders():
 
     ok, text = yield_evidence(_row(253, 0, 253, dconf=0.5), completed=True)
     assert ok and text.startswith("completed order")
+
+
+def test_yield_evidence_takes_one_above_as_rounding_and_one_below_as_a_misread():
+    from bosun.ui.confirm import yield_evidence
+
+    ok, _ = yield_evidence(_row(906, 750, 157), completed=False)
+    assert ok
+    ok, text = yield_evidence(_row(908, 750, 157), completed=False)
+    assert not ok and "≠ yield 908" in text

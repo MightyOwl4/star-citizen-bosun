@@ -7,7 +7,7 @@ shared DB. GUI imports stay inside functions (headless-importable)."""
 from __future__ import annotations
 
 from bosun.extract.models import FieldStatus, RefineryScreen
-from bosun.extract.validate import match_material, match_station
+from bosun.extract.validate import arithmetic_holds, match_material, match_station
 from bosun.ui.geometry import Geometry, load_geometry, save_geometry
 from bosun.vocab import Vocab
 
@@ -76,7 +76,7 @@ def yield_evidence(row, completed: bool) -> tuple[bool, str]:
     total = t.value + d.value
     if y.value is None:
         return False, f"to do {t.value} + done {d.value} = {total}; yield unread"
-    if abs(total - y.value) > 1:
+    if not arithmetic_holds(t.value, d.value, y.value):
         return False, f"to do {t.value} + done {d.value} ≠ yield {y.value}"
     doubtful = [name for name, f in (("to do", t), ("done", d)) if _uncertain(f)]
     if doubtful:
