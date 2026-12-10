@@ -144,4 +144,9 @@ it('a partial row (043 v2) still offers its boxes; the undescribed rest is taken
   expect(pick).toHaveAttribute('title', 'by box: 1 × 2 SCU · full');
   fireEvent.change(take, { target: { value: '2.5' } });
   expect(pick).toHaveAttribute('title', 'load whole boxes — pick which');
+  // the "all of it" button after a by-box take: back to by quantity (BOSUN-K)
+  fireEvent.change(take, { target: { value: '2' } });
+  fireEvent.click(screen.getByRole('button', { name: '2.5 SCU' }));
+  expect(take.value).toBe('2.5');
+  expect(pick).toHaveAttribute('title', 'load whole boxes — pick which');
 });
