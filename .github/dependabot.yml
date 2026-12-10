@@ -1,14 +1,20 @@
-# Dependency update PRs (security audit 2026-11-04, INFO). Weekly, with
-# minor + patch bumps grouped into one PR per ecosystem so the noise is
-# one review a week; majors stay separate because they usually need a
-# human to read the changelog. Actions are SHA-pinned in the workflows
-# (L12) — Dependabot keeps the `# vX.Y.Z` comment and SHA in step.
+# Security fixes only (2026-12-10). Routine version PRs were noise that
+# could bury the one bump that matters, so every entry below carries
+# `open-pull-requests-limit: 0`: no version PRs at all. What remains is
+# the repo's Dependabot ALERTS (a CVE on something in a lockfile ->
+# e-mail) and SECURITY UPDATES (a PR that fixes exactly that), both
+# switched on in the repo settings — they need these entries to know
+# the ecosystems but ignore the limit.
+# Routine bumps are a deliberate manual pass on dev instead: delete the
+# limit lines for a week, or bump by hand and run the suites.
+# Actions are SHA-pinned in the workflows (L12).
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /web
     schedule:
       interval: weekly
+    open-pull-requests-limit: 0
     groups:
       minor-and-patch:
         update-types: [minor, patch]
@@ -17,6 +23,7 @@ updates:
     directory: /admin
     schedule:
       interval: weekly
+    open-pull-requests-limit: 0
     groups:
       minor-and-patch:
         update-types: [minor, patch]
@@ -25,6 +32,7 @@ updates:
     directory: /mcp
     schedule:
       interval: weekly
+    open-pull-requests-limit: 0
     groups:
       minor-and-patch:
         update-types: [minor, patch]
@@ -33,6 +41,7 @@ updates:
     directory: /tools/data-sync
     schedule:
       interval: weekly
+    open-pull-requests-limit: 0
     groups:
       minor-and-patch:
         update-types: [minor, patch]
@@ -41,6 +50,7 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    open-pull-requests-limit: 0
     groups:
       minor-and-patch:
         update-types: [minor, patch]
@@ -52,6 +62,7 @@ updates:
     directory: /desktop
     schedule:
       interval: weekly
+    open-pull-requests-limit: 0
     groups:
       minor-and-patch:
         update-types: [minor, patch]
