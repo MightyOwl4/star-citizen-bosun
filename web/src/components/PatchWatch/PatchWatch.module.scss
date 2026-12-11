@@ -1,0 +1,117 @@
+@use '../../styles/mixins';
+
+// docked like the page help button, in the one corner nothing else
+// uses (help defaults top-right, the footer's links sit right). The
+// pill is the fleet's component pill at about twice the size: the ring
+// with the tab tucked under its right side. --ink is the stage colour.
+.dock {
+  --ink: var(--text-secondary);
+  --ring: 44px;
+  --tab: 36px;
+  --tuck: 12px;
+
+  position: fixed;
+  z-index: 30;
+  left: 10px;
+  bottom: 10px;
+  color: var(--ink);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  line-height: 1;
+
+  &:hover .tab {
+    border-color: var(--ink);
+  }
+}
+
+.ring {
+  flex: none;
+  position: relative;
+  z-index: 1;
+  width: var(--ring);
+  height: var(--ring);
+  border-radius: 50%;
+  background: var(--bg-raised);
+}
+
+.tab {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  box-sizing: border-box;
+  height: var(--tab);
+  margin-left: calc(-1 * var(--tuck));
+  padding: 0 14px 0 calc(var(--tuck) + 8px);
+  border: 1px solid color-mix(in srgb, var(--ink) 40%, transparent);
+  border-left: 0;
+  border-radius: 0 999px 999px 0;
+  background: var(--bg-raised);
+  text-align: left;
+}
+
+.version {
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.stage {
+  font-size: 0.6rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+// closed test waves: quiet
+.band_early {
+  --ink: var(--text-secondary);
+}
+
+// open to every wave
+.band_open {
+  --ink: var(--accent);
+}
+
+// a release candidate is out
+.band_near {
+  --ink: var(--success);
+}
+
+.card {
+  @include mixins.panel;
+
+  position: absolute;
+  left: 0;
+  bottom: calc(var(--ring) + 8px);
+  width: min(38ch, 80vw);
+  display: grid;
+  gap: var(--space-2);
+  color: var(--text-primary);
+  font-size: 0.85rem;
+
+  p {
+    margin: 0;
+  }
+
+  a {
+    color: var(--accent);
+  }
+}
+
+.title {
+  color: var(--ink);
+}
+
+.note {
+  color: var(--text-secondary);
+}

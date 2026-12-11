@@ -28,15 +28,6 @@ it('says what is coming and links to CIG’s notes', () => {
   expect(screen.getByRole('link', { name: /CIG’s notes/ })).toHaveAttribute('href', five.thread_url);
 });
 
-it('the every-page strip stays silent until a release candidate is out', () => {
-  const { container, rerender } = render(<PatchCycleLine only="rc" />);
-  expect(container).toBeEmptyDOMElement();
-  state.cycle = [{ ...five, rc: 1, rc_since: '2026-12-15T22:00:00Z' }];
-  rerender(<PatchCycleLine only="rc" />);
-  expect(screen.getByText(/release candidate 1 since/)).toBeInTheDocument();
-  expect(screen.getByText(/usually releases within days/)).toBeInTheDocument();
-});
-
 it('is gone the moment the patch is live, and never links off CIG’s site', () => {
   state.live = '5.0.0';
   const { container, rerender } = render(<PatchCycleLine />);

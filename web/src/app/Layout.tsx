@@ -8,7 +8,7 @@ import { AnvilIcon, BackpackIcon, GearIcon, OrgIcon, ScalesIcon, ShipIcon, StarI
 import { OrgNoticeBadge } from '@/app/OrgNoticeBadge';
 import { Logo } from '@/components/Logo/Logo';
 import { PatchBanner } from '@/components/PatchBanner/PatchBanner';
-import { PatchCycleLine } from '@/components/PatchCycleLine/PatchCycleLine';
+import { PatchWatch } from '@/components/PatchWatch/PatchWatch';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher/ThemeSwitcher';
 import { UpdateBanner } from '@/components/UpdateBanner/UpdateBanner';
 import { VersionSelector } from '@/components/VersionSelector/VersionSelector';
@@ -115,7 +115,7 @@ export function Layout() {
       </header>
       <UpdateBanner />
       <PatchBanner />
-      <PatchCycleLine only="rc" />
+      <PatchWatch />
       <main className={styles.main}>
         <Outlet />
       </main>
