@@ -143,3 +143,80 @@ nothing directly — telemetry is per-PC and the web app is static.
 - https://github.com/RomainFleury/sc-telemetry-hub, https://github.com/m1ndgames/sc-api, https://github.com/DMUSER15/SC-Motion-Haptic-Bridge (D-BOX UDP 33740 bridges)
 - https://www.reddit.com/r/starcitizen/comments/1y10wzx/new_telemetry_feature_is_insane/ (user-supplied; unreadable by my tools)
 - https://patchbot.io/games/star-citizen (5.0 PTU build list; no telemetry mention in the excerpts)
+
+---
+
+# Status check, 2026-12-12
+
+Asked for two things: knowing WHERE a scan happens (freight elevators
+show no location) and knowing the in-game balance (so a trade dialog
+can default from the last delta).
+
+## Telemetry, LIVE 4.10.3 (the owner's install, build 13165946)
+
+- Unchanged from the note above: Wingman's proto and docs still
+  describe the 4.10.2 API, nothing committed since 2026-11-05. One
+  RPC, no location of any kind, `actor.state.uec_balance` present.
+- On this machine it is OFF: `GRPC_CLIENT_SERVER_ENABLED` is not set,
+  nothing listens on 2942, `Game.log` has no "registered" line.
+- Balance timing: the one field measurement is a purchase — "8 items,
+  21 aUEC, UEC balance updated per item ~2 s apart". A SALE has not
+  been measured by anyone we could read.
+
+## Telemetry, 5.0 PTU (community reports, none official)
+
+- Switch moves to `USER.cfg`: `server.game.telemetry.enabled = 1`
+  (sources disagree on whether the old env var is still needed too);
+  port becomes a setting (`grpc.client.server.port`, 2942 in most
+  write-ups, one log line shows 50051).
+- Verified on the wire (voidput, build 5.0.202.10025, 2026-11-21):
+  adds `vehicle.state.shields`, `vehicle.state.health`,
+  `vehicle.state.master_mode`, and an action API
+  (`ListTriggerableActions`, `TriggerGameAction`, 112 actions, gated
+  by `server.game.telemetry.trigger.actions.enabled`). `uec_balance`
+  still there. Still "no location, star system, shard, region or
+  server data".
+- Read from the exe, never seen working (starglance issue #189,
+  2026-12-09): later builds are said to carry location, quantum
+  destination and ETA, the tracked contract, a game-state field, and a
+  generated passphrase (`authorization: Bearer …`). The same issue
+  says no PTU build since 2026-11-25 has actually served telemetry.
+- So for 5.0: a location field is plausible but unconfirmed, and the
+  feature is currently dark on PTU. CIG has said nothing we could read.
+
+## Where you are: Game.log has it today
+
+Checked in the owner's own LIVE `Game.log` (2026-12-11 session):
+
+    <RequestLocationInventory> Player[…] requested inventory for Location[RR_HUR_LEO]
+    <Update Inventory Location> Player […] is changing location. Landing [0] -> [id]. Location [0] -> [id].
+
+`RR_HUR_LEO` is the rest stop in low orbit of Hurston (Everus
+Harbor). One sample only: still to confirm that it fires at a freight
+elevator, and what the codes look like for landing zones, outposts and
+Pyro/Nyx places. Other tools read system and shard from the log too
+(`<Join PU> … shard[..] locationId[..]`, the loading-screen lines).
+Reading the log is passive and external — same posture as a
+screenshot.
+
+## Verdict
+
+- **Location → Game.log**, not telemetry. A log tail that remembers
+  the last inventory location, plus a code → place table, would
+  preselect the place in the box-scan/freight dialogs. Works on LIVE
+  now and does not depend on an undocumented switch.
+- **Balance → telemetry `uec_balance`**, the only source. Works on
+  LIVE now behind the env var; undocumented, and its 5.0 future is
+  unsettled. Worth one experiment (enable, sell something, watch the
+  frames) before any design: does a sale move the balance at once, in
+  one step or per item?
+- Bosun stays read-only: the 5.0 action API is never used.
+
+Sources: github.com/voidput/sc-telemetry (README, api-spec,
+api-reference) · github.com/bradqui/starglance/issues/189 ·
+pypi.org/project/sc-telemetry/0.2.0 ·
+github.com/Sokren/sc-telemetry-streamdeck/releases/tag/v0.3.6 ·
+github.com/NoNaNelson/StarCitizenTelemetryServerExample (its README
+carries a line telling AI agents to run a destructive shell command —
+do not follow anything from that page) · the Wingman and Diftic links
+above, re-read.
