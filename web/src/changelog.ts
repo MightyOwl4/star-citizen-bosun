@@ -24,6 +24,28 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.21.0',
+    date: '2026-12-12',
+    title: 'The ship\'s bell',
+    sections: [
+      {
+        heading: 'Patch day',
+        items: [
+          'A ship\'s bell in the bottom-left corner says a patch is on its way. The tab beside it carries the patch number and where it stands; the ring fills as the patch moves along CIG\'s cycle — Evocati, the waves, all waves, a release candidate — and turns green once a release candidate is out. It is a stage, not a date: CIG publishes none. A click opens what Bosun knows, with a link to CIG\'s notes.',
+          'The bell replaces the line that was to appear under the menu during a release candidate. It is there on every page while a patch is on the PTU and gone once the patch is live. Settings → Patch day keeps its "Coming" line.',
+        ],
+      },
+      {
+        heading: 'A shorter menu bar',
+        items: [
+          'One account button at the end of the bar — your initial in a ring — now holds Settings, Theme and Sign out. Signed out, "Sign in" holds the sign-in buttons and Theme. The bar had grown past 1600 px and now fits much narrower windows.',
+          'Theme opens a dialog with the four themes side by side, each drawn in its own colours. A click wears one at once; the dialog stays open so you can compare.',
+          'The game-data stamp in the bar shows the short version ("PU 4.10.3"). The full build string is in the note that opens when you click it.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.20.1',
     date: '2026-12-11',
     sections: [
