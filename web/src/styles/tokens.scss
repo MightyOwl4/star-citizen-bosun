@@ -14,7 +14,10 @@
 // highlights, links, the logo via currentColor); --accent-bg + --on-accent
 // are for accent-as-FILL (primary buttons). Never fill with --accent.
 
-:root {
+// [data-theme='nightshade'] beside :root: a nested element (the theme
+// dialog's previews) can wear the default while another theme is on
+:root,
+[data-theme='nightshade'] {
   // Native form controls / scrollbars follow the theme's darkness
   color-scheme: dark;
 

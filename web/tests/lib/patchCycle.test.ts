@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { cigUrl, incomingPatch, incomingText, patchKey, releaseStatement, type PatchCycleRow } from '@/lib/patchCycle';
+import { cigUrl, incomingPatch, incomingText, patchKey, releaseStatement, type PatchCycleRow, cycleStage } from '@/lib/patchCycle';
 
 const row = (over: Partial<PatchCycleRow>): PatchCycleRow => ({
   version_key: '5', version: '5.0', channel: 'PTU', audience: 'all-waves', rc: null,
@@ -49,4 +49,23 @@ it('only CIG’s own site is ever linked', () => {
   expect(cigUrl('https://robertsspaceindustries.com.evil.example/x')).toBeNull();
   expect(cigUrl('javascript:alert(1)')).toBeNull();
   expect(cigUrl(null)).toBeNull();
+});
+
+it('the stage climbs CIG’s ladder and never past a release candidate without a LIVE thread', () => {
+  const at = (over: Partial<PatchCycleRow>) => cycleStage(row(over));
+  const ladder = ['evocati', 'wave-1', 'wave-2', 'wave-3', 'all-waves'].map((audience) => at({ audience }).progress);
+  expect([...ladder].sort((a, b) => a - b)).toEqual(ladder);
+  expect(at({ audience: 'wave-1' })).toMatchObject({ band: 'early', short: 'wave 1' });
+  expect(at({ audience: 'all-waves' })).toMatchObject({ band: 'open', short: 'all waves' });
+  // a release candidate outranks any wave, a second one a first
+  const rc1 = at({ rc: 1 });
+  expect(rc1).toMatchObject({ band: 'near', short: 'RC 1' });
+  expect(rc1.progress).toBeGreaterThan(at({ audience: 'all-waves' }).progress);
+  expect(at({ rc: 2 }).progress).toBeGreaterThan(rc1.progress);
+  expect(at({ rc: 3 }).progress).toBeLessThan(1);
+  // full only once CIG has a LIVE thread up
+  expect(at({ rc: 1, candidate_since: '2026-12-17T20:00:00Z' }).progress).toBe(1);
+  // an audience the watch does not know is still "in PTU", quietly
+  expect(at({ audience: null })).toMatchObject({ band: 'early', short: 'PTU' });
+  expect(at({ audience: 'something-new' })).toMatchObject({ band: 'early', short: 'PTU' });
 });

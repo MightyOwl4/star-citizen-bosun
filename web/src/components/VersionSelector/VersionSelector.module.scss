@@ -47,3 +47,15 @@
     font-weight: 600;
   }
 }
+
+// the full build string, on its own line under the note
+.build {
+  display: block;
+  margin-top: var(--space-2);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+}
+
+.chip {
+  white-space: nowrap;
+}

@@ -59,7 +59,7 @@ export function usePatchCycle() {
       const { data, error } = await supabase
         .from('patch_cycle')
         .select(
-          'version_key, version, channel, audience, rc, build, builds, ptu_since, rc_since, thread_url, live_thread_url, released_at, ltp',
+          'version_key, version, channel, audience, rc, build, builds, ptu_since, rc_since, thread_url, live_thread_url, candidate_since, released_at, ltp',
         );
       if (error) throw new Error(error.message);
       return (data ?? []) as PatchCycleRow[];

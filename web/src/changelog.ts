@@ -24,10 +24,42 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: '0.20.1',
-    date: '2026-12-10',
+    version: '0.21.0',
+    date: '2026-12-12',
+    title: 'The ship\'s bell',
     sections: [
       {
+        heading: 'Patch day',
+        items: [
+          'A ship\'s bell in the bottom-left corner says a patch is on its way. The tab beside it carries the patch number and where it stands; the ring fills as the patch moves along CIG\'s cycle — Evocati, the waves, all waves, a release candidate — and turns green once a release candidate is out. It is a stage, not a date: CIG publishes none. A click opens what Bosun knows, with a link to CIG\'s notes.',
+          'The bell replaces the line that was to appear under the menu during a release candidate. It is there on every page while a patch is on the PTU and gone once the patch is live. Settings → Patch day keeps its "Coming" line.',
+        ],
+      },
+      {
+        heading: 'A shorter menu bar',
+        items: [
+          'One account button at the end of the bar — your initial in a ring — now holds Settings, Theme and Sign out. Signed out, "Sign in" holds the sign-in buttons and Theme. The bar had grown past 1600 px and now fits much narrower windows.',
+          'Theme opens a dialog with the four themes side by side, each drawn in its own colours. A click wears one at once; the dialog stays open so you can compare.',
+          'The game-data stamp in the bar shows the short version ("PU 4.10.3"). The full build string is in the note that opens when you click it.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '0.20.1',
+    date: '2026-12-11',
+    sections: [
+      {
+        heading: 'Patch day',
+        items: [
+          'Bosun now watches CIG\'s own Patch Notes forum, so a new release should be known here within about half an hour instead of several hours later. The patch banner and the roll-over offer follow from that. The watcher starts with this release; the slower checks stay on as a fallback.',
+          'While a patch is on the PTU, Settings → Patch day says where it stands: which patch, which waves, how many builds so far, and whether a release candidate is out. Once there is a release candidate the same line shows on every page — CIG usually releases within days of one.',
+          'After a release the patch banner quotes CIG\'s own "Long Term Persistence" line and links to the release notes. Bosun repeats what CIG wrote and does not interpret it: what survives a patch differs every time.',
+          'Game data is refreshed every three hours.',
+        ],
+      },
+      {
+        heading: 'Fixes',
         items: [
           'Selling or loading "all of it" from a partly boxed row works again. Where the boxes on record describe only part of a row (7.1 of 12.51 SCU, say), clicking the stock number sent those boxes along with the whole amount and the sale was refused. The full amount of such a row now goes by quantity; a row whose boxes are the whole of it still goes by box.',
           'Housekeeping: dependencies brought up to date, with the security fixes among them.',

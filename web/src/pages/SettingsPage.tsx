@@ -310,7 +310,7 @@ export function SettingsPage() {
             Roll the patch…
           </button>
         </div>
-        <PatchCycleLine />
+        <PatchCycleLine className={styles.cycle} />
       </section>
       {rolling && (
         <PatchRollDialog

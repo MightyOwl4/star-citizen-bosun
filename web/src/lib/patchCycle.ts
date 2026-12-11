@@ -19,6 +19,8 @@ export interface PatchCycleRow {
   rc_since: string | null;
   thread_url: string | null;
   live_thread_url: string | null;
+  /** set while a LIVE thread is up that the watch has not confirmed yet */
+  candidate_since?: string | null;
   released_at: string | null;
   /** CIG's "Long Term Persistence: …" line, verbatim */
   ltp: string | null;
@@ -65,6 +67,72 @@ export function incomingText(row: PatchCycleRow, formatDay: (iso: string) => str
       ? ` · release candidate ${row.rc}${row.rc_since ? ` since ${formatDay(row.rc_since)}` : ''}`
       : ' · no release candidate yet';
   return `${row.version} is in PTU${who}${builds}${rc}`;
+}
+
+export interface CycleStage {
+  /** 0..1 along CIG's cycle — the ring of the patch watch */
+  progress: number;
+  /** early: closed waves · open: every wave · near: a release candidate */
+  band: 'early' | 'open' | 'near';
+  /** on the widget's tab: "wave 1", "all waves", "RC 1" */
+  short: string;
+  /** the same in a few words, for the tooltip */
+  label: string;
+  /** one sentence on what this stage has meant so far */
+  note: string;
+}
+
+const WAVE: Record<string, { progress: number; short: string }> = {
+  evocati: { progress: 0.15, short: 'Evocati' },
+  'wave-1': { progress: 0.3, short: 'wave 1' },
+  'wave-2': { progress: 0.4, short: 'wave 2' },
+  'wave-3': { progress: 0.5, short: 'wave 3' },
+  'all-waves': { progress: 0.65, short: 'all waves' },
+  'all-backers': { progress: 0.65, short: 'all backers' },
+};
+
+/** where an incoming patch stands on CIG's usual ladder. A stage read
+ * off the forum, never a forecast: CIG publishes no dates and patches
+ * have sat at every one of these steps for weeks. */
+export function cycleStage(row: PatchCycleRow): CycleStage {
+  if (row.candidate_since) {
+    return {
+      progress: 1,
+      band: 'near',
+      short: 'LIVE?',
+      label: 'CIG has posted a LIVE thread',
+      note: 'CIG has posted a LIVE thread for it. Bosun is confirming it is the release before saying so.',
+    };
+  }
+  if (row.rc !== null) {
+    return {
+      progress: row.rc > 1 ? 0.92 : 0.85,
+      band: 'near',
+      short: `RC ${row.rc}`,
+      label: `release candidate ${row.rc}`,
+      note: 'A release candidate is out: CIG usually releases within days of one.',
+    };
+  }
+  const wave = row.audience ? WAVE[row.audience] : undefined;
+  if (!wave) {
+    return {
+      progress: 0.1,
+      band: 'early',
+      short: 'PTU',
+      label: 'in PTU',
+      note: 'It is on the PTU. No release candidate yet, so no release is close.',
+    };
+  }
+  const open = wave.progress >= 0.65;
+  return {
+    progress: wave.progress,
+    band: open ? 'open' : 'early',
+    short: wave.short,
+    label: `in PTU for ${AUDIENCE[row.audience ?? ''] ?? wave.short}`,
+    note: open
+      ? 'Open to every wave, the last step before release candidates. No release candidate yet.'
+      : 'Still in closed test waves. A release is not close.',
+  };
 }
 
 /** what CIG states in the release notes of the LIVE patch: the

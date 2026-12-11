@@ -1,0 +1,127 @@
+@use '../../styles/mixins';
+
+// docked bottom-left like the page help button, but sticky instead of
+// fixed: it sits between the page and the footer, rides the bottom of
+// the viewport while the page scrolls, and comes to rest ABOVE the
+// footer when that scrolls in — a fixed dock sat on the footer's text.
+// The dock itself has no height, so it takes no room in the page. The
+// pill is the fleet's component pill at about one and a half times
+// the size (the help button's 34px): the ring
+// with the tab tucked under its right side. --ink is the stage colour.
+.dock {
+  --ink: var(--text-secondary);
+  --ring: 34px;
+  --tab: 31px;
+  --tuck: 9px;
+
+  position: sticky;
+  z-index: 30;
+  bottom: 0;
+  align-self: flex-start;
+  width: 0;
+  height: 0;
+  color: var(--ink);
+}
+
+.pill {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  line-height: 1;
+  white-space: nowrap;
+
+  &:hover .tab {
+    border-color: var(--ink);
+  }
+}
+
+.ring {
+  flex: none;
+  position: relative;
+  z-index: 1;
+  width: var(--ring);
+  height: var(--ring);
+  border-radius: 50%;
+  background: var(--bg-raised);
+}
+
+.tab {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  box-sizing: border-box;
+  height: var(--tab);
+  margin-left: calc(-1 * var(--tuck));
+  padding: 0 11px 0 calc(var(--tuck) + 6px);
+  border: 1px solid color-mix(in srgb, var(--ink) 40%, transparent);
+  border-left: 0;
+  border-radius: 0 999px 999px 0;
+  background: var(--bg-raised);
+  text-align: left;
+}
+
+.version {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.stage {
+  font-size: 0.6rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+// closed test waves: quiet
+.band_early {
+  --ink: var(--text-secondary);
+}
+
+// open to every wave
+.band_open {
+  --ink: var(--accent);
+}
+
+// a release candidate is out
+.band_near {
+  --ink: var(--success);
+}
+
+.card {
+  @include mixins.panel;
+
+  position: absolute;
+  left: 10px;
+  bottom: calc(var(--ring) + 18px);
+  width: min(38ch, 80vw);
+  display: grid;
+  gap: var(--space-2);
+  color: var(--text-primary);
+  font-size: 0.85rem;
+
+  p {
+    margin: 0;
+  }
+
+  a {
+    color: var(--accent);
+  }
+}
+
+.title {
+  color: var(--ink);
+}
+
+.note {
+  color: var(--text-secondary);
+}
