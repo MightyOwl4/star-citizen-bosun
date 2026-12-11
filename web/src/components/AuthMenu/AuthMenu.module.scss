@@ -99,6 +99,14 @@
   font-weight: 600;
 }
 
+// leaving is set apart from the settings above it, by the same rule
+// that sets the name apart
+.signOut {
+  margin-top: var(--space-1);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
 // in the burger panel: no popup inside a popup — the trigger goes and
 // the rows sit in the panel itself
 @media (max-width: mixins.$narrow) {

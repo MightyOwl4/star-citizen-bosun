@@ -96,7 +96,7 @@ export function AuthMenu({ onNavigate }: { onNavigate?: () => void }) {
             </NavLink>
             <ThemeSwitcher />
             <button
-              className={styles.item}
+              className={`${styles.item} ${styles.signOut}`}
               onClick={() => {
                 setOpen(false);
                 void signOut();
