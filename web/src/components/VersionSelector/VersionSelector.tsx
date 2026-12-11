@@ -7,8 +7,15 @@ import styles from './VersionSelector.module.scss';
  * follows the most recent PU snapshot only, so a version DROPDOWN was
  * a false signal — you can't change it and there's never more than
  * one meaningful entry. The chip states the fact; clicking it opens a
- * small note explaining the policy.
+ * small note explaining the policy. The chip carries the short version
+ * ("PU 4.10.3"); the full build string lives in the note.
  */
+
+/** "4.10.3-LIVE.13165946" → "4.10.3" */
+export function shortBuild(build: string): string {
+  return build.split('-')[0] || build;
+}
+
 export function VersionSelector() {
   const { selected, isPending } = useGameVersion();
   const [open, setOpen] = useState(false);
@@ -38,10 +45,10 @@ export function VersionSelector() {
       <button
         className={styles.chip}
         aria-expanded={open}
-        title="the synced game-data snapshot"
+        title={`the synced game-data snapshot: ${selected.build}`}
         onClick={() => setOpen((v) => !v)}
       >
-        PU {selected.build}
+        PU {shortBuild(selected.build)}
       </button>
       {open && (
         <div className={styles.popup} role="note">
@@ -49,6 +56,7 @@ export function VersionSelector() {
           is the build of the game-data snapshot everything reads from.
           There&rsquo;s nothing to switch: when CIG ships a new build,
           this follows on its own.
+          <span className={styles.build}>{selected.build}</span>
         </div>
       )}
     </div>
