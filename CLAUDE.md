@@ -52,6 +52,9 @@ mining → refinery → storage → transfer:
 Read `ARCHITECTURE.md` for the bird's-eye view and hard constraints,
 `RESEARCH.md` for the feasibility research behind every major decision.
 
+Releases (web and desktop) follow `RELEASING.md` — owner-requested,
+one request per release, never on Claude's own initiative.
+
 ## How we develop (spec-driven, loose)
 
 We follow the speckit *pattern* — specify → clarify → plan → tasks →
