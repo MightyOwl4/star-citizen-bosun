@@ -20,17 +20,39 @@ Nothing talks *to* the box. It needs outbound HTTPS and Postgres only.
 - t4g.micro (ARM), Amazon Linux 2023, 8 GB gp3.
 - Security group: **no inbound rules** if you use SSM Session Manager;
   otherwise SSH (22) from your own address only. Outbound: all.
-- Install Docker and the compose plugin:
+- A swap file first: 910 MB of memory and none by default, and the
+  image build or a heavy sync should not be killed for it.
 
   ```sh
+  sudo dd if=/dev/zero of=/swapfile bs=1M count=1024 && sudo chmod 600 /swapfile
+  sudo mkswap /swapfile && sudo swapon /swapfile
+  echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+  ```
+
+- Install Docker, the compose plugin and a current buildx (Amazon
+  Linux bundles buildx 0.12; compose 5 refuses to build below 0.17 —
+  `compose build requires buildx 0.17.0 or later`). Plugins under
+  `/usr/local/lib` win over the bundled ones.
+
+  ```sh
+  sudo dnf -y upgrade
   sudo dnf install -y docker git
   sudo systemctl enable --now docker
   sudo usermod -aG docker ec2-user        # log out and in again
   sudo mkdir -p /usr/local/lib/docker/cli-plugins
   sudo curl -fsSL -o /usr/local/lib/docker/cli-plugins/docker-compose \
     https://github.com/docker/compose/releases/latest/download/docker-compose-linux-aarch64
-  sudo chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+  # buildx: the asset name carries the version — take the newest from
+  # https://github.com/docker/buildx/releases
+  sudo curl -fsSL -o /usr/local/lib/docker/cli-plugins/docker-buildx \
+    https://github.com/docker/buildx/releases/download/v0.39.1/buildx-v0.39.1.linux-arm64
+  sudo chmod +x /usr/local/lib/docker/cli-plugins/docker-compose \
+    /usr/local/lib/docker/cli-plugins/docker-buildx
   ```
+
+- The public address changes on a stop/start (a reboot keeps it);
+  attach an Elastic IP if that ever matters. Nothing but the owner's
+  `ssh harbor` entry knows the address.
 
 ## 2. The code
 
@@ -62,17 +84,24 @@ unchanged in the meantime).
 
 ## 4. Credentials
 
-On the box, `tools/data-sync/.env.harbor` (git-ignored), mode 600:
+On the box, `tools/data-sync/.env.harbor` (git-ignored), mode 600.
+Written from the owner's machine, where the values already live, so
+nothing is typed or shown (run in `tools/data-sync`):
 
 ```sh
-cp harbor.env.example .env.harbor && chmod 600 .env.harbor
+{
+  echo "DATABASE_URL=$(grep '^SYNC_DATABASE_URL=' .env.hosted | cut -d= -f2-)"
+  grep '^UEX_API_TOKEN=' .env.hosted
+  echo "SENTRY_DSN=$(grep '^VITE_SENTRY_DSN=' ../../web/.env | cut -d= -f2-)"
+} | ssh harbor 'umask 077; cat > ~/bosun/tools/data-sync/.env.harbor'
 ```
 
 - `DATABASE_URL` — the **`bosun_sync`** role through the session
   pooler. Never the owner connection. The role needs the 052 grant on
   `patch_cycle`: re-run `supabase/roles/bosun_sync.sql` on the owner
-  connection of the project once (it is idempotent; it also rotates
-  the password — pass the one you want to keep).
+  connection of the project once (it is idempotent; it also sets the
+  password — pass the current one, taken from `SYNC_DATABASE_URL`, and
+  nothing rotates). The pooler may refuse the role for a minute after.
 - `UEX_API_TOKEN` — the same token the workflows use. Optional.
 - `SENTRY_DSN` — the Bosun project's DSN; notices arrive with
   environment `daemon`. Optional (log only without it).
