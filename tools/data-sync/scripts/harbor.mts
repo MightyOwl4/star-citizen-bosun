@@ -173,15 +173,17 @@ process.on('unhandledRejection', (e) => void crash('unhandled rejection', e));
 process.on('SIGTERM', () => void stop('SIGTERM'));
 process.on('SIGINT', () => void stop('SIGINT'));
 
-log(`up — watch ${pace.watchMin} min (${pace.watchRcMin} near a release), uex ${pace.uexMin} min, sync ${pace.syncHours} h` +
+// which release this is, as the self-update stamps it (HARBOR_REV)
+const rev = process.env.HARBOR_REV?.trim() || null;
+log(`up${rev ? ` (${rev})` : ''} — watch ${pace.watchMin} min (${pace.watchRcMin} near a release), uex ${pace.uexMin} min, sync ${pace.syncHours} h` +
   `${process.env.SENTRY_DSN ? '' : ' · no SENTRY_DSN: notices go to the log only'}` +
   `${process.env.UEX_API_TOKEN ? '' : ' · no UEX_API_TOKEN: the second opinion is off'}`);
 // said on every start: a deploy shows as one event, a crash loop as many
 void reporter.say({
   level: 'info',
   key: 'up',
-  message: 'harbor is up',
-  extra: { pace, sentry: Boolean(process.env.SENTRY_DSN), uex: Boolean(process.env.UEX_API_TOKEN) },
+  message: rev ? `harbor is up (${rev})` : 'harbor is up',
+  extra: { rev, pace, sentry: Boolean(process.env.SENTRY_DSN), uex: Boolean(process.env.UEX_API_TOKEN) },
 });
 void heartbeatTick();
 void watchTick();

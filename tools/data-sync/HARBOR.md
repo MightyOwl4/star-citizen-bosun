@@ -132,12 +132,64 @@ One tick by hand, without waiting:
 docker compose -f docker-compose.harbor.yml exec harbor npx tsx scripts/patch-watch.mts
 ```
 
-## 6. Update
+## 6. Updates — the box keeps itself current
+
+Three layers, each on its own timer. Nothing reaches into the box:
+it pulls, with the read-only deploy key it already has.
+
+| Layer | What | When |
+|---|---|---|
+| Bosun's code | `bin/harbor-update.sh` moves the checkout to the newest `web-*` tag and rebuilds if `tools/data-sync` or `shared` changed | hourly |
+| Base image | the same script rebuilds with a fresh `node` image | weekly |
+| The OS | `dnf upgrade --security --releasever=latest` | Mondays 04:00 UTC |
+
+**It follows releases, never `main`.** What runs on the box is what
+was last released, so the release (pull request, green CI —
+`RELEASING.md`) is the review. A web release reaches the box within
+the hour; a release that does not touch the box's code moves the
+checkout and restarts nothing.
+
+The rules the script keeps: never backwards; never over local changes
+in the checkout (it says so once a day); build first and switch
+second, so a failed build leaves the running container alone and puts
+the checkout back.
+
+**How you know.** Every start says which release it is:
+`harbor is up (web-0.21.0-0-g0f3e423)` — the tag, the commits past it,
+the commit. A failed update is an error notice (`harbor update to …
+failed`), repeated hourly until it works. A pending reboot after an OS
+update is a warning once a day; the reboot is yours (`sudo reboot` —
+the daemon comes back by itself).
+
+Install once (as `ec2-user`, after the checkout holds this script):
 
 ```sh
-cd ~/bosun && git pull
+cd ~/bosun/tools/data-sync
+sudo cp harbor/bosun-harbor-*.service harbor/bosun-harbor-*.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now bosun-harbor-update.timer bosun-harbor-os.timer
+```
+
+Look, run, pause:
+
+```sh
+systemctl list-timers 'bosun-harbor-*'            # when each runs next
+journalctl -u bosun-harbor-update -n 30            # what the last runs did
+bin/harbor-update.sh --dry-run                     # what it would do now
+bin/harbor-update.sh                               # do it now (same rules)
+bin/harbor-update.sh --force                       # rebuild and restart regardless
+sudo systemctl disable --now bosun-harbor-update.timer   # pause self-update
+```
+
+The unit files are copies: after a release that changes them, copy
+them again and `daemon-reload`.
+
+By hand, the old way, when the timer is paused (this leaves the
+checkout wherever you put it — the script will not move it backwards):
+
+```sh
+cd ~/bosun && git fetch --tags && git checkout --detach web-X.Y.Z
 cd tools/data-sync && docker compose -f docker-compose.harbor.yml up -d --build
-docker image prune -f
 ```
 
 ## 7. When something is wrong
@@ -151,7 +203,10 @@ docker image prune -f
 | `harbor: game-data sync failed 3 times in a row` | wiki or DB trouble | `logs`, then `npm run sync` by hand |
 | `harbor: uex poll failed 3 times in a row` | UEX down or the token expired | check the token; the forum watch is unaffected |
 | `harbor crashed (…)` | error: a bug outside any job; the process exited and Docker restarted it | read the stack in the event; many of these in a row = a crash loop |
-| `harbor is up` | info: the process started (a deploy, a reboot, or after a crash) | nothing, unless you did not expect it |
+| `harbor is up (<release>)` | info: the process started (an update, a reboot, or after a crash) | nothing, unless you did not expect it |
+| `harbor update to … failed` | error: the hourly self-update could not build or start the new release; the previous one keeps running | `journalctl -u bosun-harbor-update`, then `bin/harbor-update.sh` by hand |
+| `harbor update skipped: … local changes` | someone edited files in the box's checkout | `git status` on the box; restore or commit elsewhere |
+| `harbor box needs a reboot` | an OS update is waiting for one | `sudo reboot` at a quiet moment |
 
 **A dead box** sends nothing, so it is caught by absence: every 10
 minutes the daemon checks in to the Sentry cron monitor `bosun-harbor`

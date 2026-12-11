@@ -1,0 +1,13 @@
+# The harbor box updates itself to the newest release (HARBOR.md §6).
+[Unit]
+Description=Bosun harbor: move to the newest release and rebuild if needed
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ec2-user
+ExecStart=/home/ec2-user/bosun/tools/data-sync/bin/harbor-update.sh
+# a build on a t4g.micro takes a few minutes; never let one hang forever
+TimeoutStartSec=30min
+Nice=10

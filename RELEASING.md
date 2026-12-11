@@ -62,10 +62,14 @@ a dev → main pull request. Nobody pushes `main` or `release` directly.
 - `main` has commits `dev` lacks.
 - A migration is destructive, or not yet on dev's database.
 - The notes would have to describe something unfinished.
-- Anything about the box (`tools/data-sync/HARBOR.md`): a release does
-  not update it. That is a separate, owner-run step.
+- Anything done ON the box (`tools/data-sync/HARBOR.md`): commands
+  there are the owner's to run.
 
-## After a web release that changes the box's code
+## The harbor box follows web releases
 
-The harbor box runs `main`. If `tools/data-sync` changed, the owner
-updates it (HARBOR.md §6); the release does not.
+The box moves itself to the newest `web-*` tag within the hour and
+rebuilds when `tools/data-sync` or `shared` changed (HARBOR.md §6). So
+a web release IS the box's deploy: when a release changes that code,
+say so in the pull request, and after the release check that the
+`harbor is up (web-X.Y.Z-0-g…)` notice arrived and the heartbeat is
+still green.

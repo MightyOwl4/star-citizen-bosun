@@ -11,6 +11,9 @@ services:
       dockerfile: tools/data-sync/Dockerfile.harbor
     restart: always
     env_file: .env.harbor
+    environment:
+      # which release this is — set by bin/harbor-update.sh at `up`
+      HARBOR_REV: ${HARBOR_REV:-}
     init: true
     stop_grace_period: 30s
     read_only: true

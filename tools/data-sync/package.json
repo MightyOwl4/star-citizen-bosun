@@ -13,6 +13,7 @@
     "patch-watch": "tsx scripts/patch-watch.mts",
     "harbor": "tsx scripts/harbor.mts",
     "harbor:test-notice": "tsx scripts/harbor-test-notice.mts",
+    "harbor:notice": "tsx scripts/harbor-notice.mts",
     "migrate": "tsx scripts/apply-migrations.mts",
     "polyfill:images": "tsx scripts/polyfill-images.mts",
     "test": "vitest",
