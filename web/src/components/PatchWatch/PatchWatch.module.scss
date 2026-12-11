@@ -5,13 +5,14 @@
 // the viewport while the page scrolls, and comes to rest ABOVE the
 // footer when that scrolls in — a fixed dock sat on the footer's text.
 // The dock itself has no height, so it takes no room in the page. The
-// pill is the fleet's component pill at about twice the size: the ring
+// pill is the fleet's component pill at about one and a half times
+// the size (the help button's 34px): the ring
 // with the tab tucked under its right side. --ink is the stage colour.
 .dock {
   --ink: var(--text-secondary);
-  --ring: 44px;
-  --tab: 36px;
-  --tuck: 12px;
+  --ring: 34px;
+  --tab: 28px;
+  --tuck: 9px;
 
   position: sticky;
   z-index: 30;
@@ -55,11 +56,11 @@
   display: inline-flex;
   flex-direction: column;
   justify-content: center;
-  gap: 3px;
+  gap: 2px;
   box-sizing: border-box;
   height: var(--tab);
   margin-left: calc(-1 * var(--tuck));
-  padding: 0 14px 0 calc(var(--tuck) + 8px);
+  padding: 0 11px 0 calc(var(--tuck) + 6px);
   border: 1px solid color-mix(in srgb, var(--ink) 40%, transparent);
   border-left: 0;
   border-radius: 0 999px 999px 0;
@@ -69,13 +70,13 @@
 
 .version {
   font-family: var(--font-mono);
-  font-size: 0.95rem;
+  font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.03em;
 }
 
 .stage {
-  font-size: 0.6rem;
+  font-size: 0.5rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   opacity: 0.8;
