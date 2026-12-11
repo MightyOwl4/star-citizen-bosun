@@ -1,0 +1,73 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import { beforeEach, expect, it, vi } from 'vitest';
+
+const state = vi.hoisted(() => ({
+  session: null as null | { user: { id: string; email: string; user_metadata: Record<string, unknown> } },
+  signOut: vi.fn(),
+}));
+vi.mock('@/lib/auth', async (orig) => ({
+  ...(await orig<typeof import('@/lib/auth')>()),
+  useAuth: () => ({ session: state.session, loading: false, signOut: state.signOut }),
+}));
+vi.mock('@/components/ProviderButton/ProviderButton', () => ({
+  ProviderButtons: () => <button>Continue with Discord</button>,
+}));
+
+import { AuthMenu, monogram } from '@/components/AuthMenu/AuthMenu';
+
+const show = (at = '/') =>
+  render(
+    <MemoryRouter initialEntries={[at]}>
+      <AuthMenu />
+    </MemoryRouter>,
+  );
+
+beforeEach(() => {
+  state.session = { user: { id: 'u-1', email: 'owl@example.com', user_metadata: { full_name: 'mighty owl' } } };
+  state.signOut.mockClear();
+});
+
+it('the monogram is the first letter or digit, never punctuation', () => {
+  expect(monogram('mighty owl')).toBe('M');
+  expect(monogram('_x_owl')).toBe('X');
+  expect(monogram('42nd')).toBe('4');
+  expect(monogram('…')).toBe('?');
+});
+
+it('signed in: one button holds the handle, Settings, the theme and sign out', () => {
+  show();
+  const button = screen.getByRole('button', { name: 'account: mighty owl' });
+  expect(button).toHaveTextContent('M');
+  expect(button).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(button);
+  expect(button).toHaveAttribute('aria-expanded', 'true');
+  expect(screen.getByText('mighty owl')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
+  expect(screen.getByTitle('Color theme')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+  expect(state.signOut).toHaveBeenCalledOnce();
+});
+
+it('choosing Settings closes the menu and tells the bar', () => {
+  const onNavigate = vi.fn();
+  render(
+    <MemoryRouter>
+      <AuthMenu onNavigate={onNavigate} />
+    </MemoryRouter>,
+  );
+  const button = screen.getByRole('button', { name: /account:/ });
+  fireEvent.click(button);
+  fireEvent.click(screen.getByRole('link', { name: 'Settings' }));
+  expect(onNavigate).toHaveBeenCalledOnce();
+  expect(button).toHaveAttribute('aria-expanded', 'false');
+});
+
+it('signed out: Sign in opens the providers, and the theme is still within reach', () => {
+  state.session = null;
+  show();
+  expect(screen.queryByRole('link', { name: 'Settings' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+  expect(screen.getByRole('button', { name: 'Continue with Discord' })).toBeInTheDocument();
+  expect(screen.getByTitle('Color theme')).toBeInTheDocument();
+});

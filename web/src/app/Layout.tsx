@@ -4,12 +4,11 @@ import { setRoute } from '@/lib/report';
 import { rememberSection } from '@/lib/sectionMemory';
 import { AuthMenu } from '@/components/AuthMenu/AuthMenu';
 import { useAuth } from '@/lib/auth';
-import { AnvilIcon, BackpackIcon, GearIcon, OrgIcon, ScalesIcon, ShipIcon, StarIcon, StorageIcon } from '@/components/Icons/Icons';
+import { AnvilIcon, BackpackIcon, OrgIcon, ScalesIcon, ShipIcon, StarIcon, StorageIcon } from '@/components/Icons/Icons';
 import { OrgNoticeBadge } from '@/app/OrgNoticeBadge';
 import { Logo } from '@/components/Logo/Logo';
 import { PatchBanner } from '@/components/PatchBanner/PatchBanner';
 import { PatchWatch } from '@/components/PatchWatch/PatchWatch';
-import { ThemeSwitcher } from '@/components/ThemeSwitcher/ThemeSwitcher';
 import { UpdateBanner } from '@/components/UpdateBanner/UpdateBanner';
 import { VersionSelector } from '@/components/VersionSelector/VersionSelector';
 import styles from './Layout.module.scss';
@@ -98,19 +97,10 @@ export function Layout() {
               Orgs
               {session !== null && <OrgNoticeBadge />}
             </NavLink>
-            {/* account-scoped page — pointless (and subjectively
-                buggy-looking) while signed out */}
-            {session !== null && (
-              <NavLink to="/settings" className={link} onClick={close}>
-                <GearIcon size={20} />
-                Settings
-              </NavLink>
-            )}
           </nav>
           <div className={styles.spacer} />
-          <ThemeSwitcher />
           <VersionSelector />
-          <AuthMenu />
+          <AuthMenu onNavigate={close} />
         </div>
       </header>
       <UpdateBanner />

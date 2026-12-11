@@ -4,21 +4,89 @@
   position: relative;
   display: inline-flex;
   align-items: center;
+}
+
+// the monogram: a letter in a ring, the bar's one account control
+.avatar,
+.avatarActive {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--bg-raised);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+
+  &:hover,
+  &[aria-expanded='true'] {
+    border-color: var(--accent);
+  }
+}
+
+// on Settings the ring is lit, as the nav link's underline was
+.avatarActive {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--bg);
+}
+
+.signInBtn {
+  @include mixins.btn-ghost;
+}
+
+.menu,
+.menuOpen {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  z-index: 30;
+  flex-direction: column;
+  align-items: stretch;
   gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-1);
+  min-width: 220px;
+}
+
+.menu {
+  display: none;
+}
+
+.menuOpen {
+  display: flex;
 }
 
 .handle {
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--border);
   font-family: var(--font-mono);
   font-size: 0.8rem;
   color: var(--accent);
+  overflow-wrap: anywhere;
 }
 
-.linkBtn {
-  background: transparent;
+.item,
+.itemActive {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: var(--space-1) 0;
   border: 0;
+  background: transparent;
   color: var(--text-secondary);
-  font-size: 0.75rem;
-  font-family: var(--font-mono);
+  font: inherit;
+  font-size: 0.95rem;
+  text-align: left;
+  text-decoration: none;
   cursor: pointer;
 
   &:hover {
@@ -26,33 +94,33 @@
   }
 }
 
-.signInBtn {
-  @include mixins.btn-ghost;
+.itemActive {
+  color: var(--accent);
+  font-weight: 600;
 }
 
-.menu {
-  position: absolute;
-  top: calc(100% + var(--space-2));
-  right: 0;
-  z-index: 30;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  background: var(--bg-raised);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-1);
-  min-width: 200px;
-}
+// in the burger panel: no popup inside a popup — the trigger goes and
+// the rows sit in the panel itself
+@media (max-width: mixins.$narrow) {
+  .wrap {
+    display: block;
+  }
 
-.providerBtn {
-  @include mixins.btn-primary;
+  .avatar,
+  .avatarActive,
+  .signInBtn {
+    display: none;
+  }
 
-  white-space: nowrap;
-}
-
-.error {
-  color: var(--danger);
-  font-size: 0.8rem;
-  max-width: 220px;
+  .menu,
+  .menuOpen {
+    position: static;
+    display: flex;
+    min-width: 0;
+    padding: var(--space-3) 0 0;
+    border: 0;
+    border-top: 1px solid var(--border);
+    border-radius: 0;
+    background: transparent;
+  }
 }
