@@ -1,0 +1,14 @@
+# Security updates for the OS (HARBOR.md §6). Amazon Linux 2023 pins
+# its repositories to the release the instance booted with, so fixes
+# only arrive when the newer release is asked for by name. A reboot is
+# never taken here: the hourly update check says when one is pending.
+[Unit]
+Description=Bosun harbor: OS security updates
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/dnf -y upgrade --security --releasever=latest
+TimeoutStartSec=30min
+Nice=10

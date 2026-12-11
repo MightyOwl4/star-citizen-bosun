@@ -1,0 +1,10 @@
+[Unit]
+Description=Bosun harbor: weekly OS security updates
+
+[Timer]
+OnCalendar=Mon 04:00 UTC
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
