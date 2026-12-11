@@ -3,12 +3,17 @@ import { MemoryRouter } from 'react-router';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
+  theme: 'nightshade',
+  setTheme: vi.fn(),
   session: null as null | { user: { id: string; email: string; user_metadata: Record<string, unknown> } },
   signOut: vi.fn(),
 }));
 vi.mock('@/lib/auth', async (orig) => ({
   ...(await orig<typeof import('@/lib/auth')>()),
   useAuth: () => ({ session: state.session, loading: false, signOut: state.signOut }),
+}));
+vi.mock('@/hooks/useTheme', () => ({
+  useTheme: () => ({ theme: state.theme, setTheme: state.setTheme }),
 }));
 vi.mock('@/components/ProviderButton/ProviderButton', () => ({
   ProviderButtons: () => <button>Continue with Discord</button>,
@@ -26,6 +31,7 @@ const show = (at = '/') =>
 beforeEach(() => {
   state.session = { user: { id: 'u-1', email: 'owl@example.com', user_metadata: { full_name: 'mighty owl' } } };
   state.signOut.mockClear();
+  state.setTheme.mockClear();
 });
 
 it('the monogram is the first letter or digit, never punctuation', () => {
@@ -35,7 +41,7 @@ it('the monogram is the first letter or digit, never punctuation', () => {
   expect(monogram('…')).toBe('?');
 });
 
-it('signed in: one button holds the handle, Settings, the theme and sign out', () => {
+it('signed in: one button holds the handle, Settings, Theme and sign out', () => {
   show();
   const button = screen.getByRole('button', { name: 'account: mighty owl' });
   expect(button).toHaveTextContent('M');
@@ -44,7 +50,7 @@ it('signed in: one button holds the handle, Settings, the theme and sign out', (
   expect(button).toHaveAttribute('aria-expanded', 'true');
   expect(screen.getByText('mighty owl')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
-  expect(screen.getByTitle('Color theme')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /Theme/ })).toHaveTextContent('Nightshade');
   fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
   expect(state.signOut).toHaveBeenCalledOnce();
 });
@@ -69,5 +75,20 @@ it('signed out: Sign in opens the providers, and the theme is still within reach
   expect(screen.queryByRole('link', { name: 'Settings' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
   expect(screen.getByRole('button', { name: 'Continue with Discord' })).toBeInTheDocument();
-  expect(screen.getByTitle('Color theme')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /Theme/ })).toBeInTheDocument();
+});
+
+it('Theme opens the theme dialog: four previews, a click wears one, Escape closes', () => {
+  show();
+  fireEvent.click(screen.getByRole('button', { name: /account:/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Theme/ }));
+  const dialog = screen.getByRole('dialog', { name: 'Theme' });
+  const options = screen.getAllByRole('radio');
+  expect(options.map((o) => o.getAttribute('data-theme'))).toEqual(['onyx', 'nightshade', 'dune', 'sand']);
+  expect(screen.getByRole('radio', { name: /Nightshade/ })).toHaveAttribute('aria-checked', 'true');
+  fireEvent.click(screen.getByRole('radio', { name: /Sand/ }));
+  expect(state.setTheme).toHaveBeenCalledWith('sand');
+  expect(dialog).toBeInTheDocument(); // stays open to compare
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(screen.queryByRole('dialog')).toBeNull();
 });

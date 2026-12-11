@@ -120,6 +120,20 @@ export function GearIcon({ size = 24, className }: IconProps) {
   );
 }
 
+/** Palette — the theme (and, one day, the theme builder). */
+export function PaletteIcon({ size = 24, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden className={className}>
+      <g {...strokeProps}>
+        <path d="M50,16 C28,16 12,31 12,50 C12,69 28,84 47,84 C56,84 58,77 54,71 C50,64 54,57 63,57 L72,57 C81,57 88,51 88,43 C88,28 71,16 50,16 Z" />
+        <circle cx="33" cy="47" r="4" />
+        <circle cx="46" cy="33" r="4" />
+        <circle cx="64" cy="35" r="4" />
+      </g>
+    </svg>
+  );
+}
+
 /** Warning — the patch banner's attention lead. */
 export function WarnTriangleIcon({ size = 24, className }: IconProps) {
   return (

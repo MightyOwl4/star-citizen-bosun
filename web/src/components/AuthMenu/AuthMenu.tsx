@@ -2,8 +2,8 @@
  * The account menu (feature 006; one menu since 2026-12-11): a single
  * button at the end of the bar — the account's monogram when signed
  * in, "Sign in" when not — opening everything that is about the
- * person rather than the place: who you are, Settings, the theme,
- * sign out (or the provider buttons). It took Settings, the theme
+ * person rather than the place: who you are, Settings, Theme (which
+ * opens the theme dialog), sign out (or the provider buttons). It took Settings, the theme
  * picker, the handle and "sign out" off the bar, which had grown past
  * 1600px.
  *
@@ -15,9 +15,11 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation } from 'react-router';
-import { GearIcon } from '@/components/Icons/Icons';
+import { GearIcon, PaletteIcon } from '@/components/Icons/Icons';
 import { ProviderButtons } from '@/components/ProviderButton/ProviderButton';
-import { ThemeSwitcher } from '@/components/ThemeSwitcher/ThemeSwitcher';
+import { ThemeDialog } from '@/components/ThemeDialog/ThemeDialog';
+import { useTheme } from '@/hooks/useTheme';
+import { THEMES } from '@/lib/theme';
 import { displayHandle, useAuth } from '@/lib/auth';
 import styles from './AuthMenu.module.scss';
 
@@ -31,6 +33,8 @@ export function AuthMenu({ onNavigate }: { onNavigate?: () => void }) {
   const { session, loading, signOut } = useAuth();
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
+  const [theming, setTheming] = useState(false);
+  const { theme } = useTheme();
   const wrapRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -53,6 +57,19 @@ export function AuthMenu({ onNavigate }: { onNavigate?: () => void }) {
 
   const handle = session ? displayHandle(session) : null;
   const onSettings = pathname.startsWith('/settings');
+  const themeRow = (
+    <button
+      className={styles.item}
+      onClick={() => {
+        setOpen(false);
+        setTheming(true);
+      }}
+    >
+      <PaletteIcon size={18} />
+      Theme
+      <span className={styles.value}>{THEMES.find((t) => t.id === theme)?.label}</span>
+    </button>
+  );
 
   return (
     <div className={styles.wrap} ref={wrapRef}>
@@ -94,7 +111,7 @@ export function AuthMenu({ onNavigate }: { onNavigate?: () => void }) {
               <GearIcon size={18} />
               Settings
             </NavLink>
-            <ThemeSwitcher />
+            {themeRow}
             <button
               className={`${styles.item} ${styles.signOut}`}
               onClick={() => {
@@ -108,10 +125,11 @@ export function AuthMenu({ onNavigate }: { onNavigate?: () => void }) {
         ) : (
           <>
             <ProviderButtons />
-            <ThemeSwitcher />
+            {themeRow}
           </>
         )}
       </div>
+      {theming && <ThemeDialog onClose={() => setTheming(false)} />}
     </div>
   );
 }

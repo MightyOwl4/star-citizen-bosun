@@ -1,0 +1,116 @@
+@use '../../styles/mixins';
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 55%);
+}
+
+.dialog {
+  @include mixins.panel;
+
+  width: min(560px, 92vw);
+  max-height: 85vh;
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.title {
+  font-size: 0.95rem;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-3);
+}
+
+// a preview: every colour below resolves inside the card's own
+// data-theme, so each card is a small piece of that theme
+.card,
+.cardOn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 2px solid var(--border);
+  border-radius: var(--radius-2);
+  background: var(--bg);
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--text-secondary);
+  }
+}
+
+.cardOn {
+  border-color: var(--accent);
+}
+
+.name {
+  font-weight: 600;
+}
+
+.sample {
+  display: block;
+}
+
+.panel {
+  display: block;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-1);
+  background: var(--bg-raised);
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+
+.accent {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.swatches {
+  display: flex;
+  gap: 6px;
+
+  i {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+  }
+}
+
+.swAccent {
+  background: var(--accent);
+}
+
+.swText {
+  background: var(--text-primary);
+}
+
+.swSuccess {
+  background: var(--success);
+}
+
+.swDanger {
+  background: var(--danger);
+}
+
+.foot {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.close {
+  @include mixins.btn-ghost;
+}

@@ -31,10 +31,10 @@
 }
 
 // on Settings the ring is lit, as the nav link's underline was
+// (a ring, not a fill: --accent is never a fill colour)
 .avatarActive {
   border-color: var(--accent);
-  background: var(--accent);
-  color: var(--bg);
+  box-shadow: 0 0 0 1px var(--accent);
 }
 
 .signInBtn {
@@ -97,6 +97,15 @@
 .itemActive {
   color: var(--accent);
   font-weight: 600;
+}
+
+// what a row is currently set to ("Theme … Nightshade"), at its far end
+.value {
+  margin-inline-start: auto;
+  padding-inline-start: var(--space-3);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  opacity: 0.8;
 }
 
 // leaving is set apart from the settings above it, by the same rule
