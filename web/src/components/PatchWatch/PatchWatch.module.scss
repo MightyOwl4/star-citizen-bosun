@@ -11,7 +11,7 @@
 .dock {
   --ink: var(--text-secondary);
   --ring: 34px;
-  --tab: 28px;
+  --tab: 31px;
   --tuck: 9px;
 
   position: sticky;
@@ -76,7 +76,7 @@
 }
 
 .stage {
-  font-size: 0.5rem;
+  font-size: 0.6rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   opacity: 0.8;
