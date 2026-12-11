@@ -1,7 +1,10 @@
 @use '../../styles/mixins';
 
-// docked like the page help button, in the one corner nothing else
-// uses (help defaults top-right, the footer's links sit right). The
+// docked bottom-left like the page help button, but sticky instead of
+// fixed: it sits between the page and the footer, rides the bottom of
+// the viewport while the page scrolls, and comes to rest ABOVE the
+// footer when that scrolls in — a fixed dock sat on the footer's text.
+// The dock itself has no height, so it takes no room in the page. The
 // pill is the fleet's component pill at about twice the size: the ring
 // with the tab tucked under its right side. --ink is the stage colour.
 .dock {
@@ -10,14 +13,19 @@
   --tab: 36px;
   --tuck: 12px;
 
-  position: fixed;
+  position: sticky;
   z-index: 30;
-  left: 10px;
-  bottom: 10px;
+  bottom: 0;
+  align-self: flex-start;
+  width: 0;
+  height: 0;
   color: var(--ink);
 }
 
 .pill {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
   display: inline-flex;
   align-items: center;
   padding: 0;
@@ -26,6 +34,7 @@
   color: inherit;
   cursor: pointer;
   line-height: 1;
+  white-space: nowrap;
 
   &:hover .tab {
     border-color: var(--ink);
@@ -91,8 +100,8 @@
   @include mixins.panel;
 
   position: absolute;
-  left: 0;
-  bottom: calc(var(--ring) + 8px);
+  left: 10px;
+  bottom: calc(var(--ring) + 18px);
   width: min(38ch, 80vw);
   display: grid;
   gap: var(--space-2);

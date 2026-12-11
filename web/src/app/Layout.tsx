@@ -115,10 +115,10 @@ export function Layout() {
       </header>
       <UpdateBanner />
       <PatchBanner />
-      <PatchWatch />
       <main className={styles.main}>
         <Outlet />
       </main>
+      <PatchWatch />
       <footer className={styles.footer}>
         <span className={styles.footerNote}>
           Bosun&rsquo;s way of viewing things is{' '}
