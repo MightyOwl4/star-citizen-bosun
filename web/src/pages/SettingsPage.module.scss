@@ -61,6 +61,13 @@
   font-size: 0.82rem;
 }
 
+// the "Coming" line under the Patch day row: its own paragraph, not a
+// third line of the hint above (two classes: it must outrank the
+// line's own margin reset)
+.card .cycle {
+  margin-top: var(--space-2);
+}
+
 // ---- integrations ----
 .integRow {
   display: flex;
