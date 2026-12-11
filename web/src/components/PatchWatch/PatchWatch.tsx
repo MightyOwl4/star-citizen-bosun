@@ -1,7 +1,8 @@
 /**
  * The patch watch (052): a docked widget saying a patch is on its way.
- * Binoculars in a ring, the patch number on the tab beside it — the
- * fleet's component pill, larger. The ring is a gauge of how far along
+ * A ship's bell hanging in a ring — the bell that warns the crew to
+ * make ready — with the patch number on the tab beside it: the fleet's
+ * component pill, larger. The ring is a gauge of how far along
  * CIG's own cycle the patch is (Evocati → waves → all waves → release
  * candidate): a stage, never a date. A click opens what the watch
  * knows, with a link to CIG's notes. Absent when nothing is coming and
@@ -15,14 +16,10 @@ import styles from './PatchWatch.module.scss';
 const RING_R = 11.1;
 const RING_C = 2 * Math.PI * RING_R;
 
-// drawn for Bosun: two barrels over two lenses, a bridge between
-const BINOCULARS = [
-  'M7,15.5 m-3.5,0 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0',
-  'M17,15.5 m-3.5,0 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0',
-  'M3.7,14.2 L6,5.5 H9.4 L10.4,14.4',
-  'M20.3,14.2 L18,5.5 H14.6 L13.6,14.4',
-  'M10.3,10.5 H13.7',
-];
+// drawn for Bosun, in the ring's own 24-box: the bell hangs from the
+// top of the ring; a separate lip band and a lanyard make it a ship's
+// bell rather than the notification bell every app has
+const BELL_BODY = 'M9.6,6.4 Q12,3.6 14.4,6.4 C14.7,9.8 15.4,11.6 17.2,13.2 H6.8 C8.6,11.6 9.3,9.8 9.6,6.4 Z';
 
 export function PatchWatch() {
   const { data: feed } = usePuVersions();
@@ -82,7 +79,7 @@ export function PatchWatch() {
           aria-hidden
           fill="none"
           stroke="currentColor"
-          strokeWidth={1.8}
+          strokeWidth={1.6}
           strokeLinecap="round"
           strokeLinejoin="round"
         >
@@ -95,11 +92,11 @@ export function PatchWatch() {
             strokeDasharray={`${RING_C * stage.progress} ${RING_C}`}
             transform="rotate(-90 12 12)"
           />
-          <g transform="translate(12 12) scale(0.6) translate(-12 -12)">
-            {BINOCULARS.map((d, i) => (
-              <path key={i} d={d} />
-            ))}
-          </g>
+          <path d="M12,1 V4.4" />
+          <path d={BELL_BODY} fill="currentColor" />
+          <path d="M5.4,15.4 H18.6" strokeWidth={2.2} />
+          <path d="M12,16.4 V19.6" />
+          <circle cx="12" cy="20" r="1" fill="currentColor" stroke="none" />
         </svg>
         <span className={styles.tab}>
           <span className={styles.version}>{row.version}</span>
