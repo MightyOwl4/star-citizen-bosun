@@ -1,6 +1,7 @@
 /**
- * Patch hooks (016): the feed (LIVE/PTU versions polled hourly into
- * pu_versions by the pu-version workflow) and the roll (the
+ * Patch hooks (016): the feed (LIVE versions in pu_versions — written
+ * within minutes of a release by the patch watch on the box, 052, with
+ * the pu-version workflow as the slow safety net) and the roll (the
  * roll_patch() transaction). The feed is advisory only — the wizard
  * works without it, so failures and staleness stay silent.
  */
@@ -9,6 +10,9 @@ import { supabase } from '@/lib/supabase/client';
 import { withChannel } from '@/lib/api/channel';
 import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
+import type { PatchCycleRow } from '@/lib/patchCycle';
+
+const FEED_FRESH_MS = 15 * 60_000;
 
 export interface PuVersionRow {
   /** the short LIVE version ("4.10") */
@@ -27,7 +31,10 @@ export interface PuVersions {
 export function usePuVersions() {
   return useQuery({
     queryKey: queryKeys.puVersions,
-    staleTime: 15 * 60_000,
+    staleTime: FEED_FRESH_MS,
+    // an open tab learns of a release without a reload (052: the box
+    // knows within ~10 minutes; this keeps the whole path under 30)
+    refetchInterval: FEED_FRESH_MS,
     queryFn: async (): Promise<PuVersions> => {
       const { data, error } = await supabase
         .from('pu_versions')
@@ -36,6 +43,26 @@ export function usePuVersions() {
       if (error) throw new Error(error.message);
       const history = (data ?? []) as PuVersionRow[];
       return { current: history[0] ?? null, history };
+    },
+  });
+}
+
+/** CIG's patch calendar (052): what is in PTU, for whom, any release
+ * candidate, and the release notes' persistence line. Advisory like
+ * the feed: an error or an empty table shows nothing. */
+export function usePatchCycle() {
+  return useQuery({
+    queryKey: queryKeys.patchCycle,
+    staleTime: FEED_FRESH_MS,
+    refetchInterval: FEED_FRESH_MS,
+    queryFn: async (): Promise<PatchCycleRow[]> => {
+      const { data, error } = await supabase
+        .from('patch_cycle')
+        .select(
+          'version_key, version, channel, audience, rc, build, builds, ptu_since, rc_since, thread_url, live_thread_url, released_at, ltp',
+        );
+      if (error) throw new Error(error.message);
+      return (data ?? []) as PatchCycleRow[];
     },
   });
 }

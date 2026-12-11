@@ -750,7 +750,11 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
 
     def remember() -> None:
         g = dialog.geometry()
-        save_geometry("boxes", Geometry(g.width(), g.height(), g.x(), g.y()))
+        # position = the FRAME's corner, which is what move() restores;
+        # geometry()'s x/y is the client area, a title bar lower — saved
+        # that way the window crept down on every open
+        at = dialog.pos()
+        save_geometry("boxes", Geometry(g.width(), g.height(), at.x(), at.y()))
 
     dialog.finished.connect(lambda _code: remember())
     QTimer.singleShot(0, lambda: (dialog.raise_(), dialog.activateWindow()))

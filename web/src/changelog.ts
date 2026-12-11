@@ -24,6 +24,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.20.1',
+    date: '2026-12-10',
+    sections: [
+      {
+        items: [
+          'Selling or loading "all of it" from a partly boxed row works again. Where the boxes on record describe only part of a row (7.1 of 12.51 SCU, say), clicking the stock number sent those boxes along with the whole amount and the sale was refused. The full amount of such a row now goes by quantity; a row whose boxes are the whole of it still goes by box.',
+          'Housekeeping: dependencies brought up to date, with the security fixes among them.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.20.0',
     date: '2026-12-10',
     title: 'Suits stay together',

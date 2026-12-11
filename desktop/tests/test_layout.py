@@ -159,3 +159,21 @@ def test_conflicting_order_anchors_resolved_by_confidence():
     panels = [_panel(2, conf=0.95), _panel(1, conf=0.6)]
     infer_missing_order_numbers(panels)
     assert [p.order_no.value for p in panels] == [2, 3]
+
+
+def test_a_clipped_yield_label_still_ends_the_rows():
+    # the footer label read as "ELD": the unit on its line marks the
+    # footer, so the total and the keypad strip never become materials
+    words = [w for w in icarus_words() if not (w.cy > 390 and w.cy < 420)]
+    footer_y = 408
+    words += [
+        word("ELD", 620, footer_y - 8, 24, 16),
+        word("5.58", 800, footer_y - 8, 40, 16),
+        word("cscu", 850, footer_y - 8, 40, 16),
+        word("08-08", 620, footer_y + 200, 40, 14),
+        word("AD-CE", 700, footer_y + 200, 40, 14),
+        word("41", 760, footer_y + 200, 20, 14),
+    ]
+    panel = reconstruct(words, img_width=1100, img_height=900).panels[0]
+    assert [r.material.raw for r in panel.rows] == ["TUNGSTEN", "TUNGSTEN"]
+    assert panel.total_yield_cscu.raw == "5.58"

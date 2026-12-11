@@ -69,6 +69,10 @@ grant select, insert, update, delete on table
   terminal_commodity_prices
 to bosun_sync;
 
+-- patch watch (052): the box keeps CIG's patch cycle (and declares
+-- releases through the pu_versions grant below).
+grant select, insert, update on table patch_cycle to bosun_sync;
+
 -- The patch feed (pu-version.yml) appends newly-seen LIVE versions;
 -- nothing ever updates or deletes rows, so the grant says exactly that.
 grant select, insert on table pu_versions to bosun_sync;

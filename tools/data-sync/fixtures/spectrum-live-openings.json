@@ -1,0 +1,509 @@
+{
+ "fetched": "2026-12-10",
+ "threads": [
+  {
+   "id": "576959",
+   "slug": "star-citizen-alpha-4-10-3-live-release-notes",
+   "subject": "Star Citizen Alpha 4.10.3 LIVE Release Notes",
+   "content_blocks": [
+    {
+     "type": "text",
+     "data": {
+      "blocks": [
+       {
+        "text": "Star Citizen Alpha Patch 4.10.3 LIVE"
+       },
+       {
+        "text": "Alpha Patch 4.10.3 has now been released onto the LIVE Environment! Launcher should now show: VERSION 4.10.3-LIVE.12650677."
+       },
+       {
+        "text": "Important Build Info"
+       },
+       {
+        "text": "Long Term Persistence: Preserved"
+       },
+       {
+        "text": "Starting aUEC: 20,000"
+       },
+       {
+        "text": ""
+       },
+       {
+        "text": "This Spectrum post is an abridged version of the notes. For the full in-depth details, please visit the main notes at the link below!"
+       },
+       {
+        "text": "Star Citizen Alpha 4.10.3 LIVE Release Notes"
+       },
+       {
+        "text": ""
+       },
+       {
+        "text": ""
+       },
+       {
+        "text": "Features and Gameplay"
+       },
+       {
+        "text": "Gameplay"
+       },
+       {
+        "text": "► Intergalactic Aerospace Expo"
+       },
+       {
+        "text": "► New Missions: InterSec Defense Solutions"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "572728",
+   "slug": "star-citizen-alpha-4-10-2-live-release-notes",
+   "subject": "Star Citizen Alpha 4.10.2 LIVE Release Notes",
+   "content_blocks": [
+    {
+     "type": "text",
+     "data": {
+      "blocks": [
+       {
+        "text": "Star Citizen Alpha Patch 4.10.2 LIVE"
+       },
+       {
+        "text": "Alpha Patch 4.10.2 has now been released onto the LIVE Environment! Launcher should now show: VERSION 4.10.2-LIVE.12881860."
+       },
+       {
+        "text": "Important Build Info"
+       },
+       {
+        "text": "    Long Term Persistence: Preserved"
+       },
+       {
+        "text": "    Starting aUEC: 20,000"
+       },
+       {
+        "text": ""
+       },
+       {
+        "text": "This Spectrum post is an abridged version of the notes. For the full in-depth details, please visit the main notes at the link below!"
+       },
+       {
+        "text": "Star Citizen Alpha 4.10.2 LIVE Release Notes"
+       },
+       {
+        "text": ""
+       },
+       {
+        "text": "Features and Gameplay"
+       },
+       {
+        "text": "    Gameplay"
+       },
+       {
+        "text": "► RSI Discovery Month"
+       },
+       {
+        "text": "► RSI Constellation Mk IV"
+       },
+       {
+        "text": "► Physics Networking Overhaul"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "570710",
+   "slug": "star-citizen-alpha-4-10-1-live-release-notes",
+   "subject": "Star Citizen Alpha 4.10.1 LIVE Release Notes",
+   "content_blocks": [
+    {
+     "type": "text",
+     "data": {
+      "blocks": [
+       {
+        "text": "Star Citizen Alpha Patch 4.10.1 LIVE"
+       },
+       {
+        "text": "Alpha Patch 4.10.1 has now been released onto the LIVE Environment! Launcher should now show: VERSION 4.10.1-LIVE.12650677."
+       },
+       {
+        "text": "Important Build Info"
+       },
+       {
+        "text": "Long Term Persistence: Preserved"
+       },
+       {
+        "text": "Starting aUEC: 20,000"
+       },
+       {
+        "text": ""
+       },
+       {
+        "text": "This Spectrum post is an abridged version of the notes. For the full in-depth details, please visit the main notes at the link below!"
+       },
+       {
+        "text": "Star Citizen Alpha 4.10.1 LIVE Release Notes"
+       },
+       {
+        "text": ""
+       },
+       {
+        "text": ""
+       },
+       {
+        "text": "Features and Gameplay"
+       },
+       {
+        "text": "Gameplay"
+       },
+       {
+        "text": "► Orison Relief Support"
+       },
+       {
+        "text": "► Ground Vehicle Soft Death"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "568009",
+   "slug": "star-citizen-alpha-4-10-live-release-notes",
+   "subject": "Star Citizen Alpha 4.10 LIVE Release Notes",
+   "content_blocks": [
+    {
+     "type": "text",
+     "data": {
+      "blocks": [
+       {
+        "text": "Star Citizen Alpha Patch 4.10 LIVE"
+       },
+       {
+        "text": "Alpha Patch 4.10 has now been released onto the LIVE Environment! Launcher should now show: VERSION 4.10.0-LIVE.12519617."
+       },
+       {
+        "text": "Important Build Info"
+       },
+       {
+        "text": "    Long Term Persistence: Preserved"
+       },
+       {
+        "text": "    Starting aUEC: 20,000"
+       },
+       {
+        "text": ""
+       },
+       {
+        "text": "This Spectrum post is an abridged version of the notes. For the full in-depth details, please visit the main notes at the link below!"
+       },
+       {
+        "text": "Star Citizen Alpha 4.10 LIVE Release Notes"
+       },
+       {
+        "text": ""
+       },
+       {
+        "text": ""
+       },
+       {
+        "text": "Features and Gameplay"
+       },
+       {
+        "text": "    Gameplay"
+       },
+       {
+        "text": "► Siege of Orison V2"
+       },
+       {
+        "text": "► Recco Battaglia Returns"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "563261",
+   "slug": "star-citizen-alpha-4-9-live-release-notes",
+   "subject": "Star Citizen Alpha 4.9 LIVE Release Notes",
+   "content_blocks": [
+    {
+     "type": "text",
+     "data": {
+      "blocks": [
+       {
+        "text": "Star Citizen Alpha Patch 4.9 LIVE"
+       },
+       {
+        "text": "Alpha Patch 4.9 has now been released onto the LIVE Environment! Launcher should now show: VERSION 4.9.0-LIVE.1825000."
+       },
+       {
+        "text": "Important Build Info"
+       },
+       {
+        "text": "Long Term Persistence: Preserved"
+       },
+       {
+        "text": "Starting aUEC: 20,000"
+       },
+       {
+        "text": ""
+       },
+       {
+        "text": "This Spectrum post is an abridged version of the notes. For the full in-depth details, please visit the main notes at the link below!"
+       },
+       {
+        "text": "Star Citizen Alpha 4.9 LIVE Release Notes"
+       },
+       {
+        "text": ""
+       },
+       {
+        "text": ""
+       },
+       {
+        "text": "Features and Gameplay"
+       },
+       {
+        "text": "Gameplay"
+       },
+       {
+        "text": "► New Missions: Supporting Recco Battaglia Contracts"
+       },
+       {
+        "text": "► Ordnance Cargo Holder"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "559525",
+   "slug": "star-citizen-alpha-4-8-2-live-hotfix",
+   "subject": "Star Citizen Alpha 4.8.2 LIVE - Hotfix 12030094",
+   "content_blocks": [
+    {
+     "type": "text",
+     "data": {
+      "blocks": [
+       {
+        "text": "Star Citizen Alpha Patch 4.8.2 LIVE"
+       },
+       {
+        "text": "Alpha Patch 4.8.1 has now been released onto the LIVE Environment with a new hotfix! Launcher should now show: VERSION 4.8.2-LIVE.12030094"
+       },
+       {
+        "text": ""
+       },
+       {
+        "text": "Important Build Info"
+       },
+       {
+        "text": "Long Term Persistence: Enabled"
+       },
+       {
+        "text": "Starting aUEC: 20,000"
+       },
+       {
+        "text": ""
+       },
+       {
+        "text": "This Spectrum post is an abridged version of the notes. For the full in-depth details, please visit the main notes at the link below!"
+       },
+       {
+        "text": "Star Citizen Alpha 4.8 LIVE Release Notes"
+       },
+       {
+        "text": ""
+       },
+       {
+        "text": ""
+       },
+       {
+        "text": "Bugfixes & Technical "
+       },
+       {
+        "text": "Today's maintenance also includes work for characters being unstowed as well as fixing player characters that were previously stuck in a stowed state."
+       },
+       {
+        "text": "Potential Fix: Issue where the active route would reset when switching between SCM and NAV modes on ships equipped with the Command Module"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "557337",
+   "slug": "star-citizen-alpha-4-8-1-live-hotfix",
+   "subject": "Star Citizen Alpha 4.8.1 LIVE - Hotfix 11952564",
+   "content_blocks": [
+    {
+     "type": "text",
+     "data": {
+      "blocks": [
+       {
+        "text": "Star Citizen Alpha Patch 4.8.1 LIVE"
+       },
+       {
+        "text": "Alpha Patch 4.8.1 has now been released onto the LIVE Environment with a new hotfix! Launcher should now show: VERSION 4.8.1-LIVE.11952564."
+       },
+       {
+        "text": ""
+       },
+       {
+        "text": "Important Build Info"
+       },
+       {
+        "text": "    Long Term Persistence: Enabled"
+       },
+       {
+        "text": "    Starting aUEC: 20,000"
+       },
+       {
+        "text": ""
+       },
+       {
+        "text": "This Spectrum post is an abridged version of the notes. For the full in-depth details, please visit the main notes at the link below!"
+       },
+       {
+        "text": "Star Citizen Alpha 4.8 LIVE Release Notes"
+       },
+       {
+        "text": ""
+       },
+       {
+        "text": ""
+       },
+       {
+        "text": "Feature Updates"
+       },
+       {
+        "text": ""
+       },
+       {
+        "text": "Player Trade Notifications Refactor with Economy Authorization Service"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "550403",
+   "slug": "star-citizen-alpha-4-8-live-release-notes",
+   "subject": "Star Citizen Alpha 4.8 LIVE Release Notes",
+   "content_blocks": [
+    {
+     "type": "text",
+     "data": {
+      "blocks": [
+       {
+        "text": "Star Citizen Alpha Patch 4.8 LIVE"
+       },
+       {
+        "text": "Alpha Patch 4.8 has now been released onto the LIVE Environment! Launcher should now show: VERSION 4.8.0-LIVE.1825000."
+       },
+       {
+        "text": ""
+       },
+       {
+        "text": "Important Build Info"
+       },
+       {
+        "text": "// The release of 4.8 to the LIVE environment comes with a full wipe of LTP with only earned blueprints being preserved."
+       },
+       {
+        "text": "Long Term Persistence: Not Preserved"
+       },
+       {
+        "text": "Starting aUEC: 20,000"
+       },
+       {
+        "text": ""
+       },
+       {
+        "text": "This Spectrum post is an abridged version of the notes. For the full in-depth details, please visit the main notes at the link below!"
+       },
+       {
+        "text": "Star Citizen Alpha 4.8 LIVE Release Notes"
+       },
+       {
+        "text": ""
+       },
+       {
+        "text": ""
+       },
+       {
+        "text": "Features and Gameplay"
+       },
+       {
+        "text": "Gameplay"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "542069",
+   "slug": "star-citizen-alpha-4-7-live-release-notes",
+   "subject": "Star Citizen Alpha 4.7 LIVE Release Notes",
+   "content_blocks": [
+    {
+     "type": "text",
+     "data": {
+      "blocks": [
+       {
+        "text": "Star Citizen Alpha Patch 4.7 LIVE"
+       },
+       {
+        "text": "Alpha Patch 4.7 has now been released onto the LIVE Environment! Launcher should now show: VERSION 4.7.0-LIVE.11518367."
+       },
+       {
+        "text": ""
+       },
+       {
+        "text": "Build Info"
+       },
+       {
+        "text": "Characters in this new environment have been built from Long Term Persistence(LTP) data."
+       },
+       {
+        "text": "Currently with LTP, certain player states such as personal hangar layout, unstowed in-game purchased ships, custom characters, in-progress refinery jobs, and in-game purchased consumables are not saved between releases which will cause some items to be lost in the update."
+       },
+       {
+        "text": "    Long Term Persistence: Enabled"
+       },
+       {
+        "text": "    Starting aUEC: 20,000"
+       },
+       {
+        "text": ""
+       },
+       {
+        "text": ""
+       },
+       {
+        "text": "This Spectrum post is an abridged version of the notes. For the full in-depth details, please visit the main notes at the link below!"
+       },
+       {
+        "text": "Star Citizen Alpha 4.7 LIVE Release Notes"
+       },
+       {
+        "text": ""
+       },
+       {
+        "text": ""
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

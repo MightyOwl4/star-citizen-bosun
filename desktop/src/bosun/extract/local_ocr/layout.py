@@ -164,12 +164,13 @@ def find_panels(words: list[WordBox], img_width: float) -> list[tuple[float, flo
                 ),
                 None,
             )
+            left = o.left
             if done is not None:
-                width = done.right - o.left
+                width = done.right - left
                 right = min(done.right + width * 0.15, next_left)
-                bounds.append((o.left - width * 0.08, right))
+                bounds.append((left - width * 0.08, right))
             else:
-                bounds.append((o.left - 30, min(next_left, img_width)))
+                bounds.append((left - 30, min(next_left, img_width)))
         return bounds
     # fallback: midpoints between PROCESSING titles
     candidates = [
@@ -241,6 +242,7 @@ def parse_panel(words: list[WordBox]) -> WorkOrderPanel:
     )
     order_words = [w for w in words if "ORDER" in w.text.upper()]
     footer_yield = None
+    footer_by_unit = False
     time_anchor = None
     for w in words:
         up = w.text.upper()
@@ -251,6 +253,26 @@ def parse_panel(words: list[WordBox]) -> WorkOrderPanel:
                 footer_yield = w
         if "REMAINING" in up or _fuzzy(up, "TIME REMAINING", 80):
             time_anchor = w
+    if footer_yield is None and header is not None:
+        # the YIELD label was clipped or missed, but its line still ends
+        # in the "cSCU" unit: without a footer the rows run on down the
+        # panel and the total (then the keypad strip) becomes a material
+        units = [
+            w
+            for w in words
+            if w.cy > header.cy + header.height * 2
+            and w.text.upper().rstrip(".") == "CSCU"
+        ]
+        if units:
+            unit = min(units, key=lambda w: w.cy)
+            # anchor on what is left of the label, or on the unit itself
+            # (the total is then whatever number sits on that line)
+            line = [
+                w for w in words
+                if abs(w.cy - unit.cy) < unit.height and not looks_numeric(w.text)
+            ]
+            footer_yield = min(line, key=lambda w: w.left)
+            footer_by_unit = True
 
     # order number: digits inside/next to the WORK ORDER anchor line
     order_no: Field[int] = missing_field("rapidocr")
@@ -352,7 +374,7 @@ def parse_panel(words: list[WordBox]) -> WorkOrderPanel:
             for w in words
             if w is not footer_yield
             and abs(w.cy - footer_yield.cy) < footer_yield.height
-            and w.cx > footer_yield.cx
+            and (footer_by_unit or w.cx > footer_yield.cx)
             and looks_numeric(w.text.replace("cSCU", "").replace("CSCU", ""))
         ]
         if neighbors:

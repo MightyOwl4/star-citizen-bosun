@@ -57,7 +57,7 @@ export const queryClient = new QueryClient({
 // cron-written globals stay put. Structural sharing keeps unchanged
 // payloads referentially identical, so views can tell a real change
 // from a mere refetch — the wishlist's refresh pulse keys off this.
-const STATIC_ROOTS = new Set(['crafting', 'gameVersions', 'prices', 'puVersions', 'sharedShip', 'sharedLens']);
+const STATIC_ROOTS = new Set(['crafting', 'gameVersions', 'prices', 'puVersions', 'patchCycle', 'sharedShip', 'sharedLens']);
 let focusSyncAt = 0;
 
 /** ms since the last focus revalidation — Infinity before the first */
@@ -150,6 +150,8 @@ export const queryKeys = {
   trades: (userId: string) => ['trades', userId] as const,
   // hourly cron-written, global like prices
   puVersions: ['puVersions'] as const,
+  // CIG's patch calendar, written by the patch watch (052)
+  patchCycle: ['patchCycle'] as const,
   blueprintFlags: (userId: string) => ['blueprintFlags', userId] as const,
   integrations: (userId: string) => ['integrations', userId] as const,
   /** 045: the UEX account row (no key) and the lens → listing feeds */

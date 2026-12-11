@@ -53,11 +53,11 @@ const boxes = new Map<number, HoldingBoxRow[]>([
   [1, [{ id: 1, holding_id: 1, capacity_scu: 1, fill_scu: 1, count: 2, source: 'scan', written_at: '' }]],
 ]);
 
-function mount() {
+function mount(held: HoldingRow[] = holdings) {
   render(
     <TradeDialog
       initialMode="sell"
-      holdings={holdings}
+      holdings={held}
       transits={[]}
       storageLocations={[LOC]}
       locationsByUuid={new Map([[LOC.uuid, LOC]])}
@@ -102,4 +102,26 @@ it('a typed 1.5 is by quantity: no boxes ride along', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Sell 1 line' }));
   await vi.waitFor(() => expect(sellSpy).toHaveBeenCalled());
   expect(sellSpy.mock.calls[0][0].picks[0].boxes).toBeUndefined();
+});
+
+it('the full amount of an exactly boxed row is every box', async () => {
+  mount();
+  fireEvent.click(screen.getByRole('button', { name: '2 SCU' }));
+  fireEvent.change(screen.getByPlaceholderText('aUEC/SCU'), { target: { value: '1000' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Sell 1 line' }));
+  await vi.waitFor(() => expect(sellSpy).toHaveBeenCalled());
+  expect(sellSpy.mock.calls[0][0].picks[0]).toMatchObject({ take: 2, boxes: [{ capacity: 1, fill: 1, count: 2 }] });
+});
+
+it('the full amount of a PARTIAL row goes by quantity: its boxes hold less than the row (BOSUN-K)', async () => {
+  // 2 × 1 SCU known, 3.5 held: boxes with the whole quantity is what
+  // take_from_holding refused ("the boxes hold 7.100, not 12.510")
+  mount([{ ...holdings[0], quantity: 3.5 }]);
+  fireEvent.click(screen.getByRole('button', { name: '3.5 SCU' }));
+  fireEvent.change(screen.getByPlaceholderText('aUEC/SCU'), { target: { value: '1000' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Sell 1 line' }));
+  await vi.waitFor(() => expect(sellSpy).toHaveBeenCalled());
+  const pick = sellSpy.mock.calls[0][0].picks[0];
+  expect(pick.take).toBe(3.5);
+  expect(pick.boxes).toBeUndefined();
 });

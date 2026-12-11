@@ -21,3 +21,15 @@ def test_state_tolerates_junk_and_missing_files(tmp_path):
     save_state({"last_box_location": {"name": "", "uuid": "x"}}, p)
     assert last_box_location(p) is None
     assert load_state(tmp_path / "nope" / "state.json") == {}
+
+
+def test_the_startup_skipped_notice_can_be_hidden_for_good(tmp_path):
+    from bosun.state import hide_startup_skipped, startup_skipped_hidden
+
+    p = tmp_path / "state.json"
+    assert startup_skipped_hidden(p) is False
+    remember_box_location("RUIN STATION", "u-1", p)
+    hide_startup_skipped(p)
+    assert startup_skipped_hidden(p) is True
+    # the other remembered things are untouched
+    assert last_box_location(p) == ("RUIN STATION", "u-1")

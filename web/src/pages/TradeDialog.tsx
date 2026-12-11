@@ -18,7 +18,7 @@ import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
 import { BoxPicker } from '@/components/BoxSelector/BoxSelector';
 import { LocationPicker } from '@/components/LocationPicker/LocationPicker';
 import type { BoxesByHolding } from '@/lib/api/boxes';
-import { isStale, mergeBoxes, sumBoxes, toSpec, type BoxSpec } from '@/lib/boxes';
+import { isStale, sumBoxes, toSpec, type BoxSpec } from '@/lib/boxes';
 import { wholeBoxTake } from '@/lib/freeOf';
 import { Segmented } from '@/components/Segmented/Segmented';
 import { formatAuec, parseAuec } from '@/lib/auec';
@@ -310,9 +310,11 @@ export function TradeDialog({
         },
       };
     });
-    // the full amount of a boxed row is every box: by box
-    const specs = pickable(r.id);
-    if (specs) setByBox((bb) => ({ ...bb, [r.id]: mergeBoxes(specs, []) }));
+    // the full amount of a boxed row is every box: by box. A PARTIAL
+    // row's boxes describe less than the row (043 v2) — sending them with
+    // the whole quantity is refused by take_from_holding ("the boxes hold
+    // 7.100, not 12.510", BOSUN-K), so that take goes by quantity.
+    adoptBoxes(r.id, String(r.available));
   };
 
   // the kiosk dump-everything move (fills the FILTERED view)

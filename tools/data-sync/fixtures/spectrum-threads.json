@@ -1,0 +1,4206 @@
+{
+ "fetched": "2026-12-10",
+ "channel_id": "190048",
+ "threads": [
+  {
+   "id": "581844",
+   "slug": "star-citizen-alpha-5-0-ptu-patch-notes-9",
+   "subject": "[All Waves] Star Citizen Alpha 5.0 PTU Patch Notes 13392454",
+   "time_created": 1796844101,
+   "time_modified": 1796918174,
+   "is_pinned": true,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "581717",
+   "slug": "star-citizen-alpha-5-0-ptu-patch-notes-19",
+   "subject": "[All Waves] Star Citizen Alpha 5.0 PTU Patch Notes 13381898",
+   "time_created": 1796752969,
+   "time_modified": 1796907384,
+   "is_pinned": true,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "581575",
+   "slug": "star-citizen-alpha-5-0-ptu-patch-notes-8",
+   "subject": "[All Waves] Star Citizen Alpha 5.0 PTU Patch Notes 13371922",
+   "time_created": 1796665700,
+   "time_modified": 1796911670,
+   "is_pinned": true,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "581253",
+   "slug": "star-citizen-alpha-5-0-ptu-patch-notes-16",
+   "subject": "[All Waves] Star Citizen Alpha 5.0 PTU Patch Notes 13359551",
+   "time_created": 1796410875,
+   "time_modified": 1796763518,
+   "is_pinned": true,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "581115",
+   "slug": "star-citizen-alpha-5-0-ptu-patch-notes15",
+   "subject": "[All Waves] Star Citizen Alpha 5.0 PTU Patch Notes 13350365",
+   "time_created": 1796323650,
+   "time_modified": 1796558123,
+   "is_pinned": true,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "580962",
+   "slug": "star-citizen-alpha-5-0-ptu-patch-notes-7",
+   "subject": "[All Waves] Star Citizen Alpha 5.0 PTU Patch Notes 13340069",
+   "time_created": 1796232019,
+   "time_modified": 1796333873,
+   "is_pinned": true,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "580852",
+   "slug": "star-citizen-alpha-5-0-ptu-patch-notes13",
+   "subject": "[All Waves] Star Citizen Alpha 5.0 PTU Patch Notes 13329268",
+   "time_created": 1796153071,
+   "time_modified": 1796362223,
+   "is_pinned": true,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "580666",
+   "slug": "star-citizen-alpha-5-0-ptu-patch-notes11",
+   "subject": "[All Waves] Star Citizen Alpha 5.0 PTU Patch Notes 13320575",
+   "time_created": 1796060228,
+   "time_modified": 1796855389,
+   "is_pinned": true,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "579877",
+   "slug": "star-citizen-alpha-5-0-ptu-patch-notes-6-1",
+   "subject": "[All Waves] Star Citizen Alpha 5.0 PTU Patch Notes 13284307",
+   "time_created": 1795634452,
+   "time_modified": 1796332799,
+   "is_pinned": true,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "579706",
+   "slug": "star-citizen-alpha-5-0-ptu-patch-notes-6",
+   "subject": "[Wave 3] Star Citizen Alpha 5.0 PTU Patch Notes 13273298",
+   "time_created": 1795542503,
+   "time_modified": 1795693332,
+   "is_pinned": true,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "579522",
+   "slug": "star-citizen-alpha-5-0-ptu-patch-notes-5",
+   "subject": "[Wave 3] Star Citizen Alpha 5.0 PTU Patch Notes 13260598",
+   "time_created": 1795456448,
+   "time_modified": 1796064513,
+   "is_pinned": true,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "578910",
+   "slug": "star-citizen-alpha-5-0-ptu-patch-notes-4",
+   "subject": "[Wave 3] Star Citizen Alpha 5.0 PTU Patch Notes 13248297",
+   "time_created": 1795214097,
+   "time_modified": 1795625618,
+   "is_pinned": true,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "578611",
+   "slug": "star-citizen-alpha-5-0-ptu-patch-notes-3",
+   "subject": "[Wave 3] Star Citizen Alpha 5.0 PTU Patch Notes 13238477",
+   "time_created": 1795107234,
+   "time_modified": 1795392812,
+   "is_pinned": true,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "578402",
+   "slug": "star-citizen-alpha-5-0-ptu-patch-notes-2",
+   "subject": "[Wave 3] Star Citizen Alpha 5.0 PTU Patch Notes 13228337",
+   "time_created": 1795026111,
+   "time_modified": 1795554686,
+   "is_pinned": true,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "578177",
+   "slug": "star-citizen-alpha-5-0-ptu-patch-notes-1-1",
+   "subject": "[Wave 1] Star Citizen Alpha 5.0 PTU Patch Notes 13215521",
+   "time_created": 1794934584,
+   "time_modified": 1795765317,
+   "is_pinned": true,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "577969",
+   "slug": "star-citizen-alpha-5-0-ptu-patch-notes-1",
+   "subject": "[Wave 1] Star Citizen Alpha 5.0 PTU Patch Notes 13201184",
+   "time_created": 1794849445,
+   "time_modified": 1796777203,
+   "is_pinned": true,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "577271",
+   "slug": "star-citizen-alpha-5-0-ptu-patch-notes",
+   "subject": "[Wave 1] Star Citizen Alpha 5.0 PTU Patch Notes 13189690",
+   "time_created": 1794596034,
+   "time_modified": 1796315325,
+   "is_pinned": true,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "576959",
+   "slug": "star-citizen-alpha-4-10-3-live-release-notes",
+   "subject": "Star Citizen Alpha 4.10.3 LIVE Release Notes",
+   "time_created": 1794496667,
+   "time_modified": 1795874209,
+   "is_pinned": true,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "572728",
+   "slug": "star-citizen-alpha-4-10-2-live-release-notes",
+   "subject": "Star Citizen Alpha 4.10.2 LIVE Release Notes",
+   "time_created": 1791548864,
+   "time_modified": 1793685702,
+   "is_pinned": true,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "570710",
+   "slug": "star-citizen-alpha-4-10-1-live-release-notes",
+   "subject": "Star Citizen Alpha 4.10.1 LIVE Release Notes",
+   "time_created": 1789570422,
+   "time_modified": 1791118680,
+   "is_pinned": true,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "568266",
+   "slug": "star-citizen-alpha-4-10-live-hotfix-central",
+   "subject": "Star Citizen Alpha 4.10.3 LIVE - Hotfix Central  (Updated 11.19.2026)",
+   "time_created": 1787845815,
+   "time_modified": 1795278299,
+   "is_pinned": true,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "568009",
+   "slug": "star-citizen-alpha-4-10-live-release-notes",
+   "subject": "Star Citizen Alpha 4.10 LIVE Release Notes",
+   "time_created": 1787748488,
+   "time_modified": 1789906783,
+   "is_pinned": true,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "576753",
+   "slug": "star-citizen-alpha-4-10-3-ptu-patch-notes-2-1",
+   "subject": "[All Waves] Star Citizen Alpha 4.10.3 PTU RC1 Patch Notes 13160301",
+   "time_created": 1794346336,
+   "time_modified": 1794927631,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "576588",
+   "slug": "star-citizen-alpha-4-10-3-ptu-patch-notes-5",
+   "subject": "[All Waves] Star Citizen Alpha 4.10.3 PTU Patch Notes 13145606",
+   "time_created": 1794263066,
+   "time_modified": 1795689552,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "576227",
+   "slug": "star-citizen-alpha-4-10-3-ptu-patch-notes-4",
+   "subject": "[All Waves] Star Citizen Alpha 4.10.3 PTU Patch Notes 13132336",
+   "time_created": 1793999236,
+   "time_modified": 1794496220,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "576120",
+   "slug": "star-citizen-alpha-5-0-ptu-genesis-qdsm-starchitec",
+   "subject": "[Now Closed] Star Citizen Alpha 5.0 PTU 13119881 - Genesis, QDSM, Starchitect, Mission Boards",
+   "time_created": 1793908790,
+   "time_modified": 1795222867,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "575968",
+   "slug": "all-backers-star-citizen-alpha-4-10-3-ptu-patch-no",
+   "subject": "[All Backers] Star Citizen Alpha 4.10.3 PTU Patch Notes 13107423",
+   "time_created": 1793816676,
+   "time_modified": 1794496220,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "575883",
+   "slug": "star-citizen-alpha-4-10-3-ptu-patch-notes-3",
+   "subject": "[All Backers] Star Citizen Alpha 4.10.3 PTU Patch Notes 13093654",
+   "time_created": 1793729719,
+   "time_modified": 1794496220,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "575513",
+   "slug": "star-citizen-alpha-4-10-3-ptu-patch-notes-2",
+   "subject": "[All Waves] Star Citizen Alpha 4.10.3 PTU Patch Notes 13055118",
+   "time_created": 1793384913,
+   "time_modified": 1794496220,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "575272",
+   "slug": "star-citizen-alpha-4-10-3-ptu-patch-notes-1",
+   "subject": "[Wave 1] Star Citizen Alpha 4.10.3 PTU Patch Notes 13032516",
+   "time_created": 1793206316,
+   "time_modified": 1794496220,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "574712",
+   "slug": "star-citizen-alpha-4-10-3-ptu-patch-notes",
+   "subject": "[Wave 1] Star Citizen Alpha 4.10.3 PTU Patch Notes 12999338",
+   "time_created": 1792773346,
+   "time_modified": 1794496220,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "572586",
+   "slug": "all-backer-star-citizen-alpha-4-10-2-ptu-rc2-patch",
+   "subject": "[All Backer] Star Citizen Alpha 4.10.2 PTU RC2 Patch Notes 12878398",
+   "time_created": 1791395575,
+   "time_modified": 1793523135,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "572537",
+   "slug": "all-backer-star-citizen-alpha-4-10-2-ptu-patch-not",
+   "subject": "[All Backer] Star Citizen Alpha 4.10.2 PTU RC1 Patch Notes 12868798",
+   "time_created": 1791322306,
+   "time_modified": 1791401009,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "572419",
+   "slug": "star-citizen-alpha-4-10-2-ptu-patch-notes2",
+   "subject": "[All Backer] Star Citizen Alpha 4.10.2 PTU Patch Notes 12858901",
+   "time_created": 1791222919,
+   "time_modified": 1793344657,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "572270",
+   "slug": "star-citizen-alpha-4-10-2-ptu-patch-notes-3",
+   "subject": "[All Backers] Star Citizen Alpha 4.10.2 PTU Patch Notes 12852255",
+   "time_created": 1791050323,
+   "time_modified": 1791548638,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "572117",
+   "slug": "star-citizen-alpha-4-10-2-ptu-patch-notes-1-1",
+   "subject": "[Wave 3] Star Citizen Alpha 4.10.2 PTU Patch Notes 12839153",
+   "time_created": 1790877667,
+   "time_modified": 1791548638,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "571959",
+   "slug": "star-citizen-alpha-4-10-2-ptu-patch-notes-2",
+   "subject": "[Wave 3 PTU] Star Citizen Alpha 4.10.2 PTU Patch Notes 12811422",
+   "time_created": 1790709102,
+   "time_modified": 1791548638,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "571643",
+   "slug": "star-citizen-alpha-4-10-2-ptu-patch-notes-1",
+   "subject": "[Wave 1] Star Citizen Alpha 4.10.2 PTU Patch Notes 12770507",
+   "time_created": 1790367636,
+   "time_modified": 1792781205,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "571266",
+   "slug": "star-citizen-alpha-4-10-2-ptu-patch-notes",
+   "subject": "[Evocati NDA] Star Citizen Alpha 4.10.2 PTU Patch Notes 12702947",
+   "time_created": 1790001420,
+   "time_modified": 1793461849,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "570869",
+   "slug": "ttk-tdd-balance-test-tech-preview-3",
+   "subject": "[All Backer] TTK TTD Balance Test Tech-Preview #3",
+   "time_created": 1789656220,
+   "time_modified": 1790980462,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "570551",
+   "slug": "star-citizen-alpha-4-10-1-ptu-patch-notes-2",
+   "subject": "[All Waves] Star Citizen Alpha 4.10.1 PTU RC1 Patch Notes 12650677",
+   "time_created": 1789406700,
+   "time_modified": 1790628099,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "570227",
+   "slug": "star-citizen-alpha-4-10-1-ptu-patch-notes-1",
+   "subject": "[All Waves] Star Citizen Alpha 4.10.1 PTU Patch Notes 12625701",
+   "time_created": 1789050796,
+   "time_modified": 1789583153,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "569611",
+   "slug": "star-citizen-alpha-4-10-1-ptu-patch-notes",
+   "subject": "[All Waves] Star Citizen Alpha 4.10.1 PTU Patch Notes 12578875",
+   "time_created": 1788539727,
+   "time_modified": 1793460210,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "567865",
+   "slug": "all-waves-star-citizen-alpha-4-10-ptu-patch-note-4",
+   "subject": "[All Waves] Star Citizen Alpha 4.10 PTU RC2 Patch Notes 12504217",
+   "time_created": 1787600548,
+   "time_modified": 1787771732,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "567583",
+   "slug": "all-waves-star-citizen-alpha-4-10-ptu-patch-note-3",
+   "subject": "[All Waves] Star Citizen Alpha 4.10 PTU RC1 Patch Notes 12497254",
+   "time_created": 1787340215,
+   "time_modified": 1787771729,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "567423",
+   "slug": "all-waves-star-citizen-alpha-4-10-ptu-patch-note-2",
+   "subject": "[All Waves] Star Citizen Alpha 4.10 PTU Patch Notes 12488012",
+   "time_created": 1787242298,
+   "time_modified": 1787747061,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "567321",
+   "slug": "all-waves-star-citizen-alpha-4-10-ptu-patch-note-1",
+   "subject": "[All Waves] Star Citizen Alpha 4.10 PTU Patch Notes 12479687",
+   "time_created": 1787166477,
+   "time_modified": 1789972828,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "567198",
+   "slug": "all-waves-star-citizen-alpha-4-10-ptu-patch-notes",
+   "subject": "[All Waves] Star Citizen Alpha 4.10 PTU Patch Notes 12473311",
+   "time_created": 1787081839,
+   "time_modified": 1787747055,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "567070",
+   "slug": "star-citizen-alpha-4-10-ptu-patch-notes-16",
+   "subject": "[All Waves] Star Citizen Alpha 4.10 PTU Patch Notes 12464883",
+   "time_created": 1786997152,
+   "time_modified": 1787747052,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "566973",
+   "slug": "all-wave-star-citizen-alpha-4-10-ptu-patch-notes-1",
+   "subject": "[All Wave] Star Citizen Alpha 4.10 PTU Patch Notes 12457370",
+   "time_created": 1786905828,
+   "time_modified": 1787747038,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "566739",
+   "slug": "star-citizen-alpha-4-10-ptu-patch-notes-15",
+   "subject": "[All Wave] Star Citizen Alpha 4.10 PTU Patch Notes 12456044",
+   "time_created": 1786731472,
+   "time_modified": 1787782219,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "566651",
+   "slug": "star-citizen-alpha-4-10-ptu-patch-notes-14",
+   "subject": "[All Waves] Star Citizen Alpha 4.10 PTU Patch Notes 12448924",
+   "time_created": 1786648936,
+   "time_modified": 1787747034,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "566560",
+   "slug": "star-citizen-alpha-4-10-ptu-patch-notes-13",
+   "subject": "[All Waves] Star Citizen Alpha 4.10 PTU Patch Notes 12442953",
+   "time_created": 1786566211,
+   "time_modified": 1787747032,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "566440",
+   "slug": "star-citizen-alpha-4-10-ptu-patch-notes-12",
+   "subject": "[All Waves] Star Citizen Alpha 4.10 PTU Patch Notes 12432063",
+   "time_created": 1786470619,
+   "time_modified": 1787747048,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "566334",
+   "slug": "star-citizen-alpha-4-10-ptu-patch-notes-11",
+   "subject": "[All Waves] Star Citizen Alpha 4.10 PTU Patch Notes 12418393",
+   "time_created": 1786381924,
+   "time_modified": 1787747029,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "566025",
+   "slug": "star-citizen-alpha-4-10-ptu-patch-notes-10",
+   "subject": "[All Waves] Star Citizen Alpha 4.10 PTU Patch Notes 12409360",
+   "time_created": 1786124131,
+   "time_modified": 1787747027,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "565866",
+   "slug": "star-citizen-alpha-4-10-ptu-patch-notes-9",
+   "subject": "[All Waves] Star Citizen Alpha 4.10 PTU Patch Notes 12399239",
+   "time_created": 1786034152,
+   "time_modified": 1787747024,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "565723",
+   "slug": "star-citizen-alpha-4-10-ptu-patch-notes-8",
+   "subject": "[All Waves] Star Citizen Alpha 4.10 PTU Patch Notes 12388491",
+   "time_created": 1785941695,
+   "time_modified": 1787747019,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "565627",
+   "slug": "star-citizen-alpha-4-10-ptu-patch-notes-7",
+   "subject": "[All Waves] Star Citizen Alpha 4.10 PTU Patch Notes 12381782",
+   "time_created": 1785853150,
+   "time_modified": 1787747015,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "565519",
+   "slug": "star-citizen-alpha-4-10-ptu-patch-notes-6",
+   "subject": "[All Waves] Star Citizen Alpha 4.10 PTU Patch Notes 12373313",
+   "time_created": 1785767877,
+   "time_modified": 1788000182,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "565233",
+   "slug": "star-citizen-alpha-4-10-ptu-patch-notes-5",
+   "subject": "[All Waves] Star Citizen Alpha 4.10 PTU Patch Notes 12368639",
+   "time_created": 1785518483,
+   "time_modified": 1787747004,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "565118",
+   "slug": "star-citizen-alpha-4-10-ptu-patch-notes-4",
+   "subject": "[Wave 1] Star Citizen Alpha 4.10 PTU Patch Notes 12358556",
+   "time_created": 1785421849,
+   "time_modified": 1787747001,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "564980",
+   "slug": "star-citizen-alpha-4-10-ptu-patch-notes-3",
+   "subject": "[Wave 1] Star Citizen Alpha 4.10 PTU Patch Notes 12344240",
+   "time_created": 1785334046,
+   "time_modified": 1787746998,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "564885",
+   "slug": "star-citizen-alpha-4-10-ptu-patch-notes-2",
+   "subject": "[Wave 1] Star Citizen Alpha 4.10 PTU Patch Notes 12335477",
+   "time_created": 1785248055,
+   "time_modified": 1787746996,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "564779",
+   "slug": "star-citizen-alpha-4-10-ptu-patch-notes-1",
+   "subject": "[Wave 1] Star Citizen Alpha 4.10 PTU Patch Notes 12326622",
+   "time_created": 1785163072,
+   "time_modified": 1789333339,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "564349",
+   "slug": "star-citizen-alpha-4-10-ptu-patch-notes",
+   "subject": "[Wave 1] Star Citizen Alpha 4.10 PTU Patch Notes 12311913",
+   "time_created": 1784824089,
+   "time_modified": 1787746989,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "563440",
+   "slug": "star-citizen-alpha-4-9-live-hotfix-central",
+   "subject": "Star Citizen Alpha 4.9 LIVE - Hotfix Central (Updated 7.30.2026)",
+   "time_created": 1784219208,
+   "time_modified": 1787854626,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "563261",
+   "slug": "star-citizen-alpha-4-9-live-release-notes",
+   "subject": "Star Citizen Alpha 4.9 LIVE Release Notes",
+   "time_created": 1784138404,
+   "time_modified": 1787771721,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "563088",
+   "slug": "star-citizen-alpha-4-9-ptu-patch-notes-11",
+   "subject": "[All Waves] Star Citizen Alpha 4.9 PTU RC1 Patch Notes 12218630",
+   "time_created": 1783990769,
+   "time_modified": 1784656753,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "562733",
+   "slug": "star-citizen-alpha-4-9-ptu-patch-notes-10",
+   "subject": "[All Waves] Star Citizen Alpha 4.9 PTU Patch Notes 12206539",
+   "time_created": 1783707226,
+   "time_modified": 1788388128,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "562600",
+   "slug": "star-citizen-alpha-4-9-ptu-patch-notes-9",
+   "subject": "[All Waves] Star Citizen Alpha 4.9 PTU Patch Notes 12198266",
+   "time_created": 1783621862,
+   "time_modified": 1789333145,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "562335",
+   "slug": "star-citizen-alpha-4-9-ptu-patch-notes-8",
+   "subject": "[All Waves] Star Citizen Alpha 4.9 PTU Patch Notes 12180844",
+   "time_created": 1783448598,
+   "time_modified": 1784136909,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "562194",
+   "slug": "star-citizen-alpha-4-9-ptu-patch-notes-7",
+   "subject": "[All Waves] Star Citizen Alpha 4.9 PTU Patch Notes 12170061",
+   "time_created": 1783362087,
+   "time_modified": 1786961538,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "561705",
+   "slug": "star-citizen-alpha-4-9-ptu-patch-notes-6",
+   "subject": "[All Waves] Star Citizen Alpha 4.9 PTU Patch Notes 12148226",
+   "time_created": 1783018198,
+   "time_modified": 1784289673,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "561512",
+   "slug": "star-citizen-alpha-4-9-ptu-patch-notes-5",
+   "subject": "[Wave 1] Star Citizen Alpha 4.9 PTU Patch Notes 12142716",
+   "time_created": 1782926993,
+   "time_modified": 1784136888,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "561404",
+   "slug": "star-citizen-alpha-4-9-ptu-patch-notes-4",
+   "subject": "[Wave 1] Star Citizen Alpha 4.9 PTU Patch Notes 12135599",
+   "time_created": 1782844740,
+   "time_modified": 1789332702,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "560944",
+   "slug": "star-citizen-alpha-4-9-ptu-patch-notes-3",
+   "subject": "[Wave 1] Star Citizen Alpha 4.9 PTU Patch Notes 12118066",
+   "time_created": 1782499201,
+   "time_modified": 1784136885,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "560835",
+   "slug": "star-citizen-alpha-4-9-ptu-patch-notes-2",
+   "subject": "[Evo NDA] Star Citizen Alpha 4.9 PTU Patch Notes 12107679",
+   "time_created": 1782407394,
+   "time_modified": 1784136882,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "560729",
+   "slug": "star-citizen-alpha-4-9-ptu-patch-notes-1",
+   "subject": "[EVO NDA] Star Citizen Alpha 4.9 PTU Patch Notes 12098675",
+   "time_created": 1782318415,
+   "time_modified": 1784340374,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "559525",
+   "slug": "star-citizen-alpha-4-8-2-live-hotfix",
+   "subject": "Star Citizen Alpha 4.8.2 LIVE - Hotfix 12030094",
+   "time_created": 1781704481,
+   "time_modified": 1789332624,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "557337",
+   "slug": "star-citizen-alpha-4-8-1-live-hotfix",
+   "subject": "Star Citizen Alpha 4.8.1 LIVE - Hotfix 11952564",
+   "time_created": 1780709400,
+   "time_modified": 1793818934,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "550674",
+   "slug": "star-citizen-alpha-4-8-live-hotfix-central",
+   "subject": "Star Citizen Alpha 4.8 LIVE - Hotfix Central [Updated 7.1]",
+   "time_created": 1778768673,
+   "time_modified": 1784219373,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "550403",
+   "slug": "star-citizen-alpha-4-8-live-release-notes",
+   "subject": "Star Citizen Alpha 4.8 LIVE Release Notes",
+   "time_created": 1778690369,
+   "time_modified": 1789332315,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "549623",
+   "slug": "star-citizen-alpha-4-8-ptu-patch-notes-11",
+   "subject": "[All Backer PTU] Star Citizen Alpha 4.8 PTU 11817467 Patch Notes",
+   "time_created": 1778525361,
+   "time_modified": 1789332025,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "549378",
+   "slug": "star-citizen-alpha-4-8-ptu-patch-notes-10",
+   "subject": "[All Backers] Star Citizen Alpha 4.8 PTU 11812390 Patch Notes",
+   "time_created": 1778435648,
+   "time_modified": 1778846399,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "548690",
+   "slug": "all-waves-star-citizen-alpha-4-8-ptu-patch-notes",
+   "subject": "[All Waves] Star Citizen Alpha 4.8 PTU 11811531 Patch Notes",
+   "time_created": 1778196561,
+   "time_modified": 1779014585,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "548296",
+   "slug": "star-citizen-alpha-4-8-ptu-patch-notes-9",
+   "subject": "[All Waves] Star Citizen Alpha 4.8 PTU 11777743 Patch Notes",
+   "time_created": 1778007197,
+   "time_modified": 1789331988,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "547717",
+   "slug": "star-citizen-alpha-4-8-ptu-patch-notes-8",
+   "subject": "[All Backers] Star Citizen Alpha 4.8 PTU 11768487 Patch Notes",
+   "time_created": 1777666656,
+   "time_modified": 1778689597,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "547578",
+   "slug": "star-citizen-alpha-4-8-ptu-patch-notes-7",
+   "subject": "[Wave 3] Star Citizen Alpha 4.8 PTU 11759767 Patch Notes",
+   "time_created": 1777578036,
+   "time_modified": 1778689595,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "547432",
+   "slug": "star-citizen-alpha-4-8-ptu-patch-notes-6",
+   "subject": "[Wave 3] Star Citizen Alpha 4.8 PTU 11753569 Patch Notes",
+   "time_created": 1777498860,
+   "time_modified": 1782910379,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "547272",
+   "slug": "star-citizen-alpha-4-8-ptu-patch-notes-5",
+   "subject": "[Wave 3 PTU] Star Citizen Alpha 4.8 PTU 11740071 Patch Notes",
+   "time_created": 1777399078,
+   "time_modified": 1778689590,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "547132",
+   "slug": "star-citizen-alpha-4-8-ptu-patch-notes-4",
+   "subject": "[Wave 1] Star Citizen Alpha 4.8 PTU 11733560 Patch Notes",
+   "time_created": 1777322721,
+   "time_modified": 1778689586,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "546949",
+   "slug": "star-citizen-alpha-4-8-ptu-patch-notes-3",
+   "subject": "[Evocati NDA] Star Citizen Alpha 4.8 PTU 11721630 Patch Notes",
+   "time_created": 1777224685,
+   "time_modified": 1781612013,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "546715",
+   "slug": "star-citizen-alpha-4-8-ptu-patch-notes-2",
+   "subject": "[Evocati NDA] Star Citizen Alpha 4.8 PTU 11717689 Patch Notes",
+   "time_created": 1777063320,
+   "time_modified": 1778689581,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "546229",
+   "slug": "star-citizen-alpha-4-8-ptu-patch-notes-1",
+   "subject": "[Evocati NDA] Star Citizen Alpha 4.8 PTU 11689568 Patch Notes",
+   "time_created": 1776796815,
+   "time_modified": 1778689579,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "545722",
+   "slug": "star-citizen-alpha-4-8-ptu-patch-notes",
+   "subject": "[Evocati NDA] Star Citizen Alpha 4.8 PTU 11681592 Patch Notes",
+   "time_created": 1776457248,
+   "time_modified": 1778689577,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "542278",
+   "slug": "star-citizen-alpha-4-7-live-hotfix-central",
+   "subject": "Star Citizen Alpha 4.7.2 LIVE - Hotfix Central [Updated 4.27.2026]",
+   "time_created": 1774535743,
+   "time_modified": 1778763774,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "542069",
+   "slug": "star-citizen-alpha-4-7-live-release-notes",
+   "subject": "Star Citizen Alpha 4.7 LIVE Release Notes",
+   "time_created": 1774467962,
+   "time_modified": 1778763770,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "541899",
+   "slug": "star-citizen-alpha-4-7-0-ptu-patch-notes",
+   "subject": "[All Backer PTU] Star Citizen Alpha 4.7.0 RC2 11509651 PTU Patch Notes",
+   "time_created": 1774380127,
+   "time_modified": 1779828752,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "541767",
+   "slug": "star-citizen-alpha-4-7-ptu-patch-notes-13",
+   "subject": "[All Backer PTU] Star Citizen Alpha 4.7 RC1 11506930 PTU Patch Notes",
+   "time_created": 1774299577,
+   "time_modified": 1774467269,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "541469",
+   "slug": "star-citizen-alpha-4-7-ptu-patch-notes-12",
+   "subject": "[All Backer PTU] Star Citizen Alpha 4.7 11494258 PTU Patch Notes",
+   "time_created": 1774036320,
+   "time_modified": 1774384447,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "541358",
+   "slug": "star-citizen-alpha-4-7-ptu-patch-notes-11",
+   "subject": "[All Backer PTU] Star Citizen Alpha 4.7 11485118 PTU Patch Notes",
+   "time_created": 1773950253,
+   "time_modified": 1774467266,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "541214",
+   "slug": "star-citizen-alpha-4-7-ptu-patch-notes-10",
+   "subject": "[All Backer PTU] Star Citizen Alpha 4.7 11475995 PTU Patch Notes",
+   "time_created": 1773857607,
+   "time_modified": 1774467249,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "541086",
+   "slug": "star-citizen-alpha-4-7-ptu-patch-notes-9",
+   "subject": "[All Backer PTU] Star Citizen Alpha 4.7 11468334 PTU Patch Notes",
+   "time_created": 1773776057,
+   "time_modified": 1775129761,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "540946",
+   "slug": "star-citizen-alpha-4-7-ptu-patch-notes-8",
+   "subject": "[All Backer PTU] Star Citizen Alpha 4.7 11458882 PTU Patch Notes",
+   "time_created": 1773686645,
+   "time_modified": 1774467245,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "540533",
+   "slug": "star-citizen-alpha-4-7-ptu-patch-notes-7",
+   "subject": "[All Waves PTU] Star Citizen Alpha 4.7 11450623 PTU Patch Notes",
+   "time_created": 1773431455,
+   "time_modified": 1788292681,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "540347",
+   "slug": "star-citizen-alpha-4-7-ptu-patch-notes-6",
+   "subject": "[Wave 3 PTU] Star Citizen Alpha 4.7 11445650 PTU Patch Notes",
+   "time_created": 1773349552,
+   "time_modified": 1781423394,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "540181",
+   "slug": "star-citizen-alpha-4-7-ptu-patch-notes-5",
+   "subject": "[Wave 1 PTU] Star Citizen Alpha 4.7 11429312 PTU Patch Notes",
+   "time_created": 1773262745,
+   "time_modified": 1774467241,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "539926",
+   "slug": "star-citizen-alpha-4-7-ptu-patch-notes-4",
+   "subject": "[Wave 1 PTU] Star Citizen Alpha 4.7 11414557 PTU Patch Notes",
+   "time_created": 1773087414,
+   "time_modified": 1777659514,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "539515",
+   "slug": "star-citizen-alpha-4-7-ptu-patch-notes-3",
+   "subject": "[Evo NDA] Star Citizen Alpha 4.7 11399345 PTU Patch Notes",
+   "time_created": 1772829497,
+   "time_modified": 1774467235,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "539364",
+   "slug": "star-citizen-alpha-4-7-ptu-patch-notes-2",
+   "subject": "[Evo NDA] Star Citizen Alpha 4.7 11382349 PTU Patch Notes",
+   "time_created": 1772741736,
+   "time_modified": 1777659027,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "539257",
+   "slug": "star-citizen-alpha-4-7-ptu-patch-notes-1",
+   "subject": "[Closed] Star Citizen Alpha 4.7 11374985 PTU Patch Notes",
+   "time_created": 1772660120,
+   "time_modified": 1787268583,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "539131",
+   "slug": "star-citizen-alpha-4-7-ptu-patch-notes",
+   "subject": "[ETF NDA] Star Citizen Alpha 4.7 11368704 PTU Patch Notes",
+   "time_created": 1772565134,
+   "time_modified": 1774467259,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "534455",
+   "slug": "star-citizen-alpha-4-6-live-hotfix-central",
+   "subject": "Star Citizen Alpha 4.6 LIVE - Hotfix Central [Updated 3.5.2026]",
+   "time_created": 1769700589,
+   "time_modified": 1774479698,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "534261",
+   "slug": "star-citizen-alpha-4-6-live-release-notes",
+   "subject": "Star Citizen Alpha 4.6 LIVE Release Notes",
+   "time_created": 1769613086,
+   "time_modified": 1790139324,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "534104",
+   "slug": "star-citizen-alpha-4-6-0-ptu-patch-notes-8",
+   "subject": "[All Backer PTU] Star Citizen Alpha 4.6.0 PTU RC2 11135423 Patch Notes",
+   "time_created": 1769466219,
+   "time_modified": 1769681210,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "533771",
+   "slug": "star-citizen-alpha-4-6-0-ptu-patch-notes-7",
+   "subject": "[All Backer PTU] Star Citizen Alpha 4.6.0 PTU 11112954 Patch Notes",
+   "time_created": 1769201380,
+   "time_modified": 1778512754,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "533463",
+   "slug": "star-citizen-alpha-4-6-0-ptu-patch-notes-6",
+   "subject": "[All Backer PTU] Star Citizen Alpha 4.6.0 PTU 11105241 Patch Notes",
+   "time_created": 1769029211,
+   "time_modified": 1772154811,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "533338",
+   "slug": "star-citizen-alpha-4-6-0-ptu-patch-notes-5",
+   "subject": "[All Backer PTU] Star Citizen Alpha 4.6.0 PTU 11088808 Patch Notes",
+   "time_created": 1768938672,
+   "time_modified": 1769612435,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "533222",
+   "slug": "star-citizen-alpha-4-6-0-ptu-patch-notes-4",
+   "subject": "[All Waves PTU] Star Citizen Alpha 4.6.0 PTU 11079139 Patch Notes",
+   "time_created": 1768850616,
+   "time_modified": 1774205608,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "532901",
+   "slug": "star-citizen-alpha-4-6-0-ptu-patch-notes-3",
+   "subject": "[All Waves PTU] Star Citizen Alpha 4.6.0 PTU 11070272 Patch Notes",
+   "time_created": 1768593678,
+   "time_modified": 1769612425,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "532734",
+   "slug": "star-citizen-alpha-4-6-0-ptu-patch-notes-2",
+   "subject": "[Wave 1 PTU] Star Citizen Alpha 4.6.0 PTU 11063577 Patch Notes",
+   "time_created": 1768506663,
+   "time_modified": 1769612423,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "532629",
+   "slug": "star-citizen-alpha-4-6-ptu-patch-notes-1",
+   "subject": "[Wave 1 PTU] Star Citizen Alpha 4.6.0 PTU 11042450 Patch Notes",
+   "time_created": 1768418284,
+   "time_modified": 1787268500,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "532490",
+   "slug": "star-citizen-alpha-4-6-0-ptu-patch-notes-1",
+   "subject": "[Wave 1 PTU] Star Citizen Alpha 4.6.0 PTU 11028898 Patch Notes",
+   "time_created": 1768331576,
+   "time_modified": 1769612421,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "532366",
+   "slug": "star-citizen-alpha-4-6-0-ptu-patch-notes",
+   "subject": "[Evocati NDA] Star Citizen Alpha 4.6.0 PTU 11022825 Patch Notes",
+   "time_created": 1768247291,
+   "time_modified": 1777262146,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "532004",
+   "slug": "star-citizen-alpha-4-6-ptu-patch-notes",
+   "subject": "[Evocati NDA] Star Citizen Alpha 4.6.0 PTU 11019052 Patch Notes",
+   "time_created": 1767984644,
+   "time_modified": 1770416615,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "529022",
+   "slug": "star-citizen-alpha-4-5-0-live-hotfix-central",
+   "subject": "Star Citizen Alpha 4.5.0 LIVE - Hotfix Central [Updated 1.8.26]",
+   "time_created": 1766074794,
+   "time_modified": 1769632623,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "528675",
+   "slug": "star-citizen-alpha-4-5-0-live-release-notes",
+   "subject": "Star Citizen Alpha 4.5.0 10966564 LIVE Release Notes",
+   "time_created": 1765994017,
+   "time_modified": 1774205590,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "528503",
+   "slug": "star-citizen-alpha-4-5-ptu-patch-notes-11",
+   "subject": "[All Backer PTU] Star Citizen Alpha 4.5 RC2 PTU 10967244 Patch Notes",
+   "time_created": 1765923345,
+   "time_modified": 1769603448,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "528328",
+   "slug": "star-citizen-alpha-4-5-ptu-patch-notes-10",
+   "subject": "[All Backer PTU] Star Citizen Alpha 4.5 RC1 PTU 10957089 Patch Notes",
+   "time_created": 1765836078,
+   "time_modified": 1774205406,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "527819",
+   "slug": "star-citizen-alpha-4-5-ptu-patch-notes-9",
+   "subject": "[All Backer PTU] Star Citizen Alpha 4.5 PTU 10938459 Patch Notes",
+   "time_created": 1765569177,
+   "time_modified": 1765993348,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "527612",
+   "slug": "star-citizen-alpha-4-5-ptu-patch-notes-8",
+   "subject": "[All Backer PTU] Star Citizen Alpha 4.5 PTU 10929724 Patch Notes",
+   "time_created": 1765486530,
+   "time_modified": 1765993346,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "527366",
+   "slug": "star-citizen-alpha-4-5-ptu-patch-notes-7",
+   "subject": "[All Backer PTU] Star Citizen Alpha 4.5 PTU 10917899 Patch Notes",
+   "time_created": 1765393691,
+   "time_modified": 1774205468,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "527143",
+   "slug": "star-citizen-alpha-4-5-ptu-patch-notes-6",
+   "subject": "[All Backer PTU] Star Citizen Alpha 4.5 PTU 10899576 Patch Notes",
+   "time_created": 1765312822,
+   "time_modified": 1774205484,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "526903",
+   "slug": "star-citizen-alpha-4-5-ptu-patch-notes-5",
+   "subject": "[All Backer PTU] Star Citizen Alpha 4.5 PTU 10879294 Patch Notes",
+   "time_created": 1765223315,
+   "time_modified": 1774205555,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "526198",
+   "slug": "star-citizen-alpha-4-5-ptu-patch-notes-4",
+   "subject": "[All Backer PTU] Star Citizen Alpha 4.5 10869259 PTU Patch Notes",
+   "time_created": 1764967314,
+   "time_modified": 1774205185,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "525839",
+   "slug": "star-citizen-alpha-4-5-ptu-patch-notes-3",
+   "subject": "[All Backer PTU] Star Citizen Alpha 4.5 PTU 10858979 Patch Notes",
+   "time_created": 1764883069,
+   "time_modified": 1765993322,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "525415",
+   "slug": "star-citizen-alpha-4-5-ptu-patch-notes-2",
+   "subject": "[Wave 3 PTU] Star Citizen Alpha 4.5 PTU 10840216 Patch Notes",
+   "time_created": 1764791417,
+   "time_modified": 1774205062,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "525371",
+   "slug": "star-citizen-alpha-4-5-0-engineering-design-doc",
+   "subject": "Star Citizen Alpha 4.5.0 PTU: Engineering Design Doc",
+   "time_created": 1764779238,
+   "time_modified": 1765993326,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "525144",
+   "slug": "star-citizen-alpha-4-5-ptu-patch-notes-1",
+   "subject": "[Wave 1 PTU] Star Citizen Alpha 4.5 PTU 10825836 Patch Notes",
+   "time_created": 1764708850,
+   "time_modified": 1768726858,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "524788",
+   "slug": "star-citizen-alpha-4-5-ptu-patch-notes",
+   "subject": "[Wave 1 PTU] Star Citizen Alpha 4.5.0 PTU 10808272 Patch Notes",
+   "time_created": 1764616798,
+   "time_modified": 1765993310,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "523305",
+   "slug": "star-citizen-alpha-4-5-0-ptu-patch-notes",
+   "subject": "[Evocati NDA] Star Citizen Alpha 4.5.0 PTU 10800284 Patch Notes",
+   "time_created": 1764193593,
+   "time_modified": 1783630432,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "521254",
+   "slug": "star-citizen-alpha-4-4-0-live-hotfix-central",
+   "subject": "Star Citizen Alpha 4.4.0 LIVE - Hotfix Central (Updated 11.26.2025)",
+   "time_created": 1763658691,
+   "time_modified": 1766018795,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "520669",
+   "slug": "star-citizen-alpha-4-4-0-live-release-notes",
+   "subject": "Star Citizen Alpha 4.4.0 LIVE 10733565 Release Notes",
+   "time_created": 1763483468,
+   "time_modified": 1766018781,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "520564",
+   "slug": "star-citizen-alpha-4-4-ptu-patch-notes-10",
+   "subject": "[All Backer PTU] Star Citizen Alpha 4.4.0 RC1 PTU 10717260 Patch Notes",
+   "time_created": 1763415661,
+   "time_modified": 1769812261,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "520144",
+   "slug": "star-citizen-alpha-4-4-ptu-patch-notes-9",
+   "subject": "[All Waves PTU] Star Citizen Alpha 4.4 PTU 10703813 Patch Notes",
+   "time_created": 1763145876,
+   "time_modified": 1765074143,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "520022",
+   "slug": "star-citizen-alpha-4-4-ptu-patch-notes-8",
+   "subject": "[All Waves PTU] Star Citizen Alpha 4.4 PTU 10694190 Patch Notes",
+   "time_created": 1763065165,
+   "time_modified": 1763483227,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "519893",
+   "slug": "star-citizen-alpha-4-4-ptu-patch-notes-7",
+   "subject": "[All Waves PTU] Star Citizen Alpha 4.4 PTU 10686832 Patch Notes",
+   "time_created": 1762973797,
+   "time_modified": 1763483225,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "519744",
+   "slug": "star-citizen-alpha-4-4-ptu-patch-notes-6",
+   "subject": "[All Waves PTU] Star Citizen Alpha 4.4 PTU 10679008 Patch Notes",
+   "time_created": 1762888512,
+   "time_modified": 1763871330,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "519596",
+   "slug": "star-citizen-alpha-4-4-ptu-patch-notes-5",
+   "subject": "[All Waves PTU] Star Citizen Alpha 4.4 PTU 10664228 Patch Notes",
+   "time_created": 1762805602,
+   "time_modified": 1767595488,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "519144",
+   "slug": "star-citizen-alpha-4-4-ptu-patch-notes-4",
+   "subject": "[Wave 1 PTU] Star Citizen Alpha 4.4 PTU 10654799 Patch Notes",
+   "time_created": 1762550983,
+   "time_modified": 1763483208,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "518919",
+   "slug": "star-citizen-alpha-4-4-ptu-patch-notes-3",
+   "subject": "[Wave 1 PTU] Star Citizen Alpha 4.4 PTU 10633661 Patch Notes",
+   "time_created": 1762454058,
+   "time_modified": 1763483206,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "518771",
+   "slug": "star-citizen-alpha-4-4-ptu-patch-notes-2",
+   "subject": "[Evocati PTU NDA] Star Citizen Alpha 4.4 PTU 10629355 Patch Notes",
+   "time_created": 1762376513,
+   "time_modified": 1763483204,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "518601",
+   "slug": "star-citizen-alpha-4-4-ptu-patch-notes-1",
+   "subject": "[Evocati PTU NDA] Star Citizen Alpha 4.4 PTU 10619900 Patch Notes",
+   "time_created": 1762285044,
+   "time_modified": 1763483202,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "518442",
+   "slug": "star-citizen-alpha-4-4-ptu-patch-notes",
+   "subject": "[Evocati PTU NDA) Star Citizen Alpha 4.4 PTU 10607776 Patch Notes",
+   "time_created": 1762196165,
+   "time_modified": 1763483199,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "518080",
+   "slug": "star-citizen-alpha-4-4-0-ptu-patch-notes",
+   "subject": "[Evocati PTU NDA) Star Citizen Alpha 4.4.0 PTU 10591300 Patch Notes",
+   "time_created": 1761940441,
+   "time_modified": 1767517024,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "515427",
+   "slug": "star-citizen-alpha-4-3-2-live-release-notes",
+   "subject": "Star Citizen Alpha 4.3.2 LIVE 10452200 Release Notes",
+   "time_created": 1760558619,
+   "time_modified": 1763585468,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "515234",
+   "slug": "star-citizen-alpha-4-3-2-ptu-patch-notes-7",
+   "subject": "[All Backer PTU] Star Citizen Alpha 4.3.2 RC1 PTU 10452200 Patch Notes",
+   "time_created": 1760469607,
+   "time_modified": 1764978127,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "515023",
+   "slug": "star-citizen-alpha-4-3-2-ptu-patch-notes-6",
+   "subject": "[All Backer PTU] Star Citizen Alpha 4.3.2 PTU 10446088 Patch Notes",
+   "time_created": 1760395067,
+   "time_modified": 1760631632,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "514155",
+   "slug": "star-citizen-alpha-4-3-2-ptu-patch-notes-5",
+   "subject": "[All Backer PTU] Star Citizen Alpha 4.3.2 PTU 10438443 Patch Notes",
+   "time_created": 1760121229,
+   "time_modified": 1760631635,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "514053",
+   "slug": "star-citizen-alpha-4-3-2-ptu-patch-notes-4",
+   "subject": "[All Backer PTU] Star Citizen Alpha 4.3.2 PTU 10433370 Patch Notes",
+   "time_created": 1760032759,
+   "time_modified": 1760631638,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "513950",
+   "slug": "star-citizen-alpha-4-3-2-ptu-patch-notes-3",
+   "subject": "[All Backer PTU] Star Citizen Alpha 4.3.2 PTU 10422586 Patch Notes",
+   "time_created": 1759950759,
+   "time_modified": 1760631641,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "513819",
+   "slug": "star-citizen-alpha-4-3-2-ptu-patch-notes-2",
+   "subject": "[All Backer PTU] Star Citizen Alpha 4.3.2 PTU 10407435 Patch Notes",
+   "time_created": 1759860735,
+   "time_modified": 1763797140,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "513701",
+   "slug": "star-citizen-alpha-4-3-2-ptu-patch-notes-1",
+   "subject": "[All Backer PTU] Star Citizen Alpha 4.3.2 PTU 10397247 Patch Notes",
+   "time_created": 1759774633,
+   "time_modified": 1760631645,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "513347",
+   "slug": "star-citizen-alpha-4-3-2-patch-notes-ptu-release",
+   "subject": "[All Backer PTU] Star Citizen Alpha 4.3.2 10388608 Patch Notes - PTU Release",
+   "time_created": 1759514197,
+   "time_modified": 1760631649,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "513116",
+   "slug": "star-citizen-alpha-4-3-2-ptu-patch-notes",
+   "subject": "[NDA EVO PTU] Star Citizen Alpha 4.3.2 10380323 PTU Patch Notes",
+   "time_created": 1759339733,
+   "time_modified": 1764333071,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "511324",
+   "slug": "star-citizen-alpha-4-3-1-live-release-notes",
+   "subject": "Star Citizen Alpha 4.3.1 10275505 LIVE Release Notes",
+   "time_created": 1758131451,
+   "time_modified": 1760631669,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "511067",
+   "slug": "star-citizen-alpha-4-3-1-ptu-patch-notes-5",
+   "subject": "[All Backer PTU] Star Citizen Alpha 4.3.1 RC2 PTU 10275505 Patch Notes",
+   "time_created": 1757973932,
+   "time_modified": 1759204832,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "510560",
+   "slug": "star-citizen-alpha-4-3-1-ptu-patch-notes-4",
+   "subject": "[All Backer PTU] Star Citizen Alpha 4.3.1 PTU 10262876 Patch Notes",
+   "time_created": 1757698445,
+   "time_modified": 1758839819,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "510430",
+   "slug": "star-citizen-alpha-4-3-1-ptu-patch-notes-3",
+   "subject": "[All Waves PTU] Star Citizen Alpha 4.3.1 PTU 10257441 Patch Notes",
+   "time_created": 1757614830,
+   "time_modified": 1781423358,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "510297",
+   "slug": "star-citizen-alpha-4-3-1-ptu-patch-notes-2",
+   "subject": "[All Backer PTU] Star Citizen Alpha 4.3.1 PTU 10244489 Patch Notes",
+   "time_created": 1757527558,
+   "time_modified": 1758307020,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "509989",
+   "slug": "star-citizen-alpha-4-3-1-ptu-patch-notes-1",
+   "subject": "(All Waves PTU) Star Citizen Alpha 4.3.1 PTU 10228504 Patch Notes",
+   "time_created": 1757357168,
+   "time_modified": 1773555341,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "509534",
+   "slug": "star-citizen-alpha-4-3-1-ptu-patch-notes",
+   "subject": "[Wave 1 PTU] Star Citizen Alpha 4.3.1 PTU 10215753 Patch Notes",
+   "time_created": 1757099509,
+   "time_modified": 1780228594,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "507110",
+   "slug": "star-citizen-alpha-4-3-0-live-hotfix-central",
+   "subject": "Star Citizen Alpha 4.3.2 LIVE - Hotfix Central (Updated 11.04.2025)",
+   "time_created": 1755528898,
+   "time_modified": 1763658780,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "506522",
+   "slug": "star-citizen-alpha-4-3-0-live-release-notes",
+   "subject": "Star Citizen Alpha 4.3.0 LIVE 10098575 Release Notes",
+   "time_created": 1755196764,
+   "time_modified": 1760631845,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "506183",
+   "slug": "star-citizen-alpha-4-3-0-ptu-patch-notes-3",
+   "subject": "[All Backer PTU] Star Citizen Alpha 4.3.0 PTU 10098575 RC2 Patch Notes",
+   "time_created": 1754938595,
+   "time_modified": 1755854044,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "505924",
+   "slug": "star-citizen-alpha-4-3-0-ptu-patch-notes-2",
+   "subject": "[All Backer PTU] Star Citizen Alpha 4.3.0 PTU 10069046 Patch Notes",
+   "time_created": 1754680505,
+   "time_modified": 1755382110,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "505816",
+   "slug": "star-citizen-alpha-4-3-0-ptu-patch-notes-1",
+   "subject": "[All Backer PTU] Star Citizen Alpha 4.3.0 PTU 10063469 Patch Notes",
+   "time_created": 1754595657,
+   "time_modified": 1763196819,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "505709",
+   "slug": "star-citizen-alpha-4-3-0-ptu-patch-notes",
+   "subject": "[All Backer PTU] Star Citizen Alpha 4.3.0 PTU 10053562 Patch Notes",
+   "time_created": 1754510581,
+   "time_modified": 1755382114,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "505595",
+   "slug": "star-citizen-alpha-4-3-ptu-patch-notes-1",
+   "subject": "[All Backer PTU] Star Citizen Alpha 4.3.0 PTU 10044061 Patch Notes",
+   "time_created": 1754421546,
+   "time_modified": 1755382117,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "505127",
+   "slug": "star-citizen-alpha-4-3-ptu-patch-notes",
+   "subject": "[All Backer PTU] Star Citizen Alpha 4.3 PTU 10029568 Patch Notes",
+   "time_created": 1754076765,
+   "time_modified": 1755382120,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "502296",
+   "slug": "star-citizen-alpha-4-2-1-live-release-notes",
+   "subject": "Star Citizen Alpha 4.2.1 LIVE 9958723 Release Notes",
+   "time_created": 1752760325,
+   "time_modified": 1764046329,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "502219",
+   "slug": "star-citizen-alpha-4-2-1-ptu-patch-notes-14",
+   "subject": "[All Waves PTU] Star Citizen Alpha 4.2.1 PTU 9958723 RC3 Patch Notes",
+   "time_created": 1752690606,
+   "time_modified": 1753291395,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "502095",
+   "slug": "star-citizen-alpha-4-2-1-ptu-patch-notes-13",
+   "subject": "[All Waves PTU] Star Citizen Alpha 4.2.1 PTU 9955360 RC2 Patch Notes",
+   "time_created": 1752601030,
+   "time_modified": 1759007670,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "501989",
+   "slug": "star-citizen-alpha-4-2-1-ptu-patch-notes-12",
+   "subject": "[All Waves PTU] Star Citizen Alpha 4.2.1 PTU 9951003 RC1 Patch Notes",
+   "time_created": 1752520691,
+   "time_modified": 1753188645,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "501678",
+   "slug": "star-citizen-alpha-4-2-1-ptu-patch-notes-11",
+   "subject": "[All Waves PTU] Star Citizen Alpha 4.2.1 PTU 9946503 Patch Notes",
+   "time_created": 1752260980,
+   "time_modified": 1752759554,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "501530",
+   "slug": "star-citizen-alpha-4-2-1-ptu-patch-notes-10",
+   "subject": "[All Waves PTU] Star Citizen Alpha 4.2.1 PTU 9940652 Patch Notes",
+   "time_created": 1752171493,
+   "time_modified": 1752759568,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "501290",
+   "slug": "star-citizen-alpha-4-2-1-ptu-patch-notes-9",
+   "subject": "[All Waves PTU] Star Citizen Alpha 4.2.1 PTU 9933677 Patch Notes",
+   "time_created": 1751997739,
+   "time_modified": 1753188568,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "501190",
+   "slug": "star-citizen-alpha-4-2-1-ptu-patch-notes-8",
+   "subject": "[All Waves PTU] Star Citizen Alpha 4.2.1 PTU 9929531 Patch Notes",
+   "time_created": 1751913332,
+   "time_modified": 1752759548,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "500747",
+   "slug": "star-citizen-alpha-4-2-1-ptu-patch-notes-7",
+   "subject": "[All Waves PTU] Star Citizen Alpha 4.2.1 PTU 9922165 Patch Notes",
+   "time_created": 1751565072,
+   "time_modified": 1766714799,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "500557",
+   "slug": "star-citizen-alpha-4-2-1-ptu-patch-notes-6",
+   "subject": "[All Waves PTU] Star Citizen Alpha 4.2.1 PTU 9918121 Patch Notes",
+   "time_created": 1751476446,
+   "time_modified": 1752759545,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "500445",
+   "slug": "star-citizen-alpha-4-2-1-ptu-patch-notes-5",
+   "subject": "[All Waves PTU] Star Citizen Alpha 4.2.1 PTU 9916134 Patch Notes",
+   "time_created": 1751393300,
+   "time_modified": 1755548368,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "500328",
+   "slug": "star-citizen-alpha-4-2-1-ptu-patch-notes-4",
+   "subject": "(All Waves PTU) Star Citizen Alpha 4.2.1 PTU 9910524 Patch Notes",
+   "time_created": 1751307839,
+   "time_modified": 1752759538,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "499990",
+   "slug": "star-citizen-alpha-4-2-1-ptu-patch-notes-3",
+   "subject": "[All Waves PTU] Star Citizen Alpha 4.2.1 PTU 9903833 Patch Notes",
+   "time_created": 1751047734,
+   "time_modified": 1781182878,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "499855",
+   "slug": "star-citizen-alpha-4-2-1-ptu-patch-notes-2",
+   "subject": "[Wave 3 PTU] Star Citizen Alpha 4.2.1 PTU 9900767 Patch Notes",
+   "time_created": 1750962666,
+   "time_modified": 1762636927,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "499602",
+   "slug": "star-citizen-alpha-4-2-1-ptu-patch-notes-1",
+   "subject": "[Wave 2 PTU] Star Citizen Alpha 4.2.1 9893855 PTU Patch Notes",
+   "time_created": 1750792383,
+   "time_modified": 1755324920,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "499044",
+   "slug": "star-citizen-alpha-4-2-1-ptu-patch-notes",
+   "subject": "[Wave 1 PTU] Star Citizen Alpha 4.2.1 PTU 9886217 Patch Notes",
+   "time_created": 1750451181,
+   "time_modified": 1755324939,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "498986",
+   "slug": "star-citizen-alpha-4-2-live-hotfix-central",
+   "subject": "Star Citizen Alpha 4.2.1 LIVE - Hotfix Central [Updated 7.29.2025]",
+   "time_created": 1750428113,
+   "time_modified": 1755528894,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "498758",
+   "slug": "star-citizen-alpha-4-2-live-release-notes",
+   "subject": "Star Citizen Alpha 4.2 LIVE 9873572 Release Notes",
+   "time_created": 1750340135,
+   "time_modified": 1778857318,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "498682",
+   "slug": "star-citizen-alpha-4-2-1-eptu-patch-notes",
+   "subject": "[NDA Evocati Playtest] Star Citizen Alpha 4.2.1 EPTU 9875737 Patch Notes",
+   "time_created": 1750272180,
+   "time_modified": 1751595614,
+   "is_pinned": false,
+   "member": {
+    "nickname": "cig-staff",
+    "meta": {
+     "badges": [
+      {
+       "name": "Developer"
+      },
+      {
+       "name": "Evocati - NDA"
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

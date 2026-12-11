@@ -11,7 +11,7 @@ import { Segmented } from '@/components/Segmented/Segmented';
 import { BoxPicker } from '@/components/BoxSelector/BoxSelector';
 import type { BoxesByHolding } from '@/lib/api/boxes';
 import { useCreateTransit } from '@/lib/api/logistics';
-import { isStale, mergeBoxes, sumBoxes, toSpec, type BoxSpec } from '@/lib/boxes';
+import { isStale, sumBoxes, toSpec, type BoxSpec } from '@/lib/boxes';
 import { wholeBoxTake } from '@/lib/freeOf';
 import { pickValid, type TransitPick } from '@/lib/logistics';
 import { displayMaterialName } from '@/lib/elementCodes';
@@ -273,7 +273,9 @@ export function NewTransitDialog({
                       const all =
                         h.unit === 'scu' ? formatQty(Number(h.quantity)) : String(Number(h.quantity));
                       setTakes((ts) => ({ ...ts, [h.id]: all }));
-                      if (specs) setByBox((bb) => ({ ...bb, [h.id]: mergeBoxes(specs, []) }));
+                      // by box only when the boxes ARE the whole row; a partial
+                      // row's full load goes by quantity (BOSUN-K)
+                      adoptBoxes(h, all);
                     }}
                   >
                     {h.unit === 'scu'

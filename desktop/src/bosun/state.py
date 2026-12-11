@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 
 LAST_BOX_LOCATION = "last_box_location"
+HIDE_STARTUP_SKIPPED = "hide_startup_skipped"
 
 
 def state_path() -> Path:
@@ -45,4 +46,17 @@ def last_box_location(path: Path | None = None) -> tuple[str, str] | None:
 def remember_box_location(name: str, uuid: str, path: Path | None = None) -> None:
     data = load_state(path)
     data[LAST_BOX_LOCATION] = {"name": name, "uuid": uuid}
+    save_state(data, path)
+
+
+def startup_skipped_hidden(path: Path | None = None) -> bool:
+    """Did the player tick "Don't show this again" on the notice that
+    the startup command was not run because the helper already
+    answered? (Failures are never hidden.)"""
+    return load_state(path).get(HIDE_STARTUP_SKIPPED) is True
+
+
+def hide_startup_skipped(path: Path | None = None) -> None:
+    data = load_state(path)
+    data[HIDE_STARTUP_SKIPPED] = True
     save_state(data, path)
