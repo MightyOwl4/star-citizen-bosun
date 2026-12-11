@@ -18,7 +18,7 @@
 
 ## D. Web
 - [x] D1 `usePatchCycle` + the quiet line in `PatchBanner` and Settings, tests
-- [ ] D2 changelog — held until the box is live (nothing shows before that)
+- [x] D2 changelog — in the 0.20.1 entry (the release that carries 00100; the box starts right after)
 
 ## E. Owner
 - [ ] E1 boot the instance, run the reachability check

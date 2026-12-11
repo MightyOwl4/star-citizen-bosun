@@ -25,9 +25,19 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     version: '0.20.1',
-    date: '2026-12-10',
+    date: '2026-12-11',
     sections: [
       {
+        heading: 'Patch day',
+        items: [
+          'Bosun now watches CIG\'s own Patch Notes forum, so a new release should be known here within about half an hour instead of several hours later. The patch banner and the roll-over offer follow from that. The watcher starts with this release; the slower checks stay on as a fallback.',
+          'While a patch is on the PTU, Settings → Patch day says where it stands: which patch, which waves, how many builds so far, and whether a release candidate is out. Once there is a release candidate the same line shows on every page — CIG usually releases within days of one.',
+          'After a release the patch banner quotes CIG\'s own "Long Term Persistence" line and links to the release notes. Bosun repeats what CIG wrote and does not interpret it: what survives a patch differs every time.',
+          'Game data is refreshed every three hours.',
+        ],
+      },
+      {
+        heading: 'Fixes',
         items: [
           'Selling or loading "all of it" from a partly boxed row works again. Where the boxes on record describe only part of a row (7.1 of 12.51 SCU, say), clicking the stock number sent those boxes along with the whole amount and the sale was refused. The full amount of such a row now goes by quantity; a row whose boxes are the whole of it still goes by box.',
           'Housekeeping: dependencies brought up to date, with the security fixes among them.',
