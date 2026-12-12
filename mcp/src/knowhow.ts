@@ -41,7 +41,7 @@ export const INSTRUCTIONS_SIGNED_IN_BASE = BASE_INSTRUCTIONS.replace(PUBLIC_ONLY
 
 export const SIGNED_IN_INSTRUCTIONS = `SIGNED IN: this connection can also read the player's own Bosun
 ledger — my_materials, my_wishlist, my_fleet, my_locker, my_presets,
-my_history. Read-only: nothing here can change it.
+my_blueprints, my_history. Read-only: nothing here can change it.
 - It is the player's RECORD in Bosun, as they last updated it; it can
   lag the game, and patches wipe inventories.
 - my_materials with no arguments is a summary; filter by subject for
@@ -53,6 +53,11 @@ my_history. Read-only: nothing here can change it.
   get_blueprint (slots, floors) → craft_outcome with the qualities
   actually held. For a ship: my_fleet → ship_ports →
   fitting_candidates, then check the inputs against my_materials.
+- BEFORE proposing any craft, call my_blueprints with the item
+  names: materials do not help without the blueprint. A blueprint
+  the player does not have is something to earn (missions — it says
+  how many, and points to scmdb.net for which), never a craft for
+  today.
 - Never repeat the connection token, and never ask for it.`;
 
 export const GUIDE_TOPICS: Record<string, string> = {
@@ -367,7 +372,26 @@ those the choice of model is the only lever.
 
 One community source says spool time is set mostly by the ship since
 an earlier patch; treat a drive's spool figure as a comparison
-between drives, not a promise of seconds in the cockpit.`,
+between drives, not a promise of seconds in the cockpit.
+
+Routing is part of the trade-off (player practice, from the Bosun
+maintainer; not game data):
+- Two different ambushes wait on the predictable routes:
+  - Interdiction, on the straight lane between popular places: a
+    ship fitted for it pulls others out of quantum, and the ambush is
+    where they drop.
+  - Camping at orbital markers (OM points), which a route around a
+    planet passes through. No interdiction device is needed there:
+    every ship drops at the marker anyway and is stuck until its
+    cooldown ends and the next target is locked. A capital ship with
+    a beam weapon or a squad of fighters waiting nearby can destroy a
+    smaller ship in that window.
+- A dog-leg avoids both: break out in open space, route to a body off
+  the direct line (a moon behind the destination), drop out well
+  short of it, then jump direct. More jumps, so spool and cooldown
+  are paid more often — and a short cooldown is also less time stuck
+  after any drop. One more reason they matter to a hauler
+  carrying value, not only cruise speed.`,
 };
 
 /** Curated field knowledge the wiki feed doesn't carry. Keyed by a

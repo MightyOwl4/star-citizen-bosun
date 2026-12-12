@@ -56,7 +56,8 @@ export function ConnectionsSection() {
       <ul className={styles.terms}>
         <li>
           <strong>What it can read:</strong> your Materials and Stash, wishlist, craft presets,
-          fleet and loadouts, locker, and your craft, refinery, trade and transit history.
+          which blueprints you marked as owned, fleet and loadouts, locker, and your craft,
+          refinery, trade and transit history.
         </li>
         <li>
           <strong>What it cannot do:</strong> change anything. A connection is read-only by

@@ -92,3 +92,23 @@ describe('instructions agree with the connection', () => {
     expect(k.INSTRUCTIONS_SIGNED_IN_BASE).toContain('Read-only.');
   });
 });
+
+describe('quantum topic covers routing', () => {
+  it('names the dog-leg and what it costs', async () => {
+    const k = await import('../src/knowhow.ts');
+    const t = (k.GUIDE_TOPICS as Record<string, string>).quantum;
+    expect(t).toContain('dog-leg');
+    expect(t).toContain('Interdiction');
+    expect(t).toContain('not game data');
+  });
+});
+
+// owner's correction 2026-12-12: OM camping needs no interdiction device
+describe('quantum topic keeps interdiction and OM camping apart', () => {
+  it('says no interdiction device is needed at an OM point', async () => {
+    const k = await import('../src/knowhow.ts');
+    const t = (k.GUIDE_TOPICS as Record<string, string>).quantum;
+    expect(t).toContain('No interdiction device is needed there');
+    expect(t).toContain('cooldown ends and the next target is locked');
+  });
+});

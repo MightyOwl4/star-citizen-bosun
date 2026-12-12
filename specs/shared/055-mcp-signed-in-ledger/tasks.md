@@ -68,3 +68,21 @@
   00101 names the roles. ~45 older functions are anon-executable on
   dev and prod for the same reason — a separate hardening migration,
   awaiting the owner's go.
+
+## After the first real use (2026-12-12)
+
+- [x] **E1** `my_blueprints` — have / not have. The owner's first
+  signed-in chat proposed crafting a Durango he has no blueprint for:
+  the chat saw materials, fleet and wishlist but not the fact that
+  decides whether a craft is possible. Migration 00103 adds the
+  `blueprints` section to `mcp_read` (uuids of `blueprint_flags.owned`,
+  nothing else); the tool answers have (default-unlocked or marked
+  owned) / not have, and for the latter the mission count with a
+  pointer to scmdb.net. The signed-in instructions tell the chat to
+  call it before proposing any craft. With no marks at all the tool
+  says that "not have" proves nothing.
+- [ ] **E2** Mission NAMES for a blueprint not held — Bosun stores
+  only `unlocking_missions_count`; the names would need the mission
+  data in Krovax's mirror.
+- [ ] **E3** Owned / not-owned on `fitting_candidates` rows when
+  signed in, so the check is not a second call.

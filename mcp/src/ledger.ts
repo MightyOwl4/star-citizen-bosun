@@ -28,7 +28,7 @@ export class LedgerError extends Error {
 export const REVOKED_MESSAGE =
   'This Bosun connection was revoked or its token is wrong — make a new one in Bosun → Settings → Connections and update the client configuration. The public Catalog tools still work.';
 
-export type Section = 'whoami' | 'materials' | 'wishlist' | 'presets' | 'fleet' | 'locker' | 'history';
+export type Section = 'whoami' | 'materials' | 'wishlist' | 'presets' | 'fleet' | 'locker' | 'history' | 'blueprints';
 
 export class Ledger {
   constructor(
@@ -91,6 +91,10 @@ export interface WishlistSection {
 export interface PresetsSection {
   presets: { id: number; item_uuid: string; name: string; is_default: boolean; mode: string | null }[];
   values: { preset_id: number; ordinal: number; quality: number | null; quality_max: number | null }[];
+}
+/** uuids of the blueprints the player marked as owned */
+export interface BlueprintsSection {
+  owned: string[];
 }
 export interface FleetSection {
   ships: { id: string; vehicle_uuid: string; name: string; group_label: string | null; position: number }[];

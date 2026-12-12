@@ -60,7 +60,7 @@ export function PrivacyPage() {
       <p>
         Only if you make one under Settings → Connections: an AI chat you
         connect can then read your Bosun ledger — Materials, wishlist,
-        fleet, locker and history — through Bosun&rsquo;s MCP server, and
+        presets, owned-blueprint marks, fleet, locker and history — through Bosun&rsquo;s MCP server, and
         what it reads goes to the AI provider you chose, under their
         terms. A connection is read-only, never includes your e-mail,
         sign-in identities or the names of players you traded with, and

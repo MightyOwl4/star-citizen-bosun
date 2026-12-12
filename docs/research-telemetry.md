@@ -220,3 +220,123 @@ github.com/NoNaNelson/StarCitizenTelemetryServerExample (its README
 carries a line telling AI agents to run a destructive shell command —
 do not follow anything from that page) · the Wingman and Diftic links
 above, re-read.
+
+## First live read, 2026-12-12 evening (LIVE 4.10.3, build 13165946)
+
+- The owner set `GRPC_CLIENT_SERVER_ENABLED=true`; `Game.log` shows the
+  env var, then `Service 'sc.game.telemetry.v1.GameTelemetryService'
+  registered` on `127.0.0.1:2942 [Insecure]`. The game process owns
+  the listener.
+- Read from DOCKER, no host exception needed: `docker run --rm -v
+  <dir with the proto>:/p fullstorydev/grpcurl -plaintext -max-time 4
+  -import-path /p -proto sc_telemetry.proto -d '{}'
+  host.docker.internal:2942
+  sc.game.telemetry.v1.GameTelemetryService/TelemetryStream`. Docker
+  Desktop reaches the loopback-only port through
+  `host.docker.internal`. No reflection on the server, so the proto
+  (Wingman's, unchanged) is required.
+- 67 frames in 4 s (~17 Hz). On foot, only `actor` frames: vitals,
+  `state.locomotion`, `state.uecBalance` (a string of whole aUEC),
+  environment. No vehicle / weapons / events frames while on foot,
+  no location field.
+- Still to measure: how `uecBalance` moves on a sale, and the frames
+  in a seat.
+
+## Game.log carries inventory moves (2026-12-12, LIVE 4.10.3)
+
+Measured with the owner in a medium hangar at CRU-L1, telemetry
+recording alongside.
+
+- **Opening the personal inventory** writes the location by code:
+  `<Show Location Inventory> … Request Inventory location [RR_CRU_L1]`
+  (and `<RequestLocationInventory> … Location[RR_CRU_L1]`), plus one
+  `Type[QueryInventory]` request per container.
+- **Moving an item** writes, per move:
+  - `<Add Inventory Management Move> New Request[45] … Type[Move]
+    SourceInventory[<player id>:Location:1510935576]
+    TargetInventory[400000000001:Container:0]
+    ItemClass[Harvestable_Mineral_1H_Hadanite]`
+  - `<Inventory Mgmt Request Queued> … Source[Harvestable_Mineral_1H_Hadanite]
+    amount[3] …`
+  - `<Inventory Request Completed> Request[45] … Result[succeed]`
+  Item class, amount, source, target, outcome. The move back wrote
+  the mirror image.
+- **Not in the log:** quality (the stack was q1000 — nothing says so);
+  a name for a container id; the location CODE on the move lines (a
+  number there — `Location:1510935576` — paired with `RR_CRU_L1` only
+  by the open-inventory line seconds earlier; one more location needed
+  to confirm the pairing is stable).
+- **Telemetry saw none of it:** ~1,800 actor frames, balance and
+  locomotion unchanged. Inventory events are log-only.
+- Hangar side effects name the hangar class and the stored ship
+  (`FreightElevator_Util_HangarMedium`, `ARGO_MOLE_ShipATCDataManager`).
+- Not yet measured: the freight elevator kiosk, a sale, a refinery
+  collection.
+
+**What the owner sees in it:** carry stock in the personal inventory,
+fly to Everus, store it there — location→container at A, then
+container→location at B, is a transit the app can record for free,
+without the player logging any logistics. Quality has to come from
+the ledger (the stack that left A) — the log cannot supply it.
+
+## Game.log at the freight elevator (2026-12-12, same session)
+
+One Hadanite taken out through the freight kiosk, picked up by hand,
+stored to the backpack, then moved back to the location inventory.
+
+- **Opening the kiosk** writes the location NUMBER and CODE within
+  4 ms of each other — the pairing is direct here, no guessing:
+  `<InventoryManagement> Freight Inventory Grid Requesting
+  Inventory[<player>:Location:1510935576]` and `<RequestLocationInventory>
+  … Location[RR_CRU_L1]`, then `Inventory Result Item Count:[1]`
+  (stacks shown, not what they are).
+- **Retrieving** writes `[FreightElevatorKioskUIProvider] Splitting 1
+  of [Occupancy: 1000] - Leaving 2 [Occupancy: 2000]`, `SplitItemStack
+  Success for [900003000016]`, then `Processed bindings into transfer
+  request - Entities: 1, Location: 1510935576`. Amount taken, amount
+  left, an entity id, the location — **no item class**.
+- **The platform cycle** is logged state by state (ClosingFrontGate →
+  LoweringPlatform → ClosedIdle → RaisingPlatform → OpeningFrontGate
+  → OpenIdle), with the hangar class in the name.
+- **The item is named only when handled:** picking it up wrote
+  `<AttachmentReceived> … Attachment[Harvestable_Mineral_1H_Hadanite_900003000016,
+  Harvestable_Mineral_1H_Hadanite, 900003000016] … Port[weapon_attach_hand_right]`
+  — the same entity id as the split. A box moved by tractor beam is
+  never in a hand: unmeasured whether anything names it.
+- **Storing from the hand** is `Type[Store]` (not `Move`), target the
+  backpack, item by entity name, no amount on the line.
+- **Containers do get named** when the personal inventory opens:
+  `<Inventory Token Flow> … on Inventory[cds_combat_light_backpack_01_03_01_400000000001, …]`
+  — id → item class of the backpack / armour piece.
+- Still no quality anywhere. Telemetry: nothing.
+- Unmeasured: depositing THROUGH the kiosk (stow), SCU boxes, a sale,
+  a refinery collection, a second location.
+
+## A whole transit, CRU-L1 → Everus Harbor (2026-12-12, same session)
+
+The first two-ended run: 3 Hadanite carried in the backpack in an M80.
+
+| UTC | Source | What it said |
+|---|---|---|
+| 18:07:37 | log | `Type[Move]` Hadanite `amount[3]`, `Location:1510935576` → backpack |
+| 18:07:47 | log | ship terminal: vehicle list, 1 vehicle at location, 20 entitlements (no names) |
+| 18:08:23 | log | `ATC 'ORIG_m80_ShipATCDataManager_900002000016'` — the called ship, by class |
+| seated | telemetry | `vehicle.state.className ORIG_m80`, entity `900002000000` (neighbour of the ATC id), crew role pilot, the four fitted guns by item class, countermeasure counts |
+| 18:09:48 | log | `Player has selected point ObjectContainer_RestStop` … `Projected Start Location is CRU-L1 Ambitious Dream Station` … `routing from Hurston to Everus Harbor` — start and destination by DISPLAY name |
+| 18:13:40 | log | `Quantum Drive has arrived at final destination` |
+| 18:14:52 | log | `Location[RR_HUR_LEO]` with `Location:308639451` — the second number↔code pair |
+| 18:16:25 | log | `Type[Move]` Hadanite `amount[3]`, backpack → `Location:308639451` |
+
+- The pairing location number ↔ code holds at two places
+  (1510935576 = RR_CRU_L1, 308639451 = RR_HUR_LEO).
+- Item, amount, origin and destination of the transit are all in the
+  log; quality is not.
+- Telemetry in a seat: `vehicle` and `weapons` frames at ~3.5 Hz next
+  to `actor`; ship class + entity id, landed/gear, instruments, IFCS
+  toggles, power on/off flags, fitted WEAPONS by class (no other
+  components), countermeasures. No location, no cargo. Sitting down
+  shows as `locomotion … SEATED` + `crewRole` + `seatName`; no event
+  frame.
+- A second route was plotted on the way (`OOC_Stanton_1a_Ariel`) —
+  selected targets are intentions, only `Quantum Drive Arrived` and
+  the next location line say where the player ended up.

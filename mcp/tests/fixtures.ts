@@ -265,8 +265,8 @@ const fittingPorts = () => [
   port(8, 'seat_pilot', 'Seat', 0, false, null, null),
 ];
 export const fittingBlueprints = () => [
-  { game_version_id: GV, uuid: BPC.frost, key: 'bp_frost', output_item_uuid: C.frost, craft_time_seconds: 60, is_available_by_default: true, unlocking_missions_count: 0, fab_type: null, fab_subtype: null },
-  { game_version_id: GV, uuid: BPC.genoa, key: 'bp_genoa', output_item_uuid: C.genoa, craft_time_seconds: 60, is_available_by_default: true, unlocking_missions_count: 0, fab_type: null, fab_subtype: null },
+  { game_version_id: GV, uuid: BPC.frost, key: 'bp_frost', output_item_uuid: C.frost, craft_time_seconds: 60, is_available_by_default: false, unlocking_missions_count: 3, fab_type: null, fab_subtype: null },
+  { game_version_id: GV, uuid: BPC.genoa, key: 'bp_genoa', output_item_uuid: C.genoa, craft_time_seconds: 60, is_available_by_default: false, unlocking_missions_count: 0, fab_type: null, fab_subtype: null },
 ];
 const mod = (blueprint_uuid: string, slot_ordinal: number, property_key: string, a: number, b: number) => ({
   game_version_id: GV, blueprint_uuid, slot_ordinal, ordinal: 1, property_key,
