@@ -75,6 +75,7 @@ const AUTH_WRITE = new Set([
   'user_settings',
   'wishlist_entries',
   'wishlist_material_offsets',
+  'mcp_grants', // DELETE only = revoke a connection; born via mcp_grant_create (00101)
 ]);
 
 // reviewed SECURITY DEFINER functions in public
@@ -107,6 +108,8 @@ const SECDEF = new Set([
   'assert_row_cap', // generic BEFORE INSERT row-cap trigger — counts bypass RLS, never recurse (00078)
   'org_live_invite_count', // the 10-live-invites cap, out of org_invites' own policy (00078)
   'org_open_pledge_count', // the 50-open-pledges cap, out of org_pledges' own policy (00078)
+  'mcp_grant_create', // mints a read grant, returns the token once (00101)
+  'mcp_read', // THE door of a read grant: selects only, scoped to the grant's owner (00101)
 ]);
 
 // column-scoped INSERT/UPDATE grants to authenticated: the app edits
@@ -247,7 +250,7 @@ describe('RLS audit', () => {
       where n.nspname = 'public'
       order by p.proname
     `);
-    const ANON_EXEC = new Set(['shared_ship', 'shared_lens']);
+    const ANON_EXEC = new Set(['shared_ship', 'shared_lens', 'mcp_read']);
     for (const f of r.rows) {
       expect(f.anon_exec, `anon EXECUTE on ${f.proname}`).toBe(ANON_EXEC.has(f.proname));
       if (f.is_trigger) {
@@ -281,7 +284,7 @@ describe('RLS audit', () => {
     // shared_ship (00048) and shared_lens (00062) are the intentional
     // anon RPCs: the only public reads of a share — RPC-only keeps
     // slugs unenumerable
-    const ANON_EXEC = new Set(['shared_ship', 'shared_lens']);
+    const ANON_EXEC = new Set(['shared_ship', 'shared_lens', 'mcp_read']);
     // the intentional authenticated RPCs: account deletion, the share
     // reads, and the 022 org doors (membership probes + lifecycle)
     const AUTH_EXEC = new Set([
@@ -303,6 +306,7 @@ describe('RLS audit', () => {
       'confirm_pledge', // lead-only transition (00071)
       'org_live_invite_count', // the insert policies call the cap probes as the inserting user (00078)
       'org_open_pledge_count',
+      'mcp_grant_create', // Settings → Connections (00101); mcp_read is anon-only by design
     ]);
     for (const f of r.rows) {
       expect(f.pinned, `${f.proname} must pin search_path`).toBe(true);

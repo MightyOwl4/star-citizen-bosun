@@ -1,9 +1,13 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { Catalog } from './catalog.ts';
+import type { CatalogStore } from './cache.ts';
 import type { CatalogEnv } from './env.ts';
 import { registerTools } from './tools.ts';
-import { INSTRUCTIONS, PROMPTS } from './knowhow.ts';
+import { registerFittingTools } from './fitting.ts';
+import { INSTRUCTIONS, PROMPTS, SIGNED_IN_INSTRUCTIONS } from './knowhow.ts';
+import { Ledger } from './ledger.ts';
+import { registerLedgerTools } from './ledgerTools.ts';
 
 export const SERVER_INFO = {
   name: 'sc-bosun-catalog',
@@ -11,14 +15,24 @@ export const SERVER_INFO = {
   version: '0.0.1',
 } as const;
 
-export function makeCatalog(env: CatalogEnv, fetchFn: typeof fetch = fetch): Catalog {
-  return new Catalog(env, fetchFn);
+export function makeCatalog(env: CatalogEnv, fetchFn: typeof fetch = fetch, store?: CatalogStore): Catalog {
+  return new Catalog(env, fetchFn, store);
 }
 
-/** One McpServer per connection/request; the Catalog (and its caches) is shared. */
-export function makeServer(catalog: Catalog): McpServer {
-  const server = new McpServer(SERVER_INFO, { instructions: INSTRUCTIONS });
+/** The signed-in half, when the request carries a connection token (055). */
+export function makeLedger(env: CatalogEnv, token: string | null, fetchFn: typeof fetch = fetch): Ledger | null {
+  return token ? new Ledger(env, token, fetchFn) : null;
+}
+
+/** One McpServer per connection/request. On the Worker the Catalog is per
+ * request too, over a shared CatalogStore; the ledger is never shared. */
+export function makeServer(catalog: Catalog, ledger: Ledger | null = null): McpServer {
+  const server = new McpServer(SERVER_INFO, {
+    instructions: ledger ? `${INSTRUCTIONS}\n\n${SIGNED_IN_INSTRUCTIONS}` : INSTRUCTIONS,
+  });
   registerTools(server, catalog);
+  registerFittingTools(server, catalog);
+  if (ledger) registerLedgerTools(server, catalog, ledger);
   for (const p of PROMPTS) {
     const shape: Record<string, z.ZodString | z.ZodOptional<z.ZodString>> = {};
     for (const a of p.args) {

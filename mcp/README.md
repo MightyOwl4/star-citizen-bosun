@@ -14,10 +14,39 @@ Spec: `specs/shared/040-catalog-mcp/`. Feasibility background:
 `guide` · `list_builds` · `find_entity` · `list_materials` ·
 `get_material` · `material_sources` · `get_blueprint` ·
 `craft_outcome` · `crafting_cost` · `dismantle_returns` ·
-`where_to_find` · `price_estimate`
+`where_to_find` · `price_estimate` · `ship_ports` ·
+`fitting_candidates` · `get_component`
+
+The last three are spec 054 (`src/fitting.ts`): a hull's component
+ports, what fits a port with every named stat (and its crafted
+values at chosen qualities), one component in full. They return
+numbers to compare and never a "best" — the `upgrades` guide topic
+tells the model to ask what the ship is for.
+
+## Signed in (spec 055)
+
+Send a Bosun **connection token** (made in the web app under Settings
+→ Connections, shown once) and six more tools appear — `my_materials`
+· `my_wishlist` · `my_fleet` · `my_locker` · `my_presets` ·
+`my_history` — reading that player's own ledger.
+
+- Remote: `Authorization: Bearer bsn_…` request header, e.g.
+  `claude mcp add --transport http bosun <url>/mcp --header "Authorization: Bearer bsn_…"`
+- stdio: `BOSUN_TOKEN=bsn_…` in the environment.
+
+The token is not a Supabase session. It reaches one database
+function, `mcp_read` (migration 00101), which only selects the
+grant owner's rows; the Worker passes it in the request body with
+the public key, never caches or logs it, and keeps no state. Without
+a token, or with any other bearer value, the server is the public
+Catalog. A revoked token answers each `my_…` call with one line
+saying so.
 
 The know-how ships with the server (`src/knowhow.ts`): the `guide`
-tool serves the domain rules by topic, the initialize instructions
+tool serves the domain rules by topic (data rules: crafting,
+qualities, market, mining, versions; mechanics: upgrades, signatures,
+stealth, power, shields, armor, quantum — v1, community-sourced lines
+are marked as such in the text), the initialize instructions
 teach the tool chain, and three MCP prompts (`craft-plan`,
 `mining-run`, `price-check`) give clients ready-made workflows —
 claude.ai surfaces them in the + menu.
@@ -79,6 +108,28 @@ estimates are TTL-cached (5 min / 1 h).
 4. Vanity domain later: move the sc-bosun.space zone to Cloudflare
    DNS (registrar stays name.com) and attach `mcp.sc-bosun.space`
    as a custom domain — or keep workers.dev; see the feasibility doc.
+
+**After every deploy, smoke the live Worker** — the unit tests run on
+Node and cannot see Workers-only failures (2026-12-12: a method-bound
+`fetch` and a cached pending promise both passed 73 tests and broke
+the deployed server). Replay a bad token between public calls; every
+line must answer, none with `isError`:
+
+```sh
+U=https://bosun-catalog-mcp.sc-bosun.workers.dev/mcp
+B="bsn_$(printf '0%.0s' $(seq 1 64))"   # a well-formed token that matches nothing
+call() { curl -s -H content-type:application/json -H accept:application/json,text/event-stream \
+  ${3:+-H "authorization: Bearer $B"} -X POST $U \
+  -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"$1\",\"arguments\":$2}}" | cut -c1-200; echo; }
+for i in 1 2 3; do
+  call my_materials '{}' t                      # → "connection was revoked or its token is wrong"
+  call ship_ports '{"ship":"MOLE"}'             # → the MOLE's ports
+  call fitting_candidates '{"type":"Cooler","ship":"MOLE"}'
+done
+```
+
+Locally the same runs against `npm run dev` (the real Workers
+runtime) before deploying.
 
 npm publish of the stdio package is a separate owner decision
 (public name TBD; `@bosun/mcp` is the internal name).

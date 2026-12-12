@@ -1,6 +1,6 @@
 import type { CatalogEnv } from './env.ts';
-import { makeRest, type Rest } from './rest.ts';
-import { SnapshotCache, TtlCache } from './cache.ts';
+import { inChunks, inList, makeRest, type Rest } from './rest.ts';
+import { CatalogStore, SnapshotCache, TtlCache } from './cache.ts';
 
 export type Channel = 'LIVE' | 'PTU' | 'EPTU' | 'TECH-PREVIEW';
 export const CHANNELS: readonly Channel[] = ['LIVE', 'PTU', 'EPTU', 'TECH-PREVIEW'];
@@ -53,6 +53,25 @@ export interface ItemRow {
   size: number | null;
   type_label: string | null;
   sub_type_label: string | null;
+}
+
+export interface VehiclePortRow {
+  ordinal: number;
+  name: string;
+  port_type: string | null;
+  sub_type: string | null;
+  size_min: number | null;
+  size_max: number | null;
+  editable: boolean;
+  equipped_item_uuid: string | null;
+  equipped_item_name: string | null;
+}
+
+export interface ItemStatRow {
+  item_uuid: string;
+  key: string;
+  value_num: number | null;
+  value_text: string | null;
 }
 
 export interface BlueprintRow {
@@ -223,13 +242,20 @@ const MARKET_TTL_MS = 60 * 60 * 1000;
 
 export class Catalog {
   readonly rest: Rest;
-  private readonly snapshots = new SnapshotCache();
-  private readonly latest = new TtlCache<BuildRef>(LATEST_TTL_MS);
-  private readonly market = new TtlCache<EstimateRow[]>(MARKET_TTL_MS);
-  private readonly pu = new TtlCache<PuVersionRow | null>(MARKET_TTL_MS);
+  private readonly snapshots: SnapshotCache;
+  private readonly latest: TtlCache<BuildRef>;
+  private readonly market: TtlCache<EstimateRow[]>;
+  private readonly pu: TtlCache<PuVersionRow | null>;
 
-  constructor(env: CatalogEnv, fetchFn: typeof fetch = fetch) {
+  /** `store` is what outlives a request (settled values only); the
+   * Catalog itself, with its in-flight loads, is per request on the
+   * Worker — see cache.ts. */
+  constructor(env: CatalogEnv, fetchFn: typeof fetch = fetch, store: CatalogStore = new CatalogStore()) {
     this.rest = makeRest(env, fetchFn);
+    this.snapshots = new SnapshotCache(store.snapshots);
+    this.latest = new TtlCache<BuildRef>(LATEST_TTL_MS, Date.now, store.latest);
+    this.market = new TtlCache<EstimateRow[]>(MARKET_TTL_MS, Date.now, store.market);
+    this.pu = new TtlCache<PuVersionRow | null>(MARKET_TTL_MS, Date.now, store.pu);
   }
 
   /** Latest complete snapshot on a channel — highest id, same rule as the web app. */
@@ -388,6 +414,38 @@ export class Catalog {
     return this.snap(build, 'vehicles', 'vehicles',
       'uuid,name,slug,manufacturer_name,manufacturer_code,role,career,size_label,production_status,cargo_capacity,crew_min,crew_max',
       'name.asc,uuid.asc');
+  }
+
+  /** One hull's ports, in the game's own order (a gun port follows its mount). */
+  vehiclePorts(build: BuildRef, vehicleUuid: string): Promise<VehiclePortRow[]> {
+    return this.snapshots.getOrLoad(build.key, `ports:${vehicleUuid}`, () =>
+      this.rest.all<VehiclePortRow>('vehicle_ports', {
+        select: 'ordinal,name,port_type,sub_type,size_min,size_max,editable,equipped_item_uuid,equipped_item_name',
+        game_version_id: `eq.${build.id}`,
+        vehicle_uuid: `eq.${vehicleUuid}`,
+        order: 'ordinal.asc',
+      }),
+    );
+  }
+
+  /** The `base` stat group of a set of items. item_stats is ~70k rows a
+   * snapshot, so it is read per component type (cacheName), never whole. */
+  baseStats(build: BuildRef, cacheName: string, itemUuids: readonly string[]): Promise<ItemStatRow[]> {
+    return this.snapshots.getOrLoad(build.key, `stats:${cacheName}`, async () => {
+      const out: ItemStatRow[] = [];
+      for (const chunk of inChunks(itemUuids)) {
+        out.push(
+          ...(await this.rest.all<ItemStatRow>('item_stats', {
+            select: 'item_uuid,key,value_num,value_text',
+            game_version_id: `eq.${build.id}`,
+            grp: 'eq.base',
+            item_uuid: inList(chunk),
+            order: 'item_uuid.asc,key.asc',
+          })),
+        );
+      }
+      return out;
+    });
   }
 
   locations(build: BuildRef): Promise<LocationRow[]> {

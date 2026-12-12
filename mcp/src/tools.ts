@@ -41,7 +41,7 @@ type Resolved<T> =
   | { hit: T }
   | { error: string; candidates?: { uuid: string; name: string }[] };
 
-function buildStamp(build: BuildRef) {
+export function buildStamp(build: BuildRef) {
   return {
     channel: build.channel,
     build: build.build,
@@ -68,7 +68,7 @@ function searchableItems(items: readonly ItemRow[]): ItemRow[] {
   return [...byName.values()];
 }
 
-function resolveBy<T extends { uuid: string; name: string }>(
+export function resolveBy<T extends { uuid: string; name: string }>(
   rows: readonly T[],
   ref: string,
   what: string,
@@ -103,7 +103,7 @@ async function resolveMaterial(catalog: Catalog, build: BuildRef, ref: string) {
   return resolveBy(await catalog.materials(build), ref, 'material');
 }
 
-async function resolveItem(catalog: Catalog, build: BuildRef, ref: string) {
+export async function resolveItem(catalog: Catalog, build: BuildRef, ref: string) {
   const items = await catalog.items(build);
   if (UUID.test(ref)) return resolveBy(items, ref, 'item');
   return resolveBy(searchableItems(items), ref, 'item');
@@ -154,7 +154,7 @@ async function namesFor(catalog: Catalog, build: BuildRef) {
   return { materialName, itemName };
 }
 
-const channelSchema = z
+export const channelSchema = z
   .enum(CHANNELS as [Channel, ...Channel[]])
   .optional()
   .describe('Game channel; defaults to LIVE');
@@ -873,7 +873,7 @@ export const toolImpls = {
 
 // ---------------------------------------------------------------- MCP wiring
 
-const text = (value: unknown) => ({
+export const text = (value: unknown) => ({
   content: [{ type: 'text' as const, text: JSON.stringify(value, null, 1) }],
 });
 
@@ -882,7 +882,7 @@ const GUIDE_TOPIC_NAMES = Object.keys(GUIDE_TOPICS) as [string, ...string[]];
 export function registerTools(server: McpServer, catalog: Catalog): void {
   server.tool(
     'guide',
-    'The know-how behind the data — read before deep reasoning about crafting, qualities, prices or mining. Topics: start (orientation + tool chain), crafting, qualities, market, mining, versions.',
+    'The know-how behind the data — read before deep reasoning about crafting, qualities, prices, mining, or what ship component numbers mean. Topics: start (orientation + tool chain), crafting, qualities, market, mining, versions, upgrades, signatures, stealth, power, shields, armor, quantum.',
     {
       topic: z
         .enum(GUIDE_TOPIC_NAMES)

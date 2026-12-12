@@ -48,22 +48,33 @@ export function McpPage() {
         paste the endpoint, no auth.
       </p>
 
+      <h2>Signed in: your own ledger</h2>
+      <p>
+        With a Bosun account the same server can also read <em>your</em>{' '}
+        Materials, wishlist, fleet and history — read-only, on your
+        request, revocable. Make a connection under{' '}
+        <a href="/settings/connections">Settings → Connections</a>; the
+        page shows the exact lines to paste.
+      </p>
+
       <h2>What to ask</h2>
       <ul>
         <li>&ldquo;What do I need to craft a 33%-or-better Helix II for the MOLE?&rdquo;</li>
         <li>&ldquo;Where do I mine high-quality Quantanium, and what does it sell for?&rdquo;</li>
         <li>&ldquo;Which materials can&rsquo;t be obtained by dismantling items?&rdquo;</li>
         <li>&ldquo;What does a P8-AR dismantle into — and what quality comes back?&rdquo;</li>
+        <li>&ldquo;Which coolers fit my Zeus, and what would a crafted one give me?&rdquo;</li>
       </ul>
 
       <h2>What&rsquo;s inside</h2>
       <p>
-        Twelve tools over the same per-build data snapshots this site
+        Fifteen tools over the same per-build data snapshots this site
         uses, plus the know-how to use them well: the quality system
         (exact 0&ndash;1000 values, the q0/q500 traps), crafting slot
         mechanics and a calibrated craft-outcome model, market
-        reliability rules, and curated field notes where the wiki data
-        has gaps. Every answer states the game build it describes.
+        reliability rules, ship ports and the components that fit them,
+        what signatures, shields, armor and quantum drive numbers mean,
+        and curated field notes where the wiki data has gaps. Every answer states the game build it describes.
       </p>
 
       <p className={styles.disclaimer}>

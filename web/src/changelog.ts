@@ -24,6 +24,37 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.23.0',
+    date: '2026-12-12',
+    title: 'Your AI, your hold',
+    sections: [
+      {
+        heading: 'Your AI can read your own hold',
+        items: [
+          'Settings has a new tab, Connections. Make one, paste its token into your AI client, and the chat can answer from your Bosun: what you hold and where, your wishlist, your ships and what you changed on them, your locker, your presets and your recent crafts, refinery orders, trades and transits.',
+          'A connection is read-only by construction. It is not your sign-in and cannot be used as one: it reaches one read function and nothing else, so no chat can change your ledger through it.',
+          'The token is shown once. Bosun keeps only a fingerprint of it, with the connection\'s name and when it was last used. Revoke a connection in the same list and it stops working at once. Up to ten per account.',
+          'What a chat reads goes to the AI provider you connect, on your request. It never includes your e-mail, your sign-in identities, your UEX key, your share links, your organisations, or the names of players you traded with. The privacy page says the same.',
+          'Without a token the server is exactly what it was: public game data, no account.',
+        ],
+      },
+      {
+        heading: 'Ask your AI about ships',
+        items: [
+          'The MCP server knows ship ports now: which power plants, coolers, shields, quantum and jump drives, radars and guns a hull takes, at what size, and what it ships with.',
+          'It lists every component that fits a ship, with its stats, class and grade, and for craftable ones what they become crafted from q750 and from q950 materials. It gives numbers to compare and does not pick a "best" — that depends on what the ship is for, and the chat is told to ask.',
+          'New background topics for the chat: choosing an upgrade, signatures and stealth, power, what shields and armor stop, and why quantum speed alone misleads. A first version: statements taken from community sources are marked as such.',
+        ],
+      },
+      {
+        heading: 'Under the hood',
+        items: [
+          'A permissions sweep on the database: a set of functions meant for signed-in players could also be called without signing in. They are closed now, and the release checklist tests for it from here on.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.22.0',
     date: '2026-12-12',
     title: 'What\'s in the hold',
