@@ -24,6 +24,26 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.23.2',
+    date: '2026-12-12',
+    sections: [
+      {
+        heading: 'Connections',
+        items: [
+          'A connection can now also read which blueprints you marked as owned in the Crafting library — the marks only, not your favourites. Settings → Connections, the privacy page and the MCP page say so.',
+          'With that, a signed-in chat checks your blueprints before it proposes a craft: it tells you whether you have the blueprint, and for one you don\'t have, how many missions award it, with a pointer to scmdb.net for which ones.',
+          'If you have marked no blueprints as owned, the chat is told that it cannot know what you have and should ask you.',
+        ],
+      },
+      {
+        heading: 'Ask your AI',
+        items: [
+          'The quantum travel notes now cover routing: interdiction on the direct lanes, camping at orbital markers, and the dog-leg that avoids both.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.23.1',
     date: '2026-12-12',
     sections: [
