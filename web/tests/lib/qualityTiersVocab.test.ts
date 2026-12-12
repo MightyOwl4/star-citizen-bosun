@@ -20,3 +20,9 @@ it('drops unobserved tiers but keeps honest indices (Carinite has no T0)', () =>
 it('returns null for uncurated materials', () => {
   expect(curatedQualityTiers('Stileron (Metal)')).toBeNull();
 });
+
+it('Saldynium: the ore name resolves, T7 is an unobserved hole', () => {
+  const tiers = curatedQualityTiers('Saldynium (Ore) (UnrefinedOres)')!;
+  expect(tiers.map((t) => t.value)).toEqual([301, 575, 674, 757, 861, 938, 955]);
+  expect(tiers.find((t) => t.index === 3)?.value).toBe(757);
+});
