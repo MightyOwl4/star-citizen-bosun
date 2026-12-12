@@ -41,7 +41,7 @@ export const INSTRUCTIONS_SIGNED_IN_BASE = BASE_INSTRUCTIONS.replace(PUBLIC_ONLY
 
 export const SIGNED_IN_INSTRUCTIONS = `SIGNED IN: this connection can also read the player's own Bosun
 ledger — my_materials, my_wishlist, my_fleet, my_locker, my_presets,
-my_history. Read-only: nothing here can change it.
+my_blueprints, my_history. Read-only: nothing here can change it.
 - It is the player's RECORD in Bosun, as they last updated it; it can
   lag the game, and patches wipe inventories.
 - my_materials with no arguments is a summary; filter by subject for
@@ -53,6 +53,11 @@ my_history. Read-only: nothing here can change it.
   get_blueprint (slots, floors) → craft_outcome with the qualities
   actually held. For a ship: my_fleet → ship_ports →
   fitting_candidates, then check the inputs against my_materials.
+- BEFORE proposing any craft, call my_blueprints with the item
+  names: materials do not help without the blueprint. A blueprint
+  the player does not have is something to earn (missions — it says
+  how many, and points to scmdb.net for which), never a craft for
+  today.
 - Never repeat the connection token, and never ask for it.`;
 
 export const GUIDE_TOPICS: Record<string, string> = {

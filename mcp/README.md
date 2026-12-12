@@ -26,9 +26,12 @@ tells the model to ask what the ship is for.
 ## Signed in (spec 055)
 
 Send a Bosun **connection token** (made in the web app under Settings
-→ Connections, shown once) and six more tools appear — `my_materials`
-· `my_wishlist` · `my_fleet` · `my_locker` · `my_presets` ·
-`my_history` — reading that player's own ledger.
+→ Connections, shown once) and seven more tools appear —
+`my_materials` · `my_wishlist` · `my_fleet` · `my_locker` ·
+`my_presets` · `my_blueprints` · `my_history` — reading that player's
+own ledger. `my_blueprints` answers have / not have only (unlocked by
+default, or marked owned in Bosun), and for a blueprint not held the
+number of missions that award it, pointing to scmdb.net for which.
 
 - Remote: `Authorization: Bearer bsn_…` request header, e.g.
   `claude mcp add --transport http bosun <url>/mcp --header "Authorization: Bearer bsn_…"`

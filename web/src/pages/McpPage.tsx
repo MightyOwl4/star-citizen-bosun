@@ -52,8 +52,8 @@ export function McpPage() {
       <h2>Signed in: your own ledger</h2>
       <p>
         With a Bosun account the same server can also read <em>your</em>{' '}
-        Materials, wishlist, fleet and history — read-only, on your
-        request, revocable. Make a connection under{' '}
+        Materials, wishlist, owned blueprints, fleet and history —
+        read-only, on your request, revocable. Make a connection under{' '}
         <a href="/settings/connections">Settings → Connections</a>; the
         page shows the exact lines to paste.
       </p>

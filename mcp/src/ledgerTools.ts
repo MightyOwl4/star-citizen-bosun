@@ -12,7 +12,7 @@ import {
   type Ledger,
   type LockerSection,
   type MaterialsSection,
-  type PresetsSection,
+  type BlueprintsSection, type PresetsSection,
   type WishlistSection,
 } from './ledger.ts';
 import { buildStamp, text } from './tools.ts';
@@ -46,6 +46,9 @@ async function names(catalog: Catalog, build: BuildRef) {
     },
   };
 }
+
+/** Where the unlocking missions of a blueprint are listed. */
+const SCMDB_URL = 'https://scmdb.net';
 
 const LEDGER_NOTES = [
   "This is the player's own record in Bosun, as they last updated it — it can lag the game.",
@@ -248,6 +251,63 @@ export const ledgerImpls = {
     };
   },
 
+  /** Have / not have, per blueprint. "Have" = unlocked for everyone by
+   * default, or marked owned by the player. Nothing else about the
+   * player is read. */
+  async my_blueprints(catalog: Catalog, ledger: Ledger, args: { items?: string[] } = {}) {
+    const build = await catalog.resolveBuild();
+    const [b, blueprints, items] = await Promise.all([
+      ledger.read<BlueprintsSection>('blueprints'),
+      catalog.blueprints(build),
+      catalog.items(build),
+    ]);
+    const owned = new Set(b.owned);
+    const itemName = new Map(items.map((i) => [i.uuid, i.name]));
+    const row = (bp: (typeof blueprints)[number]) => {
+      const marked = owned.has(bp.uuid);
+      const have = marked || bp.is_available_by_default;
+      return {
+        item: itemName.get(bp.output_item_uuid) ?? `unknown (${bp.uuid.slice(0, 8)})`,
+        have,
+        ...(have
+          ? { because: bp.is_available_by_default ? 'unlocked for everyone by default' : 'marked as owned in Bosun' }
+          : {
+              how_to_get:
+                bp.unlocking_missions_count && bp.unlocking_missions_count > 0
+                  ? `${bp.unlocking_missions_count} mission(s) award this blueprint — which ones: ${SCMDB_URL}`
+                  : `no unlocking mission in Bosun's data — look it up on ${SCMDB_URL}`,
+            }),
+      };
+    };
+    const notes = [
+      '"have" means: unlocked for everyone by default, or marked as owned by the player in Bosun (Crafting library; the marks can mirror their scmdb.net selection). Bosun cannot see the game account.',
+      ...(owned.size === 0
+        ? ['The player has marked NO blueprint as owned, so have: false proves nothing here — ask them which blueprints they own before ruling a craft out.']
+        : ['A blueprint with have: false cannot be crafted by this player today: do not propose it as something to craft now — name it as a blueprint to earn, with how_to_get.']),
+    ];
+    if (args.items && args.items.length > 0) {
+      const checked = args.items.map((q) => {
+        const matches = blueprints
+          .map((bp) => ({ bp, score: matchScore(itemName.get(bp.output_item_uuid) ?? '', q) }))
+          .filter((m) => m.score > 0)
+          .sort((x, y) => y.score - x.score)
+          .slice(0, 8)
+          .map((m) => row(m.bp));
+        return matches.length > 0 ? { query: q, blueprints: matches } : { query: q, blueprints: [], note: 'no craftable item of that name in this build' };
+      });
+      return { catalog_build: buildStamp(build), marked_owned: owned.size, checked, notes };
+    }
+    const mine = blueprints.filter((bp) => owned.has(bp.uuid)).map((bp) => itemName.get(bp.output_item_uuid) ?? `unknown (${bp.uuid.slice(0, 8)})`).sort();
+    return {
+      catalog_build: buildStamp(build),
+      marked_owned: owned.size,
+      owned: mine,
+      ...(mine.length < owned.size ? { not_in_this_build: owned.size - mine.length } : {}),
+      unlocked_by_default: blueprints.filter((bp) => bp.is_available_by_default).length,
+      notes: [...notes, 'Pass items: [names] to check specific blueprints, including how to get the ones not held.'],
+    };
+  },
+
   async my_history(catalog: Catalog, ledger: Ledger, args: { limit?: number; before?: string } = {}) {
     const build = await catalog.resolveBuild();
     const [h, n] = await Promise.all([
@@ -342,6 +402,12 @@ export function registerLedgerTools(server: McpServer, catalog: Catalog, ledger:
     "The player's saved craft presets: the per-slot input qualities they chose for an item.",
     { item: z.string().optional().describe('Item name fragment') },
     async (args) => answer(() => ledgerImpls.my_presets(catalog, ledger, args)),
+  );
+  server.tool(
+    'my_blueprints',
+    'Which blueprints the player HAS (unlocked by default, or marked owned in Bosun) — check before proposing any craft. With items: have / not have per named item, and for the ones not held how many missions award the blueprint and where to look them up. Without: the list of blueprints marked owned.',
+    { items: z.array(z.string()).max(30).optional().describe('Item names (or fragments) whose blueprints to check, e.g. ["Genoa", "Durango"]') },
+    async (args) => answer(() => ledgerImpls.my_blueprints(catalog, ledger, args)),
   );
   server.tool(
     'my_history',

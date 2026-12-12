@@ -4,12 +4,13 @@ import { Ledger, LedgerError, REVOKED_MESSAGE, tokenFromHeader } from '../../src
 import { ledgerImpls } from '../../src/ledgerTools.ts';
 import { makeServer } from '../../src/server.ts';
 import { fixtureFetch } from '../helpers.ts';
-import { BP, I, L, M, V, world } from '../fixtures.ts';
+import { BP, BPC, I, L, M, V, world } from '../fixtures.ts';
 
 const env = { supabaseUrl: 'https://db.example', anonKey: 'anon' };
 const TOKEN = 'bsn_' + 'a'.repeat(64);
 
 const SECTIONS: Record<string, unknown> = {
+  blueprints: { owned: [BPC.genoa] },
   materials: {
     holdings: [
       { id: 1, material_uuid: M.copper, item_uuid: null, location_uuid: L.daymar, quality: 970, quantity: 12.5, unit: 'scu', updated_at: '2026-12-01T10:00:00Z' },
@@ -89,7 +90,7 @@ describe('the my… tools exist only signed in', () => {
 
   it('signed in: six more', () => {
     expect(toolNames(new Ledger(env, TOKEN, fetchWith())).filter((n) => n.startsWith('my_')).sort()).toEqual(
-      ['my_fleet', 'my_history', 'my_locker', 'my_materials', 'my_presets', 'my_wishlist'],
+      ['my_blueprints', 'my_fleet', 'my_history', 'my_locker', 'my_materials', 'my_presets', 'my_wishlist'],
     );
   });
 });
@@ -132,5 +133,55 @@ describe('my_wishlist and my_fleet', () => {
     expect(out.ships).toEqual([
       { model: 'Cutter', name: 'Little One', changed_from_stock: [{ slot: '1', item: 'Scourge Pistol', quality: null, from_stash: true }] },
     ]);
+  });
+});
+
+// 2026-12-12: the first real signed-in chat proposed a craft from a
+// blueprint its owner did not have.
+describe('my_blueprints — have / not have', () => {
+  const run = (args: { items?: string[] } = {}, sections: Record<string, unknown> = SECTIONS) => {
+    const base = fetchWith();
+    const f = (async (input: string | URL | Request, init?: RequestInit) => {
+      if (String(input).endsWith('/rest/v1/rpc/mcp_read')) {
+        const body = JSON.parse(String(init?.body));
+        return new Response(JSON.stringify(sections[body.p_what]), { status: 200 });
+      }
+      return base(input, init);
+    }) as typeof fetch;
+    return ledgerImpls.my_blueprints(new Catalog(env, f), new Ledger(env, TOKEN, f), args);
+  };
+
+  it('a marked blueprint is had; an unmarked, mission-locked one is not and says how to get it', async () => {
+    const out = (await run({ items: ['genoa', 'frost'] })) as any;
+    const [genoa, frost] = out.checked;
+    expect(genoa.blueprints[0]).toMatchObject({ have: true, because: 'marked as owned in Bosun' });
+    expect(frost.blueprints[0].have).toBe(false);
+    expect(frost.blueprints[0].how_to_get).toContain('3 mission(s)');
+    expect(frost.blueprints[0].how_to_get).toContain('https://scmdb.net');
+    expect(out.notes.join(' ')).toContain('do not propose it as something to craft now');
+  });
+
+  it('a blueprint unlocked by default is had without any mark', async () => {
+    const out = (await run({ items: ['Scourge Pistol'] })) as any;
+    expect(out.checked[0].blueprints[0]).toMatchObject({ have: true, because: 'unlocked for everyone by default' });
+  });
+
+  it('with no marks at all, "not have" is flagged as proving nothing', async () => {
+    const out = (await run({ items: ['frost'] }, { ...SECTIONS, blueprints: { owned: [] } })) as any;
+    expect(out.marked_owned).toBe(0);
+    expect(out.checked[0].blueprints[0].have).toBe(false);
+    expect(out.notes.join(' ')).toContain('proves nothing');
+  });
+
+  it('without arguments lists what is marked owned, by item name', async () => {
+    const out = (await run()) as any;
+    expect(out.marked_owned).toBe(1);
+    expect(out.owned).toHaveLength(1);
+    expect(out.owned[0].toLowerCase()).toContain('genoa');
+  });
+
+  it('an unknown name answers plainly', async () => {
+    const out = (await run({ items: ['no such thing'] })) as any;
+    expect(out.checked[0]).toMatchObject({ blueprints: [], note: 'no craftable item of that name in this build' });
   });
 });

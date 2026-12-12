@@ -146,3 +146,19 @@ it('ten connections per account, then the cap', async () => {
   await expect(connect(ANN, 'eleventh')).rejects.toThrow(/Connection cap reached/);
   await expect(connect(BOB, 'still fine')).resolves.toHaveProperty('token');
 });
+
+// 00103: have / not have — owned marks only, own rows only
+it('blueprints returns the owner\'s owned marks and nothing else', async () => {
+  const mine = '99999999-0000-4000-8000-000000000001';
+  const favOnly = '99999999-0000-4000-8000-000000000002';
+  const bobs = '99999999-0000-4000-8000-000000000003';
+  await pool.query(
+    `insert into blueprint_flags (user_id, blueprint_uuid, favorite, owned)
+     values ($1, $3, false, true), ($1, $4, true, false), ($2, $5, false, true)`,
+    [ANN, BOB, mine, favOnly, bobs],
+  );
+  const { token } = await connect(ANN);
+  const out = await read(token, 'blueprints');
+  expect(out).toEqual({ owned: [mine] });
+  await pool.query('delete from blueprint_flags');
+});
