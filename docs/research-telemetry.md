@@ -278,3 +278,36 @@ fly to Everus, store it there — location→container at A, then
 container→location at B, is a transit the app can record for free,
 without the player logging any logistics. Quality has to come from
 the ledger (the stack that left A) — the log cannot supply it.
+
+## Game.log at the freight elevator (2026-12-12, same session)
+
+One Hadanite taken out through the freight kiosk, picked up by hand,
+stored to the backpack, then moved back to the location inventory.
+
+- **Opening the kiosk** writes the location NUMBER and CODE within
+  4 ms of each other — the pairing is direct here, no guessing:
+  `<InventoryManagement> Freight Inventory Grid Requesting
+  Inventory[<player>:Location:1510935576]` and `<RequestLocationInventory>
+  … Location[RR_CRU_L1]`, then `Inventory Result Item Count:[1]`
+  (stacks shown, not what they are).
+- **Retrieving** writes `[FreightElevatorKioskUIProvider] Splitting 1
+  of [Occupancy: 1000] - Leaving 2 [Occupancy: 2000]`, `SplitItemStack
+  Success for [900003000016]`, then `Processed bindings into transfer
+  request - Entities: 1, Location: 1510935576`. Amount taken, amount
+  left, an entity id, the location — **no item class**.
+- **The platform cycle** is logged state by state (ClosingFrontGate →
+  LoweringPlatform → ClosedIdle → RaisingPlatform → OpeningFrontGate
+  → OpenIdle), with the hangar class in the name.
+- **The item is named only when handled:** picking it up wrote
+  `<AttachmentReceived> … Attachment[Harvestable_Mineral_1H_Hadanite_900003000016,
+  Harvestable_Mineral_1H_Hadanite, 900003000016] … Port[weapon_attach_hand_right]`
+  — the same entity id as the split. A box moved by tractor beam is
+  never in a hand: unmeasured whether anything names it.
+- **Storing from the hand** is `Type[Store]` (not `Move`), target the
+  backpack, item by entity name, no amount on the line.
+- **Containers do get named** when the personal inventory opens:
+  `<Inventory Token Flow> … on Inventory[cds_combat_light_backpack_01_03_01_400000000001, …]`
+  — id → item class of the backpack / armour piece.
+- Still no quality anywhere. Telemetry: nothing.
+- Unmeasured: depositing THROUGH the kiosk (stow), SCU boxes, a sale,
+  a refinery collection, a second location.
