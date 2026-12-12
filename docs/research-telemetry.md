@@ -241,3 +241,40 @@ above, re-read.
   no location field.
 - Still to measure: how `uecBalance` moves on a sale, and the frames
   in a seat.
+
+## Game.log carries inventory moves (2026-12-12, LIVE 4.10.3)
+
+Measured with the owner in a medium hangar at CRU-L1, telemetry
+recording alongside.
+
+- **Opening the personal inventory** writes the location by code:
+  `<Show Location Inventory> … Request Inventory location [RR_CRU_L1]`
+  (and `<RequestLocationInventory> … Location[RR_CRU_L1]`), plus one
+  `Type[QueryInventory]` request per container.
+- **Moving an item** writes, per move:
+  - `<Add Inventory Management Move> New Request[45] … Type[Move]
+    SourceInventory[<player id>:Location:1510935576]
+    TargetInventory[400000000001:Container:0]
+    ItemClass[Harvestable_Mineral_1H_Hadanite]`
+  - `<Inventory Mgmt Request Queued> … Source[Harvestable_Mineral_1H_Hadanite]
+    amount[3] …`
+  - `<Inventory Request Completed> Request[45] … Result[succeed]`
+  Item class, amount, source, target, outcome. The move back wrote
+  the mirror image.
+- **Not in the log:** quality (the stack was q1000 — nothing says so);
+  a name for a container id; the location CODE on the move lines (a
+  number there — `Location:1510935576` — paired with `RR_CRU_L1` only
+  by the open-inventory line seconds earlier; one more location needed
+  to confirm the pairing is stable).
+- **Telemetry saw none of it:** ~1,800 actor frames, balance and
+  locomotion unchanged. Inventory events are log-only.
+- Hangar side effects name the hangar class and the stored ship
+  (`FreightElevator_Util_HangarMedium`, `ARGO_MOLE_ShipATCDataManager`).
+- Not yet measured: the freight elevator kiosk, a sale, a refinery
+  collection.
+
+**What the owner sees in it:** carry stock in the personal inventory,
+fly to Everus, store it there — location→container at A, then
+container→location at B, is a transit the app can record for free,
+without the player logging any logistics. Quality has to come from
+the ledger (the stack that left A) — the log cannot supply it.
