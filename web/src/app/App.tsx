@@ -7,7 +7,9 @@ import { SignInGate } from '@/components/SignInGate/SignInGate';
 import { useAuth } from '@/lib/auth';
 
 /** The app makes little sense without an account: everything except
- * the home page requires a session. Signed out, the sign-in gate
+ * the home page and the Crafting library (053 — game data only, a
+ * visitor can search it; their own stock and marks need a session)
+ * requires a session. Signed out, the sign-in gate
  * renders IN PLACE — the URL is preserved and OAuth returns the user
  * to it. During session restore nothing renders (prevents deep links
  * flashing the gate on refresh). */
@@ -119,7 +121,7 @@ export function App() {
         />
         <Route
           path="/crafting"
-          element={<RequireAuth><CraftingPage /></RequireAuth>}
+          element={<CraftingPage />}
         />
         <Route
           path="/crafting/:blueprintUuid"
