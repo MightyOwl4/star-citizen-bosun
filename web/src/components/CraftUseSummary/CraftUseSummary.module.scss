@@ -38,6 +38,13 @@
   color: var(--accent);
 }
 
+.held {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
 .total,
 .none {
   color: var(--text-secondary);

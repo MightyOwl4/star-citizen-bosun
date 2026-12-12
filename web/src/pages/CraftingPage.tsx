@@ -36,6 +36,7 @@ import {
 } from '@/lib/craftUses';
 import { displayMaterialName } from '@/lib/elementCodes';
 import { fuzzyScore, WORD_START_SCORE } from '@/lib/fuzzy';
+import { round3 } from '@/lib/quantity';
 import { allPrimaryKeys, headlineKey, tierOf, TIER_RANK, type StatTier } from '@/lib/statPriority';
 import { PAGE_SIZE, useUrlTableState } from '@/lib/urlTableState';
 import type { SlotModifierRow, SlotOptionRow, SlotRow } from '@/types/crafting';
@@ -378,6 +379,21 @@ export function CraftingPage() {
   }, [standard, query, include, exclude, properties]);
   const propLabel = (key: string) => propChips.find((p) => p.key === key)?.name ?? key;
 
+  // what the search sees of a material: the source's stock, per quality
+  const unitOf = useMemo(() => new Map(candidates.map((c) => [c.uuid, c.unit])), [candidates]);
+  const heldOf = (uuid: string) => {
+    const lots = stock?.get(uuid);
+    if (!lots || source === 'pick') return null;
+    const fmt = (n: number) => (unitOf.get(uuid) === 'count' ? `×${round3(n)}` : `${round3(n)} SCU`);
+    const byQuality = [...lots].sort((a, b) => (b.quality ?? 0) - (a.quality ?? 0));
+    return {
+      label: fmt(lots.reduce((sum, l) => sum + l.quantity, 0)),
+      title:
+        `${source === 'mine' ? 'free in your Materials' : 'exposed by this lens'}: ` +
+        byQuality.map((l) => `${fmt(l.quantity)} q${l.quality ?? '?'}`).join(', '),
+    };
+  };
+
   const propState = (key: string): PropState =>
     exclude.has(key) ? 'exclude' : include.has(key) ? 'include' : 'off';
   const setProp = (key: string, next: PropState) => {
@@ -536,6 +552,7 @@ export function CraftingPage() {
           nameOf={nameOf}
           propName={propLabel}
           activeProps={include}
+          heldOf={heldOf}
           focus={focus}
           onFocus={(uuid) => patch({ only: uuid })}
           onDrill={(uuid, key) =>

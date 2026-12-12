@@ -21,6 +21,7 @@ export function CraftUseSummary({
   focus,
   onFocus,
   onDrill,
+  heldOf,
 }: {
   summaries: SubjectSummary[];
   nameOf: (uuid: string) => string;
@@ -32,6 +33,9 @@ export function CraftUseSummary({
   onFocus: (uuid: string | null) => void;
   /** narrow to this material moving this stat */
   onDrill: (uuid: string, key: string) => void;
+  /** stock sources: what the SEARCH sees of this material (free stock
+   * or the lens's exposure — not the whole shelf) */
+  heldOf?: (uuid: string) => { label: string; title: string } | null;
 }) {
   const [open, setOpen] = useState(false);
   if (summaries.length === 0) return null;
@@ -55,6 +59,11 @@ export function CraftUseSummary({
             {nameOf(s.subjectUuid)}
             {focus === s.subjectUuid ? ' ✕' : ''}
           </button>
+          {heldOf?.(s.subjectUuid) && (
+            <span className={styles.held} title={heldOf(s.subjectUuid)!.title}>
+              {heldOf(s.subjectUuid)!.label}
+            </span>
+          )}
           <span className={styles.total}>
             {s.recipes} {s.recipes === 1 ? 'recipe' : 'recipes'}
           </span>

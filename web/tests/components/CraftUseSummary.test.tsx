@@ -24,9 +24,13 @@ it('a count narrows to its material and its stat; the name to the material alone
       focus={null}
       onFocus={onFocus}
       onDrill={onDrill}
+      heldOf={() => ({ label: '12.5 SCU', title: 'free in your Materials: 12.5 SCU q620' })}
     />,
   );
   expect(screen.getByText('83 recipes')).toBeTruthy();
+  // what the search sees of it sits between the name and the recipes
+  const line = screen.getByRole('listitem');
+  expect(line.textContent).toMatch(/^Borase12\.5 SCU83 recipes/);
   const coolant = screen.getByRole('button', { name: /Coolant Rating/ });
   expect(coolant.textContent).toContain('10');
   fireEvent.click(coolant);
