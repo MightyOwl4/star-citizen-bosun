@@ -263,6 +263,13 @@ export function CraftingPage() {
     [formOpen, source, lensId],
   );
   const stockPending = stockSource !== null && stock === null;
+  // Picked searches no stock, but the summary still says what I hold of
+  // each material — so a signed-in form always has my free Materials
+  // loaded, for display only
+  const bridgeSource = useMemo<CraftSource | null>(
+    () => stockSource ?? (formOpen && signedIn ? { kind: 'mine' } : null),
+    [stockSource, formOpen, signedIn],
+  );
   const pickedParam = searchParams.get('m');
   const picked = useMemo(() => csv(pickedParam), [pickedParam]);
   const rankParam = searchParams.get('rank');
@@ -382,15 +389,18 @@ export function CraftingPage() {
   // what the search sees of a material: the source's stock, per quality
   const unitOf = useMemo(() => new Map(candidates.map((c) => [c.uuid, c.unit])), [candidates]);
   const heldOf = (uuid: string) => {
-    const lots = stock?.get(uuid);
-    if (!lots || source === 'pick') return null;
+    if (!stock) return null;
+    const lots = stock.get(uuid) ?? [];
     const fmt = (n: number) => (unitOf.get(uuid) === 'count' ? `×${round3(n)}` : `${round3(n)} SCU`);
     const byQuality = [...lots].sort((a, b) => (b.quality ?? 0) - (a.quality ?? 0));
+    const where = source === 'lens' ? 'exposed by this lens' : 'free in your Materials';
     return {
       label: fmt(lots.reduce((sum, l) => sum + l.quantity, 0)),
       title:
-        `${source === 'mine' ? 'free in your Materials' : 'exposed by this lens'}: ` +
-        byQuality.map((l) => `${fmt(l.quantity)} q${l.quality ?? '?'}`).join(', '),
+        lots.length === 0
+          ? `nothing ${where}`
+          : `${where}: ` + byQuality.map((l) => `${fmt(l.quantity)} q${l.quality ?? '?'}`).join(', '),
+      none: lots.length === 0,
     };
   };
 
@@ -543,8 +553,8 @@ export function CraftingPage() {
         />
       )}
       {formOpen && signedIn && <CraftLensesBridge onLenses={setLenses} />}
-      {stockSource && signedIn && (
-        <CraftStockBridge source={stockSource} versionId={versionId} onStock={setStock} />
+      {bridgeSource && signedIn && (
+        <CraftStockBridge source={bridgeSource} versionId={versionId} onStock={setStock} />
       )}
       {searching && !isPending && !stockPending && (
         <CraftUseSummary

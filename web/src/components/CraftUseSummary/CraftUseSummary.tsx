@@ -35,9 +35,18 @@ export function CraftUseSummary({
   onDrill: (uuid: string, key: string) => void;
   /** stock sources: what the SEARCH sees of this material (free stock
    * or the lens's exposure — not the whole shelf) */
-  heldOf?: (uuid: string) => { label: string; title: string } | null;
+  heldOf?: (uuid: string) => { label: string; title: string; none?: boolean } | null;
 }) {
   const [open, setOpen] = useState(false);
+  const held = (uuid: string) => {
+    const h = heldOf?.(uuid);
+    if (!h) return null;
+    return (
+      <span className={h.none ? styles.heldNone : styles.held} title={h.title}>
+        {h.label}
+      </span>
+    );
+  };
   if (summaries.length === 0) return null;
   const shown = open ? summaries : summaries.slice(0, SUMMARY_FOLD);
   const hidden = summaries.length - shown.length;
@@ -59,11 +68,7 @@ export function CraftUseSummary({
             {nameOf(s.subjectUuid)}
             {focus === s.subjectUuid ? ' ✕' : ''}
           </button>
-          {heldOf?.(s.subjectUuid) && (
-            <span className={styles.held} title={heldOf(s.subjectUuid)!.title}>
-              {heldOf(s.subjectUuid)!.label}
-            </span>
-          )}
+          {held(s.subjectUuid)}
           <span className={styles.total}>
             {s.recipes} {s.recipes === 1 ? 'recipe' : 'recipes'}
           </span>

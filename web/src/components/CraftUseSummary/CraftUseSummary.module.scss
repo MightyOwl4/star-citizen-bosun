@@ -38,11 +38,17 @@
   color: var(--accent);
 }
 
-.held {
+.held,
+.heldNone {
   font-family: var(--font-mono);
   font-size: 0.8rem;
   color: var(--text-primary);
   white-space: nowrap;
+}
+
+.heldNone {
+  color: var(--text-secondary);
+  opacity: 0.6;
 }
 
 .total,
