@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { Catalog } from './catalog.ts';
 import type { CatalogEnv } from './env.ts';
 import { registerTools } from './tools.ts';
+import { registerFittingTools } from './fitting.ts';
 import { INSTRUCTIONS, PROMPTS } from './knowhow.ts';
 
 export const SERVER_INFO = {
@@ -19,6 +20,7 @@ export function makeCatalog(env: CatalogEnv, fetchFn: typeof fetch = fetch): Cat
 export function makeServer(catalog: Catalog): McpServer {
   const server = new McpServer(SERVER_INFO, { instructions: INSTRUCTIONS });
   registerTools(server, catalog);
+  registerFittingTools(server, catalog);
   for (const p of PROMPTS) {
     const shape: Record<string, z.ZodString | z.ZodOptional<z.ZodString>> = {};
     for (const a of p.args) {

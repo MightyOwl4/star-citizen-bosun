@@ -29,6 +29,18 @@ export const V = {
   polaris: 'dddddddd-0000-4000-8000-000000000005',
 };
 
+export const C = {
+  snowpack: 'eeeeeeee-0000-4000-8000-000000000001',
+  frost: 'eeeeeeee-0000-4000-8000-000000000002',
+  bigCooler: 'eeeeeeee-0000-4000-8000-000000000003',
+  genoa: 'eeeeeeee-0000-4000-8000-000000000004',
+  ghostPlant: 'eeeeeeee-0000-4000-8000-000000000005',
+};
+export const BPC = {
+  frost: 'bbbbbbbb-0000-4000-8000-0000000000c1',
+  genoa: 'bbbbbbbb-0000-4000-8000-0000000000c2',
+};
+
 export const GV = 42;
 
 const material = (uuid: string, name: string, extra: object) => ({
@@ -104,10 +116,12 @@ export function world(): Dataset {
       { game_version_id: GV, uuid: I.frame, name: 'Pistol Frame', class: 'Part', type: 'Component', sub_type: null, grade: null, rarity: null, commodity_uuid: null, size: 1, type_label: 'Part', sub_type_label: null },
       { game_version_id: GV, uuid: I.hadaniteGem, name: 'Hadanite', class: 'Gem', type: 'Commodity', sub_type: null, grade: null, rarity: null, commodity_uuid: M.hadanite, size: 1, type_label: null, sub_type_label: null },
       { game_version_id: GV, uuid: I.placeholder, name: 'PLACEHOLDER gun', class: null, type: null, sub_type: null, grade: null, rarity: null, commodity_uuid: null, size: null, type_label: null, sub_type_label: null },
+      ...fittingItems(),
     ],
     blueprints: [
       { game_version_id: GV, uuid: BP.pistol, key: 'pistol_bp', output_item_uuid: I.pistol, craft_time_seconds: 60, is_available_by_default: true, unlocking_missions_count: 0, fab_type: 'weapon', fab_subtype: 'small' },
       { game_version_id: GV, uuid: BP.frame, key: 'frame_bp', output_item_uuid: I.frame, craft_time_seconds: 30, is_available_by_default: true, unlocking_missions_count: 0, fab_type: 'parts', fab_subtype: null },
+      ...fittingBlueprints(),
     ],
     blueprint_slots: [
       { game_version_id: GV, blueprint_uuid: BP.pistol, ordinal: 1, name: 'Casing' },
@@ -122,6 +136,7 @@ export function world(): Dataset {
     ],
     blueprint_slot_modifiers: [
       { game_version_id: GV, blueprint_uuid: BP.pistol, slot_ordinal: 1, ordinal: 1, property_key: 'dmg', start_quality: 0, end_quality: 950, modifier_at_start: 0.9, modifier_at_end: 1.1 },
+      ...fittingModifiers(),
     ],
     crafting_properties: [
       { game_version_id: GV, key: 'dmg', name: 'Damage', unit: '%', category: 'weapon' },
@@ -132,6 +147,8 @@ export function world(): Dataset {
       { game_version_id: GV, blueprint_uuid: BP.pistol, ordinal: 1, kind: 'resource', material_uuid: M.steel, item_uuid: null, quantity: 1, unit: 'scu' },
       { game_version_id: GV, blueprint_uuid: BP.pistol, ordinal: 2, kind: 'resource', material_uuid: M.copper, item_uuid: null, quantity: 0.5, unit: 'scu' },
     ],
+    vehicle_ports: fittingPorts(),
+    item_stats: fittingStats(),
     vehicles: [
       vehicle(V.cutterBase, 'Cutter', 'drak-cutter'),
       vehicle(V.cutterBlue, 'Cutter', 'drak-cutter-blue'),
@@ -206,3 +223,60 @@ function est(
     ...extra,
   };
 }
+
+// ---- 054 fitting fixtures: a hull with coolers and power plants ----
+const comp = (uuid: string, name: string, type: string, size: number, grade = 'B') => ({
+  game_version_id: GV, uuid, name, class: `cls_${name.toLowerCase()}`, type, sub_type: 'UNDEFINED',
+  grade, rarity: null, commodity_uuid: null, size, type_label: type, sub_type_label: null,
+});
+export const fittingItems = () => [
+  comp(C.snowpack, 'Snowpack', 'Cooler', 2, 'A'),
+  comp(C.frost, 'Frost-Star', 'Cooler', 2),
+  comp(C.bigCooler, 'Algid', 'Cooler', 4),
+  comp(C.genoa, 'Genoa', 'PowerPlant', 2),
+  comp(C.ghostPlant, 'Whisper', 'PowerPlant', 2),
+];
+const stat = (item_uuid: string, key: string, v: number | string) => ({
+  game_version_id: GV, item_uuid, grp: 'base', key,
+  value_num: typeof v === 'number' ? v : null, value_text: typeof v === 'string' ? v : null,
+});
+const fittingStats = () => [
+  stat(C.snowpack, 'coolingRate', 46), stat(C.snowpack, 'emSignature', 1980), stat(C.snowpack, 'irSignature', 9500),
+  stat(C.snowpack, 'powerDraw', 4), stat(C.snowpack, 'health', 550), stat(C.snowpack, 'componentClass', 'Industrial'),
+  stat(C.snowpack, 'manufacturer', 'Juno Starwerk'),
+  stat(C.frost, 'coolingRate', 40), stat(C.frost, 'emSignature', 900), stat(C.frost, 'powerDraw', 3),
+  stat(C.frost, 'health', 400), stat(C.frost, 'componentClass', 'Stealth'),
+  stat(C.bigCooler, 'coolingRate', 200),
+  stat(C.genoa, 'powerOutput', 20), stat(C.genoa, 'emSignature', 5000), stat(C.genoa, 'health', 1000),
+  stat(C.ghostPlant, 'powerOutput', 16), stat(C.ghostPlant, 'emSignature', 2000),
+];
+const port = (ordinal: number, name: string, port_type: string, size: number, editable: boolean, item: string | null, itemName: string | null) => ({
+  game_version_id: GV, vehicle_uuid: V.cutterBase, ordinal, name, port_type, sub_type: null,
+  size_min: size, size_max: size, editable, equipped_item_uuid: item, equipped_item_name: itemName,
+});
+const fittingPorts = () => [
+  port(1, 'hardpoint_cooler_left', 'Cooler', 2, true, C.snowpack, 'Snowpack'),
+  port(2, 'hardpoint_cooler_right', 'Cooler', 2, true, C.snowpack, 'Snowpack'),
+  port(3, 'hardpoint_power_plant', 'PowerPlant', 2, true, C.genoa, 'Genoa'),
+  port(4, 'hardpoint_radar', 'Radar', 1, true, null, 'Surveyor'),
+  port(5, 'hardpoint_radar_cab', 'Radar', 1, false, null, 'Dummy'),
+  port(6, 'hardpoint_gun_mount', 'Turret', 3, true, null, 'Gimbal Mount'),
+  port(7, 'hardpoint_class_2', 'WeaponGun', 3, false, null, 'Fixed Gun'),
+  port(8, 'seat_pilot', 'Seat', 0, false, null, null),
+];
+export const fittingBlueprints = () => [
+  { game_version_id: GV, uuid: BPC.frost, key: 'bp_frost', output_item_uuid: C.frost, craft_time_seconds: 60, is_available_by_default: true, unlocking_missions_count: 0, fab_type: null, fab_subtype: null },
+  { game_version_id: GV, uuid: BPC.genoa, key: 'bp_genoa', output_item_uuid: C.genoa, craft_time_seconds: 60, is_available_by_default: true, unlocking_missions_count: 0, fab_type: null, fab_subtype: null },
+];
+const mod = (blueprint_uuid: string, slot_ordinal: number, property_key: string, a: number, b: number) => ({
+  game_version_id: GV, blueprint_uuid, slot_ordinal, ordinal: 1, property_key,
+  start_quality: 0, end_quality: 1000, modifier_at_start: a, modifier_at_end: b,
+});
+export const fittingModifiers = () => [
+  // two slots each move cooling: their deltas ADD (+10% and +20% at q1000)
+  mod(BPC.frost, 1, 'itemresource_coolantgeneration', 1, 1.1),
+  mod(BPC.frost, 2, 'itemresource_coolantgeneration', 1, 1.2),
+  mod(BPC.frost, 2, 'health_maxhealth', 1, 1.5),
+  // pips are additive: +4 at q1000
+  mod(BPC.genoa, 1, 'itemresource_powergeneration', 0, 4),
+];

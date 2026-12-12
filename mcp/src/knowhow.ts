@@ -4,7 +4,7 @@
 
 export const INSTRUCTIONS = `Star Citizen game-data tools backed by SC Bosun (sc-bosun.space):
 materials, crafting blueprints and costs, mining locations, player-market
-price estimates. Read-only public game data — no account, no user data.
+price estimates, ship ports and the components that fit them. Read-only public game data — no account, no user data.
 
 How to work with it:
 - Resolve names first: find_entity returns uuids the other tools accept.
@@ -16,6 +16,9 @@ How to work with it:
 - For set-level questions ("all materials that…") use list_materials;
   for "how do I obtain X" use material_sources — never enumerate by
   calling per-entity tools in a loop.
+- For a ship loadout or upgrade: ship_ports → fitting_candidates →
+  get_component. The tools return numbers, never a "best": ask what
+  the ship is for, and read guide('upgrades') before recommending.
 - Call guide({topic}) when you need the rules behind the data: 'start'
   lists the topics. Read guide('qualities') before reasoning about
   material quality, and guide('market') before comparing prices.
@@ -40,8 +43,11 @@ Tool chain for most questions:
 2. get_blueprint / crafting_cost — what it takes to craft something.
 3. where_to_find — where the raw materials occur.
 4. price_estimate — what the player market pays, with reliability.
+Ships: ship_ports → fitting_candidates → get_component.
 
-Topics: crafting, qualities, market, mining, versions.
+Topics: crafting, qualities, market, mining, versions; and for ships
+and components: upgrades, signatures, stealth, power, shields,
+armor, quantum.
 
 One caveat to pass on to players: Star Citizen wipes player inventories
 on some patches (it varies per patch — even point releases can wipe).
@@ -174,6 +180,168 @@ always means the newest COMPLETE snapshot on the channel.
 
 If two answers disagree, compare their stamps first: a q-value or
 recipe that changed between builds is a patch change, not an error.`,
+
+  upgrades: `Choosing a ship component — read before recommending one.
+
+"Best" has no formula. It depends on what the ship is FOR, and the
+player decides the trade-off. Ask what the ship does before you
+recommend; if they already said, rank on what that job needs.
+
+- Chain: ship_ports (what the hull has) → fitting_candidates (what
+  fits, with numbers) → get_component / get_blueprint / craft_outcome
+  (one candidate in depth).
+- State the candidates' numbers on the stats the player cares about,
+  and say what each choice costs elsewhere (power draw, signature,
+  durability). Never crown a winner on a stat the player did not name.
+- A real trade-off: for a mining ship the better power plant is the
+  one with the most pips WHILE keeping EM down — a loud plant is
+  easier for pirates to find. A combat ship weighs it the other way.
+- Crafted quality is a ladder of effort, not one target. A component
+  crafted from q950 materials is excellent and hard to craft or
+  expensive to buy; one from q750 materials is still well above
+  anything looted or bought in a shop, and far more affordable — a
+  sound stop on the way. Offer both rungs (crafted_at_q750 / q950).
+- Not every part deserves the effort. For a part that matters little
+  to the ship's job, an upgrade is worth it only when it crosses a
+  line that matters — a cooler that frees a power pip — otherwise
+  say so and leave it.
+- Shop and looted components carry base stats; they are the baseline
+  an upgrade is measured against.
+- Bosun cannot say where a component is sold or for how much.`,
+
+  signatures: `Signatures — how a ship is seen.
+
+A ship is detected by what it emits, on three channels: EM (powered
+systems), IR (heat), CS (cross-section: the hull's physical profile,
+fixed by the ship). By community accounts the observer's radar reads
+the target's STRONGEST channel, scaled by the radar's sensitivity to
+it, against the background noise where the target sits. Quieter on
+the loudest channel = seen from closer.
+
+The exact formula is not published and Bosun does NOT compute a
+detection range — never quote one.
+
+What the data holds:
+- em_signature on power plants, shields, quantum drives, radars and
+  coolers: that component's contribution while running.
+- ir_signature on coolers only.
+- radar_sensitivity (0.75 – 0.95) and aim-assist distances on radars.
+- NOT held: a hull's cross-section, a ship's total signature, the
+  thrusters' and weapons' share.
+
+What moves a signature in play (community, not verified by Bosun):
+which systems are installed and switched on; engines and thrusters
+are a large part of EM while burning; energy weapons add heat;
+coolers carry heat away and are themselves emitters.
+
+Compare components for a quiet ship at EQUAL JOB DONE — EM per pip
+delivered, signature per cooling delivered — not in isolation.`,
+
+  stealth: `Stealth — what makes a ship hard to find. Read 'signatures' first.
+
+- Lower the loudest channel first; the others do not matter until it
+  stops being the loudest.
+- Component class is the main lever. Classes in the data: Civilian,
+  Military, Industrial, Competition, Stealth. Community convention:
+  Stealth trades performance for low emissions; Military performs
+  and survives well and is loud; Competition performs best and is
+  fragile and hot; Industrial is durable and efficient but slow;
+  Civilian sits in the middle. That is a starting guess — the actual
+  numbers are in fitting_candidates, and they are what counts.
+- Running fewer systems, at lower power, is free stealth.
+- Crafting does NOT change a component's signature: no recipe moves
+  EM or IR. The indirect route is crafting a power plant for more
+  pips at the same EM.
+- In lawful space ships are said to keep a minimum signature
+  (community; unverified).`,
+
+  power: `Power — pips.
+
+- Power is counted in pips. A power plant supplies them
+  (power_output); most components draw them (power_draw).
+- A ship that cannot feed everything leaves something under-powered —
+  which is why a plant with more pips, or a component that draws one
+  less, can matter more than a better headline stat elsewhere.
+- Crafting a power plant adds pips as a WHOLE NUMBER ADDED to the
+  base — the one crafted property that adds instead of multiplying.
+  crafted_at_q<N> and craft_outcome give the number; never estimate
+  it as a percentage.
+- More output generally comes with more EM. Compare plants on pips
+  AND em_signature together.`,
+
+  shields: `Shields — what a shield stops.
+
+These values are identical on every craftable ship shield in the
+data, so they are rules of the system, not of a model:
+- Energy, distortion, thermal, biochemical and stun damage: absorbed
+  fully.
+- PHYSICAL (ballistic) damage: absorbed at most 45%. The rest passes
+  through to the hull — this is why ballistics work against shields.
+- Resistance (the share of absorbed damage shrugged off): physical
+  up to 25%, distortion 75 – 95%, everything else none.
+
+What differs per shield:
+- shield_strength: the pool. The headline; crafting raises it.
+- shield_regen: pool per second once regenerating.
+- regen_delay_damaged / regen_delay_downed: seconds before
+  regeneration starts after a hit, and after the shield fully
+  dropped (roughly twice as long).
+- integrity: the generator's own health as a component.
+
+A big pool with a long delay and a smaller pool with a short delay
+suit different fights — ask how the player fights; do not assume.`,
+
+  armor: `Armor — what the hull stops.
+
+Ship armor (since 4.7; community-sourced, not verified by Bosun):
+- Every hull has a deflection threshold per damage type. A shot whose
+  damage is below it bounces off and does nothing while the armor is
+  intact. It is PER SHOT, not per second — small hits do not add up.
+- A shot that clears the threshold is still reduced by the armor, by
+  a different share for physical and for energy damage.
+- The threshold falls as the armor wears down, so small weapons start
+  to bite on a damaged ship.
+- Dropping a shield therefore does not guarantee hull damage.
+
+Bosun's data holds NO hull armor thresholds. Never quote one; say
+that weapon size against target size is the question and the numbers
+live in-game.
+
+Personal armor (in the data, checked in-game):
+- Each piece has a damage multiplier per type. The multiplier is
+  damage TAKEN: 0.6 means 40% resistance.
+- Heavy / medium / light sit at about 40% / 30% / 20% physical.
+- Crafting scales the RESISTANCE, not the multiplier: 40% crafted at
+  +10% is 44%, at +15% is 46%.`,
+
+  quantum: `Quantum drives — speed alone misleads.
+
+A jump is spool-up, accelerate, cruise, brake — then a cooldown
+before the next one.
+- quantum_speed is cruise speed. It matters only on a jump long
+  enough to reach it.
+- accel_stage_1 / accel_stage_2 decide how fast the drive gets
+  there. On a short hop the drive never reaches cruise —
+  acceleration is the stat that counts.
+- spool_up is paid before every jump; cooldown after every jump
+  (1.5 – 3 times the spool time in the data).
+- quantum_fuel_burn sets range on a tank and cost per trip.
+
+Match the drive to the work, and ASK which the player does:
+- Many short hops (moon to moon looking for ore, station to
+  surface): quick spool, short cooldown and strong acceleration beat
+  top speed. A fast drive with a slow spool and cooldown is the
+  wrong drive here.
+- Long hauls across a system: cruise speed and fuel burn first;
+  spool and cooldown are paid once and vanish in the trip.
+
+Crafting raises quantum_speed, lowers quantum_fuel_burn and adds
+integrity. It does NOT change spool, cooldown or acceleration — for
+those the choice of model is the only lever.
+
+One community source says spool time is set mostly by the ship since
+an earlier patch; treat a drive's spool figure as a comparison
+between drives, not a promise of seconds in the cockpit.`,
 };
 
 /** Curated field knowledge the wiki feed doesn't carry. Keyed by a

@@ -14,10 +14,20 @@ Spec: `specs/shared/040-catalog-mcp/`. Feasibility background:
 `guide` · `list_builds` · `find_entity` · `list_materials` ·
 `get_material` · `material_sources` · `get_blueprint` ·
 `craft_outcome` · `crafting_cost` · `dismantle_returns` ·
-`where_to_find` · `price_estimate`
+`where_to_find` · `price_estimate` · `ship_ports` ·
+`fitting_candidates` · `get_component`
+
+The last three are spec 054 (`src/fitting.ts`): a hull's component
+ports, what fits a port with every named stat (and its crafted
+values at chosen qualities), one component in full. They return
+numbers to compare and never a "best" — the `upgrades` guide topic
+tells the model to ask what the ship is for.
 
 The know-how ships with the server (`src/knowhow.ts`): the `guide`
-tool serves the domain rules by topic, the initialize instructions
+tool serves the domain rules by topic (data rules: crafting,
+qualities, market, mining, versions; mechanics: upgrades, signatures,
+stealth, power, shields, armor, quantum — v1, community-sourced lines
+are marked as such in the text), the initialize instructions
 teach the tool chain, and three MCP prompts (`craft-plan`,
 `mining-run`, `price-check`) give clients ready-made workflows —
 claude.ai surfaces them in the + menu.

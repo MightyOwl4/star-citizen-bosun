@@ -4,7 +4,10 @@ import { GUIDE_TOPICS, INSTRUCTIONS, PROMPTS } from '../src/knowhow.ts';
 describe('guide topics', () => {
   it('covers the advertised set', () => {
     expect(Object.keys(GUIDE_TOPICS).sort()).toEqual(
-      ['crafting', 'market', 'mining', 'qualities', 'start', 'versions'].sort(),
+      [
+        'crafting', 'market', 'mining', 'qualities', 'start', 'versions',
+        'upgrades', 'signatures', 'stealth', 'power', 'shields', 'armor', 'quantum',
+      ].sort(),
     );
   });
 
@@ -17,6 +20,18 @@ describe('guide topics', () => {
     expect(GUIDE_TOPICS.crafting).toMatch(/FIRST option/i);
     expect(GUIDE_TOPICS.versions).toMatch(/crafting_data_version/);
     expect(GUIDE_TOPICS.start).toMatch(/wipes/i);
+  });
+
+  it('mechanics topics keep their guard rails (054)', () => {
+    expect(GUIDE_TOPICS.upgrades).toMatch(/no formula/i);
+    expect(GUIDE_TOPICS.upgrades).toMatch(/Ask what the ship does/);
+    expect(GUIDE_TOPICS.signatures).toMatch(/never quote one/i); // no invented detection range
+    expect(GUIDE_TOPICS.armor).toMatch(/NO hull armor thresholds/);
+    expect(GUIDE_TOPICS.power).toMatch(/WHOLE NUMBER ADDED/);
+    expect(GUIDE_TOPICS.shields).toMatch(/45%/);
+    expect(GUIDE_TOPICS.quantum).toMatch(/does NOT change spool/);
+    expect(GUIDE_TOPICS.stealth).toMatch(/does NOT change a component's signature/);
+    expect(INSTRUCTIONS).toMatch(/ship_ports/);
   });
 
   it('instructions point at the guide and the tool chain', () => {
