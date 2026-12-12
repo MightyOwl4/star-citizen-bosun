@@ -18,7 +18,7 @@ import type {
   SlotModifierRow,
   VehiclePortRow,
 } from './catalog.ts';
-import { ADDITIVE_PROPS, baseHulls, evaluatePiecewise } from './domain.ts';
+import { ADDITIVE_PROPS, MAX_ACTIVE_SHIELDS, baseHulls, combinedPower, evaluatePiecewise } from './domain.ts';
 import { buildStamp, channelSchema, resolveBy, resolveItem, text } from './tools.ts';
 
 /** Leaf port types a loadout can change (web: PORT_ITEM_TYPE). */
@@ -233,6 +233,37 @@ export const fittingImpls = {
       }
     }
     const order = (t: string) => COMPONENT_TYPES.indexOf(t as ComponentType);
+    // Plants do not sum, and shields beyond two are spares — say what the
+    // stock fit really gives, so a hull is never weighed by adding parts up.
+    const plantPorts = loadoutPorts(all).filter((p) => p.port_type === 'PowerPlant');
+    const plantUuids = [...new Set(plantPorts.map((p) => p.equipped_item_uuid).filter((u): u is string => !!u))];
+    const plantStats = plantUuids.length
+      ? statMaps(await catalog.baseStats(build, `plants:${ship.uuid}`, plantUuids))
+      : new Map<string, StatMap>();
+    const stockPlants = plantPorts.map((p) => ({
+      name: p.equipped_item_name,
+      size: p.size_max ?? 0,
+      output: (p.equipped_item_uuid ? plantStats.get(p.equipped_item_uuid)?.get('powerOutput')?.num : null) ?? null,
+    }));
+    const known = stockPlants.every((p) => p.output !== null) && stockPlants.length > 0;
+    const power = stockPlants.length === 0 ? undefined : {
+      plants: stockPlants.length,
+      stock_each: stockPlants.map((p) => p.output),
+      stock_total_pips: known
+        ? combinedPower(stockPlants.map((p) => ({ output: p.output as number, size: p.size })))
+        : null,
+      rule: stockPlants.length > 1
+        ? 'Plants do NOT sum: total = each plant\'s output / number of plants (rounded) + its size for every other plant. guide("power") has the worked rule.'
+        : 'One plant: the ship gets its full output.',
+    };
+    const shieldCount = loadoutPorts(all).filter((p) => p.port_type === 'Shield').length;
+    const shields = shieldCount > MAX_ACTIVE_SHIELDS
+      ? {
+          installed: shieldCount,
+          active_at_once: MAX_ACTIVE_SHIELDS,
+          rule: `Only ${MAX_ACTIVE_SHIELDS} shield generators run at a time; the other ${shieldCount - MAX_ACTIVE_SHIELDS} are spares that take over when one is destroyed. The pool is ${MAX_ACTIVE_SHIELDS} generators' worth, not ${shieldCount}. guide("shields").`,
+        }
+      : undefined;
     const mounts = all
       .filter((p) => p.port_type === 'Turret' || p.port_type === 'MissileLauncher' || p.port_type === 'ToolArm')
       .map((p) => ({ port: p.name, type: p.port_type, size: p.size_max, editable: p.editable, stock: p.equipped_item_name }));
@@ -241,6 +272,8 @@ export const fittingImpls = {
       ship: ship.name,
       manufacturer: ship.manufacturer_name,
       components: [...groups.values()].sort((a, b) => order(a.type) - order(b.type)),
+      ...(power ? { power } : {}),
+      ...(shields ? { shields } : {}),
       mounts,
       notes: [
         'editable: false = the game does not let this port be changed (capital-ship cores).',
@@ -352,7 +385,11 @@ export const fittingImpls = {
       notes:
         args.type === 'WeaponGun' || args.type === 'WeaponMining'
           ? [...NOTES, 'Weapon damage figures are not in this list yet — only the component-level stats.']
-          : NOTES,
+          : args.type === 'PowerPlant'
+            ? [...NOTES, 'On a hull with several plants the pips do NOT add up — see the power block of ship_ports and guide("power") before comparing totals.']
+            : args.type === 'Shield'
+              ? [...NOTES, `A hull runs at most ${MAX_ACTIVE_SHIELDS} shield generators at once; more ports are spares — guide("shields").`]
+              : NOTES,
     };
   },
 

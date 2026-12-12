@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
+import { combinedPower,
   baseHulls,
   blendWindowLabel,
   evidenceLine,
@@ -148,5 +148,24 @@ describe('tierNotes', () => {
     expect(notes[0].note).toMatch(/shop-bought/);
     expect(notes[1].note).toMatch(/INPUT qualities/);
     expect(notes[2].note).toBeUndefined();
+  });
+});
+
+describe('combinedPower', () => {
+  const two = (output: number, size: number) => combinedPower([{ output, size }, { output, size }]);
+  it('one plant gives its full output', () => {
+    expect(combinedPower([{ output: 23, size: 3 }])).toBe(23);
+  });
+  it('two plants do not sum — the wiki ship totals and two in-game reads', () => {
+    expect(two(18, 2)).toBe(22); // M80, Zeus ES, Corsair
+    expect(two(20, 2)).toBe(24); // Retaliator; a player's read
+    expect(two(22, 2)).toBe(26); // the maintainer's crafted M80
+    expect(two(23, 3)).toBe(30); // Carrack, C2
+    expect(two(24, 3)).toBe(30); // Hammerhead, Redeemer
+    expect(two(29, 4)).toBe(38); // Idris-P
+  });
+  it('ignores a dead plant and answers null for none', () => {
+    expect(combinedPower([{ output: 18, size: 2 }, { output: 0, size: 2 }])).toBe(18);
+    expect(combinedPower([])).toBeNull();
   });
 });

@@ -103,3 +103,18 @@ describe('get_component', () => {
     expect(Object.keys(out)).toEqual(expect.arrayContaining(['crafted_at_q750', 'crafted_at_q950']));
   });
 });
+
+describe('ship_ports power and shields', () => {
+  it('gives the stock power total, and no shields block at two or fewer', async () => {
+    const out = await fittingImpls.ship_ports(catalog, { ship: 'Cutter' });
+    if (!('components' in out)) throw new Error(JSON.stringify(out));
+    expect(out.power).toMatchObject({ plants: 1, stock_each: [20], stock_total_pips: 20 });
+    expect('shields' in out).toBe(false);
+  });
+  it('tells a plant or shield comparison that parts do not add up', async () => {
+    const plants = await fittingImpls.fitting_candidates(catalog, { type: 'PowerPlant' });
+    expect(JSON.stringify(plants)).toContain('do NOT add up');
+    const shields = await fittingImpls.fitting_candidates(catalog, { type: 'Shield' });
+    expect(JSON.stringify(shields)).toContain('at most 2 shield generators');
+  });
+});
