@@ -29,6 +29,24 @@ How to work with it:
   never pooled or smoothed; price estimates never cross UEX quality
   brackets; thin market data is flagged, not hidden.`;
 
+/** Appended to the instructions when the request carries a connection
+ * token (055): the "my …" tools exist and what their numbers mean. */
+export const SIGNED_IN_INSTRUCTIONS = `SIGNED IN: this connection can also read the player's own Bosun
+ledger — my_materials, my_wishlist, my_fleet, my_locker, my_presets,
+my_history. Read-only: nothing here can change it.
+- It is the player's RECORD in Bosun, as they last updated it; it can
+  lag the game, and patches wipe inventories.
+- my_materials with no arguments is a summary; filter by subject for
+  exact qualities and places. Quality is exact — never average it.
+- Quantities are what is held, NOT what is free: the wishlist
+  reserves stock in priority order. Check my_wishlist before calling
+  anything spare, and say so when you estimate.
+- For "what can I craft / upgrade from what I have": my_materials →
+  get_blueprint (slots, floors) → craft_outcome with the qualities
+  actually held. For a ship: my_fleet → ship_ports →
+  fitting_candidates, then check the inputs against my_materials.
+- Never repeat the connection token, and never ask for it.`;
+
 export const GUIDE_TOPICS: Record<string, string> = {
   start: `SC Bosun Catalog — orientation.
 

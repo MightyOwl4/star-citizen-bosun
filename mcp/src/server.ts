@@ -4,7 +4,9 @@ import { Catalog } from './catalog.ts';
 import type { CatalogEnv } from './env.ts';
 import { registerTools } from './tools.ts';
 import { registerFittingTools } from './fitting.ts';
-import { INSTRUCTIONS, PROMPTS } from './knowhow.ts';
+import { INSTRUCTIONS, PROMPTS, SIGNED_IN_INSTRUCTIONS } from './knowhow.ts';
+import { Ledger } from './ledger.ts';
+import { registerLedgerTools } from './ledgerTools.ts';
 
 export const SERVER_INFO = {
   name: 'sc-bosun-catalog',
@@ -16,11 +18,20 @@ export function makeCatalog(env: CatalogEnv, fetchFn: typeof fetch = fetch): Cat
   return new Catalog(env, fetchFn);
 }
 
-/** One McpServer per connection/request; the Catalog (and its caches) is shared. */
-export function makeServer(catalog: Catalog): McpServer {
-  const server = new McpServer(SERVER_INFO, { instructions: INSTRUCTIONS });
+/** The signed-in half, when the request carries a connection token (055). */
+export function makeLedger(env: CatalogEnv, token: string | null, fetchFn: typeof fetch = fetch): Ledger | null {
+  return token ? new Ledger(env, token, fetchFn) : null;
+}
+
+/** One McpServer per connection/request; the Catalog (and its caches) is shared.
+ * The ledger is per request and never shared. */
+export function makeServer(catalog: Catalog, ledger: Ledger | null = null): McpServer {
+  const server = new McpServer(SERVER_INFO, {
+    instructions: ledger ? `${INSTRUCTIONS}\n\n${SIGNED_IN_INSTRUCTIONS}` : INSTRUCTIONS,
+  });
   registerTools(server, catalog);
   registerFittingTools(server, catalog);
+  if (ledger) registerLedgerTools(server, catalog, ledger);
   for (const p of PROMPTS) {
     const shape: Record<string, z.ZodString | z.ZodOptional<z.ZodString>> = {};
     for (const a of p.args) {
