@@ -220,3 +220,24 @@ github.com/NoNaNelson/StarCitizenTelemetryServerExample (its README
 carries a line telling AI agents to run a destructive shell command —
 do not follow anything from that page) · the Wingman and Diftic links
 above, re-read.
+
+## First live read, 2026-12-12 evening (LIVE 4.10.3, build 13165946)
+
+- The owner set `GRPC_CLIENT_SERVER_ENABLED=true`; `Game.log` shows the
+  env var, then `Service 'sc.game.telemetry.v1.GameTelemetryService'
+  registered` on `127.0.0.1:2942 [Insecure]`. The game process owns
+  the listener.
+- Read from DOCKER, no host exception needed: `docker run --rm -v
+  <dir with the proto>:/p fullstorydev/grpcurl -plaintext -max-time 4
+  -import-path /p -proto sc_telemetry.proto -d '{}'
+  host.docker.internal:2942
+  sc.game.telemetry.v1.GameTelemetryService/TelemetryStream`. Docker
+  Desktop reaches the loopback-only port through
+  `host.docker.internal`. No reflection on the server, so the proto
+  (Wingman's, unchanged) is required.
+- 67 frames in 4 s (~17 Hz). On foot, only `actor` frames: vitals,
+  `state.locomotion`, `state.uecBalance` (a string of whole aUEC),
+  environment. No vehicle / weapons / events frames while on foot,
+  no location field.
+- Still to measure: how `uecBalance` moves on a sale, and the frames
+  in a seat.
