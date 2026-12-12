@@ -34,7 +34,10 @@ export const COMPONENT_STAT_MAP: Record<string, StatSpec> = {
   shield_maxhealth: { stat: 'base|shieldHealth', label: 'Max. Shield Strength', digits: 0 },
   itemresource_powergeneration: { stat: 'base|powerOutput', label: 'Power Output', digits: 0 },
   itemresource_coolantgeneration: { stat: 'base|coolingRate', label: 'Cooling Rate', digits: 0 },
-  quantum_speed: { stat: 'base|driveSpeed', label: 'Quantum Speed', unit: ' m/s', digits: 0 },
+  // raw is m/s — nine digits nobody reads; the game's own readouts are km/s
+  quantum_speed: {
+    stat: 'base|driveSpeed', label: 'Quantum Speed', unit: ' km/s', digits: 0, fromStat: (raw) => raw / 1000,
+  },
   quantum_fuelrequirement: {
     stat: 'base|quantumFuelRequirement', label: 'Quantum Fuel Burn', digits: 2, goodDown: true,
   },
@@ -85,6 +88,21 @@ export function fmtNum(x: number, digits = 1): string {
   return x.toLocaleString('en-US', { maximumFractionDigits: digits });
 }
 
+/**
+ * A stat value at its spec's precision — except fractions: below 1 a
+ * fixed decimal count rounds the craft away (fuel burn 0.0613 → 0.056
+ * printing "0.06 → 0.06"), so those keep three significant digits.
+ */
+export function fmtStat(x: number, digits = 1): string {
+  return x !== 0 && Math.abs(x) < 1
+    ? x.toLocaleString('en-US', { maximumSignificantDigits: 3 })
+    : fmtNum(x, digits);
+}
+
+/** last-resort label for a property the dictionary doesn't name */
+const humanizeKey = (key: string): string =>
+  key.split('_').map((w) => (w ? w[0].toUpperCase() + w.slice(1) : w)).join(' ');
+
 /** the crafted column: a point, or a range when the bounds differ.
  * Multiplier deltas scale the base; additive ones (pips) just add. */
 export function craftedText(
@@ -134,7 +152,7 @@ export function statTextAt(
   const base = baseOf(spec, statMap?.get(spec.stat)?.value_num ?? null);
   if (base === null) return null;
   const v = isAdditiveProp(key) ? base + totalDelta : base * (1 + totalDelta);
-  return `${fmtNum(v, spec.digits ?? 1)}${spec.unit ?? ''}`;
+  return `${fmtStat(v, spec.digits ?? 1)}${spec.unit ?? ''}`;
 }
 
 const num = (statMap: Map<string, ItemStatRow> | undefined, k: string): number | null =>
@@ -186,9 +204,10 @@ export function statTextFor(
 }
 
 /**
- * One line per mapped property the blueprint moves, in tier order.
- * Properties without a base stat on this item produce no line (the
- * per-slot % rows still show them); delta-only ones show the % alone.
+ * One line per property the blueprint moves, in tier order — every
+ * slider effect is answered up top. A property with no verified base
+ * on this item (unmapped key, stat missing from the data, delta-only
+ * spec) still gets its line: no base, the summed % alone.
  */
 export function componentStatLines(
   itemType: string | null | undefined,
@@ -199,18 +218,17 @@ export function componentStatLines(
 ): StatLine[] {
   const lines: StatLine[] = [];
   for (const key of new Set(propertyKeys)) {
-    const spec = COMPONENT_STAT_MAP[key];
-    if (!spec) continue;
+    const spec: StatSpec | undefined = COMPONENT_STAT_MAP[key];
     const d: Delta = { min: deltas.min.get(key) ?? 0, max: deltas.max.get(key) ?? 0 };
-    const label = propName.get(key) ?? spec.label;
+    const label = propName.get(key) ?? spec?.label ?? humanizeKey(key);
     const tier = tierOf(itemType, key);
-    if (spec.deltaOnly) {
-      lines.push({ key, tier, label, base: '—', delta: d, goodDown: spec.goodDown });
+    const base =
+      spec && !spec.deltaOnly ? baseOf(spec, statMap.get(spec.stat)?.value_num ?? null) : null;
+    if (!spec || base === null) {
+      lines.push({ key, tier, label, base: '—', delta: d, goodDown: spec?.goodDown });
       continue;
     }
-    const base = baseOf(spec, statMap.get(spec.stat)?.value_num ?? null);
-    if (base === null) continue;
-    const f = (v: number) => `${fmtNum(v, spec.digits ?? 1)}${spec.unit ?? ''}`;
+    const f = (v: number) => `${fmtStat(v, spec.digits ?? 1)}${spec.unit ?? ''}`;
     lines.push({
       key,
       tier,
@@ -277,7 +295,7 @@ export function primaryReadout(
   if (spec && base !== null) {
     const f = (t: number, digits: number) => {
       const v = isAdditiveProp(key) ? base + t : base * (1 + t);
-      return `${fmtNum(v, digits)}${spec.unit ?? ''}`;
+      return `${fmtStat(v, digits)}${spec.unit ?? ''}`;
     };
     const digits = spec.digits ?? 1;
     let realistic = f(real, digits);

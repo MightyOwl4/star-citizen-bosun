@@ -427,18 +427,24 @@ export function CraftingDetailPage() {
     setNewName('');
   };
 
-  const blacklisted = useMemo(() => {
-    const set = new Set(blacklist);
-    return slotViews
-      .filter((s) => s.option?.material_uuid && set.has(s.option.material_uuid))
-      .map((s) => s.subjectName);
-  }, [blacklist, slotViews]);
+  const blacklistSet = useMemo(() => new Set(blacklist), [blacklist]);
+  /** the material whose dismantle-blacklist note is open, if any */
+  const [blacklistNote, setBlacklistNote] = useState<string | null>(null);
+  useEffect(() => {
+    if (blacklistNote === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setBlacklistNote(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [blacklistNote]);
 
   const statMap = useMemo(
     () => new Map(stats.map((s) => [`${s.grp}|${s.key}`, s])),
     [stats],
   );
-  const isWeapon = statMap.has('fire_modes|0.name');
+  // ship guns that fire in a sequence carry no mode name, only a type
+  const isWeapon = statMap.has('fire_modes|0.name') || statMap.has('fire_modes|0.type');
 
   // slot modifier deltas per property key, combined ADDITIVELY across
   // slots (scmdb-verified: two ×1.025 slots → +5.00% exactly). In
@@ -612,7 +618,9 @@ export function CraftingDetailPage() {
             craft time {formatCraftTime(bp.craft_time_seconds)} ·{' '}
             {bp.is_available_by_default
               ? 'blueprint available by default'
-              : `unlocked via ${bp.unlocking_missions_count} mission(s)`}
+              : bp.unlocking_missions_count > 0
+                ? `unlocked via ${bp.unlocking_missions_count} mission${bp.unlocking_missions_count === 1 ? '' : 's'}`
+                : 'no known unlock source'}
           </p>
         </div>
         {signedIn && (
@@ -659,24 +667,24 @@ export function CraftingDetailPage() {
         </span>
       </header>
 
-      {blacklisted.length > 0 && (
-        <p className={styles.warning}>
-          ⚠ On CIG&rsquo;s dismantle blacklist: {blacklisted.join(', ')} — not recovered
-          when the item is taken apart.
-        </p>
-      )}
-
       <div className={styles.body}>
       <div className={styles.main}>
-      {isWeapon && <WeaponStats statMap={statMap} deltas={propertyDeltas} itemType={output?.type ?? null} />}
+      {isWeapon && (
+        <WeaponStats
+          statMap={statMap}
+          deltas={propertyDeltas}
+          itemType={output?.type ?? null}
+          propName={propName}
+        />
+      )}
       {!isWeapon && componentLines.length > 0 && (
         <section className={styles.statsPanel}>
           <div className={styles.wsChips}>
-            {statMap.get('base|manufacturer')?.value_text && (
+            {knownManufacturer(statMap.get('base|manufacturer')?.value_text) && (
               <span className={styles.wsManufacturer}>{statMap.get('base|manufacturer')!.value_text}</span>
             )}
-            {statMap.get('base|mass')?.value_num != null && (
-              <span className={styles.wsChip}>{fmtNum(statMap.get('base|mass')!.value_num!, 0)} kg</span>
+            {massText(statMap.get('base|mass')?.value_num) && (
+              <span className={styles.wsChip}>{massText(statMap.get('base|mass')?.value_num)}</span>
             )}
             {statMap.get('base|size')?.value_num != null && (
               <span className={styles.wsChip}>S{fmtNum(statMap.get('base|size')!.value_num!, 0)}</span>
@@ -759,11 +767,20 @@ export function CraftingDetailPage() {
               onAnimationEnd={() => setPingOrdinal(null)}
             >
               <div className={styles.slotHead}>
-                <h3 className={styles.slotName}>{s.name ?? `Slot ${s.ordinal + 1}`}</h3>
+                <h3 className={styles.slotName}>{slotTitle(s.name, s.ordinal)}</h3>
                 <span className={styles.slotSubject}>
                   {s.code && <ElementTile code={s.code} size="2.2em" fontSize="0.72rem" />}
                   {s.subjectName}
                 </span>
+                {s.option?.material_uuid && blacklistSet.has(s.option.material_uuid) && (
+                  <button
+                    className={styles.blacklistBadge}
+                    title="not recovered when the item is taken apart — click for details"
+                    onClick={() => setBlacklistNote(s.subjectName)}
+                  >
+                    ⚠ on dismantle blacklist
+                  </button>
+                )}
                 <span className={styles.slotQty}>
                   {s.option
                     ? s.option.kind === 'item'
@@ -898,10 +915,46 @@ export function CraftingDetailPage() {
                   })}
                 </div>
               )}
+              {s.mods.length === 0 && (
+                <p className={styles.slotNote}>
+                  moves no stat — any quality
+                  {s.minQuality > 0 ? ` from q${s.minQuality}` : ''} does the job
+                </p>
+              )}
             </div>
           );
         })}
       </section>
+
+      {blacklistNote !== null && (
+        <div className={styles.noteOverlay} onClick={() => setBlacklistNote(null)}>
+          <div
+            className={styles.noteDialog}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Dismantle blacklist"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <strong>{blacklistNote} is on the dismantle blacklist</strong>
+            <p>
+              Taking a crafted item apart gives back part of the materials that went into it.
+              The game keeps a list of materials that are exempt from that — the dismantle
+              blacklist — and {blacklistNote} is on it.
+            </p>
+            <p>
+              What it means here: the {blacklistNote} this recipe takes is spent for good.
+              Dismantle the finished item and the other materials come back, this one does
+              not — so crafting it as a stepping stone, or to re-roll for better quality
+              later, costs you the {blacklistNote} every time.
+            </p>
+            <div className={styles.noteFoot}>
+              <button className={styles.noteClose} onClick={() => setBlacklistNote(null)}>
+                Got it
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {statGroups.length > 0 && (
         <section className={styles.statsPanel}>
@@ -1277,7 +1330,9 @@ function StatTable({ lines }: { lines: ReadonlyArray<TableLine> }) {
             <span className={styles.wsCrafted}>{l.crafted !== undefined && changed ? l.crafted : ''}</span>
             <span
               className={
-                l.delta !== undefined && l.delta.min < 0 !== (l.goodDown ?? false)
+                // an untouched line's dash stays neutral-good: only a real
+                // move in the wrong direction paints red
+                changed && l.delta !== undefined && l.delta.min < 0 !== (l.goodDown ?? false)
                   ? styles.wsDeltaDown
                   : styles.wsDelta
               }
@@ -1295,15 +1350,29 @@ function StatTable({ lines }: { lines: ReadonlyArray<TableLine> }) {
   );
 }
 
+/** the data's stand-in for "no manufacturer" is not worth a chip */
+const knownManufacturer = (name: string | null | undefined): boolean =>
+  Boolean(name) && name !== 'Unknown';
+
+/** a mass chip's text; a pistol's 1.5 kg keeps its decimal, 0 kg is no data */
+const massText = (kg: number | null | undefined): string | null =>
+  kg == null || kg <= 0 ? null : `${fmtNum(kg, kg < 10 ? 1 : 0)} kg`;
+
+/** the game ships some slots with a literal "<= PLACEHOLDER =>" name */
+const slotTitle = (name: string | null, ordinal: number): string =>
+  name && !/placeholder/i.test(name) ? name : `Part ${ordinal + 1}`;
+
 function WeaponStats({
   statMap,
   deltas,
   itemType,
+  propName,
 }: {
   statMap: Map<string, ItemStatRow>;
   /** additive per-property deltas at the range bounds */
   deltas: { min: Map<string, number>; max: Map<string, number> };
   itemType: string | null;
+  propName: Map<string, string>;
 }) {
   const num = (grp: string, key: string): number | null =>
     statMap.get(`${grp}|${key}`)?.value_num ?? null;
@@ -1325,13 +1394,22 @@ function WeaponStats({
   const manufacturer = text('base', 'manufacturer');
 
   const modes: number[] = [];
-  for (let i = 0; statMap.has(`fire_modes|${i}.name`); i++) modes.push(i);
+  for (let i = 0; statMap.has(`fire_modes|${i}.name`) || statMap.has(`fire_modes|${i}.type`); i++)
+    modes.push(i);
+  // the properties some mode line already answers — the rest get
+  // their own lines below, so no slider effect goes unshown
+  const covered = new Set<string>();
+  // distortion ship guns carry a 0.0001 stand-in instead of their real
+  // damage: that is no base to craft from, the % alone shows below
+  const damageTypes = ['physical', 'energy', 'distortion', 'thermal', 'biochemical', 'stun'].filter(
+    (t) => (num('ammo', `damage.${t}`) ?? 0) >= 0.01,
+  );
 
   type WeaponLine = TableLine;
   const crafted = craftedText;
   const tiered = (key: string): { key: string; tier: StatTier } => ({ key, tier: tierOf(itemType, key) });
 
-  const modeLines = (i: number): { title: string; lines: WeaponLine[] } => {
+  const modeLines = (i: number): { name: string; rpm: number | null; lines: WeaponLine[] } => {
     // ship weapons wrap entries in sequenceEntries; FPS weapons are flat
     const e = (key: string) =>
       num('fire_modes', `${i}.sequenceEntries.0.${key}`) ?? num('fire_modes', `${i}.${key}`);
@@ -1341,6 +1419,7 @@ function WeaponStats({
     const dDamage = delta('weapon_damage');
     const dRate = delta('weapon_firerate');
     const lines: WeaponLine[] = [];
+    if (rpm !== null) covered.add('weapon_firerate');
     if (rpm !== null)
       lines.push({
         ...tiered('weapon_firerate'),
@@ -1349,11 +1428,12 @@ function WeaponStats({
         crafted: crafted(rpm, dRate, (v) => `${fmt(v, 0)} RPM`),
         delta: dRate,
       });
-    for (const type of ['physical', 'energy', 'distortion', 'thermal', 'biochemical', 'stun']) {
-      const base = num('ammo', `damage.${type}`);
-      if (base === null || base === 0) continue;
+    for (const type of damageTypes) {
+      const base = num('ammo', `damage.${type}`)!;
+      covered.add('weapon_damage');
       const shot = base * pellets * dmgMult;
-      const label = `${type[0].toUpperCase()}${type.slice(1)} Damage / Shot`;
+      const typeName = `${type[0].toUpperCase()}${type.slice(1)}`;
+      const label = `${typeName} Damage / Shot`;
       lines.push({ ...tiered('weapon_damage'), key: `weapon_damage|${type}`, label, base: fmt(shot), crafted: crafted(shot, dDamage, fmt), delta: dDamage });
       if (rpm !== null) {
         const dps = (shot * rpm) / 60;
@@ -1362,12 +1442,20 @@ function WeaponStats({
           min: (1 + dDamage.min) * (1 + dRate.min) - 1,
           max: (1 + dDamage.max) * (1 + dRate.max) - 1,
         };
-        lines.push({ label: 'DPS', base: fmt(dps), crafted: crafted(dps, dDps, fmt), delta: dDps });
+        // several damage types: each DPS line says whose it is
+        lines.push({
+          key: `dps|${type}`,
+          label: damageTypes.length > 1 ? `${typeName} DPS` : 'DPS',
+          base: fmt(dps),
+          crafted: crafted(dps, dDps, fmt),
+          delta: dDps,
+        });
       }
     }
     const recoil = (k: string) => e(`recoil.${k}`);
     const recoilLine = (label: string, value: number | null, key: string, f: (v: number) => string) => {
       if (value === null) return;
+      covered.add(key);
       const d = delta(key);
       lines.push({ ...tiered(key), label, base: f(value), crafted: crafted(value, d, f), delta: d, goodDown: true });
     };
@@ -1377,6 +1465,7 @@ function WeaponStats({
     const spreadMin = e('spread.min');
     const spreadMax = e('spread.max');
     if (spreadMin !== null && spreadMax !== null) {
+      covered.add('weapon_spread');
       const dSpread = delta('weapon_spread');
       lines.push({
         ...tiered('weapon_spread'),
@@ -1393,30 +1482,55 @@ function WeaponStats({
       });
     }
     if (speed !== null) lines.push({ label: 'Ammo Speed', base: `${fmt(speed, 0)} m/s` });
-    return {
-      title: `${text('fire_modes', `${i}.name`) ?? `Mode ${i + 1}`} (${text('fire_modes', `${i}.type`) ?? 'mode'})`,
-      lines,
-    };
+    // the mode's own name; the engine type ("sequence", "charged") only
+    // stands in when the data names nothing
+    const type = text('fire_modes', `${i}.type`);
+    const name =
+      text('fire_modes', `${i}.name`) ??
+      text('fire_modes', `${i}.sequenceEntries.0.name`) ??
+      (type ? `${type[0].toUpperCase()}${type.slice(1)}` : `Mode ${i + 1}`);
+    return { name, rpm, lines };
   };
+
+  const built = modes.map(modeLines);
+  // two modes sharing a name (burst / burst) tell apart by their rate
+  const titleOf = (m: (typeof built)[number], i: number): string =>
+    built.filter((o) => o.name === m.name).length < 2
+      ? m.name
+      : m.rpm !== null
+        ? `${m.name} · ${fmt(m.rpm, 0)} RPM`
+        : `${m.name} ${i + 1}`;
+  // crafted properties no mode line carries: Integrity on every ship
+  // gun, fire rate / recoil on charged modes — shown once, below
+  const extraLines = componentStatLines(
+    itemType,
+    [...new Set([...deltas.min.keys(), ...deltas.max.keys()])].filter((k) => !covered.has(k)),
+    statMap,
+    deltas,
+    propName,
+  );
 
   return (
     <section className={styles.statsPanel}>
       {/* titled by the header-rule legend, fieldset-style */}
       <div className={styles.wsChips}>
-        {manufacturer && <span className={styles.wsManufacturer}>{manufacturer}</span>}
-        {mass !== null && <span className={styles.wsChip}>{fmt(mass, 0)} kg</span>}
+        {knownManufacturer(manufacturer) && <span className={styles.wsManufacturer}>{manufacturer}</span>}
+        {massText(mass) && <span className={styles.wsChip}>{massText(mass)}</span>}
         {range !== null && <span className={styles.wsChip}>Range ~{fmt(range, 0)} m</span>}
-        {mag !== null && <span className={styles.wsChip}>Mag: {fmt(mag, 0)}</span>}
+        {/* energy ship guns have no magazine: the data says 0 */}
+        {mag !== null && mag > 0 && <span className={styles.wsChip}>Mag: {fmt(mag, 0)}</span>}
       </div>
-      {modes.map((i) => {
-        const { title, lines } = modeLines(i);
-        return (
-          <div key={i} className={styles.wsMode}>
-            <h4 className={styles.wsModeTitle}>{title}</h4>
-            <StatTable lines={lines} />
-          </div>
-        );
-      })}
+      {built.map((m, i) => (
+        <div key={modes[i]} className={styles.wsMode}>
+          <h4 className={styles.wsModeTitle}>{titleOf(m, i)}</h4>
+          <StatTable lines={m.lines} />
+        </div>
+      ))}
+      {extraLines.length > 0 && (
+        <div className={styles.wsMode}>
+          <StatTable lines={extraLines} />
+        </div>
+      )}
     </section>
   );
 }
