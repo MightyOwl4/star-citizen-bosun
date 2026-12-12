@@ -2,9 +2,14 @@
 // every MCP client gets it without installing anything. Three carriers:
 // the initialize instructions, the guide tool topics, and MCP prompts.
 
-export const INSTRUCTIONS = `Star Citizen game-data tools backed by SC Bosun (sc-bosun.space):
+/** Said only signed out: with a connection token the server also reads
+ * its owner's ledger, and the two statements must not contradict. */
+const PUBLIC_ONLY_MARK = '${PUBLIC_ONLY}';
+const PUBLIC_ONLY_TEXT = ' Public game data — no account, no user data.';
+
+const BASE_INSTRUCTIONS = `Star Citizen game-data tools backed by SC Bosun (sc-bosun.space):
 materials, crafting blueprints and costs, mining locations, player-market
-price estimates, ship ports and the components that fit them. Read-only public game data — no account, no user data.
+price estimates, ship ports and the components that fit them. Read-only.\${PUBLIC_ONLY}
 
 How to work with it:
 - Resolve names first: find_entity returns uuids the other tools accept.
@@ -31,6 +36,9 @@ How to work with it:
 
 /** Appended to the instructions when the request carries a connection
  * token (055): the "my …" tools exist and what their numbers mean. */
+export const INSTRUCTIONS = BASE_INSTRUCTIONS.replace(PUBLIC_ONLY_MARK, PUBLIC_ONLY_TEXT);
+export const INSTRUCTIONS_SIGNED_IN_BASE = BASE_INSTRUCTIONS.replace(PUBLIC_ONLY_MARK, '');
+
 export const SIGNED_IN_INSTRUCTIONS = `SIGNED IN: this connection can also read the player's own Bosun
 ledger — my_materials, my_wishlist, my_fleet, my_locker, my_presets,
 my_history. Read-only: nothing here can change it.

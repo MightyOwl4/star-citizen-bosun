@@ -79,3 +79,16 @@ describe('prompts', () => {
     expect(p.build({ material: 'Gold', quality: '900' })).toMatch(/quality 900/);
   });
 });
+
+// 2026-12-12: a signed-in chat was told "no account, no user data" and
+// "SIGNED IN" in the same instructions.
+describe('instructions agree with the connection', () => {
+  it('claims "no user data" only signed out', async () => {
+    const k = await import('../src/knowhow.ts');
+    expect(k.INSTRUCTIONS).toContain('no account, no user data');
+    expect(k.INSTRUCTIONS).not.toContain('PUBLIC_ONLY');
+    expect(k.INSTRUCTIONS_SIGNED_IN_BASE).not.toContain('no user data');
+    expect(k.INSTRUCTIONS_SIGNED_IN_BASE).not.toContain('PUBLIC_ONLY');
+    expect(k.INSTRUCTIONS_SIGNED_IN_BASE).toContain('Read-only.');
+  });
+});
