@@ -340,3 +340,97 @@ The first two-ended run: 3 Hadanite carried in the backpack in an M80.
 - A second route was plotted on the way (`OOC_Stanton_1a_Ariel`) —
   selected targets are intentions, only `Quantum Drive Arrived` and
   the next location line say where the player ended up.
+
+## A cargo haul, Ruin Station → Lorville (2026-12-12 night, LIVE 4.10.3)
+
+One session watched end to end: a refinery collection, three freight
+pulls, loading a Zeus Mk II ES by tractor, the Pyro → Stanton jump, a
+stow at Lorville and the commodity terminal. Game.log followed live,
+telemetry recorded for 1 h 46 min.
+
+What the log does NOT see:
+- Collecting a refinery order to station inventory: not one line.
+- Dragging in the freight kiosk (intent): nothing until the platform
+  is sent.
+- A cargo box grabbed by tractor, snapped to a ship grid, or taken
+  off it: nothing. Only the multitool being drawn and holstered
+  (`AttachmentReceived`, with the tractor attachment) brackets it.
+- An insurance claim: indistinguishable from a retrieval.
+
+What it does see:
+- **Location changes without any kiosk**: `<Update Inventory
+  Location> Player [..] is changing location. Landing [a] -> [b].
+  Location [x] -> [y]`, followed by `<RequestLocationInventory> …
+  Location[CODE]`. Landing is 0 in flight and equals the location at
+  a place with an inventory. Best "where is the player" signal found.
+  Pairs added: 2026442305 = RR_P6_LEO (Ruin Station), 639835600 =
+  RR_JP_PyroStanton, 1547955914 = RR_JP_StantonPyro, 4005457614 =
+  Stanton1_Lorville.
+- **A withdrawal, as a count**: on sending the platform up,
+  `FreightElevatorUIProvider::FillUnstowRequest … Entities: N,
+  Location: <number>`. N = the number of KIOSK TILES drawn from
+  (three pulls: 3 sizes → 3; four tiles in four drags → 4; two sizes
+  → 2), not boxes, not pad positions, not SCU. No item, size or
+  quality. Sending the platform DOWN writes no matching stow line.
+- **Kiosk item count**: `Inventory Result Item Count:[n]` each time
+  the kiosk lists — the tile count under the active filter (89 → 81
+  after eight single-box tiles left; 90 → 86 after four pooled tiles
+  left). The search text typed by the player is logged
+  (`Search Text:[stil]`), and a category filter changes the count
+  without saying which filter.
+- **Freight and ship elevator states** per hangar
+  (`LoadingPlatformManager_FreightElevator_Util_HangarMedium_Rund …
+  Platform state changed to LoweringPlatform`), with timestamps.
+- **The ship**: stowing (`STOWING ON UNREGISTER`, entity id only), the
+  ASOP query (counts: vehicles at location, entitlements), delivery
+  (`SetVehicleSpawningInformations … LandingArea: <player>'s Medium
+  Hangar`), the class from the ATC object (`RSI_Zeus`), and the exact
+  variant on boarding: `You have joined channel 'RSI Zeus Mk II ES :
+  <player>'`, entity `RSI_Zeus_ES_<id>`.
+- **The route**: `Calculate Route … Projected Start Location is Ruin
+  Station for route to destination rs_ext_pyro-stan_jp1` — start in
+  display text, destination by internal name. The wormhole has no
+  line of its own; the destination system's planets load
+  (`OOC_Stanton_*`) and the two gateway locations follow.
+- **Shop purchases, in full**: `SendShopBuyRequest … shopName[SCShop_
+  Pyro_RStopRund_Refinery_ItemShop] client_price[57375] itemClassGUID
+  [..] itemName[Mining_Gadget_GRIN_WaveShift] quantity[3]`, then
+  `RmShopFlowResponse … result[Success] type[Buying]`.
+- **The commodity terminal lists the player's sellable stock**: each
+  opening writes `AddPlayerCommodityItem … shopName[SCShop_CommEx_
+  Transfers_Lorville] commodityName[] Cargo Box Data: [boxSize[1] |
+  unitAmount[4]] [boxSize[2] | unitAmount[1]]` — one line per
+  commodity with its box sizes and counts. `commodityName` was EMPTY
+  on all 18 lines here, so which commodity is which is not known. A
+  sale was not made (the terminal did not offer Stileron), so the
+  sell request line is still unmeasured.
+- **Hand-carried single items are named**, with source inventory:
+  `Source[grin_tractor_01_store01] amount[1] … action[Carry]`. So are
+  items that merely pass through the hand when cycling utility slots
+  (`AttachmentReceived … Port[weapon_attach_hand_right]`, then back to
+  `gadget_attach_1`) — a hand-slot line alone is not a move.
+- **Class GUIDs in the log are the catalog's uuids**: two logged GUIDs
+  resolved in Bosun's items table by uuid (Argo Ore Pod, Cambio-Lite
+  SRT Canister). No name mapping needed where a GUID is logged.
+
+Telemetry over the same session: `actor` frames throughout, `vehicle`
+and `weapons` only while seated (ship class, entity id, two fitted
+weapons by class), three event frames (ENTER_SEAT, LEAVE_SEAT ×2).
+The schema has no cargo or mass field. `uecBalance` moved once,
+10062299 → 10040959 (−21 340); frames carry no timestamp and the
+cause was not identified.
+
+Privacy, binding for anything built on the log:
+- It names OTHER players near the owner (handles in `OnOwnerRemoved`
+  lines) and lists their worn equipment (`Adding non kept item`, 100+
+  lines at a time). A reader must drop these lines unparsed and never
+  store or send them.
+- HUD zone notices are unreliable as location (a Pyro station fired
+  "Entered Hurston Dynamics Jurisdiction").
+
+What this adds up to: without a screenshot the log yields a reliable
+skeleton — at station A, N kinds of box withdrawn at time T, ship X
+boarded, arrived at station B — and purchases in full. The CONTENTS of
+boxed cargo and anything about the refinery are not in it. Open: a
+sale, a clean one-variable test of the item count, and whether
+`commodityName` is ever filled.
