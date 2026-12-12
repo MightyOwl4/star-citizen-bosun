@@ -36,7 +36,7 @@
   guide topic — the rules ride in the instructions and tool notes).
 - [ ] **B7** Per-token rate limit.
 - [x] **B8** README: signed-in setup for each client.
-- [ ] **B9** Owner: `wrangler deploy`.
+- [x] **B9** Owner: `wrangler deploy`.
 
 ## C. Web
 
@@ -51,7 +51,7 @@
 - [ ] **D1** End-to-end on dev from Claude Code: connect, ask the
   Zeus question, revoke, confirm it is cut off.
 - [ ] **D2** Security read-through against 038's checklist.
-- [ ] **D3** Changelog entry (with the release that carries it).
+- [x] **D3** Changelog entry (with the release that carries it).
 
 ## As built (2026-12-12) — where it differs from the plan
 
