@@ -737,3 +737,8 @@
 .presetAvgSub {
   opacity: 0.7;
 }
+
+// a visitor's side panel: the sign-in buttons under the note
+.signIn {
+  padding: var(--space-2);
+}

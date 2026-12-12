@@ -18,6 +18,8 @@ import {
 import { useBlueprintFlags, useSetBlueprintFlags } from '@/lib/api/blueprintFlags';
 import { useAddWishlistEntry, useWishlist } from '@/lib/api/wishlist';
 import { useIntegration } from '@/lib/api/integrations';
+import { useOptionalAuth } from '@/lib/auth';
+import { ProviderButtons } from '@/components/ProviderButton/ProviderButton';
 import { useAllQualityTiers, useHoldings } from '@/lib/api/materials';
 import { uniqueItemByCommodity } from '@/lib/wishlistAllocation';
 import { mapPresetToSibling, setSiblingsOf } from '@/lib/armorSet';
@@ -55,9 +57,13 @@ export function CraftingDetailPage() {
   const { blueprintUuid } = useParams<{ blueprintUuid: string }>();
   const location = useLocation();
   // favorite/owned chips (010); owned is read-only in scmdb replica mode
-  const { data: flags } = useBlueprintFlags();
+  // the page is open to visitors: the calculator is game data only.
+  // Everything of the player's own (marks, presets, wishlist, crafting
+  // from stock) needs a session and is replaced by a sign-in panel.
+  const signedIn = Boolean(useOptionalAuth()?.session);
+  const { data: flags } = useBlueprintFlags(signedIn);
   const setFlags = useSetBlueprintFlags();
-  const { data: integ } = useIntegration('scmdb');
+  const { data: integ } = useIntegration('scmdb', signedIn);
   const { selected: version } = useGameVersion();
   const currentBuild = useCurrentBuild(version?.build);
   const versionId = version?.id ?? null;
@@ -88,9 +94,11 @@ export function CraftingDetailPage() {
   const output = bp ? (itemsByUuid.get(bp.output_item_uuid) ?? null) : null;
 
   const { data: stats = [] } = useItemStats(versionId, output?.uuid ?? null);
-  const { data: presets = [], isPending: presetsPending } = useCraftPresets(
+  const { data: presets = [], isPending: presetsQueryPending } = useCraftPresets(
     output?.uuid ?? null,
   );
+  // a visitor's preset query never runs — it must not hold the page
+  const presetsPending = signedIn && presetsQueryPending;
   const savePreset = useSavePreset();
   const setDefault = useSetDefaultPreset();
   const deletePreset = useDeletePreset();
@@ -607,6 +615,7 @@ export function CraftingDetailPage() {
               : `unlocked via ${bp.unlocking_missions_count} mission(s)`}
           </p>
         </div>
+        {signedIn && (
         <div className={styles.flagPills}>
           <button
             className={myFlags.favorite ? styles.pillFav : styles.pill}
@@ -639,6 +648,7 @@ export function CraftingDetailPage() {
             ⚒ Craft
           </button>
         </div>
+        )}
         {hasStatsPanel && (
           <span className={`${styles.headerLegend} ${styles.headerLegendLeft}`} aria-hidden>
             product stats
@@ -917,6 +927,18 @@ export function CraftingDetailPage() {
       )}
       </div>
 
+      {!signedIn && (
+        <aside className={styles.presetCol}>
+          <p className={styles.hint}>
+            The calculator is yours to use. Sign in to save presets, wishlist this item, mark
+            the blueprint as owned, or craft it from your own stock.
+          </p>
+          <div className={styles.signIn}>
+            <ProviderButtons />
+          </div>
+        </aside>
+      )}
+      {signedIn && (
       <aside className={styles.presetCol}>
         {presets.length === 0 && (
           <>
@@ -1140,6 +1162,7 @@ export function CraftingDetailPage() {
           )}
         </div>
       </aside>
+      )}
       </div>
 
       {presetDelete && (

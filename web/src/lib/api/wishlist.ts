@@ -9,7 +9,7 @@ import { supabase } from '@/lib/supabase/client';
 import { fetchAllPages } from '@/lib/api/paging';
 import { holdingsChanged } from '@/lib/api/holdingsMutations';
 import { queryKeys } from '@/lib/query';
-import { currentUserId } from '@/lib/session';
+import { currentUserId, isSignedIn } from '@/lib/session';
 import type { PresetValue } from '@/lib/api/presets';
 
 function unwrap<T>(result: { data: T | null; error: { message: string } | null }): T {
@@ -56,6 +56,7 @@ export function useWishlist() {
   const userId = currentUserId();
   return useQuery({
     queryKey: queryKeys.wishlist(userId),
+    enabled: isSignedIn(),
     queryFn: async (): Promise<WishlistData> => {
       const entries = await fetchAllPages<WishlistEntryRow>((from, to) =>
         supabase

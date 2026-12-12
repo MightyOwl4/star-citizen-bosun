@@ -86,8 +86,12 @@ Same gap, one step further: **"what can I craft with what I have?"**
   favorites) keep working and combine with the form (AND).
 - Item-kind ingredients (gems and the like) are searchable the same way
   as SCU materials.
-- Signed out: only "Picked" is offered; the other two sources are shown
-  disabled with a sign-in hint.
+- Both crafting pages are open to visitors (decided 2026-12-12: they
+  are game data, and the calculator is the best thing Bosun has to
+  show). A visitor searches in "Picked" only and uses the recipe
+  calculator freely; stock sources, held quantities, owned / favourite
+  marks, presets, wishlist and crafting from stock need a session — on
+  a recipe's page a sign-in panel stands where the presets would be.
 
 ## Out of scope (v1)
 
