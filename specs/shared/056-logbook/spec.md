@@ -1,9 +1,8 @@
 # 056 — Logbook: what the game already says, kept for the player
 
 *Scope: shared (`desktop/` reads and sends, `supabase/` keeps, `web/`
-shows). Status: **draft 2026-12-13 — questions 1–4 answered and folded in;
-two remain (below), carried on my recommendation until the owner
-says otherwise; no plan yet.** Grounded in
+shows). Status: **spec agreed 2026-12-13 — all six questions answered and
+folded in; plan next.** Grounded in
 `docs/research-telemetry.md` (sessions of 2026-12-12).*
 
 ## What
@@ -60,6 +59,19 @@ build on it; this one does not act on it.
   logbook on the player's machine for ever. Bosun's server keeps
   **90 days**: the harbor box prunes older records in batches about
   once a day.
+- **Two switches.** One consent question at start; in Settings two
+  switches — "location and balance" and "inventory movements and
+  purchases".
+- **Purchases are logged as events and nothing more.** Bought items
+  are NOT added to Materials or the locker: Bosun cannot see
+  consumables (gadgets, ammunition, food) being used up, so adding
+  them without a way to deduct them would make the ledger worse.
+- **What the events are for, later**: explaining a change so the
+  player is not asked about it. If the balance moved and the logbook
+  holds a purchase for that amount, there is nothing to ask; if it
+  moved and nothing explains it, a later feature may ask "what
+  happened?". A prompt for ship components — "add to inventory and
+  log as a trade?" — is a possible later step. Neither is this spec.
 - **Balance: one figure, plus events.** As a property of the player,
   Bosun holds only the current balance. Each change is also an event
   in the logbook like any other, so "what changed, and when" can be
@@ -113,8 +125,10 @@ moments in between are not locations and are not kept.
   **No**. No answer means no.
 - Settings has the switch, the same list, and when each source last
   delivered something.
-- The switch is one decision for the whole feature. (Open question 5
-  asks whether it should be two.)
+- The question at start is one decision for the whole feature. In
+  Settings it is two switches: **location and balance**, and
+  **inventory movements and purchases**. Agreeing turns both on; No
+  leaves both off.
 - Turning it off stops reading at once. What was already sent stays in
   the logbook until it ages out or the player deletes it (below);
   what the app kept on the machine stays there until the player
@@ -181,23 +195,18 @@ moments in between are not locations and are not kept.
 - It does not change Materials, boxes, the wishlist or anything else
   in the ledger. A stored "cargo left Ruin Station" marks nothing as
   stale and moves nothing — yet.
+- It does not put purchases into Materials or the locker, and does
+  not ask the player about anything. Matching a balance change to the
+  purchase that explains it is for the feature that will ask "what
+  happened?" — not built here.
 - It does not recognise a transit, a sale or a refinery job. The
   research found the contents of boxed cargo and everything about the
   refinery missing from the log; scans stay the source of truth for
   those.
 - It does not show play time, routes on a map, or a balance chart.
 
-## Open questions (owner)
+## Open questions
 
-Answered 2026-12-13 and folded in above: the telemetry helper (1), the
-name (2), retention (3), balance history (4). Two remain; until the
-owner answers, the plan follows the recommendation.
-
-5. **One switch or two.** One consent for the whole feature, or
-   separate switches for "location and balance" and "inventory
-   movements and purchases"? Recommendation: one question at start,
-   two switches in Settings.
-6. **Purchases.** A shop purchase is logged in full (item, quantity,
-   price) — the only event here that is complete. Recommendation:
-   store it like the rest in this spec; offering bought items to the
-   locker or Materials is a follow-up spec.
+None. Answered by the owner 2026-12-13 and folded in above: the
+telemetry helper, the name, retention, balance history, two switches,
+purchases as events only.
