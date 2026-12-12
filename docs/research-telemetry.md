@@ -311,3 +311,32 @@ stored to the backpack, then moved back to the location inventory.
 - Still no quality anywhere. Telemetry: nothing.
 - Unmeasured: depositing THROUGH the kiosk (stow), SCU boxes, a sale,
   a refinery collection, a second location.
+
+## A whole transit, CRU-L1 → Everus Harbor (2026-12-12, same session)
+
+The first two-ended run: 3 Hadanite carried in the backpack in an M80.
+
+| UTC | Source | What it said |
+|---|---|---|
+| 18:07:37 | log | `Type[Move]` Hadanite `amount[3]`, `Location:1510935576` → backpack |
+| 18:07:47 | log | ship terminal: vehicle list, 1 vehicle at location, 20 entitlements (no names) |
+| 18:08:23 | log | `ATC 'ORIG_m80_ShipATCDataManager_900002000016'` — the called ship, by class |
+| seated | telemetry | `vehicle.state.className ORIG_m80`, entity `900002000000` (neighbour of the ATC id), crew role pilot, the four fitted guns by item class, countermeasure counts |
+| 18:09:48 | log | `Player has selected point ObjectContainer_RestStop` … `Projected Start Location is CRU-L1 Ambitious Dream Station` … `routing from Hurston to Everus Harbor` — start and destination by DISPLAY name |
+| 18:13:40 | log | `Quantum Drive has arrived at final destination` |
+| 18:14:52 | log | `Location[RR_HUR_LEO]` with `Location:308639451` — the second number↔code pair |
+| 18:16:25 | log | `Type[Move]` Hadanite `amount[3]`, backpack → `Location:308639451` |
+
+- The pairing location number ↔ code holds at two places
+  (1510935576 = RR_CRU_L1, 308639451 = RR_HUR_LEO).
+- Item, amount, origin and destination of the transit are all in the
+  log; quality is not.
+- Telemetry in a seat: `vehicle` and `weapons` frames at ~3.5 Hz next
+  to `actor`; ship class + entity id, landed/gear, instruments, IFCS
+  toggles, power on/off flags, fitted WEAPONS by class (no other
+  components), countermeasures. No location, no cargo. Sitting down
+  shows as `locomotion … SEATED` + `crewRole` + `seatName`; no event
+  frame.
+- A second route was plotted on the way (`OOC_Stanton_1a_Ariel`) —
+  selected targets are intentions, only `Quantum Drive Arrived` and
+  the next location line say where the player ended up.
