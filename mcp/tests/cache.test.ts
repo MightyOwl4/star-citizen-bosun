@@ -41,3 +41,31 @@ describe('SnapshotCache', () => {
     expect(await cache.getOrLoad('42:v8', 'materials', load)).toBe(2);
   });
 });
+
+// 2026-12-12: a cached PENDING promise poisoned the Worker isolate — a
+// request that ended mid-load left a promise that could never settle.
+describe('caches share settled values only', () => {
+  it('a load still in flight is not visible to another cache over the same store', async () => {
+    const { CatalogStore, SnapshotCache } = await import('../src/cache.ts');
+    const store = new CatalogStore();
+    const first = new SnapshotCache(store.snapshots);
+    const second = new SnapshotCache(store.snapshots);
+    let release!: (v: string) => void;
+    const stuck = first.getOrLoad('v', 'items', () => new Promise<string>((r) => (release = r)));
+    // the other "request" must start its own load, not inherit the pending one
+    await expect(second.getOrLoad('v', 'items', async () => 'fresh')).resolves.toBe('fresh');
+    release('late');
+    await stuck;
+    // once settled, the value is shared
+    await expect(new SnapshotCache(store.snapshots).getOrLoad('v', 'items', async () => 'never')).resolves.toBeTypeOf('string');
+  });
+
+  it('within one cache a pending load is still shared (no duplicate reads in a request)', async () => {
+    const { SnapshotCache } = await import('../src/cache.ts');
+    const cache = new SnapshotCache();
+    let calls = 0;
+    const load = async () => { calls += 1; return 'x'; };
+    await Promise.all([cache.getOrLoad('v', 'a', load), cache.getOrLoad('v', 'a', load)]);
+    expect(calls).toBe(1);
+  });
+});

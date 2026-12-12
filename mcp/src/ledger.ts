@@ -38,7 +38,11 @@ export class Ledger {
   ) {}
 
   async read<T>(what: Section, args: Record<string, unknown> = {}): Promise<T> {
-    const res = await this.fetchFn(`${this.env.supabaseUrl}/rest/v1/rpc/mcp_read`, {
+    // called as a plain function, never as `this.fetchFn(…)`: on Cloudflare
+    // Workers the global fetch refuses any other `this` ("Illegal
+    // invocation") — Node does not care, so no test here catches it
+    const send = this.fetchFn;
+    const res = await send(`${this.env.supabaseUrl}/rest/v1/rpc/mcp_read`, {
       method: 'POST',
       headers: {
         apikey: this.env.anonKey,

@@ -37,6 +37,21 @@ a dev → main pull request. Nobody pushes `main` or `release` directly.
    the last web tag. They must already be on dev's database; prod gets
    them from the release workflow. A release with migrations is called
    out to the owner before the tag.
+   **If a migration creates or replaces a function**, check who can
+   execute it on the HOSTED database, dev now and prod after the
+   release — hosted Supabase grants EXECUTE on every new function to
+   `anon` and `authenticated` by default, `revoke … from public` does
+   not remove it, and the RLS audit test (plain Postgres) cannot see
+   it:
+   ```sql
+   select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')
+   order by 1;
+   ```
+   The answer must be exactly the audit's `ANON_EXEC` list
+   (`tools/data-sync/tests/rls-audit.test.ts`: `shared_ship`,
+   `shared_lens`, `mcp_read`). Anything else is a stop-and-ask. A
+   migration revokes by name: `from public, anon, authenticated`.
 4. **Push `dev`, open the pull request** dev → main, titled
    `web X.Y.Z — <title>` (or `desktop X.Y.Z`), body listing what ships
    and what merely rides along.
@@ -49,7 +64,8 @@ a dev → main pull request. Nobody pushes `main` or `release` directly.
    - `gh release create X.Y.Z --target main --title "X.Y.Z" --notes-file <the CHANGELOG section>`
 8. **Watch the workflows to the end** and check the result:
    - Web: `promote` and `announce` green; sc-bosun.space serves a new
-     bundle; new migrations are on prod.
+     bundle; new migrations are on prod, and the anon-execute query
+     of step 3 answers as expected there.
    - Desktop: `build-and-release` and `announce` green; the public
      release has the exe and its `.sha256`.
 9. **Report** what shipped, what was verified and what was not (the
@@ -61,6 +77,8 @@ a dev → main pull request. Nobody pushes `main` or `release` directly.
   re-run a failed release job without the owner.
 - `main` has commits `dev` lacks.
 - A migration is destructive, or not yet on dev's database.
+- A function is executable by `anon` on a hosted database and is not
+  on the audit's `ANON_EXEC` list.
 - The notes would have to describe something unfinished.
 - Anything done ON the box (`tools/data-sync/HARBOR.md`): commands
   there are the owner's to run.

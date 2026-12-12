@@ -1,6 +1,6 @@
 import type { CatalogEnv } from './env.ts';
 import { inChunks, inList, makeRest, type Rest } from './rest.ts';
-import { SnapshotCache, TtlCache } from './cache.ts';
+import { CatalogStore, SnapshotCache, TtlCache } from './cache.ts';
 
 export type Channel = 'LIVE' | 'PTU' | 'EPTU' | 'TECH-PREVIEW';
 export const CHANNELS: readonly Channel[] = ['LIVE', 'PTU', 'EPTU', 'TECH-PREVIEW'];
@@ -242,13 +242,20 @@ const MARKET_TTL_MS = 60 * 60 * 1000;
 
 export class Catalog {
   readonly rest: Rest;
-  private readonly snapshots = new SnapshotCache();
-  private readonly latest = new TtlCache<BuildRef>(LATEST_TTL_MS);
-  private readonly market = new TtlCache<EstimateRow[]>(MARKET_TTL_MS);
-  private readonly pu = new TtlCache<PuVersionRow | null>(MARKET_TTL_MS);
+  private readonly snapshots: SnapshotCache;
+  private readonly latest: TtlCache<BuildRef>;
+  private readonly market: TtlCache<EstimateRow[]>;
+  private readonly pu: TtlCache<PuVersionRow | null>;
 
-  constructor(env: CatalogEnv, fetchFn: typeof fetch = fetch) {
+  /** `store` is what outlives a request (settled values only); the
+   * Catalog itself, with its in-flight loads, is per request on the
+   * Worker — see cache.ts. */
+  constructor(env: CatalogEnv, fetchFn: typeof fetch = fetch, store: CatalogStore = new CatalogStore()) {
     this.rest = makeRest(env, fetchFn);
+    this.snapshots = new SnapshotCache(store.snapshots);
+    this.latest = new TtlCache<BuildRef>(LATEST_TTL_MS, Date.now, store.latest);
+    this.market = new TtlCache<EstimateRow[]>(MARKET_TTL_MS, Date.now, store.market);
+    this.pu = new TtlCache<PuVersionRow | null>(MARKET_TTL_MS, Date.now, store.pu);
   }
 
   /** Latest complete snapshot on a channel — highest id, same rule as the web app. */

@@ -109,5 +109,27 @@ estimates are TTL-cached (5 min / 1 h).
    DNS (registrar stays name.com) and attach `mcp.sc-bosun.space`
    as a custom domain — or keep workers.dev; see the feasibility doc.
 
+**After every deploy, smoke the live Worker** — the unit tests run on
+Node and cannot see Workers-only failures (2026-12-12: a method-bound
+`fetch` and a cached pending promise both passed 73 tests and broke
+the deployed server). Replay a bad token between public calls; every
+line must answer, none with `isError`:
+
+```sh
+U=https://bosun-catalog-mcp.sc-bosun.workers.dev/mcp
+B="bsn_$(printf '0%.0s' $(seq 1 64))"   # a well-formed token that matches nothing
+call() { curl -s -H content-type:application/json -H accept:application/json,text/event-stream \
+  ${3:+-H "authorization: Bearer $B"} -X POST $U \
+  -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"$1\",\"arguments\":$2}}" | cut -c1-200; echo; }
+for i in 1 2 3; do
+  call my_materials '{}' t                      # → "connection was revoked or its token is wrong"
+  call ship_ports '{"ship":"MOLE"}'             # → the MOLE's ports
+  call fitting_candidates '{"type":"Cooler","ship":"MOLE"}'
+done
+```
+
+Locally the same runs against `npm run dev` (the real Workers
+runtime) before deploying.
+
 npm publish of the stdio package is a separate owner decision
 (public name TBD; `@bosun/mcp` is the internal name).

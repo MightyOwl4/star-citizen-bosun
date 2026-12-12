@@ -1,16 +1,18 @@
 // Cloudflare Workers entry — stateless MCP Streamable HTTP at /mcp.
-// A fresh McpServer per request; the Catalog cache lives per isolate.
+// A fresh McpServer and Catalog per request; the settled catalog
+// values live per isolate.
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { StreamableHTTPTransport } from '@hono/mcp';
 import { envFrom } from './env.ts';
 import { makeCatalog, makeLedger, makeServer } from './server.ts';
 import { tokenFromHeader } from './ledger.ts';
-import type { Catalog } from './catalog.ts';
+import { CatalogStore } from './cache.ts';
 
 type Bindings = { SUPABASE_URL: string; SUPABASE_ANON_KEY: string };
 
-let catalog: Catalog | null = null;
+// what outlives a request: settled catalog values only (cache.ts)
+const store = new CatalogStore();
 
 const app = new Hono<{ Bindings: Bindings }>();
 
@@ -28,7 +30,7 @@ app.get('/', (c) =>
 
 app.all('/mcp', async (c) => {
   const env = envFrom(c.env);
-  catalog ??= makeCatalog(env);
+  const catalog = makeCatalog(env, fetch, store);
   // a Bosun connection token adds the player's own ledger (055); it is
   // used for this request only — never cached, never logged
   const ledger = makeLedger(env, tokenFromHeader(c.req.header('authorization')));
