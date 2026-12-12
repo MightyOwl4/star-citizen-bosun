@@ -12,23 +12,44 @@ const borase: SubjectSummary = {
 };
 const names: Record<string, string> = { cool: 'Coolant Rating', hp: 'Integrity' };
 
-it('one line per material: recipes, then a count per stat that drills down', () => {
-  const onProp = vi.fn();
+it('a count narrows to its material and its stat; the name to the material alone', () => {
+  const onDrill = vi.fn();
+  const onFocus = vi.fn();
   render(
     <CraftUseSummary
       summaries={[borase]}
       nameOf={() => 'Borase'}
       propName={(k) => names[k]}
       activeProps={new Set(['hp'])}
-      onProp={onProp}
+      focus={null}
+      onFocus={onFocus}
+      onDrill={onDrill}
     />,
   );
   expect(screen.getByText('83 recipes')).toBeTruthy();
   const coolant = screen.getByRole('button', { name: /Coolant Rating/ });
   expect(coolant.textContent).toContain('10');
   fireEvent.click(coolant);
-  expect(onProp).toHaveBeenCalledWith('cool');
-  expect(screen.getByRole('button', { name: /Integrity/ }).title).toMatch(/click to show all/);
+  expect(onDrill).toHaveBeenCalledWith('m-borase', 'cool');
+  fireEvent.click(screen.getByRole('button', { name: 'Borase' }));
+  expect(onFocus).toHaveBeenCalledWith('m-borase');
+});
+
+it('a focused material is lit and one click releases it', () => {
+  const onFocus = vi.fn();
+  render(
+    <CraftUseSummary
+      summaries={[borase]}
+      nameOf={() => 'Borase'}
+      propName={(k) => names[k]}
+      activeProps={new Set()}
+      focus="m-borase"
+      onFocus={onFocus}
+      onDrill={() => {}}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Borase ✕', pressed: true }));
+  expect(onFocus).toHaveBeenCalledWith(null);
 });
 
 it('a long list folds', () => {
@@ -41,7 +62,9 @@ it('a long list folds', () => {
       nameOf={(u) => u}
       propName={(k) => k}
       activeProps={new Set()}
-      onProp={() => {}}
+      focus={null}
+      onFocus={() => {}}
+      onDrill={() => {}}
     />,
   );
   expect(screen.getAllByRole('listitem')).toHaveLength(SUMMARY_FOLD + 1);

@@ -271,6 +271,8 @@ export function CraftingPage() {
   const include = useMemo(() => new Set(csv(propParam)), [propParam]);
   const exclude = useMemo(() => new Set(csv(xpropParam)), [xpropParam]);
   const coveredOnly = flag('cov') && source !== 'pick';
+  // a drill-down from the summary: one material out of the source
+  const focus = searchParams.get('only');
 
   const query = useMemo<UseQuery | null>(() => {
     if (!formOpen) return null;
@@ -278,8 +280,11 @@ export function CraftingPage() {
       source === 'pick'
         ? picked.length > 0 ? new Set(picked) : null
         : new Set(stock?.keys() ?? []);
-    return { subjects, rank, include, exclude };
-  }, [formOpen, source, picked, stock, rank, include, exclude]);
+    // the focus narrows WITHIN the source, so coverage keeps its stock
+    const focused =
+      focus && (subjects === null || subjects.has(focus)) ? new Set([focus]) : subjects;
+    return { subjects: focused, rank, include, exclude };
+  }, [formOpen, source, picked, stock, rank, include, exclude, focus]);
   const searching = query !== null && isActiveQuery(query);
 
   // every subject any recipe takes — what the picker offers
@@ -389,7 +394,7 @@ export function CraftingPage() {
     if (formOpen) {
       // hand a single picked material back to the simple dropdown
       const back = source === 'pick' && picked.length === 1 ? nameOf(picked[0]) : null;
-      patch({ adv: null, src: null, m: null, rank: null, prop: null, xprop: null, cov: null, mat: back });
+      patch({ adv: null, src: null, m: null, only: null, rank: null, prop: null, xprop: null, cov: null, mat: back });
       return;
     }
     const carried = facetValues.mat
@@ -504,14 +509,14 @@ export function CraftingPage() {
         <CraftAdvancedSearch
           signedIn={signedIn}
           source={source}
-          onSource={(v) => patch(v === 'pick' ? { src: null, cov: null } : { src: v })}
+          onSource={(v) => patch(v === 'pick' ? { src: null, cov: null, only: null } : { src: v, only: null })}
           lenses={lenses}
           lensId={lensId}
-          onLens={(id) => patch({ src: `lens:${id}` })}
+          onLens={(id) => patch({ src: `lens:${id}`, only: null })}
           picked={picked}
           candidates={candidates}
           nameOf={nameOf}
-          onPicked={(uuids) => patch({ m: uuids.join(',') })}
+          onPicked={(uuids) => patch({ m: uuids.join(','), only: null })}
           rank={rank}
           onRank={(r) => patch({ rank: r === 'any' ? null : r })}
           props={propChips}
@@ -531,7 +536,15 @@ export function CraftingPage() {
           nameOf={nameOf}
           propName={propLabel}
           activeProps={include}
-          onProp={(key) => setProp(key, include.has(key) ? 'off' : 'include')}
+          focus={focus}
+          onFocus={(uuid) => patch({ only: uuid })}
+          onDrill={(uuid, key) =>
+            patch({
+              only: uuid,
+              prop: [...new Set([...include, key])].join(','),
+              xprop: [...exclude].filter((k) => k !== key).join(','),
+            })
+          }
         />
       )}
 

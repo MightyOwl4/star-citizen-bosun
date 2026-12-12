@@ -1,8 +1,9 @@
 /**
  * What the searched materials are FOR (053): per material, the recipes
  * it sits in and a count per property it moves there, best rank
- * first. A count is a drill-down — clicking it asks for exactly those
- * uses.
+ * first. A count is a drill-down — clicking it narrows the search to
+ * THAT material moving THAT stat (the line it sits on, not just the
+ * stat). A material's name narrows to the material alone.
  */
 import { useState } from 'react';
 import { TierMark } from '@/components/TierMark/TierMark';
@@ -17,14 +18,20 @@ export function CraftUseSummary({
   nameOf,
   propName,
   activeProps,
-  onProp,
+  focus,
+  onFocus,
+  onDrill,
 }: {
   summaries: SubjectSummary[];
   nameOf: (uuid: string) => string;
   propName: (key: string) => string;
   /** properties the search already asks for (drawn lit) */
   activeProps: ReadonlySet<string>;
-  onProp: (key: string) => void;
+  /** the one material the search is narrowed to, if any */
+  focus: string | null;
+  onFocus: (uuid: string | null) => void;
+  /** narrow to this material moving this stat */
+  onDrill: (uuid: string, key: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   if (summaries.length === 0) return null;
@@ -34,7 +41,20 @@ export function CraftUseSummary({
     <ul className={styles.list} aria-label="What these materials are used for">
       {shown.map((s) => (
         <li key={s.subjectUuid} className={styles.line}>
-          <span className={styles.subject}>{nameOf(s.subjectUuid)}</span>
+          <button
+            type="button"
+            className={focus === s.subjectUuid ? styles.subjectOn : styles.subject}
+            aria-pressed={focus === s.subjectUuid}
+            title={
+              focus === s.subjectUuid
+                ? 'showing only this material — click to show all again'
+                : 'show only this material'
+            }
+            onClick={() => onFocus(focus === s.subjectUuid ? null : s.subjectUuid)}
+          >
+            {nameOf(s.subjectUuid)}
+            {focus === s.subjectUuid ? ' ✕' : ''}
+          </button>
           <span className={styles.total}>
             {s.recipes} {s.recipes === 1 ? 'recipe' : 'recipes'}
           </span>
@@ -43,12 +63,8 @@ export function CraftUseSummary({
               key={p.key}
               type="button"
               className={activeProps.has(p.key) ? styles.countOn : styles.count}
-              title={
-                activeProps.has(p.key)
-                  ? 'showing only these uses — click to show all again'
-                  : 'show only these uses'
-              }
-              onClick={() => onProp(p.key)}
+              title={`show only ${nameOf(s.subjectUuid)} used for ${propName(p.key)}`}
+              onClick={() => onDrill(s.subjectUuid, p.key)}
             >
               <b>{p.recipes}</b> <TierMark tier={p.tier} />
               {propName(p.key)}

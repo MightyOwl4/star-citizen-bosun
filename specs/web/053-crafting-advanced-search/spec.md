@@ -58,8 +58,12 @@ Same gap, one step further: **"what can I craft with what I have?"**
 7. **A use summary above the table** — the Borase answer at a glance,
    per searched material: recipes in total, then a count per property
    with its rank mark, e.g. "Borase — 83 recipes · 10 Coolant Rating
-   (primary) · 73 Integrity". Each count is a click-through that sets
-   the property filter. With a stock source the summary lists the
+   (primary) · 73 Integrity". Each count is a drill-down: it narrows
+   the search to THAT material moving THAT stat (decided 2026-12-12 —
+   a count that only toggled the stat cleared the selection when the
+   stat was already picked). The material's name narrows to the
+   material alone and, once narrowed, releases it again. The narrowing
+   stays inside the source, so coverage keeps counting from the stock. With a stock source the summary lists the
    materials that have uses under the current filters, most recipes
    first, and folds after the first few.
 8. **Coverage, for a stock source** (My Materials or a lens): every
