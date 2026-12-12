@@ -5,7 +5,7 @@ import type { CatalogStore } from './cache.ts';
 import type { CatalogEnv } from './env.ts';
 import { registerTools } from './tools.ts';
 import { registerFittingTools } from './fitting.ts';
-import { INSTRUCTIONS, PROMPTS, SIGNED_IN_INSTRUCTIONS } from './knowhow.ts';
+import { INSTRUCTIONS, INSTRUCTIONS_SIGNED_IN_BASE, PROMPTS, SIGNED_IN_INSTRUCTIONS } from './knowhow.ts';
 import { Ledger } from './ledger.ts';
 import { registerLedgerTools } from './ledgerTools.ts';
 
@@ -28,7 +28,7 @@ export function makeLedger(env: CatalogEnv, token: string | null, fetchFn: typeo
  * request too, over a shared CatalogStore; the ledger is never shared. */
 export function makeServer(catalog: Catalog, ledger: Ledger | null = null): McpServer {
   const server = new McpServer(SERVER_INFO, {
-    instructions: ledger ? `${INSTRUCTIONS}\n\n${SIGNED_IN_INSTRUCTIONS}` : INSTRUCTIONS,
+    instructions: ledger ? `${INSTRUCTIONS_SIGNED_IN_BASE}\n\n${SIGNED_IN_INSTRUCTIONS}` : INSTRUCTIONS,
   });
   registerTools(server, catalog);
   registerFittingTools(server, catalog);

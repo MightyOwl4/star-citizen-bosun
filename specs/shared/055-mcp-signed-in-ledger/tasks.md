@@ -48,7 +48,7 @@
 
 ## D. Close
 
-- [ ] **D1** End-to-end on dev from Claude Code: connect, ask the
+- [x] **D1** End-to-end on dev from Claude Code: connect, ask the
   Zeus question, revoke, confirm it is cut off.
 - [ ] **D2** Security read-through against 038's checklist.
 - [x] **D3** Changelog entry (with the release that carries it).

@@ -24,6 +24,20 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.23.1',
+    date: '2026-12-12',
+    sections: [
+      {
+        heading: 'Connections',
+        items: [
+          'The steps for adding your connection in Claude were wrong. They now match the real dialog: Settings → Plugins → Connectors → Find and add more plugins → Add custom connector, sign-in method "API key", the token alone in the key field, sent as Authorization: Bearer.',
+          'If Bosun was already added in Claude without a key, remove that connector and add it again with one.',
+          'A signed-in chat was told both "no account, no user data" and "signed in". The server now says the first only when no connection is used.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.23.0',
     date: '2026-12-12',
     title: 'Your AI, your hold',

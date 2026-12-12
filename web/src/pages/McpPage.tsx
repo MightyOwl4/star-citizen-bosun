@@ -32,8 +32,9 @@ export function McpPage() {
         <a href="https://claude.ai" target="_blank" rel="noreferrer">
           claude.ai
         </a>{' '}
-        (any plan, including Free): <strong>Settings → Connectors → Add
-        custom connector</strong>, paste the URL above, done. Three
+        (any plan, including Free): <strong>Settings → Plugins → Connectors →
+        Find and add more plugins → Add custom connector</strong>, paste the
+        URL above, done. Three
         ready-made prompts (<em>craft-plan</em>, <em>mining-run</em>,{' '}
         <em>price-check</em>) appear in the <strong>+</strong> menu once
         connected.
