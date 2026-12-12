@@ -53,8 +53,10 @@ export const COMPONENT_STAT_MAP: Record<string, StatSpec> = {
   weapon_hullscraping_radius: { stat: 'base|radiusMultiplier', label: 'Radius', digits: 2 },
   weapon_hullscraping_efficiency: { stat: 'base|extractionEfficiency', label: 'Efficiency', digits: 2 },
   armor_temperaturemax: { stat: 'base|temperatureResistance.max', label: 'Max Temp', unit: ' °C', digits: 0 },
+  // no goodDown: the base is negative, so a POSITIVE % is what pushes the
+  // floor lower (−75 → −82 at +9.64%) — the usual sign reading holds
   armor_temperaturemin: {
-    stat: 'base|temperatureResistance.min', label: 'Min Temp', unit: ' °C', digits: 0, goodDown: true,
+    stat: 'base|temperatureResistance.min', label: 'Min Temp', unit: ' °C', digits: 0,
   },
   armor_radiationdissipation: {
     stat: 'base|radiationResistance.dissipationRate', label: 'Radiation Dissipation', unit: ' mRem/s', digits: 2,

@@ -38,7 +38,8 @@ import {
 } from '@/lib/api/presets';
 import { evaluatePiecewise, formatCraftTime, formatDelta, modifierDelta, snapToStops } from '@/lib/craftQuality';
 import { averageQuality, formatQualityRange, matchesPreset } from '@/lib/presetQuality';
-import { componentStatLines, craftedText, fmtNum, type StatLine } from '@/lib/componentStats';
+import { COMPONENT_STAT_MAP, componentStatLines, craftedText, fmtNum, type StatLine } from '@/lib/componentStats';
+import { productSpecs } from '@/lib/productStats';
 import { headlineKey, orderByTier, tierOf, type StatTier } from '@/lib/statPriority';
 import { TierMark } from '@/components/TierMark/TierMark';
 import { displayMaterialName, elementCodeFor } from '@/lib/elementCodes';
@@ -486,19 +487,17 @@ export function CraftingDetailPage() {
   );
   const hasStatsPanel = isWeapon || componentLines.length > 0;
 
-  const statGroups = useMemo(() => {
-    const by = new Map<string, typeof stats>();
-    for (const s of stats) {
-      // the weapon panel surfaces these — keep the raw dump uncluttered
-      if (isWeapon && ['fire_modes', 'ammo', 'magazine'].includes(s.grp)) continue;
-      const list = by.get(s.grp) ?? [];
-      list.push(s);
-      by.set(s.grp, list);
+  // the curated specifications under the slots: an allowlist over the
+  // raw stats, minus what the crafted panel above already prints
+  const specGroups = useMemo(() => {
+    const shown = new Set<string>();
+    for (const l of componentLines) {
+      const spec = COMPONENT_STAT_MAP[l.key];
+      // the resistance row stays whole: Physical missing from six reads as a gap
+      if (spec && l.base !== '—' && !spec.stat.startsWith('damage_resistance|')) shown.add(spec.stat);
     }
-    return [...by.entries()].sort(([a], [b]) =>
-      a === 'base' ? -1 : b === 'base' ? 1 : a.localeCompare(b),
-    );
-  }, [stats, isWeapon]);
+    return productSpecs(statMap, { shown, general: !hasStatsPanel });
+  }, [statMap, componentLines, hasStatsPanel]);
 
   // 026: a preset card leads with the primary stat at the preset's
   // qualities — "Max. Shield Strength 3,485", not an average quality
@@ -956,25 +955,21 @@ export function CraftingDetailPage() {
         </div>
       )}
 
-      {statGroups.length > 0 && (
+      {specGroups.length > 0 && (
         <section className={styles.statsPanel}>
-          <h3 className={styles.sectionLabel}>Product stats</h3>
-          {statGroups.map(([grp, rows]) => (
-            <details key={grp} open={grp === 'base'} className={styles.statGroup}>
-              <summary className={styles.statSummary}>{grp.replace('_', ' ')}</summary>
+          <h3 className={styles.sectionLabel}>Specifications</h3>
+          {specGroups.map((g) => (
+            <div key={g.title} className={styles.statGroup}>
+              <h4 className={styles.statSummary}>{g.title}</h4>
               <dl className={styles.statList}>
-                {rows.map((r) => (
-                  <div key={r.key} className={styles.stat}>
-                    <dt>{r.key}</dt>
-                    <dd>
-                      {r.value_num !== null
-                        ? r.value_num.toLocaleString('en-US')
-                        : r.value_text}
-                    </dd>
+                {g.rows.map((r) => (
+                  <div key={r.label} className={styles.stat}>
+                    <dt>{r.label}</dt>
+                    <dd title={r.value}>{r.value}</dd>
                   </div>
                 ))}
               </dl>
-            </details>
+            </div>
           ))}
         </section>
       )}

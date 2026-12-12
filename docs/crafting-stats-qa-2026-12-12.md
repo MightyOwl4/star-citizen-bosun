@@ -99,3 +99,21 @@ Power & signatures, Durability, Shield behaviour, Quantum travel,
 Resistances (the six damage types as one row of %), Ballistics
 (drop-off, charge, heat) — which is the grouping the wider intervention
 would use instead of the alphabetical dump.
+
+## Follow-up, same day — the bottom section is now curated
+
+The raw dump is gone. "Specifications" is an allowlist
+(`web/src/lib/productStats.ts`): a stat shows only when it is named
+there with a label and a unit, grouped as Durability, Power &
+signatures, Shield, Quantum travel, Fuel, Radar, Beam, Salvage,
+Environment, Damage resistance, Handling, Mining beams, Signature.
+Stats the crafted panel already prints are left out; items with no
+crafted panel get Manufacturer and Mass here. A key the sync starts
+carrying later stays hidden until someone adds it to the list.
+
+Still out, on purpose: the weapon ballistics the panel does not show
+(damage drop-off, charge and overcharge times, heat and wear per shot,
+restock count) and the Saldynium / Yormandi notes above — Saldynium got
+its curated ladder the same day (301 / 575 / 674 / 757 / 861 / 938 /
+955 / 1000); Yormandi Eye has no ladder and needs none (one recipe, no
+stat moved).

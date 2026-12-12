@@ -668,8 +668,6 @@
 
 .statSummary {
   @include mixins.section-label;
-
-  cursor: pointer;
 }
 
 .statList {
@@ -687,15 +685,19 @@
   border-bottom: 1px dotted var(--border);
   padding-bottom: 2px;
 
+  // the label always reads in full; a long value (a manufacturer's
+  // name) is the one that yields, and never leaves the panel
   dt {
+    flex: none;
     color: var(--text-secondary);
-    overflow: hidden;
-    text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   dd {
+    min-width: 0;
     margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
