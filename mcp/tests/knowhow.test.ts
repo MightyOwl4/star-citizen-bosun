@@ -92,3 +92,13 @@ describe('instructions agree with the connection', () => {
     expect(k.INSTRUCTIONS_SIGNED_IN_BASE).toContain('Read-only.');
   });
 });
+
+describe('quantum topic covers routing', () => {
+  it('names the dog-leg and what it costs', async () => {
+    const k = await import('../src/knowhow.ts');
+    const t = (k.GUIDE_TOPICS as Record<string, string>).quantum;
+    expect(t).toContain('dog-leg');
+    expect(t).toContain('Interdiction');
+    expect(t).toContain('not game data');
+  });
+});

@@ -367,7 +367,19 @@ those the choice of model is the only lever.
 
 One community source says spool time is set mostly by the ship since
 an earlier patch; treat a drive's spool figure as a comparison
-between drives, not a promise of seconds in the cockpit.`,
+between drives, not a promise of seconds in the cockpit.
+
+Routing is part of the trade-off (player practice, from the Bosun
+maintainer; not game data):
+- Interdiction: pirates fit a ship that pulls others out of quantum
+  and ambush them where they drop. They wait on the predictable
+  lanes — the straight line between popular places and the orbital
+  markers (OM points) a route around a planet passes through.
+- A dog-leg avoids the lane: break out in open space, route to a body
+  off the direct line (a moon behind the destination), drop out well
+  short of it, then jump direct. More jumps, so spool and cooldown
+  are paid more often — one more reason they matter to a hauler
+  carrying value, not only cruise speed.`,
 };
 
 /** Curated field knowledge the wiki feed doesn't carry. Keyed by a
