@@ -371,14 +371,21 @@ between drives, not a promise of seconds in the cockpit.
 
 Routing is part of the trade-off (player practice, from the Bosun
 maintainer; not game data):
-- Interdiction: pirates fit a ship that pulls others out of quantum
-  and ambush them where they drop. They wait on the predictable
-  lanes — the straight line between popular places and the orbital
-  markers (OM points) a route around a planet passes through.
-- A dog-leg avoids the lane: break out in open space, route to a body
-  off the direct line (a moon behind the destination), drop out well
+- Two different ambushes wait on the predictable routes:
+  - Interdiction, on the straight lane between popular places: a
+    ship fitted for it pulls others out of quantum, and the ambush is
+    where they drop.
+  - Camping at orbital markers (OM points), which a route around a
+    planet passes through. No interdiction device is needed there:
+    every ship drops at the marker anyway and is stuck until its
+    cooldown ends and the next target is locked. A capital ship with
+    a beam weapon or a squad of fighters waiting nearby can destroy a
+    smaller ship in that window.
+- A dog-leg avoids both: break out in open space, route to a body off
+  the direct line (a moon behind the destination), drop out well
   short of it, then jump direct. More jumps, so spool and cooldown
-  are paid more often — one more reason they matter to a hauler
+  are paid more often — and a short cooldown is also less time stuck
+  after any drop. One more reason they matter to a hauler
   carrying value, not only cruise speed.`,
 };
 
