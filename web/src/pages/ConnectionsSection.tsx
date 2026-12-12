@@ -147,14 +147,16 @@ export function ConnectionsSection() {
             <code>{`claude mcp add --transport http bosun ${MCP_URL} --header "Authorization: Bearer ${token}"`}</code>
           </pre>
 
-          <h3 className={styles.how}>claude.ai — Settings → Connectors → Add custom connector</h3>
+          <h3 className={styles.how}>Claude (web and desktop app)</h3>
           <p className={styles.hint}>
-            URL: <code>{MCP_URL}</code>. Under the request-header option add{' '}
-            <code>Authorization</code> with the value <code>Bearer {token.slice(0, 8)}…</code> (the
-            word Bearer, a space, the whole token).
+            Settings → Plugins → Connectors → Find and add more plugins → Add custom connector.
+            Server URL: <code>{MCP_URL}</code>. Sign-in method: <strong>API key</strong> — paste the
+            token alone into the API key field and leave "Send as" on{' '}
+            <strong>Authorization: Bearer</strong>. If Bosun is already added without a key, remove
+            that connector and add it again this way.
           </p>
 
-          <h3 className={styles.how}>Claude Desktop, Cursor and other clients</h3>
+          <h3 className={styles.how}>Cursor and other clients</h3>
           <p className={styles.hint}>
             Anywhere a remote MCP server takes custom headers: the same URL and the same{' '}
             <code>Authorization: Bearer …</code> header.

@@ -59,8 +59,11 @@ hulls, dismantle blacklist warnings.
 
 ## Use it (remote — LIVE since 2026-11-07)
 
-- **Claude (any plan incl. Free)**: Settings → Connectors → Add
-  custom connector → `https://bosun-catalog-mcp.sc-bosun.workers.dev/mcp`
+- **Claude (any plan incl. Free)**: Settings → Plugins → Connectors →
+  Find and add more plugins → Add custom connector →
+  `https://bosun-catalog-mcp.sc-bosun.workers.dev/mcp`. Signed in:
+  sign-in method "API key", the bare token, sent as
+  `Authorization: Bearer` (the dialog as of 2026-12-12).
 - **Claude Code**:
   `claude mcp add --transport http bosun-catalog https://bosun-catalog-mcp.sc-bosun.workers.dev/mcp`
 
