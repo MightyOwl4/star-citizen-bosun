@@ -48,6 +48,8 @@ export function snapToStops(quality: number, stops: readonly number[]): number {
 }
 
 export function formatCraftTime(seconds: number): string {
+  // sub-minute recipes exist (mission parts: 10 s) — "0m" reads as broken
+  if (seconds > 0 && seconds < 60) return `${Math.round(seconds)}s`;
   const h = Math.floor(seconds / 3600);
   const m = Math.round((seconds % 3600) / 60);
   return h > 0 ? `${h}h ${m}m` : `${m}m`;

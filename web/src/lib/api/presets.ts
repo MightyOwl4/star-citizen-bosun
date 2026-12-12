@@ -6,7 +6,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
 import { queryKeys } from '@/lib/query';
-import { currentUserId } from '@/lib/session';
+import { currentUserId, isSignedIn } from '@/lib/session';
 import type { CraftPresetRow, CraftPresetValueRow } from '@/types/materials';
 
 /** presets feed two caches: the configurator's per-item read and the
@@ -42,7 +42,7 @@ export function useCraftPresets(itemUuid: string | null) {
   const userId = currentUserId();
   return useQuery({
     queryKey: queryKeys.presets(userId, itemUuid ?? ''),
-    enabled: itemUuid !== null,
+    enabled: itemUuid !== null && isSignedIn(),
     queryFn: async (): Promise<CraftPreset[]> => {
       const presets = unwrap<CraftPresetRow[]>(
         await supabase

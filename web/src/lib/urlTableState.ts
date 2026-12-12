@@ -39,7 +39,25 @@ export function useUrlTableState(facetKeys: string[]) {
       else p.set(key, '1');
       p.delete('page');
     }, true);
-  const clearAll = () => setSearchParams({}, { replace: true });
+  /** several params in one history entry (053: the advanced form moves
+   * a value between params); '' or null deletes */
+  const patch = (changes: Record<string, string | null>) =>
+    update((p) => {
+      for (const [key, v] of Object.entries(changes)) {
+        if (v) p.set(key, v);
+        else p.delete(key);
+      }
+      p.delete('page');
+    }, true);
+  /** `keep`: params that are view state, not filters (an open form) */
+  const clearAll = (keep: string[] = []) => {
+    const p = new URLSearchParams();
+    for (const k of keep) {
+      const v = searchParams.get(k);
+      if (v !== null) p.set(k, v);
+    }
+    setSearchParams(p, { replace: true });
+  };
   const flag = (key: string) => searchParams.get(key) === '1';
   /** clamp the URL page into the visible row count */
   const pageFor = (visibleCount: number) => {
@@ -55,6 +73,7 @@ export function useUrlTableState(facetKeys: string[]) {
     setFilter,
     setPage,
     toggleParam,
+    patch,
     clearAll,
     flag,
     pageFor,

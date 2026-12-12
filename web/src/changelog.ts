@@ -24,6 +24,40 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.22.0',
+    date: '2026-12-12',
+    title: 'What\'s in the hold',
+    sections: [
+      {
+        heading: 'Crafting: search from the material\'s side',
+        items: [
+          'The Crafting library has an Advanced search, behind a button next to Clear. It answers "what can I make with this" instead of "how do I make that": pick up to five materials, or let your own free Materials or one of your lenses be the source.',
+          'Narrow by how a recipe uses the material — as its primary or secondary stat — and by the stat it moves. The stat chips have three states: off, wanted, and "not this one", so Integrity can be left out of a search with one click. The chips follow the type and subtype filters above.',
+          'A summary line per material counts its recipes per stat, with what the search sees of it in stock. A count drills down to that material and that stat; the material\'s name narrows to it and releases it again.',
+          'With your Materials or a lens as the source, each recipe shows how many of its slots the stock covers, and a fully covered one says "up to ~N" crafts. "Fully covered" keeps only those. Lock rules and reservations apply: the search sees your free stock.',
+        ],
+      },
+      {
+        heading: 'Crafting is open to visitors',
+        items: [
+          'The Crafting library and every recipe page now work without an account: the recipe, the sliders and the crafted stats are game data. Your own stock, presets, wishlist and the Favorite / Owned / Craft buttons still need a sign-in.',
+        ],
+      },
+      {
+        heading: 'Recipe pages',
+        items: [
+          'Every stat a slider moves now has a line in the panel at the top. Where the game data has no base value — backpacks, clothing, a ship gun\'s Integrity, fire rate and recoil on charged weapons — the line shows the percentage alone instead of being left out.',
+          'Two dozen ship guns (NDB, ATVS and DR repeaters, Suckerpunch and others) get the full weapon panel instead of a single line. Fire modes are titled by their name, two modes of the same name by their fire rate, and weapons with several damage types label each DPS line.',
+          'Small numbers no longer round the craft away: Quantum Fuel Burn reads "0.0361 → 0.0329" where it used to read "0.04 → 0.03". Quantum Speed is in km/s.',
+          'The dismantle-blacklist warning moved into the slot card, next to the material it is about. A click explains what the list is and what it costs you.',
+          'A slot whose quality moves no stat says so, with its minimum quality when it has one.',
+          'The raw stat dump at the bottom is replaced by Specifications: named, grouped values with units — durability, power and signatures, shield, quantum travel, resistances, mining beams. Internal game fields are gone, and nothing spills out of the panel any more.',
+          'Saldynium has its quality steps (301 / 575 / 674 / 757 / 861 / 938 / 955 / 1000), so its slots snap like any other material\'s.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.21.0',
     date: '2026-12-12',
     title: 'The ship\'s bell',

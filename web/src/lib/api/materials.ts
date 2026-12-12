@@ -10,7 +10,7 @@ import { fetchAllPages } from '@/lib/api/paging';
 import { holdingsChanged } from '@/lib/api/holdingsMutations';
 import { withChannel } from '@/lib/api/channel';
 import { queryKeys } from '@/lib/query';
-import { currentUserId } from '@/lib/session';
+import { currentUserId, isSignedIn } from '@/lib/session';
 import type { CompositionRow, HoldingRow, QualityTierRow } from '@/types/materials';
 import type { EdgeRow, ItemRow, MaterialRow } from '@/types/crafting';
 import { freeOfHolding, type BoxRowsByHolding, type FreeSplit } from '@/lib/freeOf';
@@ -29,6 +29,8 @@ export function useHoldings() {
   const userId = currentUserId();
   return useQuery({
     queryKey: queryKeys.materials.holdings(userId),
+    // a visitor has no shelf (the open crafting pages mount this too)
+    enabled: isSignedIn(),
     queryFn: (): Promise<HoldingRow[]> =>
       fetchAllPages((from, to) =>
         supabase

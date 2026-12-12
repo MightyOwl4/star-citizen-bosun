@@ -51,6 +51,7 @@ it('snapToStops picks the nearest tier constant', () => {
 });
 
 it('formatCraftTime renders m and h m', () => {
+  expect(formatCraftTime(10)).toBe('10s');
   expect(formatCraftTime(180)).toBe('3m');
   expect(formatCraftTime(2940)).toBe('49m');
   expect(formatCraftTime(7500)).toBe('2h 5m');

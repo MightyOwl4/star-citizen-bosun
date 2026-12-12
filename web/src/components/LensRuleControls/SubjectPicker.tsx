@@ -54,6 +54,8 @@ export function SubjectPicker({
   quickCategories = CATEGORIES,
   searchCategories = NO_CATEGORIES,
   noun = 'material',
+  placeholder,
+  removeTitle = 'remove from this rule',
 }: {
   subjectUuids: string[] | null;
   subjectCategory: string | null;
@@ -66,6 +68,10 @@ export function SubjectPicker({
   searchCategories?: readonly CategoryCandidate[];
   /** what a subject is called on this shelf */
   noun?: 'material' | 'item';
+  /** the empty box's hint; defaults to "every <noun>…" */
+  placeholder?: string;
+  /** a chip's tooltip, for callers that are not a rule (053) */
+  removeTitle?: string;
 }) {
   const [query, setQuery] = useState('');
   const picked = subjectUuids ?? [];
@@ -110,7 +116,7 @@ export function SubjectPicker({
             key={uuid}
             type="button"
             className={styles.chip}
-            title="remove from this rule"
+            title={removeTitle}
             onClick={() => {
               const rest = picked.filter((u) => u !== uuid);
               onChange({ subjectUuids: rest.length > 0 ? rest : null, subjectCategory: null });
@@ -123,7 +129,7 @@ export function SubjectPicker({
       {subjectCategory === null && picked.length < MAX_SUBJECTS && (
         <span className={styles.addBox}>
           <Autocomplete
-            placeholder={picked.length === 0 ? `every ${noun}…` : 'add…'}
+            placeholder={picked.length === 0 ? (placeholder ?? `every ${noun}…`) : 'add…'}
             query={query}
             onQuery={setQuery}
             hits={hits}

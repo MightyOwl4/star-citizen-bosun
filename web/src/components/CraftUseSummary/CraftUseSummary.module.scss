@@ -1,0 +1,88 @@
+@use '../../styles/mixins';
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font-size: 0.85rem;
+}
+
+.subject,
+.subjectOn {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  @include mixins.focus-ring;
+}
+
+.subjectOn {
+  color: var(--accent);
+}
+
+.held,
+.heldNone {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.heldNone {
+  color: var(--text-secondary);
+  opacity: 0.6;
+}
+
+.total,
+.none {
+  color: var(--text-secondary);
+}
+
+.count,
+.countOn {
+  @include mixins.chip;
+
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  white-space: nowrap;
+
+  b {
+    font-family: var(--font-mono);
+    color: var(--text-primary);
+  }
+
+  &:hover {
+    border-color: var(--border-strong);
+  }
+}
+
+.countOn {
+  @include mixins.chip-active;
+}
+
+.more {
+  @include mixins.btn-ghost;
+
+  border: 0;
+  padding-inline: 0;
+  font-size: 0.8rem;
+}

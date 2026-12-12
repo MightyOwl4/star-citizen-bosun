@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import styles from './FilterBar.module.scss';
 
 export interface FilterSelectProps {
@@ -6,6 +7,9 @@ export interface FilterSelectProps {
   options: string[];
   value: string;
   onChange: (v: string) => void;
+  /** render disabled with this tooltip (053: the material select while
+   * the advanced form owns the material) */
+  disabledReason?: string;
 }
 
 export interface FilterToggleProps {
@@ -27,6 +31,7 @@ export function FilterBar({
   search,
   selects,
   toggles = [],
+  extra,
   anyActive,
   onClear,
   count,
@@ -36,6 +41,8 @@ export function FilterBar({
   selects: FilterSelectProps[];
   /** pill switches, right-aligned: dimmed off, colored + checkmark on */
   toggles?: FilterToggleProps[];
+  /** a page's own control, placed after the selects (053: Advanced) */
+  extra?: ReactNode;
   anyActive: boolean;
   onClear: () => void;
   count?: { visible: number; total: number };
@@ -55,14 +62,14 @@ export function FilterBar({
         />
       )}
       {selects.map((s) => {
-        const disabled = s.options.length === 0;
+        const disabled = s.options.length === 0 || s.disabledReason !== undefined;
         return (
           <select
             key={s.key}
             className={styles.select}
             value={s.value}
             disabled={disabled}
-            title={disabled ? 'not applicable to the current selection' : undefined}
+            title={disabled ? (s.disabledReason ?? 'not applicable to the current selection') : undefined}
             onChange={(e) => s.onChange(e.target.value)}
           >
             <option value="">{s.all}</option>
@@ -74,8 +81,9 @@ export function FilterBar({
           </select>
         );
       })}
+      {extra}
       {anyActive && (
-        <button className={styles.clearBtn} onClick={onClear}>
+        <button className={styles.clearBtn} onClick={() => onClear()}>
           clear ✕
         </button>
       )}

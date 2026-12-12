@@ -25,15 +25,26 @@ describe('componentStatLines', () => {
     const qd = new Map([stat('base', 'driveSpeed', 38_000), stat('base', 'quantumFuelRequirement', 1.5)]);
     const lines = componentStatLines('QuantumDrive', ['quantum_fuelrequirement', 'quantum_speed'], qd,
       deltas({ quantum_speed: [0, 0.1], quantum_fuelrequirement: [-0.05, 0] }), new Map());
-    expect(lines[0]).toMatchObject({ key: 'quantum_speed', label: 'Quantum Speed', base: '38,000 m/s', crafted: '38,000 m/s – 41,800 m/s' });
+    expect(lines[0]).toMatchObject({ key: 'quantum_speed', label: 'Quantum Speed', base: '38 km/s', crafted: '38 km/s – 42 km/s' });
     expect(lines[1]).toMatchObject({ key: 'quantum_fuelrequirement', goodDown: true, base: '1.5', crafted: '1.42 – 1.5' });
   });
-  it('armor mitigation reads as resistance (1 − multiplier) and the % scales it; unmapped or missing stats produce no line', () => {
+  it('armor mitigation reads as resistance (1 − multiplier) and the % scales it; unmapped or missing stats keep a delta-only line', () => {
     const torso = new Map([stat('damage_resistance', 'physical.multiplier', 0.6)]);
     const lines = componentStatLines('Char_Armor_Torso', ['armor_damagemitigation', 'armor_temperaturemax', 'weapon_spread'], torso,
-      deltas({ armor_damagemitigation: [0.1, 0.15] }), new Map());
-    expect(lines).toHaveLength(1);
+      deltas({ armor_damagemitigation: [0.1, 0.15], armor_temperaturemax: [0.05, 0.05] }), new Map());
     expect(lines[0]).toMatchObject({ key: 'armor_damagemitigation', base: '40%', crafted: '44% – 46%', delta: { min: 0.1, max: 0.15 } });
+    // a backpack's temperature has no base in the data, weapon_spread no spec at all:
+    // the slider's effect still shows, as the % alone
+    expect(lines.slice(1).map((l) => [l.key, l.label, l.base, l.crafted, l.delta])).toEqual([
+      ['armor_temperaturemax', 'Max Temp', '—', undefined, { min: 0.05, max: 0.05 }],
+      ['weapon_spread', 'Weapon Spread', '—', undefined, { min: 0, max: 0 }],
+    ]);
+  });
+  it('fractions keep three significant digits, so the craft never rounds away', () => {
+    const qd = new Map([stat('base', 'quantumFuelRequirement', 0.0613)]);
+    const [fuel] = componentStatLines('QuantumDrive', ['quantum_fuelrequirement'], qd,
+      deltas({ quantum_fuelrequirement: [-0.0866, -0.0866] }), new Map());
+    expect([fuel.base, fuel.crafted]).toEqual(['0.0613', '0.056']);
   });
   it('craftedText collapses equal bounds', () => {
     expect(craftedText(100, { min: 0.1, max: 0.1 }, (v) => String(v))).toBe('110.00000000000001');
