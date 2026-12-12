@@ -304,7 +304,8 @@ SEVERAL PLANTS DO NOT SUM. A ship with n plants running gets
   total = for each plant: round(output / n) + size × (n − 1)
 Two size-2 plants of 18 give 9 + 2 and 9 + 2 = 22, not 36. Two of 20
 give 24. Two size-3 plants of 23 or of 24 both give 30. Two size-4
-plants of 29 give 38. One plant alone gives its full output.
+plants of 29 give 38. Two size-2 plants of 21 give 26 (10.5 rounds
+up). One plant alone gives its full output.
 What follows:
 - A second plant is mostly REDUNDANCY, a few pips on top. Never weigh
   a hull by plants × output; ship_ports gives the stock total.

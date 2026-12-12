@@ -159,7 +159,7 @@ describe('combinedPower', () => {
   it('two plants do not sum — the wiki ship totals and two in-game reads', () => {
     expect(two(18, 2)).toBe(22); // M80, Zeus ES, Corsair
     expect(two(20, 2)).toBe(24); // Retaliator; a player's read
-    expect(two(22, 2)).toBe(26); // the maintainer's crafted M80
+    expect(two(21, 2)).toBe(26); // M80 with two stock JS-400, read in game (10.5 rounds up)
     expect(two(23, 3)).toBe(30); // Carrack, C2
     expect(two(24, 3)).toBe(30); // Hammerhead, Redeemer
     expect(two(29, 4)).toBe(38); // Idris-P
