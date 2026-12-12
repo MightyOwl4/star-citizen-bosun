@@ -367,7 +367,9 @@ export function CraftingPage() {
     const label = new Map(properties.map((p) => [p.key, p.name ?? p.key]));
     return [...tiers.entries()]
       .map(([key, tier]) => ({ key, tier, name: label.get(key) ?? key }))
-      .sort((a, b) => TIER_RANK[a.tier] - TIER_RANK[b.tier] || a.name.localeCompare(b.name));
+      // by name: the chevron already says the rank, and a list sorted by
+      // rank hid Integrity in the middle (user, 2026-12-12)
+      .sort((a, b) => a.name.localeCompare(b.name));
   }, [standard, query, include, exclude, properties]);
   const propLabel = (key: string) => propChips.find((p) => p.key === key)?.name ?? key;
 
