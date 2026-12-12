@@ -662,19 +662,53 @@
   padding: var(--space-3) var(--space-4);
 }
 
-.statGroup {
+// the block's name sits OUTSIDE the panel, on a rule — the same
+// legend-on-a-line the header uses for "product stats" / "presets" —
+// so inside the panel the group names are the only headings
+.specRule {
+  position: relative;
   margin-top: var(--space-2);
+  border-top: 1px solid var(--border);
 }
 
-.statSummary {
+.specLegend {
   @include mixins.section-label;
+
+  position: absolute;
+  left: var(--space-3);
+  top: -0.62em;
+  background: var(--bg);
+  padding-inline: var(--space-2);
+  line-height: 1.25;
+}
+
+// a group = its name in a left gutter, its rows beside it: the eye
+// runs down the accent names, a one-row group costs one line
+.statGroup {
+  display: grid;
+  grid-template-columns: 10.5rem minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: baseline;
+  padding: var(--space-2) 0;
+
+  & + & {
+    border-top: 1px solid var(--border);
+  }
+}
+
+// the slot cards' and fire modes' heading voice
+.statSummary {
+  color: var(--accent);
+  font-size: 0.9rem;
+  font-weight: 600;
+  margin: 0;
 }
 
 .statList {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: var(--space-1) var(--space-3);
-  margin: var(--space-2) 0 0;
+  margin: 0;
 }
 
 .stat {

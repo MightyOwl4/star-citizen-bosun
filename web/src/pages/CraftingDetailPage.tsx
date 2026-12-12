@@ -956,8 +956,12 @@ export function CraftingDetailPage() {
       )}
 
       {specGroups.length > 0 && (
+        <div className={styles.specRule}>
+          <h3 className={styles.specLegend}>specifications</h3>
+        </div>
+      )}
+      {specGroups.length > 0 && (
         <section className={styles.statsPanel}>
-          <h3 className={styles.sectionLabel}>Specifications</h3>
           {specGroups.map((g) => (
             <div key={g.title} className={styles.statGroup}>
               <h4 className={styles.statSummary}>{g.title}</h4>
