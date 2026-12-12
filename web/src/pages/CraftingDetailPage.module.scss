@@ -716,8 +716,15 @@
   justify-content: space-between;
   gap: var(--space-2);
   font-size: 0.85rem;
-  border-bottom: 1px dotted var(--border);
-  padding-bottom: 2px;
+  // no rule per row — the group hairlines are the only lines; the
+  // hover wash (the crafted table's) is what ties a value to its label
+  padding: 2px var(--space-1);
+  margin-inline: calc(-1 * var(--space-1));
+  border-radius: var(--radius-1);
+
+  &:hover {
+    background: color-mix(in srgb, var(--accent) 7%, transparent);
+  }
 
   // the label always reads in full; a long value (a manufacturer's
   // name) is the one that yields, and never leaves the panel
