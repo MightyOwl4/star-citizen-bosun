@@ -1,8 +1,9 @@
 # 055 — MCP: your own ledger, signed in
 
 *Scope: shared (`mcp/`, `supabase/` auth settings, a consent page in
-`web/`). Status: **2026-12-12 — spec settled, plan and tasks ready for
-sign-off.** Follows 054 (ships and fitting,
+`web/`). Status: **built on dev 2026-12-12 — awaiting the owner's Worker
+deploy, a web release and an end-to-end try; two tools held back
+(tasks.md B4).** Follows 054 (ships and fitting,
 mechanics know-how); split from it by the owner 2026-12-12.*
 
 ## What

@@ -154,6 +154,8 @@ export const queryKeys = {
   patchCycle: ['patchCycle'] as const,
   blueprintFlags: (userId: string) => ['blueprintFlags', userId] as const,
   integrations: (userId: string) => ['integrations', userId] as const,
+  /** 055: the account's MCP connections (read grants) — never a token */
+  connections: (userId: string) => ['connections', userId] as const,
   /** 045: the UEX account row (no key) and the lens → listing feeds */
   uexAccount: (userId: string) => ['uex', userId, 'account'] as const,
   uexFeeds: (userId: string) => ['uex', userId, 'feeds'] as const,

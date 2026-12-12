@@ -48,6 +48,15 @@ export function McpPage() {
         paste the endpoint, no auth.
       </p>
 
+      <h2>Signed in: your own ledger</h2>
+      <p>
+        With a Bosun account the same server can also read <em>your</em>{' '}
+        Materials, wishlist, fleet and history — read-only, on your
+        request, revocable. Make a connection under{' '}
+        <a href="/settings/connections">Settings → Connections</a>; the
+        page shows the exact lines to paste.
+      </p>
+
       <h2>What to ask</h2>
       <ul>
         <li>&ldquo;What do I need to craft a 33%-or-better Helix II for the MOLE?&rdquo;</li>

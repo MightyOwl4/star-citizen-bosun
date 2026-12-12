@@ -23,6 +23,25 @@ values at chosen qualities), one component in full. They return
 numbers to compare and never a "best" — the `upgrades` guide topic
 tells the model to ask what the ship is for.
 
+## Signed in (spec 055)
+
+Send a Bosun **connection token** (made in the web app under Settings
+→ Connections, shown once) and six more tools appear — `my_materials`
+· `my_wishlist` · `my_fleet` · `my_locker` · `my_presets` ·
+`my_history` — reading that player's own ledger.
+
+- Remote: `Authorization: Bearer bsn_…` request header, e.g.
+  `claude mcp add --transport http bosun <url>/mcp --header "Authorization: Bearer bsn_…"`
+- stdio: `BOSUN_TOKEN=bsn_…` in the environment.
+
+The token is not a Supabase session. It reaches one database
+function, `mcp_read` (migration 00101), which only selects the
+grant owner's rows; the Worker passes it in the request body with
+the public key, never caches or logs it, and keeps no state. Without
+a token, or with any other bearer value, the server is the public
+Catalog. A revoked token answers each `my_…` call with one line
+saying so.
+
 The know-how ships with the server (`src/knowhow.ts`): the `guide`
 tool serves the domain rules by topic (data rules: crafting,
 qualities, market, mining, versions; mechanics: upgrades, signatures,

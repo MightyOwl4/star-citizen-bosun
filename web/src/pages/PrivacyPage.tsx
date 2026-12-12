@@ -56,6 +56,19 @@ export function PrivacyPage() {
         nothing about you.
       </p>
 
+      <h2>AI connections</h2>
+      <p>
+        Only if you make one under Settings → Connections: an AI chat you
+        connect can then read your Bosun ledger — Materials, wishlist,
+        fleet, locker and history — through Bosun&rsquo;s MCP server, and
+        what it reads goes to the AI provider you chose, under their
+        terms. A connection is read-only, never includes your e-mail,
+        sign-in identities or the names of players you traded with, and
+        stops the moment you revoke it. Bosun keeps no record of what a
+        chat asks; it stores a fingerprint of the connection&rsquo;s token
+        and when it was last used.
+      </p>
+
       <h2>Deleting your data</h2>
       <p>
         Delete your account yourself any time under Settings →
