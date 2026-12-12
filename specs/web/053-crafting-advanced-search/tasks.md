@@ -20,4 +20,4 @@ In dependency order. Each T ends with its targeted tests green and
 - [x] **T9** Coverage mark, Fully covered toggle, "up to ~N" on rows.
 - [x] **T10** PageHelp paragraph on the Crafting page; check the page in
   the browser at 1500 px (Borase: 83 recipes, 10 Coolant Rating).
-- [ ] **D1** Changelog entry (with the release that carries it).
+- [x] **D1** Changelog entry (with the release that carries it).
