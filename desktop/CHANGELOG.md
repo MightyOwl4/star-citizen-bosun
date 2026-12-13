@@ -11,6 +11,11 @@ Format: "## <version> — <optional title>", then plain "- " bullets
 for them, not how.
 -->
 
+## Unreleased
+
+- Box scan: a box standing on the elevator panel could make the scan take several hovered boxes for one, offering a single box and marking the rest of the place for deletion. Fixed.
+- The exe carries the Bosun logo as its icon.
+
 ## 0.5.1
 
 - With the logbook on, the refinery scan and the box scan take their location from it: no more waiting on the station name or picking it. The dialog says "from the logbook", and tells you when the screen read another place.

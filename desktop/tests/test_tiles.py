@@ -70,6 +70,17 @@ def test_tile_pitch_comes_from_row_neighbours_then_label_height_then_default():
     assert tile_pitch([]) is None
 
 
+def test_a_chip_on_the_elevator_panel_does_not_stretch_the_pitch():
+    # 2026-12-13, Everus Harbor: a box on the elevator panel (far left)
+    # and one warehouse chip were the only chips read on a row
+    words = [word("X1", 1381, 770, 40, 24), word("X1", 3601, 780, 40, 24),
+             word("854Q", 2666, 1075, 90, 39), word("854Q", 3385, 1059, 90, 39),
+             word("854Q", 3739, 1051, 90, 39)]
+    assert 330 <= tile_pitch(words, default=350.0) <= 370
+    # with no label to judge by, the default is the yardstick
+    assert tile_pitch(words[:2], default=350.0) == 350.0
+
+
 def test_count_tiles_sums_per_quality_times_the_stack_and_ignores_chips_without_a_label():
     words = [
         label("874", 0, 0), chip("X1", 0, 0),

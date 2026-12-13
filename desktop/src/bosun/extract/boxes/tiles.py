@@ -42,6 +42,8 @@ MAX_QUALITY = 1000
 MAX_STACK = 99
 #: tile pitch over quality-label height, measured (352 / 39)
 PITCH_PER_LABEL_HEIGHT = 9.0
+#: a measured pitch is believed within this band around the expected one
+PITCH_TRUST = (0.6, 1.6)
 #: the pitch on a 5120 px frame, the last resort
 PITCH_AT_5120 = 350.0
 # where a tile's own chip sits, in pitches, relative to its quality label
@@ -310,15 +312,21 @@ def tile_pitch(words: Iterable[WordBox], default: float | None = None) -> float 
     `default`."""
     words = list(words)
     chips, labels = stack_chips(words), quality_labels(words)
+    # What a pitch should be near: a tile is ~9 label heights wide. A gap
+    # far from that is not a tile gap — a box on the ELEVATOR panel has a
+    # chip too, and with one warehouse chip under the tooltip the only
+    # "row neighbours" left were 2220 px apart (2026-12-13: three boxes
+    # hovered a tile apart then merged into one).
+    expected = (median(lb.height for lb in labels) * PITCH_PER_LABEL_HEIGHT if labels
+                else default)
     for anchors in (chips, labels):
         if len(anchors) >= 2:
             h = median(a.height for a in anchors)
             p = _row_pitch([a.xy for a in anchors], h)
-            if p:
+            if p and (expected is None
+                      or PITCH_TRUST[0] * expected <= p <= PITCH_TRUST[1] * expected):
                 return p
-    if labels:
-        return median(lb.height for lb in labels) * PITCH_PER_LABEL_HEIGHT
-    return default
+    return expected
 
 
 def pair_tiles(words: Iterable[WordBox], pitch: float,
