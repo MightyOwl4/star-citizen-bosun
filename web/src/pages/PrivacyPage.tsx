@@ -88,7 +88,10 @@ export function PrivacyPage() {
         never leave your machine, and neither does what you type into a
         kiosk, your health, position or flight data. Only you can see
         your logbook — no lens, organisation, share link or AI
-        connection includes it. Bosun keeps 90 days of history and
+        connection includes it. A commodity trade it saw is offered back
+        to you as a pending action, a trade form with what is known
+        filled in; nothing reaches your trade log or your Materials
+        until you save it. Bosun keeps 90 days of history and
         deletes older events daily; you can delete all of it any time
         under Settings → Logbook, and turn it off in the desktop app.
       </p>

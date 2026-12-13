@@ -46,16 +46,17 @@ export interface Trade extends TradeRow {
   lines: TradeLine[];
 }
 
-export function useTrades() {
+export function useTrades(enabled = true) {
   const userId = currentUserId();
   return useQuery({
     queryKey: queryKeys.trades(userId),
+    enabled,
     queryFn: async (): Promise<Trade[]> => {
       const trades = await fetchAllPages<TradeRow>((from, to) =>
         supabase
           .from('trades')
           .select(
-            'id, user_id, direction, facility, peer_handle, location_uuid, transit_id, recorded_build, traded_at',
+            'id, user_id, direction, facility, peer_handle, location_uuid, transit_id, recorded_build, traded_at, logbook_event_id',
           )
           .eq('user_id', userId)
           .order('traded_at', { ascending: false })
@@ -100,6 +101,26 @@ export function useTrades() {
 interface TradeHead {
   facility: 'commodity' | 'uex' | 'discord';
   peerHandle: string;
+  /** 058: recorded from a pending action — the trade remembers its
+   * logbook event and carries the deal's own time, not the typing's */
+  fromLogbook?: FromLogbook;
+}
+
+export interface FromLogbook {
+  eventId: number;
+  tradedAt: string;
+}
+
+/** Tie a freshly recorded trade to the logbook event it came from. */
+async function tieToLogbook(tradeId: number, from: FromLogbook | undefined): Promise<void> {
+  if (!from) return;
+  unwrap(
+    await supabase
+      .from('trades')
+      .update({ logbook_event_id: from.eventId, traded_at: from.tradedAt })
+      .eq('id', tradeId)
+      .select('id'),
+  );
 }
 
 async function insertTrade(
@@ -157,7 +178,7 @@ export function useRecordSell() {
         // record_sell (00083), one transaction: lines, their boxes and
         // the origin's shrink (by box when boxes were picked, by
         // quantity otherwise — the boxes go stale)
-        const { error } = await supabase.rpc(
+        const { data: soldId, error } = await supabase.rpc(
           'record_sell',
           recordSellPayload(
             {
@@ -171,6 +192,7 @@ export function useRecordSell() {
           ),
         );
         if (error) throw new Error(error.message);
+        if (typeof soldId === 'number') await tieToLogbook(soldId, input.fromLogbook);
         return;
       }
 
@@ -187,7 +209,7 @@ export function useRecordSell() {
       if (input.bundleTotal !== null && input.picks.some((p) => p.unitPrice === null)) {
         lines.push(bundleLine(input.bundleTotal));
       }
-      await insertTrade(
+      const transitTradeId = await insertTrade(
         userId,
         {
           direction: 'sell',
@@ -199,6 +221,7 @@ export function useRecordSell() {
         },
         lines,
       );
+      await tieToLogbook(transitTradeId, input.fromLogbook);
 
       {
         for (const d of planCargoDecrements(input.picks)) {
@@ -382,6 +405,7 @@ export function useRecordBuy() {
           amount: lineAmount(l.quantity, l.unitPrice),
         })),
       );
+      await tieToLogbook(tradeId, input.fromLogbook);
       for (const l of input.lines) {
         if (dest.kind === 'location') {
           await mergeCargoIntoHoldings(
@@ -410,6 +434,53 @@ export function useRecordBuy() {
         qc.invalidateQueries({ queryKey: queryKeys.transits(userId) });
       }
     },
+  });
+}
+
+/**
+ * 058: a sale the logbook saw whose goods are not in Materials (never
+ * entered, or already gone). The record only — no stock is touched.
+ */
+export interface TradeOnlyInput {
+  locationUuid: string | null;
+  materialUuid: string;
+  quality: number | null;
+  scu: number;
+  unitPrice: number;
+  recordedBuild: string;
+  fromLogbook: FromLogbook;
+}
+
+export function useRecordSellOnly() {
+  const userId = currentUserId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: TradeOnlyInput) => {
+      const id = await insertTrade(
+        userId,
+        {
+          direction: 'sell',
+          facility: 'commodity',
+          peerHandle: '',
+          location_uuid: input.locationUuid,
+          transit_id: null,
+          recorded_build: input.recordedBuild,
+        },
+        [
+          {
+            material_uuid: input.materialUuid,
+            item_uuid: null,
+            quality: input.quality,
+            quantity: round3(input.scu),
+            unit: 'scu',
+            unit_price: input.unitPrice,
+            amount: lineAmount(input.scu, input.unitPrice),
+          },
+        ],
+      );
+      await tieToLogbook(id, input.fromLogbook);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.trades(userId) }),
   });
 }
 

@@ -8,6 +8,7 @@ import { AnvilIcon, BackpackIcon, OrgIcon, ScalesIcon, ShipIcon, StarIcon, Stora
 import { OrgNoticeBadge } from '@/app/OrgNoticeBadge';
 import { Logo } from '@/components/Logo/Logo';
 import { LogbookChip } from '@/components/LogbookChip/LogbookChip';
+import { PendingActions } from '@/components/PendingActions/PendingActions';
 import { PatchBanner } from '@/components/PatchBanner/PatchBanner';
 import { PatchWatch } from '@/components/PatchWatch/PatchWatch';
 import { UpdateBanner } from '@/components/UpdateBanner/UpdateBanner';
@@ -100,6 +101,7 @@ export function Layout() {
             </NavLink>
           </nav>
           <div className={styles.spacer} />
+          {session !== null && <PendingActions variant="chip" />}
           {session !== null && <LogbookChip />}
           <VersionSelector />
           <AuthMenu onNavigate={close} />

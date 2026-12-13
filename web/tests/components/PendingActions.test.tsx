@@ -1,0 +1,84 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, expect, it, vi } from 'vitest';
+import { PendingActions } from '@/components/PendingActions/PendingActions';
+import type { PendingTrade } from '@/lib/api/pendingActions';
+
+const state = vi.hoisted(() => ({
+  pending: [] as PendingTrade[],
+  dismissed: [] as PendingTrade[],
+  dismiss: vi.fn(),
+  opened: [] as unknown[],
+}));
+
+vi.mock('@/lib/api/pendingActions', () => ({
+  usePendingActions: () => ({ pending: state.pending, dismissed: state.dismissed }),
+  useDismissPendingAction: () => ({ mutate: state.dismiss, isPending: false, error: null }),
+}));
+vi.mock('@/lib/api/logbook', () => ({ usePlaceNames: () => ({ data: { Stanton1_Lorville: 'Lorville' } }) }));
+vi.mock('@/lib/api/crafting', () => ({
+  useMaterials: () => ({ data: [{ uuid: 'stil', name: 'Stileron (Metal)' }] }),
+}));
+vi.mock('@/app/gameVersion', () => ({ useGameVersion: () => ({ selected: { id: 7 } }) }));
+vi.mock('@/pages/PendingTradeDialog', () => ({
+  PendingTradeDialog: (props: { action: PendingTrade; placeLabel: string }) => {
+    state.opened.push(props);
+    return <div>trade form for {props.action.eventId}</div>;
+  },
+}));
+
+const sale: PendingTrade = {
+  eventId: 9,
+  at: '2026-12-13T11:43:47.986Z',
+  direction: 'sell',
+  materialUuid: 'stil',
+  scu: 72,
+  total: 10108800,
+  unitPrice: 140400,
+  shop: 'SCShop_CommEx_Transfers_Lorville',
+  placeCode: 'Stanton1_Lorville',
+  locationUuid: 'loc-lorville',
+};
+
+beforeEach(() => {
+  state.pending = [];
+  state.dismissed = [];
+  state.dismiss.mockReset();
+  state.opened = [];
+});
+
+it('the header shows nothing when nothing is pending — even with dismissed ones', () => {
+  state.dismissed = [sale];
+  const { container } = render(<PendingActions variant="chip" />);
+  expect(container).toBeEmptyDOMElement();
+});
+
+it('a count opens the list; Record opens the trade form, Dismiss dismisses', async () => {
+  state.pending = [sale, { ...sale, eventId: 10, direction: 'buy', scu: 4, total: 1200, placeCode: null }];
+  render(<PendingActions variant="chip" />);
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: '2 pending' }));
+  expect(screen.getByText('Sold 72 SCU of Stileron for 10,108,800 aUEC')).toBeInTheDocument();
+  expect(screen.getByText('Lorville · 12-13 11:43 UTC')).toBeInTheDocument();
+  // an untied place falls back to the terminal's own name
+  expect(screen.getByText('Bought 4 SCU of Stileron for 1,200 aUEC')).toBeInTheDocument();
+  expect(screen.getByText('SCShop CommEx Transfers Lorville · 12-13 11:43 UTC')).toBeInTheDocument();
+
+  await userEvent.click(screen.getAllByRole('button', { name: 'Dismiss' })[1]);
+  expect(state.dismiss).toHaveBeenCalledWith({ eventId: 10 });
+
+  await userEvent.click(screen.getAllByRole('button', { name: 'Record…' })[0]);
+  expect(screen.getByText('trade form for 9')).toBeInTheDocument();
+  expect(state.opened[0]).toMatchObject({ action: { eventId: 9 }, placeLabel: 'Lorville' });
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument(); // the list got out of the way
+});
+
+it('the Trade page line keeps dismissed ones reachable and restores them', async () => {
+  state.dismissed = [sale];
+  render(<PendingActions variant="line" />);
+  await userEvent.click(screen.getByRole('button', { name: '0 pending from the logbook · 1 dismissed' }));
+  expect(screen.getByText('Nothing pending.')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Show dismissed (1)' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Restore' }));
+  expect(state.dismiss).toHaveBeenCalledWith({ eventId: 9, restore: true });
+});

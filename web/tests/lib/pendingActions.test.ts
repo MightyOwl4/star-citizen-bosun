@@ -1,5 +1,14 @@
 import { expect, it } from 'vitest';
-import { fromEvent, matches, placeAt, qualityHint, unmatched, type EventLike, type TradeLike } from '@/lib/pendingActions';
+import {
+  fromEvent,
+  matches,
+  placeAt,
+  qualityHint,
+  sellSeed,
+  unmatched,
+  type EventLike,
+  type TradeLike,
+} from '@/lib/pendingActions';
 
 const STIL = '8cd317a3-df9b-4315-8ac3-0f1fca42dfd4';
 // 2026-12-13, Lorville: the box list says 2 × 1 SCU, the quantity 72
@@ -86,4 +95,31 @@ it('selling N SCU means N SCU of one quality was held', () => {
   // nothing covers it: no suggestion, everything held is offered
   expect(qualityHint(sale, [s(330, 10), s(610, 20), s(null, 500)])).toEqual({ quality: null, why: null, candidates: [610, 330] });
   expect(qualityHint(sale, [])).toEqual({ quality: null, why: null, candidates: [] });
+});
+
+it('the sell form is seeded from the stock at the place, else from the one place that could cover it', () => {
+  const h = (id: number, location_uuid: string, quality: number | null, quantity: number, material_uuid = STIL) => ({
+    id, material_uuid, location_uuid, quality, quantity, unit: 'scu',
+  });
+  // at the place, one quality with enough: that row is filled
+  expect(sellSeed(sale, [h(1, 'lorville', 330, 72), h(2, 'lorville', 610, 8)], 'lorville')).toMatchObject({
+    locationUuid: 'lorville', holdingId: 1, elsewhere: false, hint: { quality: 330, why: 'covers' },
+  });
+  // two could cover it: the place, no row filled
+  expect(sellSeed(sale, [h(1, 'lorville', 330, 72), h(2, 'lorville', 610, 90)], 'lorville')).toMatchObject({
+    locationUuid: 'lorville', holdingId: null, hint: { quality: null },
+  });
+  // nothing at the place, one other place covers it
+  expect(sellSeed(sale, [h(1, 'everus', 330, 80), h(2, 'cru', 330, 5)], 'lorville')).toMatchObject({
+    locationUuid: 'everus', holdingId: 1, elsewhere: true,
+  });
+  // the only quality held does not hold enough: suggested, but no row is filled
+  expect(sellSeed(sale, [h(1, 'lorville', 330, 10)], 'lorville')).toMatchObject({
+    locationUuid: 'lorville', holdingId: null, elsewhere: false, hint: { quality: 330, why: 'only' },
+  });
+  // two other places could: no guess; another material is not stock of this one
+  expect(sellSeed(sale, [h(1, 'everus', 330, 80), h(2, 'cru', 330, 80), h(3, 'lorville', 330, 500, 'other')], 'lorville')).toMatchObject({
+    locationUuid: 'lorville', holdingId: null, elsewhere: false,
+  });
+  expect(sellSeed(sale, [], null)).toMatchObject({ locationUuid: null, holdingId: null });
 });

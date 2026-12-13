@@ -1,0 +1,114 @@
+@use '@/styles/mixins';
+
+.chipBox,
+.lineBox {
+  position: relative;
+  display: inline-block;
+}
+
+.chip {
+  font-size: 0.8rem;
+  white-space: nowrap;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-1);
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--bg-hover);
+  }
+
+  @include mixins.focus-ring;
+}
+
+.line {
+  @include mixins.btn-ghost;
+
+  font-size: 0.85rem;
+}
+
+.panel {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  inset-inline-end: 0;
+  width: min(38rem, 90vw);
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: var(--space-3);
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2);
+  box-shadow: var(--shadow-pop);
+  text-align: start;
+}
+
+.lineBox .panel {
+  inset-inline: 0 auto;
+}
+
+.lead,
+.none {
+  margin: 0 0 var(--space-2);
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--border);
+  font-size: 0.85rem;
+}
+
+.what {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  color: var(--text-primary);
+}
+
+.meta {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+}
+
+.primary {
+  @include mixins.btn-primary;
+
+  white-space: nowrap;
+}
+
+.act {
+  @include mixins.btn-ghost;
+
+  white-space: nowrap;
+}
+
+.disclose {
+  background: none;
+  border: 0;
+  padding: var(--space-2) 0 0;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.error {
+  color: var(--danger);
+  font-size: 0.85rem;
+  margin: var(--space-2) 0 0;
+}

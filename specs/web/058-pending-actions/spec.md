@@ -133,6 +133,9 @@ notification. The same list is reachable from the Trade section.
   the real fill or the nominal box count is not known yet (the one
   live sale had full boxes). Until a sale with a partial box is seen,
   the quantity is prefilled as the log gives it and stays editable.
+- **Stock on a transit is not looked at** when seeding the sell form:
+  only holdings at places. The form's own "transit" source still
+  works by hand.
 - **90 days.** A pending action lives as long as its logbook event.
 - **Only commodity terminals.** Shop purchases and sales, refinery
   orders, aUEC transfers and unexplained balance changes (refuel,

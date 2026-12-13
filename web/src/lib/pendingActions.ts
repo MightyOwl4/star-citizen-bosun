@@ -161,3 +161,51 @@ export function qualityHint(
   if (covering.length === 1) return { quality: covering[0], why: 'covers', candidates: covering };
   return { quality: null, why: null, candidates: covering.length > 0 ? covering : qualities };
 }
+
+export interface HoldingLike {
+  id: number;
+  material_uuid: string | null;
+  location_uuid: string;
+  quality: number | null;
+  quantity: number;
+  unit: string;
+}
+
+export interface SellSeed {
+  /** where the sale is drawn from: the place, or where the stock is recorded */
+  locationUuid: string | null;
+  /** the holding row to fill, when one quality is singled out AND holds enough */
+  holdingId: number | null;
+  hint: QualityHint;
+  /** the stock is recorded at another place than the terminal's */
+  elsewhere: boolean;
+}
+
+/**
+ * What to seed the sell form with. Stock at the terminal's place
+ * first; when nothing there could cover the sale and exactly one other
+ * place could, that place (the cargo was sold where it was hauled to,
+ * the record still has it where it was).
+ */
+export function sellSeed(
+  action: Pick<PendingAction, 'materialUuid' | 'scu'>,
+  holdings: HoldingLike[],
+  placeUuid: string | null,
+): SellSeed {
+  const mine = holdings.filter(
+    (h) => h.material_uuid === action.materialUuid && h.unit === 'scu' && Number(h.quantity) > 0,
+  );
+  const seedAt = (locationUuid: string | null, elsewhere: boolean): SellSeed => {
+    const rows = mine.filter((h) => h.location_uuid === locationUuid);
+    const hint = qualityHint(action, rows.map((r) => ({ quality: r.quality, quantity: Number(r.quantity) })));
+    const row = hint.quality === null ? undefined : rows.find((r) => r.quality === hint.quality);
+    const enough = row !== undefined && Number(row.quantity) + SCU_EPSILON >= action.scu;
+    return { locationUuid, holdingId: enough ? row.id : null, hint, elsewhere };
+  };
+  const covers = (locationUuid: string): boolean =>
+    mine.some((h) => h.location_uuid === locationUuid && h.quality !== null && Number(h.quantity) + SCU_EPSILON >= action.scu);
+  if (placeUuid !== null && covers(placeUuid)) return seedAt(placeUuid, false);
+  const others = [...new Set(mine.map((h) => h.location_uuid))].filter((l) => l !== placeUuid && covers(l));
+  if (others.length === 1) return seedAt(others[0], true);
+  return seedAt(placeUuid, false);
+}

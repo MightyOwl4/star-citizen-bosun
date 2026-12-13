@@ -64,6 +64,11 @@ export function LogbookSection() {
           or AI connection.
         </li>
         <li>
+          <strong>What Bosun does with it:</strong> a commodity trade it saw is offered to you as a
+          pending action — a trade form with what is known filled in. Nothing is added to your
+          trade log or taken from Materials until you save it.
+        </li>
+        <li>
           <strong>How long:</strong> Bosun keeps {LOGBOOK_DAYS} days of history; the desktop app
           keeps its own copy on your machine until you clear it there.
         </li>

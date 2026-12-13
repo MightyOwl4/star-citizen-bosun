@@ -34,6 +34,8 @@ export interface TradeRow {
   /** game build the deal happened under — patch economies differ */
   recorded_build: string;
   traded_at: string;
+  /** 058: the logbook event this trade was recorded from, if any */
+  logbook_event_id?: number | null;
 }
 
 /** Same subject semantics as HoldingRow, plus the agreed pricing. */
