@@ -69,6 +69,26 @@ export function PrivacyPage() {
         and when it was last used.
       </p>
 
+      <h2>Logbook (desktop app)</h2>
+      <p>
+        Only if you agree to it in the desktop app, which asks once
+        before reading anything: the app then reads the game&rsquo;s own
+        log file and local telemetry stream on your machine and sends a
+        fixed list of events to your account — location changes, your
+        aUEC balance when it changes, ships boarded and called, items
+        and cargo moved, shop purchases and sales, commodity trades,
+        refinery orders, and aUEC you sent or received. Nothing about
+        other players is sent, with two exceptions: the handle on the
+        other side of an aUEC transfer, and the handle of the owner of a
+        ship you board. The log and the telemetry stream themselves
+        never leave your machine, and neither does what you type into a
+        kiosk, your health, position or flight data. Only you can see
+        your logbook — no lens, organisation, share link or AI
+        connection includes it. Bosun keeps 90 days of history and
+        deletes older events daily; you can delete all of it any time
+        under Settings → Logbook, and turn it off in the desktop app.
+      </p>
+
       <h2>Deleting your data</h2>
       <p>
         Delete your account yourself any time under Settings →

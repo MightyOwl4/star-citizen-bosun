@@ -1,0 +1,44 @@
+@use '@/styles/mixins';
+
+.chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  text-decoration: none;
+  white-space: nowrap;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-1);
+
+  &:hover {
+    color: var(--text-primary);
+    border-color: var(--accent);
+  }
+
+  @include mixins.focus-ring;
+}
+
+.place,
+.placeLeft {
+  max-width: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.place {
+  color: var(--text-primary);
+}
+
+.age {
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+}
+
+.balance {
+  font-family: var(--font-mono);
+  color: var(--accent);
+  font-weight: 600;
+}

@@ -71,13 +71,13 @@ are feature-sized. Nothing here is released without the owner asking.
 
 ## E. Web (after the desktop collects)
 
-- [ ] E1 `lib/api/logbook.ts` + query keys; the short-number formatter
+- [x] E1 `lib/api/logbook.ts` + query keys; the short-number formatter
       (11.3M / 900k / 50.4k) with tests.
-- [ ] E2 Header chip: location with age, balance with age; absent
+- [x] E2 Header chip: location with age, balance with age; absent
       without a state row.
-- [ ] E3 Settings → Logbook: location history, counts, "90 days",
+- [x] E3 Settings → Logbook: location history, counts, "90 days",
       delete.
-- [ ] E4 Privacy page and desktop page texts — including the two
+- [x] E4 Privacy page and desktop page texts — including the two
       named exceptions (transfer partners' handles, owners of ships
       boarded).
 

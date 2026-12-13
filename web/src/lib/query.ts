@@ -156,6 +156,13 @@ export const queryKeys = {
   integrations: (userId: string) => ['integrations', userId] as const,
   /** 055: the account's MCP connections (read grants) — never a token */
   connections: (userId: string) => ['connections', userId] as const,
+  /** 056: the logbook the desktop app keeps — owner-only, never shared */
+  logbook: (userId: string) => ['logbook', userId] as const,
+  logbookState: (userId: string) => ['logbook', userId, 'state'] as const,
+  logbookLocations: (userId: string) => ['logbook', userId, 'locations'] as const,
+  logbookCounts: (userId: string) => ['logbook', userId, 'counts'] as const,
+  /** 056: the game's location codes → names (game data) */
+  placeCodes: ['placeCodes'] as const,
   /** 045: the UEX account row (no key) and the lens → listing feeds */
   uexAccount: (userId: string) => ['uex', userId, 'account'] as const,
   uexFeeds: (userId: string) => ['uex', userId, 'feeds'] as const,
