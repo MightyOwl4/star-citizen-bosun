@@ -181,6 +181,17 @@ def test_a_terminal_listing_is_one_event_per_run() -> None:
     assert "commodityName" not in str(e.payload)
 
 
+def test_a_listing_line_carries_every_box_size_of_its_commodity() -> None:
+    line = L.LISTING.replace("[boxSize[", "[boxSize[4] | unitAmount[16]] [boxSize[2] | "
+                             "unitAmount[3]] [boxSize[", 1)
+    assert line != L.LISTING
+    p = parser()
+    assert run(p, line) == []
+    (e,) = p.settle()
+    assert e.payload["boxes"][:2] == [{"scu": 4.0, "count": 16}, {"scu": 2.0, "count": 3}]
+    assert len(e.payload["boxes"]) == 3
+
+
 def test_boarding_own_ship_carries_no_handle_and_anothers_carries_the_owner() -> None:
     own, echo_none, left, other = (
         run(parser(), L.JOIN_OWN), run(parser(), L.JOIN_OWN_ECHO),

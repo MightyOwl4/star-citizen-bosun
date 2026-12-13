@@ -323,18 +323,20 @@ class LogParser:
         return []
 
     def _listing_line(self, at: str, rest: str) -> list[Event]:
-        """A terminal lists the player's cargo one line per box size;
-        one event per run of lines, identical consecutive runs once."""
+        """A terminal lists the player's cargo one line per commodity,
+        every box size of it on that line (2026-12-13: 16 × 4, 3 × 2
+        and 2 × 1 SCU of one material came as one line — only the first
+        size was being kept); one event per run of lines, identical
+        consecutive runs once."""
         shop = _SHOP_NAME.search(rest)
-        box = _BOX.search(rest)
-        if not shop or not box:
+        rows = [{"scu": float(s), "count": int(n)} for s, n in _BOX.findall(rest)]
+        if not shop or not rows:
             return []
-        row = {"scu": float(box.group(1)), "count": int(box.group(2))}
         if self._listing is not None and self._listing.payload["shop"] == shop.group(1):
-            self._listing.payload["boxes"].append(row)
+            self._listing.payload["boxes"].extend(rows)
             return []
         out = [self._listing] if self._listing is not None else []
-        self._listing = Event(at, "commodity_listing", {"shop": shop.group(1), "boxes": [row]})
+        self._listing = Event(at, "commodity_listing", {"shop": shop.group(1), "boxes": rows})
         return out
 
     def _vehicle_called(self, at: str, rest: str) -> list[Event]:
