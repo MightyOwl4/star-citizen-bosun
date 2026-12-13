@@ -23,10 +23,14 @@
       "Dismissed" disclosure. Component tests.
 - [x] T9 Privacy/Settings → Logbook wording: one line saying the
       logbook can propose trades, never record them on its own.
-- [ ] T10 Changelog entry (with the web release that carries it).
+- [x] T10 Changelog entry (with the web release that carries it) —
+      web 0.25.0, 2026-12-13.
 - [ ] T11 Owner's live check: a real sale → pending → recorded; a
       hand-recorded sale → its pending action gone; a dismissed one
       stays gone and can be restored.
+      Seen on production 2026-12-13: a terminal sale → pending →
+      prefilled dialog; dismissed ones stay gone and restore. Still
+      open: a hand-recorded sale clearing its pending action.
 
 ## Stage 2 — player trades (2026-12-13)
 
@@ -43,5 +47,7 @@
       keeps the other player's name in the trade log.
 - [x] S8 One deal in several transfers (the game's cap): grouped into
       one pending action, settled together; tests (20 + 20 + 30).
-- [ ] S7 Owner's live check: a real player trade → pending → recorded
-      with the IGN; a gift dismissed as "Not a trade".
+- [x] S7 Owner's live check: a real player trade → pending → recorded
+      with the IGN; a gift dismissed as "Not a trade". Owner,
+      2026-12-14: a UEX sale recorded from its transfer on production;
+      transfers dismissed as "Not a trade" 2026-12-13.
