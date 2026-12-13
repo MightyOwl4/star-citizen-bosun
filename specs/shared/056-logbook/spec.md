@@ -81,7 +81,7 @@ build on it; this one does not act on it.
   matching belongs on the player's machine — read the handle, compare
   with the player's own flags, warn, forget — so that party
   membership is never stored or sent.
-- **Sales, commodity trades, refinery orders and aUEC transfers are
+- **Sales, commodity trades, ore sales at a refinery and aUEC transfers are
   on the list** (2026-12-13, after the old session logs showed the
   game writes them): they are what explains a balance change, and
   trade depends on the transfers.
