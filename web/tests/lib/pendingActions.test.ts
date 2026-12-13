@@ -1,0 +1,92 @@
+import { expect, it } from 'vitest';
+import { fromEvent, matches, placeAt, qualityHint, unmatched, type EventLike, type TradeLike } from '@/lib/pendingActions';
+
+const STIL = '8cd317a3-df9b-4315-8ac3-0f1fca42dfd4';
+// 2026-12-13, Lorville: the box list says 2 × 1 SCU, the quantity 72
+const SALE: EventLike = {
+  id: 9,
+  occurred_at: '2026-12-13T11:43:47.986Z',
+  kind: 'commodity_trade',
+  payload: {
+    direction: 'sold',
+    shop: 'SCShop_CommEx_Transfers_Lorville',
+    total: 10108800,
+    material_uuid: STIL,
+    boxes_total: 72,
+    boxes: [{ scu: 1, count: 2 }],
+  },
+};
+const sale = fromEvent(SALE, 'Stanton1_Lorville')!;
+const manual = (over: Partial<TradeLike> & { amount?: number | null; quantity?: number } = {}): TradeLike => ({
+  id: 1,
+  direction: 'sell',
+  traded_at: '2026-12-13T19:00:00.000Z',
+  lines: [{ material_uuid: STIL, quantity: over.quantity ?? 72, unit: 'scu', amount: over.amount === undefined ? 10108800 : over.amount }],
+  ...over,
+});
+
+it('a sale reads its quantity and total, never its box list', () => {
+  expect(sale).toMatchObject({ direction: 'sell', materialUuid: STIL, scu: 72, total: 10108800, unitPrice: 140400 });
+  expect(sale.placeCode).toBe('Stanton1_Lorville');
+});
+
+it('a purchase carries the price the log states; a broken event is nothing', () => {
+  const bought = fromEvent(
+    { id: 2, occurred_at: '2026-12-13T12:00:00Z', kind: 'commodity_trade', payload: { direction: 'bought', total: 1200, scu: 4, unit_price_cscu: 3, material_uuid: STIL } },
+    null,
+  )!;
+  expect(bought).toMatchObject({ direction: 'buy', scu: 4, unitPrice: 300, total: 1200 });
+  expect(fromEvent({ ...SALE, payload: { ...SALE.payload, material_uuid: undefined } }, null)).toBeNull();
+  expect(fromEvent({ ...SALE, payload: { ...SALE.payload, boxes_total: 0 } }, null)).toBeNull();
+  expect(fromEvent({ ...SALE, kind: 'purchase' }, null)).toBeNull();
+});
+
+it('the place is the last arrival before the trade, unless the player had left', () => {
+  const loc = (id: number, at: string, phase: string, code: string): EventLike => ({ id, occurred_at: at, kind: 'location', payload: { phase, code } });
+  const trail = [
+    loc(3, '2026-12-13T10:24:40Z', 'arrived', 'Stanton1_Lorville'),
+    loc(2, '2026-12-13T10:21:20Z', 'left', 'RR_HUR_LEO'),
+    loc(1, '2026-12-13T10:15:03Z', 'arrived', 'RR_HUR_LEO'),
+    loc(4, '2026-12-13T12:30:00Z', 'left', 'Stanton1_Lorville'),
+  ];
+  expect(placeAt(trail, SALE.occurred_at)).toBe('Stanton1_Lorville');
+  expect(placeAt(trail, '2026-12-13T10:22:00Z')).toBeNull();
+  expect(placeAt(trail, '2026-12-13T13:00:00Z')).toBeNull();
+  expect(placeAt([loc(1, '2026-12-13T10:00:00Z', 'arrived', '#317')], SALE.occurred_at)).toBeNull();
+});
+
+it('a hand-recorded trade is the same deal when the money is loosely the same', () => {
+  expect(matches(sale, manual())).toBe(true);
+  expect(matches(sale, manual({ amount: 10_000_000 }))).toBe(true); // "10M"
+  expect(matches(sale, manual({ amount: 10_100_000 }))).toBe(true); // "10.1M"
+  expect(matches(sale, manual({ amount: 9_000_000 }))).toBe(false);
+  expect(matches(sale, manual({ amount: null }))).toBe(true); // rode in a bundle
+  expect(matches(sale, manual({ quantity: 70 }))).toBe(false);
+  expect(matches(sale, manual({ direction: 'buy' }))).toBe(false);
+  expect(matches(sale, manual({ traded_at: '2026-12-15T12:00:00.000Z' }))).toBe(false);
+  expect(matches(sale, { ...manual(), lines: [{ material_uuid: 'other', quantity: 72, unit: 'scu', amount: 10108800 }] })).toBe(false);
+});
+
+it('one manual trade removes at most one pending action', () => {
+  const twin = { ...sale, eventId: 10, at: '2026-12-13T12:10:00.000Z' };
+  expect(unmatched([sale, twin], [])).toHaveLength(2);
+  const left = unmatched([twin, sale], [manual()]);
+  expect(left.map((a) => a.eventId)).toEqual([10]); // the older one was accounted for
+  expect(unmatched([sale, twin], [manual(), manual({ id: 2 })])).toEqual([]);
+});
+
+it('selling N SCU means N SCU of one quality was held', () => {
+  const s = (quality: number | null, quantity: number) => ({ quality, quantity });
+  // only one quality held
+  expect(qualityHint(sale, [s(330, 40), s(330, 32)])).toEqual({ quality: 330, why: 'only', candidates: [330] });
+  // several held, one has enough (two rows of it add up)
+  expect(qualityHint(sale, [s(330, 40), s(330, 32), s(610, 8)])).toEqual({ quality: 330, why: 'covers', candidates: [330] });
+  // two could cover it: nothing is filled, both are offered
+  expect(qualityHint(sale, [s(330, 72), s(610, 100), s(900, 3)])).toEqual({ quality: null, why: null, candidates: [610, 330] });
+  // …unless the price fits exactly one of them
+  const priceOf = (q: number) => (q === 330 ? 140400 : q === 610 ? 190000 : null);
+  expect(qualityHint(sale, [s(330, 72), s(610, 100)], priceOf)).toEqual({ quality: 330, why: 'price', candidates: [610, 330] });
+  // nothing covers it: no suggestion, everything held is offered
+  expect(qualityHint(sale, [s(330, 10), s(610, 20), s(null, 500)])).toEqual({ quality: null, why: null, candidates: [610, 330] });
+  expect(qualityHint(sale, [])).toEqual({ quality: null, why: null, candidates: [] });
+});
