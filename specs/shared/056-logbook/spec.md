@@ -72,6 +72,15 @@ build on it; this one does not act on it.
   moved and nothing explains it, a later feature may ask "what
   happened?". A prompt for ship components — "add to inventory and
   log as a trade?" — is a possible later step. Neither is this spec.
+- **Parties are NOT in this spec** (owner's idea, 2026-12-13, parked
+  as a follow-up): a last-minute warning when the player is invited
+  by, or joined by, someone they have traded with and flagged. The
+  log names the inviter before the invitation is accepted and names
+  members who join later; it does not list who is already in a party.
+  Flags on trade partners do not exist yet. When it is built, the
+  matching belongs on the player's machine — read the handle, compare
+  with the player's own flags, warn, forget — so that party
+  membership is never stored or sent.
 - **Sales, commodity trades, refinery orders and aUEC transfers are
   on the list** (2026-12-13, after the old session logs showed the
   game writes them): they are what explains a balance change, and

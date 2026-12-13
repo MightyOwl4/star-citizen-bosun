@@ -488,3 +488,23 @@ Three line types the live session did not produce, read from history:
   time; no reason, no item. Each notice is repeated up to five times
   as it moves through the HUD queue — only the `Added notification`
   line counts.
+
+- **Parties** (last five weeks: 41 of 98 sessions had party notices).
+  HUD notices again, two lines each:
+  - an invitation names the inviter BEFORE it is accepted — title
+    `<handle>`, body `Party Invite Received: Accept Invitation?`;
+  - joining says only `You have joined` / `party` — **the members
+    already in the party are not listed**;
+  - later arrivals and departures are named: `New Member Joined` /
+    `<handle> has joined the party.`, `Member Left` / `<handle> has
+    left the party.`, `New Party Leader` / `<handle> is now party
+    leader.`, `Party Launch` / `Initiated by party leader <handle>.`;
+  - own side: `You have created` / `party`, `You have left the
+    party.`, `Party Disbanded`.
+  - A ship's channel names people too: `<handle> has joined the
+    channel '<ship> : <owner>'` for everyone who boards a ship the
+    player is on, and the owner's handle is in every channel name.
+  - `CPartyMarkerComponent … TrackedEntityId: <number>` gives party
+    members' numeric ids as their markers stream in — ids, not
+    handles; `<Leave group> Client <id> leave group <uuid>` gives the
+    party's id on leaving.
