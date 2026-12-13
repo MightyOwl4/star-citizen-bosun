@@ -592,3 +592,28 @@ channel", so "left" lags the walk away.
 
 The game caps a single transfer (around 50M: a 70M deal was paid as
 20 + 20 + 30), so one deal can be several transfer notices in a row.
+
+### Refinery: work orders are silent, the ore sale is not (same day)
+
+One visit to the Rund refinery (Pyro): three work orders, then the
+leftover ore sold at the refinery's ore terminal.
+
+- **Three work orders wrote nothing.** In the minutes they were
+  placed (17:19:45–17:25:00 UTC, 1,450 log lines) there is no kiosk,
+  shop or refinery line at all. The only trace is the telemetry
+  balance: −27,041, −19,227 and −68,998, one drop per order.
+- **The ore sale wrote the request line:**
+  `<CEntityComponentMiningShopUIProvider::OnRefineryRequest> Sending
+  SShopRefineryRequest … shopName[SCShop_Pyro_RStopRund_Refinery_MiningKiosks]
+  … request[] currencyType[UEC]`, straight after
+  `FlashCallback_OnSellToRefineryPressed` and the confirm popup, and
+  followed by `OnShoppingProviderTransactionComplete`. `request[]` is
+  empty: no material, quantity, quality or amount. The balance rose
+  44,087 three seconds later.
+- Opening the ore terminal writes `Shopping Kiosk … Enter`,
+  `populating refinery list`, and `CreateCommodityInfo` rows with no
+  content.
+- **Consequence:** the logbook's `refinery_order` event is made from
+  that request line, so on this evidence it marks an ore SALE at a
+  refinery, not a work order. One session, one station; whether a
+  work order elsewhere ever writes the line is unknown.
