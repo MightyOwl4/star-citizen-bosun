@@ -32,6 +32,7 @@ export function PendingTradeDialog({
         unitPrice: action.unitPrice,
         total: action.total,
         counterparty: action.counterparty,
+        parts: action.eventIds.length,
         locationUuid: action.locationUuid,
         placeLabel,
       }}

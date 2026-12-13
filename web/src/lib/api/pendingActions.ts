@@ -15,6 +15,7 @@ import { useTrades } from '@/lib/api/trade';
 import {
   PENDING_DAYS,
   fromEvent,
+  groupTransfers,
   placeAt,
   unmatched,
   type EventLike,
@@ -100,9 +101,14 @@ export function usePendingActions(enabled = true): { pending: PendingTrade[]; di
     if (!source || !any || !trades) return { pending: [], dismissed: [] };
     const recorded = new Set(trades.map((t) => t.logbook_event_id).filter((id): id is number => id != null));
     const dismissed = new Set(source.dismissed);
-    const all = source.deals
-      .map((e) => fromEvent(e, placeAt(source.locations, e.occurred_at)))
-      .filter((a): a is PendingAction => a !== null && !recorded.has(a.eventId));
+    // grouped BEFORE anything is filtered: a deal paid in several
+    // transfers is settled as one, by any of its events
+    const all = groupTransfers(
+      source.deals
+        .map((e) => fromEvent(e, placeAt(source.locations, e.occurred_at)))
+        .filter((a): a is PendingAction => a !== null),
+    ).filter((a) => !a.eventIds.some((id) => recorded.has(id)));
+    const wasDismissed = (a: PendingAction) => a.eventIds.some((id) => dismissed.has(id));
     const resolve = (a: PendingAction): PendingTrade => ({
       ...a,
       locationUuid: a.placeCode ? (source.locationOf[a.placeCode] ?? null) : null,
@@ -113,8 +119,8 @@ export function usePendingActions(enabled = true): { pending: PendingTrade[]; di
     const byHand = trades.filter((t) => t.logbook_event_id == null);
     const open = unmatched(all, byHand);
     return {
-      pending: open.filter((a) => !dismissed.has(a.eventId)).sort(newestFirst).map(resolve),
-      dismissed: open.filter((a) => dismissed.has(a.eventId)).sort(newestFirst).map(resolve),
+      pending: open.filter((a) => !wasDismissed(a)).sort(newestFirst).map(resolve),
+      dismissed: open.filter(wasDismissed).sort(newestFirst).map(resolve),
     };
   }, [source, any, trades]);
 }
@@ -123,10 +129,13 @@ export function useDismissPendingAction() {
   const userId = currentUserId();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ eventId, restore }: { eventId: number; restore?: boolean }): Promise<void> => {
+    /** `eventIds`: every event behind the action — restoring clears them all */
+    mutationFn: async ({ eventIds, restore }: { eventIds: number[]; restore?: boolean }): Promise<void> => {
       const result = restore
-        ? await supabase.from('pending_dismissals').delete().eq('event_id', eventId)
-        : await supabase.from('pending_dismissals').upsert({ user_id: userId, event_id: eventId }, { ignoreDuplicates: true });
+        ? await supabase.from('pending_dismissals').delete().in('event_id', eventIds)
+        : await supabase
+            .from('pending_dismissals')
+            .upsert({ user_id: userId, event_id: eventIds[0] }, { ignoreDuplicates: true });
       if (result.error) throw new Error(result.error.message);
     },
     onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.logbook(userId) }),

@@ -36,6 +36,8 @@ export interface PendingAction {
   shop: string;
   /** player only: the other player's in-game name */
   counterparty: string | null;
+  /** every logbook event behind it: one, or the transfers of one deal */
+  eventIds: number[];
 }
 
 /** A commodity action: its material, quantity and price are known. */
@@ -70,6 +72,7 @@ export function fromEvent(event: EventLike, placeCode: string | null): PendingAc
       unitPrice: null,
       shop: '',
       counterparty: typeof p.counterparty === 'string' && p.counterparty ? p.counterparty : null,
+      eventIds: [event.id],
     };
   }
   if (event.kind !== 'commodity_trade') return null;
@@ -92,7 +95,41 @@ export function fromEvent(event: EventLike, placeCode: string | null): PendingAc
     unitPrice: !sold && stated !== null ? stated * 100 : total / scu,
     shop: typeof p.shop === 'string' ? p.shop : '',
     counterparty: null,
+    eventIds: [event.id],
   };
+}
+
+/** the game caps one transfer, so a big deal is paid in a quick series */
+export const TRANSFER_GROUP_MS = 15 * 60 * 1000;
+
+/**
+ * Transfers to or from the same player, in the same direction, each
+ * within 15 minutes of the one before, are one deal: one action with
+ * the amounts added up, at the first transfer's time and place. A
+ * transfer with no name on it is never grouped.
+ */
+export function groupTransfers(actions: PendingAction[]): PendingAction[] {
+  const out: PendingAction[] = [];
+  const open = new Map<string, { group: PendingAction; lastAt: number }>();
+  for (const a of [...actions].sort((x, y) => x.at.localeCompare(y.at) || x.eventId - y.eventId)) {
+    if (a.kind !== 'player' || a.counterparty === null) {
+      out.push(a);
+      continue;
+    }
+    const key = `${a.direction}:${a.counterparty}`;
+    const at = new Date(a.at).getTime();
+    const running = open.get(key);
+    if (running && at - running.lastAt <= TRANSFER_GROUP_MS) {
+      running.group.total += a.total;
+      running.group.eventIds.push(...a.eventIds);
+      running.lastAt = at;
+      continue;
+    }
+    const group = { ...a, eventIds: [...a.eventIds] };
+    open.set(key, { group, lastAt: at });
+    out.push(group);
+  }
+  return out;
 }
 
 /**

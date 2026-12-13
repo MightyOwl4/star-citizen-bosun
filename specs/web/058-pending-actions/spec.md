@@ -147,6 +147,12 @@ a pending action — **received** proposes a sell, **sent** a buy.
   empty is filled with the IGN; on Discord it is not, so an empty
   handle stays empty and the IGN stands alone. The trade log shows
   both when they differ; "anonymize" hides both.
+- **One deal, several transfers.** The game caps a single transfer
+  (around 50M: the owner paid a 70M deal as 20 + 20 + 30), so
+  transfers to or from the same player, in the same direction, each
+  within 15 minutes of the one before, are ONE pending action with the
+  amounts added up ("Received 70,000,000 aUEC from … in 3 transfers").
+  Recording or dismissing it settles all of them.
 - **Bypassed:** a hand-recorded UEX or Discord trade of the same
   direction, within 24 hours, whose money adds up to the transfer
   loosely (5 %), accounts for it.
@@ -170,8 +176,6 @@ a pending action — **received** proposes a sell, **sent** a buy.
   only holdings at places. The form's own "transit" source still
   works by hand.
 - **90 days.** A pending action lives as long as its logbook event.
-- **A deal paid in several transfers** raises one pending action per
-  transfer; the player records one and dismisses the rest.
 - **Not yet:** shop purchases and sales, refinery orders and
   unexplained balance changes (refuel, insurance claim) are candidates
   for later kinds of pending action.

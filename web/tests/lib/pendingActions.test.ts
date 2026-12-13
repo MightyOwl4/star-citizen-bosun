@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import {
   fromEvent,
+  groupTransfers,
   matches,
   placeAt,
   qualityHint,
@@ -161,4 +162,30 @@ it('a hand-recorded UEX or Discord trade accounts for a transfer when its money 
   expect(matches(paid, deal({ facility: 'commodity' }, [5000000]))).toBe(false);
   expect(matches(paid, deal({ direction: 'buy' }, [5000000]))).toBe(false);
   expect(matches(paid, deal({ traded_at: '2026-12-15T02:10:00.000Z' }, [5000000]))).toBe(false);
+});
+
+it('a deal paid in several transfers is one action: 20 + 20 + 30 is 70', () => {
+  const t = (id: number, at: string, amount: number, counterparty: string | null = 'SomeTrader', direction = 'sent') =>
+    fromEvent({ id, occurred_at: at, kind: 'transfer', payload: { direction, amount, counterparty } }, null)!;
+  const grouped = groupTransfers([
+    t(3, '2026-12-01T20:04:00Z', 30_000_000),
+    t(1, '2026-12-01T20:00:00Z', 20_000_000),
+    t(2, '2026-12-01T20:02:00Z', 20_000_000),
+    t(4, '2026-12-01T20:03:00Z', 1_000, 'SomeoneElse'), // another player in between
+    t(5, '2026-12-01T20:05:00Z', 500, 'SomeTrader', 'received'), // the other direction
+    t(6, '2026-12-01T21:30:00Z', 4_000_000), // the same player, much later
+    t(7, '2026-12-01T20:06:00Z', 9, null), // no name on it: never grouped
+    t(8, '2026-12-01T20:07:00Z', 9, null),
+    sale,
+  ]);
+  const deal = grouped.find((a) => a.eventId === 1)!;
+  expect(deal).toMatchObject({ total: 70_000_000, eventIds: [1, 2, 3], at: '2026-12-01T20:00:00Z', direction: 'buy' });
+  expect(grouped.map((a) => a.eventId).sort((a, b) => a - b)).toEqual([1, 4, 5, 6, 7, 8, 9]);
+  expect(grouped.find((a) => a.eventId === 9)).toEqual(sale); // a commodity trade passes through
+  // a chain: each within 15 minutes of the one before, not of the first
+  const chain = groupTransfers([
+    t(1, '2026-12-01T20:00:00Z', 1), t(2, '2026-12-01T20:14:00Z', 1), t(3, '2026-12-01T20:28:00Z', 1),
+    t(4, '2026-12-01T20:44:00Z', 1),
+  ]);
+  expect(chain.map((a) => a.eventIds)).toEqual([[1, 2, 3], [4]]);
 });

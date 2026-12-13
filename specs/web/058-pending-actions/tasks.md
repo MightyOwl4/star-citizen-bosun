@@ -41,5 +41,7 @@
 - [x] S5 Panel wording and buttons; trade log shows the IGN; tests.
 - [x] S6 Settings → Logbook and privacy wording: a recorded trade
       keeps the other player's name in the trade log.
+- [x] S8 One deal in several transfers (the game's cap): grouped into
+      one pending action, settled together; tests (20 + 20 + 30).
 - [ ] S7 Owner's live check: a real player trade → pending → recorded
       with the IGN; a gift dismissed as "Not a trade".

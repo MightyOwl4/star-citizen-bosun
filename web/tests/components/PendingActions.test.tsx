@@ -28,6 +28,7 @@ vi.mock('@/pages/PendingTradeDialog', () => ({
 }));
 
 const sale: PendingTrade = {
+  eventIds: [9],
   kind: 'commodity',
   counterparty: null,
   eventId: 9,
@@ -67,7 +68,7 @@ it('a count opens the list; Record opens the trade form, Dismiss dismisses', asy
   expect(screen.getByText('SCShop CommEx Transfers Lorville · 12-13 11:43 UTC')).toBeInTheDocument();
 
   await userEvent.click(screen.getAllByRole('button', { name: 'Dismiss' })[1]);
-  expect(state.dismiss).toHaveBeenCalledWith({ eventId: 10 });
+  expect(state.dismiss).toHaveBeenCalledWith({ eventIds: [9] });
 
   await userEvent.click(screen.getAllByRole('button', { name: 'Record…' })[0]);
   expect(screen.getByText('trade form for 9')).toBeInTheDocument();
@@ -82,23 +83,23 @@ it('the Trade page line keeps dismissed ones reachable and restores them', async
   expect(screen.getByText('Nothing pending.')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Show dismissed (1)' }));
   await userEvent.click(screen.getByRole('button', { name: 'Restore' }));
-  expect(state.dismiss).toHaveBeenCalledWith({ eventId: 9, restore: true });
+  expect(state.dismiss).toHaveBeenCalledWith({ eventIds: [9], restore: true });
 });
 
 it('money between players is offered as a sale or a purchase, or as not a trade', async () => {
   const paid: PendingTrade = {
-    ...sale, kind: 'player', eventId: 20, total: 5000000, counterparty: 'SomeTrader',
+    ...sale, kind: 'player', eventId: 20, eventIds: [20, 21, 22], total: 70000000, counterparty: 'SomeTrader',
     materialUuid: null, scu: null, unitPrice: null, shop: '', placeCode: null, locationUuid: null,
   };
-  state.pending = [paid, { ...paid, eventId: 21, direction: 'buy', counterparty: null }];
+  state.pending = [paid, { ...paid, eventId: 30, eventIds: [30], total: 5000000, direction: 'buy', counterparty: null }];
   render(<PendingActions variant="chip" />);
   await userEvent.click(screen.getByRole('button', { name: '2 pending' }));
-  expect(screen.getByText('Received 5,000,000 aUEC from SomeTrader')).toBeInTheDocument();
+  expect(screen.getByText('Received 70,000,000 aUEC from SomeTrader in 3 transfers')).toBeInTheDocument();
   expect(screen.getByText('Sent 5,000,000 aUEC')).toBeInTheDocument();
   expect(screen.getAllByText('an unknown place · 12-13 11:43 UTC')).toHaveLength(2);
   expect(screen.getByRole('button', { name: 'Record purchase…' })).toBeInTheDocument();
   await userEvent.click(screen.getAllByRole('button', { name: 'Not a trade' })[0]);
-  expect(state.dismiss).toHaveBeenCalledWith({ eventId: 20 });
+  expect(state.dismiss).toHaveBeenCalledWith({ eventIds: [20, 21, 22] });
   await userEvent.click(screen.getByRole('button', { name: 'Record sale…' }));
   expect(state.opened[0]).toMatchObject({ action: { eventId: 20, kind: 'player' } });
 });

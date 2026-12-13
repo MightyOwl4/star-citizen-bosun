@@ -76,6 +76,8 @@ export interface TradePrefill {
   total: number;
   /** player only: the other player's in-game name */
   counterparty: string | null;
+  /** player only: how many transfers paid the deal (the game caps one) */
+  parts?: number;
   /** the terminal's place, when its code is tied to a location */
   locationUuid: string | null;
   /** the place in words, tied or not */
@@ -747,7 +749,8 @@ export function TradeDialog({
                 <p>
                   <strong>From your logbook</strong> · {prefill.at.slice(0, 10)} {prefill.at.slice(11, 16)} UTC —{' '}
                   {prefill.mode === 'sell' ? 'received' : 'sent'} {Math.round(prefill.total).toLocaleString('en-US')} aUEC
-                  {fromPlayer.counterparty ? ` ${prefill.mode === 'sell' ? 'from' : 'to'} ${fromPlayer.counterparty}` : ''} at{' '}
+                  {fromPlayer.counterparty ? ` ${prefill.mode === 'sell' ? 'from' : 'to'} ${fromPlayer.counterparty}` : ''}
+                  {(fromPlayer.parts ?? 1) > 1 ? ` in ${fromPlayer.parts} transfers` : ''} at{' '}
                   {prefill.placeLabel}.
                 </p>
                 <p>

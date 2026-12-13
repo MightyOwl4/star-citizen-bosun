@@ -112,6 +112,12 @@ makes: saving a trade, dismissing an action.
   `matches` for a player action: facility `uex` or `discord`, same
   direction, within 24 h, the sum of the trade's line amounts within
   5 % of the transfer.
+- **Grouping:** `groupTransfers` chains player actions by
+  counterparty and direction with gaps of at most 15 minutes into one
+  action (`eventIds`, summed `total`, the first transfer's time). A
+  group is settled when ANY of its events is tied to a trade or
+  dismissed — the saved trade is tied to the first event only, so
+  nothing but the grouping rule has to be stored.
 - **API:** the source query reads both kinds; `FromLogbook` carries
   `peerIgn`; `useTrades` selects it.
 - **Dialog:** a player prefill opens on UEX with the place set, shows

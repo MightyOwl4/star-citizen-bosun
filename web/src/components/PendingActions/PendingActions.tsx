@@ -58,7 +58,7 @@ export function PendingActions({ variant }: { variant: 'chip' | 'line' }) {
     a.kind === 'player'
       ? `${a.direction === 'sell' ? 'Received' : 'Sent'} ${money(a)}${
           a.counterparty ? ` ${a.direction === 'sell' ? 'from' : 'to'} ${a.counterparty}` : ''
-        }`
+        }${a.eventIds.length > 1 ? ` in ${a.eventIds.length} transfers` : ''}`
       : `${a.direction === 'sell' ? 'Sold' : 'Bought'} ${formatQty(a.scu ?? 0)} SCU of ${material(a.materialUuid ?? '')} for ${money(a)}`;
   const count = pending.length;
   const label =
@@ -79,7 +79,7 @@ export function PendingActions({ variant }: { variant: 'chip' | 'line' }) {
           type="button"
           className={styles.act}
           disabled={dismiss.isPending}
-          onClick={() => dismiss.mutate({ eventId: a.eventId, restore: true })}
+          onClick={() => dismiss.mutate({ eventIds: a.eventIds, restore: true })}
         >
           Restore
         </button>
@@ -99,7 +99,7 @@ export function PendingActions({ variant }: { variant: 'chip' | 'line' }) {
             type="button"
             className={styles.act}
             disabled={dismiss.isPending}
-            onClick={() => dismiss.mutate({ eventId: a.eventId })}
+            onClick={() => dismiss.mutate({ eventIds: a.eventIds })}
           >
             {a.kind === 'player' ? 'Not a trade' : 'Dismiss'}
           </button>
