@@ -173,9 +173,11 @@ New package, no change to capture, OCR or the existing pushes.
   visible and short — one decimal at most, trailing zero dropped
   (11.3M, 900k, 50.4k, 742) — with the exact figure and "aUEC" in the
   tooltip. One pure formatter, tested.
-- **Settings → Logbook**: location history newest first (place name
-  from `game_place_codes`, else the code), counts of the other stored
-  kinds, "Bosun keeps 90 days", Delete logbook.
+- **Settings → Logbook**: the history newest first, 100 a page
+  (`useLogbookEvents(kind)`, an infinite query over time-then-id
+  order; `eventWords` puts each kind in words, place names from
+  `game_place_codes`, else the code), a filter by kind offering only
+  the kinds that hold something, counts of the stored kinds, "Bosun keeps 90 days", Delete logbook.
 - Privacy page and the desktop download page: what is read, sent and
   kept, in the consent question's words.
 - Tests in `web/tests/` for the api module, the chip and the section.

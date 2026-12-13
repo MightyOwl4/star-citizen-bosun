@@ -85,3 +85,91 @@ export function placeName(code: string | null | undefined, names: Record<string,
   if (code.startsWith('#')) return 'Unknown place';
   return code.replace(/^Stanton\d+_|^Pyro\d+_/, '').replace(/_/g, ' ');
 }
+
+const num = (v: unknown): string => (typeof v === 'number' ? Math.round(v).toLocaleString('en-US') : '?');
+const str = (v: unknown): string => (typeof v === 'string' && v ? v : '?');
+const at = (shop: unknown): string => (typeof shop === 'string' && shop ? ` at ${shop.replace(/_/g, ' ')}` : '');
+
+/** [{scu: 8, count: 2}, {scu: 1, count: 3}] → "2 × 8 SCU, 3 × 1 SCU". */
+function boxWords(boxes: unknown): string {
+  if (!Array.isArray(boxes)) return '';
+  return (boxes as Array<{ scu?: number; count?: number }>).map((b) => `${b.count} × ${b.scu} SCU`).join(', ');
+}
+
+const INVENTORY: Record<string, string> = {
+  location: 'local inventory',
+  container: 'a container',
+  player: 'yourself',
+  none: 'nowhere',
+};
+const inventory = (v: unknown): string => {
+  const kind = (v as { kind?: string } | null)?.kind ?? '';
+  return INVENTORY[kind] ?? (kind || '?');
+};
+
+/**
+ * One event in words, as the owner reads their own logbook (so the
+ * other side of a transfer and a ship's owner are named — they are
+ * part of what the player agreed to keep). Item names are the game's
+ * own class names; the log gives nothing friendlier.
+ */
+export function eventWords(kind: LogbookKind, p: Record<string, unknown>, names: Record<string, string>): string {
+  const place = () => placeName(typeof p.code === 'string' ? p.code : null, names) || 'an unknown place';
+  switch (kind) {
+    case 'location':
+      return p.phase === 'left' ? `Left ${place()}` : `Arrived at ${place()}`;
+    case 'balance': {
+      const delta = typeof p.delta === 'number' && p.delta !== 0 ? ` (${p.delta > 0 ? '+' : '−'}${num(Math.abs(p.delta))})` : '';
+      return `${num(p.balance)} aUEC${delta}`;
+    }
+    case 'ship_boarded':
+      return `Boarded ${str(p.ship)}${p.owner ? ` (${str(p.owner)}’s)` : ''}`;
+    case 'ship_left':
+      return `Left ${str(p.ship)}${p.owner ? ` (${str(p.owner)}’s)` : ''}`;
+    case 'ship_called':
+      return 'Called a ship';
+    case 'ship_stored':
+      return 'Stored a ship';
+    case 'item_moved':
+      return `${num(p.amount)} × ${str(p.item)}: ${inventory(p.from)} → ${inventory(p.to)}`;
+    case 'cargo_left': {
+      const boxed = typeof p.stacks_loaded === 'number' && p.stacks_loaded > 0 ? `, ${p.stacks_loaded} stack(s) boxed first` : '';
+      return `${num(p.tiles)} tile(s) taken down the elevator at ${place()}${boxed}`;
+    }
+    case 'purchase':
+    case 'sale': {
+      const to = p.to === 'worn' ? ' → a worn container' : p.to === 'local' ? ' → local inventory' : '';
+      return `${kind === 'purchase' ? 'Bought' : 'Sold'} ${num(p.quantity)} × ${str(p.item)} for ${num(p.total ?? p.price)} aUEC${at(p.shop)}${to}`;
+    }
+    case 'commodity_trade':
+      return p.direction === 'sold'
+        ? `Sold ${boxWords(p.boxes) || 'cargo'} for ${num(p.total)} aUEC${at(p.shop)}`
+        : `Bought ${str(String(p.scu ?? ''))} SCU for ${num(p.total)} aUEC${at(p.shop)}`;
+    case 'refinery_order':
+      return `Refinery order${at(p.shop)}`;
+    case 'transfer':
+      return p.direction === 'received'
+        ? `Received ${num(p.amount)} aUEC${p.counterparty ? ` from ${str(p.counterparty)}` : ''}`
+        : `Sent ${num(p.amount)} aUEC${p.counterparty ? ` to ${str(p.counterparty)}` : ''}`;
+    case 'commodity_listing':
+      return `Terminal listing${at(p.shop)}: ${boxWords(p.boxes) || 'no boxes'}`;
+  }
+}
+
+/** A short word for the kind column of the event list. */
+export const KIND_SHORT: Record<LogbookKind, string> = {
+  location: 'location',
+  balance: 'balance',
+  ship_boarded: 'ship',
+  ship_left: 'ship',
+  ship_called: 'ship',
+  ship_stored: 'ship',
+  item_moved: 'item',
+  cargo_left: 'cargo',
+  purchase: 'purchase',
+  sale: 'sale',
+  commodity_trade: 'commodity',
+  refinery_order: 'refinery',
+  transfer: 'transfer',
+  commodity_listing: 'listing',
+};

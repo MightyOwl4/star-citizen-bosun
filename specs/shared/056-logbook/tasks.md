@@ -81,6 +81,8 @@ are feature-sized. Nothing here is released without the owner asking.
       without a state row.
 - [x] E3 Settings → Logbook: location history, counts, "90 days",
       delete.
+- [x] E5 Settings → Logbook lists every kind of event, with a filter
+      by kind and "Show older" paging (2026-12-13, owner's ask).
 - [x] E4 Privacy page and desktop page texts — including the two
       named exceptions (transfer partners' handles, owners of ships
       boarded).

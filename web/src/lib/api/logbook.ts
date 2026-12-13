@@ -5,7 +5,7 @@
  * app's `logbook_append`. Owner-only by RLS; no org, lens or
  * connection ever sees it.
  */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
 import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
@@ -22,10 +22,11 @@ export interface LogbookState {
   ship_at: string | null;
 }
 
-export interface LocationEvent {
+export interface LogbookEvent {
   id: number;
   occurred_at: string;
-  payload: { phase?: 'arrived' | 'left'; code?: string; number?: number; resolved?: boolean };
+  kind: LogbookKind;
+  payload: Record<string, unknown>;
 }
 
 const STATE_COLUMNS =
@@ -61,24 +62,28 @@ export function usePlaceNames(enabled = true) {
   });
 }
 
-export const LOCATION_PAGE = 100;
+export const EVENTS_PAGE = 100;
 
-/** Location changes, newest first — one page. */
-export function useLocationHistory() {
+/**
+ * The history, newest first, a page at a time — every kind, or one.
+ * Offset paging over a deterministic order (time, then id).
+ */
+export function useLogbookEvents(kind: LogbookKind | null) {
   const userId = currentUserId();
-  return useQuery({
-    queryKey: queryKeys.logbookLocations(userId),
-    queryFn: async (): Promise<LocationEvent[]> => {
-      const { data, error } = await supabase
-        .from('logbook_events')
-        .select('id, occurred_at, payload')
-        .eq('kind', 'location')
+  return useInfiniteQuery({
+    queryKey: queryKeys.logbookEvents(userId, kind),
+    initialPageParam: 0,
+    queryFn: async ({ pageParam }): Promise<LogbookEvent[]> => {
+      let query = supabase.from('logbook_events').select('id, occurred_at, kind, payload');
+      if (kind) query = query.eq('kind', kind);
+      const { data, error } = await query
         .order('occurred_at', { ascending: false })
         .order('id', { ascending: false })
-        .limit(LOCATION_PAGE);
+        .range(pageParam, pageParam + EVENTS_PAGE - 1);
       if (error) throw new Error(error.message);
-      return data as LocationEvent[];
+      return data as LogbookEvent[];
     },
+    getNextPageParam: (last, pages) => (last.length === EVENTS_PAGE ? pages.length * EVENTS_PAGE : undefined),
   });
 }
 

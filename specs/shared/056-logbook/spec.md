@@ -182,8 +182,10 @@ moments in between are not locations and are not kept.
   for a live one. The balance is plainly visible (it is not real
   money) and SHORT: 11.3M, 900k, 50.4k — the exact figure on hover. With no logbook, nothing is shown: no empty frame,
   no nag.
-- **Logbook** in Settings or the account area: the location history,
-  newest first, and a plain count of what else is stored, with the
+- **Logbook** in Settings or the account area: the whole history,
+  newest first, every kind in words, with a filter by kind and older
+  pages on request (2026-12-13; at first only location changes were
+  listed), and a plain count of what is stored, with the
   plain statement that Bosun keeps 90 days. One action deletes the
   whole logbook on the server; it is also deleted with the account.
   The current location and balance are not history and do not age

@@ -6,14 +6,22 @@
 import { useState } from 'react';
 import { NavLink } from 'react-router';
 import {
-  LOCATION_PAGE,
   useClearLogbook,
-  useLocationHistory,
   useLogbookCounts,
+  useLogbookEvents,
   useLogbookState,
   usePlaceNames,
 } from '@/lib/api/logbook';
-import { KIND_LABEL, LOGBOOK_DAYS, LOGBOOK_KINDS, exactBalance, placeName } from '@/lib/logbook';
+import {
+  KIND_LABEL,
+  KIND_SHORT,
+  LOGBOOK_DAYS,
+  LOGBOOK_KINDS,
+  eventWords,
+  exactBalance,
+  placeName,
+  type LogbookKind,
+} from '@/lib/logbook';
 import styles from './LogbookSection.module.scss';
 
 const when = (iso: string): string => `${iso.slice(0, 10)} ${iso.slice(11, 16)}`;
@@ -21,7 +29,9 @@ const when = (iso: string): string => `${iso.slice(0, 10)} ${iso.slice(11, 16)}`
 export function LogbookSection() {
   const { data: state, isLoading } = useLogbookState();
   const { data: names = {} } = usePlaceNames();
-  const { data: locations = [] } = useLocationHistory();
+  const [kind, setKind] = useState<LogbookKind | null>(null);
+  const history = useLogbookEvents(kind);
+  const events = history.data?.pages.flat() ?? [];
   const { data: counts } = useLogbookCounts();
   const clear = useClearLogbook();
   const [confirming, setConfirming] = useState(false);
@@ -108,21 +118,50 @@ export function LogbookSection() {
         </>
       )}
 
-      {locations.length > 0 && (
+      {counts && total > 0 && (
         <>
-          <h3 className={styles.sub}>Where you have been</h3>
+          <div className={styles.historyHead}>
+            <h3 className={styles.sub}>History</h3>
+            <select
+              className={styles.filter}
+              aria-label="Show events of kind"
+              value={kind ?? ''}
+              onChange={(e) => setKind((e.target.value || null) as LogbookKind | null)}
+            >
+              <option value="">All events ({total.toLocaleString('en-US')})</option>
+              {LOGBOOK_KINDS.filter((k) => counts[k] > 0 || k === kind).map((k) => (
+                <option key={k} value={k}>
+                  {KIND_LABEL[k]} ({counts[k].toLocaleString('en-US')})
+                </option>
+              ))}
+            </select>
+          </div>
           <div className={styles.list}>
-            {locations.map((e) => (
+            {events.map((e) => (
               <div key={e.id} className={styles.row}>
                 <span className={styles.meta}>{when(e.occurred_at)}</span>
-                <span className={styles.phase}>{e.payload.phase === 'left' ? 'left' : 'arrived'}</span>
-                <span className={styles.name}>{placeName(e.payload.code, names)}</span>
+                <span className={styles.phase}>{KIND_SHORT[e.kind] ?? e.kind}</span>
+                <span className={styles.name}>{eventWords(e.kind, e.payload, names)}</span>
               </div>
             ))}
+            {events.length === 0 && !history.isLoading && <p className={styles.empty}>Nothing of this kind.</p>}
           </div>
-          {locations.length >= LOCATION_PAGE && (
-            <p className={styles.hint}>The latest {LOCATION_PAGE} are shown.</p>
-          )}
+          <div className={styles.more}>
+            <span className={styles.hint}>
+              {events.length.toLocaleString('en-US')} shown, newest first · times are UTC
+            </span>
+            {history.hasNextPage && (
+              <button
+                type="button"
+                className={styles.ghostBtn}
+                disabled={history.isFetchingNextPage}
+                onClick={() => void history.fetchNextPage()}
+              >
+                Show older
+              </button>
+            )}
+          </div>
+          {history.error && <p className={styles.error}>{history.error.message}</p>}
         </>
       )}
 
