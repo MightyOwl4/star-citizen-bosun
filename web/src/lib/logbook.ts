@@ -142,8 +142,10 @@ export function eventWords(kind: LogbookKind, p: Record<string, unknown>, names:
       return `${kind === 'purchase' ? 'Bought' : 'Sold'} ${num(p.quantity)} × ${str(p.item)} for ${num(p.total ?? p.price)} aUEC${at(p.shop)}${to}`;
     }
     case 'commodity_trade':
+      // the quantity, not the box list: the terminal's box list follows a
+      // stale selection and counts a partly filled box as a full one
       return p.direction === 'sold'
-        ? `Sold ${boxWords(p.boxes) || 'cargo'} for ${num(p.total)} aUEC${at(p.shop)}`
+        ? `Sold ${typeof p.boxes_total === 'number' ? `${p.boxes_total} SCU` : boxWords(p.boxes) || 'cargo'} for ${num(p.total)} aUEC${at(p.shop)}`
         : `Bought ${str(String(p.scu ?? ''))} SCU for ${num(p.total)} aUEC${at(p.shop)}`;
     case 'refinery_order':
       return `Refinery order${at(p.shop)}`;

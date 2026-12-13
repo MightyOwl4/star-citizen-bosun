@@ -68,6 +68,9 @@ it('every kind of event reads as a sentence', () => {
   expect(w('commodity_trade', { direction: 'sold', total: 90000, shop: 'TDD', boxes: [{ scu: 8, count: 2 }, { scu: 1, count: 3 }] })).toBe(
     'Sold 2 × 8 SCU, 3 × 1 SCU for 90,000 aUEC at TDD',
   );
+  expect(w('commodity_trade', { direction: 'sold', total: 10108800, boxes_total: 72, boxes: [{ scu: 1, count: 2 }] })).toBe(
+    'Sold 72 SCU for 10,108,800 aUEC',
+  );
   expect(w('commodity_trade', { direction: 'bought', total: 1200, scu: 4 })).toBe('Bought 4 SCU for 1,200 aUEC');
   expect(w('refinery_order', { shop: 'Refinery_HUR_L1' })).toBe('Refinery order at Refinery HUR L1');
   expect(w('transfer', { direction: 'sent', amount: 5000, counterparty: 'SomeFriend' })).toBe('Sent 5,000 aUEC to SomeFriend');

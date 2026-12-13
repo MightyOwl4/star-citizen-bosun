@@ -65,7 +65,11 @@ def describe(kind: str, p: dict) -> str:
         return (f"{p.get('type')} {p.get('amount')} x {p.get('item')} "
                 f"{(p.get('from') or {}).get('kind')} -> {(p.get('to') or {}).get('kind')}")
     if kind == "commodity_trade":
-        return (f"{p.get('direction')} {_box_split(p.get('boxes'))} for {p.get('total')}"
+        # the quantity, not the box list: the terminal's box list follows a
+        # stale selection and counts a partly filled box as a full one
+        sold = (f"{p['boxes_total']:g} SCU" if isinstance(p.get("boxes_total"), (int, float))
+                else _box_split(p.get("boxes")))
+        return (f"{p.get('direction')} {sold} for {p.get('total'):,}"
                 if p.get("direction") == "sold"
                 else f"{p.get('direction')} {p.get('scu')} SCU at {p.get('unit_price_cscu')}/cSCU")
     if kind == "transfer":

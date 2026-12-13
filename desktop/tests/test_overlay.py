@@ -22,6 +22,9 @@ def test_each_kind_reads_in_a_few_words_and_names_no_other_player() -> None:
     assert d("ship_boarded", {"ship": "Zeus Mk II ES", "owner": "SomeoneElse"}) \
         == "Zeus Mk II ES (another player's)"
     assert d("ship_called", {}) == ""
+    assert d("commodity_trade", {"direction": "sold", "boxes_total": 72.0, "total": 10108800,
+                                 "boxes": [{"scu": 1.0, "count": 2}]}) \
+        == "sold 72 SCU for 10,108,800"
     assert "SomeoneElse" not in d("item_moved", {"type": "Move", "amount": 1, "item": "x",
                                                  "from": {"kind": "location"},
                                                  "to": {"kind": "container"}})
