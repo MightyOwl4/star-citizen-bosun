@@ -434,3 +434,46 @@ boarded, arrived at station B — and purchases in full. The CONTENTS of
 boxed cargo and anything about the refinery are not in it. Open: a
 sale, a clean one-variable test of the item count, and whether
 `commodityName` is ever filled.
+
+## The game keeps its old logs (2026-12-13)
+
+`<install>\LIVE\logbackups\` holds one file per game session, named
+`Game Build(<build>) DD Mon YY (HH MM SS).log`. On the owner's machine:
+389 session logs, 1.25 GB, from January 2026 to now (dense from May
+2026; a reinstall or a verify would explain the thin start). So a
+year of sessions is readable after the fact.
+
+Line types counted per month across those logs — a measure of how
+stable the format has been over twelve months and ~30 builds:
+
+- Present since May 2026 or earlier: `Update Inventory Location`,
+  `RequestLocationInventory`, `FillUnstowRequest`, shop buy and sell
+  requests, the `joined channel` notice, kiosk item counts, route and
+  quantum-arrival lines.
+- Appeared July 2026: `SetVehicleSpawningInformations`.
+- Appeared August 2026: `Inventory Mgmt Request Queued` (item moves).
+- `AddPlayerCommodityItem`: in some months and not others; its
+  `commodityName` is empty on 1 730 lines and filled only for ship
+  ammunition and countermeasures (`ResourceType.ShipAmmoSize5`), never
+  for a cargo commodity.
+
+Three line types the live session did not produce, read from history:
+
+- **A commodity sale, in full**: `SendCommoditySellRequest … shopName[
+  SCShop_Pyro_RestStop_Rund_Admin] amount[574342] resourceGUID[..]
+  quantity[13] … Cargo Box Data: [boxSize[1] | unitAmount[4]]`. Money,
+  SCU and box split; the `resourceGUID` is the catalog's material
+  uuid (989f9b73… = Ouratite). No quality. Failures come back as
+  `RmToken_CommodityTransactionResponse … result[InvalidQuantityError]`;
+  a success writes no response line, so the request is "attempted",
+  and the balance change is what confirms it.
+- **A commodity purchase, in full**: `SendCommodityBuyRequest …
+  price[311220] shopPricePerCentiSCU[239.4] resourceGUID[..]
+  quantity[1300 cSCU] Cargo Box Data: boxSize[1] | unitAmount[13]`.
+- **An item sale**: `SendShopSellRequest … client_price[168]
+  itemClassGUID[..] itemName[behr_smg_ballistic_01] quantity[1]`,
+  answered by `RmShopFlowResponse … result[Success] type[Selling]`.
+- **A refinery order placed**: `OnRefineryRequest … shopName[SCShop_
+  Pyro_RStopRund_Refinery_MiningKiosks] request[] currencyType[UEC]`
+  — the fact, the refinery and the time; the request body is empty.
+  Errors are logged (`RmToken_RefineryTransactionResponse`).
