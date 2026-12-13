@@ -105,7 +105,7 @@ and a fresh consent question.
 |---|---|---|
 | Location changed | the place (the game's code for it), arrived or left | yes — current location, and the history |
 | Balance changed | the new aUEC figure (the change is the difference from the event before) | yes — current balance |
-| Ship boarded / left | the ship model and variant | stored |
+| Ship boarded / left | the ship model and variant; whose ship it is when it is not the player's own | stored |
 | Ship called or stored | the ship model, the hangar size, the place | stored |
 | Item moved | the item, the amount, from where to where — as far as the game says | stored |
 | Cargo left a station | the place and how many kinds of box (the game says no more) | stored |
@@ -125,12 +125,16 @@ moments in between are not locations and are not kept.
 - **Anything about another player.** The log names players nearby and
   lists what they wear. Those lines are dropped unread: not parsed,
   not stored on the machine, not sent.
-  - **One exception, narrow and named:** when aUEC is sent to the
-    player or by the player, the other party's handle is kept with
-    that event. It is the player's own transaction record — a trade
-    cannot be logged without saying with whom — and it is the only
-    place another player's handle is ever read. A transfer REQUEST
-    that was not completed is not an event and is not kept.
+  - **Two exceptions, narrow and named** (owner, 2026-12-13). They
+    are the only places another player's handle is ever read:
+    1. *aUEC sent or received*: the other party's handle is kept with
+       the event. It is the player's own transaction record — a trade
+       cannot be logged without saying with whom. A transfer REQUEST
+       that was not completed is not an event and is not kept.
+    2. *Boarding someone else's ship*: the owner's handle is kept
+       with the event, so a joint operation — hauling in a friend's
+       ship — can be linked up afterwards. Only the player's own
+       boarding and leaving; who else comes aboard is not kept.
 - **The raw log or raw telemetry**, in whole or in part.
 - **What the player types** — the game logs kiosk search text; it
   stays out.
@@ -175,7 +179,8 @@ moments in between are not locations and are not kept.
 - **Current location and current balance** somewhere always in view
   for a signed-in player (placement is a plan matter), each with its
   age — "Lorville · 14 min ago" — so a stale figure is never mistaken
-  for a live one. With no logbook, nothing is shown: no empty frame,
+  for a live one. The balance is plainly visible (it is not real
+  money) and SHORT: 11.3M, 900k, 50.4k — the exact figure on hover. With no logbook, nothing is shown: no empty frame,
   no nag.
 - **Logbook** in Settings or the account area: the location history,
   newest first, and a plain count of what else is stored, with the

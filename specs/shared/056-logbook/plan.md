@@ -1,6 +1,6 @@
 # 056 — Logbook: plan
 
-*Draft 2026-12-13, for the owner's sign-off. Spec: `spec.md` (agreed).
+*Agreed 2026-12-13. Spec: `spec.md` (agreed).
 Evidence for every line format named here: `docs/research-telemetry.md`.*
 
 ## Shape
@@ -75,10 +75,12 @@ New package, no change to capture, OCR or the existing pushes.
   function each, returning a typed event or nothing:
   - `Update Inventory Location` + `RequestLocationInventory` →
     `location` (code, landed)
-  - `You have joined / left channel '<ship> : <player>'` → `ship_boarded`
-    / `ship_left` (only when the name after the colon is the local
-    player's — that is how the player's own ship is told from a
-    crewmate's)
+  - `You have joined / left channel '<ship> : <owner>'` → `ship_boarded`
+    / `ship_left`. The owner's handle is compared with the local
+    player's: equal → own ship, no handle in the event; different →
+    `owner` carries the handle (the second named exception). The
+    `<handle> has joined the channel …` lines about OTHER people
+    boarding are not on the list.
   - `SetVehicleSpawningInformations` + ATC name → `ship_called`;
     `STOWING ON UNREGISTER` → `ship_stored`
   - `Inventory Mgmt Request Queued` with an item and an action →
@@ -167,10 +169,10 @@ New package, no change to capture, OCR or the existing pushes.
   events), counts per kind, clear. Query keys under `logbook`.
 - **The chip**: current location and balance in the app header for a
   signed-in player with a `logbook_state` row — "Lorville · 14 min" /
-  "10,040,959 aUEC", each with its age; absent otherwise. The balance
-  is hidden behind a click by default (it is the kind of number a
-  player may not want on a shared screen or stream) — *owner: say if
-  you want it always visible.*
+  "10.0M", each with its age; absent otherwise. The balance is always
+  visible and short — one decimal at most, trailing zero dropped
+  (11.3M, 900k, 50.4k, 742) — with the exact figure and "aUEC" in the
+  tooltip. One pure formatter, tested.
 - **Settings → Logbook**: location history newest first (place name
   from `game_place_codes`, else the code), counts of the other stored
   kinds, "Bosun keeps 90 days", Delete logbook.
@@ -185,20 +187,15 @@ returns 0, as `bosun_sync`. The unit file and the commands to install
 it go to the owner (4 eyes); `supabase/roles/bosun_sync.sql` is re-run
 once on the owner connection for the new grant.
 
-## Decisions I am asking for
+## Decisions (owner, 2026-12-13)
 
-1. **`grpcio` + `protobuf` as new desktop dependencies** (recommended)
-   or the hand-rolled reader.
-2. **Balance in the header: hidden until clicked** (recommended) or
-   always visible.
-3. **The player's own ship only** — a ship boarded as a crewmate on
-   someone else's vessel is not logged, since its channel line names
-   another player. (Recommended; it follows from "nothing about
-   another player".)
-4. **Order of work**: database and desktop first, behind the consent
-   question, then the web chip — so the first desktop release already
-   collects, and the web release that shows it follows. Or hold both
-   for one coordinated release.
+1. `grpcio` + `protobuf` for the telemetry client.
+2. Balance always visible in the header, in the short form.
+3. Boarding someone else's ship IS logged, with the owner's handle.
+4. A transfer keeps the other party's handle.
+5. Order: database and desktop first — the first desktop release
+   collects behind the consent question — then the web release that
+   shows it.
 
 ## Risks
 
