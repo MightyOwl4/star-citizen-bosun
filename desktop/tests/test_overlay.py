@@ -77,7 +77,8 @@ def test_an_entry_takes_two_narrow_lines() -> None:
     assert all(len(line) <= overlay.COLS for _mark, line in got)
     assert [m for m, _ in got].count("head") == 2  # the header folds at a separator
     # the state colours the first line only; what happened is plain text
-    assert [line for mark, line in got if mark == "local"] == ["09:49:42 box scan          local"]
+    coloured = [line for mark, line in got if mark == "local"]
+    assert coloured == ["09:49:42 box scan          local"]
     detail = [line for mark, line in got if mark == "text"]
     assert detail[0].startswith(overlay.INDENT + "parsed · EVERUS HARBOR")
     assert len(detail) == 2 and detail[1].endswith("…")
