@@ -508,3 +508,8 @@ Three line types the live session did not produce, read from history:
     members' numeric ids as their markers stream in — ids, not
     handles; `<Leave group> Client <id> leave group <uuid>` gives the
     party's id on leaving.
+- **Friend requests** work like party invitations: an incoming request
+  is a notice titled with the sender's handle, body `Friend Request:
+  Add to Friends?` (73 across the year of logs), and a completed one
+  is `Friend Added` / `<handle>`. So the sender is named before the
+  request is answered.
