@@ -513,3 +513,82 @@ Three line types the live session did not produce, read from history:
   Add to Friends?` (73 across the year of logs), and a completed one
   is `Friend Added` / `<handle>`. So the sender is named before the
   request is answered.
+
+## A day of small checks (2026-12-13, LIVE 4.10.3, build 13165946)
+
+Everything below is **4.x evidence**: one install, one day, LIVE
+4.10.3. 5.0 may change any of it; re-check before building on it.
+
+### Mining (a MOLE, one Stileron asteroid rock, broken and collected)
+
+Sources: Game.log read in full for the session; the telemetry stream
+sampled 2 s in every 40 for about an hour (52 samples), so a field
+that only flickers could have been missed there.
+
+| Moment | Game.log | Telemetry |
+|---|---|---|
+| Sitting in a mining turret | seat change | `actor.state.seatName` (`ARGO_MOLE_Turret_Right_…`), `crewRole` = GUNNER |
+| Placing a gadget on the rock | names the rock (below) | nothing |
+| Laser, scan, fracture, sub-breaks | nothing | nothing |
+| Collecting into the pods | nothing | nothing |
+| What and how much is aboard | nothing | nothing |
+
+- **The one mining line** is the gadget placement:
+  `<[ActorState] Place> … '<player>' [id] placing
+  'Mining_Gadget_GRIN_WaveShift_<id>' [id] on entity
+  'MineableRock_AsteroidLegendary_Stileron_<id>' [id]`. It gives the
+  rock's material, its class and an entity id; an `<AttachmentReceived>`
+  line a minute earlier is the gadget coming to hand. No quantity, no
+  quality, and nothing at all when no gadget is used.
+- Fragments of a broken rock never appear as named entities.
+- The stream sends a `turret` frame while seated in a mining turret,
+  and it was empty in every one of 832 frames. The MOLE's `weapons`
+  list holds its guns, not the mining heads; the laser head's name
+  appears nowhere.
+- So the pods' contents stay a screen-reading job; the refinery
+  capture is the first place Bosun sees the ore.
+
+### Balance moves with no log line
+
+The telemetry balance (`actor.state.uecBalance`) moves; Game.log says
+nothing about why.
+
+- **Refuelling:** two drops (−4,523 and −167), no line.
+- **Insurance claim:** −43,620, no line; the ship's delivery follows
+  about 3 s later, which is the only hint.
+- **Crafting** leaves no line either.
+- Untested idea: landed + hydrogen fuel rising + balance falling
+  would label a drop as ship services. LIVE reports the landed state,
+  hydrogen fuel and countermeasures; **not** ammunition, hull health
+  or shields (reported for 5.0 PTU only).
+
+### Commodity terminal (TDD, Lorville)
+
+- A sale is one line: `SendCommoditySellRequest … amount[<total>]
+  resourceGUID[<material uuid>] quantity[<SCU>] … Cargo Box Data:
+  [boxSize[…] | unitAmount[…]]`. `resourceGUID` is the Catalog's
+  material uuid. `quantity` and `amount` matched the deal (72 SCU,
+  10,108,800); there is no per-SCU price.
+- **The box list is not to be trusted:** it can carry a stale
+  selection, and the terminal lists a partly filled box as a full
+  1 SCU box while pricing it by its fill. Whether `quantity` is the
+  real fill for partial boxes is unmeasured.
+- The listing line is one line per commodity carrying ALL its box
+  sizes.
+- The terminal pays the same per SCU whatever the quality (Stileron
+  140,400/SCU at q330, q800 and q1000) and sells one commodity at one
+  quality per deal. Kiosk stock is quality 0.
+- Seen once: the terminal did not list stock held in the station
+  inventory, listed it once moved into the ship's cargo, showed a
+  wrong price first and corrected it after a while.
+
+### Ship boarded / left
+
+Both come from the ship channel's join and leave notices. Leaving
+needs distance: standing about 10 m outside the ship is still "in the
+channel", so "left" lags the walk away.
+
+### Transfers between players
+
+The game caps a single transfer (around 50M: a 70M deal was paid as
+20 + 20 + 30), so one deal can be several transfer notices in a row.
