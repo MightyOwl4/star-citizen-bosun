@@ -76,12 +76,13 @@ def test_an_entry_takes_two_narrow_lines() -> None:
     got = overlay.text_lines(head, body)
     assert all(len(line) <= overlay.COLS for _mark, line in got)
     assert [m for m, _ in got].count("head") == 2  # the header folds at a separator
-    entry = [line for mark, line in got if mark == "local"]
-    assert entry[0] == "09:49:42 box scan          local"
-    assert entry[1].startswith(overlay.INDENT + "parsed · EVERUS HARBOR")
-    assert len(entry) == 3 and entry[2].endswith("…")
+    # the state colours the first line only; what happened is plain text
+    assert [line for mark, line in got if mark == "local"] == ["09:49:42 box scan          local"]
+    detail = [line for mark, line in got if mark == "text"]
+    assert detail[0].startswith(overlay.INDENT + "parsed · EVERUS HARBOR")
+    assert len(detail) == 2 and detail[1].endswith("…")
     assert [line for mark, line in got if mark == "sent"] == ["10:16:38 ship_called       sent"]
     html = overlay.render("BOSUN <x>", [overlay.Line("09:00:00", "purchase", "sent", "a & b")])
-    assert "BOSUN &lt;x&gt;" in html and "a &amp; b" in html and "#7dff8a" in html
+    assert "BOSUN &lt;x&gt;" in html and "a &amp; b" in html and "#7dff8a" in html and "#f2f2f2" in html
     assert "Consolas" in html
     assert overlay.game_rect() is None  # not on Windows here

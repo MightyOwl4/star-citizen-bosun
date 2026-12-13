@@ -117,7 +117,8 @@ def header(status: dict, here: str | None, place: str | None, unsent: int) -> st
     return "  |  ".join(bits)
 
 
-_COLOUR = {"sent": "#7dff8a", "waiting": "#ffd633", "refused": "#ff5c50", "local": "#7cc4ff"}
+_COLOUR = {"sent": "#7dff8a", "waiting": "#ffd633", "refused": "#ff5c50", "local": "#7cc4ff",
+           "head": "#ffffff", "text": "#f2f2f2"}
 FONT = "Consolas, 'Cascadia Mono', 'Courier New', monospace"
 
 
@@ -146,7 +147,8 @@ def text_lines(head: str, body: list[Line]) -> list[tuple[str, str]]:
     out.append(("head", row))
     for ln in body:
         out.append((ln.mark, f"{ln.at} {ln.what:<17} {ln.mark}"))
-        out += [(ln.mark, INDENT + part) for part in _fold(ln.text, COLS - len(INDENT), 2)]
+        # the state colours the entry's first line; what happened is white
+        out += [("text", INDENT + part) for part in _fold(ln.text, COLS - len(INDENT), 2)]
     return [(mark, line[:COLS]) for mark, line in out]
 
 
@@ -231,7 +233,7 @@ class Overlay:
         label.setContentsMargins(10, 6, 10, 6)
         font = QFont("Consolas")
         font.setStyleHint(QFont.StyleHint.Monospace)
-        font.setPointSize(8)
+        font.setPointSize(9)
         label.setFont(font)
         self._label = label
         self._timer = QTimer()
