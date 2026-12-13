@@ -85,7 +85,10 @@ class LogFollower:
             st = self.path.stat()
         except OSError:
             return []
-        identity = (st.st_ctime_ns, getattr(st, "st_ino", 0))
+        # creation time and file id — never st_ctime: outside Windows (and
+        # on Windows from Python 3.14 on) that is the time of the last
+        # change, which moves with every line the game appends
+        identity = (getattr(st, "st_birthtime_ns", 0), getattr(st, "st_ino", 0))
         if st.st_size < self._offset or (self._identity is not None and identity != self._identity):
             self._restart()
         self._identity = identity
