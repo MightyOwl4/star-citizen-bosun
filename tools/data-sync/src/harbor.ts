@@ -17,9 +17,11 @@ export interface Pace {
   uexMin: number;
   /** hours between game-data syncs */
   syncHours: number;
+  /** hours between logbook prunes (056: history older than 90 days) */
+  pruneHours: number;
 }
 
-export const DEFAULT_PACE: Pace = { watchMin: 10, watchRcMin: 5, uexMin: 60, syncHours: 3 };
+export const DEFAULT_PACE: Pace = { watchMin: 10, watchRcMin: 5, uexMin: 60, syncHours: 3, pruneHours: 24 };
 
 const MIN = 60_000;
 const MAX_BACKOFF_MS = 60 * MIN;
@@ -36,6 +38,7 @@ export function paceFromEnv(env: Record<string, string | undefined>): Pace {
     watchRcMin: positive(env.HARBOR_WATCH_RC_MIN, DEFAULT_PACE.watchRcMin, 2, 720),
     uexMin: positive(env.HARBOR_UEX_MIN, DEFAULT_PACE.uexMin, 10, 1440),
     syncHours: positive(env.HARBOR_SYNC_HOURS, DEFAULT_PACE.syncHours, 1, 48),
+    pruneHours: positive(env.HARBOR_PRUNE_HOURS, DEFAULT_PACE.pruneHours, 1, 168),
   };
 }
 

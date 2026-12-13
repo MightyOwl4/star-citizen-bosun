@@ -312,7 +312,10 @@ class LogParser:
             hit = pattern.match(text)
             if hit:
                 payload = {"ship": hit.group(1)}
-                if self.handle is None or hit.group(2) != self.handle:
+                # without the login line "mine" cannot be told from "not
+                # mine": say nothing rather than risk sending the
+                # player's own handle
+                if self.handle is not None and hit.group(2) != self.handle:
                     payload["owner"] = hit.group(2)
                 return [Event(at, kind, payload)]
         hit = _RECEIVED.match(text)

@@ -117,7 +117,9 @@ class TelemetryReader:
 
         wait = 2.0
         while not self._stop.is_set():
-            channel = grpc.insecure_channel(self._target)
+            # loopback only, and never through a proxy the environment names
+            channel = grpc.insecure_channel(
+                self._target, options=[("grpc.enable_http_proxy", 0)])
             try:
                 stream = channel.unary_stream(
                     METHOD, request_serializer=lambda _: b"", response_deserializer=bytes)

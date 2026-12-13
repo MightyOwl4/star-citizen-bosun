@@ -7,6 +7,7 @@
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { applyMigrations, makePool } from '../src/db.ts';
+import { pruneLogbook } from '../src/logbook-prune.ts';
 
 const MIGRATIONS = fileURLToPath(new URL('../../../supabase/migrations', import.meta.url));
 const TEST_DB = 'bosun_logbook_test';
@@ -192,4 +193,39 @@ it('deleting the account takes the logbook with it', async () => {
   await pool.query(`delete from users where id = $1`, [GONE]);
   expect((await pool.query(`select count(*)::int as n from logbook_events where user_id = $1`, [GONE])).rows[0].n).toBe(0);
   expect((await pool.query(`select count(*)::int as n from logbook_state where user_id = $1`, [GONE])).rows[0].n).toBe(0);
+});
+
+it('the box loop prunes in batches until nothing is left, and stops at its ceiling', async () => {
+  const plant = (n: number) =>
+    pool.query(
+      `insert into logbook_events (user_id, occurred_at, kind, event_key)
+       select $1, now() - interval '100 days' - (g || ' minutes')::interval, 'cargo_left', 'box-' || lpad(g::text, 6, '0')
+       from generate_series(1, $2::int) g`,
+      [ANN, n],
+    );
+  await append(ANN, [ev('evt-00000001', 'balance', ago(5), { balance: 1 })]);
+  await plant(25);
+  expect(await pruneLogbook(pool, 10)).toEqual({ deleted: 25, batches: 4, capped: false });
+  expect(await pruneLogbook(pool, 10)).toEqual({ deleted: 0, batches: 1, capped: false });
+  await plant(25);
+  expect(await pruneLogbook(pool, 10, 2)).toEqual({ deleted: 20, batches: 2, capped: true });
+  expect((await pool.query(`select count(*)::int as n from logbook_events where kind = 'balance'`)).rows[0].n).toBe(1);
+});
+
+it('the sync role can prune and can read nothing', async () => {
+  await pool.query(`do $$ begin if not exists (select 1 from pg_roles where rolname = 'bosun_sync_t') then create role bosun_sync_t bypassrls; end if; end $$`);
+  await pool.query(`grant usage on schema public to bosun_sync_t; grant execute on function logbook_prune (integer) to bosun_sync_t`);
+  const client = await pool.connect();
+  try {
+    await client.query('begin');
+    await client.query('set local role bosun_sync_t');
+    expect((await client.query('select logbook_prune(10) as n')).rows[0].n).toBe(0);
+    await client.query('savepoint s');
+    await expect(client.query('select * from logbook_events')).rejects.toThrow(/permission denied/);
+    await client.query('rollback to s');
+    await expect(client.query('select * from logbook_state')).rejects.toThrow(/permission denied/);
+  } finally {
+    await client.query('rollback');
+    client.release();
+  }
 });

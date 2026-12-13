@@ -83,9 +83,17 @@ are feature-sized. Nothing here is released without the owner asking.
 
 ## F. Harbor box
 
-- [ ] F1 The daily prune timer: unit file + install commands, handed
-      to the owner to run; `bosun_sync.sql` re-run on the owner
-      connection (owner).
+- [x] F1 The daily prune. *Built differently*: not a systemd timer
+      with its own commands, but a fourth job of the harbor daemon
+      (`scripts/harbor.mts`, `src/logbook-prune.ts`, pace
+      `HARBOR_PRUNE_HOURS`, default 24) — the box takes it with the
+      next web release by itself, as it takes every other change, and
+      nothing has to be typed on the box.
+- [ ] F2 **Owner**: migration 00104 on prod (with its `_migrations`
+      row), then `supabase/roles/bosun_sync.sql` re-run on the owner
+      connection of dev and prod for the `logbook_prune` grant. Until
+      then the box's prune fails with "permission denied" and says so
+      after three days; nothing else is affected.
 
 ## G. Proof
 
@@ -94,5 +102,25 @@ are feature-sized. Nothing here is released without the owner asking.
       shows it.
 - [ ] G2 Import of the owner's past sessions on dev; counts compared
       with the research note's (transfers, sales).
-- [ ] G3 Security read-through: what leaves the machine, checked
-      against the spec's closed list and the two exceptions.
+- [x] G3 Security read-through (2026-12-13), what leaves the machine
+      against the spec's closed list:
+      - every event kind sent is on the list (server check constraint,
+        desktop `KINDS`, parser test over the whole fixture set); the
+        owner's year of logs (389 files) yields nothing off it;
+      - a handle that is not the player's appears in two payload
+        fields only: `transfer.counterparty`, `ship_*.owner`. Found and
+        fixed: with no login line in a log the player's OWN handle
+        would have gone out as a ship's `owner` — now no owner is named;
+      - the ship's name in `ship_*` is the channel's text, so a ship
+        another player renamed carries that name (covered by the
+        boarding exception; noted);
+      - entity ids, account id, geid, kiosk search text, party and
+        friend notices, transfer REQUESTS: never matched (negative
+        fixtures);
+      - telemetry: loopback only, one figure decoded; found and fixed:
+        gRPC would have honoured an `http_proxy` from the environment —
+        the proxy is now switched off for the channel;
+      - server: no insert/update/delete grant on either table, owner
+        select only, anon nothing, the box role may prune and cannot
+        read; not in `mcp_read`, lenses, orgs or share reads;
+      - not covered here: the built exe (B1), and a live session (G1).

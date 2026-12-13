@@ -8,6 +8,7 @@ scheduler cannot be trusted with (spec 052; the seed of 037's daemon).
 | patch watch | CIG's Patch Notes forum → `patch_cycle`, and a confirmed LIVE release → `pu_versions` | 10 min, 5 min while a release candidate is open |
 | uex poll | UEX's LIVE version, the second opinion | hourly |
 | data sync | the wiki game-data snapshot (`npm run sync -- --channel LIVE`) | every 3 h |
+| logbook prune | players' logbook history older than 90 days (056): `logbook_prune()` in batches until it answers 0 | daily |
 
 The GitHub workflows (`pu-version.yml`, `data-sync.yml`) keep their
 schedules as the safety net: the box makes Bosun timely, the crons make
@@ -102,6 +103,11 @@ nothing is typed or shown (run in `tools/data-sync`):
   connection of the project once (it is idempotent; it also sets the
   password — pass the current one, taken from `SYNC_DATABASE_URL`, and
   nothing rotates). The pooler may refuse the role for a minute after.
+  The same re-run gives the role the 056 grant: EXECUTE on
+  `logbook_prune`, and nothing on the logbook tables — the box can
+  delete old history and cannot read an event. Until it is re-run the
+  daily prune fails with "permission denied" and says so after three
+  days in a row; nothing else is affected.
 - `UEX_API_TOKEN` — the same token the workflows use. Optional.
 - `SENTRY_DSN` — the Bosun project's DSN; notices arrive with
   environment `daemon`. Optional (log only without it).

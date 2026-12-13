@@ -1,10 +1,11 @@
 /**
  * The harbor watch (052): `npm run harbor` — the long-running process
- * on the box. Three jobs on its own clock:
+ * on the box. Four jobs on its own clock:
  *
  *   patch watch   forum → patch_cycle / pu_versions   10 min (5 near a release)
  *   uex poll      UEX's LIVE version, second opinion  hourly
  *   data sync     the wiki snapshot (`npm run sync`)  every 3 h
+ *   logbook prune history older than 90 days (056)    daily
  *
  * A job that fails logs, may report, and waits for its next turn; it
  * never takes the others down. Docker's `restart: always` is the
@@ -24,6 +25,7 @@ import {
 } from '../src/harbor.ts';
 import { compareVersions } from '../src/patchwatch.ts';
 import { pollUexVersion, runPatchWatch, spectrumForum, type WatchResult } from '../src/patchwatch-run.ts';
+import { pruneLogbook } from '../src/logbook-prune.ts';
 import { HEARTBEAT_MIN, makeReporter, sendHeartbeat } from '../src/report.ts';
 
 const pace = paceFromEnv(process.env);
@@ -133,6 +135,34 @@ async function syncTick(): Promise<void> {
   later(pace.syncHours * 3_600_000, syncTick);
 }
 
+// ---- logbook prune (056) -------------------------------------------
+// The server keeps 90 days of a player's logbook history. The role on
+// this box may run the prune function and cannot read the tables.
+let pruneFailures = 0;
+async function pruneTick(): Promise<void> {
+  try {
+    const r = await pruneLogbook(pool);
+    pruneFailures = 0;
+    if (r.deleted > 0 || r.capped) {
+      log(`logbook prune: ${r.deleted} events older than 90 days removed in ${r.batches} batches${r.capped ? ' — stopped at the ceiling, more remain' : ''}`);
+    }
+    if (r.capped) {
+      await reporter.say({
+        level: 'warning',
+        key: `prune-capped:${new Date().toISOString().slice(0, 10)}`,
+        message: 'harbor: the logbook prune hit its ceiling — a backlog larger than one run clears',
+        extra: { ...r },
+      });
+    }
+  } catch (e) {
+    pruneFailures += 1;
+    log(`logbook prune failed (${pruneFailures}): ${String(e).slice(0, 200)}`);
+    const f = failingNotice('logbook prune', pruneFailures, e, new Date());
+    if (f) await reporter.say(f);
+  }
+  later(pace.pruneHours * 3_600_000, pruneTick);
+}
+
 // ---- heartbeat ------------------------------------------------------
 // On its own clock, whatever the jobs are doing: it says the BOX is
 // alive. Sentry alerts when these stop — the one thing a dead box
@@ -175,7 +205,7 @@ process.on('SIGINT', () => void stop('SIGINT'));
 
 // which release this is, as the self-update stamps it (HARBOR_REV)
 const rev = process.env.HARBOR_REV?.trim() || null;
-log(`up${rev ? ` (${rev})` : ''} — watch ${pace.watchMin} min (${pace.watchRcMin} near a release), uex ${pace.uexMin} min, sync ${pace.syncHours} h` +
+log(`up${rev ? ` (${rev})` : ''} — watch ${pace.watchMin} min (${pace.watchRcMin} near a release), uex ${pace.uexMin} min, sync ${pace.syncHours} h, logbook prune ${pace.pruneHours} h` +
   `${process.env.SENTRY_DSN ? '' : ' · no SENTRY_DSN: notices go to the log only'}` +
   `${process.env.UEX_API_TOKEN ? '' : ' · no UEX_API_TOKEN: the second opinion is off'}`);
 // said on every start: a deploy shows as one event, a crash loop as many
@@ -190,3 +220,5 @@ void watchTick();
 later(30_000, uexTick);
 // the first sync waits a few minutes so a crash-loop cannot hammer the wiki
 later(5 * 60_000, syncTick);
+// well clear of the first sync; then once a day
+later(20 * 60_000, pruneTick);

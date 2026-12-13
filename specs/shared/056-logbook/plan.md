@@ -182,10 +182,11 @@ New package, no change to capture, OCR or the existing pushes.
 
 ## 4. Harbor box
 
-One daily timer calling `select logbook_prune()` in a loop until it
-returns 0, as `bosun_sync`. The unit file and the commands to install
-it go to the owner (4 eyes); `supabase/roles/bosun_sync.sql` is re-run
-once on the owner connection for the new grant.
+A daily job of the harbor daemon calling `select logbook_prune()` in a
+loop until it returns 0, as `bosun_sync` (built as a daemon job, not
+the separate systemd timer first planned: the box updates itself from
+releases, so nothing is installed by hand). `supabase/roles/bosun_sync.sql`
+is re-run once on the owner connection for the new grant (owner).
 
 ## Decisions (owner, 2026-12-13)
 

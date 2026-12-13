@@ -127,6 +127,11 @@ def test_boarding_own_ship_carries_no_handle_and_anothers_carries_the_owner() ->
     assert other[0].payload == {"ship": "RSI Zeus Mk II CL", "owner": "Wingmate"}
 
 
+def test_without_the_login_line_no_owner_is_named() -> None:
+    (e,) = LogParser().feed(L.JOIN_OWN)
+    assert e.payload == {"ship": "Argo MOLE"}
+
+
 def test_a_called_ship_and_only_that_ship_is_stored() -> None:
     p = parser()
     called, nothing, stored, again = (
