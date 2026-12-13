@@ -56,6 +56,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     )
     from bosun.ledger.db import connect, default_ledger_path, log_scan, recent_scans
     from bosun.logbook import consent as logbook_consent
+    from bosun.logbook import places as logbook_places
     from bosun.logbook.service import LogbookService
     from bosun.startup import ALREADY_UP, OFF, RUNNING, bring_up
     from bosun.state import (
@@ -284,6 +285,22 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         log.info("logbook on: %d event kinds", len(kinds))
         return service
 
+    def place_from_logbook(read):
+        """057: the capture's location by the logbook, or None (logbook
+        off, in flight, a place it cannot name)."""
+        service = logbook.get("service")
+        if service is None or vocab is None:
+            return None
+        return logbook_places.located(read, service.here(), vocab.stations)
+
+    def place_confirmed(field) -> None:
+        """A pushed capture teaches the logbook its place — only when
+        the place was read off the screen or picked, never when it came
+        from the logbook itself."""
+        service = logbook.get("service")
+        if service is not None and field is not None and field.source != logbook_places.SOURCE:
+            service.place_confirmed(field.value)
+
     def ask_logbook_consent() -> None:
         """The one question, once, after the window is up."""
         from bosun.ui.logbook import ask_consent, ask_import
@@ -400,6 +417,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
             record(source, "payload", detail=line)
         # "pushed 0/0" reads like success-with-content — spell out why
         skipped = counts["skipped_transferred"]
+        place_confirmed(s.station)
         record(source, "pushed", station=s.station.raw,
                orders=counts["orders"], yield_rows=counts["yields"],
                detail=(f"{skipped} already transferred, skipped" if skipped else ""))
@@ -446,6 +464,10 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
                 extractor = make_extractor(config, vocab)
                 outcome = read_capture(img, extractor, vocab, helper,
                                        helper_timeout_s=config.helper.timeout_s)
+                # 057: the logbook knows the station; the banner read
+                # stays as the fallback and the cross-check
+                outcome.screen.station = place_from_logbook(
+                    outcome.screen.station) or outcome.screen.station
                 retain_result(capture_path, "ocr", outcome.ocr)
                 if outcome.helper is not None:
                     retain_result(capture_path, "helper", outcome.helper)
@@ -545,6 +567,12 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
                     retain_result(capture_path, "merged", outcome.screen.to_dict())
                 # the ledger's side of the diff: only with a location and a session
                 screen = outcome.screen
+                # 057: the logbook's location goes before the header
+                # strip and before the remembered place
+                from_log = place_from_logbook(
+                    screen.location if screen.location_source == "header" else None)
+                if from_log is not None:
+                    screen.location, screen.location_source = from_log, "logbook"
                 before_known = False
                 before = None
                 tokens = get_valid_tokens(config.supabase_url, config.supabase_key)
@@ -581,6 +609,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
             record("sweep", "error", detail=f"push failed: {str(e)[:180]}")
             raise
         remember_box_location(screen.location.raw, screen.location.value)
+        place_confirmed(screen.location)
         cue("pushed")
         what = tally(screen.boxes)
         tray.notify("Bosun — boxes replaced",

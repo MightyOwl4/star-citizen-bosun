@@ -11,6 +11,11 @@ Format: "## <version> — <optional title>", then plain "- " bullets
 for them, not how.
 -->
 
+## Unreleased
+
+- With the logbook on, the refinery scan and the box scan take their location from it: no more waiting on the station name or picking it. The dialog says "from the logbook", and tells you when the screen read another place.
+- A place Bosun cannot name yet is learned from you: confirm one capture there, and the next one knows where it is.
+
 ## 0.5.0 — The logbook
 
 - Logbook: with your agreement, Bosun reads the game's own log file and its local telemetry stream and keeps a logbook in your account — where you are, your aUEC balance, ships boarded and called, items and cargo moved, purchases, sales, commodity trades, refinery orders and aUEC transfers.

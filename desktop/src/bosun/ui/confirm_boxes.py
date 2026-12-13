@@ -20,6 +20,7 @@ from bosun.extract.boxes.pipeline import coverage_warnings
 from bosun.extract.boxes.vocab import CAPACITIES_SCU, snap_capacity
 from bosun.extract.models import Field, FieldStatus
 from bosun.extract.validate import match_material, match_station, parse_float, snap_quality
+from bosun.logbook.places import note as place_note
 from bosun.sync.boxes import (
     Before,
     BeforeBox,
@@ -114,6 +115,9 @@ def location_state(screen: BoxScreen, vocab: Vocab | None) -> LocationState:
     if source == "remembered":
         return LocationState("remembered", name or loc.raw,
                              "last used — check it is where you are", "caution")
+    if source == "logbook":
+        return LocationState("logbook", name or loc.raw, place_note(loc),
+                             "caution" if loc.alt is not None else "ok")
     if source == "header":
         return LocationState("header", name or loc.raw, "read from the kiosk header", "ok")
     return LocationState(source or "user", name or loc.raw, "", "ok")
@@ -133,7 +137,7 @@ def apply_location(screen: BoxScreen, text: str, vocab: Vocab | None) -> None:
         name = canonical[t.upper()]
         changed = vocab.stations[name] != f.value
         f.raw, f.value, f.status, f.conf = name, vocab.stations[name], FieldStatus.OK, 1.0
-        if changed or screen.location_source != "header":
+        if changed or screen.location_source not in ("header", "logbook"):
             f.source = "user"
             screen.location_source = "user"
         return

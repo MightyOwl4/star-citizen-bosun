@@ -107,6 +107,16 @@ With the player's agreement Bosun reads two things the game itself
 publishes and keeps a logbook from them — locally for ever, and in the
 player's account for 90 days:
 
+**Captures take their location from it** (feature 057): with the
+*Location and balance* switch on, the refinery scan and the box scan
+use the place the log says you stand in, before the name read off the
+screen; the dialog says "from the logbook", and what the screen read
+when that was another place. A game code is tied to a location by the
+curated list (`game_place_codes`) or, failing that, by your own
+**sightings** — a capture you confirmed at a place while the log
+showed that code (most hits win). In flight, or at a code nothing
+ties, the capture behaves as before.
+
 - **`Game.log`** (`<install>\LIVE\Game.log`, found automatically or
   named in Settings): followed read-only, by polling. The game rewrites
   it on every launch; old sessions sit in `logbackups` and can be
