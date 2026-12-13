@@ -25,6 +25,7 @@ web part needs a web release; the desktop part a desktop release.
   auth.users, cascade), `occurred_at timestamptz`, `kind text` (check:
   the closed list — `location`, `balance`, `ship_boarded`, `ship_left`,
   `ship_called`, `ship_stored`, `item_moved`, `cargo_left`, `purchase`,
+  `sale`, `commodity_trade`, `refinery_order`, `transfer`,
   `commodity_listing`), `payload jsonb`, `event_key text` (the
   desktop's own id for the event), `received_at timestamptz default
   now()`. Unique `(user_id, event_key)` — a resend is a no-op. Index
@@ -85,6 +86,21 @@ New package, no change to capture, OCR or the existing pushes.
   - `FillUnstowRequest … Entities: N` → `cargo_left`
   - `SendShopBuyRequest` + `RmShopFlowResponse result[Success]` →
     `purchase`
+  - `SendShopSellRequest` + `RmShopFlowResponse result[Success]
+    type[Selling]` → `sale`
+  - `SendCommoditySellRequest` / `SendCommodityBuyRequest` →
+    `commodity_trade` (direction, `resourceGUID` = the catalog's
+    material uuid, SCU, box split, total; unit price when buying). A
+    success writes no response line, so the event is dropped if a
+    `RmToken_CommodityTransactionResponse … Error` follows within a
+    few seconds, and kept otherwise.
+  - `OnRefineryRequest` → `refinery_order` (same error rule)
+  - the HUD notices `"<handle> has sent you:\n<n> aUEC"` and `"You
+    sent <handle>:\n<n> aUEC"` (`SHUDEvent_OnNotification … Added
+    notification`, two lines) → `transfer` (direction, amount,
+    counterparty). The ONLY parser that reads another player's
+    handle. `"<handle> wants to send you …"` is a request, not on the
+    list.
   - `AddPlayerCommodityItem` → `commodity_listing` (one event per
     terminal opening; identical consecutive listings collapsed)
 
@@ -105,6 +121,13 @@ New package, no change to capture, OCR or the existing pushes.
     minimal `.proto` holding only the fields read — the wire format
     ignores the rest, and the full community-derived proto stays out
     of the repo.
+- **`backfill.py`** — the import of past sessions: lists
+  `<install>\LIVE\logbackups\Game Build(*).log`, runs each file
+  through the SAME parser, writes to the local store with event keys
+  derived from the file and line (so a second import adds nothing),
+  in a background thread with progress and cancel. Offered once after
+  Agree and as a Settings button. ~1.2 GB on the owner's machine: the
+  prefix filter is applied on raw bytes before any decoding.
 - **`store.py`** — two tables in the existing local SQLite
   (`ledger/db.py` migration): `logbook_events` (the same shape, plus
   `sent_at`) and `logbook_state`. Kept for ever; a "Clear local

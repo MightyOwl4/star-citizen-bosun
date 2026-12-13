@@ -72,6 +72,15 @@ build on it; this one does not act on it.
   moved and nothing explains it, a later feature may ask "what
   happened?". A prompt for ship components — "add to inventory and
   log as a trade?" — is a possible later step. Neither is this spec.
+- **Sales, commodity trades, refinery orders and aUEC transfers are
+  on the list** (2026-12-13, after the old session logs showed the
+  game writes them): they are what explains a balance change, and
+  trade depends on the transfers.
+- **Past sessions can be imported, if asked.** The game keeps a log
+  per past session on the machine. After agreeing, the player is
+  asked once more, separately: read those too? Yes brings the
+  logbook's history in from before; No leaves it starting now. The
+  same offer stays available as a button in Settings.
 - **Balance: one figure, plus events.** As a property of the player,
   Bosun holds only the current balance. Each change is also an event
   in the logbook like any other, so "what changed, and when" can be
@@ -92,6 +101,10 @@ and a fresh consent question.
 | Item moved | the item, the amount, from where to where — as far as the game says | stored |
 | Cargo left a station | the place and how many kinds of box (the game says no more) | stored |
 | Purchase at a shop | the shop, the item, the quantity, the price | stored |
+| Sale at a shop | the shop, the item, the quantity, the price | stored |
+| Commodity bought or sold | the terminal, the commodity, the SCU, the box split, the total (and unit price when buying) — no quality, the game gives none | stored |
+| Refinery order placed | the refinery and the time (the game says no more) | stored |
+| aUEC sent or received | the amount, the direction, and the other party's handle | stored |
 | Commodity terminal listing | the box sizes and counts it listed (the game leaves the names out) | stored |
 
 "Major location" means a place with an inventory of its own: a
@@ -103,6 +116,12 @@ moments in between are not locations and are not kept.
 - **Anything about another player.** The log names players nearby and
   lists what they wear. Those lines are dropped unread: not parsed,
   not stored on the machine, not sent.
+  - **One exception, narrow and named:** when aUEC is sent to the
+    player or by the player, the other party's handle is kept with
+    that event. It is the player's own transaction record — a trade
+    cannot be logged without saying with whom — and it is the only
+    place another player's handle is ever read. A transfer REQUEST
+    that was not completed is not an event and is not kept.
 - **The raw log or raw telemetry**, in whole or in part.
 - **What the player types** — the game logs kiosk search text; it
   stays out.
@@ -113,7 +132,8 @@ moments in between are not locations and are not kept.
   Events belong to the signed-in Bosun account and need nothing else
   to say whose they are.
 - Nothing is sent while consent is off, and nothing recorded while it
-  was off is sent later.
+  was off is sent later. (Importing past sessions is a separate,
+  explicit yes — never implied by agreeing.)
 
 ## Consent, in plain terms
 
@@ -134,6 +154,12 @@ moments in between are not locations and are not kept.
   what the app kept on the machine stays there until the player
   clears it in the app.
 - A new kind of event on the list asks again.
+- **The import question** comes only after Agree, on its own screen:
+  how many past sessions were found and from when, that the same
+  rules and the same list apply to them, that the app's own logbook
+  takes all of it while Bosun's server takes only the last 90 days.
+  Yes / No; No is the default. Past sessions carry no balance (that
+  comes only from the live stream).
 
 ## On the web
 

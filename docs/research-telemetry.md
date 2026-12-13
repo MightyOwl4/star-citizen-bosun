@@ -477,3 +477,14 @@ Three line types the live session did not produce, read from history:
   Pyro_RStopRund_Refinery_MiningKiosks] request[] currencyType[UEC]`
   — the fact, the refinery and the time; the request body is empty.
   Errors are logged (`RmToken_RefineryTransactionResponse`).
+
+- **aUEC between players**: HUD notices, two lines each —
+  `Added notification "<handle> has sent you:` / `24,000,000 aUEC`
+  and `Added notification "You sent <handle>:` / `25,000,000 aUEC`.
+  A request shows first as `"<handle> wants to send you <n> UEC`
+  under the title `Currency Transfer Request`. On the owner's machine
+  since May 2026: 78 received, 58 sent, 63 requests; in the last five
+  weeks 34 received and 17 sent. Direction, amount, counterparty and
+  time; no reason, no item. Each notice is repeated up to five times
+  as it moves through the HUD queue — only the `Added notification`
+  line counts.
