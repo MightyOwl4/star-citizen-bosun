@@ -212,7 +212,7 @@ class Overlay:
             # top-level window: fill it by hand
             def paintEvent(self, event) -> None:  # noqa: N802 — Qt's name
                 painter = QPainter(self)
-                painter.fillRect(self.rect(), QColor(0, 0, 0, 175))
+                painter.fillRect(self.rect(), QColor(0, 0, 0, 77))
                 painter.end()
                 super().paintEvent(event)
 
