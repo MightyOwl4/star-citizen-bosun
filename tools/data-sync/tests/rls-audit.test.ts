@@ -52,6 +52,7 @@ const AUTH_WRITE = new Set([
   'trades',
   'trade_lines',
   'trade_line_boxes', // boxes a trade line handed over, own rows via trade -> line (00083)
+  'pending_dismissals', // 058: which logbook-proposed trades the player dismissed, own rows (00107)
   'blueprint_flags',
   'integrations',
   'uex_accounts', // DELETE = forget the key; the relay writes it (service role) (00086)

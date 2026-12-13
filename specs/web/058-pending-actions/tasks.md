@@ -1,6 +1,6 @@
 # 058 — tasks
 
-- [ ] T1 Migration 00107: `trades.logbook_event_id` (unique where not
+- [x] T1 Migration 00107: `trades.logbook_event_id` (unique where not
       null, on delete set null); `pending_dismissals` with RLS, grants,
       own-event insert check. Database tests (as `authenticated`).
       Apply to dev and prod with the `_migrations` row.
