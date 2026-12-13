@@ -229,3 +229,71 @@ it('the sync role can prune and can read nothing', async () => {
     client.release();
   }
 });
+
+// ---- 00105 (057): place sightings --------------------------------------
+
+const HERE = '00000000-0000-4000-8000-00000057a001';
+const THERE = '00000000-0000-4000-8000-00000057a002';
+const seen = async (uid: string, code: string, location: string) =>
+  (await as('authenticated', uid, (q) => q(`select logbook_place_seen($1, $2::uuid) as n`, [code, location]))).rows[0].n as number;
+const sightings = async (uid: string) =>
+  (await as('authenticated', uid, (q) =>
+    q(`select code, location_uuid, hits from logbook_place_sightings order by code, hits desc`))).rows;
+
+async function seedPlaces() {
+  await pool.query('delete from logbook_place_sightings');
+  await pool.query(`delete from game_versions where build = 'place-test'`);
+  const v = (await pool.query(
+    `insert into game_versions (channel, build, status) values ('LIVE', 'place-test', 'complete') returning id`,
+  )).rows[0].id;
+  await pool.query(
+    `insert into locations (game_version_id, uuid, name, slug, source, fetched_at)
+     values ($1, $2, 'Here Outpost', 'here-outpost', 'test', now()), ($1, $3, 'There Outpost', 'there-outpost', 'test', now())`,
+    [v, HERE, THERE],
+  );
+}
+
+it('a sighting counts hits per code and location, for its player only', async () => {
+  await seedPlaces();
+  expect(await seen(ANN, 'Stanton4_Shubin_SM0_10', HERE)).toBe(1);
+  expect(await seen(ANN, 'Stanton4_Shubin_SM0_10', HERE)).toBe(2);
+  expect(await seen(ANN, 'Stanton4_Shubin_SM0_10', THERE)).toBe(1);
+  expect(await seen(BOB, 'Stanton4_Shubin_SM0_10', THERE)).toBe(1);
+  expect(await sightings(ANN)).toEqual([
+    { code: 'Stanton4_Shubin_SM0_10', location_uuid: HERE, hits: 2 },
+    { code: 'Stanton4_Shubin_SM0_10', location_uuid: THERE, hits: 1 },
+  ]);
+  expect(await sightings(BOB)).toHaveLength(1);
+});
+
+it('a code the curated list ties is not counted; bad input and strangers are refused', async () => {
+  await seedPlaces();
+  expect(await seen(ANN, 'RR_HUR_LEO', HERE)).toBe(0);
+  expect(await sightings(ANN)).toEqual([]);
+  await expect(seen(ANN, '#308639451', HERE)).rejects.toThrow(/not a place code/);
+  await expect(seen(ANN, 'Some_Code', '00000000-0000-4000-8000-0000000000ff')).rejects.toThrow(/unknown location/);
+  await expect(
+    as('anon', null, (q) => q(`select logbook_place_seen('Some_Code', $1::uuid)`, [HERE])),
+  ).rejects.toThrow(/permission denied/);
+  await expect(
+    as('authenticated', ANN, (q) =>
+      q(`insert into logbook_place_sightings (user_id, code, location_uuid) values ($1, 'Some_Code', $2)`, [ANN, HERE])),
+  ).rejects.toThrow(/permission denied/);
+});
+
+it('deleting the logbook forgets the sightings; the curated list ties the stations', async () => {
+  await seedPlaces();
+  await seen(ANN, 'Some_Code', HERE);
+  await seen(BOB, 'Some_Code', HERE);
+  await as('authenticated', ANN, (q) => q(`select logbook_clear()`));
+  expect(await sightings(ANN)).toEqual([]);
+  expect(await sightings(BOB)).toHaveLength(1);
+  const tied = (await pool.query(
+    `select code, location_slug from game_place_codes where code in ('RR_CRU_L1', 'RR_MIC_LEO', 'Stanton1_Lorville') order by code`,
+  )).rows;
+  expect(tied).toEqual([
+    { code: 'RR_CRU_L1', location_slug: 'cru-l1-ambitious-dream-station' },
+    { code: 'RR_MIC_LEO', location_slug: 'port-tressler' },
+    { code: 'Stanton1_Lorville', location_slug: 'lorville' },
+  ]);
+});

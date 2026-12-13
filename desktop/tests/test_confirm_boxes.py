@@ -71,6 +71,18 @@ def test_location_ladder(vocab):
     assert st.kind == "header" and st.level == "ok" and st.text == "RUIN STATION"
     st = location_state(screen(), vocab)
     assert st.kind == "none" and st.level == "error" and "pick the location" in st.note
+    # 057: from the logbook — fine as it is, a caution when the header read another place
+    log = Field(RUIN, "RUIN STATION", 1.0, FieldStatus.OK, "logbook")
+    st = location_state(screen(location=log, source="logbook"), vocab)
+    assert st == LocationState("logbook", "RUIN STATION", "from the logbook", "ok")
+    log.alt = ("LORVILLE", "screen")
+    st = location_state(screen(location=log, source="logbook"), vocab)
+    assert st.level == "caution" and st.note.endswith("the screen reads LORVILLE")
+    # confirming it unchanged keeps it the logbook's; picking another makes it the user's
+    s2 = screen(location=Field(RUIN, "RUIN STATION", 1.0, FieldStatus.OK, "logbook"),
+                source="logbook")
+    apply_location(s2, "RUIN STATION", vocab)
+    assert s2.location_source == "logbook" and s2.location.source == "logbook"
 
 
 def test_apply_location_pick_free_text_and_clear(vocab):

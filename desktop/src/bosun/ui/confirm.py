@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from bosun.extract.models import FieldStatus, RefineryScreen
 from bosun.extract.validate import arithmetic_holds, match_material, match_station
+from bosun.logbook.places import note as place_note
 from bosun.ui.geometry import Geometry, load_geometry, save_geometry
 from bosun.vocab import Vocab
 
@@ -195,7 +196,13 @@ def show_confirm_dialog(screen: RefineryScreen, on_submit, vocab: Vocab | None =
     station_warn = QLabel("⚠ unresolved — pick the station")
     station_warn.setVisible(resolved_name is None)
     station_row.addWidget(station_warn)
+    # 057: a station taken from the logbook says so, and says when the
+    # banner on the screen read another one
+    station_note = QLabel(place_note(screen.station))
+    station_note.setVisible(bool(station_note.text()))
+    station_row.addWidget(station_note)
     known_upper = {n.upper() for n in station_names}
+    station_box.currentTextChanged.connect(lambda _t: station_note.setVisible(False))
     station_box.currentTextChanged.connect(
         lambda t: station_warn.setVisible(t.strip().upper() not in known_upper)
     )

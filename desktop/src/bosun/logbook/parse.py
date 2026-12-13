@@ -115,7 +115,7 @@ class LogParser:
         self.codes: dict[int, str] = dict(codes or {})
         self.learned: dict[int, str] = {}
         self.handle: str | None = None
-        self._landing = 0
+        self._landing: int | None = None  # where the player is; 0 = nowhere
         self._called: set[str] = set()  # vehicle ids this player called; never sent
         self._pending_shop: dict[str, Event] = {}  # 'Buying' | 'Selling' → the request
         self._settling: list[Event] = []  # commodity trades / refinery orders in their window
@@ -203,14 +203,21 @@ class LogParser:
         m = _LOCATION.match(rest)
         if not m or self.handle is None or m.group(1) != self.handle:
             return []
-        before, after = int(m.group(2)), int(m.group(3))
+        # `Landing [A] -> [B]`: B is where the player is now (0 = nowhere),
+        # but A is NOT where they were a line ago — the game keeps the last
+        # landing area there through a whole flight ("[X] -> [0]" on every
+        # line of it) and writes "[X] -> [X]" on coming back to X. So the
+        # change is taken against what this parser last saw, not against A.
+        line_before, after = int(m.group(2)), int(m.group(3))
+        before = line_before if self._landing is None else self._landing
+        self._landing = after
         if after == before:
             return []
-        self._landing = after
         if after:
             payload = {"phase": "arrived", "number": after, "code": self._code(after)}
         else:
-            payload = {"phase": "left", "number": before, "code": self._code(before)}
+            number = before or line_before
+            payload = {"phase": "left", "number": number, "code": self._code(number)}
         return [Event(at, "location", payload)]
 
     def _request_inventory(self, at: str, rest: str) -> list[Event]:

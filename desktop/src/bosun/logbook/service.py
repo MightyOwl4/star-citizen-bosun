@@ -16,7 +16,7 @@ from pathlib import Path
 
 import httpx
 
-from bosun.logbook import backfill, store
+from bosun.logbook import backfill, places, store
 from bosun.logbook.parse import Event
 from bosun.logbook.push import push_once
 from bosun.logbook.sources import telemetry
@@ -27,6 +27,7 @@ log = logging.getLogger("bosun.logbook")
 POLL_S = 1.0
 PUSH_EVERY_S = 30.0
 FIND_EVERY_S = 15.0
+PLACES_EVERY_S = 1800.0
 _URGENT = frozenset({"location", "balance"})
 
 
@@ -60,6 +61,11 @@ class LogbookService:
         self.import_progress: tuple[int, int] | None = None
         self.import_result: dict | None = None
         self.push_error = ""
+        # 057: where the log says the player stands (a game place code,
+        # None in flight), and what the codes mean
+        self._here: str | None = None
+        self.places = places.Places()
+        self._sightings: queue.Queue[tuple[str, str]] = queue.Queue()
 
     # ---- lifecycle ----------------------------------------------------
 
@@ -92,6 +98,8 @@ class LogbookService:
     def _run(self) -> None:
         conn = self._connect(self._ledger_path)
         last_push = last_find = 0.0
+        last_places = -PLACES_EVERY_S
+        self.places = places.Places.from_dict(store.kv_get(conn, "places"))
         try:
             while not self._stop.is_set():
                 try:
@@ -103,6 +111,11 @@ class LogbookService:
                             log.info("logbook: following %s", path)
                             self._follower = LogFollower(path, store.load_codes(conn))
                     fresh = self.step(conn)
+                    if "location" in self._kinds and (
+                            now - last_places >= PLACES_EVERY_S
+                            or (not self._sightings.empty() and now - last_places >= 20.0)):
+                        last_places = now
+                        self._sync_places(conn)
                     urgent = any(e.kind in _URGENT for e in fresh) or self._push_now.is_set()
                     if urgent or now - last_push >= PUSH_EVERY_S:
                         self._push_now.clear()
@@ -119,6 +132,10 @@ class LogbookService:
         events: list[Event] = []
         if self._follower is not None:
             events.extend(e for e in self._follower.poll() if self._keep(e))
+            for e in events:
+                if e.kind == "location":  # a re-read of the session counts too
+                    self._here = e.payload.get("code") if e.payload.get("phase") == "arrived" \
+                        else None
             if self._follower.learned:
                 store.save_codes(conn, self._follower.learned)
                 self._follower.learned = {}
@@ -163,6 +180,49 @@ class LogbookService:
                 log.info("logbook: %d events sent", sent)
         except httpx.HTTPError as e:
             self.push_error = f"{type(e).__name__}: {str(e)[:120]}"
+
+    # ---- 057: the location for a capture --------------------------------
+
+    def here(self) -> str | None:
+        """The Bosun location (uuid) the player stands in by the log,
+        or None: in flight, logbook's location switch off, or a code
+        neither list ties."""
+        return self.places.resolve(self._here)
+
+    def place_confirmed(self, location_uuid: str | None) -> None:
+        """A capture was confirmed at `location_uuid` on evidence other
+        than the logbook (read off the screen, or picked): one sighting
+        for the code the log shows, unless the curated list ties it."""
+        code = self._here
+        if not location_uuid or not self.places.wants_sighting(code):
+            return
+        self.places.count(code, location_uuid)  # suggests at once, also offline
+        self._sightings.put((code, location_uuid))
+
+    def _sync_places(self, conn) -> None:
+        """Send waiting sightings, then take both lists afresh. Quiet on
+        failure: the cached lists keep working and the sightings wait."""
+        waiting: list[tuple[str, str]] = []
+        while True:
+            try:
+                waiting.append(self._sightings.get_nowait())
+            except queue.Empty:
+                break
+        try:
+            client = self._client_factory()
+            if client is None:
+                raise httpx.HTTPError("not signed in")
+            with client:
+                while waiting:
+                    places.report(client, *waiting[0])
+                    waiting.pop(0)
+                self.places = places.fetch(client)
+        except httpx.HTTPError as e:
+            log.info("logbook places: %s", str(e)[:120])
+        finally:
+            for pair in waiting:
+                self._sightings.put(pair)
+            store.kv_set(conn, "places", self.places.to_dict())
 
     # ---- the import of past sessions ----------------------------------
 

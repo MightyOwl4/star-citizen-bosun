@@ -111,7 +111,8 @@ const SECDEF = new Set([
   'mcp_grant_create', // mints a read grant, returns the token once (00101)
   'mcp_read', // THE door of a read grant: selects only, scoped to the grant's owner (00101)
   'logbook_append', // the only way into the logbook: checks every event, state moves forward only (00104)
-  'logbook_clear', // the caller's own history and state, nothing else (00104)
+  'logbook_clear', // the caller's own history, state and place sightings, nothing else (00104, 00105)
+  'logbook_place_seen', // one confirmed capture at a place while the log named a code (00105)
   'logbook_prune', // 90-day prune — no API role, bosun_sync by the role file (00104)
 ]);
 
@@ -312,6 +313,7 @@ describe('RLS audit', () => {
       'mcp_grant_create', // Settings → Connections (00101); mcp_read is anon-only by design
       'logbook_append', // the desktop app's push, as the signed-in player (00104)
       'logbook_clear', // Settings → Logbook → Delete (00104); logbook_prune is for no API role
+      'logbook_place_seen', // the desktop app, after a confirmed capture (00105)
     ]);
     for (const f of r.rows) {
       expect(f.pinned, `${f.proname} must pin search_path`).toBe(true);
