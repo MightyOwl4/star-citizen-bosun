@@ -108,9 +108,9 @@ and a fresh consent question.
 | Ship boarded / left | the ship model and variant; whose ship it is when it is not the player's own | stored |
 | Ship called or stored | the ship model, the hangar size, the place | stored |
 | Item moved | the item, the amount, from where to where — as far as the game says | stored |
-| Cargo left a station | the place and how many kinds of box (the game says no more) | stored |
-| Purchase at a shop | the shop, the item, the quantity, the price | stored |
-| Sale at a shop | the shop, the item, the quantity, the price | stored |
+| Cargo left a station | the place, how many kinds of box, and how many stacks were put into a box at the kiosk just before (the game says no more — never which items) | stored |
+| Purchase at a shop | the shop, the item, the quantity, the total, and whether it went to the local inventory or to something worn | stored |
+| Sale at a shop | the shop, the item, the quantity, the total | stored |
 | Commodity bought or sold | the terminal, the commodity, the SCU, the box split, the total (and unit price when buying) — no quality, the game gives none | stored |
 | Refinery order placed | the refinery and the time (the game says no more) | stored |
 | aUEC sent or received | the amount, the direction, and the other party's handle | stored |

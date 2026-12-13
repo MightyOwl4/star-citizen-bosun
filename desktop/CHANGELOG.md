@@ -18,6 +18,7 @@ for them, not how.
 - Logbook: with your agreement, Bosun reads the game's own log file and its local telemetry stream and keeps a logbook in your account — where you are, your aUEC balance, ships boarded and called, items and cargo moved, purchases, sales, commodity trades, refinery orders and aUEC transfers.
 - It asks once at start, before reading anything. No answer is No. Two switches in Settings choose what is kept, and the logbook can be turned off there at any time.
 - Never sent: anything about other players (two exceptions: the other side of an aUEC transfer, and the owner of a ship you board), the log itself, kiosk searches, your own handle.
+- A shop purchase says whether it went to the local inventory or to something you wear; cargo sent up by freight elevator says how many stacks you put into a box just before.
 - Past sessions can be imported from the logs the game keeps — a separate question, and a button in Settings.
 - Settings shows whether the game's telemetry is enabled and can write the one Windows user setting that enables it, after asking.
 - Your account keeps 90 days; this machine keeps the logbook until you clear it.

@@ -143,8 +143,8 @@ tell "mine" from "not mine" and is never sent.
 | `ship_boarded` / `ship_left` | the ship-channel notice |
 | `ship_called` / `ship_stored` | `SetVehicleSpawningInformations`, the stow line of a ship called this session |
 | `item_moved` | `Inventory Mgmt Request Queued` |
-| `cargo_left` | the freight elevator's `FillUnstowRequest` |
-| `purchase` / `sale` | the shop request with its `Success` response |
+| `cargo_left` | the freight elevator's `FillUnstowRequest`; `stacks_loaded` counts the kiosk's `MoveItemStack Success` lines at the same place in the ten minutes before (a box filled, then sent up — a count, never which items) |
+| `purchase` / `sale` | the shop request with its `Success` response; `total` is for the whole quantity; a purchase says `to`: `worn` when the game re-queries a worn container within a second, else `local` |
 | `commodity_trade` / `refinery_order` | the request, unless an error line follows within 5 s |
 | `transfer` | the HUD notice of aUEC sent or received |
 | `commodity_listing` | the box sizes a commodity terminal listed |

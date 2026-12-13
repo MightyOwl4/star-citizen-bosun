@@ -53,6 +53,22 @@ def test_cargo_left_counts_the_kiosk_tiles() -> None:
     assert e.payload == {"tiles": 7, "number": 2026442305, "code": "RR_P6_LEO"}
 
 
+def test_stacks_boxed_at_the_kiosk_are_counted_on_the_pull_that_follows() -> None:
+    here = [L.STACK_MOVED.format(s=s, n=2026442305) for s in ("20", "25", "31", "38")]
+    elsewhere = L.STACK_MOVED.format(s="39", n=308639451)
+    p = parser()
+    (e,) = run(p, *here, elsewhere, L.UNSTOW)
+    assert e.payload == {"tiles": 7, "number": 2026442305, "code": "RR_P6_LEO",
+                         "stacks_loaded": 4}
+    # the count is used once, and is not part of the event's identity
+    (again,) = p.feed(L.UNSTOW)
+    assert "stacks_loaded" not in again.payload and again.key == e.key
+    # stacks boxed long before say nothing about this pull
+    old = L.STACK_MOVED.format(s="20", n=2026442305).replace("T03:10", "T02:10")
+    (late,) = run(parser(), old, L.UNSTOW)
+    assert "stacks_loaded" not in late.payload
+
+
 def test_a_purchase_needs_its_success() -> None:
     p = parser()
     assert run(p, L.BUY, L.BUY_OK) == []  # waits a moment for the destination

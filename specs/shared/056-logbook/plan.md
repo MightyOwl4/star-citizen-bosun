@@ -209,6 +209,7 @@ is re-run once on the owner connection for the new grant (owner).
 - **The telemetry port and proto are undocumented** (LIVE 4.10.3; the
   5.0 PTU reportedly moves the switch to a console variable). The
   detection covers "off" as the normal case.
-- **A second machine** (two PCs, one account): event keys are
-  per-machine, so the same real event read twice would be stored
-  twice. Accepted for now; noted.
+- **A second machine** (two PCs, one account): event keys are built
+  from the event's content (time, kind, payload), not from the
+  machine, so the same real event read on two machines is stored
+  once. (The first draft of this note said the opposite.)

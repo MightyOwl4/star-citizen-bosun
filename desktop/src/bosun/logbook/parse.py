@@ -30,6 +30,9 @@ SETTLE_S = 5.0
 # it does so within milliseconds when the goods went to a backpack or
 # armour piece, and writes nothing when they went to the local inventory
 DESTINATION_S = 1.0
+# stacks put into a box at the freight kiosk count towards the pull
+# that follows within this long (a box is filled, then sent up)
+LOADED_S = 600.0
 
 
 @dataclass(frozen=True)
@@ -45,7 +48,7 @@ class Event:
         # from the fields the first release sent, so a later build that
         # reads the same line (and adds `to`, or calls the shop figure
         # `total`) does not store the event a second time.
-        ident = {k: v for k, v in self.payload.items() if k != "to"}
+        ident = {k: v for k, v in self.payload.items() if k not in ("to", "stacks_loaded")}
         if self.kind in ("purchase", "sale") and "total" in ident:
             ident["price"] = ident.pop("total")
         body = json.dumps(ident, sort_keys=True, separators=(",", ":"))
@@ -61,6 +64,7 @@ _LOCATION = re.compile(
 _REQ_INVENTORY = re.compile(
     r"^Player\[([^\]]+)\] requested inventory for Location\[([A-Za-z0-9_\-]+)\]")
 _UNSTOW = re.compile(r"Processed bindings into transfer request - Entities: (\d+), Location: (\d+)")
+_STACK_MOVED = re.compile(r"MoveItemStack Success - Moved from: \d+:Location:(\d+)")
 _SHOP = re.compile(
     r"shopName\[([^\]]*)\] kioskId\[\d+\] client_price\[([\d.]+)\] "
     r"itemClassGUID\[([0-9a-f\-]{36})\] itemName\[([^\]]*)\] quantity\[(\d+)\]")
@@ -116,6 +120,7 @@ class LogParser:
         self._pending_shop: dict[str, Event] = {}  # 'Buying' | 'Selling' → the request
         self._settling: list[Event] = []  # commodity trades / refinery orders in their window
         self._bought: tuple[Event, str] | None = None  # a purchase and when the shop said yes
+        self._loaded: list[tuple[str, int]] = []  # (at, location) of stacks put into a box
         self._transfer: tuple[str, str, str] | None = None  # at, direction, counterparty
         self._last_listing: tuple | None = None
         self._listing: Event | None = None
@@ -226,8 +231,22 @@ class LogParser:
         if not m:
             return []
         number = int(m.group(2))
-        return [Event(at, "cargo_left", {"tiles": int(m.group(1)), "number": number,
-                                         "code": self._code(number)})]
+        payload = {"tiles": int(m.group(1)), "number": number, "code": self._code(number)}
+        # what was put into a box at this kiosk just before: a count is
+        # all the game writes — never which items
+        now = _stamp(at)
+        stacks = sum(1 for t, n in self._loaded
+                     if n == number and now - _stamp(t) <= timedelta(seconds=LOADED_S))
+        self._loaded = []
+        if stacks:
+            payload["stacks_loaded"] = stacks
+        return [Event(at, "cargo_left", payload)]
+
+    def _stack_moved(self, at: str, rest: str) -> list[Event]:
+        m = _STACK_MOVED.search(rest)
+        if m:
+            self._loaded.append((at, int(m.group(1))))
+        return []
 
     def _shop_request(self, kind: str, flow: str, at: str, rest: str) -> list[Event]:
         m = _SHOP.search(rest)
@@ -380,6 +399,7 @@ _HANDLERS = {
     "Update Inventory Location": LogParser._location,
     "RequestLocationInventory": LogParser._request_inventory,
     "FillUnstowRequest": LogParser._unstow,
+    "RmTokenMoveItemStackResult": LogParser._stack_moved,
     "SendShopBuyRequest": LogParser._shop_buy,
     "SendShopSellRequest": LogParser._shop_sell,
     "RmShopFlowResponse": LogParser._shop_response,

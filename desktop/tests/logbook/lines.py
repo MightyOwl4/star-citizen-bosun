@@ -26,6 +26,14 @@ UNSTOW = ("<2026-11-09T03:10:44.117Z> [Notice] "
           "bindings into transfer request - Entities: 7, Location: 2026442305 - RequestId: 2, "
           f"ItemBank: 0 {T}[Cargo][Inventory][Missions]")
 
+# a stack put into the box on the elevator, in the freight manager
+STACK_MOVED = ("<2026-11-09T03:10:{s}.349Z> [Notice] "
+               "<CEntityComponentFreightElevatorUIProvider::RmTokenMoveItemStackResult> "
+               "[FreightElevatorKioskUIProvider] "
+               "FreightElevatorKiosk_FreightElevator_Util_HangarMedium[982230160968] - "
+               "MoveItemStack Success - Moved from: 200000000001:Location:{n} - Updating "
+               f"bindings {T}[Cargo][Inventory][Missions]")
+
 BUY = ("<2026-11-03T19:07:46.832Z> [Notice] <CEntityComponentShopUIProvider::SendShopBuyRequest> "
        "Sending SShopBuyRequest - playerId[200000000001] shopId[863691112363] "
        "shopName[SCShop_Cargo_Office] kioskId[863691112366] client_price[49.000000] "
