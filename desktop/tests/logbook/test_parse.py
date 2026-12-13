@@ -164,11 +164,14 @@ def test_a_commodity_purchase() -> None:
     assert e.payload["boxes"] == [{"scu": 4.0, "count": 10}]
 
 
-def test_a_refinery_order_and_its_error() -> None:
+def test_an_ore_sale_at_a_refinery_and_its_error() -> None:
     p = parser()
     p.feed(L.REFINERY)
     (e,) = p.settle()
-    assert (e.kind, e.payload) == ("refinery_order", {"shop": "SCShop_RefineryAdmin_ORE"})
+    assert (e.kind, e.payload) == ("ore_sale", {"shop": "SCShop_RefineryAdmin_ORE"})
+    # the key it had when it was sent as a refinery order
+    assert e.key == Event(e.at, "refinery_order", e.payload).key
+    assert e.key != Event(e.at, "sale", e.payload).key
     p = parser()
     assert run(p, L.REFINERY, L.REFINERY_ERROR) == [] and p.settle() == []
 
@@ -179,6 +182,17 @@ def test_a_terminal_listing_is_one_event_per_run() -> None:
     (e,) = p.settle()
     assert e.kind == "commodity_listing" and len(e.payload["boxes"]) == 3
     assert "commodityName" not in str(e.payload)
+
+
+def test_a_listing_line_carries_every_box_size_of_its_commodity() -> None:
+    line = L.LISTING.replace("[boxSize[", "[boxSize[4] | unitAmount[16]] [boxSize[2] | "
+                             "unitAmount[3]] [boxSize[", 1)
+    assert line != L.LISTING
+    p = parser()
+    assert run(p, line) == []
+    (e,) = p.settle()
+    assert e.payload["boxes"][:2] == [{"scu": 4.0, "count": 16}, {"scu": 2.0, "count": 3}]
+    assert len(e.payload["boxes"]) == 3
 
 
 def test_boarding_own_ship_carries_no_handle_and_anothers_carries_the_owner() -> None:

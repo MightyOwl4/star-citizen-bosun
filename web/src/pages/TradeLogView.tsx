@@ -16,6 +16,7 @@ import { displayMaterialName } from '@/lib/elementCodes';
 import { fuzzyFilter } from '@/lib/fuzzy';
 import type { ItemRow, LocationRow, MaterialRow } from '@/types/crafting';
 import type { TradeLineRow } from '@/types/trade';
+import { PendingActions } from '@/components/PendingActions/PendingActions';
 import styles from './TradeLogView.module.scss';
 
 const FACILITY_LABEL = { commodity: 'commodity kiosk', uex: 'UEX', discord: 'Discord' } as const;
@@ -225,6 +226,7 @@ export function TradeLogView({
     <section className={styles.panel}>
       <div className={styles.head}>
         <h3 className={styles.title}>Trade log</h3>
+        <PendingActions variant="line" />
         <button
           className={anonymize ? styles.anonBtnOn : styles.anonBtn}
           title="hide trading partners' handles — screenshot-safe"
@@ -283,6 +285,12 @@ export function TradeLogView({
             <span className={styles.facility}>
               {FACILITY_LABEL[t.facility]}
               {t.peer_handle && <span className={styles.peer}>{peerShown(t.peer_handle)}</span>}
+              {/* 058: the in-game name, when it says more than the handle */}
+              {t.peer_ign && t.peer_ign !== t.peer_handle && (!anonymize || !t.peer_handle) && (
+                <span className={styles.peer} title="in-game name">
+                  {anonymize ? 'Trader ?' : `IGN ${t.peer_ign}`}
+                </span>
+              )}
             </span>
             {t.location_uuid && (
               <span className={styles.place}>

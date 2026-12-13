@@ -46,6 +46,8 @@ import { formatQty } from '@/lib/quantity';
 import { freeQualityValid } from '@/lib/quality';
 import { makeQualityChoicesFor } from '@/lib/specialTiers';
 import { cargoPickValid, resolveSellPrice, type PriceBook } from '@/lib/trade';
+import { HINT_WORDS, sellSeed } from '@/lib/pendingActions';
+import { SellOnly } from './TradeSellOnly';
 import type { HoldingRow, QualityTierRow, TransitCargoRow } from '@/types/materials';
 import type { ItemRow, LocationRow, MaterialRow } from '@/types/crafting';
 import styles from './TradeDialog.module.scss';
@@ -53,6 +55,34 @@ import styles from './TradeDialog.module.scss';
 type Facility = 'commodity' | 'uex' | 'discord';
 
 const MEANS_LABEL = { personal: 'personal', ship: 'ship' } as const;
+
+/**
+ * 058: a commodity trade the logbook saw, to seed the form with. Only
+ * initial values — every field stays the player's to change.
+ */
+export interface TradePrefill {
+  /** a commodity terminal deal, or aUEC moved between players */
+  kind: 'commodity' | 'player';
+  mode: 'sell' | 'buy';
+  eventId: number;
+  /** the deal's own time (the game's stamp) */
+  at: string;
+  /** commodity only: a transfer says nothing of what was traded */
+  materialUuid: string | null;
+  scu: number | null;
+  /** aUEC per SCU */
+  unitPrice: number | null;
+  /** the deal's money: the terminal's total, or the amount transferred */
+  total: number;
+  /** player only: the other player's in-game name */
+  counterparty: string | null;
+  /** player only: how many transfers paid the deal (the game caps one) */
+  parts?: number;
+  /** the terminal's place, when its code is tied to a location */
+  locationUuid: string | null;
+  /** the place in words, tied or not */
+  placeLabel: string;
+}
 
 export function TradeDialog({
   initialMode,
@@ -72,8 +102,11 @@ export function TradeDialog({
   book,
   recordedBuild,
   boxes,
+  prefill = null,
   onClose,
 }: {
+  /** 058: opened from a pending action */
+  prefill?: TradePrefill | null;
   /** null opens the Buy-or-Sell chooser (the shelf entry points) */
   initialMode: 'sell' | 'buy' | null;
   /** box rows per holding (042): a boxed, non-stale row offers the box
@@ -103,9 +136,38 @@ export function TradeDialog({
 }) {
   const sell = useRecordSell();
   const buy = useRecordBuy();
+  // 058: what the logbook knows, worked out once against the stock
+  const fromTerminal =
+    prefill !== null &&
+    prefill.kind === 'commodity' &&
+    prefill.materialUuid !== null &&
+    prefill.scu !== null &&
+    prefill.unitPrice !== null
+      ? { ...prefill, materialUuid: prefill.materialUuid, scu: prefill.scu, unitPrice: prefill.unitPrice }
+      : null;
+  const fromPlayer = prefill !== null && prefill.kind === 'player' ? prefill : null;
+  const [seed] = useState(() =>
+    fromTerminal?.mode === 'sell' ? sellSeed(fromTerminal, holdings, fromTerminal.locationUuid) : null,
+  );
+  const fromLogbook = prefill
+    ? {
+        fromLogbook: {
+          eventId: prefill.eventId,
+          tradedAt: prefill.at,
+          ...(fromPlayer?.counterparty ? { peerIgn: fromPlayer.counterparty } : {}),
+        },
+      }
+    : {};
+  const prefillName = fromTerminal
+    ? displayMaterialName(materialsByUuid.get(fromTerminal.materialUuid)?.name ?? 'an unknown material')
+    : '';
   const [mode, setMode] = useState<'sell' | 'buy' | null>(initialMode);
-  const [facility, setFacility] = useState<Facility>('commodity');
+  // a deal between players opens on UEX: its usernames are most often the IGN
+  const [facility, setFacility] = useState<Facility>(fromPlayer ? 'uex' : 'commodity');
   const [peer, setPeer] = useState('');
+  // UEX: a handle left empty is the in-game name; Discord: it is not
+  const peerOut = (): string =>
+    peer.trim() || (facility === 'uex' && fromPlayer?.counterparty ? fromPlayer.counterparty : '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -119,10 +181,20 @@ export function TradeDialog({
 
   // ---- sell state ---------------------------------------------------
   const [source, setSource] = useState<'location' | 'transit'>('location');
-  const [location, setLocation] = useState<LocationRow | null>(null);
+  const [location, setLocation] = useState<LocationRow | null>(() =>
+    seed?.locationUuid
+      ? (locationsByUuid.get(seed.locationUuid) ?? null)
+      : fromPlayer?.mode === 'sell' && fromPlayer.locationUuid
+        ? (locationsByUuid.get(fromPlayer.locationUuid) ?? null)
+        : null,
+  );
   const [transitId, setTransitId] = useState<number | null>(null);
   /** per source-row id: { take, price } as typed */
-  const [takes, setTakes] = useState<Record<number, { take: string; price: string }>>({});
+  const [takes, setTakes] = useState<Record<number, { take: string; price: string }>>(() =>
+    fromTerminal && seed?.holdingId != null
+      ? { [seed.holdingId]: { take: formatQty(fromTerminal.scu), price: String(Math.round(fromTerminal.unitPrice)) } }
+      : {},
+  );
   /** 047: one price for the lot — picked lines may go unpriced, the
    * bundle total carries their money; never for kiosk sells */
   const [bundle, setBundle] = useState(false);
@@ -151,6 +223,11 @@ export function TradeDialog({
       return next;
     });
 
+  // a seeded take that is whole boxes leaves by box, like a typed one
+  useEffect(() => {
+    if (fromTerminal && seed?.holdingId != null) adoptBoxes(seed.holdingId, formatQty(fromTerminal.scu));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const activeTransits = transits.filter((t) => t.status === 'in_transit');
   const transit = activeTransits.find((t) => t.id === transitId) ?? null;
 
@@ -166,7 +243,7 @@ export function TradeDialog({
 
   // 033: the storage-kind switch + name filter, shared by both modes
   const [kind, setKind] = useState<HoldingKind | null>(initialKind);
-  const [nameQuery, setNameQuery] = useState('');
+  const [nameQuery, setNameQuery] = useState(() => (fromTerminal?.mode === 'sell' ? prefillName : ''));
   const kindCtx = useMemo(
     () => buildKindContext(materialsByUuid.values(), itemsByUuid.values()),
     [materialsByUuid, itemsByUuid],
@@ -188,6 +265,11 @@ export function TradeDialog({
     // a bundle takes no guesses: a line's price is typed or it is
     // in the bundle (047)
     if (bundle) return '';
+    // 058: money that moved between players goes on the first line
+    // that gets a quantity — the deal's total, as transferred
+    if (fromPlayer && !perScu && !Object.values(takes).some((t) => t.price !== '')) {
+      return String(Math.round(fromPlayer.total));
+    }
     // kiosk deals track the terminal economy; player deals land near
     // the UEX player-market bracket averages
     const p = resolveSellPrice(
@@ -359,8 +441,8 @@ export function TradeDialog({
         }));
         if (picks.some((p) => !pickValid(p))) throw new Error('invalid pick');
         await sell.mutateAsync({
-          facility, peerHandle: peer.trim(), recordedBuild, source: 'location',
-          locationUuid: location.uuid, picks, bundleTotal: bundleMoney,
+          facility, peerHandle: peerOut(), recordedBuild, source: 'location',
+          locationUuid: location.uuid, picks, bundleTotal: bundleMoney, ...fromLogbook,
         });
       } else if (transit) {
         const picks: PricedCargoPick[] = sellPicks.map((p) => ({
@@ -370,8 +452,8 @@ export function TradeDialog({
         }));
         if (picks.some((p) => !cargoPickValid(p))) throw new Error('invalid pick');
         await sell.mutateAsync({
-          facility, peerHandle: peer.trim(), recordedBuild, source: 'transit',
-          transit, picks, bundleTotal: bundleMoney,
+          facility, peerHandle: peerOut(), recordedBuild, source: 'transit',
+          transit, picks, bundleTotal: bundleMoney, ...fromLogbook,
         });
       }
       onClose();
@@ -396,10 +478,29 @@ export function TradeDialog({
   const blankBuy = (id: number): BuyRow => ({
     id, query: '', material: null, item: null, quality: '', qty: '', price: '',
   });
-  const [buyRows, setBuyRows] = useState<BuyRow[]>(() =>
-    Array.from({ length: 3 }, (_, i) => blankBuy(i)),
+  const [buyRows, setBuyRows] = useState<BuyRow[]>(() => {
+    const rows = Array.from({ length: 3 }, (_, i) => blankBuy(i));
+    const bought = fromTerminal?.mode === 'buy' ? (materialsByUuid.get(fromTerminal.materialUuid) ?? null) : null;
+    // a purchase from a player: the money is known, the goods are not
+    if (fromPlayer?.mode === 'buy') rows[0] = { ...rows[0], price: String(Math.round(fromPlayer.total)) };
+    if (fromTerminal && bought) {
+      // kiosks sell q0 stock, always; the price field is the line total
+      rows[0] = {
+        ...rows[0],
+        material: bought,
+        query: displayMaterialName(bought.name),
+        quality: '0',
+        qty: formatQty(fromTerminal.scu),
+        price: String(Math.round(fromTerminal.total)),
+      };
+    }
+    return rows;
+  });
+  const [buyLocation, setBuyLocation] = useState<LocationRow | null>(() =>
+    prefill?.mode === 'buy' && prefill.locationUuid
+      ? (locationsByUuid.get(prefill.locationUuid) ?? null)
+      : null,
   );
-  const [buyLocation, setBuyLocation] = useState<LocationRow | null>(null);
   // bought goods can land straight on a haul — an existing one, or a
   // NEW one starting at the seller's door (UEX etiquette: buyer
   // travels, then hauls home)
@@ -545,7 +646,7 @@ export function TradeDialog({
     try {
       await buy.mutateAsync({
         facility,
-        peerHandle: peer.trim(),
+        peerHandle: peerOut(),
         destination:
           buyDest === 'location'
             ? { kind: 'location', locationUuid: buyLocation!.uuid }
@@ -560,6 +661,7 @@ export function TradeDialog({
                 },
         recordedBuild,
         lines: buyValidated.lines,
+        ...fromLogbook,
       });
       onClose();
     } catch (e) {
@@ -632,12 +734,74 @@ export function TradeDialog({
           </button>
         </header>
 
+        {prefill && mode !== null && (
+          <div className={styles.fromLog} role="note">
+            {fromTerminal && (
+              <p>
+                <strong>From your logbook</strong> · {prefill.at.slice(0, 10)} {prefill.at.slice(11, 16)} UTC —{' '}
+                {prefill.mode === 'sell' ? 'sold' : 'bought'} {formatQty(fromTerminal.scu)} SCU of {prefillName} for{' '}
+                {Math.round(prefill.total).toLocaleString('en-US')} aUEC (
+                {Math.round(fromTerminal.unitPrice).toLocaleString('en-US')}/SCU) at {prefill.placeLabel}.
+              </p>
+            )}
+            {fromPlayer && (
+              <>
+                <p>
+                  <strong>From your logbook</strong> · {prefill.at.slice(0, 10)} {prefill.at.slice(11, 16)} UTC —{' '}
+                  {prefill.mode === 'sell' ? 'received' : 'sent'} {Math.round(prefill.total).toLocaleString('en-US')} aUEC
+                  {fromPlayer.counterparty ? ` ${prefill.mode === 'sell' ? 'from' : 'to'} ${fromPlayer.counterparty}` : ''}
+                  {(fromPlayer.parts ?? 1) > 1 ? ` in ${fromPlayer.parts} transfers` : ''} at{' '}
+                  {prefill.placeLabel}.
+                </p>
+                <p>
+                  {prefill.mode === 'sell'
+                    ? 'Pick what you sold: the amount goes on the first line you give a quantity.'
+                    : 'Pick what you bought and where it landed: the amount is on the first line.'}
+                  {fromPlayer.counterparty
+                    ? ` Their in-game name is kept with the trade; on UEX an empty handle is saved as it.`
+                    : ''}
+                </p>
+              </>
+            )}
+            {seed && seed.holdingId !== null && seed.hint.why !== null && (
+              <p>
+                Quality {seed.hint.quality} is filled in — <em>suggested</em>: {HINT_WORDS[seed.hint.why]}
+                {seed.elsewhere && location ? `, recorded at ${location.name}, not at the terminal's place` : ''}.
+                Change it if it was another.
+              </p>
+            )}
+            {fromTerminal && seed && seed.holdingId === null && (
+              <>
+                <p>
+                  {seed.hint.candidates.length === 0
+                    ? `Materials holds no ${prefillName} here.`
+                    : seed.hint.why === 'only'
+                      ? `You hold quality ${seed.hint.quality} of it here, but less than was sold.`
+                      : `It could be quality ${seed.hint.candidates.join(' or ')} — fill the row you sold.`}{' '}
+                  Pick another place it was held at, fix Materials first, or record the trade alone:
+                </p>
+                <SellOnly
+                  prefill={fromTerminal}
+                  locationUuid={location?.uuid ?? prefill.locationUuid}
+                  recordedBuild={recordedBuild}
+                  onDone={onClose}
+                />
+              </>
+            )}
+            {fromTerminal?.mode === 'buy' && <p>Kiosk stock is quality 0. Say where it landed.</p>}
+          </div>
+        )}
+
         {mode !== null && facility !== 'commodity' && (
           <div className={styles.fieldRow}>
             <span className={styles.label}>Peer</span>
             <input
               className={styles.peerInput}
-              placeholder={`${facility === 'uex' ? 'UEX' : 'Discord'} handle (optional)`}
+              placeholder={
+                facility === 'uex' && fromPlayer?.counterparty
+                  ? `UEX handle (empty = ${fromPlayer.counterparty})`
+                  : `${facility === 'uex' ? 'UEX' : 'Discord'} handle (optional)`
+              }
               value={peer}
               onChange={(e) => setPeer(e.target.value)}
             />

@@ -297,3 +297,15 @@ it('deleting the logbook forgets the sightings; the curated list ties the statio
     { code: 'Stanton1_Lorville', location_slug: 'lorville' },
   ]);
 });
+
+it('00109: an ore sale is kept; the name released apps still send is stored as it', async () => {
+  await append(ANN, [
+    ev('evt-00000001', 'ore_sale', ago(5), { shop: 'SCShop_Refinery' }),
+    ev('evt-00000002', 'refinery_order', ago(4), { shop: 'SCShop_Refinery' }),
+  ]);
+  const rows = (await pool.query(`select kind from logbook_events order by occurred_at`)).rows;
+  expect(rows.map((r: any) => r.kind)).toEqual(['ore_sale', 'ore_sale']);
+  // a resend under the old name is still a no-op
+  await append(ANN, [ev('evt-00000002', 'refinery_order', ago(4), { shop: 'SCShop_Refinery' })]);
+  expect((await pool.query(`select count(*)::int as n from logbook_events`)).rows[0].n).toBe(2);
+});

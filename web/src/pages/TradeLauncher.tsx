@@ -23,21 +23,24 @@ import { buildPriceBook } from '@/lib/trade';
 import { TradeDialog } from './TradeDialog';
 import styles from './TradeLauncher.module.scss';
 
-export function TradeLauncher({ initialKind }: { initialKind: HoldingKind }) {
+/**
+ * Everything the trade dialog needs, gathered in one place — for the
+ * shelf button here and for a pending action's dialog (058).
+ */
+export function useTradeDialogData() {
   const { selected: version } = useGameVersion();
   const currentBuild = useCurrentBuild(version?.build);
   const versionId = version?.id ?? null;
   const { data: materials = [] } = useMaterials(versionId);
   const { data: items = [] } = useItems(versionId);
   const { data: locations = [] } = useLocations(versionId);
-  const { data: holdings = [] } = useHoldings();
+  const { data: holdings = [], isSuccess: holdingsLoaded } = useHoldings();
   const { data: allTiers = [] } = useAllQualityTiers(versionId);
   const { data: transits = [] } = useTransits();
   const boxes = useHoldingBoxes().data;
   const { data: marketPrices = [] } = useMarketAverages();
   const { data: commodityPrices = [] } = useCommodityAverages();
   const { data: estimates = [] } = useMarketEstimates();
-  const [open, setOpen] = useState(false);
 
   const materialsByUuid = useMemo(() => new Map(materials.map((m) => [m.uuid, m])), [materials]);
   const itemsByUuid = useMemo(() => new Map(items.map((i) => [i.uuid, i])), [items]);
@@ -66,6 +69,32 @@ export function TradeLauncher({ initialKind }: { initialKind: HoldingKind }) {
     [commodityRows],
   );
 
+  return {
+    holdings,
+    transits,
+    storageLocations,
+    locationsByUuid,
+    materials,
+    resources,
+    commodityMaterials,
+    pieceUuids,
+    materialsByUuid,
+    itemsByUuid,
+    commodityByItem,
+    allTiers,
+    book,
+    recordedBuild: currentBuild,
+    boxes,
+    /** the stock has arrived (a pending action seeds its form from it once) */
+    holdingsLoaded,
+  };
+}
+
+export function TradeLauncher({ initialKind }: { initialKind: HoldingKind }) {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { holdingsLoaded: _loaded, ...data } = useTradeDialogData();
+  const [open, setOpen] = useState(false);
+
   return (
     <>
       <button
@@ -79,21 +108,7 @@ export function TradeLauncher({ initialKind }: { initialKind: HoldingKind }) {
         <TradeDialog
           initialMode={null}
           initialKind={initialKind}
-          holdings={holdings}
-          transits={transits}
-          storageLocations={storageLocations}
-          locationsByUuid={locationsByUuid}
-          materials={materials}
-          resources={resources}
-          commodityMaterials={commodityMaterials}
-          pieceUuids={pieceUuids}
-          materialsByUuid={materialsByUuid}
-          itemsByUuid={itemsByUuid}
-          commodityByItem={commodityByItem}
-          allTiers={allTiers}
-          book={book}
-          recordedBuild={currentBuild}
-          boxes={boxes}
+          {...data}
           onClose={() => setOpen(false)}
         />
       )}

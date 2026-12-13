@@ -159,8 +159,10 @@ export const queryKeys = {
   /** 056: the logbook the desktop app keeps — owner-only, never shared */
   logbook: (userId: string) => ['logbook', userId] as const,
   logbookState: (userId: string) => ['logbook', userId, 'state'] as const,
-  logbookLocations: (userId: string) => ['logbook', userId, 'locations'] as const,
+  logbookEvents: (userId: string, kind: string | null) => ['logbook', userId, 'events', kind ?? 'all'] as const,
   logbookCounts: (userId: string) => ['logbook', userId, 'counts'] as const,
+  /** 058: the raw material pending actions are derived from */
+  pendingSource: (userId: string, versionId: number) => ['logbook', userId, 'pending', versionId] as const,
   /** 056: the game's location codes → names (game data) */
   placeCodes: ['placeCodes'] as const,
   /** 045: the UEX account row (no key) and the lens → listing feeds */

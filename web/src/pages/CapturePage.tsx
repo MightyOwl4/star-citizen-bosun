@@ -341,7 +341,7 @@ export function CapturePage() {
         reading either, and no answer is No — the companion follows both
         and keeps a logbook in your account: where you are, your aUEC
         balance, ships boarded and called, items and cargo moved, shop
-        purchases and sales, commodity trades, refinery orders, and aUEC
+        purchases and sales, commodity trades, ore sold at a refinery, and aUEC
         you sent or received. The website shows your current location
         and balance in the header; the rest is stored for you.
       </p>

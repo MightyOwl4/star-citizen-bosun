@@ -17,7 +17,7 @@ import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 
 def default_ledger_path() -> Path:
@@ -84,6 +84,10 @@ def _migrate(conn: sqlite3.Connection) -> None:
         conn.execute("CREATE INDEX logbook_events_unsent ON logbook_events (sent_at, at)")
         conn.execute("CREATE TABLE logbook_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
         conn.execute("UPDATE schema_version SET version = 3")
+    if v < 4:
+        # the game's "refinery request" turned out to be an ore sale
+        conn.execute("UPDATE logbook_events SET kind = 'ore_sale' WHERE kind = 'refinery_order'")
+        conn.execute("UPDATE schema_version SET version = 4")
 
 
 def schema_version(conn: sqlite3.Connection) -> int:

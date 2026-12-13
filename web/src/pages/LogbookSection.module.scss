@@ -102,12 +102,39 @@
 
 .phase {
   color: var(--text-secondary);
-  width: 4rem;
+  width: 5.5rem;
+  flex: none;
+}
+
+.historyHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.filter {
+  @include mixins.control;
+
+  font-size: 0.85rem;
+}
+
+.more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+
+  .hint {
+    margin: 0;
+  }
 }
 
 .name {
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .empty {

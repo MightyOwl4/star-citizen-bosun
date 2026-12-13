@@ -236,6 +236,44 @@
   margin-inline-end: auto;
 }
 
+// 058: what the logbook knew about this trade
+.fromLog {
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--accent);
+  border-radius: var(--radius-1);
+  background: var(--bg-raised);
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+
+  p {
+    margin: 0 0 var(--space-1);
+  }
+
+  strong,
+  em {
+    color: var(--text-primary);
+  }
+}
+
+.sellOnly {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+
+  input {
+    @include mixins.control;
+
+    width: 6rem;
+  }
+
+  button {
+    @include mixins.btn-ghost;
+  }
+}
+
 .hint {
   color: var(--text-secondary);
   font-size: 0.9rem;

@@ -117,6 +117,18 @@ curated list (`game_place_codes`) or, failing that, by your own
 showed that code (most hits win). In flight, or at a code nothing
 ties, the capture behaves as before.
 
+**Event overlay** (tray menu → *Event overlay*): a debug readout in
+the manner of the game's `r_displayinfo` — where the log says you are
+and what that code means, the telemetry state, and the last 21 things
+Bosun captured (logbook events and screen captures) with their state:
+sent, waiting, refused, local. It is a narrow column in the bottom-right
+corner of the GAME's window, growing upward, two lines per entry, and it is shown only while the game is the window in front
+(alt-tab away and it goes; come back and it returns). A separate,
+click-through, always-on-top window of Bosun's own: nothing is drawn
+into the game, and all it asks Windows is which window is in front and
+where it is. Other players' handles are never shown on it. Visible over
+a windowed or borderless game only.
+
 - **`Game.log`** (`<install>\LIVE\Game.log`, found automatically or
   named in Settings): followed read-only, by polling. The game rewrites
   it on every launch; old sessions sit in `logbackups` and can be
@@ -155,7 +167,7 @@ tell "mine" from "not mine" and is never sent.
 | `item_moved` | `Inventory Mgmt Request Queued` |
 | `cargo_left` | the freight elevator's `FillUnstowRequest`; `stacks_loaded` counts the kiosk's `MoveItemStack Success` lines at the same place in the ten minutes before (a box filled, then sent up — a count, never which items) |
 | `purchase` / `sale` | the shop request with its `Success` response; `total` is for the whole quantity; a purchase says `to`: `worn` when the game re-queries a worn container within a second, else `local` |
-| `commodity_trade` / `refinery_order` | the request, unless an error line follows within 5 s |
+| `commodity_trade` / `ore_sale` | the request, unless an error line follows within 5 s; `ore_sale` is the game's "refinery request" — ore sold at a refinery's ore terminal (a work order writes no line) |
 | `transfer` | the HUD notice of aUEC sent or received |
 | `commodity_listing` | the box sizes a commodity terminal listed |
 

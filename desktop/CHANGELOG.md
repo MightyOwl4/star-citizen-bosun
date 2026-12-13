@@ -11,6 +11,14 @@ Format: "## <version> — <optional title>", then plain "- " bullets
 for them, not how.
 -->
 
+## 0.5.2
+
+- Box scan: a box standing on the elevator panel could make the scan take several hovered boxes for one, offering a single box and marking the rest of the place for deletion. Fixed.
+- The exe carries the Bosun logo as its icon.
+- Logbook: a commodity terminal listing kept only the first box size of each commodity; it now keeps them all.
+- An event overlay for troubleshooting (tray menu → Event overlay): the last things Bosun captured and whether they were sent, shown in the bottom-right corner of the game's window, and only while the game is the window in front. Click-through, never takes focus; needs the game in windowed or borderless mode.
+- Logbook: the "refinery order" event is renamed **ore sale**. The game writes that line when ore is sold at a refinery's ore terminal; a work order leaves no line. Events already kept are renamed.
+
 ## 0.5.1
 
 - With the logbook on, the refinery scan and the box scan take their location from it: no more waiting on the station name or picking it. The dialog says "from the logbook", and tells you when the screen read another place.

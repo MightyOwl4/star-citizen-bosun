@@ -25,7 +25,7 @@ web part needs a web release; the desktop part a desktop release.
   auth.users, cascade), `occurred_at timestamptz`, `kind text` (check:
   the closed list — `location`, `balance`, `ship_boarded`, `ship_left`,
   `ship_called`, `ship_stored`, `item_moved`, `cargo_left`, `purchase`,
-  `sale`, `commodity_trade`, `refinery_order`, `transfer`,
+  `sale`, `commodity_trade`, `ore_sale`, `transfer`,
   `commodity_listing`), `payload jsonb`, `event_key text` (the
   desktop's own id for the event), `received_at timestamptz default
   now()`. Unique `(user_id, event_key)` — a resend is a no-op. Index
@@ -96,7 +96,7 @@ New package, no change to capture, OCR or the existing pushes.
     success writes no response line, so the event is dropped if a
     `RmToken_CommodityTransactionResponse … Error` follows within a
     few seconds, and kept otherwise.
-  - `OnRefineryRequest` → `refinery_order` (same error rule)
+  - `OnRefineryRequest` → `ore_sale` (same error rule; named `refinery_order` until 00109 — the line is ore sold at a refinery, a work order writes none)
   - the HUD notices `"<handle> has sent you:\n<n> aUEC"` and `"You
     sent <handle>:\n<n> aUEC"` (`SHUDEvent_OnNotification … Added
     notification`, two lines) → `transfer` (direction, amount,
@@ -173,9 +173,11 @@ New package, no change to capture, OCR or the existing pushes.
   visible and short — one decimal at most, trailing zero dropped
   (11.3M, 900k, 50.4k, 742) — with the exact figure and "aUEC" in the
   tooltip. One pure formatter, tested.
-- **Settings → Logbook**: location history newest first (place name
-  from `game_place_codes`, else the code), counts of the other stored
-  kinds, "Bosun keeps 90 days", Delete logbook.
+- **Settings → Logbook**: the history newest first, 100 a page
+  (`useLogbookEvents(kind)`, an infinite query over time-then-id
+  order; `eventWords` puts each kind in words, place names from
+  `game_place_codes`, else the code), a filter by kind offering only
+  the kinds that hold something, counts of the stored kinds, "Bosun keeps 90 days", Delete logbook.
 - Privacy page and the desktop download page: what is read, sent and
   kept, in the consent question's words.
 - Tests in `web/tests/` for the api module, the chip and the section.
