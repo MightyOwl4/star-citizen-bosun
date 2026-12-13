@@ -61,6 +61,13 @@ ASSETS_SRC="${ROOT_DIR}/assets"
 if command -v cygpath >/dev/null 2>&1; then
   ASSETS_SRC="$(cygpath -w "${ASSETS_SRC}")"
 fi
+# the exe's own icon (Explorer, taskbar pin, shortcuts): the logo at
+# 16–256 px, made from docs/bosun-logo-1024.png. Absolute, because the
+# spec file lives under build/ and PyInstaller reads the path from there.
+ICON_SRC="${ROOT_DIR}/assets/bosun.ico"
+if command -v cygpath >/dev/null 2>&1; then
+  ICON_SRC="$(cygpath -w "${ICON_SRC}")"
+fi
 
 echo "[build-win] Running PyInstaller"
 cd "${ROOT_DIR}"
@@ -71,6 +78,7 @@ uv run --with "pyinstaller==6.22.3" pyinstaller \
   --onefile \
   --windowed \
   --name bosun \
+  --icon "${ICON_SRC}" \
   --distpath "${DIST_DIR}" \
   --workpath "${BUILD_ROOT}/build" \
   --specpath "${BUILD_ROOT}/spec" \
