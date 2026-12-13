@@ -50,9 +50,19 @@ def test_a_new_game_session_starts_over(tmp_path: Path) -> None:
 
 def test_a_quiet_log_settles_what_waited_for_an_error(tmp_path: Path) -> None:
     log = tmp_path / "Game.log"
-    write(log, L.LOGIN, L.COMMODITY_SELL)
-    f = LogFollower(log, SEED_CODES)
+    write(log, L.LOGIN, L.COMMODITY_SELL)  # sent at 03:06:19.056
+    now = {"at": "2026-11-09T03:06:20.000Z"}
+    f = LogFollower(log, SEED_CODES, clock=lambda: now["at"])
+    assert f.poll() == []  # an error line could still follow
+    now["at"] = "2026-11-09T03:06:25.000Z"
+    assert [e.kind for e in f.poll()] == ["commodity_trade"]
     assert f.poll() == []
+
+
+def test_a_log_gone_quiet_settles_even_with_a_clock_behind(tmp_path: Path) -> None:
+    log = tmp_path / "Game.log"
+    write(log, L.LOGIN, L.COMMODITY_SELL)
+    f = LogFollower(log, SEED_CODES, clock=lambda: "2026-11-09T03:06:19.500Z")
     out = []
     for _ in range(8):
         out.extend(f.poll())

@@ -113,6 +113,12 @@ CARRY = ("<2026-12-12T17:55:56.860Z> [Notice] <Inventory Mgmt Request Queued> Qu
          "Source[Drink_bottle_cruz_01_lux_a] amount[1] rank[amsyacrzcijvzn]. Target[NULL] "
          "amount[0] rank[]. Item[NONE] action[Carry]. RequestInProgress[0] CurrentProcess[] ")
 QUERY = MOVE.replace("Type[Move]", "Type[QueryInventory]")
+# what the game writes 8 ms after a purchase delivered to the backpack
+QUERY_WORN = ("<2026-11-03T19:07:47.577Z> [Notice] <Inventory Mgmt Request Queued> Queued "
+              "Request[12] Type[QueryInventory] for 'Pilot' [200000000001] Source "
+              "Inventory[400000000001:Container:0] Target Inventory[INVALID]. Source[NULL] "
+              "amount[0] rank[]. Target[NULL] amount[0] rank[]. Item[NONE] action[None]. "
+              "RequestInProgress[0] CurrentProcess[] ")
 
 RECEIVED = [
     "<2026-11-30T15:51:46.701Z> [Notice] <SHUDEvent_OnNotification> Added notification "

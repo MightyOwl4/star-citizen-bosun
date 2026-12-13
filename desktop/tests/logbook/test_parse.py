@@ -55,21 +55,43 @@ def test_cargo_left_counts_the_kiosk_tiles() -> None:
 
 def test_a_purchase_needs_its_success() -> None:
     p = parser()
-    assert p.feed(L.BUY) == []
-    (e,) = p.feed(L.BUY_OK)
+    assert run(p, L.BUY, L.BUY_OK) == []  # waits a moment for the destination
+    (e,) = p.settle()
     assert e.kind == "purchase" and e.at == "2026-11-03T19:07:46.832Z"
-    assert e.payload == {"shop": "SCShop_Cargo_Office", "price": 49, "quantity": 7,
-                         "item": "Drink_bottle_cruz_01_lux_a",
+    assert e.payload == {"shop": "SCShop_Cargo_Office", "total": 49, "quantity": 7,
+                         "item": "Drink_bottle_cruz_01_lux_a", "to": "local",
                          "item_uuid": "72b91153-5a3e-4d71-af5c-f6c57ea2891a"}
-    assert run(parser(), L.BUY, L.BUY_FAILED) == []
+    p = parser()
+    assert run(p, L.BUY, L.BUY_FAILED) == [] and p.settle() == []
     # a response with no request before it is nothing
-    assert run(parser(), L.BUY_OK) == []
+    p = parser()
+    assert run(p, L.BUY_OK) == [] and p.settle() == []
+
+
+def test_a_purchase_says_where_the_goods_went() -> None:
+    # the game re-queries a worn container at once: backpack or armour
+    (worn,) = run(parser(), L.BUY, L.BUY_OK, L.QUERY_WORN)
+    assert worn.payload["to"] == "worn"
+    # silence means the local inventory; a later listed line releases it
+    (local, _unstow) = run(parser(), L.BUY, L.BUY_OK, L.UNSTOW)
+    assert local.kind == "purchase" and local.payload["to"] == "local"
+    # a container query long after the purchase says nothing about it
+    p = parser()
+    late = L.QUERY_WORN.replace("19:07:47.577", "19:07:55.000")
+    (e,) = run(p, L.BUY, L.BUY_OK, late)
+    assert e.payload["to"] == "local"
+    # by the clock, without any further line
+    p = parser()
+    run(p, L.BUY, L.BUY_OK)
+    assert p.release_due("2026-11-03T19:07:48.000Z") == []
+    (e,) = p.release_due("2026-11-03T19:07:48.700Z")
+    assert e.payload["to"] == "local"
 
 
 def test_a_sale() -> None:
     (e,) = run(parser(), L.SELL, L.SELL_OK)
     assert e.kind == "sale" and e.payload["item"] == "behr_smg_ballistic_01"
-    assert e.payload["price"] == 168
+    assert e.payload["total"] == 168 and "to" not in e.payload
 
 
 def test_a_commodity_sale_stands_unless_an_error_follows() -> None:
@@ -180,6 +202,17 @@ def test_keys_are_stable_and_distinct() -> None:
     a2, = run(parser(), L.ARRIVE)
     b, = run(parser(), L.ARRIVE.replace("18:39:37.772", "18:39:37.773"))
     assert a1.key == a2.key != b.key and 8 <= len(a1.key) <= 80
+
+
+def test_a_purchase_keeps_the_key_the_first_release_gave_it() -> None:
+    old = Event("2026-12-13T01:23:39.677Z", "purchase", {
+        "shop": "SCShop_Cargo_Office", "price": 35, "quantity": 5,
+        "item": "Drink_bottle_cruz_01_lux_a",
+        "item_uuid": "72b91153-5a3e-4d71-af5c-f6c57ea2891a"})
+    new = Event(old.at, "purchase", {**{k: v for k, v in old.payload.items() if k != "price"},
+                                     "total": 35, "to": "worn"})
+    assert new.key == old.key
+    assert Event(old.at, "purchase", {**new.payload, "quantity": 6}).key != old.key
 
 
 def test_the_byte_prefilter_passes_listed_lines_only() -> None:

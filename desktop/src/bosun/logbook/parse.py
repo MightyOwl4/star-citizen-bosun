@@ -26,6 +26,10 @@ from datetime import datetime, timedelta
 # how long a commodity trade / refinery order waits for an error line
 # before it counts as done (a success writes nothing)
 SETTLE_S = 5.0
+# how long a purchase waits for the game to re-query a worn container:
+# it does so within milliseconds when the goods went to a backpack or
+# armour piece, and writes nothing when they went to the local inventory
+DESTINATION_S = 1.0
 
 
 @dataclass(frozen=True)
@@ -37,7 +41,14 @@ class Event:
     @property
     def key(self) -> str:
         """Stable for the same event read twice (live, then imported)."""
-        body = json.dumps(self.payload, sort_keys=True, separators=(",", ":"))
+        # The key is the event's identity, not its wording: it is built
+        # from the fields the first release sent, so a later build that
+        # reads the same line (and adds `to`, or calls the shop figure
+        # `total`) does not store the event a second time.
+        ident = {k: v for k, v in self.payload.items() if k != "to"}
+        if self.kind in ("purchase", "sale") and "total" in ident:
+            ident["price"] = ident.pop("total")
+        body = json.dumps(ident, sort_keys=True, separators=(",", ":"))
         return hashlib.sha1(f"{self.at}|{self.kind}|{body}".encode()).hexdigest()[:40]
 
 
@@ -104,6 +115,7 @@ class LogParser:
         self._called: set[str] = set()  # vehicle ids this player called; never sent
         self._pending_shop: dict[str, Event] = {}  # 'Buying' | 'Selling' → the request
         self._settling: list[Event] = []  # commodity trades / refinery orders in their window
+        self._bought: tuple[Event, str] | None = None  # a purchase and when the shop said yes
         self._transfer: tuple[str, str, str] | None = None  # at, direction, counterparty
         self._last_listing: tuple | None = None
         self._listing: Event | None = None
@@ -137,16 +149,33 @@ class LogParser:
         """Nothing more is coming for now (the log went quiet, or the
         file ended): what was waiting for an error line is done."""
         out, self._settling = self._settling, []
+        out.extend(self._purchase_to("local"))
         if self._listing is not None:
             out.append(self._listing)
             self._listing = None
         return out
 
+    def release_due(self, at: str) -> list[Event]:
+        """What has waited long enough as of `at` (the log's clock, or
+        the wall clock in UTC while following a live log)."""
+        return self._released(at)
+
+    def _purchase_to(self, where: str) -> list[Event]:
+        if self._bought is None:
+            return []
+        event, _ = self._bought
+        self._bought = None
+        return [Event(event.at, event.kind, {**event.payload, "to": where})]
+
     def _released(self, at: str) -> list[Event]:
-        if not self._settling and self._listing is None:
+        if not self._settling and self._listing is None and self._bought is None:
             return []
         now = _stamp(at)
-        out = [e for e in self._settling if now - _stamp(e.at) > timedelta(seconds=SETTLE_S)]
+        out: list[Event] = []
+        if self._bought is not None and (
+                now - _stamp(self._bought[1]) > timedelta(seconds=DESTINATION_S)):
+            out.extend(self._purchase_to("local"))
+        out += [e for e in self._settling if now - _stamp(e.at) > timedelta(seconds=SETTLE_S)]
         self._settling = [e for e in self._settling if e not in out]
         window = timedelta(seconds=SETTLE_S)
         if self._listing is not None and now - _stamp(self._listing.at) > window:
@@ -204,7 +233,9 @@ class LogParser:
         m = _SHOP.search(rest)
         if m:
             self._pending_shop[flow] = Event(at, kind, {
-                "shop": m.group(1), "price": round(float(m.group(2))),
+                # the figure is for the whole quantity (checked against the
+                # balance: 5 bottles, client_price 35, balance -35)
+                "shop": m.group(1), "total": round(float(m.group(2))),
                 "item_uuid": m.group(3), "item": m.group(4), "quantity": int(m.group(5)),
             })
         return []
@@ -220,7 +251,13 @@ class LogParser:
         if not m:
             return []
         pending = self._pending_shop.pop(m.group(2), None)
-        return [pending] if pending is not None and m.group(1) == "Success" else []
+        if pending is None or m.group(1) != "Success":
+            return []
+        if pending.kind != "purchase":
+            return [pending]
+        out = self._purchase_to("local")  # an earlier one still waiting
+        self._bought = (pending, at)
+        return out
 
     def _commodity_sell(self, at: str, rest: str) -> list[Event]:
         m = _COMMODITY_SELL.search(rest)
@@ -292,7 +329,16 @@ class LogParser:
 
     def _move(self, at: str, rest: str) -> list[Event]:
         m = _MOVE.search(rest)
-        if not m or m.group(1) not in _MOVE_TYPES:
+        if not m:
+            return []
+        if m.group(1) == "QueryInventory":
+            # right after a purchase the game re-queries the worn
+            # container the goods went into (backpack, armour piece)
+            if (self._bought is not None and m.group(2) == self.handle
+                    and _inventory(m.group(3))["kind"] == "container"):
+                return self._purchase_to("worn")
+            return []
+        if m.group(1) not in _MOVE_TYPES:
             return []
         if self.handle is None or m.group(2) != self.handle or m.group(5) in ("", "NULL"):
             return []

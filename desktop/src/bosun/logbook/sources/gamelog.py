@@ -11,6 +11,7 @@ second read harmless.
 from __future__ import annotations
 
 import os
+from datetime import UTC, datetime
 from pathlib import Path
 
 from bosun.logbook.parse import Event, LogParser, wanted
@@ -60,8 +61,11 @@ class LogFollower:
     last call. Never holds the file open between polls and never
     writes: the game owns the file."""
 
-    def __init__(self, path: Path, codes: dict[int, str] | None = None) -> None:
+    def __init__(self, path: Path, codes: dict[int, str] | None = None,
+                 clock=None) -> None:
         self.path = path
+        self._clock = clock or (
+            lambda: datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z")
         self._codes = dict(codes or {})
         self._offset = 0
         self._identity: tuple | None = None
@@ -104,6 +108,9 @@ class LogFollower:
             # quiet for a few polls: what waited for an error line is done
             if self._idle_polls == 6:
                 events = self.parser.settle()
+        # the log's stamps are UTC wall time: what waited long enough by
+        # the clock is done, whether or not another listed line came
+        events.extend(self.parser.release_due(self._clock()))
         if self.parser.learned:
             self.learned.update(self.parser.learned)
             self.parser.learned = {}
