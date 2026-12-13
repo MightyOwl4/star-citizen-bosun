@@ -18,15 +18,14 @@ import json
 import sqlite3
 from dataclasses import dataclass
 
-ROWS = 14
+ROWS = 21
 TICK_MS = 250  # is the game in front? where is its window?
 DATA_EVERY = 4  # ticks between reads of the store
-# Where it sits, on the GAME's window: a column against the right edge,
-# starting under the game's display info (which ends at ~28 % of the
-# height at r_displayinfo 3) and free to run to the bottom — the control
-# hints stop short of this column. Each entry takes two lines, so the
-# column stays narrow.
-TOP_AT = 0.30
+# Where it sits, on the GAME's window: a column in the bottom-right
+# corner, its bottom edge a margin above the window's, growing upward
+# as entries come in. The control hints stop short of this column and
+# the game's display info ends at ~28 % of the height, well above a
+# full column. Each entry takes two lines, so the column stays narrow.
 MARGIN_PX = 12
 COLS = 76  # characters per line
 INDENT = "         "  # under the time stamp
@@ -163,12 +162,10 @@ def render(head: str, body: list[Line]) -> str:
 
 def corner(rect: tuple[int, int, int, int], w: int, h: int) -> tuple[int, int]:
     """Top-left of a w×h block on the game window `rect` (x, y, width,
-    height): right edge a margin in, top at TOP_AT of the height —
-    pulled up when it would run off the bottom, never above the top."""
+    height): right and bottom edges a margin in, never above the top
+    or left of the window."""
     x0, y0, rw, rh = rect
-    x = x0 + rw - w - MARGIN_PX
-    y = min(y0 + int(rh * TOP_AT), y0 + rh - h - MARGIN_PX)
-    return max(x0, x), max(y0, y)
+    return (max(x0, x0 + rw - w - MARGIN_PX), max(y0, y0 + rh - h - MARGIN_PX))
 
 
 def game_rect() -> tuple[int, int, int, int] | None:

@@ -119,11 +119,10 @@ ties, the capture behaves as before.
 
 **Event overlay** (tray menu → *Event overlay*): a debug readout in
 the manner of the game's `r_displayinfo` — where the log says you are
-and what that code means, the telemetry state, and the last 14 things
+and what that code means, the telemetry state, and the last 21 things
 Bosun captured (logbook events and screen captures) with their state:
-sent, waiting, refused, local. It is a narrow column against the right
-edge of the GAME's window, under the game's own display info, two lines
-per entry, and it is shown only while the game is the window in front
+sent, waiting, refused, local. It is a narrow column in the bottom-right
+corner of the GAME's window, growing upward, two lines per entry, and it is shown only while the game is the window in front
 (alt-tab away and it goes; come back and it returns). A separate,
 click-through, always-on-top window of Bosun's own: nothing is drawn
 into the game, and all it asks Windows is which window is in front and

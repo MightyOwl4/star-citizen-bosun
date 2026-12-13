@@ -59,8 +59,8 @@ def test_header_and_rendering() -> None:
                        None, 3)
     assert "Some_Code (no location tied)" in h and "3 waiting" in h and "push: not signed in" in h
     assert overlay.header({}, None, None, 0).startswith("BOSUN  in flight / unknown")
-    # on the game's window: right edge a margin in, top under the display info
-    assert overlay.corner((0, 0, 5120, 2160), 700, 500) == (5120 - 700 - 12, 648)
+    # on the game's window: the bottom-right corner, a margin in
+    assert overlay.corner((0, 0, 5120, 2160), 700, 500) == (5120 - 700 - 12, 2160 - 500 - 12)
     assert overlay.corner((100, 50, 1000, 800), 300, 700) == (100 + 1000 - 300 - 12, 138)
     assert overlay.corner((100, 50, 200, 100), 300, 700) == (100, 50)
 
