@@ -118,13 +118,17 @@ showed that code (most hits win). In flight, or at a code nothing
 ties, the capture behaves as before.
 
 **Event overlay** (tray menu → *Event overlay*): a debug readout in
-the manner of the game's `r_displayinfo`, top-left — where the log
-says you are and what that code means, the telemetry state, and the
-last 14 things Bosun captured (logbook events and screen captures)
-with their state: sent, waiting, refused, local. It is a separate,
-click-through, always-on-top window of Bosun's own; nothing is drawn
-into the game. Other players' handles are never shown on it. Visible
-over a windowed or borderless game only.
+the manner of the game's `r_displayinfo` — where the log says you are
+and what that code means, the telemetry state, and the last 14 things
+Bosun captured (logbook events and screen captures) with their state:
+sent, waiting, refused, local. It is a narrow column against the right
+edge of the GAME's window, under the game's own display info, two lines
+per entry, and it is shown only while the game is the window in front
+(alt-tab away and it goes; come back and it returns). A separate,
+click-through, always-on-top window of Bosun's own: nothing is drawn
+into the game, and all it asks Windows is which window is in front and
+where it is. Other players' handles are never shown on it. Visible over
+a windowed or borderless game only.
 
 - **`Game.log`** (`<install>\LIVE\Game.log`, found automatically or
   named in Settings): followed read-only, by polling. The game rewrites

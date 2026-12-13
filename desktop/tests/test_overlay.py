@@ -59,9 +59,29 @@ def test_header_and_rendering() -> None:
                        None, 3)
     assert "Some_Code (no location tied)" in h and "3 waiting" in h and "push: not signed in" in h
     assert overlay.header({}, None, None, 0).startswith("BOSUN  in flight / unknown")
-    # right edge a margin in, bottom at three quarters of the height, growing upward
-    assert overlay.corner(0, 0, 5120, 2160, 900, 300) == (5120 - 900 - 24, 1620 - 300)
-    assert overlay.corner(0, 0, 5120, 2160, 900, 500) == (4196, 1120)
-    assert overlay.corner(100, 50, 800, 600, 900, 700) == (100, 50)
+    # on the game's window: right edge a margin in, top under the display info
+    assert overlay.corner((0, 0, 5120, 2160), 700, 500) == (5120 - 700 - 12, 648)
+    assert overlay.corner((100, 50, 1000, 800), 300, 700) == (100 + 1000 - 300 - 12, 138)
+    assert overlay.corner((100, 50, 200, 100), 300, 700) == (100, 50)
+
+
+def test_an_entry_takes_two_narrow_lines() -> None:
+    body = [overlay.Line("09:49:42", "box scan", "local",
+                         "parsed · EVERUS HARBOR · 0 of 2 tiles of q860 hovered · 0 of 3 tiles "
+                         "of q960 hovered · and a tail that goes on well past the second line "
+                         "of the column so that it has to be cut somewhere"),
+            overlay.Line("10:16:38", "ship_called", "sent", "")]
+    head = overlay.header({"telemetry": "delivering", "push_error": "x" * 40},
+                          "Stanton1_Lorville", "LORVILLE", 0)
+    got = overlay.text_lines(head, body)
+    assert all(len(line) <= overlay.COLS for _mark, line in got)
+    assert [m for m, _ in got].count("head") == 2  # the header folds at a separator
+    entry = [line for mark, line in got if mark == "local"]
+    assert entry[0] == "09:49:42 box scan          local"
+    assert entry[1].startswith(overlay.INDENT + "parsed · EVERUS HARBOR")
+    assert len(entry) == 3 and entry[2].endswith("…")
+    assert [line for mark, line in got if mark == "sent"] == ["10:16:38 ship_called       sent"]
     html = overlay.render("BOSUN <x>", [overlay.Line("09:00:00", "purchase", "sent", "a & b")])
     assert "BOSUN &lt;x&gt;" in html and "a &amp; b" in html and "#7dff8a" in html
+    assert "Consolas" in html
+    assert overlay.game_rect() is None  # not on Windows here

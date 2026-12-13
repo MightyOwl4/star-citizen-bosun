@@ -19,14 +19,18 @@ import sqlite3
 from dataclasses import dataclass
 
 ROWS = 14
-POLL_MS = 1000
-# Where it sits: against the right edge, its BOTTOM at this share of the
-# screen's height. The game's display info fills the top-right corner
-# (down to ~30 % at r_displayinfo 3) and the control hints the
-# bottom-right one (from ~78 %); the band between is free. The block
-# grows upward as lines come in, so the bottom edge is the fixed one.
-BOTTOM_AT = 0.75
-MARGIN_PX = 24
+TICK_MS = 250  # is the game in front? where is its window?
+DATA_EVERY = 4  # ticks between reads of the store
+# Where it sits, on the GAME's window: a column against the right edge,
+# starting under the game's display info (which ends at ~28 % of the
+# height at r_displayinfo 3) and free to run to the bottom — the control
+# hints stop short of this column. Each entry takes two lines, so the
+# column stays narrow.
+TOP_AT = 0.30
+MARGIN_PX = 12
+COLS = 76  # characters per line
+INDENT = "         "  # under the time stamp
+GAME_TITLE = "Star Citizen"
 
 
 @dataclass(frozen=True)
@@ -114,38 +118,108 @@ def header(status: dict, here: str | None, place: str | None, unsent: int) -> st
 
 
 _COLOUR = {"sent": "#7dff8a", "waiting": "#ffd633", "refused": "#ff5c50", "local": "#7cc4ff"}
+FONT = "Consolas, 'Cascadia Mono', 'Courier New', monospace"
+
+
+def _fold(text: str, width: int, max_lines: int) -> list[str]:
+    import textwrap
+
+    out = textwrap.wrap(text, width) or []
+    if len(out) > max_lines:
+        out = out[:max_lines]
+        out[-1] = out[-1][:width - 1] + "…"
+    return out
+
+
+def text_lines(head: str, body: list[Line]) -> list[tuple[str, str]]:
+    """(state, line) pairs, none wider than COLS: the header folded at
+    its separators, then per entry the time, kind and state on one line
+    and what happened on the next, under the kind."""
+    out: list[tuple[str, str]] = []
+    row = ""
+    for bit in head.split("  |  "):
+        if row and len(row) + 5 + len(bit) > COLS:
+            out.append(("head", row))
+            row = INDENT + bit
+        else:
+            row = f"{row}  |  {bit}" if row else bit
+    out.append(("head", row))
+    for ln in body:
+        out.append((ln.mark, f"{ln.at} {ln.what:<17} {ln.mark}"))
+        out += [(ln.mark, INDENT + part) for part in _fold(ln.text, COLS - len(INDENT), 2)]
+    return [(mark, line[:COLS]) for mark, line in out]
 
 
 def render(head: str, body: list[Line]) -> str:
-    """Rich text for the label: fixed-width columns, a colour per state."""
+    """Rich text for the label: a colour per state."""
     from html import escape
 
-    rows = [f'<span style="color:#ffffff">{escape(head)}</span>']
-    for ln in body:
-        rows.append(f'<span style="color:{_COLOUR[ln.mark]}">{escape(ln.at)}  '
-                    f'{escape(ln.what):<17} {escape(ln.mark):<7}  {escape(ln.text)}</span>')
-    return "<pre style='margin:0'>" + "\n".join(rows) + "</pre>"
+    rows = [f'<span style="color:{_COLOUR.get(mark, "#ffffff")}">{escape(line)}</span>'
+            for mark, line in text_lines(head, body)]
+    return f"<pre style=\"margin:0; font-family:{FONT}\">" + "\n".join(rows) + "</pre>"
 
 
-def corner(sx: int, sy: int, sw: int, sh: int, w: int, h: int) -> tuple[int, int]:
-    """Top-left of a w×h block on a screen at (sx, sy) sized sw×sh:
-    right edge a margin in, bottom edge at BOTTOM_AT of the height,
-    never above the screen's top."""
-    x = sx + sw - w - MARGIN_PX
-    y = sy + int(sh * BOTTOM_AT) - h
-    return max(sx, x), max(sy, y)
+def corner(rect: tuple[int, int, int, int], w: int, h: int) -> tuple[int, int]:
+    """Top-left of a w×h block on the game window `rect` (x, y, width,
+    height): right edge a margin in, top at TOP_AT of the height —
+    pulled up when it would run off the bottom, never above the top."""
+    x0, y0, rw, rh = rect
+    x = x0 + rw - w - MARGIN_PX
+    y = min(y0 + int(rh * TOP_AT), y0 + rh - h - MARGIN_PX)
+    return max(x0, x), max(y0, y)
+
+
+def game_rect() -> tuple[int, int, int, int] | None:
+    """The game window's rectangle in physical pixels when the game is
+    the window in front, else None. Asks Windows which window is in
+    front and for its title and position — nothing of the game itself
+    is opened or read. Elsewhere than Windows: None."""
+    import os
+
+    if os.name != "nt":
+        return None
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.windll.user32
+    hwnd = user32.GetForegroundWindow()
+    if not hwnd:
+        return None
+    title = ctypes.create_unicode_buffer(64)
+    user32.GetWindowTextW(hwnd, title, 64)
+    if title.value.strip() != GAME_TITLE:
+        return None
+    r = wintypes.RECT()
+    if not user32.GetWindowRect(hwnd, ctypes.byref(r)):
+        return None
+    return r.left, r.top, r.right - r.left, r.bottom - r.top
 
 
 class Overlay:
-    """The window. `snapshot()` supplies (header, lines) once a second."""
+    """The window. `snapshot()` supplies (header, lines). It is shown
+    only while the game is the window in front, on the game's window;
+    `locate` (physical-pixel rect or None) is replaceable for tests."""
 
-    def __init__(self, snapshot) -> None:
+    def __init__(self, snapshot, locate=game_rect) -> None:
         from PyQt6.QtCore import Qt, QTimer
-        from PyQt6.QtGui import QFont, QGuiApplication
+        from PyQt6.QtGui import QColor, QFont, QGuiApplication, QPainter
         from PyQt6.QtWidgets import QLabel
 
+        class Panel(QLabel):
+            # a stylesheet background does not paint on a translucent
+            # top-level window: fill it by hand
+            def paintEvent(self, event) -> None:  # noqa: N802 — Qt's name
+                painter = QPainter(self)
+                painter.fillRect(self.rect(), QColor(0, 0, 0, 175))
+                painter.end()
+                super().paintEvent(event)
+
         self._snapshot = snapshot
-        label = QLabel()
+        self._locate = locate
+        self._screens = QGuiApplication.screens
+        self._wanted = False
+        self._ticks = 0
+        label = Panel()
         label.setWindowFlags(
             Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint
             | Qt.WindowType.Tool  # no taskbar entry, never takes focus
@@ -154,18 +228,15 @@ class Overlay:
         label.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         label.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
         label.setTextFormat(Qt.TextFormat.RichText)
+        label.setContentsMargins(10, 6, 10, 6)
         font = QFont("Consolas")
         font.setStyleHint(QFont.StyleHint.Monospace)
-        font.setPointSize(11)
-        font.setBold(True)
+        font.setPointSize(8)
         label.setFont(font)
-        # near-opaque: over a bright scene a see-through panel loses the text
-        label.setStyleSheet("QLabel { background: rgba(0, 0, 0, 215); padding: 8px 12px; }")
         self._label = label
-        self._screen = QGuiApplication.primaryScreen
         self._timer = QTimer()
-        self._timer.setInterval(POLL_MS)
-        self._timer.timeout.connect(self.refresh)
+        self._timer.setInterval(TICK_MS)
+        self._timer.timeout.connect(self.tick)
 
     def refresh(self) -> None:
         try:
@@ -174,22 +245,38 @@ class Overlay:
             head, body = f"BOSUN  overlay: {type(e).__name__}: {str(e)[:80]}", []
         self._label.setText(render(head, body))
         self._label.adjustSize()
-        self._place()
 
-    def _place(self) -> None:
-        screen = self._screen()
-        if screen is None:
+    def _logical(self, rect: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
+        """Windows answers in physical pixels, Qt places in scaled ones:
+        convert on the screen that holds the window's middle."""
+        cx, cy = rect[0] + rect[2] / 2, rect[1] + rect[3] / 2
+        for s in self._screens():
+            g, k = s.geometry(), s.devicePixelRatio()
+            if g.x() <= cx < g.x() + g.width() * k and g.y() <= cy < g.y() + g.height() * k:
+                return (int(g.x() + (rect[0] - g.x()) / k), int(g.y() + (rect[1] - g.y()) / k),
+                        int(rect[2] / k), int(rect[3] / k))
+        return rect
+
+    def tick(self) -> None:
+        rect = self._locate()
+        if rect is None:  # the game is not in front: get out of the way
+            if self._label.isVisible():
+                self._label.hide()
             return
-        # the whole screen, not the work area: the game covers the taskbar
-        g = screen.geometry()
-        x, y = corner(g.x(), g.y(), g.width(), g.height(),
-                      self._label.width(), self._label.height())
+        if not self._label.isVisible() or self._ticks % DATA_EVERY == 0:
+            self.refresh()
+        self._ticks += 1
+        x, y = corner(self._logical(rect), self._label.width(), self._label.height())
         self._label.move(x, y)
+        if not self._label.isVisible():
+            self._label.show()  # showing again also puts it back on top
+        self._label.raise_()
 
     def set_visible(self, on: bool) -> None:
+        self._wanted = on
         if on:
-            self.refresh()
-            self._label.show()
+            self._ticks = 0
+            self.tick()
             self._timer.start()
         else:
             self._timer.stop()
