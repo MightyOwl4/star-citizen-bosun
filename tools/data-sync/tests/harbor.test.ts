@@ -32,6 +32,9 @@ it('pace from the environment: nonsense falls back, never to zero', () => {
   expect(paceFromEnv({})).toEqual(DEFAULT_PACE);
   expect(paceFromEnv({ HARBOR_WATCH_MIN: '15', HARBOR_SYNC_HOURS: '2' })).toMatchObject({ watchMin: 15, syncHours: 2 });
   expect(paceFromEnv({ HARBOR_WATCH_MIN: '0', HARBOR_UEX_MIN: 'soon', HARBOR_SYNC_HOURS: '-1' })).toEqual(DEFAULT_PACE);
+  expect(DEFAULT_PACE.pruneHours).toBe(24);
+  expect(paceFromEnv({ HARBOR_PRUNE_HOURS: '6' }).pruneHours).toBe(6);
+  expect(paceFromEnv({ HARBOR_PRUNE_HOURS: '0' }).pruneHours).toBe(24);
 });
 
 it('notices: a release is said; a candidate only after an hour unconfirmed', () => {

@@ -112,3 +112,14 @@ describe('quantum topic keeps interdiction and OM camping apart', () => {
     expect(t).toContain('cooldown ends and the next target is locked');
   });
 });
+
+describe('power and shields redundancy', () => {
+  it('the power topic carries the several-plants rule with its source', () => {
+    expect(GUIDE_TOPICS.power).toContain('SEVERAL PLANTS DO NOT SUM');
+    expect(GUIDE_TOPICS.power).toContain('= 22, not 36');
+    expect(GUIDE_TOPICS.power).toContain('community-derived');
+  });
+  it('the shields topic says only two generators run', () => {
+    expect(GUIDE_TOPICS.shields).toContain('at most TWO shield generators');
+  });
+});

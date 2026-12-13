@@ -17,7 +17,7 @@ import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 def default_ledger_path() -> Path:
@@ -65,6 +65,25 @@ def _migrate(conn: sqlite3.Connection) -> None:
             "ALTER TABLE scan_events ADD COLUMN readers TEXT NOT NULL DEFAULT ''"
         )
         conn.execute("UPDATE schema_version SET version = 2")
+    if v < 3:
+        # the logbook (feature 056): what the game reported, kept here
+        # for ever; sent_at NULL = not yet with the account
+        conn.execute(
+            """
+            CREATE TABLE logbook_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                at TEXT NOT NULL,                -- the game's own UTC stamp
+                kind TEXT NOT NULL,
+                payload TEXT NOT NULL,           -- JSON
+                event_key TEXT NOT NULL UNIQUE,
+                source TEXT NOT NULL,            -- 'log' | 'telemetry' | 'import'
+                sent_at TEXT                     -- ISO stamp | 'rejected' | NULL
+            )
+            """
+        )
+        conn.execute("CREATE INDEX logbook_events_unsent ON logbook_events (sent_at, at)")
+        conn.execute("CREATE TABLE logbook_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+        conn.execute("UPDATE schema_version SET version = 3")
 
 
 def schema_version(conn: sqlite3.Connection) -> int:

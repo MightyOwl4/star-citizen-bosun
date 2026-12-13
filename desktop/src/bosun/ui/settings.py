@@ -12,8 +12,10 @@ from __future__ import annotations
 from pathlib import Path
 
 
-def show_settings_dialog(parent=None, path: Path | None = None) -> bool:
-    """Open the dialog; True when the settings were saved."""
+def show_settings_dialog(parent=None, path: Path | None = None, logbook=None) -> bool:
+    """Open the dialog; True when the settings were saved (or the
+    logbook was turned on or off from it). `logbook` is the running
+    LogbookService, if any — its state is shown, its import started."""
     from PyQt6.QtWidgets import (
         QCheckBox,
         QComboBox,
@@ -22,6 +24,7 @@ def show_settings_dialog(parent=None, path: Path | None = None) -> bool:
         QDoubleSpinBox,
         QFormLayout,
         QGroupBox,
+        QHBoxLayout,
         QLabel,
         QLineEdit,
         QSpinBox,
@@ -41,7 +44,7 @@ def show_settings_dialog(parent=None, path: Path | None = None) -> bool:
     path = path or config_path()
     dialog = QDialog(parent)
     dialog.setWindowTitle("Bosun settings")
-    dialog.setMinimumWidth(560)
+    dialog.setMinimumWidth(1080)
     outer = QVBoxLayout(dialog)
 
     try:
@@ -60,6 +63,16 @@ def show_settings_dialog(parent=None, path: Path | None = None) -> bool:
         outer.addWidget(buttons)
         dialog.exec()
         return False
+
+    # two columns: the long-standing groups left, the logbook right —
+    # one column no longer fits a 1080p screen
+    root = outer
+    columns = QHBoxLayout()
+    root.addLayout(columns)
+    outer = QVBoxLayout()
+    right = QVBoxLayout()
+    columns.addLayout(outer, 1)
+    columns.addLayout(right, 1)
 
     overridden = env_overrides()
     getters: dict = {}
@@ -171,16 +184,23 @@ def show_settings_dialog(parent=None, path: Path | None = None) -> bool:
     check(form, "Extended box-scan evidence", ("captures", "evidence"),
           tip="per-frame log and crops of shots that read no tooltip — for debugging")
 
+    # ---- logbook (feature 056) ---------------------------------------------
+    from bosun.ui.logbook import add_logbook_group
+
+    logbook_result = add_logbook_group(right, values, getters, hint, logbook, path)
+    right.addStretch(1)
+    outer.addStretch(1)
+
     problems_label = QLabel()
     problems_label.setWordWrap(True)
     problems_label.setStyleSheet("color: #d9534f;")
     problems_label.setVisible(False)
-    outer.addWidget(problems_label)
-    outer.addWidget(hint(f"Saved to {path}. Changes take effect when Bosun starts."))
+    root.addWidget(problems_label)
+    root.addWidget(hint(f"Saved to {path}. Changes take effect when Bosun starts."))
 
     buttons = QDialogButtonBox(
         QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
-    outer.addWidget(buttons)
+    root.addWidget(buttons)
 
     def on_save() -> None:
         # an overridden field is not ours to change: write back what the file had
@@ -198,5 +218,8 @@ def show_settings_dialog(parent=None, path: Path | None = None) -> bool:
         dialog.accept()
 
     buttons.accepted.connect(on_save)
-    buttons.rejected.connect(dialog.reject)
+    # the logbook's on/off is written the moment it is answered: a
+    # Cancel after it still means "restart to apply"
+    buttons.rejected.connect(
+        lambda: dialog.accept() if logbook_result["changed"] else dialog.reject())
     return dialog.exec() == QDialog.DialogCode.Accepted

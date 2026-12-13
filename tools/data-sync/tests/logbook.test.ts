@@ -1,0 +1,231 @@
+/**
+ * Integration tests for migration 00104 (056): the logbook — writes
+ * only through logbook_append, state moves forward only, a player
+ * reads and clears only their own, history is pruned at 90 days.
+ * Runs in its own isolated pg database, as the real roles.
+ */
+import { fileURLToPath } from 'node:url';
+import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
+import { applyMigrations, makePool } from '../src/db.ts';
+import { pruneLogbook } from '../src/logbook-prune.ts';
+
+const MIGRATIONS = fileURLToPath(new URL('../../../supabase/migrations', import.meta.url));
+const TEST_DB = 'bosun_logbook_test';
+const ANN = '00000000-0000-4000-8000-0000000056a1';
+const BOB = '00000000-0000-4000-8000-0000000056b2';
+
+let pool: ReturnType<typeof makePool>;
+
+beforeAll(async () => {
+  const adminUrl = process.env.DATABASE_URL;
+  if (!adminUrl) throw new Error('DATABASE_URL is not set');
+  const admin = makePool(adminUrl);
+  await admin.query(`drop database if exists ${TEST_DB} with (force)`);
+  await admin.query(`create database ${TEST_DB}`);
+  await admin.end();
+  pool = makePool(adminUrl.replace(/\/[^/]+$/, `/${TEST_DB}`));
+  await applyMigrations(pool, MIGRATIONS);
+  await pool.query('grant usage on schema auth to authenticated');
+  await pool.query(`insert into users (id, handle) values ($1, 'log-ann'), ($2, 'log-bob')`, [ANN, BOB]);
+});
+
+afterAll(async () => {
+  await pool.end();
+});
+
+beforeEach(async () => {
+  await pool.query('delete from logbook_events');
+  await pool.query('delete from logbook_state');
+});
+
+type Q = (sql: string, params?: unknown[]) => Promise<any>;
+
+async function as<T>(role: 'anon' | 'authenticated', uid: string | null, fn: (q: Q) => Promise<T>): Promise<T> {
+  const client = await pool.connect();
+  try {
+    await client.query('begin');
+    await client.query(`set local role ${role}`);
+    if (uid) await client.query(`select set_config('request.jwt.claim.sub', $1, true)`, [uid]);
+    const out = await fn((sql, params) => client.query(sql, params));
+    await client.query('commit');
+    return out;
+  } catch (e) {
+    await client.query('rollback');
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
+const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+const ev = (key: string, kind: string, at: string, payload: object = {}) => ({ key, kind, at, payload });
+const append = async (uid: string, events: object[]) =>
+  (await as('authenticated', uid, (q) => q(`select logbook_append($1::jsonb) as n`, [JSON.stringify(events)]))).rows[0].n as number;
+const stateOf = async (uid: string) =>
+  (await as('authenticated', uid, (q) => q(`select * from logbook_state`))).rows[0];
+
+it('takes a batch, and a resend adds nothing', async () => {
+  const batch = [
+    ev('evt-00000001', 'location', ago(30), { code: 'RR_P6_LEO', phase: 'arrived' }),
+    ev('evt-00000002', 'purchase', ago(20), { shop: 'SCShop_X', item: 'Mining_Gadget', quantity: 3, price: 57375 }),
+  ];
+  expect(await append(ANN, batch)).toBe(2);
+  expect(await append(ANN, batch)).toBe(0);
+  const rows = (await as('authenticated', ANN, (q) => q(`select kind from logbook_events order by occurred_at`))).rows;
+  expect(rows.map((r: any) => r.kind)).toEqual(['location', 'purchase']);
+});
+
+it('keeps the current location, balance and ship as state', async () => {
+  await append(ANN, [
+    ev('evt-00000001', 'location', ago(30), { code: 'RR_P6_LEO', phase: 'arrived' }),
+    ev('evt-00000002', 'balance', ago(29), { balance: 10062299 }),
+    ev('evt-00000003', 'ship_boarded', ago(28), { ship: 'RSI Zeus Mk II ES' }),
+  ]);
+  const s = await stateOf(ANN);
+  expect(s.location_code).toBe('RR_P6_LEO');
+  expect(s.location_left_at).toBeNull();
+  expect(Number(s.balance)).toBe(10062299);
+  expect(s.ship_name).toBe('RSI Zeus Mk II ES');
+  expect(s.ship_owner).toBeNull();
+});
+
+it('state moves forward only: an older event does not overwrite a newer one', async () => {
+  await append(ANN, [
+    ev('evt-00000010', 'location', ago(10), { code: 'Stanton1_Lorville', phase: 'arrived' }),
+    ev('evt-00000011', 'balance', ago(10), { balance: 500 }),
+  ]);
+  // an import of an older session arrives afterwards
+  await append(ANN, [
+    ev('evt-00000001', 'location', ago(600), { code: 'RR_P6_LEO', phase: 'arrived' }),
+    ev('evt-00000002', 'balance', ago(600), { balance: 9 }),
+    ev('evt-00000003', 'location', ago(590), { phase: 'left' }),
+  ]);
+  const s = await stateOf(ANN);
+  expect(s.location_code).toBe('Stanton1_Lorville');
+  expect(s.location_left_at).toBeNull();
+  expect(Number(s.balance)).toBe(500);
+});
+
+it('leaving marks the location as left; leaving a ship clears it; another owner is kept', async () => {
+  await append(ANN, [
+    ev('evt-00000001', 'location', ago(30), { code: 'RR_P6_LEO', phase: 'arrived' }),
+    ev('evt-00000002', 'ship_boarded', ago(29), { ship: 'Argo MOLE', owner: 'SomeFriend' }),
+  ]);
+  expect((await stateOf(ANN)).ship_owner).toBe('SomeFriend');
+  await append(ANN, [
+    ev('evt-00000003', 'location', ago(20), { phase: 'left' }),
+    ev('evt-00000004', 'ship_left', ago(5), { ship: 'Argo MOLE', owner: 'SomeFriend' }),
+  ]);
+  const s = await stateOf(ANN);
+  expect(s.location_code).toBe('RR_P6_LEO');
+  expect(s.location_left_at).not.toBeNull();
+  expect(s.ship_name).toBeNull();
+  expect(s.ship_owner).toBeNull();
+});
+
+it('refuses a kind off the list, a future event, one older than 90 days, an oversized batch or payload', async () => {
+  await expect(append(ANN, [ev('evt-00000001', 'party_joined', ago(1))])).rejects.toThrow();
+  await expect(append(ANN, [ev('evt-00000001', 'balance', new Date(Date.now() + 3_600_000).toISOString(), { balance: 1 })])).rejects.toThrow(/malformed/);
+  await expect(append(ANN, [ev('evt-00000001', 'balance', ago(91 * 24 * 60), { balance: 1 })])).rejects.toThrow(/malformed/);
+  const many = Array.from({ length: 501 }, (_, i) => ev(`evt-${String(i).padStart(8, '0')}`, 'cargo_left', ago(1), { tiles: 1 }));
+  await expect(append(ANN, many)).rejects.toThrow(/at most/);
+  await expect(append(ANN, [ev('evt-00000001', 'item_moved', ago(1), { blob: 'x'.repeat(20000) })])).rejects.toThrow();
+  expect((await pool.query('select count(*)::int as n from logbook_events')).rows[0].n).toBe(0);
+});
+
+it('a balance that is not a plain number is stored as an event but never becomes state', async () => {
+  await append(ANN, [ev('evt-00000001', 'balance', ago(1), { balance: 'lots' })]);
+  expect((await stateOf(ANN)).balance).toBeNull();
+});
+
+it('a player reads only their own logbook, and cannot write the tables directly', async () => {
+  await append(ANN, [ev('evt-00000001', 'transfer', ago(5), { direction: 'received', amount: 24000000, counterparty: 'Someone' })]);
+  await append(BOB, [ev('evt-00000001', 'balance', ago(5), { balance: 7 })]);
+  const annSees = (await as('authenticated', ANN, (q) => q(`select kind from logbook_events`))).rows;
+  expect(annSees.map((r: any) => r.kind)).toEqual(['transfer']);
+  expect((await as('authenticated', BOB, (q) => q(`select count(*)::int as n from logbook_state`))).rows[0].n).toBe(1);
+  await expect(
+    as('authenticated', ANN, (q) => q(`insert into logbook_events (user_id, occurred_at, kind, event_key) values ($1, now(), 'balance', 'planted-1')`, [ANN])),
+  ).rejects.toThrow(/permission denied/);
+  await expect(as('authenticated', ANN, (q) => q(`update logbook_state set balance = 1`))).rejects.toThrow(/permission denied/);
+  await expect(as('authenticated', ANN, (q) => q(`delete from logbook_events`))).rejects.toThrow(/permission denied/);
+});
+
+it('clear removes the caller’s history and state and nobody else’s', async () => {
+  await append(ANN, [ev('evt-00000001', 'balance', ago(5), { balance: 1 })]);
+  await append(BOB, [ev('evt-00000001', 'balance', ago(5), { balance: 2 })]);
+  await as('authenticated', ANN, (q) => q(`select logbook_clear()`));
+  expect((await pool.query(`select user_id from logbook_events`)).rows.map((r: any) => r.user_id)).toEqual([BOB]);
+  expect((await pool.query(`select user_id from logbook_state`)).rows.map((r: any) => r.user_id)).toEqual([BOB]);
+});
+
+it('anon can do nothing with it', async () => {
+  await expect(as('anon', null, (q) => q(`select logbook_append('[]'::jsonb)`))).rejects.toThrow(/permission denied/);
+  await expect(as('anon', null, (q) => q(`select logbook_clear()`))).rejects.toThrow(/permission denied/);
+  await expect(as('anon', null, (q) => q(`select logbook_prune(10)`))).rejects.toThrow(/permission denied/);
+  await expect(as('anon', null, (q) => q(`select * from logbook_events`))).rejects.toThrow(/permission denied/);
+  // the place names are game data
+  expect((await as('anon', null, (q) => q(`select name from game_place_codes where code = 'RR_P6_LEO'`))).rows[0].name).toBe('Ruin Station');
+});
+
+it('no signed-in player can prune; the prune takes only what is older than 90 days, in batches', async () => {
+  await expect(as('authenticated', ANN, (q) => q(`select logbook_prune(10)`))).rejects.toThrow(/permission denied/);
+  await append(ANN, [ev('evt-00000001', 'balance', ago(5), { balance: 1 })]);
+  // aged rows cannot come through the door (it refuses them): plant as owner
+  await pool.query(
+    `insert into logbook_events (user_id, occurred_at, kind, event_key)
+     select $1, now() - interval '100 days' - (g || ' minutes')::interval, 'cargo_left', 'old-' || lpad(g::text, 6, '0')
+     from generate_series(1, 25) g`,
+    [ANN],
+  );
+  expect((await pool.query(`select logbook_prune(10) as n`)).rows[0].n).toBe(10);
+  expect((await pool.query(`select logbook_prune(10) as n`)).rows[0].n).toBe(10);
+  expect((await pool.query(`select logbook_prune(10) as n`)).rows[0].n).toBe(5);
+  expect((await pool.query(`select logbook_prune(10) as n`)).rows[0].n).toBe(0);
+  expect((await pool.query(`select count(*)::int as n from logbook_events`)).rows[0].n).toBe(1);
+  expect((await stateOf(ANN)).balance).not.toBeNull();
+});
+
+it('deleting the account takes the logbook with it', async () => {
+  const GONE = '00000000-0000-4000-8000-0000000056c3';
+  await pool.query(`insert into users (id, handle) values ($1, 'log-gone')`, [GONE]);
+  await append(GONE, [ev('evt-00000001', 'balance', ago(5), { balance: 1 })]);
+  await pool.query(`delete from users where id = $1`, [GONE]);
+  expect((await pool.query(`select count(*)::int as n from logbook_events where user_id = $1`, [GONE])).rows[0].n).toBe(0);
+  expect((await pool.query(`select count(*)::int as n from logbook_state where user_id = $1`, [GONE])).rows[0].n).toBe(0);
+});
+
+it('the box loop prunes in batches until nothing is left, and stops at its ceiling', async () => {
+  const plant = (n: number) =>
+    pool.query(
+      `insert into logbook_events (user_id, occurred_at, kind, event_key)
+       select $1, now() - interval '100 days' - (g || ' minutes')::interval, 'cargo_left', 'box-' || lpad(g::text, 6, '0')
+       from generate_series(1, $2::int) g`,
+      [ANN, n],
+    );
+  await append(ANN, [ev('evt-00000001', 'balance', ago(5), { balance: 1 })]);
+  await plant(25);
+  expect(await pruneLogbook(pool, 10)).toEqual({ deleted: 25, batches: 4, capped: false });
+  expect(await pruneLogbook(pool, 10)).toEqual({ deleted: 0, batches: 1, capped: false });
+  await plant(25);
+  expect(await pruneLogbook(pool, 10, 2)).toEqual({ deleted: 20, batches: 2, capped: true });
+  expect((await pool.query(`select count(*)::int as n from logbook_events where kind = 'balance'`)).rows[0].n).toBe(1);
+});
+
+it('the sync role can prune and can read nothing', async () => {
+  await pool.query(`do $$ begin if not exists (select 1 from pg_roles where rolname = 'bosun_sync_t') then create role bosun_sync_t bypassrls; end if; end $$`);
+  await pool.query(`grant usage on schema public to bosun_sync_t; grant execute on function logbook_prune (integer) to bosun_sync_t`);
+  const client = await pool.connect();
+  try {
+    await client.query('begin');
+    await client.query('set local role bosun_sync_t');
+    expect((await client.query('select logbook_prune(10) as n')).rows[0].n).toBe(0);
+    await client.query('savepoint s');
+    await expect(client.query('select * from logbook_events')).rejects.toThrow(/permission denied/);
+    await client.query('rollback to s');
+    await expect(client.query('select * from logbook_state')).rejects.toThrow(/permission denied/);
+  } finally {
+    await client.query('rollback');
+    client.release();
+  }
+});

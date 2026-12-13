@@ -101,6 +101,61 @@ bring the vision helper up, so the model need not be started by hand:
 
 The command runs with your own rights, as if typed in a terminal.
 
+## Logbook (feature 056)
+
+With the player's agreement Bosun reads two things the game itself
+publishes and keeps a logbook from them — locally for ever, and in the
+player's account for 90 days:
+
+- **`Game.log`** (`<install>\LIVE\Game.log`, found automatically or
+  named in Settings): followed read-only, by polling. The game rewrites
+  it on every launch; old sessions sit in `logbackups` and can be
+  imported.
+- **The local telemetry stream** (gRPC on `127.0.0.1:2942`): present
+  only when the Windows user environment variable
+  `GRPC_CLIENT_SERVER_ENABLED=true` was set before the game started.
+  One figure is read from it — the aUEC balance. Settings shows
+  whether the variable is set and can write it (HKCU only, after a
+  question; restart the launcher and the game afterwards).
+
+Both are passive reads of what the game writes or serves by itself: no
+game memory, no injection, no game file touched, no input.
+
+**Consent.** One question at start, before either source is opened;
+closing it is No. The answer lives in `config.json`
+(`"logbook": {"consent": …}` — `0` never asked, `-1` declined, `N` the
+version of the event list agreed to; a longer list asks again). Two
+switches choose the groups: *location, balance and ships* and
+*inventory movements, purchases and transfers*. A group that is off is
+dropped when read, never stored.
+
+**What is read.** `logbook/parse.py` is an allow-list: a log line is
+looked at only as far as its tag, and a tag that is not listed ends it
+there. Other players fill the log — none of that is on the list. The
+two named exceptions are the counterparty of an aUEC transfer and the
+owner of a ship the player boards. The player's own handle is used to
+tell "mine" from "not mine" and is never sent.
+
+| Event | From |
+| --- | --- |
+| `location` (arrived / left, the game's location code) | `Update Inventory Location`, `RequestLocationInventory` |
+| `balance` | telemetry |
+| `ship_boarded` / `ship_left` | the ship-channel notice |
+| `ship_called` / `ship_stored` | `SetVehicleSpawningInformations`, the stow line of a ship called this session |
+| `item_moved` | `Inventory Mgmt Request Queued` |
+| `cargo_left` | the freight elevator's `FillUnstowRequest`; `stacks_loaded` counts the kiosk's `MoveItemStack Success` lines at the same place in the ten minutes before (a box filled, then sent up — a count, never which items) |
+| `purchase` / `sale` | the shop request with its `Success` response; `total` is for the whole quantity; a purchase says `to`: `worn` when the game re-queries a worn container within a second, else `local` |
+| `commodity_trade` / `refinery_order` | the request, unless an error line follows within 5 s |
+| `transfer` | the HUD notice of aUEC sent or received |
+| `commodity_listing` | the box sizes a commodity terminal listed |
+
+**Where it lives.** `logbook_events` and `logbook_kv` in
+`~/.bosun/ledger.sqlite`; sent through the `logbook_append` RPC as the
+signed-in player, every 30 s and at once on a location or balance
+change. Signed out or offline, events wait. "Clear local logbook" in
+Settings empties the local tables; the account's copy is deleted on the
+website (Settings → Logbook).
+
 ## Tesseract (optional second opinion on digits)
 
 `tesseract` is looked for on the PATH and then in

@@ -54,6 +54,19 @@ class Startup:
 
 
 @dataclass(frozen=True)
+class Logbook:
+    """Feature 056. `consent`: 0 = never asked, -1 = declined, N = the
+    version of the event list the player agreed to (asked again when
+    the list grows). Nothing is read while it is below the current
+    version."""
+
+    consent: int = 0
+    location_balance: bool = True
+    inventory_purchases: bool = True
+    game_log_path: str = ""  # empty = found in the usual install places
+
+
+@dataclass(frozen=True)
 class Config:
     supabase_url: str = ""
     supabase_key: str = ""
@@ -78,6 +91,7 @@ class Config:
     providers: tuple[Provider, ...] = field(default_factory=tuple)
     helper: Helper = field(default_factory=Helper)
     startup: Startup = field(default_factory=Startup)
+    logbook: Logbook = field(default_factory=Logbook)
     captures_keep: int = 200  # retained captures (feature 041); 0 keeps none
     # extended box-scan evidence (042): a per-frame log in the sidecar and
     # the finder window of every shot that read no tooltip, kept as crops.
@@ -150,6 +164,17 @@ def load_config(path: Path | None = None) -> Config:
     st = data.get("startup", {}) or {}
     startup = Startup(command=str(st.get("command") or "").strip(),
                       wait_s=max(1.0, float(st.get("wait_s", Startup.wait_s))))
+    lb = data.get("logbook", {}) or {}
+    try:
+        consent = int(lb.get("consent", 0))
+    except (TypeError, ValueError):
+        consent = 0
+    logbook = Logbook(
+        consent=consent,
+        location_balance=bool(lb.get("location_balance", True)),
+        inventory_purchases=bool(lb.get("inventory_purchases", True)),
+        game_log_path=str(lb.get("game_log_path") or "").strip(),
+    )
     return Config(
         # env > config.json > the defaults stamped into a release build
         supabase_url=(os.environ.get("BOSUN_SUPABASE_URL") or data.get("supabase_url")
@@ -176,6 +201,7 @@ def load_config(path: Path | None = None) -> Config:
         providers=tuple(providers),
         helper=helper,
         startup=startup,
+        logbook=logbook,
         captures_keep=max(0, int(captures.get("keep", 200))),
         captures_evidence=(os.environ["BOSUN_EVIDENCE"] not in ("", "0", "false", "no")
                            if "BOSUN_EVIDENCE" in os.environ
@@ -206,6 +232,10 @@ SETTINGS: dict[SettingKey, object] = {
     ("sweep", "page_key"): Config.page_key,
     ("captures", "keep"): Config.captures_keep,
     ("captures", "evidence"): Config.captures_evidence,
+    ("logbook", "consent"): Logbook.consent,
+    ("logbook", "location_balance"): Logbook.location_balance,
+    ("logbook", "inventory_purchases"): Logbook.inventory_purchases,
+    ("logbook", "game_log_path"): Logbook.game_log_path,
 }
 
 SWEEP_MODES = ("snap", "dwell", "hold")
@@ -331,4 +361,8 @@ def settings_problems(values: dict[SettingKey, object]) -> list[str]:
         v = values.get(k)
         if isinstance(v, bool) or not isinstance(v, (int, float)) or v < low:
             problems.append(f"{label} must be a number of at least {low}")
+    log_path = str(values.get(("logbook", "game_log_path"), "") or "").strip()
+    if log_path and not Path(log_path).exists():
+        problems.append(f"game log: {log_path} does not exist — leave it empty and Bosun "
+                        "finds it")
     return problems

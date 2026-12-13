@@ -298,7 +298,27 @@ delivered, signature per cooling delivered — not in isolation.`,
   crafted_at_q<N> and craft_outcome give the number; never estimate
   it as a percentage.
 - More output generally comes with more EM. Compare plants on pips
-  AND em_signature together.`,
+  AND em_signature together.
+
+SEVERAL PLANTS DO NOT SUM. A ship with n plants running gets
+  total = for each plant: round(output / n) + size × (n − 1)
+Two size-2 plants of 18 give 9 + 2 and 9 + 2 = 22, not 36. Two of 20
+give 24. Two size-3 plants of 23 or of 24 both give 30. Two size-4
+plants of 29 give 38. Two size-2 plants of 21 give 26 (10.5 rounds
+up). One plant alone gives its full output.
+What follows:
+- A second plant is mostly REDUNDANCY, a few pips on top. Never weigh
+  a hull by plants × output; ship_ports gives the stock total.
+- On a two-plant hull, +2 output on BOTH plants is +2 pips for the
+  ship, and +1 on one plant may round away to nothing. Work the rule
+  with the crafted numbers before promising a gain.
+- Lose one of two plants and the survivor gives its full output: an
+  18 + 18 ship drops from 22 to 18, not to 11.
+- Source: the Star Citizen Wiki's data dumper (community-derived, not
+  a CIG statement); it matches the wiki's ship totals and two
+  in-game readings. Bosun has no reading for hulls with three or
+  more plants — say so there.
+- Coolers are different: their cooling simply adds up.`,
 
   shields: `Shields — what a shield stops.
 
@@ -320,7 +340,21 @@ What differs per shield:
 - integrity: the generator's own health as a component.
 
 A big pool with a long delay and a smaller pool with a short delay
-suit different fights — ask how the player fights; do not assume.`,
+suit different fights — ask how the player fights; do not assume.
+
+SPARE GENERATORS. A ship runs at most TWO shield generators at a
+time, however many ports it has (the limit is in the ship's game
+data; it is 2 on every hull Bosun checked, fighters to capitals).
+- A hull with four or six generators has the pool of two. The others
+  are spares: when a running one is destroyed the next takes over
+  (community testing since 4.5; the takeover timing is not known to
+  Bosun).
+- So more shield ports mean staying power under component damage,
+  not a bigger pool. Never multiply shield_strength by the port
+  count beyond two; ship_ports says how many are installed and how
+  many run.
+- Power plants are NOT spares in this sense — all of them run, but
+  their output does not sum: guide("power").`,
 
   armor: `Armor — what the hull stops.
 

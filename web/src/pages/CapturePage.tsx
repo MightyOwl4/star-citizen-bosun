@@ -334,13 +334,39 @@ export function CapturePage() {
         screenshots to the Discord.
       </p>
 
+      <h2>Logbook</h2>
+      <p>
+        The game writes a log file as it runs, and can publish a local
+        telemetry stream. If you agree — Bosun asks once at start, before
+        reading either, and no answer is No — the companion follows both
+        and keeps a logbook in your account: where you are, your aUEC
+        balance, ships boarded and called, items and cargo moved, shop
+        purchases and sales, commodity trades, refinery orders, and aUEC
+        you sent or received. The website shows your current location
+        and balance in the header; the rest is stored for you.
+      </p>
+      <p>
+        The log is full of other players, and none of that is read: a
+        line is looked at only as far as its type, and a type that is not
+        on the list ends it there. Two things about other people are
+        kept, because the event is yours: the handle on the other side
+        of an aUEC transfer, and the owner of a ship you board. The log
+        and the stream themselves never leave your machine. Two switches
+        in the companion&rsquo;s Settings choose what is kept, past
+        sessions can be imported from the logs the game keeps, and the
+        logbook can be turned off there at any time. Telemetry needs a
+        Windows setting the game looks for; Settings shows whether it is
+        on and can set it for you, after asking.
+      </p>
+
       <h2>What it will never do</h2>
       <p>
         No memory reading, no injection, no hooks, no input automation —
-        nothing that touches the game process. Capture is a passive
-        screenshot of what&rsquo;s already on your screen, processed
-        locally on your CPU. Built to be boringly, demonstrably
-        EULA-friendly.
+        nothing that touches the game process, and no game file is ever
+        changed. Capture is a passive screenshot of what&rsquo;s already
+        on your screen, processed locally on your CPU; the logbook reads
+        only what the game itself writes out. Built to be boringly,
+        demonstrably EULA-friendly.
       </p>
 
       <h2 id="get-it">Get it</h2>

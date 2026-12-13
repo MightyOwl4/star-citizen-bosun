@@ -19,7 +19,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     from collections import deque
     from pathlib import Path
 
-    from PyQt6.QtCore import QObject, Qt, pyqtSignal, qInstallMessageHandler
+    from PyQt6.QtCore import QObject, Qt, QTimer, pyqtSignal, qInstallMessageHandler
     from PyQt6.QtWidgets import (
         QApplication,
         QCheckBox,
@@ -55,6 +55,8 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         retain_result,
     )
     from bosun.ledger.db import connect, default_ledger_path, log_scan, recent_scans
+    from bosun.logbook import consent as logbook_consent
+    from bosun.logbook.service import LogbookService
     from bosun.startup import ALREADY_UP, OFF, RUNNING, bring_up
     from bosun.state import (
         hide_startup_skipped,
@@ -256,8 +258,51 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     # ---- settings (feature 049): the dialog over config.json ---------
     restart = {"wanted": False}
 
+    # ---- logbook (feature 056) ---------------------------------------
+    # Built only with the player's agreement on file: without it no
+    # log is opened and no telemetry socket is tried.
+    logbook: dict = {"service": None}
+
+    def logbook_client():
+        tokens = get_valid_tokens(config.supabase_url, config.supabase_key)
+        if tokens is None:
+            return None
+        return rest_client(config.supabase_url, config.supabase_key, tokens.access_token,
+                           prefer="return=representation")
+
+    def start_logbook(consent_value: int):
+        kinds = logbook_consent.enabled_kinds(
+            consent_value, config.logbook.location_balance, config.logbook.inventory_purchases)
+        if not kinds:
+            return None
+        service = LogbookService(default_ledger_path(), kinds,
+                                 game_log_path=config.logbook.game_log_path,
+                                 client_factory=logbook_client)
+        service.start()
+        logbook["service"] = service
+        app.aboutToQuit.connect(service.stop)
+        log.info("logbook on: %d event kinds", len(kinds))
+        return service
+
+    def ask_logbook_consent() -> None:
+        """The one question, once, after the window is up."""
+        from bosun.ui.logbook import ask_consent, ask_import
+
+        agreed = ask_consent(window)
+        try:
+            value = logbook_consent.record_answer(agreed)
+        except (OSError, ValueError) as e:
+            log.info("logbook answer not saved: %s", e)
+            return
+        log.info("logbook consent: %s", "agreed" if agreed else "declined")
+        if not agreed:
+            return
+        service = start_logbook(value)
+        if service is not None and ask_import(window):
+            service.start_import()
+
     def open_settings() -> None:
-        if not show_settings_dialog(window):
+        if not show_settings_dialog(window, logbook=logbook["service"]):
             return
         ask = QMessageBox.question(
             window, "Bosun — settings saved",
@@ -991,6 +1036,10 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     app.setQuitOnLastWindowClosed(False)
     window.show()
     log.info("window up — armed on %s", config.hotkey)
+    if logbook_consent.must_ask(config.logbook.consent):
+        QTimer.singleShot(600, ask_logbook_consent)
+    else:
+        start_logbook(config.logbook.consent)
     exit_code = app.exec()
     tray.hide()
     if restart["wanted"]:

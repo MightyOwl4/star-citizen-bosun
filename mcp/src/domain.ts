@@ -174,3 +174,24 @@ export function evidenceLine(e: EstimateRow): string {
     ` · ${e.n_storefront} storefront · ${e.n_sold_out} sold-out · ${other} other ignored`
   );
 }
+
+/**
+ * Pips a ship gets from ALL its power plants running together. Plants do
+ * not sum: each gives its output divided by the number of plants
+ * (rounded), plus its size for every OTHER plant on board.
+ *   total = Σ round(output_i / n) + (n − 1) · Σ size_i
+ * Source: the Star Citizen Wiki's data dumper (octfx/ScDataDumper,
+ * EmissionAggregator) — community-derived, checked against the wiki's
+ * ship totals for 2-plant hulls of size 2, 3 and 4 and two in-game reads.
+ * One plant alone gives its full output.
+ */
+export const MAX_ACTIVE_SHIELDS = 2;
+
+export function combinedPower(plants: readonly { output: number; size: number }[]): number | null {
+  const live = plants.filter((p) => p.output > 0);
+  const n = live.length;
+  if (n === 0) return null;
+  let total = 0;
+  for (const p of live) total += Math.round(p.output / n) + (n - 1) * p.size;
+  return total;
+}

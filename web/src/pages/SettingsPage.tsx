@@ -17,6 +17,7 @@ import { type FontScale } from '@/lib/preferences';
 import { PatchCycleLine } from '@/components/PatchCycleLine/PatchCycleLine';
 import { PatchRollDialog } from '@/pages/PatchRollDialog';
 import { ConnectionsSection } from '@/pages/ConnectionsSection';
+import { LogbookSection } from '@/pages/LogbookSection';
 import styles from './SettingsPage.module.scss';
 
 const PROVIDER_LABEL: Record<string, string> = {
@@ -25,13 +26,14 @@ const PROVIDER_LABEL: Record<string, string> = {
   email: 'E-mail',
 };
 
-const TABS = ['account', 'preferences', 'integrations', 'connections'] as const;
+const TABS = ['account', 'preferences', 'integrations', 'connections', 'logbook'] as const;
 type Tab = (typeof TABS)[number];
 const TAB_LABEL: Record<Tab, string> = {
   account: 'Account',
   preferences: 'Preferences',
   integrations: 'Integrations',
   connections: 'Connections',
+  logbook: 'Logbook',
 };
 
 export function SettingsPage() {
@@ -241,6 +243,8 @@ export function SettingsPage() {
       )}
 
       {tab === 'connections' && <ConnectionsSection />}
+
+      {tab === 'logbook' && <LogbookSection />}
 
       {tab === 'account' && (
       <>
