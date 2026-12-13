@@ -15,9 +15,8 @@
 - [ ] T5 `TradeDialog` `prefill` prop (sell, then buy); the existing
       dialog tests untouched and green; a new test for the prefill.
 - [ ] T6 Quality hint wired into the prefill with its "suggested"
-      mark: only quality held → the one that covers the quantity →
-      the price rule (only if `terminal_commodity_prices` proves fine
-      enough — otherwise recorded here as dropped, spec amended).
+      mark: only quality held → the one that covers the quantity.
+      (No price rule: a terminal pays the same for every quality.)
 - [ ] T7 "Sold but not in stock here" paths in the dialog, including
       recording the trade without drawing stock.
 - [ ] T8 `PendingActionsChip` + panel in the header; Trade page link;

@@ -11,9 +11,8 @@ already sent (056).
 - The logbook holds 19 commodity trades since 2026-11-09, all sales;
   no purchase has been seen live yet (the buy side is built from the
   parser's fixture shape: `scu`, `unit_price_cscu`, `total`).
-- `terminal_commodity_prices` carries a `quality` column, so the
-  price-based quality hint is possible; whether its rows are fine
-  enough to single out one held quality is settled in T6.
+- A terminal's price does not depend on quality (owner, 2026-12-13),
+  so the unit price cannot hint at it — no price rule.
 - `game_place_codes.location_slug` ties a place code to a location.
 
 ## Design
@@ -64,12 +63,10 @@ makes: saving a trade, dismissing an action.
   material, quantity equal (to 0.01 SCU), `traded_at` within 24 h,
   line amount within 5 % of the total. `resolve(actions, trades)`
   assigns greedily, oldest first, each trade used once.
-- `qualityHint(action, stock, prices)` → `{ quality, why, candidates }`:
+- `qualityHint(action, stock)` → `{ quality, why, candidates }`:
   stock within reach summed per quality; (1) one quality held → it,
   `why: 'only'`; (2) exactly one quality with quantity ≥ the sale →
-  it, `why: 'covers'`; (3) among those that cover it, exactly one
-  whose terminal price equals the unit price → it, `why: 'price'`;
-  (4) else `quality: null`, `candidates` = the covering qualities
+  it, `why: 'covers'`; (3) else `quality: null`, `candidates` = the covering qualities
   first. Nothing within reach covers it → the same over all stock,
   flagged `elsewhere`. The dialog shows "suggested" beside a
   prefilled quality, with the reason as its tooltip.

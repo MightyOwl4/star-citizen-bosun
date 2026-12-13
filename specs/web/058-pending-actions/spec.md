@@ -53,10 +53,12 @@ pending action, unless the ledger already holds that trade (see
   1. only one quality is held → that one;
   2. exactly one held quality has at least the quantity sold → that
      one;
-  3. several could cover it, but the unit price matches exactly one
-     of them at that terminal → that one;
-  4. otherwise nothing is filled, and the pick offers the qualities
+  3. otherwise nothing is filled, and the pick offers the qualities
      that could cover the sale first.
+  The price is no help: a commodity terminal pays the same per SCU
+  whatever the quality (Lorville pays 140,400 for Stileron at q330,
+  q800 and q1000 alike — owner, 2026-12-13), which is also why good
+  quality goes to the player market instead.
   A filled-in quality is marked **suggested** beside the field — it
   is an inference, the player's save confirms it — and stays editable.
   When nothing within reach could cover the sale, the same rules are
@@ -123,7 +125,8 @@ notification. The same list is reachable from the Trade section.
 
 ## Known limits (accepted for v1)
 
-- **Quality is an inference or the player's word.** The rules above
+- **Quality is an inference or the player's word.** A terminal's
+  price says nothing about it. The rules above
   read Bosun's record of the stock, which can lag the game; a
   suggested quality is marked as such, never presented as read.
 - **Partial boxes: unmeasured.** Whether the sale line's quantity is

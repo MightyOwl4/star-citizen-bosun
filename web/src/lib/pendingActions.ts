@@ -130,7 +130,7 @@ export interface QualityHint {
   /** filled only when the stock singles one quality out */
   quality: number | null;
   /** why it was filled — shown beside the "suggested" mark */
-  why: 'only' | 'covers' | 'price' | null;
+  why: 'only' | 'covers' | null;
   /** qualities to offer first: those that could cover the sale */
   candidates: number[];
 }
@@ -138,19 +138,17 @@ export interface QualityHint {
 export const HINT_WORDS: Record<NonNullable<QualityHint['why']>, string> = {
   only: 'the only quality you hold of it here',
   covers: 'the only quality you hold enough of',
-  price: 'the only quality this price fits',
 };
 
 /**
  * A terminal never mixes qualities in one deal, so selling N SCU means
  * at least N SCU of ONE quality was held. `stock`: the material's rows
- * within reach (several rows of one quality add up). `priceOf`: the
- * terminal's sell price per SCU for a quality, when known.
+ * within reach (several rows of one quality add up). The price is no
+ * help: a terminal pays the same per SCU whatever the quality.
  */
 export function qualityHint(
-  action: Pick<PendingAction, 'scu' | 'unitPrice'>,
+  action: Pick<PendingAction, 'scu'>,
   stock: StockLike[],
-  priceOf?: (quality: number) => number | null,
 ): QualityHint {
   const held = new Map<number, number>();
   for (const row of stock) {
@@ -161,13 +159,5 @@ export function qualityHint(
   if (qualities.length === 1) return { quality: qualities[0], why: 'only', candidates: qualities };
   const covering = qualities.filter((q) => (held.get(q) ?? 0) + SCU_EPSILON >= action.scu);
   if (covering.length === 1) return { quality: covering[0], why: 'covers', candidates: covering };
-  const pool = covering.length > 0 ? covering : qualities;
-  if (priceOf) {
-    const priced = pool.filter((q) => {
-      const price = priceOf(q);
-      return price !== null && Math.abs(price - action.unitPrice) < 0.5;
-    });
-    if (priced.length === 1) return { quality: priced[0], why: 'price', candidates: pool };
-  }
-  return { quality: null, why: null, candidates: pool };
+  return { quality: null, why: null, candidates: covering.length > 0 ? covering : qualities };
 }

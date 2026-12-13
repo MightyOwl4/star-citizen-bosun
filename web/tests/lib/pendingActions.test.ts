@@ -83,9 +83,6 @@ it('selling N SCU means N SCU of one quality was held', () => {
   expect(qualityHint(sale, [s(330, 40), s(330, 32), s(610, 8)])).toEqual({ quality: 330, why: 'covers', candidates: [330] });
   // two could cover it: nothing is filled, both are offered
   expect(qualityHint(sale, [s(330, 72), s(610, 100), s(900, 3)])).toEqual({ quality: null, why: null, candidates: [610, 330] });
-  // …unless the price fits exactly one of them
-  const priceOf = (q: number) => (q === 330 ? 140400 : q === 610 ? 190000 : null);
-  expect(qualityHint(sale, [s(330, 72), s(610, 100)], priceOf)).toEqual({ quality: 330, why: 'price', candidates: [610, 330] });
   // nothing covers it: no suggestion, everything held is offered
   expect(qualityHint(sale, [s(330, 10), s(610, 20), s(null, 500)])).toEqual({ quality: null, why: null, candidates: [610, 330] });
   expect(qualityHint(sale, [])).toEqual({ quality: null, why: null, candidates: [] });
