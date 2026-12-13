@@ -72,7 +72,7 @@ it('every kind of event reads as a sentence', () => {
     'Sold 72 SCU for 10,108,800 aUEC',
   );
   expect(w('commodity_trade', { direction: 'bought', total: 1200, scu: 4 })).toBe('Bought 4 SCU for 1,200 aUEC');
-  expect(w('refinery_order', { shop: 'Refinery_HUR_L1' })).toBe('Refinery order at Refinery HUR L1');
+  expect(w('ore_sale', { shop: 'Refinery_HUR_L1' })).toBe('Sold ore at Refinery HUR L1');
   expect(w('transfer', { direction: 'sent', amount: 5000, counterparty: 'SomeFriend' })).toBe('Sent 5,000 aUEC to SomeFriend');
   expect(w('commodity_listing', { shop: 'TDD', boxes: [{ scu: 2, count: 1 }] })).toBe('Terminal listing at TDD: 1 × 2 SCU');
 });

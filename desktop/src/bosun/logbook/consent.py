@@ -56,7 +56,7 @@ SENT = (
     "your aUEC balance when it changes",
     "boarding and leaving a ship; calling and storing your ships",
     "items moved in or out of an inventory; cargo taken down a freight elevator",
-    "purchases and sales at shops, commodity trades, refinery orders",
+    "purchases and sales at shops, commodity trades, ore sold at a refinery",
     "aUEC you sent or received",
 )
 NEVER = (

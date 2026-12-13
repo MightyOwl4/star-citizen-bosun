@@ -20,7 +20,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
     ),
     INVENTORY_PURCHASES: (
         "item_moved", "cargo_left", "purchase", "sale", "commodity_trade",
-        "refinery_order", "transfer", "commodity_listing",
+        "ore_sale", "transfer", "commodity_listing",
     ),
 }
 KINDS: frozenset[str] = frozenset(k for kinds in GROUPS.values() for k in kinds)

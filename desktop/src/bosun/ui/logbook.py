@@ -250,8 +250,8 @@ def add_logbook_group(outer, values: dict, getters: dict, hint, service=None,
 
     form.addRow(hint(
         "Sent: location changes, your balance, ships boarded and called, items and cargo "
-        "moved, purchases, sales, trades, refinery orders, aUEC transfers. Never sent: other "
-        "players (except the other side of a transfer and the owner of a ship you board), "
+        "moved, purchases, sales, trades, ore sold at a refinery, aUEC transfers. Never sent: "
+        "other players (except the other side of a transfer and the owner of a ship you board), "
         "the log itself, kiosk searches, your handle. Your account keeps 90 days; this "
         "machine keeps everything until you clear it."))
 

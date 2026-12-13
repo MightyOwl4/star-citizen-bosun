@@ -23,7 +23,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
-# how long a commodity trade / refinery order waits for an error line
+# how long a commodity trade / ore sale waits for an error line
 # before it counts as done (a success writes nothing)
 SETTLE_S = 5.0
 # how long a purchase waits for the game to re-query a worn container:
@@ -52,7 +52,9 @@ class Event:
         if self.kind in ("purchase", "sale") and "total" in ident:
             ident["price"] = ident.pop("total")
         body = json.dumps(ident, sort_keys=True, separators=(",", ":"))
-        return hashlib.sha1(f"{self.at}|{self.kind}|{body}".encode()).hexdigest()[:40]
+        # an ore sale was first sent as `refinery_order`: the same key
+        kind = "refinery_order" if self.kind == "ore_sale" else self.kind
+        return hashlib.sha1(f"{self.at}|{kind}|{body}".encode()).hexdigest()[:40]
 
 
 _HEAD = re.compile(r"^<(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z)> \[\w+\] <([^>]+)> ?")
@@ -118,7 +120,7 @@ class LogParser:
         self._landing: int | None = None  # where the player is; 0 = nowhere
         self._called: set[str] = set()  # vehicle ids this player called; never sent
         self._pending_shop: dict[str, Event] = {}  # 'Buying' | 'Selling' → the request
-        self._settling: list[Event] = []  # commodity trades / refinery orders in their window
+        self._settling: list[Event] = []  # commodity trades / ore sales in their window
         self._bought: tuple[Event, str] | None = None  # a purchase and when the shop said yes
         self._loaded: list[tuple[str, int]] = []  # (at, location) of stacks put into a box
         self._transfer: tuple[str, str, str] | None = None  # at, direction, counterparty
@@ -312,14 +314,16 @@ class LogParser:
         return []
 
     def _refinery(self, at: str, rest: str) -> list[Event]:
+        # The game's "refinery request" is ore SOLD at a refinery's ore
+        # terminal; a work order writes no line (measured 2026-12-13).
         m = _SHOP_NAME.search(rest)
         if m:
-            self._settling.append(Event(at, "refinery_order", {"shop": m.group(1)}))
+            self._settling.append(Event(at, "ore_sale", {"shop": m.group(1)}))
         return []
 
     def _refinery_error(self, at: str, rest: str) -> list[Event]:
         if "Error" in rest:
-            self._settling = [e for e in self._settling if e.kind != "refinery_order"]
+            self._settling = [e for e in self._settling if e.kind != "ore_sale"]
         return []
 
     def _listing_line(self, at: str, rest: str) -> list[Event]:

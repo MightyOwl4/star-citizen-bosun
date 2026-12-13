@@ -74,8 +74,8 @@ def describe(kind: str, p: dict) -> str:
                 else f"{p.get('direction')} {p.get('scu')} SCU at {p.get('unit_price_cscu')}/cSCU")
     if kind == "transfer":
         return f"{p.get('direction')} {p.get('amount'):,} aUEC"
-    if kind == "refinery_order":
-        return f"at {p.get('shop')}"
+    if kind == "ore_sale":
+        return f"sold ore at {p.get('shop')}"
     if kind == "commodity_listing":
         return f"{p.get('shop')}: {_box_split(p.get('boxes'))}"
     return ""

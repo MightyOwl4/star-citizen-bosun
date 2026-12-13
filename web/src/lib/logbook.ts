@@ -17,7 +17,7 @@ export const LOGBOOK_KINDS = [
   'purchase',
   'sale',
   'commodity_trade',
-  'refinery_order',
+  'ore_sale',
   'transfer',
   'commodity_listing',
 ] as const;
@@ -35,7 +35,7 @@ export const KIND_LABEL: Record<LogbookKind, string> = {
   purchase: 'Shop purchases',
   sale: 'Shop sales',
   commodity_trade: 'Commodity trades',
-  refinery_order: 'Refinery orders',
+  ore_sale: 'Ore sales at a refinery',
   transfer: 'aUEC transfers',
   commodity_listing: 'Commodity terminal listings',
 };
@@ -147,8 +147,8 @@ export function eventWords(kind: LogbookKind, p: Record<string, unknown>, names:
       return p.direction === 'sold'
         ? `Sold ${typeof p.boxes_total === 'number' ? `${p.boxes_total} SCU` : boxWords(p.boxes) || 'cargo'} for ${num(p.total)} aUEC${at(p.shop)}`
         : `Bought ${str(String(p.scu ?? ''))} SCU for ${num(p.total)} aUEC${at(p.shop)}`;
-    case 'refinery_order':
-      return `Refinery order${at(p.shop)}`;
+    case 'ore_sale':
+      return `Sold ore${at(p.shop)}`;
     case 'transfer':
       return p.direction === 'received'
         ? `Received ${num(p.amount)} aUEC${p.counterparty ? ` from ${str(p.counterparty)}` : ''}`
@@ -171,7 +171,7 @@ export const KIND_SHORT: Record<LogbookKind, string> = {
   purchase: 'purchase',
   sale: 'sale',
   commodity_trade: 'commodity',
-  refinery_order: 'refinery',
+  ore_sale: 'ore sale',
   transfer: 'transfer',
   commodity_listing: 'listing',
 };

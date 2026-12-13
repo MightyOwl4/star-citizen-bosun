@@ -164,11 +164,14 @@ def test_a_commodity_purchase() -> None:
     assert e.payload["boxes"] == [{"scu": 4.0, "count": 10}]
 
 
-def test_a_refinery_order_and_its_error() -> None:
+def test_an_ore_sale_at_a_refinery_and_its_error() -> None:
     p = parser()
     p.feed(L.REFINERY)
     (e,) = p.settle()
-    assert (e.kind, e.payload) == ("refinery_order", {"shop": "SCShop_RefineryAdmin_ORE"})
+    assert (e.kind, e.payload) == ("ore_sale", {"shop": "SCShop_RefineryAdmin_ORE"})
+    # the key it had when it was sent as a refinery order
+    assert e.key == Event(e.at, "refinery_order", e.payload).key
+    assert e.key != Event(e.at, "sale", e.payload).key
     p = parser()
     assert run(p, L.REFINERY, L.REFINERY_ERROR) == [] and p.settle() == []
 

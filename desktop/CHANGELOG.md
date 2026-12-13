@@ -13,6 +13,8 @@ for them, not how.
 
 ## Unreleased
 
+- Logbook: the "refinery order" event is renamed **ore sale**. The game writes that line when ore is sold at a refinery's ore terminal; a work order leaves no line. Events already kept are renamed.
+
 - Box scan: a box standing on the elevator panel could make the scan take several hovered boxes for one, offering a single box and marking the rest of the place for deletion. Fixed.
 - The exe carries the Bosun logo as its icon.
 - Logbook: a commodity terminal listing kept only the first box size of each commodity; it now keeps them all.
