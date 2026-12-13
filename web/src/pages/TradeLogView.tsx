@@ -285,6 +285,12 @@ export function TradeLogView({
             <span className={styles.facility}>
               {FACILITY_LABEL[t.facility]}
               {t.peer_handle && <span className={styles.peer}>{peerShown(t.peer_handle)}</span>}
+              {/* 058: the in-game name, when it says more than the handle */}
+              {t.peer_ign && t.peer_ign !== t.peer_handle && (!anonymize || !t.peer_handle) && (
+                <span className={styles.peer} title="in-game name">
+                  {anonymize ? 'Trader ?' : `IGN ${t.peer_ign}`}
+                </span>
+              )}
             </span>
             {t.location_uuid && (
               <span className={styles.place}>

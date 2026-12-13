@@ -28,6 +28,8 @@ vi.mock('@/pages/PendingTradeDialog', () => ({
 }));
 
 const sale: PendingTrade = {
+  kind: 'commodity',
+  counterparty: null,
   eventId: 9,
   at: '2026-12-13T11:43:47.986Z',
   direction: 'sell',
@@ -81,4 +83,22 @@ it('the Trade page line keeps dismissed ones reachable and restores them', async
   await userEvent.click(screen.getByRole('button', { name: 'Show dismissed (1)' }));
   await userEvent.click(screen.getByRole('button', { name: 'Restore' }));
   expect(state.dismiss).toHaveBeenCalledWith({ eventId: 9, restore: true });
+});
+
+it('money between players is offered as a sale or a purchase, or as not a trade', async () => {
+  const paid: PendingTrade = {
+    ...sale, kind: 'player', eventId: 20, total: 5000000, counterparty: 'SomeTrader',
+    materialUuid: null, scu: null, unitPrice: null, shop: '', placeCode: null, locationUuid: null,
+  };
+  state.pending = [paid, { ...paid, eventId: 21, direction: 'buy', counterparty: null }];
+  render(<PendingActions variant="chip" />);
+  await userEvent.click(screen.getByRole('button', { name: '2 pending' }));
+  expect(screen.getByText('Received 5,000,000 aUEC from SomeTrader')).toBeInTheDocument();
+  expect(screen.getByText('Sent 5,000,000 aUEC')).toBeInTheDocument();
+  expect(screen.getAllByText('an unknown place · 12-13 11:43 UTC')).toHaveLength(2);
+  expect(screen.getByRole('button', { name: 'Record purchase…' })).toBeInTheDocument();
+  await userEvent.click(screen.getAllByRole('button', { name: 'Not a trade' })[0]);
+  expect(state.dismiss).toHaveBeenCalledWith({ eventId: 20 });
+  await userEvent.click(screen.getByRole('button', { name: 'Record sale…' }));
+  expect(state.opened[0]).toMatchObject({ action: { eventId: 20, kind: 'player' } });
 });

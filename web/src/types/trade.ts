@@ -34,6 +34,8 @@ export interface TradeRow {
   /** game build the deal happened under — patch economies differ */
   recorded_build: string;
   traded_at: string;
+  /** 058: the other player's in-game name, when recorded from a transfer */
+  peer_ign?: string;
   /** 058: the logbook event this trade was recorded from, if any */
   logbook_event_id?: number | null;
 }

@@ -51,11 +51,15 @@ export function PendingActions({ variant }: { variant: 'chip' | 'line' }) {
 
   const material = (uuid: string): string =>
     displayMaterialName(materials.find((m) => m.uuid === uuid)?.name ?? 'a commodity');
-  const place = (a: PendingTrade): string => placeName(a.placeCode, names) || a.shop.replace(/_/g, ' ') || 'a terminal';
+  const place = (a: PendingTrade): string =>
+    placeName(a.placeCode, names) || a.shop.replace(/_/g, ' ') || (a.kind === 'player' ? 'an unknown place' : 'a terminal');
+  const money = (a: PendingTrade): string => `${Math.round(a.total).toLocaleString('en-US')} aUEC`;
   const words = (a: PendingTrade): string =>
-    `${a.direction === 'sell' ? 'Sold' : 'Bought'} ${formatQty(a.scu)} SCU of ${material(a.materialUuid)} for ${Math.round(
-      a.total,
-    ).toLocaleString('en-US')} aUEC`;
+    a.kind === 'player'
+      ? `${a.direction === 'sell' ? 'Received' : 'Sent'} ${money(a)}${
+          a.counterparty ? ` ${a.direction === 'sell' ? 'from' : 'to'} ${a.counterparty}` : ''
+        }`
+      : `${a.direction === 'sell' ? 'Sold' : 'Bought'} ${formatQty(a.scu ?? 0)} SCU of ${material(a.materialUuid ?? '')} for ${money(a)}`;
   const count = pending.length;
   const label =
     variant === 'chip'
@@ -89,7 +93,7 @@ export function PendingActions({ variant }: { variant: 'chip' | 'line' }) {
               setOpen(false);
             }}
           >
-            Record…
+            {a.kind === 'player' ? (a.direction === 'sell' ? 'Record sale…' : 'Record purchase…') : 'Record…'}
           </button>
           <button
             type="button"
@@ -97,7 +101,7 @@ export function PendingActions({ variant }: { variant: 'chip' | 'line' }) {
             disabled={dismiss.isPending}
             onClick={() => dismiss.mutate({ eventId: a.eventId })}
           >
-            Dismiss
+            {a.kind === 'player' ? 'Not a trade' : 'Dismiss'}
           </button>
         </>
       )}
@@ -111,7 +115,7 @@ export function PendingActions({ variant }: { variant: 'chip' | 'line' }) {
           type="button"
           className={variant === 'chip' ? styles.chip : styles.line}
           aria-expanded={open}
-          title="trades your logbook saw that are not in your trade log yet"
+          title="trades and aUEC transfers your logbook saw that are not in your trade log yet"
           onClick={() => setOpen((o) => !o)}
         >
           {label}
@@ -120,8 +124,9 @@ export function PendingActions({ variant }: { variant: 'chip' | 'line' }) {
       {open && shown && (
         <div className={styles.panel} role="dialog" aria-label="Pending actions">
           <p className={styles.lead}>
-            Your logbook saw these commodity trades. Recording one opens the trade form with what is known filled in —
-            nothing changes until you save it.
+            Your logbook saw these: commodity trades, and aUEC moving between you and another player — a trade more
+            often than not. Recording one opens the trade form with what is known filled in; nothing changes until you
+            save it.
           </p>
           {pending.length > 0 ? (
             <ul className={styles.list}>{pending.map((a) => row(a, false))}</ul>

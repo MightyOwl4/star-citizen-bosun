@@ -123,6 +123,39 @@ notification. The same list is reachable from the Trade section.
 - Deleting the logbook removes the pending actions with it; trades
   already recorded from them stay.
 
+### Stage 2: player trades, from aUEC transfers (owner, 2026-12-13)
+
+A deal with another player (UEX marketplace, Discord) leaves one
+trace in the logbook: the money moving. Every `transfer` event raises
+a pending action — **received** proposes a sell, **sent** a buy.
+
+- **The transfer tells the story on its own.** The friend request and
+  party invite that usually precede a deal are not read (decided in
+  056: nothing about other players beyond the two named exceptions),
+  and they would not settle it anyway. Bosun does not try to tell a
+  trade from a gift: if it was not a trade, the player dismisses it
+  ("Not a trade"). No minimum amount.
+- **Prefilled:** the direction; the facility as **UEX**, switchable to
+  Discord; the place the logbook had the player at; the deal's own
+  time; the other player's in-game name; and the money — the amount
+  becomes the total of the first line the player fills (several lines
+  share it as they see fit, or use the bundle). What was traded is not
+  in the log: the player picks it.
+- **The in-game name (IGN) joins the trade log.** A trade recorded
+  from a transfer keeps the other player's IGN beside the facility
+  handle. On UEX the username is most often the IGN, so a handle left
+  empty is filled with the IGN; on Discord it is not, so an empty
+  handle stays empty and the IGN stands alone. The trade log shows
+  both when they differ; "anonymize" hides both.
+- **Bypassed:** a hand-recorded UEX or Discord trade of the same
+  direction, within 24 hours, whose money adds up to the transfer
+  loosely (5 %), accounts for it.
+- **Privacy:** the other player's name is already in the logbook by
+  the player's consent (one of the two named exceptions). Recording
+  the trade copies it into the player's own trade log, where it
+  outlives the logbook's 90 days — said in Settings → Logbook and the
+  privacy text. It stays the owner's alone.
+
 ## Known limits (accepted for v1)
 
 - **Quality is an inference or the player's word.** A terminal's
@@ -137,10 +170,11 @@ notification. The same list is reachable from the Trade section.
   only holdings at places. The form's own "transit" source still
   works by hand.
 - **90 days.** A pending action lives as long as its logbook event.
-- **Only commodity terminals.** Shop purchases and sales, refinery
-  orders, aUEC transfers and unexplained balance changes (refuel,
-  insurance claim) are candidates for later kinds of pending action,
-  not part of this feature.
+- **A deal paid in several transfers** raises one pending action per
+  transfer; the player records one and dismisses the rest.
+- **Not yet:** shop purchases and sales, refinery orders and
+  unexplained balance changes (refuel, insurance claim) are candidates
+  for later kinds of pending action.
 
 ## Decisions (owner, 2026-12-13)
 

@@ -6,7 +6,6 @@
  */
 import { useState } from 'react';
 import { useRecordSellOnly } from '@/lib/api/trade';
-import type { TradePrefill } from './TradeDialog';
 import styles from './TradeDialog.module.scss';
 
 export function SellOnly({
@@ -15,7 +14,8 @@ export function SellOnly({
   recordedBuild,
   onDone,
 }: {
-  prefill: TradePrefill;
+  /** a commodity sale: its material, quantity and price are known */
+  prefill: { eventId: number; at: string; materialUuid: string; scu: number; unitPrice: number };
   locationUuid: string | null;
   recordedBuild: string;
   onDone: () => void;

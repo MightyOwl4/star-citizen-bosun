@@ -64,9 +64,12 @@ export function LogbookSection() {
           or AI connection.
         </li>
         <li>
-          <strong>What Bosun does with it:</strong> a commodity trade it saw is offered to you as a
-          pending action — a trade form with what is known filled in. Nothing is added to your
-          trade log or taken from Materials until you save it.
+          <strong>What Bosun does with it:</strong> a commodity trade it saw, or aUEC moving
+          between you and another player, is offered to you as a pending action — a trade form
+          with what is known filled in. Nothing is added to your trade log or taken from Materials
+          until you save it. A trade you save from a transfer keeps the other player&rsquo;s
+          in-game name in your trade log, where it stays after the logbook&rsquo;s{' '}
+          {LOGBOOK_DAYS} days.
         </li>
         <li>
           <strong>How long:</strong> Bosun keeps {LOGBOOK_DAYS} days of history; the desktop app

@@ -23,6 +23,7 @@ export function PendingTradeDialog({
       initialMode={action.direction}
       {...data}
       prefill={{
+        kind: action.kind,
         mode: action.direction,
         eventId: action.eventId,
         at: action.at,
@@ -30,6 +31,7 @@ export function PendingTradeDialog({
         scu: action.scu,
         unitPrice: action.unitPrice,
         total: action.total,
+        counterparty: action.counterparty,
         locationUuid: action.locationUuid,
         placeLabel,
       }}

@@ -36,6 +36,8 @@ const holding = (id: number, location: LocationRow, quality: number, quantity: n
   }) as unknown as HoldingRow;
 
 const SALE: TradePrefill = {
+  kind: 'commodity',
+  counterparty: null,
   mode: 'sell',
   eventId: 9,
   at: '2026-12-13T11:43:47.986Z',
@@ -136,5 +138,53 @@ it('buy: the line is filled at quality 0 with the total, landing at the place', 
     destination: { kind: 'location', locationUuid: LORVILLE.uuid },
     lines: [{ material_uuid: STIL.uuid, quality: 0, quantity: 4, unit: 'scu', unitPrice: 300 }],
     fromLogbook: { eventId: 9, tradedAt: SALE.at },
+  });
+});
+
+const PAID: TradePrefill = {
+  kind: 'player',
+  mode: 'sell',
+  eventId: 20,
+  at: '2026-12-13T01:48:00.000Z',
+  materialUuid: null,
+  scu: null,
+  unitPrice: null,
+  total: 5000000,
+  counterparty: 'SomeTrader',
+  locationUuid: EVERUS.uuid,
+  placeLabel: 'Everus Harbor',
+};
+
+it('player sale: opens on UEX at the place; the amount lands on the first line; an empty handle is the IGN', async () => {
+  mount(PAID, [holding(1, EVERUS, 330, 12)]);
+  expect(screen.getByRole('note')).toHaveTextContent(
+    'From your logbook · 2026-12-13 01:48 UTC — received 5,000,000 aUEC from SomeTrader at Everus Harbor.',
+  );
+  expect(screen.getByPlaceholderText('UEX handle (empty = SomeTrader)')).toBeInTheDocument();
+  // the full stock of the one row
+  fireEvent.click(screen.getByRole('button', { name: '12 SCU' }));
+  fireEvent.click(screen.getByRole('button', { name: /Sell 1 line/ }));
+  await vi.waitFor(() => expect(sellSpy).toHaveBeenCalledTimes(1));
+  const sent = sellSpy.mock.calls[0][0];
+  expect(sent).toMatchObject({
+    facility: 'uex',
+    peerHandle: 'SomeTrader',
+    locationUuid: EVERUS.uuid,
+    fromLogbook: { eventId: 20, tradedAt: PAID.at, peerIgn: 'SomeTrader' },
+  });
+  expect(sent.picks[0].take).toBe(12);
+  expect(Math.round(sent.picks[0].unitPrice * 12)).toBe(5000000);
+});
+
+it('player sale on Discord: a typed handle is kept, an empty one stays empty, the IGN rides along either way', async () => {
+  mount(PAID, [holding(1, EVERUS, 330, 12)]);
+  fireEvent.click(screen.getByRole('button', { name: 'discord' }));
+  fireEvent.click(screen.getByRole('button', { name: '12 SCU' }));
+  fireEvent.click(screen.getByRole('button', { name: /Sell 1 line/ }));
+  await vi.waitFor(() => expect(sellSpy).toHaveBeenCalledTimes(1));
+  expect(sellSpy.mock.calls[0][0]).toMatchObject({
+    facility: 'discord',
+    peerHandle: '',
+    fromLogbook: { peerIgn: 'SomeTrader' },
   });
 });

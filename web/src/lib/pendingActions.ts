@@ -20,17 +20,27 @@ export interface EventLike {
 }
 
 export interface PendingAction {
+  /** a commodity terminal deal, or aUEC moving between players */
+  kind: 'commodity' | 'player';
   eventId: number;
   at: string;
   direction: 'sell' | 'buy';
-  materialUuid: string;
-  scu: number;
+  /** the money: the deal's total, or the amount transferred */
   total: number;
-  /** aUEC per SCU: stated by the log for a purchase, derived for a sale */
-  unitPrice: number;
-  shop: string;
   placeCode: string | null;
+  /** commodity only — a transfer says nothing of what was traded */
+  materialUuid: string | null;
+  scu: number | null;
+  /** aUEC per SCU: stated by the log for a purchase, derived for a sale */
+  unitPrice: number | null;
+  shop: string;
+  /** player only: the other player's in-game name */
+  counterparty: string | null;
 }
+
+/** A commodity action: its material, quantity and price are known. */
+export type CommodityAction = PendingAction & { kind: 'commodity'; materialUuid: string; scu: number; unitPrice: number };
+export const isCommodity = (a: PendingAction): a is CommodityAction => a.kind === 'commodity';
 
 const number = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
@@ -41,8 +51,28 @@ const number = (v: unknown): number | null => (typeof v === 'number' && Number.i
  * selection and counts a partly filled box as a full one.
  */
 export function fromEvent(event: EventLike, placeCode: string | null): PendingAction | null {
-  if (event.kind !== 'commodity_trade') return null;
   const p = event.payload;
+  if (event.kind === 'transfer') {
+    // money received is a sale to prove otherwise, money sent a purchase:
+    // Bosun does not tell a trade from a gift — the player dismisses it
+    const amount = number(p.amount);
+    if (amount === null || amount <= 0) return null;
+    if (p.direction !== 'received' && p.direction !== 'sent') return null;
+    return {
+      kind: 'player',
+      eventId: event.id,
+      at: event.occurred_at,
+      direction: p.direction === 'received' ? 'sell' : 'buy',
+      total: amount,
+      placeCode,
+      materialUuid: null,
+      scu: null,
+      unitPrice: null,
+      shop: '',
+      counterparty: typeof p.counterparty === 'string' && p.counterparty ? p.counterparty : null,
+    };
+  }
+  if (event.kind !== 'commodity_trade') return null;
   const materialUuid = typeof p.material_uuid === 'string' ? p.material_uuid : null;
   const total = number(p.total);
   const sold = p.direction === 'sold';
@@ -51,15 +81,17 @@ export function fromEvent(event: EventLike, placeCode: string | null): PendingAc
   if (!sold && p.direction !== 'bought') return null;
   const stated = number(p.unit_price_cscu);
   return {
+    kind: 'commodity',
     eventId: event.id,
     at: event.occurred_at,
     direction: sold ? 'sell' : 'buy',
+    total,
+    placeCode,
     materialUuid,
     scu,
-    total,
     unitPrice: !sold && stated !== null ? stated * 100 : total / scu,
     shop: typeof p.shop === 'string' ? p.shop : '',
-    placeCode,
+    counterparty: null,
   };
 }
 
@@ -83,6 +115,7 @@ export function placeAt(locations: EventLike[], at: string): string | null {
 export interface TradeLike {
   id: number;
   direction: 'buy' | 'sell';
+  facility: string;
   traded_at: string;
   lines: Array<{ material_uuid: string | null; quantity: number; unit: string; amount: number | null }>;
 }
@@ -91,17 +124,23 @@ export interface TradeLike {
  * Is this hand-recorded trade the deal the logbook saw? Same
  * direction, a line of the same material and quantity, within a day,
  * the money loosely the same (a bundled line has no money of its own
- * and matches on the rest).
+ * and matches on the rest). A transfer between players has no
+ * material: a UEX or Discord trade whose money adds up to it.
  */
 export function matches(action: PendingAction, trade: TradeLike): boolean {
   if (trade.direction !== action.direction) return false;
   if (Math.abs(new Date(trade.traded_at).getTime() - new Date(action.at).getTime()) > MATCH_WINDOW_MS) return false;
+  const loosely = (amount: number) => Math.abs(amount - action.total) <= action.total * MATCH_TOTAL_TOLERANCE;
+  if (!isCommodity(action)) {
+    if (trade.facility !== 'uex' && trade.facility !== 'discord') return false;
+    return loosely(trade.lines.reduce((sum, l) => sum + (l.amount ?? 0), 0));
+  }
   return trade.lines.some(
     (l) =>
       l.material_uuid === action.materialUuid &&
       l.unit === 'scu' &&
       Math.abs(l.quantity - action.scu) <= SCU_EPSILON &&
-      (l.amount === null || Math.abs(l.amount - action.total) <= action.total * MATCH_TOTAL_TOLERANCE),
+      (l.amount === null || loosely(l.amount)),
   );
 }
 
@@ -147,7 +186,7 @@ export const HINT_WORDS: Record<NonNullable<QualityHint['why']>, string> = {
  * help: a terminal pays the same per SCU whatever the quality.
  */
 export function qualityHint(
-  action: Pick<PendingAction, 'scu'>,
+  action: { scu: number },
   stock: StockLike[],
 ): QualityHint {
   const held = new Map<number, number>();
@@ -188,7 +227,7 @@ export interface SellSeed {
  * the record still has it where it was).
  */
 export function sellSeed(
-  action: Pick<PendingAction, 'materialUuid' | 'scu'>,
+  action: { materialUuid: string; scu: number },
   holdings: HoldingLike[],
   placeUuid: string | null,
 ): SellSeed {

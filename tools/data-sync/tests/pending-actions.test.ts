@@ -133,3 +133,12 @@ it('dismissals are the player\'s own, of their own events, and go with the event
 it('anon gets nothing', async () => {
   await expect(as('anon', null, (q) => q('select * from pending_dismissals'))).rejects.toThrow(/permission denied/);
 });
+
+it('a trade keeps the other player\'s in-game name, capped like the handle (00108)', async () => {
+  const id = await as('authenticated', ANN, async (q) => (await trade(q, ANN, annEvent)).rows[0].id);
+  await as('authenticated', ANN, (q) => q(`update trades set peer_ign = 'SomeTrader' where id = $1`, [id]));
+  expect((await pool.query('select peer_ign from trades where id = $1', [id])).rows[0].peer_ign).toBe('SomeTrader');
+  await expect(
+    as('authenticated', ANN, (q) => q('update trades set peer_ign = $1 where id = $2', ['x'.repeat(81), id])),
+  ).rejects.toThrow(/trades_peer_ign_len/);
+});

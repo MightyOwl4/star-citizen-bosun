@@ -56,7 +56,7 @@ export function useTrades(enabled = true) {
         supabase
           .from('trades')
           .select(
-            'id, user_id, direction, facility, peer_handle, location_uuid, transit_id, recorded_build, traded_at, logbook_event_id',
+            'id, user_id, direction, facility, peer_handle, location_uuid, transit_id, recorded_build, traded_at, logbook_event_id, peer_ign',
           )
           .eq('user_id', userId)
           .order('traded_at', { ascending: false })
@@ -109,6 +109,8 @@ interface TradeHead {
 export interface FromLogbook {
   eventId: number;
   tradedAt: string;
+  /** the other player's in-game name (a transfer between players) */
+  peerIgn?: string;
 }
 
 /** Tie a freshly recorded trade to the logbook event it came from. */
@@ -117,7 +119,11 @@ async function tieToLogbook(tradeId: number, from: FromLogbook | undefined): Pro
   unwrap(
     await supabase
       .from('trades')
-      .update({ logbook_event_id: from.eventId, traded_at: from.tradedAt })
+      .update({
+        logbook_event_id: from.eventId,
+        traded_at: from.tradedAt,
+        ...(from.peerIgn ? { peer_ign: from.peerIgn.slice(0, 80) } : {}),
+      })
       .eq('id', tradeId)
       .select('id'),
   );

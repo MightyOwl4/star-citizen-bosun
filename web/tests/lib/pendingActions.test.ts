@@ -6,6 +6,7 @@ import {
   qualityHint,
   sellSeed,
   unmatched,
+  type CommodityAction,
   type EventLike,
   type TradeLike,
 } from '@/lib/pendingActions';
@@ -25,10 +26,11 @@ const SALE: EventLike = {
     boxes: [{ scu: 1, count: 2 }],
   },
 };
-const sale = fromEvent(SALE, 'Stanton1_Lorville')!;
+const sale = fromEvent(SALE, 'Stanton1_Lorville') as CommodityAction;
 const manual = (over: Partial<TradeLike> & { amount?: number | null; quantity?: number } = {}): TradeLike => ({
   id: 1,
   direction: 'sell',
+  facility: 'commodity',
   traded_at: '2026-12-13T19:00:00.000Z',
   lines: [{ material_uuid: STIL, quantity: over.quantity ?? 72, unit: 'scu', amount: over.amount === undefined ? 10108800 : over.amount }],
   ...over,
@@ -122,4 +124,41 @@ it('the sell form is seeded from the stock at the place, else from the one place
     locationUuid: 'lorville', holdingId: null, elsewhere: false,
   });
   expect(sellSeed(sale, [], null)).toMatchObject({ locationUuid: null, holdingId: null });
+});
+
+// 2026-12-13: 5,000,000 aUEC received for a box of goods handed over
+const PAID: EventLike = {
+  id: 20,
+  occurred_at: '2026-12-13T01:48:00.000Z',
+  kind: 'transfer',
+  payload: { direction: 'received', amount: 5000000, counterparty: 'SomeTrader' },
+};
+
+it('money between players is a trade to prove otherwise: received is a sale, sent a purchase', () => {
+  const paid = fromEvent(PAID, 'RR_HUR_LEO')!;
+  expect(paid).toMatchObject({
+    kind: 'player', direction: 'sell', total: 5000000, counterparty: 'SomeTrader', materialUuid: null, scu: null,
+  });
+  expect(fromEvent({ ...PAID, payload: { ...PAID.payload, direction: 'sent' } }, null)).toMatchObject({ direction: 'buy' });
+  expect(fromEvent({ ...PAID, payload: { direction: 'received', amount: 0 } }, null)).toBeNull();
+  expect(fromEvent({ ...PAID, payload: { direction: 'sideways', amount: 5 } }, null)).toBeNull();
+});
+
+it('a hand-recorded UEX or Discord trade accounts for a transfer when its money adds up', () => {
+  const paid = fromEvent(PAID, null)!;
+  const deal = (over: Partial<TradeLike>, amounts: Array<number | null>): TradeLike => ({
+    id: 5,
+    direction: 'sell',
+    facility: 'uex',
+    traded_at: '2026-12-13T02:10:00.000Z',
+    lines: amounts.map((amount) => ({ material_uuid: 'whatever', quantity: 1, unit: 'scu', amount })),
+    ...over,
+  });
+  expect(matches(paid, deal({}, [5000000]))).toBe(true);
+  expect(matches(paid, deal({ facility: 'discord' }, [3000000, 1900000]))).toBe(true); // two lines, loosely the sum
+  expect(matches(paid, deal({}, [null, 5000000]))).toBe(true); // an unpriced line beside the bundle line
+  expect(matches(paid, deal({}, [4000000]))).toBe(false);
+  expect(matches(paid, deal({ facility: 'commodity' }, [5000000]))).toBe(false);
+  expect(matches(paid, deal({ direction: 'buy' }, [5000000]))).toBe(false);
+  expect(matches(paid, deal({ traded_at: '2026-12-15T02:10:00.000Z' }, [5000000]))).toBe(false);
 });

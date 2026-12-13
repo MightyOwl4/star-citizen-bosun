@@ -1,6 +1,7 @@
 /**
  * Pending actions (feature 058). Pending is DERIVED on read: the
- * logbook's commodity trades of the last 14 days, minus those a trade
+ * logbook's commodity trades and aUEC transfers between players of
+ * the last 14 days, minus those a trade
  * is tied to, those dismissed, and those a hand-recorded trade
  * accounts for. Nothing is written to keep it in step — the only
  * writes are the player's: recording a trade, dismissing an action.
@@ -25,7 +26,8 @@ import { currentUserId } from '@/lib/session';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 interface PendingSource {
-  trades: EventLike[];
+  /** commodity trades and aUEC transfers */
+  deals: EventLike[];
   locations: EventLike[];
   dismissed: number[];
   /** place code → the location it is tied to, in the selected build */
@@ -48,21 +50,21 @@ function usePendingSource(enabled: boolean) {
       const since = new Date(Date.now() - PENDING_DAYS * DAY_MS).toISOString();
       // the place of a trade is the last arrival BEFORE it: two more days
       const placeSince = new Date(Date.now() - (PENDING_DAYS + 2) * DAY_MS).toISOString();
-      const events = (kind: string, from: string) =>
+      const events = (kinds: string[], from: string) =>
         fetchAllPages<EventLike>((lo, hi) =>
           supabase
             .from('logbook_events')
             .select('id, occurred_at, kind, payload')
-            .eq('kind', kind)
+            .in('kind', kinds)
             .gte('occurred_at', from)
             .order('occurred_at', { ascending: false })
             .order('id', { ascending: false })
             .range(lo, hi),
         );
-      const trades = await events('commodity_trade', since);
-      if (trades.length === 0) return { trades, locations: [], dismissed: [], locationOf: {} };
+      const deals = await events(['commodity_trade', 'transfer'], since);
+      if (deals.length === 0) return { deals, locations: [], dismissed: [], locationOf: {} };
       const [locations, dismissals, codes] = await Promise.all([
-        events('location', placeSince),
+        events(['location'], placeSince),
         supabase.from('pending_dismissals').select('event_id'),
         supabase.from('game_place_codes').select('code, location_slug').not('location_slug', 'is', null),
       ]);
@@ -77,7 +79,7 @@ function usePendingSource(enabled: boolean) {
       if (places.error) throw new Error(places.error.message);
       const uuidOf = new Map((places.data as Array<{ uuid: string; slug: string }>).map((l) => [l.slug, l.uuid]));
       return {
-        trades,
+        deals,
         locations,
         dismissed: (dismissals.data as Array<{ event_id: number }>).map((d) => d.event_id),
         locationOf: Object.fromEntries(
@@ -91,15 +93,14 @@ function usePendingSource(enabled: boolean) {
 /** What waits for the player, newest first, and what they dismissed. */
 export function usePendingActions(enabled = true): { pending: PendingTrade[]; dismissed: PendingTrade[] } {
   const { data: source } = usePendingSource(enabled);
-  // the trade log is only needed when the logbook holds a commodity
-  // trade at all — most accounts never ask for it here
-  const any = (source?.trades.length ?? 0) > 0;
+  // the trade log is only needed when the logbook holds a deal at all — most accounts never ask for it here
+  const any = (source?.deals.length ?? 0) > 0;
   const { data: trades } = useTrades(any);
   return useMemo(() => {
     if (!source || !any || !trades) return { pending: [], dismissed: [] };
     const recorded = new Set(trades.map((t) => t.logbook_event_id).filter((id): id is number => id != null));
     const dismissed = new Set(source.dismissed);
-    const all = source.trades
+    const all = source.deals
       .map((e) => fromEvent(e, placeAt(source.locations, e.occurred_at)))
       .filter((a): a is PendingAction => a !== null && !recorded.has(a.eventId));
     const resolve = (a: PendingAction): PendingTrade => ({

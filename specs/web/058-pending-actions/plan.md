@@ -101,6 +101,27 @@ makes: saving a trade, dismissing an action.
   log that opens the same panel; and a "Dismissed" disclosure inside
   the panel to restore one.
 
+## Stage 2 — player trades
+
+- **Migration 00108:** `trades.peer_ign text not null default ''`,
+  capped at 80 characters like `peer_handle`. Nothing else: the IGN is
+  written by the same follow-up update that ties a trade to its event.
+- **Logic:** `PendingAction` gains `kind: 'commodity' | 'player'` and
+  `counterparty`; material, SCU and unit price become nullable.
+  `fromEvent` reads `transfer` (received → sell, sent → buy).
+  `matches` for a player action: facility `uex` or `discord`, same
+  direction, within 24 h, the sum of the trade's line amounts within
+  5 % of the transfer.
+- **API:** the source query reads both kinds; `FromLogbook` carries
+  `peerIgn`; `useTrades` selects it.
+- **Dialog:** a player prefill opens on UEX with the place set, shows
+  the note, and puts the amount on the first line that gets a
+  quantity (through the existing `prefillPrice`); at save an empty
+  UEX handle becomes the IGN.
+- **Panel:** "Received 5,000,000 aUEC from <IGN>" with **Record
+  sale…** / **Not a trade** (sent: **Record purchase…**).
+- **Trade log:** the IGN beside the handle when it differs.
+
 ## Risks
 
 - **`TradeDialog` is 1 170 lines** and stateful; the prefill is the

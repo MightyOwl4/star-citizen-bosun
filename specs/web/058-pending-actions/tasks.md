@@ -27,3 +27,19 @@
 - [ ] T11 Owner's live check: a real sale → pending → recorded; a
       hand-recorded sale → its pending action gone; a dismissed one
       stays gone and can be restored.
+
+## Stage 2 — player trades (2026-12-13)
+
+- [x] S1 Migration 00108 `trades.peer_ign` (80-character cap); test;
+      dev and prod with the `_migrations` row.
+- [x] S2 Logic: `kind`, `counterparty`, `fromEvent` for transfers,
+      the player match; unit tests (the 5,000,000 received on
+      2026-12-13 as the fixture).
+- [x] S3 API: both kinds in the source; `peerIgn` through the tie.
+- [x] S4 Dialog: player prefill (UEX, place, note, amount on the first
+      line, empty UEX handle → IGN); tests.
+- [x] S5 Panel wording and buttons; trade log shows the IGN; tests.
+- [x] S6 Settings → Logbook and privacy wording: a recorded trade
+      keeps the other player's name in the trade log.
+- [ ] S7 Owner's live check: a real player trade → pending → recorded
+      with the IGN; a gift dismissed as "Not a trade".
