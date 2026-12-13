@@ -53,6 +53,32 @@ def test_cargo_left_counts_the_kiosk_tiles() -> None:
     assert e.payload == {"tiles": 7, "number": 2026442305, "code": "RR_P6_LEO"}
 
 
+def test_the_line_s_first_landing_value_is_sticky_and_is_not_trusted() -> None:
+    # a real evening at Ruin Station: left, flew about (every line still
+    # says "[ruin] -> [0]"), came back ("[ruin] -> [ruin]"), refined
+    def line(clock: str, a: int, b: int, c: int, d: int) -> str:
+        return (f"<2026-11-29T{clock}.000Z> [Notice] <Update Inventory Location> Player [Pilot] "
+                f"is changing location. Landing [{a}] -> [{b}]. Location [{c}] -> [{d}]. "
+                f"Pending [0] {L.T}[Inventory]")
+    ruin = 2026442305
+    p = parser()
+    out = run(p, L.LOGIN,
+              line("18:35:13", 0, ruin, 0, ruin),
+              line("18:53:02", ruin, 0, ruin, 1605649280),
+              line("18:53:10", ruin, 0, 1605649280, 1902223495),
+              line("20:46:51", ruin, 0, 1902223495, 1605649280),
+              line("20:47:28", ruin, ruin, 1605649280, ruin),
+              line("20:49:00", ruin, ruin, ruin, 2564631524))
+    assert [(e.at[11:19], e.payload["phase"], e.payload["code"]) for e in out] == [
+        ("18:35:13", "arrived", "RR_P6_LEO"),
+        ("18:53:02", "left", "RR_P6_LEO"),
+        ("20:47:28", "arrived", "RR_P6_LEO"),
+    ]
+    # a log that opens in mid-flight still says which place was left
+    (e,) = run(parser(), L.LOGIN, line("18:53:02", ruin, 0, ruin, 1605649280))
+    assert e.payload == {"phase": "left", "number": ruin, "code": "RR_P6_LEO"}
+
+
 def test_stacks_boxed_at_the_kiosk_are_counted_on_the_pull_that_follows() -> None:
     here = [L.STACK_MOVED.format(s=s, n=2026442305) for s in ("20", "25", "31", "38")]
     elsewhere = L.STACK_MOVED.format(s="39", n=308639451)

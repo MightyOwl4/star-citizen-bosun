@@ -14,6 +14,7 @@ for them, not how.
 ## Unreleased
 
 - With the logbook on, the refinery scan and the box scan take their location from it: no more waiting on the station name or picking it. The dialog says "from the logbook", and tells you when the screen read another place.
+- Logbook fix: coming back to a station you had left earlier in the session was missed, so the logbook (and the header on the web) could say you had left a place you were standing in. Repeated "left" entries for one departure are gone too.
 - A place Bosun cannot name yet is learned from you: confirm one capture there, and the next one knows where it is.
 
 ## 0.5.0 — The logbook

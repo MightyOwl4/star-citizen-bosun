@@ -57,7 +57,8 @@ Two lists, kept apart on purpose (owner, 2026-12-13):
 - **The curated list** — one location per code, confirmed, changed
   only by migration, the same for everyone. It starts with the
   Lagrange and orbital stations of Stanton, the cities, Levski and
-  Hurston's mining stations (39 codes), plus Ruin Station.
+  Hurston's mining stations, and every one of the 20 refineries
+  (gateways, Checkmate, Orbituary and Ruin Station included).
 - **Sightings** — per player, statistical: "while the game said this
   code, I confirmed a capture at this location", with a count of
   hits. One location may collect several codes, and one code may be
