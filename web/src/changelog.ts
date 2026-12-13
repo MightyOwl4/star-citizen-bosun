@@ -24,6 +24,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.24.1',
+    date: '2026-12-13',
+    sections: [
+      {
+        heading: 'Privacy',
+        items: [
+          'The privacy page says one more thing the desktop app (0.5.1) does with the logbook on: when you confirm a screen capture at a place the game names by a code Bosun does not know yet, that pair — code and place — is kept in your account, so the next capture there knows where it is. Only you can see it, and deleting the logbook deletes it.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.24.0',
     date: '2026-12-13',
     title: 'The logbook',
