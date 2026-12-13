@@ -20,6 +20,13 @@ from dataclasses import dataclass
 
 ROWS = 14
 POLL_MS = 1000
+# Where it sits: against the right edge, its BOTTOM at this share of the
+# screen's height. The game's display info fills the top-right corner
+# (down to ~30 % at r_displayinfo 3) and the control hints the
+# bottom-right one (from ~78 %); the band between is free. The block
+# grows upward as lines come in, so the bottom edge is the fixed one.
+BOTTOM_AT = 0.75
+MARGIN_PX = 24
 
 
 @dataclass(frozen=True)
@@ -106,7 +113,7 @@ def header(status: dict, here: str | None, place: str | None, unsent: int) -> st
     return "  |  ".join(bits)
 
 
-_COLOUR = {"sent": "#9fe6a0", "waiting": "#ffd479", "refused": "#ff7b72", "local": "#9ecbff"}
+_COLOUR = {"sent": "#7dff8a", "waiting": "#ffd633", "refused": "#ff5c50", "local": "#7cc4ff"}
 
 
 def render(head: str, body: list[Line]) -> str:
@@ -118,6 +125,15 @@ def render(head: str, body: list[Line]) -> str:
         rows.append(f'<span style="color:{_COLOUR[ln.mark]}">{escape(ln.at)}  '
                     f'{escape(ln.what):<17} {escape(ln.mark):<7}  {escape(ln.text)}</span>')
     return "<pre style='margin:0'>" + "\n".join(rows) + "</pre>"
+
+
+def corner(sx: int, sy: int, sw: int, sh: int, w: int, h: int) -> tuple[int, int]:
+    """Top-left of a w×h block on a screen at (sx, sy) sized sw×sh:
+    right edge a margin in, bottom edge at BOTTOM_AT of the height,
+    never above the screen's top."""
+    x = sx + sw - w - MARGIN_PX
+    y = sy + int(sh * BOTTOM_AT) - h
+    return max(sx, x), max(sy, y)
 
 
 class Overlay:
@@ -140,15 +156,13 @@ class Overlay:
         label.setTextFormat(Qt.TextFormat.RichText)
         font = QFont("Consolas")
         font.setStyleHint(QFont.StyleHint.Monospace)
-        font.setPointSize(10)
+        font.setPointSize(11)
+        font.setBold(True)
         label.setFont(font)
-        label.setStyleSheet("QLabel { background: rgba(0, 0, 0, 150); padding: 6px 10px; }")
+        # near-opaque: over a bright scene a see-through panel loses the text
+        label.setStyleSheet("QLabel { background: rgba(0, 0, 0, 215); padding: 8px 12px; }")
         self._label = label
-        # top-left: the game's own r_displayinfo block sits top-right
-        screen = QGuiApplication.primaryScreen()
-        origin = screen.availableGeometry().topLeft() if screen is not None else None
-        if origin is not None:
-            label.move(origin.x() + 24, origin.y() + 24)
+        self._screen = QGuiApplication.primaryScreen
         self._timer = QTimer()
         self._timer.setInterval(POLL_MS)
         self._timer.timeout.connect(self.refresh)
@@ -160,6 +174,17 @@ class Overlay:
             head, body = f"BOSUN  overlay: {type(e).__name__}: {str(e)[:80]}", []
         self._label.setText(render(head, body))
         self._label.adjustSize()
+        self._place()
+
+    def _place(self) -> None:
+        screen = self._screen()
+        if screen is None:
+            return
+        # the whole screen, not the work area: the game covers the taskbar
+        g = screen.geometry()
+        x, y = corner(g.x(), g.y(), g.width(), g.height(),
+                      self._label.width(), self._label.height())
+        self._label.move(x, y)
 
     def set_visible(self, on: bool) -> None:
         if on:

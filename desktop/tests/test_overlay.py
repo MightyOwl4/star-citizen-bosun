@@ -59,5 +59,9 @@ def test_header_and_rendering() -> None:
                        None, 3)
     assert "Some_Code (no location tied)" in h and "3 waiting" in h and "push: not signed in" in h
     assert overlay.header({}, None, None, 0).startswith("BOSUN  in flight / unknown")
+    # right edge a margin in, bottom at three quarters of the height, growing upward
+    assert overlay.corner(0, 0, 5120, 2160, 900, 300) == (5120 - 900 - 24, 1620 - 300)
+    assert overlay.corner(0, 0, 5120, 2160, 900, 500) == (4196, 1120)
+    assert overlay.corner(100, 50, 800, 600, 900, 700) == (100, 50)
     html = overlay.render("BOSUN <x>", [overlay.Line("09:00:00", "purchase", "sent", "a & b")])
-    assert "BOSUN &lt;x&gt;" in html and "a &amp; b" in html and "#9fe6a0" in html
+    assert "BOSUN &lt;x&gt;" in html and "a &amp; b" in html and "#7dff8a" in html
