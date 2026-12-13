@@ -24,6 +24,29 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.24.0',
+    date: '2026-12-13',
+    title: 'The logbook',
+    sections: [
+      {
+        heading: 'Logbook',
+        items: [
+          'New, and only with the desktop app (0.5.0 or later): with your agreement the app reads the game\'s own log file and its local telemetry stream and keeps a logbook in your account — where you are, your aUEC balance, ships boarded and called, items and cargo moved, purchases, sales, commodity trades, refinery orders and aUEC transfers.',
+          'The header shows your current location and your balance in short form (11.3M); the exact figure and how old it is are in the tooltip. Nothing is shown until the desktop app has sent something.',
+          'Settings → Logbook shows the current state, how many events of each kind are kept, where you have been, and a button that deletes the whole logbook.',
+          'Your account keeps 90 days of history; older events are removed daily.',
+        ],
+      },
+      {
+        heading: 'Privacy',
+        items: [
+          'The privacy page and the desktop page say what is read, what is sent and what never is: nothing about other players except the other side of an aUEC transfer and the owner of a ship you board; not the log itself, not kiosk searches, not your own handle.',
+          'The logbook is yours alone: it is not part of lenses, organisations, share links or AI connections.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.23.2',
     date: '2026-12-12',
     sections: [

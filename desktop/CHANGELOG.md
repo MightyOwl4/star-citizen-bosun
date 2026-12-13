@@ -11,9 +11,7 @@ Format: "## <version> — <optional title>", then plain "- " bullets
 for them, not how.
 -->
 
-## Unreleased
-
-<!-- 056 Logbook. Rename this heading to the version when it is cut. -->
+## 0.5.0 — The logbook
 
 - Logbook: with your agreement, Bosun reads the game's own log file and its local telemetry stream and keeps a logbook in your account — where you are, your aUEC balance, ships boarded and called, items and cargo moved, purchases, sales, commodity trades, refinery orders and aUEC transfers.
 - It asks once at start, before reading anything. No answer is No. Two switches in Settings choose what is kept, and the logbook can be turned off there at any time.
