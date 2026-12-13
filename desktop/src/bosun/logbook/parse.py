@@ -1,0 +1,356 @@
+"""Game.log → logbook events: an ALLOW-LIST.
+
+A line is looked at only as far as its tag (`<…>` after the level).
+A tag that is not in :data:`_HANDLERS` ends it there: the rest of the
+line is never matched, split or kept. The log is full of other
+players — their handles, gear and movements — and none of it is on
+the list.
+
+Two named exceptions read a handle that is not the local player's
+(spec 056): the counterparty of an aUEC transfer, and the owner of a
+ship the player boards. The local player's own handle is learned from
+the login line, used to tell "mine" from "not mine", and never put
+into an event.
+
+Pure: no I/O, no clock. Feed lines in order, collect events.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+
+# how long a commodity trade / refinery order waits for an error line
+# before it counts as done (a success writes nothing)
+SETTLE_S = 5.0
+
+
+@dataclass(frozen=True)
+class Event:
+    at: str  # the log's own ISO-8601 UTC stamp
+    kind: str
+    payload: dict = field(default_factory=dict)
+
+    @property
+    def key(self) -> str:
+        """Stable for the same event read twice (live, then imported)."""
+        body = json.dumps(self.payload, sort_keys=True, separators=(",", ":"))
+        return hashlib.sha1(f"{self.at}|{self.kind}|{body}".encode()).hexdigest()[:40]
+
+
+_HEAD = re.compile(r"^<(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z)> \[\w+\] <([^>]+)> ?")
+_CONT = re.compile(r"^<\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z> ([\d,]+) aUEC\s*$")
+
+_LOGIN = re.compile(r"User Login Success - Handle\[([^\]]+)\]")
+_LOCATION = re.compile(
+    r"^Player \[([^\]]+)\] is changing location\. Landing \[(\d+)\] -> \[(\d+)\]\.")
+_REQ_INVENTORY = re.compile(
+    r"^Player\[([^\]]+)\] requested inventory for Location\[([A-Za-z0-9_\-]+)\]")
+_UNSTOW = re.compile(r"Processed bindings into transfer request - Entities: (\d+), Location: (\d+)")
+_SHOP = re.compile(
+    r"shopName\[([^\]]*)\] kioskId\[\d+\] client_price\[([\d.]+)\] "
+    r"itemClassGUID\[([0-9a-f\-]{36})\] itemName\[([^\]]*)\] quantity\[(\d+)\]")
+_SHOP_RESPONSE = re.compile(r"result\[(\w+)\] type\[(\w+)\]")
+_COMMODITY_SELL = re.compile(
+    r"shopName\[([^\]]*)\] kioskId\[\d+\] amount\[([\d.]+)\] resourceGUID\[([0-9a-f\-]{36})\] "
+    r"autoLoading\[\d\] quantity\[([\d.]+)\]")
+_COMMODITY_BUY = re.compile(
+    r"shopName\[([^\]]*)\] kioskId\[\d+\] price\[([\d.]+)\] shopPricePerCentiSCU\[([\d.]+)\] "
+    r"resourceGUID\[([0-9a-f\-]{36})\] autoLoading\[\d\] quantity\[([\d.]+) cSCU\]")
+_BOX = re.compile(r"boxSize\[([\d.]+)\] \| unitAmount\[(\d+)\]")
+_SHOP_NAME = re.compile(r"shopName\[([^\]]*)\]")
+_MOVE = re.compile(
+    r"Type\[(\w+)\] for '([^']+)' \[\d+\] "
+    r"Source Inventory\[([^\]]*)\] Target Inventory\[([^\]]*)\]\. "
+    r"Source\[([^\]]*)\] amount\[(\d+)\].*? action\[(\w*)\]")
+_CALLED = re.compile(r"VehicleEntityId: \[(\d+)\], LandingArea: (\S+?)'s")
+_STOWED = re.compile(r"Attempting to stow current vehicle \[(\d+)\]")
+_NOTE = re.compile(r'^Added notification "(.*)$')
+_JOINED = re.compile(r"^You have joined channel '(.+) : ([^' :]+)'\.")
+_LEFT = re.compile(r"^You have left the channel '(.+) : ([^' :]+)'\.")
+_RECEIVED = re.compile(r"^(\S+) has sent you:\s*$")
+_SENT = re.compile(r"^You sent (\S+):\s*$")
+
+_MOVE_TYPES = frozenset({"Move", "Store", "Stack", "Split", "Interaction"})
+
+
+def _stamp(at: str) -> datetime:
+    return datetime.strptime(at, "%Y-%m-%dT%H:%M:%S.%fZ")
+
+
+def _inventory(ref: str) -> dict:
+    """`<owner>:Location:<n>` → where it is, without the entity ids."""
+    parts = ref.split(":")
+    if len(parts) == 3 and parts[1] == "Location" and parts[2].isdigit():
+        return {"kind": "location", "number": int(parts[2])}
+    if len(parts) == 3:
+        return {"kind": parts[1].lower()}
+    return {"kind": "none"}
+
+
+class LogParser:
+    """One per log file (a session). `codes` maps the game's location
+    numbers to its location codes; pairs learned on the way are added
+    to it and reported through `learned`."""
+
+    def __init__(self, codes: dict[int, str] | None = None) -> None:
+        self.codes: dict[int, str] = dict(codes or {})
+        self.learned: dict[int, str] = {}
+        self.handle: str | None = None
+        self._landing = 0
+        self._called: set[str] = set()  # vehicle ids this player called; never sent
+        self._pending_shop: dict[str, Event] = {}  # 'Buying' | 'Selling' → the request
+        self._settling: list[Event] = []  # commodity trades / refinery orders in their window
+        self._transfer: tuple[str, str, str] | None = None  # at, direction, counterparty
+        self._last_listing: tuple | None = None
+        self._listing: Event | None = None
+
+    # ---- feeding ------------------------------------------------------
+
+    def feed(self, line: str) -> list[Event]:
+        if self._transfer is not None:
+            # the only continuation line ever read: the amount of a transfer
+            at, direction, counterparty = self._transfer
+            self._transfer = None
+            m = _CONT.match(line)
+            if m:
+                return [Event(at, "transfer", {
+                    "direction": direction,
+                    "amount": int(m.group(1).replace(",", "")),
+                    "counterparty": counterparty,
+                })]
+        head = _HEAD.match(line)
+        if not head:
+            return []
+        at, tag = head.group(1), head.group(2)
+        handler = _HANDLERS.get(tag.rsplit("::", 1)[-1])
+        if handler is None:
+            return []  # not on the list: the line ends here
+        out = self._released(at)
+        out.extend(handler(self, at, line[head.end():]))
+        return out
+
+    def settle(self) -> list[Event]:
+        """Nothing more is coming for now (the log went quiet, or the
+        file ended): what was waiting for an error line is done."""
+        out, self._settling = self._settling, []
+        if self._listing is not None:
+            out.append(self._listing)
+            self._listing = None
+        return out
+
+    def _released(self, at: str) -> list[Event]:
+        if not self._settling and self._listing is None:
+            return []
+        now = _stamp(at)
+        out = [e for e in self._settling if now - _stamp(e.at) > timedelta(seconds=SETTLE_S)]
+        self._settling = [e for e in self._settling if e not in out]
+        window = timedelta(seconds=SETTLE_S)
+        if self._listing is not None and now - _stamp(self._listing.at) > window:
+            out.append(self._listing)
+            self._listing = None
+        return out
+
+    # ---- handlers (each: the rest of an allowed line → events) --------
+
+    def _login(self, at: str, rest: str) -> list[Event]:
+        m = _LOGIN.search(rest)
+        if m:
+            self.handle = m.group(1)
+        return []
+
+    def _code(self, number: int) -> str:
+        return self.codes.get(number) or f"#{number}"
+
+    def _location(self, at: str, rest: str) -> list[Event]:
+        m = _LOCATION.match(rest)
+        if not m or self.handle is None or m.group(1) != self.handle:
+            return []
+        before, after = int(m.group(2)), int(m.group(3))
+        if after == before:
+            return []
+        self._landing = after
+        if after:
+            payload = {"phase": "arrived", "number": after, "code": self._code(after)}
+        else:
+            payload = {"phase": "left", "number": before, "code": self._code(before)}
+        return [Event(at, "location", payload)]
+
+    def _request_inventory(self, at: str, rest: str) -> list[Event]:
+        m = _REQ_INVENTORY.match(rest)
+        if not m or self.handle is None or m.group(1) != self.handle or not self._landing:
+            return []
+        if self._landing in self.codes:
+            return []
+        code = m.group(2)
+        self.codes[self._landing] = code
+        self.learned[self._landing] = code
+        # the arrival went out under its number: say where it was
+        return [Event(at, "location", {"phase": "arrived", "number": self._landing, "code": code,
+                                       "resolved": True})]
+
+    def _unstow(self, at: str, rest: str) -> list[Event]:
+        m = _UNSTOW.search(rest)
+        if not m:
+            return []
+        number = int(m.group(2))
+        return [Event(at, "cargo_left", {"tiles": int(m.group(1)), "number": number,
+                                         "code": self._code(number)})]
+
+    def _shop_request(self, kind: str, flow: str, at: str, rest: str) -> list[Event]:
+        m = _SHOP.search(rest)
+        if m:
+            self._pending_shop[flow] = Event(at, kind, {
+                "shop": m.group(1), "price": round(float(m.group(2))),
+                "item_uuid": m.group(3), "item": m.group(4), "quantity": int(m.group(5)),
+            })
+        return []
+
+    def _shop_buy(self, at: str, rest: str) -> list[Event]:
+        return self._shop_request("purchase", "Buying", at, rest)
+
+    def _shop_sell(self, at: str, rest: str) -> list[Event]:
+        return self._shop_request("sale", "Selling", at, rest)
+
+    def _shop_response(self, at: str, rest: str) -> list[Event]:
+        m = _SHOP_RESPONSE.search(rest)
+        if not m:
+            return []
+        pending = self._pending_shop.pop(m.group(2), None)
+        return [pending] if pending is not None and m.group(1) == "Success" else []
+
+    def _commodity_sell(self, at: str, rest: str) -> list[Event]:
+        m = _COMMODITY_SELL.search(rest)
+        if m:
+            self._settling.append(Event(at, "commodity_trade", {
+                "direction": "sold", "shop": m.group(1), "total": round(float(m.group(2))),
+                "material_uuid": m.group(3), "boxes_total": float(m.group(4)),
+                "boxes": [{"scu": float(s), "count": int(n)} for s, n in _BOX.findall(rest)],
+            }))
+        return []
+
+    def _commodity_buy(self, at: str, rest: str) -> list[Event]:
+        m = _COMMODITY_BUY.search(rest)
+        if m:
+            self._settling.append(Event(at, "commodity_trade", {
+                "direction": "bought", "shop": m.group(1), "total": round(float(m.group(2))),
+                "unit_price_cscu": float(m.group(3)), "material_uuid": m.group(4),
+                "scu": round(float(m.group(5)) / 100, 4),
+                "boxes": [{"scu": float(s), "count": int(n)} for s, n in _BOX.findall(rest)],
+            }))
+        return []
+
+    def _commodity_error(self, at: str, rest: str) -> list[Event]:
+        if "Error" in rest:
+            self._settling = [e for e in self._settling if e.kind != "commodity_trade"]
+        return []
+
+    def _refinery(self, at: str, rest: str) -> list[Event]:
+        m = _SHOP_NAME.search(rest)
+        if m:
+            self._settling.append(Event(at, "refinery_order", {"shop": m.group(1)}))
+        return []
+
+    def _refinery_error(self, at: str, rest: str) -> list[Event]:
+        if "Error" in rest:
+            self._settling = [e for e in self._settling if e.kind != "refinery_order"]
+        return []
+
+    def _listing_line(self, at: str, rest: str) -> list[Event]:
+        """A terminal lists the player's cargo one line per box size;
+        one event per run of lines, identical consecutive runs once."""
+        shop = _SHOP_NAME.search(rest)
+        box = _BOX.search(rest)
+        if not shop or not box:
+            return []
+        row = {"scu": float(box.group(1)), "count": int(box.group(2))}
+        if self._listing is not None and self._listing.payload["shop"] == shop.group(1):
+            self._listing.payload["boxes"].append(row)
+            return []
+        out = [self._listing] if self._listing is not None else []
+        self._listing = Event(at, "commodity_listing", {"shop": shop.group(1), "boxes": [row]})
+        return out
+
+    def _vehicle_called(self, at: str, rest: str) -> list[Event]:
+        m = _CALLED.search(rest)
+        if not m or self.handle is None or m.group(2) != self.handle:
+            return []
+        self._called.add(m.group(1))
+        return [Event(at, "ship_called", {})]
+
+    def _vehicle_stored(self, at: str, rest: str) -> list[Event]:
+        # every hangar in range writes this line, other players' too:
+        # only a vehicle this player called in this session counts
+        m = _STOWED.search(rest)
+        if not m or m.group(1) not in self._called:
+            return []
+        self._called.discard(m.group(1))
+        return [Event(at, "ship_stored", {})]
+
+    def _move(self, at: str, rest: str) -> list[Event]:
+        m = _MOVE.search(rest)
+        if not m or m.group(1) not in _MOVE_TYPES:
+            return []
+        if self.handle is None or m.group(2) != self.handle or m.group(5) in ("", "NULL"):
+            return []
+        payload = {"type": m.group(1).lower(), "item": m.group(5), "amount": int(m.group(6)),
+                   "from": _inventory(m.group(3)), "to": _inventory(m.group(4))}
+        if m.group(7) and m.group(7) != "None":
+            payload["action"] = m.group(7).lower()
+        return [Event(at, "item_moved", payload)]
+
+    def _notification(self, at: str, rest: str) -> list[Event]:
+        m = _NOTE.match(rest)
+        if not m:
+            return []
+        text = m.group(1)
+        # the two named exceptions; every other notice ends here, unread
+        for pattern, kind in ((_JOINED, "ship_boarded"), (_LEFT, "ship_left")):
+            hit = pattern.match(text)
+            if hit:
+                payload = {"ship": hit.group(1)}
+                if self.handle is None or hit.group(2) != self.handle:
+                    payload["owner"] = hit.group(2)
+                return [Event(at, kind, payload)]
+        hit = _RECEIVED.match(text)
+        if hit:
+            self._transfer = (at, "received", hit.group(1))
+            return []
+        hit = _SENT.match(text)
+        if hit:
+            self._transfer = (at, "sent", hit.group(1))
+        return []
+
+
+# tag (the part after `::`, if any) → handler. THE allow-list.
+_HANDLERS = {
+    "Legacy login response": LogParser._login,
+    "Update Inventory Location": LogParser._location,
+    "RequestLocationInventory": LogParser._request_inventory,
+    "FillUnstowRequest": LogParser._unstow,
+    "SendShopBuyRequest": LogParser._shop_buy,
+    "SendShopSellRequest": LogParser._shop_sell,
+    "RmShopFlowResponse": LogParser._shop_response,
+    "SendCommoditySellRequest": LogParser._commodity_sell,
+    "SendCommodityBuyRequest": LogParser._commodity_buy,
+    "RmToken_CommodityTransactionResponse": LogParser._commodity_error,
+    "OnRefineryRequest": LogParser._refinery,
+    "RmToken_RefineryTransactionResponse": LogParser._refinery_error,
+    "AddPlayerCommodityItem": LogParser._listing_line,
+    "SetVehicleSpawningInformations": LogParser._vehicle_called,
+    "LandingArea_UnregisterFromExternalSystems_StowingVehicle": LogParser._vehicle_stored,
+    "Inventory Mgmt Request Queued": LogParser._move,
+    "SHUDEvent_OnNotification": LogParser._notification,
+}
+
+# Raw-byte prefilter for the import (1.2 GB of old logs): a line that
+# carries none of these never gets decoded. Same list, as bytes.
+NEEDLES: tuple[bytes, ...] = tuple(f"<{t}>".encode() for t in _HANDLERS if "::" not in t) + tuple(
+    f"::{t}>".encode() for t in _HANDLERS)
+
+
+def wanted(raw: bytes) -> bool:
+    return any(n in raw for n in NEEDLES)

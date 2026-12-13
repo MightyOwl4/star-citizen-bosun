@@ -23,41 +23,50 @@ are feature-sized. Nothing here is released without the owner asking.
 
 ## B. Desktop — sources and parsing
 
-- [ ] B1 Packaging spike: `grpcio` + `protobuf` in the dependency set,
-      an exe built with them, a trivial call from the exe. Stop and
-      report if it does not package.
-- [ ] B2 `logbook/parse.py`: the allow-list, one pure function per line
+- [ ] B1 Packaging spike: `grpcio` in the dependency set (done,
+      1.86.0, imports in the container), an exe built with it, a
+      trivial call from the exe. **OPEN — needs the owner**: the exe is
+      a host build (`make build-win`). If `grpc` does not load in the
+      exe the app still runs: the import is lazy and Settings then
+      reads "this build cannot read it"; the log side is unaffected.
+- [x] B2 `logbook/parse.py`: the allow-list, one pure function per line
       type, typed events. Fixtures: real lines from the captures with
       the owner's handle replaced; every other-player line as a
       negative case.
-- [ ] B3 `logbook/sources/gamelog.py`: follow, reset on a new session,
+- [x] B3 `logbook/sources/gamelog.py`: follow, reset on a new session,
       path auto-detection + setting.
-- [ ] B4 `logbook/sources/telemetry.py` + vendored minimal proto:
-      balance and seated ship class only; reconnect; the three states.
-- [ ] B5 `logbook/telemetry_setting.py`: detect, set, unset (registry
+- [x] B4 `logbook/sources/telemetry.py`: reconnect; the states.
+      *Built narrower than planned*: no proto in the repo and no
+      `protobuf` dependency — the response is walked as raw wire format
+      down the one path to the balance (30 lines, tested), and the
+      seated ship class is NOT read: the ship channel in the log
+      already names the ship.
+- [x] B5 `logbook/telemetry_setting.py`: detect, set, unset (registry
       value under the user's environment only).
 
 ## C. Desktop — keeping and sending
 
-- [ ] C1 Local store: `logbook_events` / `logbook_state` in the SQLite
-      ledger (migration), event keys, clear.
-- [ ] C2 `logbook/push.py`: batches through `logbook_append`, marks
+- [x] C1 Local store: `logbook_events` / `logbook_kv` in the SQLite
+      ledger (migration v3), event keys, clear. Keys are a hash of
+      time + kind + payload, so a session read live and imported later
+      is the same events.
+- [x] C2 `logbook/push.py`: batches through `logbook_append`, marks
       sent, skips older than 90 days, waits when offline or signed
       out.
-- [ ] C3 `logbook/backfill.py`: import of `logbackups`, idempotent,
+- [x] C3 `logbook/backfill.py`: import of `logbackups`, idempotent,
       background with progress and cancel.
 
 ## D. Desktop — consent and settings
 
-- [ ] D1 Settings keys; the consent dialog (nothing is opened before
+- [x] D1 Settings keys; the consent dialog (nothing is opened before
       Agree; closing is No); the import question after Agree.
-- [ ] D2 Settings → Logbook group: two switches, what is sent, last
+- [x] D2 Settings → Logbook group: two switches, what is sent, last
       event per source, telemetry state + helper, log path, import
       button, clear local logbook.
-- [ ] D3 Wiring in `app.py`: start/stop with the switches, no effect
+- [x] D3 Wiring in `app.py`: start/stop with the switches, no effect
       on capture or the existing pushes. Test: consent unset or
       declined → no file opened, no socket opened.
-- [ ] D4 README section; `desktop/CHANGELOG.md` entry when a release
+- [x] D4 README section; `desktop/CHANGELOG.md` entry when a release
       is asked for.
 
 ## E. Web (after the desktop collects)

@@ -159,6 +159,9 @@ def refresh_tokens(
         return _tokens_from_response(resp.json())
 
 
+_refresh_lock = threading.Lock()
+
+
 def get_valid_tokens(
     supabase_url: str,
     supabase_key: str,
@@ -167,17 +170,21 @@ def get_valid_tokens(
 ) -> AuthTokens | None:
     """Stored tokens, refreshed if (nearly) expired; None if never
     logged in or the refresh token was revoked."""
-    tokens = load_tokens(path)
-    if tokens is None:
-        return None
-    if time.time() < tokens.expires_at - 60:
-        return tokens
-    try:
-        fresh = refresh_tokens(supabase_url, supabase_key, tokens, transport)
-    except httpx.HTTPError:
-        return None
-    save_tokens(fresh, path)
-    return fresh
+    # one refresh at a time: the logbook's worker thread asks too (056),
+    # and two threads spending the same refresh token would sign the
+    # player out
+    with _refresh_lock:
+        tokens = load_tokens(path)
+        if tokens is None:
+            return None
+        if time.time() < tokens.expires_at - 60:
+            return tokens
+        try:
+            fresh = refresh_tokens(supabase_url, supabase_key, tokens, transport)
+        except httpx.HTTPError:
+            return None
+        save_tokens(fresh, path)
+        return fresh
 
 
 def callback_code(request_path: str, expected_state: str) -> str | None:
