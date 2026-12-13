@@ -24,6 +24,44 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.25.0',
+    date: '2026-12-13',
+    title: 'Pending actions',
+    sections: [
+      {
+        heading: 'Pending actions',
+        items: [
+          'New, and only with the desktop app\'s logbook on: a trade the game reported is offered to you as a pending action. A count appears in the header only when something is pending, and the Trade page has the same list.',
+          'A sale or purchase at a commodity terminal opens the trade form with the place, material, quantity, price and the deal\'s own time filled in. Nothing is added to your trade log or taken from Materials until you save.',
+          'A terminal never mixes qualities, so when your stock at that place singles one out, the quality is filled in and marked as a suggestion. A sale of something Bosun does not hold can be recorded on its own.',
+          'aUEC moving between you and another player is a pending action too: received proposes a sale, sent a purchase. The form opens on UEX (Discord is one click away) with the amount on the first line you fill. If it was not a trade, "Not a trade" puts it away.',
+          'The game caps a single transfer, so a deal paid in several transfers in a row to the same player is one pending action with the amounts added up.',
+          'Recorded it by hand already? A trade of the same kind and loosely the same money within a day accounts for the pending action, and it disappears on its own. Dismissed ones can be shown and restored. The list looks back 14 days.',
+        ],
+      },
+      {
+        heading: 'Trade log',
+        items: [
+          'A trade recorded from a transfer keeps the other player\'s in-game name beside the handle. On UEX an empty handle is saved as that name; on Discord it stays empty. Anonymize hides it like the handle.',
+        ],
+      },
+      {
+        heading: 'Logbook',
+        items: [
+          'Settings → Logbook lists the whole history, not only location changes: every kind in words, a filter by kind, 100 a page.',
+          '"Refinery orders" in the logbook are now "Ore sales at a refinery". The game writes that line when ore is sold at a refinery\'s ore terminal; a work order leaves no line at all. Events already kept are renamed.',
+          'A commodity sale reads by its quantity and total; the terminal\'s own box list proved unreliable.',
+        ],
+      },
+      {
+        heading: 'Privacy',
+        items: [
+          'The privacy page and Settings → Logbook say what pending actions do with the logbook, and that a trade you save from a transfer keeps the other player\'s in-game name in your own trade log, beyond the logbook\'s 90 days.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.24.1',
     date: '2026-12-13',
     sections: [
