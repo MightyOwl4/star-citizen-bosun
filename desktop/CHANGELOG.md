@@ -15,6 +15,7 @@ for them, not how.
 
 - Box scan: a box standing on the elevator panel could make the scan take several hovered boxes for one, offering a single box and marking the rest of the place for deletion. Fixed.
 - The exe carries the Bosun logo as its icon.
+- An event overlay for troubleshooting (tray menu → Event overlay): the last things Bosun captured and whether they were sent, shown over the game like the game's own display info. Click-through, never takes focus; needs the game in windowed or borderless mode.
 
 ## 0.5.1
 

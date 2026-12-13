@@ -263,6 +263,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     # Built only with the player's agreement on file: without it no
     # log is opened and no telemetry socket is tried.
     logbook: dict = {"service": None}
+    overlay: dict = {}
 
     def logbook_client():
         tokens = get_valid_tokens(config.supabase_url, config.supabase_key)
@@ -300,6 +301,33 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         service = logbook.get("service")
         if service is not None and field is not None and field.source != logbook_places.SOURCE:
             service.place_confirmed(field.value)
+
+    def overlay_snapshot():
+        """What the event overlay shows: Bosun's own local store, read
+        through a connection of its own."""
+        from bosun.logbook import store as logbook_store
+        from bosun.ui import overlay as overlay_ui
+
+        conn = overlay.get("conn")
+        if conn is None:
+            conn = overlay["conn"] = connect(default_ledger_path())
+        service = logbook.get("service")
+        status = service.status() if service is not None else {"telemetry": "logbook off"}
+        code = service._here if service is not None else None
+        uuid = service.here() if service is not None else None
+        place = next((n for n, u in vocab.stations.items() if u == uuid), None) \
+            if (uuid and vocab is not None) else None
+        # waiting = what will still be sent (an import leaves old events
+        # outside the 90 days unsent for good: they are not "waiting")
+        waiting = len(logbook_store.unsent(conn, 500))
+        return overlay_ui.header(status, code, place, waiting), overlay_ui.lines(conn)
+
+    def event_overlay():
+        if overlay.get("window") is None:
+            from bosun.ui.overlay import Overlay
+
+            overlay["window"] = Overlay(overlay_snapshot)
+        return overlay["window"]
 
     def ask_logbook_consent() -> None:
         """The one question, once, after the window is up."""
@@ -1060,6 +1088,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         version=__version__,
         on_quit=app.quit,
         on_settings=lambda: (window.show(), window.raise_(), open_settings()),
+        on_overlay=lambda on: event_overlay().set_visible(on),
     )
     # closing the window minimizes to the tray; Quit lives in its menu
     app.setQuitOnLastWindowClosed(False)

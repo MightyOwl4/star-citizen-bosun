@@ -117,6 +117,15 @@ curated list (`game_place_codes`) or, failing that, by your own
 showed that code (most hits win). In flight, or at a code nothing
 ties, the capture behaves as before.
 
+**Event overlay** (tray menu → *Event overlay*): a debug readout in
+the manner of the game's `r_displayinfo`, top-left — where the log
+says you are and what that code means, the telemetry state, and the
+last 14 things Bosun captured (logbook events and screen captures)
+with their state: sent, waiting, refused, local. It is a separate,
+click-through, always-on-top window of Bosun's own; nothing is drawn
+into the game. Other players' handles are never shown on it. Visible
+over a windowed or borderless game only.
+
 - **`Game.log`** (`<install>\LIVE\Game.log`, found automatically or
   named in Settings): followed read-only, by polling. The game rewrites
   it on every launch; old sessions sit in `logbackups` and can be
