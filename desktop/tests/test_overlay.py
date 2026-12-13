@@ -84,6 +84,7 @@ def test_an_entry_takes_two_narrow_lines() -> None:
     assert len(detail) == 2 and detail[1].endswith("…")
     assert [line for mark, line in got if mark == "sent"] == ["10:16:38 ship_called       sent"]
     html = overlay.render("BOSUN <x>", [overlay.Line("09:00:00", "purchase", "sent", "a & b")])
-    assert "BOSUN &lt;x&gt;" in html and "a &amp; b" in html and "#7dff8a" in html and "#f2f2f2" in html
+    assert "BOSUN &lt;x&gt;" in html and "a &amp; b" in html and "#7dff8a" in html
+    assert "#f2f2f2" in html
     assert "Consolas" in html
     assert overlay.game_rect() is None  # not on Windows here
