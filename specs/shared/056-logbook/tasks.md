@@ -5,19 +5,20 @@ are feature-sized. Nothing here is released without the owner asking.
 
 ## A. Database
 
-- [ ] A1 `supabase/migrations/00104_logbook.sql`: `logbook_events`,
+- [x] A1 `supabase/migrations/00104_logbook.sql`: `logbook_events`,
       `logbook_state`, `game_place_codes` (+ seed: the six measured
       pairs), the ceiling trigger, RLS (owner select only), grants by
       name.
-- [ ] A2 `logbook_append`, `logbook_clear`, `logbook_prune`; prune
+- [x] A2 `logbook_append`, `logbook_clear`, `logbook_prune`; prune
       grant in `supabase/roles/bosun_sync.sql`.
-- [ ] A3 Tests in `tools/data-sync/tests/logbook.test.ts`: append is
+- [x] A3 Tests in `tools/data-sync/tests/logbook.test.ts`: append is
       idempotent on `event_key`; state only moves forward; kind and
       size checks; another user cannot read or clear; prune takes only
       what is older than 90 days; anon can call nothing.
       `rls-audit` whitelists updated.
-- [ ] A4 Apply to dev (with its `_migrations` row) and run the
-      anon-execute query there. Prod follows the usual rule when the
+- [x] A4 Applied to dev 2026-12-13 (with its `_migrations` row); anon
+      execute there is still the three, `logbook_prune` is executable
+      by no API role. NOT on prod yet. Prod follows the usual rule when the
       owner says so.
 
 ## B. Desktop — sources and parsing

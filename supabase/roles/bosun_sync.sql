@@ -112,3 +112,8 @@ end $$;
 -- and selecting public.users both fail with insufficient privilege.
 
 select 'bosun_sync ready' as status;
+
+-- 056: the daily logbook prune (history older than 90 days). The role
+-- gets the function and nothing on the tables — it cannot read a
+-- single event.
+grant execute on function logbook_prune (integer) to bosun_sync;

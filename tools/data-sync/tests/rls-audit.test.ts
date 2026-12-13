@@ -110,6 +110,9 @@ const SECDEF = new Set([
   'org_open_pledge_count', // the 50-open-pledges cap, out of org_pledges' own policy (00078)
   'mcp_grant_create', // mints a read grant, returns the token once (00101)
   'mcp_read', // THE door of a read grant: selects only, scoped to the grant's owner (00101)
+  'logbook_append', // the only way into the logbook: checks every event, state moves forward only (00104)
+  'logbook_clear', // the caller's own history and state, nothing else (00104)
+  'logbook_prune', // 90-day prune — no API role, bosun_sync by the role file (00104)
 ]);
 
 // column-scoped INSERT/UPDATE grants to authenticated: the app edits
@@ -307,6 +310,8 @@ describe('RLS audit', () => {
       'org_live_invite_count', // the insert policies call the cap probes as the inserting user (00078)
       'org_open_pledge_count',
       'mcp_grant_create', // Settings → Connections (00101); mcp_read is anon-only by design
+      'logbook_append', // the desktop app's push, as the signed-in player (00104)
+      'logbook_clear', // Settings → Logbook → Delete (00104); logbook_prune is for no API role
     ]);
     for (const f of r.rows) {
       expect(f.pinned, `${f.proname} must pin search_path`).toBe(true);
