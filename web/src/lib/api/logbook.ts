@@ -5,7 +5,7 @@
  * app's `logbook_append`. Owner-only by RLS; no org, lens or
  * connection ever sees it.
  */
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
 import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
@@ -59,31 +59,6 @@ export function usePlaceNames(enabled = true) {
       if (error) throw new Error(error.message);
       return Object.fromEntries((data as Array<{ code: string; name: string }>).map((r) => [r.code, r.name]));
     },
-  });
-}
-
-export const EVENTS_PAGE = 100;
-
-/**
- * The history, newest first, a page at a time — every kind, or one.
- * Offset paging over a deterministic order (time, then id).
- */
-export function useLogbookEvents(kind: LogbookKind | null) {
-  const userId = currentUserId();
-  return useInfiniteQuery({
-    queryKey: queryKeys.logbookEvents(userId, kind),
-    initialPageParam: 0,
-    queryFn: async ({ pageParam }): Promise<LogbookEvent[]> => {
-      let query = supabase.from('logbook_events').select('id, occurred_at, kind, payload');
-      if (kind) query = query.eq('kind', kind);
-      const { data, error } = await query
-        .order('occurred_at', { ascending: false })
-        .order('id', { ascending: false })
-        .range(pageParam, pageParam + EVENTS_PAGE - 1);
-      if (error) throw new Error(error.message);
-      return data as LogbookEvent[];
-    },
-    getNextPageParam: (last, pages) => (last.length === EVENTS_PAGE ? pages.length * EVENTS_PAGE : undefined),
   });
 }
 

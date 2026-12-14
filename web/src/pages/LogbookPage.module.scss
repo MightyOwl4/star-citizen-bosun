@@ -1,0 +1,203 @@
+@use '../styles/mixins';
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 60rem;
+  margin-inline: auto;
+  width: 100%;
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+}
+
+.card {
+  @include mixins.panel;
+
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.section {
+  font-size: 1rem;
+  margin: 0;
+}
+
+.lead,
+.hint {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  margin: 0;
+  max-width: 75ch;
+
+  a {
+    color: var(--accent);
+  }
+}
+
+.notice {
+  border: 1px solid var(--warning);
+  border-radius: var(--radius-1);
+  padding: var(--space-2) var(--space-3);
+  font-size: 0.9rem;
+  max-width: 75ch;
+
+  a {
+    color: var(--accent);
+  }
+}
+
+.noticeTitle {
+  display: block;
+  font-weight: 600;
+}
+
+.error {
+  color: var(--danger);
+  font-size: 0.85rem;
+  margin: 0;
+}
+
+// ---- stat tiles ----
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.tile {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-1);
+  padding: var(--space-2) var(--space-3);
+
+  dt {
+    color: var(--text-secondary);
+    font-size: 0.78rem;
+  }
+
+  dd {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 1.15rem;
+  }
+}
+
+.up {
+  color: var(--success);
+}
+
+.down {
+  color: var(--danger);
+}
+
+// ---- tables ----
+.table {
+  @include mixins.inline-table;
+
+  font-size: 0.85rem;
+
+  th {
+    text-align: left;
+    font-weight: 600;
+    color: var(--text-secondary);
+    font-size: 0.78rem;
+    padding: var(--space-1) var(--space-2);
+  }
+
+  .num {
+    text-align: right;
+    font-family: var(--font-mono);
+    white-space: nowrap;
+  }
+
+  .dim {
+    color: var(--text-secondary);
+  }
+}
+
+// ---- raw data ----
+.filterBar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.filterLabel {
+  @include mixins.section-label;
+
+  font-size: 0.72rem;
+}
+
+.filterField {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+
+.control {
+  @include mixins.control;
+
+  width: auto;
+  padding: 1px var(--space-1);
+  font-size: 0.8rem;
+}
+
+.clearBtn {
+  @include mixins.btn-ghost;
+
+  font-size: 0.78rem;
+}
+
+.pager {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+}
+
+.pagerBtn {
+  @include mixins.btn-ghost;
+
+  padding: 0 7px;
+}
+
+.total {
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  margin-inline-start: var(--space-2);
+}
+
+.when {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.kind {
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.words {
+  overflow-wrap: anywhere;
+}

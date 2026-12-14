@@ -1,0 +1,211 @@
+// Chart colours (feature 059). Eight categorical slots in a fixed
+// order — the order is what keeps neighbours apart for colour-blind
+// readers, so slots are taken in sequence, never picked. Checked with
+// the dataviz palette validator against each theme's raised surface
+// (dark steps on Nightshade/Onyx/Dune, light steps on Sand). Some
+// slots sit under 3:1 against the surface: every chart therefore has
+// a legend and a table of the same numbers.
+.root {
+  --chart-1: #338ced;
+  --chart-2: #e76624;
+  --chart-3: #00a888;
+  --chart-4: #d28e05;
+  --chart-5: #e24d8b;
+  --chart-6: #0aac23;
+  --chart-7: #9887ef;
+  --chart-8: #eb6263;
+  --chart-other: var(--text-secondary);
+
+  position: relative;
+}
+
+:global([data-theme='sand']) .root {
+  --chart-1: #257de0;
+  --chart-2: #f47230;
+  --chart-3: #00b894;
+  --chart-4: #f2a600;
+  --chart-5: #ee7fac;
+  --chart-6: #008a17;
+  --chart-7: #6a4ce2;
+  --chart-8: #ec4647;
+}
+
+// ---- pie ----
+.pie {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.pieSvg {
+  width: 15rem;
+  height: 15rem;
+  flex: none;
+}
+
+.slice {
+  stroke: var(--bg-raised);
+  stroke-width: 2;
+  transition: opacity 0.12s;
+}
+
+.sliceDim {
+  opacity: 0.45;
+}
+
+.centerValue {
+  fill: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 22px;
+  text-anchor: middle;
+}
+
+.centerLabel {
+  fill: var(--text-secondary);
+  font-size: 11px;
+  text-anchor: middle;
+}
+
+.legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+  font-size: 0.85rem;
+  min-width: 16rem;
+  flex: 1;
+}
+
+.legendRow {
+  display: grid;
+  grid-template-columns: 0.8rem 1fr max-content 3rem;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 2px var(--space-1);
+  border-radius: var(--radius-1);
+  cursor: default;
+}
+
+.legendRowOn {
+  background: var(--bg-hover);
+}
+
+.swatch {
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 3px;
+}
+
+.legendName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.legendValue,
+.legendShare {
+  font-family: var(--font-mono);
+  text-align: right;
+}
+
+.legendShare {
+  color: var(--text-secondary);
+}
+
+// ---- balance ----
+.lineSvg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.axisText {
+  fill: var(--text-secondary);
+  font-size: 11px;
+  font-family: var(--font-mono);
+}
+
+.wick {
+  stroke-width: 1.5;
+}
+
+.candleBody {
+  stroke-width: 1.5;
+}
+
+// up: hollow, green — down: filled, red (shape carries it too)
+.candleUp {
+  .wick,
+  .candleBody {
+    stroke: var(--success);
+  }
+
+  .candleBody {
+    fill: var(--bg-raised);
+  }
+}
+
+.candleDown {
+  .wick,
+  .candleBody {
+    stroke: var(--danger);
+  }
+
+  .candleBody {
+    fill: var(--danger);
+  }
+}
+
+.idle {
+  stroke: var(--text-secondary);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 3;
+  opacity: 0.7;
+}
+
+.slotOn {
+  fill: var(--text-primary);
+  opacity: 0.06;
+}
+
+// ---- tooltip ----
+.tip {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-1);
+  box-shadow: var(--shadow-pop);
+  padding: var(--space-1) var(--space-2);
+  font-size: 0.8rem;
+  white-space: nowrap;
+  transform: translate(12px, 12px);
+}
+
+.tipFlip {
+  transform: translate(calc(-100% - 12px), 12px);
+}
+
+.tipTitle {
+  font-weight: 600;
+}
+
+.tipLine {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  color: var(--text-secondary);
+
+  span:last-child {
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+  }
+}

@@ -309,3 +309,53 @@ it('00109: an ore sale is kept; the name released apps still send is stored as i
   await append(ANN, [ev('evt-00000002', 'refinery_order', ago(4), { shop: 'SCShop_Refinery' })]);
   expect((await pool.query(`select count(*)::int as n from logbook_events`)).rows[0].n).toBe(2);
 });
+
+it('00110: the summaries count the caller’s own ships, places and daily balance', async () => {
+  const day = (daysAgo: number, hour: number) => {
+    const d = new Date(Date.now() - daysAgo * 86_400_000);
+    d.setUTCHours(hour, 0, 0, 0);
+    return d.toISOString();
+  };
+  await append(ANN, [
+    ev('ins-00000001', 'ship_boarded', ago(50), { ship: 'Argo MOLE' }),
+    ev('ins-00000002', 'ship_boarded', ago(40), { ship: 'Argo MOLE' }),
+    ev('ins-00000003', 'ship_boarded', ago(30), { ship: 'Anvil Liberator', owner: 'Someone' }),
+    ev('ins-00000004', 'ship_left', ago(29), { ship: 'Anvil Liberator', owner: 'Someone' }),
+    ev('ins-00000005', 'location', ago(28), { code: 'RR_P6_LEO', phase: 'arrived' }),
+    ev('ins-00000006', 'location', ago(27), { code: 'RR_P6_LEO', phase: 'left' }),
+    ev('ins-00000007', 'location', ago(26), { code: 'RR_P6_LEO', phase: 'arrived' }),
+    ev('ins-00000008', 'location', ago(25), { code: 'Stanton1_Lorville', phase: 'arrived' }),
+    ev('ins-00000009', 'balance', day(2, 1), { balance: 500 }),
+    ev('ins-00000010', 'balance', day(2, 2), { balance: 900 }),
+    ev('ins-00000011', 'balance', day(2, 3), { balance: 700 }),
+    ev('ins-00000012', 'balance', day(1, 1), { balance: 100 }),
+    ev('ins-00000013', 'balance', day(1, 2), { balance: 'lots' }),
+  ]);
+  await append(BOB, [
+    ev('ins-b0000001', 'ship_boarded', ago(10), { ship: 'Drake Corsair' }),
+    ev('ins-b0000002', 'location', ago(9), { code: 'Nyx_Levski', phase: 'arrived' }),
+    ev('ins-b0000003', 'balance', ago(8), { balance: 42 }),
+  ]);
+
+  const ships = (await as('authenticated', ANN, (q) => q(`select * from logbook_ship_counts()`))).rows;
+  expect(ships.map((r: any) => [r.ship, Number(r.boardings), Number(r.borrowed)])).toEqual([
+    ['Argo MOLE', 2, 0],
+    ['Anvil Liberator', 1, 1],
+  ]);
+  const places = (await as('authenticated', ANN, (q) => q(`select * from logbook_place_counts()`))).rows;
+  expect(places.map((r: any) => [r.code, Number(r.arrivals)])).toEqual([
+    ['RR_P6_LEO', 2],
+    ['Stanton1_Lorville', 1],
+  ]);
+  const days = (await as('authenticated', ANN, (q) => q(`select * from logbook_balance_daily()`))).rows;
+  expect(days.map((r: any) => [Number(r.opening), Number(r.low), Number(r.high), Number(r.closing), r.readings])).toEqual([
+    [500, 500, 900, 700, 3],
+    [100, 100, 100, 100, 1],
+  ]);
+
+  const bob = (await as('authenticated', BOB, (q) => q(`select * from logbook_ship_counts()`))).rows;
+  expect(bob.map((r: any) => r.ship)).toEqual(['Drake Corsair']);
+  for (const fn of ['logbook_ship_counts', 'logbook_place_counts', 'logbook_balance_daily']) {
+    await expect(as('anon', null, (q) => q(`select * from ${fn}()`))).rejects.toThrow(/permission denied/);
+  }
+});

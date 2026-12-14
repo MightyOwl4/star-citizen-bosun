@@ -181,3 +181,13 @@
   font-size: 0.85rem;
   margin: var(--space-2) 0 0;
 }
+
+.pointer {
+  margin: var(--space-3) 0 0;
+  font-size: 0.9rem;
+  max-width: 75ch;
+
+  a {
+    color: var(--accent);
+  }
+}

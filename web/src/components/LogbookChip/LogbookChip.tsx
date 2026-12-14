@@ -34,7 +34,7 @@ export function LogbookChip() {
     : `At ${place} for ${ageWords(placeAt, now)} — as your game's log last said`;
 
   return (
-    <NavLink to="/settings/logbook" className={styles.chip} aria-label="Logbook">
+    <NavLink to="/logbook" className={styles.chip} aria-label="Logbook">
       {place && (
         <span className={left ? styles.placeLeft : styles.place} title={placeTitle}>
           {left ? `left ${place}` : place}

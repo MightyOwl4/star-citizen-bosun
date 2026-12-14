@@ -50,6 +50,7 @@ it('signed in: one button holds the handle, Settings, Theme and sign out', () =>
   expect(button).toHaveAttribute('aria-expanded', 'true');
   expect(screen.getByText('mighty owl')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
+  expect(screen.getByRole('link', { name: 'Logbook' })).toHaveAttribute('href', '/logbook');
   expect(screen.getByRole('button', { name: /Theme/ })).toHaveTextContent('Nightshade');
   fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
   expect(state.signOut).toHaveBeenCalledOnce();

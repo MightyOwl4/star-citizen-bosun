@@ -47,6 +47,7 @@ import { PrivacyPage } from '@/pages/PrivacyPage';
 import { TermsPage } from '@/pages/TermsPage';
 import { IntegrationScmdbPage } from '@/pages/IntegrationScmdbPage';
 import { IntegrationUexPage } from '@/pages/IntegrationUexPage';
+import { LogbookPage } from '@/pages/LogbookPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { StashPage } from '@/pages/StashPage';
 import { ThanksPage } from '@/pages/ThanksPage';
@@ -181,6 +182,12 @@ export function App() {
         <Route
           path="/settings/:tab"
           element={<RequireAuth><SettingsPage /></RequireAuth>}
+        />
+        {/* 059: the logbook's own section — summaries and the raw events */}
+        <Route path="/logbook" element={<Navigate to="/logbook/wealth" replace />} />
+        <Route
+          path="/logbook/:tab"
+          element={<RequireAuth><LogbookPage /></RequireAuth>}
         />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/terms" element={<TermsPage />} />
