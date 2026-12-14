@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import {
   BUNDLE_KEY,
   OTHER_KEY,
+  chainDays,
   dailySeries,
   dayMs,
   earners,
@@ -98,6 +99,16 @@ it('the daily series has a point for every day to today; an unplayed day keeps t
     ['2026-12-14', 50, false],
   ]);
   expect(dailySeries([])).toEqual([]);
+});
+
+it('a day opens at the previous close, and its range takes that in', () => {
+  const d = (day: string, opening: number, low: number, high: number, closing: number) => ({ day, opening, low, high, closing, readings: 2 });
+  expect(chainDays([d('2026-12-10', 100, 100, 300, 300), d('2026-12-12', 210, 210, 220, 220), d('2026-12-13', 500, 400, 500, 400)])).toEqual([
+    d('2026-12-10', 100, 100, 300, 300),
+    // fell from 300 before its first reading: a falling day, high 300
+    d('2026-12-12', 300, 210, 300, 220),
+    d('2026-12-13', 220, 220, 500, 400),
+  ]);
 });
 
 it('axis ticks are round values inside the range', () => {

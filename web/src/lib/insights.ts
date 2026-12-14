@@ -150,6 +150,23 @@ export interface BalanceDay {
 const DAY_MS = 86_400_000;
 export const dayMs = (day: string): number => new Date(`${day}T00:00:00Z`).getTime();
 
+/**
+ * A day opens where the previous reading left the balance, not at its
+ * own first reading: a reading is written when the balance CHANGES,
+ * so the day's first reading is already past its first move. Chained
+ * this way that move belongs to the day (and its low/high), and a
+ * drop between two days shows as a falling candle instead of
+ * vanishing between them.
+ */
+export function chainDays(days: readonly BalanceDay[]): BalanceDay[] {
+  let previous: number | null = null;
+  return days.map((d) => {
+    const opening = previous ?? d.opening;
+    previous = d.closing;
+    return { ...d, opening, low: Math.min(d.low, opening), high: Math.max(d.high, opening) };
+  });
+}
+
 export interface SeriesDay {
   /** UTC midnight of the day */
   ms: number;

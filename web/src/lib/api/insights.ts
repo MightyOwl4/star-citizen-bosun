@@ -8,7 +8,7 @@ import { supabase } from '@/lib/supabase/client';
 import { fetchAllPages } from '@/lib/api/paging';
 import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
-import type { BalanceDay, YieldLike } from '@/lib/insights';
+import { chainDays, type BalanceDay, type YieldLike } from '@/lib/insights';
 import type { LogbookEvent } from '@/lib/api/logbook';
 import type { LogbookKind } from '@/lib/logbook';
 
@@ -36,14 +36,16 @@ export function useBalanceDaily() {
   return useQuery({
     queryKey: queryKeys.logbookInsight(userId, 'balance'),
     queryFn: async (): Promise<BalanceDay[]> =>
-      (await rpcRows<Record<string, unknown>>('logbook_balance_daily')).map((r) => ({
-        day: String(r.day),
-        opening: Number(r.opening),
-        low: Number(r.low),
-        high: Number(r.high),
-        closing: Number(r.closing),
-        readings: Number(r.readings),
-      })),
+      chainDays(
+        (await rpcRows<Record<string, unknown>>('logbook_balance_daily')).map((r) => ({
+          day: String(r.day),
+          opening: Number(r.opening),
+          low: Number(r.low),
+          high: Number(r.high),
+          closing: Number(r.closing),
+          readings: Number(r.readings),
+        })),
+      ),
   });
 }
 
