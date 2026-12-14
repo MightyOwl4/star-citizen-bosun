@@ -7,4 +7,4 @@
 - [x] T5 Web: Playtime tab and its chart; tests.
 - [x] T6 Wording: privacy, Settings → Logbook, Capture, desktop README.
 - [ ] T7 Owner: update the app, agree again, import, look at Playtime.
-- [ ] T8 Changelogs with the releases (web minor, desktop 0.5.3).
+- [x] T8 Changelogs with the releases — web 0.27.0, desktop 0.5.3.

@@ -11,7 +11,7 @@ Format: "## <version> — <optional title>", then plain "- " bullets
 for them, not how.
 -->
 
-## Unreleased
+## 0.5.3
 
 - Logbook: Bosun now notes when the game was started and closed, so the website can show your playtime and count a late night as one day. It is a new item on the list of what is sent, so Bosun asks for your agreement again at start; until you answer, the logbook reads nothing.
 - A game that crashed has no closing line in its log: the session is ended at the last line the log wrote.

@@ -1,6 +1,6 @@
 # 060 — Play sessions, the player's day, Playtime
 
-Status: building (2026-12-14). Scope: shared (desktop, database, web).
+Status: shipped in web 0.27.0 and desktop 0.5.3 (2026-12-14). Scope: shared (desktop, database, web).
 
 ## What and why
 
