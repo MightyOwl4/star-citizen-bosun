@@ -8,5 +8,7 @@
 - [x] T5 LogbookPage and its six tabs; route; empty states.
 - [x] T6 AuthMenu entry, chip target, Settings → Logbook trimmed.
 - [x] T7 Page tests; typecheck; targeted suite.
-- [ ] T8 Owner's look in the browser (charts, four themes).
-- [ ] T9 Changelog entry with the release that carries it.
+- [x] T8 Owner's look in the browser — on dev with seeded events,
+      2026-12-14 (one theme seen).
+- [x] T9 Changelog entry with the release that carries it — web
+      0.26.0.

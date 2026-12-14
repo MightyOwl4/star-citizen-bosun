@@ -50,7 +50,8 @@ export function LogbookSection() {
           <strong>What Bosun does with it:</strong> a commodity trade it saw, or aUEC moving
           between you and another player, is offered to you as a pending action — a trade form
           with what is known filled in. Nothing is added to your trade log or taken from Materials
-          until you save it. A trade you save from a transfer keeps the other player&rsquo;s
+          until you save it. The Logbook section adds your own events up for you — balance by day,
+          the ships and places you return to. A trade you save from a transfer keeps the other player&rsquo;s
           in-game name in your trade log, where it stays after the logbook&rsquo;s{' '}
           {LOGBOOK_DAYS} days.
         </li>

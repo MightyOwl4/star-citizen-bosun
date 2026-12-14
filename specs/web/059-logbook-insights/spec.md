@@ -1,6 +1,6 @@
 # 059 — Logbook section (insights)
 
-Status: building (2026-12-14). Scope: web, with one migration.
+Status: shipped in web 0.26.0 (2026-12-14). Scope: web, with one migration.
 
 ## What and why
 
@@ -23,9 +23,9 @@ event kind or a desktop release.
 
 ### Tabs
 
-1. **Wealth monitor** — the aUEC balance over the logbook's 90 days:
-   each day's closing balance as a line, the day's low and high behind
-   it. The balance comes from the game's telemetry only, so the graph
+1. **Wealth monitor** — the aUEC balance as daily candles (opening
+   = the previous close, low, high, closing; a dashed line across
+   days not played), 7, 30 or 90 days at a time. The balance comes from the game's telemetry only, so the graph
    starts the day telemetry was first read; imported past sessions
    carry no balance.
 2. **Most loved ship** — ships by how many times they were boarded: a

@@ -24,6 +24,29 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.26.0',
+    date: '2026-12-14',
+    title: 'Logbook',
+    sections: [
+      {
+        heading: 'Logbook',
+        items: [
+          'New section: Logbook, in the account menu (the header chip opens it too). It adds up what your account already holds — nothing new is collected, and it stays yours alone: no lens, organisation, share link or AI connection sees it.',
+          'Wealth monitor: your aUEC balance as daily candles, the way a trading chart draws a price. A played day\'s body runs from where the balance stood to where it ended, the wick from its low to its high; hollow green ended higher, filled red ended lower, and a dashed stretch is days you did not play. Switch between 7, 30 and 90 days. The balance comes from the game\'s telemetry, so the chart starts the day that was first read.',
+          'Most loved ship and Home sweet home: a pie and a full table of the ships you boarded and the places you arrived at over the last 90 days. They count boardings and arrivals, not hours — the logbook cannot tell how long you stayed.',
+          'Most mined ore: refined SCU per material, every quality together, from your refinery orders. Top earners: aUEC earned per item from the sales in your trade log, with what buying the same item cost beside it — revenue, not profit. Both work without the logbook and switch between the last 90 days and all time.',
+          'Raw data: every logbook event in words, newest first, with a filter by kind, a date range and pages.',
+        ],
+      },
+      {
+        heading: 'Settings',
+        items: [
+          'Settings → Logbook keeps what is sent, the current state, the counts and the delete button. The event list moved to the Logbook section\'s Raw data tab.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.25.0',
     date: '2026-12-13',
     title: 'Pending actions',
