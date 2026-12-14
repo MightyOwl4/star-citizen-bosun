@@ -94,7 +94,7 @@ it('wealth: draws the days, the change since the first, and a table newest first
     { day: '2026-12-13', opening: 800, low: 700, high: 800, closing: 700, readings: 2 },
   ];
   show('wealth');
-  expect(screen.getByRole('img', { name: 'aUEC balance by day' })).toBeInTheDocument();
+  expect(screen.getByRole('img', { name: 'aUEC balance, daily candles' })).toBeInTheDocument();
   expect(screen.getByText('Since 2026-12-12').nextSibling).toHaveTextContent('▲ +200');
   const rows = screen.getAllByRole('row').slice(1);
   expect(rows.map((r) => within(r).getAllByRole('cell')[0].textContent)).toEqual(['2026-12-13', '2026-12-12']);

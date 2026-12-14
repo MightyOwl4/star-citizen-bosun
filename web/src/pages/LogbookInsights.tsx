@@ -37,6 +37,12 @@ const PERIODS = [
   { value: 'all', label: 'All time' },
 ] as const;
 
+const SPANS = [
+  { value: '7', label: '7 d' },
+  { value: '30', label: '30 d' },
+  { value: '90', label: '90 d' },
+] as const;
+
 /** The logbook was never sent anything: say where it starts. */
 export function LogbookOff() {
   return (
@@ -68,6 +74,7 @@ export function WealthTab() {
   const { data: days, isPending, error } = useBalanceDaily();
   const { data: state, isPending: statePending } = useLogbookState();
   const newestFirst = useMemo(() => [...(days ?? [])].reverse(), [days]);
+  const [span, setSpan] = useState<(typeof SPANS)[number]['value']>('90');
 
   const body = () => {
     if (isPending || statePending) return <p className={styles.hint}>loading…</p>;
@@ -111,11 +118,11 @@ export function WealthTab() {
             <dd title={exactBalance(low)}>{formatBalance(low)}</dd>
           </div>
         </dl>
-        <BalanceChart days={days} />
+        <BalanceChart days={days} span={Number(span)} />
         {days.length < 3 && (
           <p className={styles.hint}>
-            {days.length === 1 ? 'One day' : 'Two days'} of readings so far — the line grows a day at a time
-            as you play.
+            {days.length === 1 ? 'One day' : 'Two days'} of readings so far — a candle is added for every day
+            you play.
           </p>
         )}
         <table className={styles.table}>
@@ -154,10 +161,12 @@ export function WealthTab() {
   return (
     <Card
       title="Wealth monitor"
+      action={<Segmented options={SPANS} value={span} onChange={(v) => v && setSpan(v)} ariaLabel="Days shown" />}
       lead={
         <>
-          Your aUEC balance over the logbook&rsquo;s {LOGBOOK_DAYS} days: one point per day, with a played
-          day&rsquo;s low and high behind it — a flat stretch is days you did not play. The balance is read from the game&rsquo;s telemetry, so
+          Your aUEC balance over the logbook&rsquo;s {LOGBOOK_DAYS} days: a candle per day you played —
+          the body runs from the day&rsquo;s opening to its closing balance, the wick from its low to its high;
+          hollow green ended higher, filled red ended lower. A dashed stretch is days you did not play. The balance is read from the game&rsquo;s telemetry, so
           the line starts the day that was first read — past sessions imported from old logs carry no balance.
         </>
       }

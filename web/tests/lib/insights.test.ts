@@ -2,12 +2,12 @@ import { expect, it } from 'vitest';
 import {
   BUNDLE_KEY,
   OTHER_KEY,
-  balanceScales,
   dailySeries,
   dayMs,
   earners,
   niceTicks,
   refinedTotals,
+  seriesWindow,
   shareWords,
   topSlices,
 } from '@/lib/insights';
@@ -74,15 +74,17 @@ it('earners add sales and purchases per item; an unpriced line counts nothing, a
   ]);
 });
 
-it('the balance plot runs to today, is at least a week wide, and leaves air around the range', () => {
-  const today = dayMs('2026-12-14') + 3_600_000;
-  const days = [{ day: '2026-12-13', opening: 100, low: 100, high: 300, closing: 200, readings: 3 }];
-  const { x0, x1, y0, y1 } = balanceScales(days, today);
-  expect(x1).toBe(dayMs('2026-12-14'));
-  expect(x0).toBe(dayMs('2026-12-08'));
-  expect(y0).toBeLessThan(100);
-  expect(y0).toBeGreaterThanOrEqual(0);
-  expect(y1).toBeGreaterThan(300);
+it('the plot shows the last days asked for and fits its range to what is shown', () => {
+  const d = (day: string, low: number, high: number) => ({ day, opening: low, low, high, closing: high, readings: 2 });
+  const series = dailySeries([d('2026-12-01', 10, 20), d('2026-12-10', 1000, 3000), d('2026-12-12', 2000, 2500)], dayMs('2026-12-12'));
+  const all = seriesWindow(series, 90);
+  expect(all.shown).toHaveLength(12);
+  expect(all.y0).toBeLessThan(10);
+  const week = seriesWindow(series, 4);
+  expect(week.shown.map((s) => s.played !== null)).toEqual([false, true, false, true]);
+  // the first shown day is unplayed and still sits at the old close of 20
+  expect(week.y0).toBe(0);
+  expect(week.y1).toBeGreaterThan(3000);
 });
 
 it('the daily series has a point for every day to today; an unplayed day keeps the last close', () => {

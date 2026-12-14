@@ -150,21 +150,6 @@ export interface BalanceDay {
 const DAY_MS = 86_400_000;
 export const dayMs = (day: string): number => new Date(`${day}T00:00:00Z`).getTime();
 
-/**
- * The plot's ranges: x from the first reading's day to today (at
- * least a week wide, so two days are not stretched edge to edge), y
- * around the lows and highs with a little air.
- */
-export function balanceScales(days: readonly BalanceDay[], today: number = Date.now()) {
-  const first = dayMs(days[0].day);
-  const last = Math.max(dayMs(days[days.length - 1].day), Math.floor(today / DAY_MS) * DAY_MS);
-  const x0 = Math.min(first, last - 6 * DAY_MS);
-  const lo = Math.min(...days.map((d) => d.low));
-  const hi = Math.max(...days.map((d) => d.high));
-  const pad = hi === lo ? Math.max(1, hi * 0.1) : (hi - lo) * 0.08;
-  return { x0, x1: last, y0: Math.max(0, lo - pad), y1: hi + pad };
-}
-
 export interface SeriesDay {
   /** UTC midnight of the day */
   ms: number;
@@ -192,6 +177,19 @@ export function dailySeries(days: readonly BalanceDay[], today: number = Date.no
     out.push({ ms, closing, played });
   }
   return out;
+}
+
+/**
+ * The last `span` days of a daily series (all of it when it is
+ * shorter), and the value range they cover with a little air — the
+ * plot fits what is on screen, as a trading chart does.
+ */
+export function seriesWindow(series: readonly SeriesDay[], span: number) {
+  const shown = series.slice(-span);
+  const lo = Math.min(...shown.map((d) => (d.played ? d.played.low : d.closing)));
+  const hi = Math.max(...shown.map((d) => (d.played ? d.played.high : d.closing)));
+  const pad = hi === lo ? Math.max(1, hi * 0.1) : (hi - lo) * 0.08;
+  return { shown, y0: Math.max(0, lo - pad), y1: hi + pad };
 }
 
 /** Three or four round values across a range, for the y axis. */
