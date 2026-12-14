@@ -76,6 +76,8 @@ def describe(kind: str, p: dict) -> str:
         return f"{p.get('direction')} {p.get('amount'):,} aUEC"
     if kind == "ore_sale":
         return f"sold ore at {p.get('shop')}"
+    if kind == "session":
+        return f"game {p.get('phase')}"
     if kind == "commodity_listing":
         return f"{p.get('shop')}: {_box_split(p.get('boxes'))}"
     return ""

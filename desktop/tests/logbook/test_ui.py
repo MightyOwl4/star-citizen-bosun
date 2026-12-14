@@ -27,7 +27,7 @@ def test_the_logbook_group_builds_and_its_switches_reach_the_getters(
 
     monkeypatch.setattr("bosun.ledger.db.default_ledger_path", lambda: tmp_path / "l.sqlite")
     cfg = tmp_path / "config.json"
-    cfg.write_text(json.dumps({"logbook": {"consent": 1, "inventory_purchases": False}}))
+    cfg.write_text(json.dumps({"logbook": {"consent": 2, "inventory_purchases": False}}))
     values = read_settings(cfg)
     host = QtWidgets.QWidget()
     outer = QtWidgets.QVBoxLayout(host)

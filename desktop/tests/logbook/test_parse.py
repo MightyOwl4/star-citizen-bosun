@@ -277,3 +277,30 @@ def test_the_byte_prefilter_passes_listed_lines_only() -> None:
         assert wanted(line.encode())
     assert not wanted(b"<2026-11-30T15:45:00.000Z> [Notice] <OnOwnerRemoved> Stranger [123]")
     assert not wanted(b"<2026-11-30T15:51:46.701Z> 2,000,000 aUEC")
+
+
+def test_a_session_starts_with_the_log_and_ends_with_the_quit_line() -> None:
+    p = LogParser()
+    events = [e for line in (L.STARTED, L.BUILT, L.LOGIN, L.QUIT, L.QUIT, L.LAST)
+              for e in p.feed(line)]
+    assert [(e.at, e.kind, e.payload) for e in events] == [
+        ("2026-12-13T13:43:12.347Z", "session", {"phase": "started"}),
+        ("2026-12-13T17:27:20.597Z", "session", {"phase": "ended", "clean": True}),
+    ]
+    # it ended cleanly: the end of the file adds nothing
+    p.last_at = "2026-12-13T17:27:20.599Z"
+    assert p.end_session() == []
+    assert wanted(L.STARTED.encode()) and wanted(L.QUIT.encode())
+    assert not wanted(L.BUILT.encode()) and not wanted(L.LAST.encode())
+
+
+def test_a_session_without_a_quit_line_ends_at_the_last_line() -> None:
+    p = LogParser()
+    assert p.end_session() == []  # no session was seen to start
+    p.feed(L.STARTED)
+    assert p.end_session() == []  # nothing says when the log last wrote
+    p.last_at = "2026-12-13T15:00:00.000Z"
+    ended = p.end_session()
+    assert [(e.at, e.payload) for e in ended] == [
+        ("2026-12-13T15:00:00.000Z", {"phase": "ended", "clean": False})]
+    assert p.end_session() == []

@@ -191,3 +191,10 @@ NEGATIVE = [
     "",
     "not a log line at all",
 ]
+
+# 060: the log's own first lines and a clean exit's quit line
+STARTED = "<2026-12-13T13:43:12.347Z> Log started on Sun Dec 13 13:43:12 2026"
+BUILT = "<2026-12-13T13:43:12.347Z> Built on Nov 18 2026 13:20:14"
+QUIT = ("<2026-12-13T17:27:20.597Z> [Notice] <SystemQuit> CSystem::Quit invoked with - "
+        "cause=30016, reason=Quit via console command")
+LAST = "<2026-12-13T17:27:20.599Z> [CIG] CCIGBroker::FastShutdown"

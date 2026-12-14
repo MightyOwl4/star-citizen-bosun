@@ -168,6 +168,7 @@ tell "mine" from "not mine" and is never sent.
 | `cargo_left` | the freight elevator's `FillUnstowRequest`; `stacks_loaded` counts the kiosk's `MoveItemStack Success` lines at the same place in the ten minutes before (a box filled, then sent up — a count, never which items) |
 | `purchase` / `sale` | the shop request with its `Success` response; `total` is for the whole quantity; a purchase says `to`: `worn` when the game re-queries a worn container within a second, else `local` |
 | `commodity_trade` / `ore_sale` | the request, unless an error line follows within 5 s; `ore_sale` is the game's "refinery request" — ore sold at a refinery's ore terminal (a work order writes no line) |
+| `session` | `started` from the log's own "Log started on" line (the one line read without a tag); `ended` from `<SystemQuit>` (`clean: true`), or — a crash, a killed game — at the stamp of the log's last line when the file is replaced or imported (`clean: false`) |
 | `transfer` | the HUD notice of aUEC sent or received |
 | `commodity_listing` | the box sizes a commodity terminal listed |
 

@@ -58,6 +58,7 @@ SENT = (
     "items moved in or out of an inventory; cargo taken down a freight elevator",
     "purchases and sales at shops, commodity trades, ore sold at a refinery",
     "aUEC you sent or received",
+    "when the game was started and closed",
 )
 NEVER = (
     "anything about other players — two exceptions: the other side of an aUEC "
