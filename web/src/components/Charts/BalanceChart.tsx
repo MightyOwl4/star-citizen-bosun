@@ -1,11 +1,12 @@
 /**
- * The aUEC balance by day (feature 059): each day's closing balance
- * as a stepped line — a balance holds until the next reading, it does
- * not drift — with the day's low–high as a bar behind it. Hand-drawn
- * SVG; the crosshair and tooltip follow the nearest day.
+ * The aUEC balance by day (feature 059): one point per calendar day,
+ * as a stepped line. A day without readings keeps the last closing
+ * balance, so the line runs flat across days the game was not played;
+ * a played day carries a dot and its low–high as a bar behind it.
+ * Hand-drawn SVG; the crosshair and tooltip follow the nearest day.
  */
 import { useRef, useState } from 'react';
-import { balanceScales, dayMs, niceTicks, type BalanceDay } from '@/lib/insights';
+import { balanceScales, dailySeries, niceTicks, type BalanceDay } from '@/lib/insights';
 import { exactBalance, formatBalance } from '@/lib/logbook';
 import styles from './Charts.module.scss';
 
@@ -25,15 +26,16 @@ export function BalanceChart({ days, today = Date.now() }: { days: readonly Bala
   const { x0, x1, y0, y1 } = balanceScales(days, today);
   const px = (ms: number) => M.left + ((ms - x0) / (x1 - x0 || 1)) * (W - M.left - M.right);
   const py = (v: number) => H - M.bottom - ((v - y0) / (y1 - y0 || 1)) * (H - M.top - M.bottom);
-  const xs = days.map((d) => px(dayMs(d.day)));
+  const series = dailySeries(days, today);
+  const xs = series.map((d) => px(d.ms));
 
-  // stepped: hold the close until the next reading's day, then move
-  let path = `M ${xs[0].toFixed(1)} ${py(days[0].closing).toFixed(1)}`;
-  for (let i = 1; i < days.length; i += 1) {
-    path += ` H ${xs[i].toFixed(1)} V ${py(days[i].closing).toFixed(1)}`;
+  // stepped: hold yesterday's close up to the day, then move to its own
+  let path = `M ${xs[0].toFixed(1)} ${py(series[0].closing).toFixed(1)}`;
+  for (let i = 1; i < series.length; i += 1) {
+    path += ` H ${xs[i].toFixed(1)}`;
+    if (series[i].closing !== series[i - 1].closing) path += ` V ${py(series[i].closing).toFixed(1)}`;
   }
-  // …and on to today, where the last reading still stands
-  path += ` H ${px(x1).toFixed(1)}`;
+  const dotR = series.length > 30 ? 3 : 4;
 
   const span = Math.round((x1 - x0) / DAY_MS);
   const every = Math.max(1, Math.ceil(span / 6));
@@ -51,7 +53,7 @@ export function BalanceChart({ days, today = Date.now() }: { days: readonly Bala
     setHover(best);
   };
 
-  const at = hover !== null ? days[hover] : null;
+  const at = hover !== null ? series[hover] : null;
   return (
     <div className={styles.root}>
       <svg
@@ -76,17 +78,18 @@ export function BalanceChart({ days, today = Date.now() }: { days: readonly Bala
             {dayWords(ms)}
           </text>
         ))}
-        {days.map(
+        {series.map(
           (d, i) =>
-            d.high > d.low && (
+            d.played &&
+            d.played.high > d.played.low && (
               <rect
-                key={d.day}
+                key={d.ms}
                 className={styles.range}
                 x={xs[i] - 2}
                 width={4}
                 rx={2}
-                y={py(d.high)}
-                height={Math.max(1, py(d.low) - py(d.high))}
+                y={py(d.played.high)}
+                height={Math.max(1, py(d.played.low) - py(d.played.high))}
               />
             ),
         )}
@@ -94,31 +97,40 @@ export function BalanceChart({ days, today = Date.now() }: { days: readonly Bala
         {hover !== null && (
           <line className={styles.cross} x1={xs[hover]} x2={xs[hover]} y1={M.top} y2={H - M.bottom} />
         )}
-        {days.map((d, i) => (
-          <circle key={d.day} className={styles.dot} cx={xs[i]} cy={py(d.closing)} r={hover === i ? 5 : 4} />
-        ))}
+        {series.map(
+          (d, i) =>
+            (d.played || hover === i) && (
+              <circle
+                key={d.ms}
+                className={d.played ? styles.dot : styles.dotIdle}
+                cx={xs[i]}
+                cy={py(d.closing)}
+                r={hover === i ? dotR + 1 : dotR}
+              />
+            ),
+        )}
       </svg>
       {at && hover !== null && (
         <div
           className={xs[hover] > W / 2 ? `${styles.tip} ${styles.tipFlip}` : styles.tip}
           style={{ left: `${(xs[hover] / W) * 100}%`, top: `${(py(at.closing) / H) * 100}%` }}
         >
-          <div className={styles.tipTitle}>{dayWords(dayMs(at.day))}</div>
+          <div className={styles.tipTitle}>{dayWords(at.ms)}</div>
           <div className={styles.tipLine}>
-            <span>closed at</span>
+            <span>{at.played ? 'closed at' : 'unchanged'}</span>
             <span>{exactBalance(at.closing)}</span>
           </div>
-          {at.high > at.low && (
+          {at.played && at.played.high > at.played.low && (
             <div className={styles.tipLine}>
               <span>low – high</span>
               <span>
-                {formatBalance(at.low)} – {formatBalance(at.high)}
+                {formatBalance(at.played.low)} – {formatBalance(at.played.high)}
               </span>
             </div>
           )}
           <div className={styles.tipLine}>
-            <span>readings</span>
-            <span>{at.readings}</span>
+            <span>{at.played ? 'readings' : 'no readings'}</span>
+            <span>{at.played ? at.played.readings : 'not played'}</span>
           </div>
         </div>
       )}

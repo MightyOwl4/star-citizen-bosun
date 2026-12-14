@@ -156,8 +156,8 @@ export function WealthTab() {
       title="Wealth monitor"
       lead={
         <>
-          Your aUEC balance over the logbook&rsquo;s {LOGBOOK_DAYS} days: each day&rsquo;s closing balance,
-          with the day&rsquo;s low and high behind it. The balance is read from the game&rsquo;s telemetry, so
+          Your aUEC balance over the logbook&rsquo;s {LOGBOOK_DAYS} days: one point per day, with a played
+          day&rsquo;s low and high behind it — a flat stretch is days you did not play. The balance is read from the game&rsquo;s telemetry, so
           the line starts the day that was first read — past sessions imported from old logs carry no balance.
         </>
       }

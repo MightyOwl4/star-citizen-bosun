@@ -150,6 +150,12 @@
   stroke-width: 2;
 }
 
+.dotIdle {
+  fill: var(--bg-raised);
+  stroke: var(--chart-1);
+  stroke-width: 2;
+}
+
 .cross {
   stroke: var(--text-secondary);
   stroke-width: 1;

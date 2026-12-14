@@ -3,6 +3,7 @@ import {
   BUNDLE_KEY,
   OTHER_KEY,
   balanceScales,
+  dailySeries,
   dayMs,
   earners,
   niceTicks,
@@ -82,6 +83,19 @@ it('the balance plot runs to today, is at least a week wide, and leaves air arou
   expect(y0).toBeLessThan(100);
   expect(y0).toBeGreaterThanOrEqual(0);
   expect(y1).toBeGreaterThan(300);
+});
+
+it('the daily series has a point for every day to today; an unplayed day keeps the last close', () => {
+  const d = (day: string, opening: number, closing: number) => ({ day, opening, low: opening, high: closing, closing, readings: 1 });
+  const series = dailySeries([d('2026-12-10', 100, 200), d('2026-12-12', 200, 50)], dayMs('2026-12-14') + 5);
+  expect(series.map((s) => [new Date(s.ms).toISOString().slice(0, 10), s.closing, s.played !== null])).toEqual([
+    ['2026-12-10', 200, true],
+    ['2026-12-11', 200, false],
+    ['2026-12-12', 50, true],
+    ['2026-12-13', 50, false],
+    ['2026-12-14', 50, false],
+  ]);
+  expect(dailySeries([])).toEqual([]);
 });
 
 it('axis ticks are round values inside the range', () => {

@@ -165,6 +165,35 @@ export function balanceScales(days: readonly BalanceDay[], today: number = Date.
   return { x0, x1: last, y0: Math.max(0, lo - pad), y1: hi + pad };
 }
 
+export interface SeriesDay {
+  /** UTC midnight of the day */
+  ms: number;
+  /** the balance the day ended on — carried over on a day without readings */
+  closing: number;
+  /** the day's own readings; null = nothing was read (not played) */
+  played: BalanceDay | null;
+}
+
+/**
+ * One point per calendar day from the first reading to today: a day
+ * without readings keeps the last closing balance, so the line runs
+ * flat across the days the game was not played.
+ */
+export function dailySeries(days: readonly BalanceDay[], today: number = Date.now()): SeriesDay[] {
+  if (days.length === 0) return [];
+  const by = new Map(days.map((d) => [dayMs(d.day), d]));
+  const first = dayMs(days[0].day);
+  const last = Math.max(dayMs(days[days.length - 1].day), Math.floor(today / DAY_MS) * DAY_MS);
+  const out: SeriesDay[] = [];
+  let closing = days[0].opening;
+  for (let ms = first; ms <= last; ms += DAY_MS) {
+    const played = by.get(ms) ?? null;
+    if (played) closing = played.closing;
+    out.push({ ms, closing, played });
+  }
+  return out;
+}
+
 /** Three or four round values across a range, for the y axis. */
 export function niceTicks(y0: number, y1: number, want = 4): number[] {
   const span = y1 - y0;
