@@ -359,3 +359,77 @@ it('00110: the summaries count the caller’s own ships, places and daily balanc
     await expect(as('anon', null, (q) => q(`select * from ${fn}()`))).rejects.toThrow(/permission denied/);
   }
 });
+
+it('00111: sessions end at their end event or are cut by the next start; a session and its balance fall on the day it started in the player’s zone', async () => {
+  // a fixed frame inside the 90 days: three days ago, by the UTC clock
+  const base = new Date(Date.now() - 3 * 86_400_000);
+  const at = (hour: number, minute = 0, dayShift = 0) => {
+    const d = new Date(base);
+    d.setUTCDate(d.getUTCDate() + dayShift);
+    d.setUTCHours(hour, minute, 0, 0);
+    return d.toISOString();
+  };
+  const utcDay = (dayShift = 0) => at(0, 0, dayShift).slice(0, 10);
+  await append(ANN, [
+    // before any session: belongs to its own date
+    ev('ses-00000000', 'balance', at(10, 0, -1), { balance: 50 }),
+    // session A: 20:00 → 01:30 next day (UTC), ended cleanly
+    ev('ses-00000001', 'session', at(20), { phase: 'started' }),
+    ev('ses-00000002', 'balance', at(21), { balance: 100 }),
+    ev('ses-00000003', 'balance', at(1, 0, 1), { balance: 300 }),
+    ev('ses-00000004', 'session', at(1, 30, 1), { phase: 'ended', clean: true }),
+    // session B: crashed — no end; its last event is at 03:20
+    ev('ses-00000005', 'session', at(3, 0, 1), { phase: 'started' }),
+    ev('ses-00000006', 'location', at(3, 20, 1), { code: 'RR_P6_LEO', phase: 'arrived' }),
+    // session C starts and cuts B
+    ev('ses-00000007', 'session', at(12, 0, 1), { phase: 'started' }),
+    ev('ses-00000008', 'balance', at(12, 30, 1), { balance: 250 }),
+  ]);
+  await append(BOB, [ev('ses-b0000001', 'session', at(5), { phase: 'started' })]);
+
+  const sessions = (await as('authenticated', ANN, (q) => q(`select * from logbook_sessions()`))).rows;
+  expect(sessions.map((s: any) => [s.started_at.toISOString(), s.ended_at.toISOString(), s.closed])).toEqual([
+    [at(20), at(1, 30, 1), true],
+    [at(3, 0, 1), at(3, 20, 1), false],
+    [at(12, 0, 1), at(12, 30, 1), false],
+  ]);
+
+  // no zone saved: UTC days. A's 01:00 reading belongs to A's start day.
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  let days = (await as('authenticated', ANN, (q) => q(`select * from logbook_balance_daily()`))).rows;
+  expect(days.map((r: any) => [iso(r.day), Number(r.opening), Number(r.closing), r.readings])).toEqual([
+    [utcDay(-1), 50, 50, 1],
+    [utcDay(0), 100, 300, 2],
+    [utcDay(1), 250, 250, 1],
+  ]);
+  let play = (await as('authenticated', ANN, (q) => q(`select * from logbook_playtime_daily()`))).rows;
+  expect(play.map((r: any) => [iso(r.day), r.sessions, Number(r.seconds), Number(r.longest)])).toEqual([
+    [utcDay(0), 1, 5.5 * 3600, 5.5 * 3600],
+    [utcDay(1), 2, 20 * 60 + 30 * 60, 30 * 60],
+  ]);
+
+  // a zone 12 hours ahead: A (20:00 UTC) starts on the NEXT local day
+  await as('authenticated', ANN, (q) =>
+    q(`insert into user_settings (user_id, key, value) values ($1, 'timezone', 'Pacific/Auckland')`, [ANN]));
+  expect((await as('authenticated', ANN, (q) => q(`select logbook_tz() as tz`))).rows[0].tz).toBe('Pacific/Auckland');
+  play = (await as('authenticated', ANN, (q) => q(`select * from logbook_playtime_daily()`))).rows;
+  expect(play.map((r: any) => [iso(r.day), r.sessions])).toEqual([
+    [utcDay(1), 2],
+    [utcDay(2), 1],
+  ]);
+  days = (await as('authenticated', ANN, (q) => q(`select * from logbook_balance_daily()`))).rows;
+  expect(days.map((r: any) => [iso(r.day), r.readings])).toEqual([
+    [utcDay(-1), 1],
+    [utcDay(1), 2],
+    [utcDay(2), 1],
+  ]);
+
+  // a zone Postgres does not know is UTC; nobody reads another's; anon is refused
+  await as('authenticated', ANN, (q) => q(`update user_settings set value = 'Mars/Olympus' where key = 'timezone'`));
+  expect((await as('authenticated', ANN, (q) => q(`select logbook_tz() as tz`))).rows[0].tz).toBe('UTC');
+  expect((await as('authenticated', BOB, (q) => q(`select * from logbook_sessions()`))).rows).toHaveLength(1);
+  for (const fn of ['logbook_sessions', 'logbook_playtime_daily', 'logbook_tz']) {
+    await expect(as('anon', null, (q) => q(`select * from ${fn}()`))).rejects.toThrow(/permission denied/);
+  }
+  await pool.query(`delete from user_settings where user_id = $1`, [ANN]);
+});

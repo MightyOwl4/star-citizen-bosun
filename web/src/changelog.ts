@@ -24,6 +24,40 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.27.0',
+    date: '2026-12-14',
+    title: 'Playtime',
+    sections: [
+      {
+        heading: 'Playtime',
+        items: [
+          'New Logbook tab: Playtime. How long the game was running, a bar per day, with 7, 30 and 90 days to switch between, and a summary of each: time played, sessions, days played, the average per day played and the longest session.',
+          'It needs desktop app 0.5.3, which notes when the game is started and closed. That is a new item on the list of what the logbook sends, so the app asks for your agreement again. "Import past sessions" in the app\'s Settings brings in the sessions of the last 90 days.',
+          'A session is the game running, menus and idling included. A game that crashed is counted up to the last line its log wrote.',
+        ],
+      },
+      {
+        heading: 'Your day',
+        items: [
+          'A day in the Logbook is now your day, not a UTC one. A session counts, whole, for the day it started in your time zone, so a night that runs past midnight stays one day. The Wealth monitor\'s candles follow the same rule: a balance reading belongs to the day of the session it was read in.',
+          'For that, Bosun saves the name of your browser\'s time zone in your account when you sign in (and once now, for accounts that have none). Settings → Account shows it. The desktop app sends no time zone. Until one is saved, days stay in UTC.',
+        ],
+      },
+      {
+        heading: 'Logbook',
+        items: [
+          'Raw data lists the new events: game started, game closed.',
+        ],
+      },
+      {
+        heading: 'Privacy',
+        items: [
+          'The privacy page, Settings → Logbook and the Capture page say that the logbook now keeps when the game was started and closed, and that the time zone name is kept in your account and what it is used for.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.26.0',
     date: '2026-12-14',
     title: 'Logbook',

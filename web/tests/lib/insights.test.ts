@@ -5,8 +5,11 @@ import {
   chainDays,
   dailySeries,
   dayMs,
+  durationWords,
   earners,
   niceTicks,
+  playSeries,
+  playSummary,
   refinedTotals,
   seriesWindow,
   shareWords,
@@ -114,4 +117,28 @@ it('a day opens at the previous close, and its range takes that in', () => {
 it('axis ticks are round values inside the range', () => {
   expect(niceTicks(0, 10_000_000)).toEqual([0, 2_500_000, 5_000_000, 7_500_000, 10_000_000]);
   expect(niceTicks(5, 5)).toEqual([5]);
+});
+
+const play = (day: string, seconds: number, sessions = 1, longest = seconds) => ({ day, sessions, seconds, longest });
+
+it('playtime has a slot for every day to today, empty where the game was not started', () => {
+  const slots = playSeries([play('2026-12-10', 3600), play('2026-12-12', 7200, 2, 5000)], dayMs('2026-12-13'));
+  expect(slots.map((s) => s.played?.seconds ?? null)).toEqual([3600, null, 7200, null]);
+  expect(playSeries([])).toEqual([]);
+});
+
+it('a playtime summary covers the last days asked for, today included', () => {
+  const days = [play('2026-12-01', 3600), play('2026-12-08', 1800), play('2026-12-14', 7200, 2, 5400)];
+  const today = dayMs('2026-12-14');
+  expect(playSummary(days, 7, today)).toEqual({ span: 7, seconds: 9000, sessions: 3, daysPlayed: 2, longest: 5400 });
+  expect(playSummary(days, 30, today)).toMatchObject({ seconds: 12600, sessions: 4, daysPlayed: 3 });
+  expect(playSummary([], 7, today)).toEqual({ span: 7, seconds: 0, sessions: 0, daysPlayed: 0, longest: 0 });
+});
+
+it('a duration reads in hours and minutes', () => {
+  expect(durationWords(12600)).toBe('3 h 30 min');
+  expect(durationWords(2700)).toBe('45 min');
+  expect(durationWords(7200)).toBe('2 h');
+  expect(durationWords(20)).toBe('under a minute');
+  expect(durationWords(0)).toBe('0 min');
 });

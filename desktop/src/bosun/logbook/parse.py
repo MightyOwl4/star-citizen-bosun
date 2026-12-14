@@ -58,6 +58,9 @@ class Event:
 
 
 _HEAD = re.compile(r"^<(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z)> \[\w+\] <([^>]+)> ?")
+# the one line read without a tag: the log's own opening line (060)
+_STARTED = re.compile(r"^<(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z)> Log started on ")
+STARTED_NEEDLE = b"> Log started on "
 _CONT = re.compile(r"^<\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z> ([\d,]+) aUEC\s*$")
 
 _LOGIN = re.compile(r"User Login Success - Handle\[([^\]]+)\]")
@@ -126,6 +129,11 @@ class LogParser:
         self._transfer: tuple[str, str, str] | None = None  # at, direction, counterparty
         self._last_listing: tuple | None = None
         self._listing: Event | None = None
+        # 060: the session this log is. `last_at` is the stamp of the last
+        # line the file held — set by whoever feeds the lines, from the
+        # stamp alone; the line itself is not read.
+        self._session_open = False
+        self.last_at: str | None = None
 
     # ---- feeding ------------------------------------------------------
 
@@ -143,6 +151,10 @@ class LogParser:
                 })]
         head = _HEAD.match(line)
         if not head:
+            started = _STARTED.match(line)
+            if started:
+                self._session_open = True
+                return [Event(started.group(1), "session", {"phase": "started"})]
             return []
         at, tag = head.group(1), head.group(2)
         handler = _HANDLERS.get(tag.rsplit("::", 1)[-1])
@@ -161,6 +173,14 @@ class LogParser:
             out.append(self._listing)
             self._listing = None
         return out
+
+    def end_session(self) -> list[Event]:
+        """The log is over and no quit line came (a crash, or the game
+        was killed): the session ended at the log's last line."""
+        if not self._session_open or self.last_at is None:
+            return []
+        self._session_open = False
+        return [Event(self.last_at, "session", {"phase": "ended", "clean": False})]
 
     def release_due(self, at: str) -> list[Event]:
         """What has waited long enough as of `at` (the log's clock, or
@@ -191,6 +211,13 @@ class LogParser:
         return out
 
     # ---- handlers (each: the rest of an allowed line → events) --------
+
+    def _quit(self, at: str, rest: str) -> list[Event]:
+        # a clean exit; a second quit line of the same shutdown adds nothing
+        if not self._session_open:
+            return []
+        self._session_open = False
+        return [Event(at, "session", {"phase": "ended", "clean": True})]
 
     def _login(self, at: str, rest: str) -> list[Event]:
         m = _LOGIN.search(rest)
@@ -426,12 +453,13 @@ _HANDLERS = {
     "LandingArea_UnregisterFromExternalSystems_StowingVehicle": LogParser._vehicle_stored,
     "Inventory Mgmt Request Queued": LogParser._move,
     "SHUDEvent_OnNotification": LogParser._notification,
+    "SystemQuit": LogParser._quit,
 }
 
 # Raw-byte prefilter for the import (1.2 GB of old logs): a line that
 # carries none of these never gets decoded. Same list, as bytes.
 NEEDLES: tuple[bytes, ...] = tuple(f"<{t}>".encode() for t in _HANDLERS if "::" not in t) + tuple(
-    f"::{t}>".encode() for t in _HANDLERS)
+    f"::{t}>".encode() for t in _HANDLERS) + (STARTED_NEEDLE,)
 
 
 def wanted(raw: bytes) -> bool:

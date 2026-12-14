@@ -74,11 +74,17 @@ class LogFollower:
         self.learned: dict[int, str] = {}
         self._idle_polls = 0
 
-    def _restart(self) -> None:
+    def _restart(self) -> list[Event]:
+        """A new log replaced the one being followed: that session is
+        over. Without a quit line it ended at its last line."""
+        ended = feed_lines(self.parser, [self._tail]) if self._tail else []
+        ended.extend(self.parser.settle())
+        ended.extend(self.parser.end_session())
         self._codes.update(self.parser.codes)
         self.parser = LogParser(self._codes)
         self._offset = 0
         self._tail = b""
+        return ended
 
     def poll(self) -> list[Event]:
         try:
@@ -89,10 +95,10 @@ class LogFollower:
         # on Windows from Python 3.14 on) that is the time of the last
         # change, which moves with every line the game appends
         identity = (getattr(st, "st_birthtime_ns", 0), getattr(st, "st_ino", 0))
-        if st.st_size < self._offset or (self._identity is not None and identity != self._identity):
-            self._restart()
-        self._identity = identity
         events: list[Event] = []
+        if st.st_size < self._offset or (self._identity is not None and identity != self._identity):
+            events = self._restart()
+        self._identity = identity
         if st.st_size > self._offset:
             try:
                 with open(self.path, "rb") as f:
@@ -104,13 +110,13 @@ class LogFollower:
             data = self._tail + chunk
             lines = data.split(b"\n")
             self._tail = lines.pop()  # a half-written last line waits for its end
-            events = feed_lines(self.parser, lines)
+            events.extend(feed_lines(self.parser, lines))
             self._idle_polls = 0
         else:
             self._idle_polls += 1
             # quiet for a few polls: what waited for an error line is done
             if self._idle_polls == 6:
-                events = self.parser.settle()
+                events.extend(self.parser.settle())
         # the log's stamps are UTC wall time: what waited long enough by
         # the clock is done, whether or not another listed line came
         events.extend(self.parser.release_due(self._clock()))
@@ -129,4 +135,10 @@ def feed_lines(parser: LogParser, lines: list[bytes]) -> list[Event]:
         if parser._transfer is None and not wanted(raw):
             continue
         out.extend(parser.feed(raw.decode("utf-8", "replace").rstrip("\r")))
+    # when the log last wrote anything (060): the stamp of the last
+    # stamped line, and nothing else of that line
+    for raw in reversed(lines):
+        if raw[:3] == b"<20" and raw[25:26] == b">":
+            parser.last_at = raw[1:25].decode("ascii", "replace")
+            break
     return out

@@ -8,7 +8,7 @@ import { supabase } from '@/lib/supabase/client';
 import { fetchAllPages } from '@/lib/api/paging';
 import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
-import { chainDays, type BalanceDay, type YieldLike } from '@/lib/insights';
+import { chainDays, type BalanceDay, type PlayDay, type YieldLike } from '@/lib/insights';
 import type { LogbookEvent } from '@/lib/api/logbook';
 import type { LogbookKind } from '@/lib/logbook';
 
@@ -46,6 +46,21 @@ export function useBalanceDaily() {
           readings: Number(r.readings),
         })),
       ),
+  });
+}
+
+/** Playtime per player's day (060); empty until the desktop app sends sessions. */
+export function usePlaytimeDaily() {
+  const userId = currentUserId();
+  return useQuery({
+    queryKey: queryKeys.logbookInsight(userId, 'playtime'),
+    queryFn: async (): Promise<PlayDay[]> =>
+      (await rpcRows<Record<string, unknown>>('logbook_playtime_daily')).map((r) => ({
+        day: String(r.day),
+        sessions: Number(r.sessions),
+        seconds: Number(r.seconds),
+        longest: Number(r.longest),
+      })),
   });
 }
 

@@ -20,6 +20,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 import { LensShareSync } from '@/app/LensShareSync';
+import { TimezoneSync } from '@/app/TimezoneSync';
 import { OrgContributionSync } from '@/app/OrgContributionSync';
 import { OrgLensShareSync } from '@/app/OrgLensShareSync';
 import { UexFeedSync } from '@/app/UexFeedSync';
@@ -85,6 +86,8 @@ export function App() {
       {/* …and, as an org owner, the org lenses' live links (00072) */}
       {session && <OrgLensShareSync key={`orglenssync-${userId}`} />}
       {session && <UexFeedSync key={`uexsync-${userId}`} />}
+      {/* 060: the browser's time zone, kept for the logbook's days */}
+      {session && <TimezoneSync key={`tz-${userId}`} />}
     <Routes key={userId}>
       <Route element={<Layout />}>
         <Route path="/" element={<HomePage />} />

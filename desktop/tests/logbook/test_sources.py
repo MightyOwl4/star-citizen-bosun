@@ -154,3 +154,59 @@ def test_import_respects_the_switches_and_can_be_cancelled(tmp_path: Path) -> No
     result = backfill.run(conn, live / "Game.log", lambda e: e.kind == "location")
     assert result == {"files": 1, "events": 1}
     assert [r[0] for r in conn.execute("SELECT kind FROM logbook_events")] == ["location"]
+
+
+# a line of no listed kind: only its stamp is ever looked at
+UNLISTED = "<2026-12-13T15:10:00.000Z> [Notice] <OnOwnerRemoved> something unlisted"
+
+
+def test_a_replaced_log_ends_the_session_it_held_at_its_last_line(tmp_path: Path) -> None:
+    log = tmp_path / "Game.log"
+    write(log, L.STARTED, L.BUILT, L.LOGIN, L.ARRIVE, *L.NEGATIVE, UNLISTED)
+    f = LogFollower(log, SEED_CODES)
+    assert [e.kind for e in f.poll()] == ["session", "location"]
+    last = UNLISTED[1:25]
+    write(log, L.STARTED.replace("13:43:12.347", "19:00:00.000"), mode="wb")  # a new launch
+    events = f.poll()
+    assert [(e.kind, e.payload.get("phase"), e.at) for e in events] == [
+        ("session", "ended", last),
+        ("session", "started", "2026-12-13T19:00:00.000Z"),
+    ]
+    assert events[0].payload["clean"] is False
+
+
+def test_an_imported_log_gives_its_session_and_the_same_end_as_live(tmp_path: Path) -> None:
+    live = tmp_path / "LIVE"
+    (live / "logbackups").mkdir(parents=True)
+    crashed = live / "logbackups" / "Game Build(1) 13 Dec 26 (15 43 06).log"
+    write(crashed, L.STARTED, L.BUILT, L.LOGIN, *L.NEGATIVE, UNLISTED)
+    clean = live / "logbackups" / "Game Build(1) 13 Dec 26 (19 43 06).log"
+    write(clean, L.STARTED, L.LOGIN, L.QUIT, L.LAST)
+    events, _ = backfill.parse_file(crashed, {})
+    assert [(e.kind, e.payload) for e in events] == [
+        ("session", {"phase": "started"}),
+        ("session", {"phase": "ended", "clean": False}),
+    ]
+    assert events[1].at == UNLISTED[1:25]
+    events, _ = backfill.parse_file(clean, {})
+    assert [e.payload for e in events] == [{"phase": "started"}, {"phase": "ended", "clean": True}]
+    # the follower, losing the crashed log to a new one, sends the same end
+    log = tmp_path / "Game.log"
+    write(log, L.STARTED, L.BUILT, L.LOGIN, *L.NEGATIVE, UNLISTED)
+    f = LogFollower(log, {})
+    f.poll()
+    write(log, L.LOGIN, mode="wb")
+    live_end = [e for e in f.poll() if e.kind == "session"]
+    assert [e.key for e in live_end] == [backfill.parse_file(crashed, {})[0][1].key]
+
+
+def test_logs_imported_before_sessions_were_read_are_read_once_more(tmp_path: Path) -> None:
+    live = tmp_path / "LIVE"
+    (live / "logbackups").mkdir(parents=True)
+    write(live / "Game.log", L.LOGIN)
+    name = "Game Build(1) 13 Dec 26 (15 43 06).log"
+    write(live / "logbackups" / name, L.STARTED, L.LOGIN, L.ARRIVE, L.QUIT)
+    conn = connect(":memory:")
+    store.kv_set(conn, "imported", [name])  # what an older release left behind
+    assert backfill.run(conn, live / "Game.log", lambda e: True) == {"files": 1, "events": 3}
+    assert backfill.run(conn, live / "Game.log", lambda e: True) == {"files": 0, "events": 0}

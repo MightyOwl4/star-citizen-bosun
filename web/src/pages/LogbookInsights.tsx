@@ -8,16 +8,21 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { NavLink } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
 import { BalanceChart } from '@/components/Charts/BalanceChart';
+import { PlaytimeChart } from '@/components/Charts/PlaytimeChart';
 import { PieChart } from '@/components/Charts/PieChart';
 import { Segmented } from '@/components/Segmented/Segmented';
 import { useItems, useMaterials } from '@/lib/api/crafting';
-import { useBalanceDaily, usePlaceCounts, useRefinedYields, useShipCounts } from '@/lib/api/insights';
+import { useBalanceDaily, usePlaceCounts, usePlaytimeDaily, useRefinedYields, useShipCounts } from '@/lib/api/insights';
+import { useSavedTimeZone } from '@/lib/api/timezone';
 import { useLogbookState, usePlaceNames } from '@/lib/api/logbook';
 import { useTrades } from '@/lib/api/trade';
 import { displayMaterialName } from '@/lib/elementCodes';
 import {
   BUNDLE_KEY,
+  dayMs,
+  durationWords,
   earners,
+  playSummary,
   refinedTotals,
   shareWords,
   sinceOf,
@@ -25,6 +30,7 @@ import {
   type Slice,
 } from '@/lib/insights';
 import { LOGBOOK_DAYS, exactBalance, formatBalance, placeName } from '@/lib/logbook';
+import { localDay } from '@/lib/timezone';
 import styles from './LogbookPage.module.scss';
 
 const int = (n: number): string => Math.round(n).toLocaleString('en-US');
@@ -68,6 +74,23 @@ function Card({ title, lead, action, children }: { title: string; lead: ReactNod
   );
 }
 
+/** Today in the player's saved zone, as the charts' UTC-midnight stamp. */
+function useToday(): { zone: string | null; today: number } {
+  const { data: zone = null } = useSavedTimeZone();
+  return { zone, today: dayMs(localDay(zone)) };
+}
+
+/** Whose days these are — said once per tab that cuts by day. */
+function DayNote({ zone }: { zone: string | null }) {
+  return (
+    <p className={styles.hint}>
+      Days are yours{zone ? ` (${zone})` : ' — UTC until a time zone is saved'}: a session counts, whole, for
+      the day it started, so a night that runs past midnight stays one day.{' '}
+      <NavLink to="/settings/account">Settings → Account</NavLink> shows the zone.
+    </p>
+  );
+}
+
 // ---- 1. wealth ---------------------------------------------------------
 
 export function WealthTab() {
@@ -75,6 +98,7 @@ export function WealthTab() {
   const { data: state, isPending: statePending } = useLogbookState();
   const newestFirst = useMemo(() => [...(days ?? [])].reverse(), [days]);
   const [span, setSpan] = useState<(typeof SPANS)[number]['value']>('90');
+  const { zone, today } = useToday();
 
   const body = () => {
     if (isPending || statePending) return <p className={styles.hint}>loading…</p>;
@@ -118,7 +142,8 @@ export function WealthTab() {
             <dd title={exactBalance(low)}>{formatBalance(low)}</dd>
           </div>
         </dl>
-        <BalanceChart days={days} span={Number(span)} />
+        <BalanceChart days={days} span={Number(span)} today={today} />
+        <DayNote zone={zone} />
         {days.length < 3 && (
           <p className={styles.hint}>
             {days.length === 1 ? 'One day' : 'Two days'} of readings so far — a candle is added for every day
@@ -128,7 +153,7 @@ export function WealthTab() {
         <table className={styles.table}>
           <thead>
             <tr>
-              <th>Day (UTC)</th>
+              <th>Day</th>
               <th className={styles.num}>Opened</th>
               <th className={styles.num}>Low</th>
               <th className={styles.num}>High</th>
@@ -168,6 +193,114 @@ export function WealthTab() {
           the body runs from the day&rsquo;s opening to its closing balance, the wick from its low to its high;
           hollow green ended higher, filled red ended lower. A dashed stretch is days you did not play. The balance is read from the game&rsquo;s telemetry, so
           the line starts the day that was first read — past sessions imported from old logs carry no balance.
+        </>
+      }
+    >
+      {body()}
+    </Card>
+  );
+}
+
+// ---- playtime (060) ----------------------------------------------------
+
+export function PlaytimeTab() {
+  const { data: days, isPending, error } = usePlaytimeDaily();
+  const { data: state, isPending: statePending } = useLogbookState();
+  const [span, setSpan] = useState<(typeof SPANS)[number]['value']>('30');
+  const { zone, today } = useToday();
+  const newestFirst = useMemo(() => [...(days ?? [])].reverse(), [days]);
+
+  const body = () => {
+    if (isPending || statePending) return <p className={styles.hint}>loading…</p>;
+    if (error) return <p className={styles.error}>{error.message}</p>;
+    if (!days || days.length === 0) {
+      if (!state) return <LogbookOff />;
+      return (
+        <p className={styles.notice}>
+          <span className={styles.noticeTitle}>No session recorded yet.</span>
+          The desktop app notes when the game is started and closed from version 0.5.3 on. Update it, agree
+          to the longer list it asks about, and use &ldquo;Import past sessions&rdquo; in its Settings to
+          bring in the sessions of the last {LOGBOOK_DAYS} days.
+        </p>
+      );
+    }
+    const summaries = [7, 30, 90].map((s) => playSummary(days, s, today));
+    const longest = summaries[2].longest;
+    return (
+      <>
+        <dl className={styles.tiles}>
+          {summaries.map((s) => (
+            <div key={s.span} className={styles.tile}>
+              <dt>Last {s.span} days</dt>
+              <dd>{durationWords(s.seconds)}</dd>
+            </div>
+          ))}
+          <div className={styles.tile}>
+            <dt>Longest session</dt>
+            <dd>{durationWords(longest)}</dd>
+          </div>
+        </dl>
+        <PlaytimeChart days={days} span={Number(span)} today={today} />
+        <DayNote zone={zone} />
+        <table className={styles.table}>
+          <thead>
+            <tr>
+              <th>Period</th>
+              <th className={styles.num}>Played</th>
+              <th className={styles.num}>Sessions</th>
+              <th className={styles.num}>Days played</th>
+              <th className={styles.num}>Per day played</th>
+              <th className={styles.num}>Longest session</th>
+            </tr>
+          </thead>
+          <tbody>
+            {summaries.map((s) => (
+              <tr key={s.span}>
+                <td>Last {s.span} days</td>
+                <td className={styles.num}>{durationWords(s.seconds)}</td>
+                <td className={styles.num}>{s.sessions}</td>
+                <td className={styles.num}>
+                  {s.daysPlayed} of {s.span}
+                </td>
+                <td className={styles.num}>{s.daysPlayed ? durationWords(s.seconds / s.daysPlayed) : '—'}</td>
+                <td className={styles.num}>{s.longest ? durationWords(s.longest) : '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <table className={styles.table}>
+          <thead>
+            <tr>
+              <th>Day</th>
+              <th className={styles.num}>Played</th>
+              <th className={styles.num}>Sessions</th>
+              <th className={styles.num}>Longest</th>
+            </tr>
+          </thead>
+          <tbody>
+            {newestFirst.map((d) => (
+              <tr key={d.day}>
+                <td>{d.day}</td>
+                <td className={styles.num}>{durationWords(d.seconds)}</td>
+                <td className={styles.num}>{d.sessions}</td>
+                <td className={styles.num}>{durationWords(d.longest)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </>
+    );
+  };
+
+  return (
+    <Card
+      title="Playtime"
+      action={<Segmented options={SPANS} value={span} onChange={(v) => v && setSpan(v)} ariaLabel="Days shown" />}
+      lead={
+        <>
+          How long the game was running, a bar per day. A session runs from the moment the game&rsquo;s log
+          starts to the moment the game closes — menus and idling included; a game that crashed is counted
+          up to the last thing the logbook saw.
         </>
       }
     >

@@ -18,6 +18,11 @@ from bosun.logbook.parse import Event, LogParser
 from bosun.logbook.sources.gamelog import BACKUPS, feed_lines
 
 _CHUNK = 4 << 20
+# Which old logs were read, by name. The key carries a version: when a
+# release reads something new from the same logs (060: sessions) the
+# number goes up and every log is read once more — the event keys make
+# everything already kept a no-op.
+_SEEN_KEY = "imported:2"
 
 
 def backup_logs(game_log: Path) -> list[Path]:
@@ -41,6 +46,8 @@ def parse_file(path: Path, codes: dict[int, str]) -> tuple[list[Event], dict[int
             events.extend(feed_lines(parser, lines))
     events.extend(feed_lines(parser, [tail]))
     events.extend(parser.settle())
+    # an old log that never wrote its quit line ended at its last line
+    events.extend(parser.end_session())
     return events, parser.learned
 
 
@@ -54,7 +61,7 @@ def run(
     """Import every old log not imported before. Oldest first, so the
     location codes a session teaches are known to the later ones."""
     files = backup_logs(game_log)
-    seen = set(store.kv_get(conn, "imported", []) or [])
+    seen = set(store.kv_get(conn, _SEEN_KEY, []) or [])
     todo = [p for p in files if p.name not in seen]
     added = 0
     for i, path in enumerate(todo):
@@ -68,6 +75,6 @@ def run(
         store.save_codes(conn, learned)
         added += len(store.add_events(conn, [e for e in events if keep(e)], "import"))
         seen.add(path.name)
-        store.kv_set(conn, "imported", sorted(seen))
+        store.kv_set(conn, _SEEN_KEY, sorted(seen))
     progress(len(todo), len(todo))
     return {"files": len(todo), "events": added}

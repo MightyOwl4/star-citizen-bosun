@@ -17,6 +17,7 @@ INVENTORY_PURCHASES = "inventory_purchases"
 GROUPS: dict[str, tuple[str, ...]] = {
     LOCATION_BALANCE: (
         "location", "balance", "ship_boarded", "ship_left", "ship_called", "ship_stored",
+        "session",
     ),
     INVENTORY_PURCHASES: (
         "item_moved", "cargo_left", "purchase", "sale", "commodity_trade",
@@ -27,4 +28,4 @@ KINDS: frozenset[str] = frozenset(k for kinds in GROUPS.values() for k in kinds)
 
 # Bumped when the closed list grows: a player who agreed to a shorter
 # list is asked again.
-CONSENT_VERSION = 1
+CONSENT_VERSION = 2

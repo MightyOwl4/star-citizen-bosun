@@ -77,7 +77,8 @@ export function PrivacyPage() {
         fixed list of events to your account — location changes, your
         aUEC balance when it changes, ships boarded and called, items
         and cargo moved, shop purchases and sales, commodity trades,
-        ore sold at a refinery, and aUEC you sent or received. When you confirm
+        ore sold at a refinery, aUEC you sent or received, and when the game
+        was started and closed. When you confirm
         a screen capture at a place the game names by a code Bosun does
         not know yet, the app also keeps that pair (code and place) in
         your account, so the next capture there knows where it is.
@@ -97,6 +98,15 @@ export function PrivacyPage() {
         you type there yourself. Bosun keeps 90 days of history and
         deletes older events daily; you can delete all of it any time
         under Settings → Logbook, and turn it off in the desktop app.
+      </p>
+      <p>
+        So that a day in your Logbook is your day, Bosun saves the name
+        of your browser&rsquo;s time zone (for example
+        &ldquo;Europe/Sofia&rdquo;) in your account when you sign in.
+        It is shown under Settings → Account, is used only to decide
+        which day a play session and its balance readings count for, and
+        goes when you delete your account. The desktop app sends no time
+        zone.
       </p>
 
       <h2>Deleting your data</h2>

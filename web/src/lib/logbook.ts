@@ -20,6 +20,7 @@ export const LOGBOOK_KINDS = [
   'ore_sale',
   'transfer',
   'commodity_listing',
+  'session',
 ] as const;
 export type LogbookKind = (typeof LOGBOOK_KINDS)[number];
 
@@ -38,6 +39,7 @@ export const KIND_LABEL: Record<LogbookKind, string> = {
   ore_sale: 'Ore sales at a refinery',
   transfer: 'aUEC transfers',
   commodity_listing: 'Commodity terminal listings',
+  session: 'Game started and closed',
 };
 
 /** How long the server keeps history; current state is not history. */
@@ -155,6 +157,9 @@ export function eventWords(kind: LogbookKind, p: Record<string, unknown>, names:
         : `Sent ${num(p.amount)} aUEC${p.counterparty ? ` to ${str(p.counterparty)}` : ''}`;
     case 'commodity_listing':
       return `Terminal listing${at(p.shop)}: ${boxWords(p.boxes) || 'no boxes'}`;
+    case 'session':
+      if (p.phase === 'started') return 'Game started';
+      return p.clean === false ? 'Game ended without closing (its log stops here)' : 'Game closed';
   }
 }
 
@@ -174,4 +179,5 @@ export const KIND_SHORT: Record<LogbookKind, string> = {
   ore_sale: 'ore sale',
   transfer: 'transfer',
   commodity_listing: 'listing',
+  session: 'session',
 };

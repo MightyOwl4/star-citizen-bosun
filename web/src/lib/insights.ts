@@ -220,3 +220,62 @@ export function niceTicks(y0: number, y1: number, want = 4): number[] {
   for (let v = Math.ceil(y0 / step) * step; v <= y1; v += step) ticks.push(v);
   return ticks;
 }
+
+// ---- playtime (060) ------------------------------------------------------
+
+export interface PlayDay {
+  /** YYYY-MM-DD in the player's zone: the day its sessions STARTED */
+  day: string;
+  sessions: number;
+  seconds: number;
+  /** the longest single session of the day, seconds */
+  longest: number;
+}
+
+export interface PlaySlot {
+  ms: number;
+  /** null = the game was not started that day */
+  played: PlayDay | null;
+}
+
+/** One slot per calendar day from the first played day to today. */
+export function playSeries(days: readonly PlayDay[], today: number = Date.now()): PlaySlot[] {
+  if (days.length === 0) return [];
+  const by = new Map(days.map((d) => [dayMs(d.day), d]));
+  const first = dayMs(days[0].day);
+  const last = Math.max(dayMs(days[days.length - 1].day), Math.floor(today / DAY_MS) * DAY_MS);
+  const out: PlaySlot[] = [];
+  for (let ms = first; ms <= last; ms += DAY_MS) out.push({ ms, played: by.get(ms) ?? null });
+  return out;
+}
+
+export interface PlaySummary {
+  span: number;
+  seconds: number;
+  sessions: number;
+  daysPlayed: number;
+  longest: number;
+}
+
+/** The last `span` days, today included: what was played in them. */
+export function playSummary(days: readonly PlayDay[], span: number, today: number = Date.now()): PlaySummary {
+  const from = Math.floor(today / DAY_MS) * DAY_MS - (span - 1) * DAY_MS;
+  const inside = days.filter((d) => dayMs(d.day) >= from);
+  return {
+    span,
+    seconds: inside.reduce((sum, d) => sum + d.seconds, 0),
+    sessions: inside.reduce((sum, d) => sum + d.sessions, 0),
+    daysPlayed: inside.filter((d) => d.seconds > 0 || d.sessions > 0).length,
+    longest: inside.reduce((max, d) => Math.max(max, d.longest), 0),
+  };
+}
+
+/** 12600 → "3 h 30 min", 2700 → "45 min", 7200 → "2 h", 20 → "under a minute". */
+export function durationWords(seconds: number): string {
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 1) return seconds > 0 ? 'under a minute' : '0 min';
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (h === 0) return `${m} min`;
+  return m === 0 ? `${h} h` : `${h} h ${m} min`;
+}
