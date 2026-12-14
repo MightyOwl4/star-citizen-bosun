@@ -35,7 +35,7 @@ export function LogbookSection() {
         <li>
           <strong>What is sent:</strong> location changes, your balance when it changes, ships
           boarded and called, items and cargo moved, purchases, sales, commodity trades, ore sold at
-          a refinery, and aUEC you sent or received.
+          a refinery, aUEC you sent or received, and when the game was started and closed.
         </li>
         <li>
           <strong>Never sent:</strong> anything about other players — with two exceptions: the
@@ -54,6 +54,11 @@ export function LogbookSection() {
           the ships and places you return to. A trade you save from a transfer keeps the other player&rsquo;s
           in-game name in your trade log, where it stays after the logbook&rsquo;s{' '}
           {LOGBOOK_DAYS} days.
+        </li>
+        <li>
+          <strong>Your days:</strong> the Logbook section counts a session, and the balance read during
+          it, for the day it started in your time zone. The zone is your browser&rsquo;s, saved in your
+          account at sign-in; <NavLink to="/settings/account">Settings → Account</NavLink> shows it.
         </li>
         <li>
           <strong>How long:</strong> Bosun keeps {LOGBOOK_DAYS} days of history; the desktop app

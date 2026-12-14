@@ -29,6 +29,7 @@ import {
 } from '@/lib/preferences';
 import { applyTheme, localThemePresent, storedTheme, type ThemeId } from '@/lib/theme';
 import {
+  backendEmpty,
   handoffAction,
   prefsFromRecord,
   recordFromPrefs,
@@ -98,7 +99,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       if (isError) return { prefs: loadPreferences(), theme: storedTheme() };
       return null; // still loading — gated below, like RequireAuth
     }
-    if (handoffAction(Object.keys(record).length === 0, frontendPresent()) === 'migrate') {
+    if (handoffAction(backendEmpty(record), frontendPresent()) === 'migrate') {
       return { prefs: loadPreferences(), theme: storedTheme() };
     }
     return { prefs: prefsFromRecord(record), theme: themeFromRecord(record) };
@@ -110,7 +111,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     if (!signedIn || record === undefined || !userId) return;
     if (handedOff.current === userId) return;
     handedOff.current = userId;
-    if (handoffAction(Object.keys(record).length === 0, frontendPresent()) === 'migrate') {
+    if (handoffAction(backendEmpty(record), frontendPresent()) === 'migrate') {
       const local = loadPreferences();
       const migrated = recordFromPrefs(local, storedTheme());
       qc.setQueryData(queryKeys.settings(userId), migrated);

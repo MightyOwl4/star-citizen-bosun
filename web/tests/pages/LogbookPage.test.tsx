@@ -10,6 +10,8 @@ const state = vi.hoisted(() => ({
   ships: [] as Array<Record<string, unknown>>,
   places: [] as Array<Record<string, unknown>>,
   yields: [] as Array<Record<string, unknown>>,
+  play: [] as Array<Record<string, unknown>>,
+  zone: null as string | null,
   trades: [] as Array<Record<string, unknown>>,
   events: [] as Array<Record<string, unknown>>,
   total: 0,
@@ -23,6 +25,7 @@ vi.mock('@/lib/api/logbook', () => ({
 vi.mock('@/lib/api/insights', () => ({
   useBalanceDaily: () => ({ data: state.days, isPending: false, error: null }),
   useShipCounts: () => ({ data: state.ships, isPending: false, error: null }),
+  usePlaytimeDaily: () => ({ data: state.play, isPending: false, error: null }),
   usePlaceCounts: () => ({ data: state.places, isPending: false, error: null }),
   useRefinedYields: () => ({ data: state.yields, isPending: false, error: null }),
   useLogbookEventPage: (f: Record<string, unknown>) => {
@@ -30,6 +33,7 @@ vi.mock('@/lib/api/insights', () => ({
     return { data: { events: state.events, total: state.total }, isPending: false, error: null };
   },
 }));
+vi.mock('@/lib/api/timezone', () => ({ useSavedTimeZone: () => ({ data: state.zone }) }));
 vi.mock('@/lib/api/trade', () => ({ useTrades: () => ({ data: state.trades, isPending: false, error: null }) }));
 vi.mock('@/lib/api/crafting', () => ({
   useMaterials: () => ({ data: [{ uuid: 'gold', name: 'Gold' }, { uuid: 'iron', name: 'Iron' }] }),
@@ -46,6 +50,8 @@ beforeEach(() => {
   state.ships = [];
   state.places = [];
   state.yields = [];
+  state.play = [];
+  state.zone = null;
   state.trades = [];
   state.events = [];
   state.total = 0;
@@ -61,10 +67,11 @@ const show = (tab: string) =>
     </MemoryRouter>,
   );
 
-it('has the six tabs, and an unknown one lands on the wealth monitor', () => {
+it('has the seven tabs, and an unknown one lands on the wealth monitor', () => {
   show('nope');
-  expect(screen.getAllByRole('link').map((a) => a.textContent).slice(0, 6)).toEqual([
+  expect(screen.getAllByRole('link').map((a) => a.textContent).slice(0, 7)).toEqual([
     'Wealth monitor',
+    'Playtime',
     'Most loved ship',
     'Home sweet home',
     'Most mined ore',
@@ -100,6 +107,51 @@ it('wealth: draws the days, the change since the first, and a table newest first
   expect(rows.map((r) => within(r).getAllByRole('cell')[0].textContent)).toEqual(['2026-12-13', '2026-12-12']);
   expect(within(rows[0]).getAllByRole('cell').at(-1)).toHaveTextContent('−100');
   expect(screen.getByText(/Two days of readings so far/)).toBeInTheDocument();
+});
+
+it('wealth: says whose days these are, by the saved zone or UTC without one', () => {
+  state.row = SOME_STATE;
+  state.days = [{ day: '2026-12-13', opening: 800, low: 700, high: 800, closing: 700, readings: 2 }];
+  const { unmount } = show('wealth');
+  expect(screen.getByText(/Days are yours — UTC until a time zone is saved/)).toBeInTheDocument();
+  unmount();
+  state.zone = 'Europe/Sofia';
+  show('wealth');
+  expect(screen.getByText(/Days are yours \(Europe\/Sofia\)/)).toBeInTheDocument();
+});
+
+it('playtime: without sessions it says which desktop version records them', () => {
+  state.row = SOME_STATE;
+  const { unmount } = show('playtime');
+  expect(screen.getByText('No session recorded yet.')).toBeInTheDocument();
+  expect(screen.getByText(/from version 0\.5\.3 on/)).toBeInTheDocument();
+  unmount();
+  state.row = null;
+  show('playtime');
+  expect(screen.getByText('The logbook is not on.')).toBeInTheDocument();
+});
+
+it('playtime: bars, the 7/30/90 day summaries and the days played, newest first', () => {
+  state.row = SOME_STATE;
+  const dayAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+  state.play = [
+    { day: dayAgo(40), sessions: 1, seconds: 3600, longest: 3600 },
+    { day: dayAgo(3), sessions: 2, seconds: 9000, longest: 5400 },
+    { day: dayAgo(1), sessions: 1, seconds: 1800, longest: 1800 },
+  ];
+  show('playtime');
+  expect(screen.getByRole('img', { name: 'Hours played per day' })).toBeInTheDocument();
+  const [summary, daily] = screen.getAllByRole('table');
+  const rows = within(summary).getAllByRole('row').slice(1);
+  expect(within(rows[0]).getAllByRole('cell').map((c) => c.textContent)).toEqual([
+    'Last 7 days', '3 h', '3', '2 of 7', '1 h 30 min', '1 h 30 min',
+  ]);
+  expect(within(rows[2]).getAllByRole('cell').slice(0, 4).map((c) => c.textContent)).toEqual([
+    'Last 90 days', '4 h', '4', '3 of 90',
+  ]);
+  expect(within(daily).getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell')[0].textContent)).toEqual([
+    dayAgo(1), dayAgo(3), dayAgo(40),
+  ]);
 });
 
 it('ships: a pie and a table by boardings, someone else’s counted beside', () => {

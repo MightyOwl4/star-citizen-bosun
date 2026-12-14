@@ -170,6 +170,8 @@ export const queryKeys = {
   uexAccount: (userId: string) => ['uex', userId, 'account'] as const,
   uexFeeds: (userId: string) => ['uex', userId, 'feeds'] as const,
   settings: (userId: string) => ['settings', userId] as const,
+  /** 060: the saved time zone — its own row, read apart from the preferences */
+  timezone: (userId: string) => ['settings-timezone', userId] as const,
   wishlist: (userId: string) => ['wishlist', userId] as const,
   // every preset with values, the wishlist's one read — preset
   // mutations must invalidate BOTH this and their per-item key

@@ -9,6 +9,7 @@ import { formatAuec, parseAuec } from '@/lib/auec';
 import { useIntegration } from '@/lib/api/integrations';
 import { useUexAccount } from '@/lib/api/uex';
 import { usePuVersions } from '@/lib/api/patch';
+import { useSavedTimeZone } from '@/lib/api/timezone';
 import { buildNewer } from '@/lib/patch';
 import { supabase } from '@/lib/supabase/client';
 import { displayHandle, useAuth } from '@/lib/auth';
@@ -49,6 +50,7 @@ export function SettingsPage() {
   const { data: scmdb } = useIntegration('scmdb');
   const { data: uex } = useUexAccount();
   const { data: feed } = usePuVersions();
+  const { data: timeZone } = useSavedTimeZone();
   const [rolling, setRolling] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [typed, setTyped] = useState('');
@@ -255,6 +257,15 @@ export function SettingsPage() {
           <span className={styles.value}>{handle}</span>
           <span className={styles.meta} title={session.user.id}>
             {session.user.email}
+          </span>
+        </div>
+
+        <div className={styles.row}>
+          <span className={styles.label}>Time zone</span>
+          <span className={styles.value}>{timeZone ?? 'not set'}</span>
+          <span className={styles.meta}>
+            from your browser, saved at sign-in — it decides which day a late-night session counts for in
+            the Logbook
           </span>
         </div>
 

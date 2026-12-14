@@ -66,6 +66,16 @@ export function recordFromPrefs(prefs: Preferences, theme: ThemeId): SettingsRec
  * the first-paint mirror; backend has data → the frontend copy is
  * wiped (continuously, via mirror clobbering).
  */
+/**
+ * Whether the account holds no settings of the player's own making.
+ * The time zone (060) is written by the app itself at sign-in and
+ * does not count: an account that only has that still takes the
+ * frontend's settings on its first handoff.
+ */
+export function backendEmpty(rec: SettingsRecord): boolean {
+  return Object.keys(rec).every((key) => key === 'timezone');
+}
+
 export function handoffAction(
   backendEmpty: boolean,
   frontendPresent: boolean,

@@ -2,9 +2,9 @@
 
 - [x] T1 Migration 00111 + DB tests; dev and prod with the ledger row.
 - [x] T2 Desktop: session events, ends, consent 2, import re-read; tests.
-- [ ] T3 Web: time zone saved and shown; tests.
-- [ ] T4 Web: session kind, player's day in the Wealth monitor.
-- [ ] T5 Web: Playtime tab and its chart; tests.
-- [ ] T6 Wording: privacy, Settings → Logbook, Capture, desktop README.
+- [x] T3 Web: time zone saved and shown; tests.
+- [x] T4 Web: session kind, player's day in the Wealth monitor.
+- [x] T5 Web: Playtime tab and its chart; tests.
+- [x] T6 Wording: privacy, Settings → Logbook, Capture, desktop README.
 - [ ] T7 Owner: update the app, agree again, import, look at Playtime.
 - [ ] T8 Changelogs with the releases (web minor, desktop 0.5.3).

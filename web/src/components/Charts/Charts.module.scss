@@ -163,6 +163,10 @@
   }
 }
 
+.bar {
+  fill: var(--chart-1);
+}
+
 .idle {
   stroke: var(--text-secondary);
   stroke-width: 1.5;
