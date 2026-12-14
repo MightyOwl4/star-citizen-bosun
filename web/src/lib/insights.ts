@@ -1,0 +1,178 @@
+/**
+ * Logbook section (feature 059): the pure half of its summaries —
+ * folding a ranking into pie slices, and adding up what the refinery
+ * log and the trade log already hold. Nothing here fetches.
+ */
+
+export interface Slice {
+  key: string;
+  label: string;
+  value: number;
+}
+
+/** A pie reads up to this many named slices; the rest fold into Other. */
+export const PIE_SLICES = 7;
+export const OTHER_KEY = '__other';
+
+/**
+ * The biggest `max` rows by value, then "Other" for the remainder. A
+ * lone leftover stays itself — "Other" standing for one thing hides a
+ * name for nothing. Rows without a positive value are dropped.
+ */
+export function topSlices(rows: readonly Slice[], max: number = PIE_SLICES): Slice[] {
+  const sorted = rows.filter((r) => r.value > 0).sort((a, b) => b.value - a.value || a.label.localeCompare(b.label));
+  if (sorted.length <= max + 1) return sorted;
+  const rest = sorted.slice(max);
+  return [
+    ...sorted.slice(0, max),
+    { key: OTHER_KEY, label: `Other (${rest.length})`, value: rest.reduce((sum, r) => sum + r.value, 0) },
+  ];
+}
+
+/** 0.1234 of the whole → "12%"; a sliver is "<1%", never "0%". */
+export function shareWords(value: number, total: number): string {
+  if (total <= 0 || value <= 0) return '0%';
+  const pct = (value / total) * 100;
+  if (pct < 1) return '<1%';
+  return `${Math.round(pct)}%`;
+}
+
+/** The start of the logbook's window, as a timestamp; null = all time. */
+export function sinceOf(period: 'recent' | 'all', days: number, now: number = Date.now()): number | null {
+  return period === 'all' ? null : now - days * 86_400_000;
+}
+
+// ---- refined material --------------------------------------------------
+
+export interface YieldLike {
+  material_uuid: string;
+  yield_cscu: number;
+  captured_at: string;
+}
+
+export interface RefinedRow {
+  materialUuid: string;
+  scu: number;
+  /** how many yield rows (order lines) it came from */
+  lines: number;
+}
+
+/** Refined SCU per material across all qualities, biggest first. */
+export function refinedTotals(yields: readonly YieldLike[], since: number | null): RefinedRow[] {
+  const by = new Map<string, RefinedRow>();
+  for (const y of yields) {
+    if (since !== null && new Date(y.captured_at).getTime() < since) continue;
+    const row = by.get(y.material_uuid) ?? { materialUuid: y.material_uuid, scu: 0, lines: 0 };
+    row.scu += Number(y.yield_cscu) / 100;
+    row.lines += 1;
+    by.set(y.material_uuid, row);
+  }
+  return [...by.values()].sort((a, b) => b.scu - a.scu);
+}
+
+// ---- trade earnings ----------------------------------------------------
+
+export interface EarnerTrade {
+  direction: 'buy' | 'sell';
+  traded_at: string;
+  lines: ReadonlyArray<{
+    material_uuid: string | null;
+    item_uuid: string | null;
+    quantity: number;
+    unit: 'scu' | 'count';
+    amount: number | null;
+  }>;
+}
+
+export const BUNDLE_KEY = '__bundle';
+
+export interface EarnerRow {
+  /** the material's or item's uuid, or BUNDLE_KEY for bundle prices */
+  key: string;
+  subject: 'material' | 'item' | 'bundle';
+  unit: 'scu' | 'count';
+  soldQty: number;
+  earned: number;
+  boughtQty: number;
+  spent: number;
+}
+
+/**
+ * aUEC earned per item from sales, with what buying the same item
+ * cost beside it — biggest earner first. A line without a price of
+ * its own (it rode in a bundle, 047) counts nothing: the bundle's
+ * total is its own row.
+ */
+export function earners(trades: readonly EarnerTrade[], since: number | null): EarnerRow[] {
+  const by = new Map<string, EarnerRow>();
+  for (const t of trades) {
+    if (since !== null && new Date(t.traded_at).getTime() < since) continue;
+    for (const l of t.lines) {
+      if (l.amount === null) continue;
+      const key = l.material_uuid ?? l.item_uuid ?? BUNDLE_KEY;
+      const row =
+        by.get(key) ??
+        ({
+          key,
+          subject: l.material_uuid ? 'material' : l.item_uuid ? 'item' : 'bundle',
+          unit: l.unit,
+          soldQty: 0,
+          earned: 0,
+          boughtQty: 0,
+          spent: 0,
+        } satisfies EarnerRow);
+      const qty = key === BUNDLE_KEY ? 0 : Number(l.quantity);
+      if (t.direction === 'sell') {
+        row.soldQty += qty;
+        row.earned += Number(l.amount);
+      } else {
+        row.boughtQty += qty;
+        row.spent += Number(l.amount);
+      }
+      by.set(key, row);
+    }
+  }
+  return [...by.values()].sort((a, b) => b.earned - a.earned || b.spent - a.spent);
+}
+
+// ---- balance over time -------------------------------------------------
+
+export interface BalanceDay {
+  /** YYYY-MM-DD, UTC */
+  day: string;
+  opening: number;
+  low: number;
+  high: number;
+  closing: number;
+  readings: number;
+}
+
+const DAY_MS = 86_400_000;
+export const dayMs = (day: string): number => new Date(`${day}T00:00:00Z`).getTime();
+
+/**
+ * The plot's ranges: x from the first reading's day to today (at
+ * least a week wide, so two days are not stretched edge to edge), y
+ * around the lows and highs with a little air.
+ */
+export function balanceScales(days: readonly BalanceDay[], today: number = Date.now()) {
+  const first = dayMs(days[0].day);
+  const last = Math.max(dayMs(days[days.length - 1].day), Math.floor(today / DAY_MS) * DAY_MS);
+  const x0 = Math.min(first, last - 6 * DAY_MS);
+  const lo = Math.min(...days.map((d) => d.low));
+  const hi = Math.max(...days.map((d) => d.high));
+  const pad = hi === lo ? Math.max(1, hi * 0.1) : (hi - lo) * 0.08;
+  return { x0, x1: last, y0: Math.max(0, lo - pad), y1: hi + pad };
+}
+
+/** Three or four round values across a range, for the y axis. */
+export function niceTicks(y0: number, y1: number, want = 4): number[] {
+  const span = y1 - y0;
+  if (span <= 0) return [y0];
+  const raw = span / want;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? raw;
+  const ticks: number[] = [];
+  for (let v = Math.ceil(y0 / step) * step; v <= y1; v += step) ticks.push(v);
+  return ticks;
+}

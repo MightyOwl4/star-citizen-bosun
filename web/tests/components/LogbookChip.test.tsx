@@ -49,7 +49,7 @@ it('shows the place with its age and the balance short, exact in the tooltip', (
   };
   show();
   const chip = screen.getByLabelText('Logbook');
-  expect(chip).toHaveAttribute('href', '/settings/logbook');
+  expect(chip).toHaveAttribute('href', '/logbook');
   expect(chip).toHaveTextContent('Lorville · 14 min');
   expect(screen.getByText('10.1M')).toHaveAttribute('title', expect.stringContaining('10,062,299 aUEC'));
 });

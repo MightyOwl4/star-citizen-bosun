@@ -1,0 +1,196 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { beforeEach, expect, it, vi } from 'vitest';
+import { LogbookPage } from '@/pages/LogbookPage';
+
+const state = vi.hoisted(() => ({
+  row: null as Record<string, unknown> | null,
+  days: [] as Array<Record<string, unknown>>,
+  ships: [] as Array<Record<string, unknown>>,
+  places: [] as Array<Record<string, unknown>>,
+  yields: [] as Array<Record<string, unknown>>,
+  trades: [] as Array<Record<string, unknown>>,
+  events: [] as Array<Record<string, unknown>>,
+  total: 0,
+  asked: [] as Array<Record<string, unknown>>,
+}));
+
+vi.mock('@/lib/api/logbook', () => ({
+  useLogbookState: () => ({ data: state.row, isPending: false }),
+  usePlaceNames: () => ({ data: { RR_P6_LEO: 'Ruin Station', Stanton1_Lorville: 'Lorville' } }),
+}));
+vi.mock('@/lib/api/insights', () => ({
+  useBalanceDaily: () => ({ data: state.days, isPending: false, error: null }),
+  useShipCounts: () => ({ data: state.ships, isPending: false, error: null }),
+  usePlaceCounts: () => ({ data: state.places, isPending: false, error: null }),
+  useRefinedYields: () => ({ data: state.yields, isPending: false, error: null }),
+  useLogbookEventPage: (f: Record<string, unknown>) => {
+    state.asked.push(f);
+    return { data: { events: state.events, total: state.total }, isPending: false, error: null };
+  },
+}));
+vi.mock('@/lib/api/trade', () => ({ useTrades: () => ({ data: state.trades, isPending: false, error: null }) }));
+vi.mock('@/lib/api/crafting', () => ({
+  useMaterials: () => ({ data: [{ uuid: 'gold', name: 'Gold' }, { uuid: 'iron', name: 'Iron' }] }),
+  useItems: () => ({ data: [{ uuid: 'gun', name: 'Karna Rifle' }] }),
+}));
+vi.mock('@/app/gameVersion', () => ({ useGameVersion: () => ({ selected: { id: 1, build: '4.10.3' } }) }));
+
+const recent = () => new Date(Date.now() - 5 * 86_400_000).toISOString();
+const SOME_STATE = { location_code: 'RR_P6_LEO', balance: 700 };
+
+beforeEach(() => {
+  state.row = null;
+  state.days = [];
+  state.ships = [];
+  state.places = [];
+  state.yields = [];
+  state.trades = [];
+  state.events = [];
+  state.total = 0;
+  state.asked = [];
+});
+
+const show = (tab: string) =>
+  render(
+    <MemoryRouter initialEntries={[`/logbook/${tab}`]}>
+      <Routes>
+        <Route path="/logbook/:tab" element={<LogbookPage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+
+it('has the six tabs, and an unknown one lands on the wealth monitor', () => {
+  show('nope');
+  expect(screen.getAllByRole('link').map((a) => a.textContent).slice(0, 6)).toEqual([
+    'Wealth monitor',
+    'Most loved ship',
+    'Home sweet home',
+    'Most mined ore',
+    'Top earners',
+    'Raw data',
+  ]);
+  expect(screen.getByRole('heading', { name: 'Wealth monitor' })).toBeInTheDocument();
+});
+
+it('wealth: without any logbook it says where the logbook starts', () => {
+  show('wealth');
+  expect(screen.getByText('The logbook is not on.')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Settings → Logbook' })).toHaveAttribute('href', '/settings/logbook');
+});
+
+it('wealth: a logbook without a balance points at the game’s telemetry', () => {
+  state.row = { location_code: 'RR_P6_LEO', balance: null };
+  show('wealth');
+  expect(screen.getByText(/telemetry has not been read yet/i)).toBeInTheDocument();
+  expect(screen.queryByText('The logbook is not on.')).not.toBeInTheDocument();
+});
+
+it('wealth: draws the days, the change since the first, and a table newest first', () => {
+  state.row = SOME_STATE;
+  state.days = [
+    { day: '2026-12-12', opening: 500, low: 400, high: 900, closing: 800, readings: 4 },
+    { day: '2026-12-13', opening: 800, low: 700, high: 800, closing: 700, readings: 2 },
+  ];
+  show('wealth');
+  expect(screen.getByRole('img', { name: 'aUEC balance by day' })).toBeInTheDocument();
+  expect(screen.getByText('Since 2026-12-12').nextSibling).toHaveTextContent('▲ +200');
+  const rows = screen.getAllByRole('row').slice(1);
+  expect(rows.map((r) => within(r).getAllByRole('cell')[0].textContent)).toEqual(['2026-12-13', '2026-12-12']);
+  expect(within(rows[0]).getAllByRole('cell').at(-1)).toHaveTextContent('−100');
+  expect(screen.getByText(/Two days of readings so far/)).toBeInTheDocument();
+});
+
+it('ships: a pie and a table by boardings, someone else’s counted beside', () => {
+  state.row = SOME_STATE;
+  state.ships = [
+    { ship: 'Argo MOLE', boardings: 6, borrowed: 0, last_at: '2026-12-13T10:00:00Z' },
+    { ship: 'Anvil Liberator', boardings: 2, borrowed: 2, last_at: '2026-12-01T10:00:00Z' },
+  ];
+  show('ships');
+  expect(screen.getByRole('img', { name: /boardings per ship/i })).toBeInTheDocument();
+  const rows = screen.getAllByRole('row').slice(1);
+  expect(within(rows[0]).getAllByRole('cell').map((c) => c.textContent)).toEqual(['1', 'Argo MOLE', '6', '75%', '', '2026-12-13']);
+  expect(within(rows[1]).getAllByRole('cell').map((c) => c.textContent)).toEqual(['2', 'Anvil Liberator', '2', '25%', '2', '2026-12-01']);
+});
+
+it('ships: a logbook with no boardings says so; no logbook says where it starts', () => {
+  state.row = SOME_STATE;
+  const { unmount } = show('ships');
+  expect(screen.getByText('No ship boarded in the last 90 days.')).toBeInTheDocument();
+  unmount();
+  state.row = null;
+  show('ships');
+  expect(screen.getByText('The logbook is not on.')).toBeInTheDocument();
+});
+
+it('places: named by the place list, two codes with one name are one row', () => {
+  state.row = SOME_STATE;
+  state.places = [
+    { code: 'RR_P6_LEO', arrivals: 5, last_at: '2026-12-13T10:00:00Z' },
+    { code: '#111', arrivals: 2, last_at: '2026-12-10T10:00:00Z' },
+    { code: '#222', arrivals: 2, last_at: '2026-12-12T10:00:00Z' },
+    { code: 'Stanton1_Lorville', arrivals: 1, last_at: '2026-12-11T10:00:00Z' },
+  ];
+  show('places');
+  const rows = screen.getAllByRole('row').slice(1);
+  expect(rows.map((r) => within(r).getAllByRole('cell').slice(1, 3).map((c) => c.textContent))).toEqual([
+    ['Ruin Station', '5'],
+    ['Unknown place', '4'],
+    ['Lorville', '1'],
+  ]);
+  expect(within(rows[1]).getAllByRole('cell').at(-1)).toHaveTextContent('2026-12-12');
+});
+
+it('ore: refined SCU per material, last 90 days by default and all time on the switch', async () => {
+  state.yields = [
+    { material_uuid: 'gold', yield_cscu: 400, captured_at: recent() },
+    { material_uuid: 'iron', yield_cscu: 5000, captured_at: '2026-01-01T00:00:00Z' },
+  ];
+  show('ore');
+  let rows = screen.getAllByRole('row').slice(1);
+  expect(rows.map((r) => within(r).getAllByRole('cell').slice(1, 3).map((c) => c.textContent))).toEqual([['Gold', '4']]);
+  await userEvent.click(screen.getByRole('button', { name: 'All time' }));
+  rows = screen.getAllByRole('row').slice(1);
+  expect(rows.map((r) => within(r).getAllByRole('cell').slice(1, 3).map((c) => c.textContent))).toEqual([
+    ['Iron', '50'],
+    ['Gold', '4'],
+  ]);
+});
+
+it('earners: revenue per item with what the same item cost, and it works without a logbook', () => {
+  const line = (over: object) => ({ material_uuid: null, item_uuid: null, quantity: 1, unit: 'scu', amount: null, ...over });
+  state.trades = [
+    { direction: 'sell', traded_at: recent(), lines: [line({ material_uuid: 'gold', quantity: 4, amount: 4000 })] },
+    { direction: 'buy', traded_at: recent(), lines: [line({ material_uuid: 'gold', quantity: 1, amount: 900 })] },
+    { direction: 'sell', traded_at: recent(), lines: [line({ item_uuid: 'gun', unit: 'count', amount: 1000 })] },
+  ];
+  show('earners');
+  expect(screen.getByText(/revenue, not profit/i)).toBeInTheDocument();
+  const rows = screen.getAllByRole('row').slice(1);
+  expect(within(rows[0]).getAllByRole('cell').map((c) => c.textContent)).toEqual(['1', 'Gold', '4 SCU', '4,000', '80%', '1 SCU', '900', '3,100']);
+  expect(within(rows[1]).getAllByRole('cell').map((c) => c.textContent)).toEqual(['2', 'Karna Rifle', '1', '1,000', '20%', '—', '—', '1,000']);
+});
+
+it('raw data: lists events in words, and a filter asks again from the first page', async () => {
+  state.row = SOME_STATE;
+  state.total = 120;
+  state.events = [
+    { id: 2, occurred_at: '2026-12-13T03:40:00.000Z', kind: 'location', payload: { phase: 'arrived', code: 'RR_P6_LEO' } },
+  ];
+  show('events');
+  expect(screen.getByText('Arrived at Ruin Station')).toBeInTheDocument();
+  expect(screen.getByText('120 events')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Older' }));
+  expect(state.asked.at(-1)).toMatchObject({ page: 1, kind: null });
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Show events of kind' }), 'purchase');
+  expect(state.asked.at(-1)).toMatchObject({ page: 0, kind: 'purchase', pageSize: 50 });
+  await userEvent.click(screen.getByRole('button', { name: 'clear' }));
+  expect(state.asked.at(-1)).toMatchObject({ page: 0, kind: null });
+});
+
+it('raw data: with nothing ever sent it says where the logbook starts', () => {
+  show('events');
+  expect(screen.getByText('The logbook is not on.')).toBeInTheDocument();
+});

@@ -1,0 +1,128 @@
+/**
+ * Logbook section (feature 059): the summaries' reads. The logbook
+ * ones are server-side aggregates over the caller's own events
+ * (00110); refined totals read the yields with their order's date.
+ */
+import { useQuery } from '@tanstack/react-query';
+import { supabase } from '@/lib/supabase/client';
+import { fetchAllPages } from '@/lib/api/paging';
+import { queryKeys } from '@/lib/query';
+import { currentUserId } from '@/lib/session';
+import type { BalanceDay, YieldLike } from '@/lib/insights';
+import type { LogbookEvent } from '@/lib/api/logbook';
+import type { LogbookKind } from '@/lib/logbook';
+
+export interface ShipCount {
+  ship: string;
+  boardings: number;
+  borrowed: number;
+  last_at: string;
+}
+
+export interface PlaceCount {
+  code: string;
+  arrivals: number;
+  last_at: string;
+}
+
+async function rpcRows<T>(fn: string): Promise<T[]> {
+  const { data, error } = await supabase.rpc(fn);
+  if (error) throw new Error(error.message);
+  return (data ?? []) as T[];
+}
+
+export function useBalanceDaily() {
+  const userId = currentUserId();
+  return useQuery({
+    queryKey: queryKeys.logbookInsight(userId, 'balance'),
+    queryFn: async (): Promise<BalanceDay[]> =>
+      (await rpcRows<Record<string, unknown>>('logbook_balance_daily')).map((r) => ({
+        day: String(r.day),
+        opening: Number(r.opening),
+        low: Number(r.low),
+        high: Number(r.high),
+        closing: Number(r.closing),
+        readings: Number(r.readings),
+      })),
+  });
+}
+
+export function useShipCounts() {
+  const userId = currentUserId();
+  return useQuery({
+    queryKey: queryKeys.logbookInsight(userId, 'ships'),
+    queryFn: async (): Promise<ShipCount[]> =>
+      (await rpcRows<ShipCount>('logbook_ship_counts')).map((r) => ({
+        ...r,
+        boardings: Number(r.boardings),
+        borrowed: Number(r.borrowed),
+      })),
+  });
+}
+
+export function usePlaceCounts() {
+  const userId = currentUserId();
+  return useQuery({
+    queryKey: queryKeys.logbookInsight(userId, 'places'),
+    queryFn: async (): Promise<PlaceCount[]> =>
+      (await rpcRows<PlaceCount>('logbook_place_counts')).map((r) => ({ ...r, arrivals: Number(r.arrivals) })),
+  });
+}
+
+/** Every refinery yield the account holds, with its order's date. */
+export function useRefinedYields() {
+  const userId = currentUserId();
+  return useQuery({
+    queryKey: [...queryKeys.refinery(userId), 'yields-all'],
+    queryFn: async (): Promise<YieldLike[]> => {
+      const rows = await fetchAllPages<{
+        material_uuid: string;
+        yield_cscu: number;
+        refinery_orders: { captured_at: string };
+      }>((from, to) =>
+        supabase
+          .from('refinery_order_yields')
+          .select('order_id, material_uuid, quality, yield_cscu, refinery_orders!inner(captured_at)')
+          .order('order_id')
+          .order('material_uuid')
+          .order('quality')
+          .range(from, to) as never,
+      );
+      return rows.map((r) => ({
+        material_uuid: r.material_uuid,
+        yield_cscu: Number(r.yield_cscu),
+        captured_at: r.refinery_orders.captured_at,
+      }));
+    },
+  });
+}
+
+export interface EventFilters {
+  kind: LogbookKind | null;
+  /** YYYY-MM-DD, inclusive; null = open */
+  from: string | null;
+  to: string | null;
+  page: number;
+  pageSize: number;
+}
+
+/** Raw data: one page of events, newest first, with the exact total. */
+export function useLogbookEventPage(f: EventFilters) {
+  const userId = currentUserId();
+  return useQuery({
+    queryKey: [...queryKeys.logbook(userId), 'page', f.kind ?? 'all', f.from, f.to, f.page, f.pageSize],
+    placeholderData: (prev) => prev,
+    queryFn: async (): Promise<{ events: LogbookEvent[]; total: number }> => {
+      let q = supabase.from('logbook_events').select('id, occurred_at, kind, payload', { count: 'exact' });
+      if (f.kind) q = q.eq('kind', f.kind);
+      if (f.from) q = q.gte('occurred_at', `${f.from}T00:00:00Z`);
+      if (f.to) q = q.lte('occurred_at', `${f.to}T23:59:59.999Z`);
+      const { data, error, count } = await q
+        .order('occurred_at', { ascending: false })
+        .order('id', { ascending: false })
+        .range(f.page * f.pageSize, (f.page + 1) * f.pageSize - 1);
+      if (error) throw new Error(error.message);
+      return { events: (data ?? []) as LogbookEvent[], total: count ?? 0 };
+    },
+  });
+}

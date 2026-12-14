@@ -15,7 +15,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation } from 'react-router';
-import { GearIcon, PaletteIcon } from '@/components/Icons/Icons';
+import { ClockIcon, GearIcon, PaletteIcon } from '@/components/Icons/Icons';
 import { ProviderButtons } from '@/components/ProviderButton/ProviderButton';
 import { ThemeDialog } from '@/components/ThemeDialog/ThemeDialog';
 import { useTheme } from '@/hooks/useTheme';
@@ -56,7 +56,7 @@ export function AuthMenu({ onNavigate }: { onNavigate?: () => void }) {
   if (loading) return null;
 
   const handle = session ? displayHandle(session) : null;
-  const onSettings = pathname.startsWith('/settings');
+  const onSettings = pathname.startsWith('/settings') || pathname.startsWith('/logbook');
   const themeRow = (
     <button
       className={styles.item}
@@ -110,6 +110,17 @@ export function AuthMenu({ onNavigate }: { onNavigate?: () => void }) {
             >
               <GearIcon size={18} />
               Settings
+            </NavLink>
+            <NavLink
+              to="/logbook"
+              className={({ isActive }) => (isActive ? styles.itemActive : styles.item)}
+              onClick={() => {
+                setOpen(false);
+                onNavigate?.();
+              }}
+            >
+              <ClockIcon size={18} />
+              Logbook
             </NavLink>
             {themeRow}
             <button

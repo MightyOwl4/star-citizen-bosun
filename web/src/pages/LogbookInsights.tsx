@@ -1,0 +1,459 @@
+/**
+ * The Logbook section's five summaries (feature 059). Each is a chart
+ * over a table of the same numbers. Ships and places are ranked by
+ * COUNT — time aboard or at a place cannot be measured from what the
+ * logbook holds (nothing marks the game closing).
+ */
+import { useMemo, useState, type ReactNode } from 'react';
+import { NavLink } from 'react-router';
+import { useGameVersion } from '@/app/gameVersion';
+import { BalanceChart } from '@/components/Charts/BalanceChart';
+import { PieChart } from '@/components/Charts/PieChart';
+import { Segmented } from '@/components/Segmented/Segmented';
+import { useItems, useMaterials } from '@/lib/api/crafting';
+import { useBalanceDaily, usePlaceCounts, useRefinedYields, useShipCounts } from '@/lib/api/insights';
+import { useLogbookState, usePlaceNames } from '@/lib/api/logbook';
+import { useTrades } from '@/lib/api/trade';
+import { displayMaterialName } from '@/lib/elementCodes';
+import {
+  BUNDLE_KEY,
+  earners,
+  refinedTotals,
+  shareWords,
+  sinceOf,
+  topSlices,
+  type Slice,
+} from '@/lib/insights';
+import { LOGBOOK_DAYS, exactBalance, formatBalance, placeName } from '@/lib/logbook';
+import styles from './LogbookPage.module.scss';
+
+const int = (n: number): string => Math.round(n).toLocaleString('en-US');
+const qty = (n: number): string => n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+const day = (iso: string): string => iso.slice(0, 10);
+
+type Period = 'recent' | 'all';
+const PERIODS = [
+  { value: 'recent', label: `Last ${LOGBOOK_DAYS} days` },
+  { value: 'all', label: 'All time' },
+] as const;
+
+/** The logbook was never sent anything: say where it starts. */
+export function LogbookOff() {
+  return (
+    <p className={styles.notice}>
+      <span className={styles.noticeTitle}>The logbook is not on.</span>
+      This fills in from what the desktop app reads from the game&rsquo;s own log, once you agree to it
+      there. <NavLink to="/settings/logbook">Settings → Logbook</NavLink> says what is sent;{' '}
+      <NavLink to="/capture">the desktop app</NavLink> is where it starts.
+    </p>
+  );
+}
+
+function Card({ title, lead, action, children }: { title: string; lead: ReactNode; action?: ReactNode; children: ReactNode }) {
+  return (
+    <section className={styles.card}>
+      <div className={styles.head}>
+        <h2 className={styles.section}>{title}</h2>
+        {action}
+      </div>
+      <p className={styles.lead}>{lead}</p>
+      {children}
+    </section>
+  );
+}
+
+// ---- 1. wealth ---------------------------------------------------------
+
+export function WealthTab() {
+  const { data: days, isPending, error } = useBalanceDaily();
+  const { data: state, isPending: statePending } = useLogbookState();
+  const newestFirst = useMemo(() => [...(days ?? [])].reverse(), [days]);
+
+  const body = () => {
+    if (isPending || statePending) return <p className={styles.hint}>loading…</p>;
+    if (error) return <p className={styles.error}>{error.message}</p>;
+    if (!days || days.length === 0) {
+      if (!state) return <LogbookOff />;
+      return (
+        <p className={styles.notice}>
+          <span className={styles.noticeTitle}>The game&rsquo;s telemetry has not been read yet.</span>
+          Your balance comes from the game&rsquo;s local telemetry stream, not from its log. The desktop
+          app&rsquo;s Settings shows whether telemetry is on and can set it for you; the game has to be
+          restarted afterwards. <NavLink to="/settings/logbook">Settings → Logbook</NavLink> has the rest.
+        </p>
+      );
+    }
+    const first = days[0];
+    const last = days[days.length - 1];
+    const change = last.closing - first.opening;
+    const high = Math.max(...days.map((d) => d.high));
+    const low = Math.min(...days.map((d) => d.low));
+    return (
+      <>
+        <dl className={styles.tiles}>
+          <div className={styles.tile}>
+            <dt>Now</dt>
+            <dd title={exactBalance(state?.balance ?? last.closing)}>{formatBalance(state?.balance ?? last.closing)}</dd>
+          </div>
+          <div className={styles.tile}>
+            <dt>Since {first.day}</dt>
+            <dd className={change > 0 ? styles.up : change < 0 ? styles.down : undefined} title={exactBalance(Math.abs(change))}>
+              {change > 0 ? '▲ +' : change < 0 ? '▼ −' : ''}
+              {formatBalance(Math.abs(change))}
+            </dd>
+          </div>
+          <div className={styles.tile}>
+            <dt>Highest</dt>
+            <dd title={exactBalance(high)}>{formatBalance(high)}</dd>
+          </div>
+          <div className={styles.tile}>
+            <dt>Lowest</dt>
+            <dd title={exactBalance(low)}>{formatBalance(low)}</dd>
+          </div>
+        </dl>
+        <BalanceChart days={days} />
+        {days.length < 3 && (
+          <p className={styles.hint}>
+            {days.length === 1 ? 'One day' : 'Two days'} of readings so far — the line grows a day at a time
+            as you play.
+          </p>
+        )}
+        <table className={styles.table}>
+          <thead>
+            <tr>
+              <th>Day (UTC)</th>
+              <th className={styles.num}>Opened</th>
+              <th className={styles.num}>Low</th>
+              <th className={styles.num}>High</th>
+              <th className={styles.num}>Closed</th>
+              <th className={styles.num}>Change</th>
+            </tr>
+          </thead>
+          <tbody>
+            {newestFirst.map((d) => {
+              const delta = d.closing - d.opening;
+              return (
+                <tr key={d.day}>
+                  <td>{d.day}</td>
+                  <td className={styles.num}>{int(d.opening)}</td>
+                  <td className={styles.num}>{int(d.low)}</td>
+                  <td className={styles.num}>{int(d.high)}</td>
+                  <td className={styles.num}>{int(d.closing)}</td>
+                  <td className={styles.num}>
+                    {delta === 0 ? '—' : `${delta > 0 ? '+' : '−'}${int(Math.abs(delta))}`}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </>
+    );
+  };
+
+  return (
+    <Card
+      title="Wealth monitor"
+      lead={
+        <>
+          Your aUEC balance over the logbook&rsquo;s {LOGBOOK_DAYS} days: each day&rsquo;s closing balance,
+          with the day&rsquo;s low and high behind it. The balance is read from the game&rsquo;s telemetry, so
+          the line starts the day that was first read — past sessions imported from old logs carry no balance.
+        </>
+      }
+    >
+      {body()}
+    </Card>
+  );
+}
+
+// ---- 2 & 3. ships and places --------------------------------------------
+
+interface Ranked extends Slice {
+  note?: string;
+  lastAt: string;
+}
+
+function RankedCard({
+  title,
+  lead,
+  rows,
+  isPending,
+  error,
+  noun,
+  countLabel,
+  centerLabel,
+  noteLabel,
+  empty,
+}: {
+  title: string;
+  lead: ReactNode;
+  rows: Ranked[] | undefined;
+  isPending: boolean;
+  error: Error | null;
+  noun: string;
+  countLabel: string;
+  centerLabel: string;
+  noteLabel?: string;
+  empty: string;
+}) {
+  const { data: state, isPending: statePending } = useLogbookState();
+  const total = (rows ?? []).reduce((sum, r) => sum + r.value, 0);
+  return (
+    <Card title={title} lead={lead}>
+      {isPending || statePending ? (
+        <p className={styles.hint}>loading…</p>
+      ) : error ? (
+        <p className={styles.error}>{error.message}</p>
+      ) : !rows || rows.length === 0 ? (
+        state ? (
+          <p className={styles.hint}>{empty}</p>
+        ) : (
+          <LogbookOff />
+        )
+      ) : (
+        <>
+          <PieChart slices={topSlices(rows)} format={int} centerLabel={centerLabel} ariaLabel={`${title}: ${countLabel} per ${noun}`} />
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>{noun[0].toUpperCase() + noun.slice(1)}</th>
+                <th className={styles.num}>{countLabel}</th>
+                <th className={styles.num}>Share</th>
+                {noteLabel && <th className={styles.num}>{noteLabel}</th>}
+                <th className={styles.num}>Last (UTC)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={r.key}>
+                  <td className={styles.dim}>{i + 1}</td>
+                  <td>{r.label}</td>
+                  <td className={styles.num}>{int(r.value)}</td>
+                  <td className={`${styles.num} ${styles.dim}`}>{shareWords(r.value, total)}</td>
+                  {noteLabel && <td className={`${styles.num} ${styles.dim}`}>{r.note ?? ''}</td>}
+                  <td className={`${styles.num} ${styles.dim}`}>{day(r.lastAt)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+    </Card>
+  );
+}
+
+export function ShipsTab() {
+  const { data, isPending, error } = useShipCounts();
+  const rows = data?.map((s): Ranked => ({
+    key: s.ship,
+    label: s.ship,
+    value: s.boardings,
+    note: s.borrowed > 0 ? int(s.borrowed) : '',
+    lastAt: s.last_at,
+  }));
+  return (
+    <RankedCard
+      title="Most loved ship"
+      lead={
+        <>
+          Ships by how many times you boarded them in the last {LOGBOOK_DAYS} days. It counts boardings, not
+          hours: the logbook cannot tell how long you stayed aboard. A ride in someone else&rsquo;s ship
+          counts too.
+        </>
+      }
+      rows={rows}
+      isPending={isPending}
+      error={error}
+      noun="ship"
+      countLabel="Boardings"
+      centerLabel="boardings"
+      noteLabel="Someone else’s"
+      empty={`No ship boarded in the last ${LOGBOOK_DAYS} days.`}
+    />
+  );
+}
+
+export function PlacesTab() {
+  const { data, isPending, error } = usePlaceCounts();
+  const { data: names = {} } = usePlaceNames();
+  // two codes can share a name ("Unknown place"): rank by name
+  const rows = useMemo(() => {
+    if (!data) return undefined;
+    const by = new Map<string, Ranked>();
+    for (const p of data) {
+      const label = placeName(p.code, names);
+      const row = by.get(label) ?? { key: label, label, value: 0, lastAt: p.last_at };
+      row.value += p.arrivals;
+      if (p.last_at > row.lastAt) row.lastAt = p.last_at;
+      by.set(label, row);
+    }
+    return [...by.values()].sort((a, b) => b.value - a.value || a.label.localeCompare(b.label));
+  }, [data, names]);
+  return (
+    <RankedCard
+      title="Home sweet home"
+      lead={
+        <>
+          Places by how many times you arrived there in the last {LOGBOOK_DAYS} days — stations, cities and
+          jump points the game&rsquo;s log names. Arrivals, not hours.
+        </>
+      }
+      rows={rows}
+      isPending={isPending}
+      error={error}
+      noun="place"
+      countLabel="Arrivals"
+      centerLabel="arrivals"
+      empty={`No arrival in the last ${LOGBOOK_DAYS} days.`}
+    />
+  );
+}
+
+// ---- 4. ore ------------------------------------------------------------
+
+export function OreTab() {
+  const [period, setPeriod] = useState<Period>('recent');
+  const { data: yields, isPending, error } = useRefinedYields();
+  const { selected: version } = useGameVersion();
+  const { data: materials = [] } = useMaterials(version?.id ?? null);
+  const nameOf = useMemo(() => new Map(materials.map((m) => [m.uuid, displayMaterialName(m.name)])), [materials]);
+  const rows = useMemo(() => refinedTotals(yields ?? [], sinceOf(period, LOGBOOK_DAYS)), [yields, period]);
+  const total = rows.reduce((sum, r) => sum + r.scu, 0);
+  const slices = rows.map((r): Slice => ({ key: r.materialUuid, label: nameOf.get(r.materialUuid) ?? '(unknown)', value: r.scu }));
+
+  return (
+    <Card
+      title="Most mined ore"
+      lead={
+        <>
+          Refined SCU per material, every quality together, from the refinery orders Bosun holds. It is what
+          the refineries produced for you: ore sold raw never shows here.
+        </>
+      }
+      action={<Segmented options={PERIODS} value={period} onChange={(v) => v && setPeriod(v)} ariaLabel="Period" />}
+    >
+      {isPending ? (
+        <p className={styles.hint}>loading…</p>
+      ) : error ? (
+        <p className={styles.error}>{error.message}</p>
+      ) : rows.length === 0 ? (
+        <p className={styles.hint}>
+          No refinery order {period === 'recent' ? `in the last ${LOGBOOK_DAYS} days` : 'yet'} — orders arrive
+          from the desktop app&rsquo;s refinery scan.
+        </p>
+      ) : (
+        <>
+          <PieChart slices={topSlices(slices)} format={qty} centerLabel="SCU refined" ariaLabel="Refined SCU per material" />
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Material</th>
+                <th className={styles.num}>SCU</th>
+                <th className={styles.num}>Share</th>
+                <th className={styles.num}>Order lines</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={r.materialUuid}>
+                  <td className={styles.dim}>{i + 1}</td>
+                  <td>{nameOf.get(r.materialUuid) ?? '(unknown)'}</td>
+                  <td className={styles.num}>{qty(r.scu)}</td>
+                  <td className={`${styles.num} ${styles.dim}`}>{shareWords(r.scu, total)}</td>
+                  <td className={`${styles.num} ${styles.dim}`}>{r.lines}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+    </Card>
+  );
+}
+
+// ---- 5. earners --------------------------------------------------------
+
+export function EarnersTab() {
+  const [period, setPeriod] = useState<Period>('recent');
+  const { data: trades, isPending, error } = useTrades();
+  const { selected: version } = useGameVersion();
+  const { data: materials = [] } = useMaterials(version?.id ?? null);
+  const { data: items = [] } = useItems(version?.id ?? null);
+  const nameOf = useMemo(() => {
+    const names = new Map<string, string>([[BUNDLE_KEY, 'Bundle prices']]);
+    for (const m of materials) names.set(m.uuid, displayMaterialName(m.name));
+    for (const i of items) if (!names.has(i.uuid)) names.set(i.uuid, i.name);
+    return names;
+  }, [materials, items]);
+  const rows = useMemo(() => earners(trades ?? [], sinceOf(period, LOGBOOK_DAYS)), [trades, period]);
+  const earned = rows.reduce((sum, r) => sum + r.earned, 0);
+  const slices = rows.map((r): Slice => ({ key: r.key, label: nameOf.get(r.key) ?? '(unknown)', value: r.earned }));
+  const amount = (n: number, unit: 'scu' | 'count', bundle: boolean) =>
+    bundle || n === 0 ? '—' : `${qty(n)}${unit === 'scu' ? ' SCU' : ''}`;
+
+  return (
+    <Card
+      title="Top earners"
+      lead={
+        <>
+          aUEC earned per item from the sales in your trade log, with what buying the same item cost beside
+          it. This is revenue, not profit — material you mined has no cost in the trade log.
+        </>
+      }
+      action={<Segmented options={PERIODS} value={period} onChange={(v) => v && setPeriod(v)} ariaLabel="Period" />}
+    >
+      {isPending ? (
+        <p className={styles.hint}>loading…</p>
+      ) : error ? (
+        <p className={styles.error}>{error.message}</p>
+      ) : rows.length === 0 ? (
+        <p className={styles.hint}>
+          No trade {period === 'recent' ? `in the last ${LOGBOOK_DAYS} days` : 'yet'} —{' '}
+          <NavLink to="/trade/log">the trade log</NavLink> is where they are recorded.
+        </p>
+      ) : (
+        <>
+          {earned > 0 ? (
+            <PieChart slices={topSlices(slices)} format={formatBalance} centerLabel="aUEC earned" ariaLabel="aUEC earned per item" />
+          ) : (
+            <p className={styles.hint}>Only purchases in this period — nothing earned to chart.</p>
+          )}
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Item</th>
+                <th className={styles.num}>Sold</th>
+                <th className={styles.num}>Earned</th>
+                <th className={styles.num}>Share</th>
+                <th className={styles.num}>Bought</th>
+                <th className={styles.num}>Spent</th>
+                <th className={styles.num}>Net</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => {
+                const net = r.earned - r.spent;
+                return (
+                  <tr key={r.key}>
+                    <td className={styles.dim}>{i + 1}</td>
+                    <td>{nameOf.get(r.key) ?? '(unknown)'}</td>
+                    <td className={styles.num}>{amount(r.soldQty, r.unit, r.subject === 'bundle')}</td>
+                    <td className={styles.num}>{r.earned ? int(r.earned) : '—'}</td>
+                    <td className={`${styles.num} ${styles.dim}`}>{r.earned ? shareWords(r.earned, earned) : ''}</td>
+                    <td className={styles.num}>{amount(r.boughtQty, r.unit, r.subject === 'bundle')}</td>
+                    <td className={styles.num}>{r.spent ? int(r.spent) : '—'}</td>
+                    <td className={styles.num}>{`${net < 0 ? '−' : ''}${int(Math.abs(net))}`}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </>
+      )}
+    </Card>
+  );
+}

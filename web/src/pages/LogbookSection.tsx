@@ -1,27 +1,13 @@
 /**
  * Settings → Logbook (feature 056): what the desktop app read from
  * the game's own log and telemetry and sent here, with your consent.
- * Read-only on the web; the one action is deleting it.
+ * Read-only on the web; the one action is deleting it. The events
+ * themselves, and what they add up to, are the Logbook section (059).
  */
 import { useState } from 'react';
 import { NavLink } from 'react-router';
-import {
-  useClearLogbook,
-  useLogbookCounts,
-  useLogbookEvents,
-  useLogbookState,
-  usePlaceNames,
-} from '@/lib/api/logbook';
-import {
-  KIND_LABEL,
-  KIND_SHORT,
-  LOGBOOK_DAYS,
-  LOGBOOK_KINDS,
-  eventWords,
-  exactBalance,
-  placeName,
-  type LogbookKind,
-} from '@/lib/logbook';
+import { useClearLogbook, useLogbookCounts, useLogbookState, usePlaceNames } from '@/lib/api/logbook';
+import { KIND_LABEL, LOGBOOK_DAYS, LOGBOOK_KINDS, exactBalance, placeName } from '@/lib/logbook';
 import styles from './LogbookSection.module.scss';
 
 const when = (iso: string): string => `${iso.slice(0, 10)} ${iso.slice(11, 16)}`;
@@ -29,9 +15,6 @@ const when = (iso: string): string => `${iso.slice(0, 10)} ${iso.slice(11, 16)}`
 export function LogbookSection() {
   const { data: state, isLoading } = useLogbookState();
   const { data: names = {} } = usePlaceNames();
-  const [kind, setKind] = useState<LogbookKind | null>(null);
-  const history = useLogbookEvents(kind);
-  const events = history.data?.pages.flat() ?? [];
   const { data: counts } = useLogbookCounts();
   const clear = useClearLogbook();
   const [confirming, setConfirming] = useState(false);
@@ -51,8 +34,8 @@ export function LogbookSection() {
       <ul className={styles.terms}>
         <li>
           <strong>What is sent:</strong> location changes, your balance when it changes, ships
-          boarded and called, items and cargo moved, purchases, sales, commodity trades, refinery
-          orders, and aUEC you sent or received.
+          boarded and called, items and cargo moved, purchases, sales, commodity trades, ore sold at
+          a refinery, and aUEC you sent or received.
         </li>
         <li>
           <strong>Never sent:</strong> anything about other players — with two exceptions: the
@@ -127,50 +110,11 @@ export function LogbookSection() {
       )}
 
       {counts && total > 0 && (
-        <>
-          <div className={styles.historyHead}>
-            <h3 className={styles.sub}>History</h3>
-            <select
-              className={styles.filter}
-              aria-label="Show events of kind"
-              value={kind ?? ''}
-              onChange={(e) => setKind((e.target.value || null) as LogbookKind | null)}
-            >
-              <option value="">All events ({total.toLocaleString('en-US')})</option>
-              {LOGBOOK_KINDS.filter((k) => counts[k] > 0 || k === kind).map((k) => (
-                <option key={k} value={k}>
-                  {KIND_LABEL[k]} ({counts[k].toLocaleString('en-US')})
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className={styles.list}>
-            {events.map((e) => (
-              <div key={e.id} className={styles.row}>
-                <span className={styles.meta}>{when(e.occurred_at)}</span>
-                <span className={styles.phase}>{KIND_SHORT[e.kind] ?? e.kind}</span>
-                <span className={styles.name}>{eventWords(e.kind, e.payload, names)}</span>
-              </div>
-            ))}
-            {events.length === 0 && !history.isLoading && <p className={styles.empty}>Nothing of this kind.</p>}
-          </div>
-          <div className={styles.more}>
-            <span className={styles.hint}>
-              {events.length.toLocaleString('en-US')} shown, newest first · times are UTC
-            </span>
-            {history.hasNextPage && (
-              <button
-                type="button"
-                className={styles.ghostBtn}
-                disabled={history.isFetchingNextPage}
-                onClick={() => void history.fetchNextPage()}
-              >
-                Show older
-              </button>
-            )}
-          </div>
-          {history.error && <p className={styles.error}>{history.error.message}</p>}
-        </>
+        <p className={styles.pointer}>
+          If you want to see what all of this adds up to — your balance over time, the ships and places you
+          keep coming back to, and every event with filters — it is in{' '}
+          <NavLink to="/logbook">the Logbook section</NavLink>.
+        </p>
       )}
 
       {!empty && (
