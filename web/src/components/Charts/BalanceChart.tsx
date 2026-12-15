@@ -6,7 +6,8 @@
  * lower is filled and red, so direction never rests on colour alone.
  * A day without readings has no candle: a dashed line carries the
  * last close across it. Hand-drawn SVG; the crosshair and tooltip
- * follow the nearest day.
+ * follow the nearest day. A day that was estimated (061) carries a
+ * small dot under its lane.
  */
 import { useRef, useState } from 'react';
 import { dailySeries, niceTicks, seriesWindow, type BalanceDay } from '@/lib/insights';
@@ -15,7 +16,7 @@ import styles from './Charts.module.scss';
 
 const W = 760;
 const H = 300;
-const M = { left: 58, right: 14, top: 12, bottom: 26 };
+const M = { left: 58, right: 14, top: 12, bottom: 32 };
 /** the plot is never narrower than this many day slots */
 const MIN_SLOTS = 7;
 
@@ -95,6 +96,9 @@ export function BalanceChart({
             <g key={d.ms} className={up ? styles.candleUp : styles.candleDown}>
               <line className={styles.wick} x1={x} x2={x} y1={py(high)} y2={py(low)} />
               <rect className={styles.candleBody} x={x - body / 2} width={body} y={top} height={height} rx={1} />
+              {d.played.estimated && (
+                <circle className={styles.estimated} data-estimated cx={x} cy={H - M.bottom + 6} r={Math.min(2.5, Math.max(1.5, slot / 4))} />
+              )}
             </g>
           );
         })}
@@ -124,8 +128,8 @@ export function BalanceChart({
                 </div>
               ))}
               <div className={styles.tipLine}>
-                <span>readings</span>
-                <span>{at.played.readings}</span>
+                <span>{at.played.estimated ? 'estimated' : 'readings'}</span>
+                <span>{at.played.estimated ? 'from your logbook' : at.played.readings}</span>
               </div>
             </>
           ) : (

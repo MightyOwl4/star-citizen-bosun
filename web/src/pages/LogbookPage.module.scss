@@ -100,6 +100,18 @@
   color: var(--success);
 }
 
+// 061: the estimated-day mark, as in the chart
+.estDot {
+  color: var(--warning);
+  margin-right: 0.35em;
+}
+
+.estWord {
+  color: var(--text-secondary);
+  font-size: 0.85em;
+  margin-left: 0.5em;
+}
+
 .down {
   color: var(--danger);
 }

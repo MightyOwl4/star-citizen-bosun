@@ -8,7 +8,7 @@ import { supabase } from '@/lib/supabase/client';
 import { fetchAllPages } from '@/lib/api/paging';
 import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
-import { chainDays, type BalanceDay, type PlayDay, type YieldLike } from '@/lib/insights';
+import { chainDays, mergeEstimated, type BalanceDay, type PlayDay, type YieldLike } from '@/lib/insights';
 import type { LogbookEvent } from '@/lib/api/logbook';
 import type { LogbookKind } from '@/lib/logbook';
 
@@ -35,17 +35,28 @@ export function useBalanceDaily() {
   const userId = currentUserId();
   return useQuery({
     queryKey: queryKeys.logbookInsight(userId, 'balance'),
-    queryFn: async (): Promise<BalanceDay[]> =>
-      chainDays(
-        (await rpcRows<Record<string, unknown>>('logbook_balance_daily')).map((r) => ({
-          day: String(r.day),
-          opening: Number(r.opening),
-          low: Number(r.low),
-          high: Number(r.high),
-          closing: Number(r.closing),
-          readings: Number(r.readings),
-        })),
-      ),
+    queryFn: async (): Promise<BalanceDay[]> => {
+      const day = (r: Record<string, unknown>, count: 'readings' | 'movements'): BalanceDay => ({
+        day: String(r.day),
+        opening: Number(r.opening),
+        low: Number(r.low),
+        high: Number(r.high),
+        closing: Number(r.closing),
+        readings: Number(r[count]),
+      });
+      // 061: the days before the first reading, worked back from the
+      // logbook's aUEC movements
+      const [read, estimated] = await Promise.all([
+        rpcRows<Record<string, unknown>>('logbook_balance_daily'),
+        rpcRows<Record<string, unknown>>('logbook_balance_estimate_daily'),
+      ]);
+      return chainDays(
+        mergeEstimated(
+          read.map((r) => day(r, 'readings')),
+          estimated.map((r) => day(r, 'movements')),
+        ),
+      );
+    },
   });
 }
 
