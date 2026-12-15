@@ -46,10 +46,10 @@ def test_lines_mix_live_events_and_scans_newest_last(tmp_path: Path) -> None:
     got = overlay.lines(conn)
     assert [(ln.at, ln.what, ln.mark) for ln in got] == [
         ("09:00:00", "location", "sent"),
-        ("09:02:00", "box scan", "local"),
+        ("09:02:00", "box scan", "sent"),
         ("09:05:00", "balance", "waiting"),
     ]
-    assert got[1].text == "pushed · EVERUS HARBOR · 3 boxes"
+    assert got[1].text == "sent to Bosun · EVERUS HARBOR · 3 boxes"
     last_two = overlay.lines(conn, rows=2)
     assert len(last_two) == 2 and last_two[-1].at == "09:05:00"
     assert waiting.kind == "balance"
@@ -91,3 +91,47 @@ def test_an_entry_takes_two_narrow_lines() -> None:
     assert "#f2f2f2" in html
     assert "Consolas" in html
     assert overlay.game_rect() is None  # not on Windows here
+
+
+def test_a_scan_line_says_whether_it_left_the_machine(tmp_path: Path) -> None:
+    """Owner, 2026-12-15: a pushed scan shown as "local" read as
+    "nothing left the box". Sent is green like any sent event, a
+    failed send red; reading and dismissing stay local."""
+    conn = connect(tmp_path / "l.sqlite")
+    for outcome, detail in (("parsed", "34 boxes"), ("pushed", "34 boxes · build 4.10.3"),
+                            ("error", "push failed: offline"), ("dismissed", ""),
+                            ("payload", "debug")):
+        log_scan(conn, source="hotkey", outcome=outcome, station="RUIN STATION", detail=detail)
+    got = [(ln.what, ln.mark, ln.text) for ln in overlay.lines(conn)]
+    assert sorted(got) == sorted([
+        ("refinery scan", "local", "read · RUIN STATION · 34 boxes"),
+        ("refinery scan", "sent", "sent to Bosun · RUIN STATION · 34 boxes · build 4.10.3"),
+        ("refinery scan", "refused", "failed · RUIN STATION · push failed: offline"),
+        ("refinery scan", "local", "dismissed · RUIN STATION"),
+    ])
+
+
+def test_in_the_universe_is_the_newest_live_session_event_being_an_entry(tmp_path: Path) -> None:
+    """062: the overlay has no purpose at the splash, the boot window
+    or the menu."""
+    conn = connect(tmp_path / "l.sqlite")
+    assert overlay.in_universe(conn) is False  # the logbook saw nothing
+
+    def session(at: str, phase: str, source: str = "log") -> None:
+        store.add_events(conn, [Event(at, "session", {"phase": phase})], source)
+
+    session("2026-12-13T09:00:00.000Z", "started")
+    assert overlay.in_universe(conn) is False  # splash, boot, menu
+    session("2026-12-13T09:01:00.000Z", "joined")
+    store.add_events(conn, [Event("2026-12-13T09:30:00.000Z", "balance", {"balance": 1})], "log")
+    assert overlay.in_universe(conn) is True
+    # an import of old logs never decides where the player is now
+    session("2026-12-13T09:40:00.000Z", "left", source="import")
+    assert overlay.in_universe(conn) is True
+    session("2026-12-13T10:00:00.000Z", "left")
+    assert overlay.in_universe(conn) is False
+    session("2026-12-13T10:05:00.000Z", "joined")
+    session("2026-12-13T11:00:00.000Z", "ended")
+    assert overlay.in_universe(conn) is False
+    assert overlay.describe("session", {"phase": "joined"}) == "entered the universe"
+    assert overlay.describe("session", {"phase": "started"}) == "game started"

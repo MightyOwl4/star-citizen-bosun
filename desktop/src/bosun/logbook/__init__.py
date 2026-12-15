@@ -28,4 +28,4 @@ KINDS: frozenset[str] = frozenset(k for kinds in GROUPS.values() for k in kinds)
 
 # Bumped when the closed list grows: a player who agreed to a shorter
 # list is asked again.
-CONSENT_VERSION = 2
+CONSENT_VERSION = 3

@@ -312,9 +312,10 @@ export function PlaytimeTab() {
       action={<Segmented options={SPANS} value={span} onChange={(v) => v && setSpan(v)} ariaLabel="Days shown" />}
       lead={
         <>
-          How long the game was running, a bar per day. A session runs from the moment the game&rsquo;s log
-          starts to the moment the game closes — menus and idling included; a game that crashed is counted
-          up to the last thing the logbook saw.
+          How long you were in the universe, a bar per day: from entering it to leaving it, or to the game
+          closing. Time at the menu does not count; a game that crashed is counted up to the last thing
+          the logbook saw. Sessions recorded by a desktop app older than 0.5.4 count from the game&rsquo;s
+          start to its close until you import past sessions again.
         </>
       }
     >

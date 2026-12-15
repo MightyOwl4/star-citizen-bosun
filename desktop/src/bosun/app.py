@@ -322,11 +322,19 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         waiting = len(logbook_store.unsent(conn, 500))
         return overlay_ui.header(status, code, place, waiting), overlay_ui.lines(conn)
 
+    def overlay_playing() -> bool:
+        from bosun.ui import overlay as overlay_ui
+
+        conn = overlay.get("conn")
+        if conn is None:
+            conn = overlay["conn"] = connect(default_ledger_path())
+        return overlay_ui.in_universe(conn)
+
     def event_overlay():
         if overlay.get("window") is None:
             from bosun.ui.overlay import Overlay
 
-            overlay["window"] = Overlay(overlay_snapshot)
+            overlay["window"] = Overlay(overlay_snapshot, playing=overlay_playing)
         return overlay["window"]
 
     def ask_logbook_consent() -> None:

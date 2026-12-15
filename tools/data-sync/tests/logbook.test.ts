@@ -481,3 +481,48 @@ it('00113: the days before the first reading are estimated by undoing the logboo
   expect(await estimate(BOB)).toEqual([[utcDay(-1), 0, 0, 100, 100, 1]]);
   await expect(as('anon', null, (q) => q(`select * from logbook_balance_estimate_daily()`))).rejects.toThrow(/permission denied/);
 });
+
+it('00114: playtime is the time in the universe; sessions from before the app marked it count whole', async () => {
+  const base = new Date(Date.now() - 5 * 86_400_000);
+  const at = (hour: number, minute = 0, dayShift = 0) => {
+    const d = new Date(base);
+    d.setUTCDate(d.getUTCDate() + dayShift);
+    d.setUTCHours(hour, minute, 0, 0);
+    return d.toISOString();
+  };
+  const utcDay = (dayShift = 0) => at(0, 0, dayShift).slice(0, 10);
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const play = async () =>
+    (await as('authenticated', ANN, (q) => q(`select * from logbook_playtime_daily()`))).rows.map((r: any) => [
+      iso(r.day), r.sessions, Number(r.seconds), Number(r.longest),
+    ]);
+
+  // an older app: start and end only — the whole session counts
+  await append(ANN, [
+    ev('uni-00000001', 'session', at(10), { phase: 'started' }),
+    ev('uni-00000002', 'session', at(12), { phase: 'ended', clean: true }),
+  ]);
+  expect(await play()).toEqual([[utcDay(0), 1, 7200, 7200]]);
+
+  await append(ANN, [
+    // day 1, session A: 3 h running; in the universe 10:10–11:00 and 12:30–13:00 (till the close)
+    ev('uni-00000010', 'session', at(10, 0, 1), { phase: 'started' }),
+    ev('uni-00000011', 'session', at(10, 10, 1), { phase: 'joined' }),
+    ev('uni-00000012', 'session', at(11, 0, 1), { phase: 'left' }),
+    ev('uni-00000013', 'session', at(12, 30, 1), { phase: 'joined' }),
+    ev('uni-00000014', 'session', at(13, 0, 1), { phase: 'ended', clean: true }),
+    // session B: the menu only — no playtime, not a session played
+    ev('uni-00000020', 'session', at(15, 0, 1), { phase: 'started' }),
+    ev('uni-00000021', 'session', at(18, 0, 1), { phase: 'ended', clean: true }),
+    // day 2, session C: crashed in the universe; its last event is at 09:45
+    ev('uni-00000030', 'session', at(9, 0, 2), { phase: 'started' }),
+    ev('uni-00000031', 'session', at(9, 5, 2), { phase: 'joined' }),
+    ev('uni-00000032', 'location', at(9, 45, 2), { code: 'RR_P6_LEO', phase: 'arrived' }),
+  ]);
+  expect(await play()).toEqual([
+    // before the first entry event: still whole
+    [utcDay(0), 1, 7200, 7200],
+    [utcDay(1), 1, 80 * 60, 80 * 60],
+    [utcDay(2), 1, 40 * 60, 40 * 60],
+  ]);
+});

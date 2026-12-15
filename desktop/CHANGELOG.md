@@ -13,6 +13,9 @@ for them, not how.
 
 ## Unreleased
 
+- Logbook: Bosun now notes when you enter and leave the universe, so the website's Playtime counts the time you played, not the time the game sat at the menu. It widens one item on the list of what is sent, so Bosun asks for your agreement again; until you answer, the logbook reads nothing. "Import past sessions" reads the old logs once more to pick it up.
+- Event overlay: it now shows only while you are in the universe and the game is in front. It used to attach to the splash and the short windowed boot.
+- Event overlay: a scan sent to your account says "sent to Bosun" in green, a failed send is red. Reading and dismissing a scan stay blue ("local"), as nothing leaves the machine then.
 - Box scan review: deleting inventory the scan did not see is now off until you tick it. Deleting later is easy; scanning again is not. The qualities in the list stay ticked, so one click still takes them all.
 - Box scan review: a quality whose only box you remove from the scan now joins the "not in the scan" list, like a quality the kiosk never showed. Before, it was silently left alone.
 

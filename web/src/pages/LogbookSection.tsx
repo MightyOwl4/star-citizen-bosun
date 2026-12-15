@@ -35,7 +35,8 @@ export function LogbookSection() {
         <li>
           <strong>What is sent:</strong> location changes, your balance when it changes, ships
           boarded and called, items and cargo moved, purchases, sales, commodity trades, ore sold at
-          a refinery, aUEC you sent or received, and when the game was started and closed.
+          a refinery, aUEC you sent or received, when the game was started and closed, and when you
+          entered and left the universe.
         </li>
         <li>
           <strong>Never sent:</strong> anything about other players — with two exceptions: the
