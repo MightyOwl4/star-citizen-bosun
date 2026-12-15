@@ -77,10 +77,32 @@ def describe(kind: str, p: dict) -> str:
     if kind == "ore_sale":
         return f"sold ore at {p.get('shop')}"
     if kind == "session":
-        return f"game {p.get('phase')}"
+        phase = p.get("phase")
+        return {"joined": "entered the universe", "left": "left the universe"}.get(
+            phase, f"game {phase}")
     if kind == "commodity_listing":
         return f"{p.get('shop')}: {_box_split(p.get('boxes'))}"
     return ""
+
+
+# a scan's outcome → (state, what the line says first)
+_SCAN = {"pushed": ("sent", "sent to Bosun"), "error": ("refused", "failed"),
+         "parsed": ("local", "read"), "dismissed": ("local", "dismissed")}
+
+
+def in_universe(conn: sqlite3.Connection) -> bool:
+    """Is the player in the universe right now, by the logbook's own
+    account: the newest live session event is an entry. At the splash,
+    the boot window and the menu it is not (062)."""
+    row = conn.execute(
+        "SELECT payload FROM logbook_events WHERE kind = 'session' AND source != 'import' "
+        "ORDER BY at DESC, id DESC LIMIT 1").fetchone()
+    if row is None:
+        return False
+    try:
+        return json.loads(row[0]).get("phase") == "joined"
+    except ValueError:
+        return False
 
 
 def _mark(sent_at: str | None) -> str:
@@ -106,8 +128,12 @@ def lines(conn: sqlite3.Connection, rows: int = ROWS) -> list[Line]:
             "SELECT at, source, station, outcome, detail FROM scan_events "
             "WHERE outcome != 'payload' ORDER BY id DESC LIMIT ?", (rows,)):
         what = "box scan" if source == "sweep" else "refinery scan"
-        text = " · ".join(x for x in (outcome, station, detail[:70]) if x)
-        out.append((at[:19], Line(at[11:19], what, "local", text)))
+        # a scan Bosun sent to the account is traffic like any event: it
+        # says so, in the same colours. "local" on a sent scan read as
+        # "nothing left this machine" (owner, 2026-12-15).
+        mark, word = _SCAN.get(outcome, ("local", outcome))
+        text = " · ".join(x for x in (word, station, detail[:70]) if x)
+        out.append((at[:19], Line(at[11:19], what, mark, text)))
     out.sort(key=lambda t: t[0])
     return [line for _at, line in out[-rows:]]
 
@@ -202,10 +228,12 @@ def game_rect() -> tuple[int, int, int, int] | None:
 
 class Overlay:
     """The window. `snapshot()` supplies (header, lines). It is shown
-    only while the game is the window in front, on the game's window;
-    `locate` (physical-pixel rect or None) is replaceable for tests."""
+    only while the player is in the universe (`playing()`, asked with
+    the data) and the game is the window in front, on the game's
+    window; `locate` (physical-pixel rect or None) is replaceable for
+    tests."""
 
-    def __init__(self, snapshot, locate=game_rect) -> None:
+    def __init__(self, snapshot, locate=game_rect, playing=lambda: True) -> None:
         from PyQt6.QtCore import Qt, QTimer
         from PyQt6.QtGui import QColor, QFont, QGuiApplication, QPainter
         from PyQt6.QtWidgets import QLabel
@@ -221,6 +249,8 @@ class Overlay:
 
         self._snapshot = snapshot
         self._locate = locate
+        self._playing = playing
+        self._in = False
         self._screens = QGuiApplication.screens
         self._wanted = False
         self._ticks = 0
@@ -263,14 +293,19 @@ class Overlay:
         return rect
 
     def tick(self) -> None:
-        rect = self._locate()
-        if rect is None:  # the game is not in front: get out of the way
+        if self._ticks % DATA_EVERY == 0:
+            try:
+                self._in = bool(self._playing())
+            except Exception:  # noqa: BLE001 — a debug readout must never take the app down
+                self._in = False
+        rect = self._locate() if self._in else None
+        self._ticks += 1
+        if rect is None:  # not in the universe, or the game is not in front
             if self._label.isVisible():
                 self._label.hide()
             return
-        if not self._label.isVisible() or self._ticks % DATA_EVERY == 0:
+        if not self._label.isVisible() or (self._ticks - 1) % DATA_EVERY == 0:
             self.refresh()
-        self._ticks += 1
         x, y = corner(self._logical(rect), self._label.width(), self._label.height())
         self._label.move(x, y)
         if not self._label.isVisible():

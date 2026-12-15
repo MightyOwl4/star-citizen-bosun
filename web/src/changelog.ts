@@ -24,6 +24,32 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.28.1',
+    date: '2026-12-15',
+    sections: [
+      {
+        heading: 'Playtime',
+        items: [
+          'Playtime now counts the time you were in the universe, not the time the game was running. Hours spent at the menu no longer count, and a session that never left the menu is not a played day.',
+          'It needs desktop app 0.5.4, which notes when you enter and leave the universe, and asks for your agreement to that. Then use "Import past sessions" in the app\'s Settings so the past 90 days are counted the same way.',
+          'Until then nothing changes: sessions recorded by an older app keep counting from the game\'s start to its close.',
+        ],
+      },
+      {
+        heading: 'Logbook',
+        items: [
+          'Raw data lists the new events: entered the universe, left the universe.',
+        ],
+      },
+      {
+        heading: 'Privacy',
+        items: [
+          'The privacy page, Settings → Logbook and the Capture page say that the logbook now keeps when you entered and left the universe.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.28.0',
     date: '2026-12-15',
     title: 'Estimated balance',

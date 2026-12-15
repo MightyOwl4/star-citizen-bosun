@@ -77,8 +77,9 @@ export function PrivacyPage() {
         fixed list of events to your account — location changes, your
         aUEC balance when it changes, ships boarded and called, items
         and cargo moved, shop purchases and sales, commodity trades,
-        ore sold at a refinery, aUEC you sent or received, and when the game
-        was started and closed. When you confirm
+        ore sold at a refinery, aUEC you sent or received, when the game was
+        started and closed, and when you entered and left the universe.
+        When you confirm
         a screen capture at a place the game names by a code Bosun does
         not know yet, the app also keeps that pair (code and place) in
         your account, so the next capture there knows where it is.

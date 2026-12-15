@@ -342,7 +342,8 @@ export function CapturePage() {
         and keeps a logbook in your account: where you are, your aUEC
         balance, ships boarded and called, items and cargo moved, shop
         purchases and sales, commodity trades, ore sold at a refinery, aUEC
-        you sent or received, and when the game was started and closed. The website shows your current location
+        you sent or received, when the game was started and closed, and when you entered and left the
+        universe. The website shows your current location
         and balance in the header; the rest is stored for you.
       </p>
       <p>

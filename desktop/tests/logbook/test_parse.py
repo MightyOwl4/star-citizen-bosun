@@ -304,3 +304,25 @@ def test_a_session_without_a_quit_line_ends_at_the_last_line() -> None:
     assert [(e.at, e.payload) for e in ended] == [
         ("2026-12-13T15:00:00.000Z", {"phase": "ended", "clean": False})]
     assert p.end_session() == []
+
+
+def test_entering_and_leaving_the_universe_are_session_phases() -> None:
+    """062: playtime is the time in the universe. Nothing of the server
+    on the entry line is kept."""
+    p = LogParser({})
+    got = [(e.at, e.kind, e.payload)
+           for line in (L.STARTED, L.JOIN, L.JOIN, L.LEFT, L.LEFT, L.JOIN_AGAIN, L.QUIT)
+           for e in p.feed(line)]
+    assert got == [
+        ("2026-12-13T13:43:12.347Z", "session", {"phase": "started"}),
+        ("2026-12-13T13:44:05.003Z", "session", {"phase": "joined"}),  # a repeat adds nothing
+        ("2026-12-13T15:27:42.126Z", "session", {"phase": "left"}),  # nor a second leave
+        ("2026-12-13T16:25:33.003Z", "session", {"phase": "joined"}),
+        # closed in the universe: the session's end ends the stay
+        ("2026-12-13T17:27:20.597Z", "session", {"phase": "ended", "clean": True}),
+    ]
+    # the next log starts at the menu again
+    assert [e.payload for line in (L.STARTED, L.JOIN) for e in p.feed(line)] == [
+        {"phase": "started"}, {"phase": "joined"}]
+    # a leave with no entry before it (a log read from its middle) says nothing
+    assert LogParser({}).feed(L.LEFT) == []

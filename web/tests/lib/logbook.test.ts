@@ -76,3 +76,9 @@ it('every kind of event reads as a sentence', () => {
   expect(w('transfer', { direction: 'sent', amount: 5000, counterparty: 'SomeFriend' })).toBe('Sent 5,000 aUEC to SomeFriend');
   expect(w('commodity_listing', { shop: 'TDD', boxes: [{ scu: 2, count: 1 }] })).toBe('Terminal listing at TDD: 1 × 2 SCU');
 });
+
+it('062: entering and leaving the universe read as such', () => {
+  expect(eventWords('session', { phase: 'joined' }, {})).toBe('Entered the universe');
+  expect(eventWords('session', { phase: 'left' }, {})).toBe('Left the universe');
+  expect(eventWords('session', { phase: 'started' }, {})).toBe('Game started');
+});

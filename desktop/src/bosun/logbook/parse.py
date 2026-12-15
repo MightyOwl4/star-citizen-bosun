@@ -134,6 +134,8 @@ class LogParser:
         # stamp alone; the line itself is not read.
         self._session_open = False
         self.last_at: str | None = None
+        # 062: between entering the universe and leaving it
+        self._in_universe = False
 
     # ---- feeding ------------------------------------------------------
 
@@ -154,6 +156,7 @@ class LogParser:
             started = _STARTED.match(line)
             if started:
                 self._session_open = True
+                self._in_universe = False
                 return [Event(started.group(1), "session", {"phase": "started"})]
             return []
         at, tag = head.group(1), head.group(2)
@@ -180,6 +183,7 @@ class LogParser:
         if not self._session_open or self.last_at is None:
             return []
         self._session_open = False
+        self._in_universe = False
         return [Event(self.last_at, "session", {"phase": "ended", "clean": False})]
 
     def release_due(self, at: str) -> list[Event]:
@@ -217,7 +221,26 @@ class LogParser:
         if not self._session_open:
             return []
         self._session_open = False
+        self._in_universe = False
         return [Event(at, "session", {"phase": "ended", "clean": True})]
+
+    def _joined(self, at: str, rest: str) -> list[Event]:
+        # 062: the player enters the universe (LIVE, PTU and HOTFIX write
+        # the same line). Only that it happened is kept — the server's
+        # address and shard on the line are not read. A second entry
+        # without a leave in between is the same stay.
+        if self._in_universe:
+            return []
+        self._in_universe = True
+        return [Event(at, "session", {"phase": "joined"})]
+
+    def _left(self, at: str, rest: str) -> list[Event]:
+        # back at the menu; the game closing in the universe writes no
+        # such line, and the session's end then ends the stay
+        if not self._in_universe:
+            return []
+        self._in_universe = False
+        return [Event(at, "session", {"phase": "left"})]
 
     def _login(self, at: str, rest: str) -> list[Event]:
         m = _LOGIN.search(rest)
@@ -454,6 +477,8 @@ _HANDLERS = {
     "Inventory Mgmt Request Queued": LogParser._move,
     "SHUDEvent_OnNotification": LogParser._notification,
     "SystemQuit": LogParser._quit,
+    "Join PU": LogParser._joined,
+    "EndSession": LogParser._left,
 }
 
 # Raw-byte prefilter for the import (1.2 GB of old logs): a line that

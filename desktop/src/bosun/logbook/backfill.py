@@ -22,7 +22,7 @@ _CHUNK = 4 << 20
 # release reads something new from the same logs (060: sessions) the
 # number goes up and every log is read once more — the event keys make
 # everything already kept a no-op.
-_SEEN_KEY = "imported:2"
+_SEEN_KEY = "imported:3"
 
 
 def backup_logs(game_log: Path) -> list[Path]:

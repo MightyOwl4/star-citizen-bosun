@@ -198,3 +198,9 @@ BUILT = "<2026-12-13T13:43:12.347Z> Built on Nov 18 2026 13:20:14"
 QUIT = ("<2026-12-13T17:27:20.597Z> [Notice] <SystemQuit> CSystem::Quit invoked with - "
         "cause=30016, reason=Quit via console command")
 LAST = "<2026-12-13T17:27:20.599Z> [CIG] CCIGBroker::FastShutdown"
+# 062: entering and leaving the universe (address and shard made up)
+JOIN = ("<2026-12-13T13:44:05.003Z> [Notice] <Join PU> address[10.0.0.1] port[64345] "
+        "shard[pub_test_1_1] locationId[1] [Team_GameServices][GIM][Matchmaking]")
+LEFT = ("<2026-12-13T15:27:42.126Z> [Notice] <CDisciplineServiceExternal::EndSession> "
+        "Ending session [Team_GameSec][AntiCheat][EAC]")
+JOIN_AGAIN = JOIN.replace("13:44:05", "16:25:33")

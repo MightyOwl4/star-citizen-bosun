@@ -39,7 +39,7 @@ export const KIND_LABEL: Record<LogbookKind, string> = {
   ore_sale: 'Ore sales at a refinery',
   transfer: 'aUEC transfers',
   commodity_listing: 'Commodity terminal listings',
-  session: 'Game started and closed',
+  session: 'Game and universe sessions',
 };
 
 /** How long the server keeps history; current state is not history. */
@@ -159,6 +159,8 @@ export function eventWords(kind: LogbookKind, p: Record<string, unknown>, names:
       return `Terminal listing${at(p.shop)}: ${boxWords(p.boxes) || 'no boxes'}`;
     case 'session':
       if (p.phase === 'started') return 'Game started';
+      if (p.phase === 'joined') return 'Entered the universe';
+      if (p.phase === 'left') return 'Left the universe';
       return p.clean === false ? 'Game ended without closing (its log stops here)' : 'Game closed';
   }
 }

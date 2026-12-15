@@ -211,8 +211,9 @@ def pair_total(boxes: list[BoxRead]) -> float:
 def drop_box(screen: BoxScreen, b: BoxRead) -> bool:
     """Take one box out of the scan (a tile read twice, a tooltip that
     was not a box): the pair it sat under shrinks by it, or goes when it
-    was the last — Confirm then leaves that pair alone at the location.
-    Returns whether the box was in the scan."""
+    was the last. A pair that leaves the scan this way while its ore is
+    still in it becomes one the scan did not see, and is listed with the
+    others Confirm can delete. Returns whether the box was in the scan."""
     for i, x in enumerate(screen.boxes):
         if x is b:
             del screen.boxes[i]
@@ -271,6 +272,41 @@ def regroup_rows(rows: Sequence[DiffRow], missing: Sequence[MissingRow],
         out.append(DiffRow(pair[0], pair[1], b[0] if b else None, box_total(boxes), boxes,
                            list(b[1]) if b else []))
     return out
+
+
+Known = dict[tuple[str, int], tuple[float, list[BeforeBox]]]
+
+
+def known_befores(rows: Sequence[DiffRow], missing: Sequence[MissingRow]) -> Known:
+    """What the ledger holds at the location, as the dialog was told:
+    the scanned pairs that had a Before, and the 'not in the scan'
+    ones. Kept for the whole review, so a pair can leave the scan and
+    come back without losing it."""
+    known: Known = {(r.material, r.quality): (r.before, list(r.before_boxes))
+                    for r in rows if r.before is not None}
+    for m in missing:
+        known.setdefault((m.material, m.quality), (m.quantity, list(m.boxes)))
+    return known
+
+
+def pairs_now(known: Known, screen: BoxScreen) -> tuple[list[DiffRow], list[MissingRow]]:
+    """The review's two lists for the scan AS IT STANDS: a row per
+    scanned pair, and the held pairs of the scanned ores that the scan
+    does not hold — the same rule as when the dialog opened, so a pair
+    whose only box was dropped from the scan is offered for deletion
+    like any other the kiosk did not show (field, 2026-12-15: q330
+    scanned by mistake and removed was not offered)."""
+    scanned = scanned_pairs(screen)
+    rows = []
+    for pair, boxes in scanned.items():
+        b = known.get(pair)
+        rows.append(DiffRow(pair[0], pair[1], b[0] if b else None, box_total(boxes), boxes,
+                            list(b[1]) if b else []))
+    materials = {m for m, _q in scanned}
+    missing = [MissingRow(m, q, quantity, list(boxes))
+               for (m, q), (quantity, boxes) in known.items()
+               if m in materials and (m, q) not in scanned]
+    return rows, missing
 
 
 FetchBefore = Callable[[str], "dict[Pair, Before] | None"]
@@ -440,6 +476,7 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
 
     # ---- the location's pairs the scan did not see (ticked = deleted)
     missing = list(missing)
+    known = known_befores(rows, missing)
     gone_box = QCheckBox()
     gone_list = QTreeWidget()
     GONE_COLS = ["Material", "Quality", "Quantity", "Boxes"]
@@ -449,9 +486,16 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
     gone_items: list[tuple[MissingRow, QTreeWidgetItem]] = []
     gone_box.toggled.connect(gone_list.setEnabled)
 
-    def fill_gone(current: list[MissingRow]) -> None:
-        """The 'not in the scan' list from scratch — at open, and again
-        when the review moves to another location."""
+    def fill_gone(current: list[MissingRow], keep: bool = False) -> None:
+        """The 'not in the scan' list from scratch — at open, when the
+        review moves to another location, and (`keep`: the ticks stay
+        as the user left them) when an edit changes what the scan
+        holds. Deleting is off until asked for: a deletion is easy to
+        do later, a scan is not (owner, 2026-12-15); the pairs
+        themselves start ticked, so one click takes them all."""
+        unticked = {(m.material, m.quality) for m, it in gone_items
+                    if it.checkState(0) != Qt.CheckState.Checked} if keep else set()
+        wanted = keep and gone_box.isChecked()
         gone_list.clear()
         gone_items.clear()
         gone_box.setText(
@@ -462,7 +506,8 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
         for m in current:
             it = QTreeWidgetItem(gone_list)
             it.setFlags((it.flags() | Qt.ItemFlag.ItemIsUserCheckable) & ~editable)
-            it.setCheckState(0, Qt.CheckState.Checked)
+            it.setCheckState(0, Qt.CheckState.Unchecked if (m.material, m.quality) in unticked
+                             else Qt.CheckState.Checked)
             it.setText(0, name_of.get(m.material, m.material))
             it.setText(1, str(m.quality))
             it.setText(2, fmt_qty(m.quantity))
@@ -471,7 +516,7 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
             gone_items.append((m, it))
         for c in range(len(GONE_COLS)):
             gone_list.resizeColumnToContents(c)
-        gone_box.setChecked(bool(current))
+        gone_box.setChecked(wanted and bool(current))
         gone_box.setVisible(bool(current))
         gone_list.setVisible(bool(current))
         gone_list.setEnabled(gone_box.isChecked())
@@ -488,14 +533,13 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
 
     def regroup() -> None:
         """A box's material or quality changed, or a box was dropped: the
-        pairs again, and a 'not in the scan' pair the edit now covers
-        drops off that list."""
-        rows[:] = regroup_rows(rows, missing, screen)
+        pairs again, and the 'not in the scan' list with them — a pair
+        the edit now covers drops off it, one the edit took out of the
+        scan joins it."""
+        rows[:], missing[:] = pairs_now(known, screen)
         populate(rows)
         paint_warnings()
-        now = set(scanned_pairs(screen))
-        for m, it in gone_items:
-            it.setHidden((m.material, m.quality) in now)
+        fill_gone(missing, keep=True)
         ok_btn.setEnabled(location_ok() and bool(rows))
 
     COL_FIELD = {0: "material", 1: "quality", 5: "count", 6: "capacity", 7: "fill"}
@@ -673,8 +717,9 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
             ledger[uuid] = refetch_pairs(fetch_before, screen, uuid)
         fresh_rows, fresh_missing, known = ledger[uuid]
         before_known = known
-        missing[:] = list(fresh_missing)
-        rows[:] = regroup_rows(fresh_rows, missing, screen)
+        known.clear()
+        known.update(known_befores(fresh_rows, fresh_missing))
+        rows[:], missing[:] = pairs_now(known, screen)
         fill_gone(missing)
         regroup()
         gone_box.setEnabled(True)
