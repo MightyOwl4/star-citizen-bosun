@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import queue
+import sys
 import threading
 import time
 from collections.abc import Callable
@@ -28,6 +29,11 @@ POLL_S = 1.0
 PUSH_EVERY_S = 30.0
 FIND_EVERY_S = 15.0
 PLACES_EVERY_S = 1800.0
+# The import is pure-Python parsing: at the interpreter's default 5 ms
+# the window waits on the import thread each time Qt calls back into
+# Python, and a dialog takes half a second to open. Handing over ten
+# times as often costs the import little and keeps the window quick.
+IMPORT_SWITCH_S = 0.0005
 _URGENT = frozenset({"location", "balance"})
 
 
@@ -239,6 +245,8 @@ class LogbookService:
 
         def work() -> None:
             conn = self._connect(self._ledger_path)
+            switch = sys.getswitchinterval()
+            sys.setswitchinterval(min(switch, IMPORT_SWITCH_S))
             try:
                 self.import_result = backfill.run(
                     conn, path, self._keep,
@@ -249,6 +257,7 @@ class LogbookService:
                 log.exception("logbook import")
                 self.import_result = {"error": f"{type(e).__name__}: {str(e)[:120]}"}
             finally:
+                sys.setswitchinterval(switch)
                 conn.close()
                 self._push_now.set()
 
