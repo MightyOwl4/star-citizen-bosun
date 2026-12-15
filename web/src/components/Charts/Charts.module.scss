@@ -170,6 +170,7 @@
 // 061: the mark of an estimated day, under its lane
 .estimated {
   fill: var(--warning);
+  opacity: 0.75;
   stroke: none;
 }
 
