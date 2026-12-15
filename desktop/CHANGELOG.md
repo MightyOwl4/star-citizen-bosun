@@ -11,6 +11,11 @@ Format: "## <version> — <optional title>", then plain "- " bullets
 for them, not how.
 -->
 
+## Unreleased
+
+- Box scan review: deleting inventory the scan did not see is now off until you tick it. Deleting later is easy; scanning again is not. The qualities in the list stay ticked, so one click still takes them all.
+- Box scan review: a quality whose only box you remove from the scan now joins the "not in the scan" list, like a quality the kiosk never showed. Before, it was silently left alone.
+
 ## 0.5.3
 
 - Logbook: Bosun now notes when the game was started and closed, so the website can show your playtime and count a late night as one day. It is a new item on the list of what is sent, so Bosun asks for your agreement again at start; until you answer, the logbook reads nothing.

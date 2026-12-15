@@ -243,3 +243,47 @@ def test_refetch_pairs_rebuilds_before_and_deletions_for_the_picked_location():
     assert not known
     assert [r.before for r in rows] == [None, None]
     assert missing == []
+
+
+def test_a_pair_dropped_from_the_scan_is_offered_like_any_the_kiosk_did_not_show():
+    """Field 2026-12-15: one q330 box was scanned by mistake and dropped
+    in the review; q330 — held at the location, its ore still in the
+    scan — was not offered for deletion, though it would have been had
+    it never been scanned."""
+    from bosun.sync.boxes import DiffRow, MissingRow
+    from bosun.ui.confirm_boxes import drop_box, known_befores, pairs_now
+
+    kept, stray = box(quality=517, fill=0.9), box(quality=330, fill=1.0)
+    s = screen(kept, stray)
+    opened_rows = [DiffRow(IRON, 517, 0.9, 0.9, [kept]),
+                   DiffRow(IRON, 330, 37.0, 1.0, [stray], [BeforeBox(1, 1.0, 37, "scan")])]
+    opened_missing = [MissingRow(IRON, 664, 0.5, [])]
+    known = known_befores(opened_rows, opened_missing)
+
+    rows, missing = pairs_now(known, s)
+    assert [(r.quality, r.before) for r in rows] == [(517, 0.9), (330, 37.0)]
+    assert [(m.quality, m.quantity) for m in missing] == [(664, 0.5)]
+
+    drop_box(s, stray)
+    rows, missing = pairs_now(known, s)
+    assert [r.quality for r in rows] == [517]
+    gone = sorted((m.quality, m.quantity, len(m.boxes)) for m in missing)
+    assert gone == [(330, 37.0, 1), (664, 0.5, 0)]
+
+    # scanned again (a quality fixed back): it returns with its Before
+    s.boxes.append(stray)
+    rows, missing = pairs_now(known, s)
+    assert [(r.quality, r.before) for r in rows] == [(517, 0.9), (330, 37.0)]
+    assert [m.quality for m in missing] == [664]
+
+    # the ore's last box gone: a scan says nothing about an ore it does not hold
+    drop_box(s, kept)
+    drop_box(s, stray)
+    assert pairs_now(known, s) == ([], [])
+
+    # a pair that was new to the ledger has nothing to delete when dropped
+    fresh = box(quality=999)
+    s2 = screen(box(quality=517), fresh)
+    k2 = known_befores([DiffRow(IRON, 517, 1.0, 1.0, []), DiffRow(IRON, 999, None, 1.0, [])], [])
+    drop_box(s2, fresh)
+    assert pairs_now(k2, s2)[1] == []
