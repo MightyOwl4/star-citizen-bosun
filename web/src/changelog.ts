@@ -24,6 +24,28 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.28.0',
+    date: '2026-12-15',
+    title: 'Estimated balance',
+    sections: [
+      {
+        heading: 'Wealth monitor',
+        items: [
+          'The chart no longer starts empty. The days before your first balance reading are now estimated: starting from that reading, Bosun works backwards through what your logbook saw move — shop purchases and sales, commodity trades, aUEC sent and received.',
+          'An estimated day is a candle like any other, with a small dot under its day lane. The tooltip and the table say "estimated" too.',
+          'It is an estimate: mission payouts, refinery fees, fines, repairs and the like are not in the game\'s log, so it drifts the further back it goes. From the first reading on, only real readings count.',
+          'Import past sessions in the desktop app if you have not yet — the estimate uses what the import brought in.',
+        ],
+      },
+      {
+        heading: 'Fixes',
+        items: [
+          'The Wealth monitor and Playtime tabs took several seconds to load and sometimes failed with a timeout. They now load at once. (Fixed on the server on 14 December.)',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.27.0',
     date: '2026-12-14',
     title: 'Playtime',

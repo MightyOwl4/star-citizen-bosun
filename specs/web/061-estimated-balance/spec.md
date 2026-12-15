@@ -1,6 +1,6 @@
 # 061 — Estimated balance before the first reading
 
-Status: building (2026-12-15)
+Status: shipped in web 0.28.0 (2026-12-15)
 
 ## What & why
 
