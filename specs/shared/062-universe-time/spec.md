@@ -1,6 +1,6 @@
 # 062 — Time in the universe
 
-Status: building (2026-12-15)
+Status: shipped in web 0.28.1 and desktop 0.5.4 (2026-12-15); owner field check open
 
 ## What & why
 

@@ -11,7 +11,7 @@ Format: "## <version> — <optional title>", then plain "- " bullets
 for them, not how.
 -->
 
-## Unreleased
+## 0.5.4
 
 - Logbook: Bosun now notes when you enter and leave the universe, so the website's Playtime counts the time you played, not the time the game sat at the menu. It widens one item on the list of what is sent, so Bosun asks for your agreement again; until you answer, the logbook reads nothing. "Import past sessions" reads the old logs once more to pick it up.
 - Event overlay: it now shows only while you are in the universe and the game is in front. It used to attach to the splash and the short windowed boot.
