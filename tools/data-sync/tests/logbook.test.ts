@@ -433,3 +433,51 @@ it('00111: sessions end at their end event or are cut by the next start; a sessi
   }
   await pool.query(`delete from user_settings where user_id = $1`, [ANN]);
 });
+
+it('00113: the days before the first reading are estimated by undoing the logbook’s aUEC movements, never below zero', async () => {
+  const base = new Date(Date.now() - 3 * 86_400_000);
+  const at = (hour: number, minute = 0, dayShift = 0) => {
+    const d = new Date(base);
+    d.setUTCDate(d.getUTCDate() + dayShift);
+    d.setUTCHours(hour, minute, 0, 0);
+    return d.toISOString();
+  };
+  const utcDay = (dayShift = 0) => at(0, 0, dayShift).slice(0, 10);
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const estimate = async (who: string) =>
+    (await as('authenticated', who, (q) => q(`select * from logbook_balance_estimate_daily()`))).rows.map((r: any) => [
+      iso(r.day), Number(r.opening), Number(r.low), Number(r.high), Number(r.closing), r.movements,
+    ]);
+
+  // no reading yet: no anchor, nothing estimated
+  // an older app named the purchase's total `price`
+  await append(ANN, [ev('est-00000001', 'purchase', at(10, 0, -2), { item: 'x', price: 100, quantity: 2 })]);
+  expect(await estimate(ANN)).toEqual([]);
+
+  await append(ANN, [
+    ev('est-00000002', 'commodity_trade', at(11, 0, -2), { direction: 'sold', total: 500 }),
+    // one session over midnight: both transfers fall on its start day
+    ev('est-00000003', 'session', at(22, 0, -1), { phase: 'started' }),
+    ev('est-00000004', 'transfer', at(23, 0, -1), { direction: 'sent', amount: 200 }),
+    ev('est-00000005', 'transfer', at(0, 30), { direction: 'received', amount: 50 }),
+    ev('est-00000006', 'session', at(1), { phase: 'ended', clean: true }),
+    // no amount: skipped
+    ev('est-00000007', 'purchase', at(12), { item: 'y' }),
+    ev('est-00000008', 'balance', at(13), { balance: 1000 }),
+    // after the first reading: readings speak from here on
+    ev('est-00000009', 'purchase', at(14), { item: 'z', total: 300 }),
+    ev('est-00000010', 'balance', at(14, 1), { balance: 700 }),
+  ]);
+  expect(await estimate(ANN)).toEqual([
+    [utcDay(-2), 750, 650, 1150, 1150, 2],
+    [utcDay(-1), 1150, 950, 1150, 1000, 2],
+  ]);
+
+  // more was earned than the anchor holds: held at zero, not negative
+  await append(BOB, [
+    ev('est-b0000001', 'commodity_trade', at(10, 0, -1), { direction: 'sold', total: 500 }),
+    ev('est-b0000002', 'balance', at(10), { balance: 100 }),
+  ]);
+  expect(await estimate(BOB)).toEqual([[utcDay(-1), 0, 0, 100, 100, 1]]);
+  await expect(as('anon', null, (q) => q(`select * from logbook_balance_estimate_daily()`))).rejects.toThrow(/permission denied/);
+});

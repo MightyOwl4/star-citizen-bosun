@@ -167,6 +167,13 @@
   fill: var(--chart-1);
 }
 
+// 061: the mark of an estimated day, under its lane
+.estimated {
+  fill: var(--warning);
+  opacity: 0.75;
+  stroke: none;
+}
+
 .idle {
   stroke: var(--text-secondary);
   stroke-width: 1.5;

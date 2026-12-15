@@ -143,6 +143,16 @@ export function WealthTab() {
           </div>
         </dl>
         <BalanceChart days={days} span={Number(span)} today={today} />
+        {days.some((d) => d.estimated) && (
+          <p className={styles.hint}>
+            <span className={styles.estDot} aria-hidden="true">
+              ●
+            </span>
+            A dot under a day marks an estimate. Before the first reading the balance is worked back from
+            what your logbook saw move — purchases, commodity trades, aUEC sent and received. Mission
+            payouts, fees and fines are not in the log, so it drifts the further back it goes.
+          </p>
+        )}
         <DayNote zone={zone} />
         {days.length < 3 && (
           <p className={styles.hint}>
@@ -166,7 +176,10 @@ export function WealthTab() {
               const delta = d.closing - d.opening;
               return (
                 <tr key={d.day}>
-                  <td>{d.day}</td>
+                  <td>
+                    {d.day}
+                    {d.estimated && <span className={styles.estWord}>estimated</span>}
+                  </td>
                   <td className={styles.num}>{int(d.opening)}</td>
                   <td className={styles.num}>{int(d.low)}</td>
                   <td className={styles.num}>{int(d.high)}</td>
@@ -191,8 +204,9 @@ export function WealthTab() {
         <>
           Your aUEC balance over the logbook&rsquo;s {LOGBOOK_DAYS} days: a candle per day you played —
           the body runs from the day&rsquo;s opening to its closing balance, the wick from its low to its high;
-          hollow green ended higher, filled red ended lower. A dashed stretch is days you did not play. The balance is read from the game&rsquo;s telemetry, so
-          the line starts the day that was first read — past sessions imported from old logs carry no balance.
+          hollow green ended higher, filled red ended lower. A dashed stretch is days you did not play. The balance is read from
+          the game&rsquo;s telemetry, which old logs do not carry: the days before the first reading are
+          estimated from what your logbook saw move, and marked with a dot.
         </>
       }
     >

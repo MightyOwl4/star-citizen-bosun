@@ -120,6 +120,19 @@ it('wealth: says whose days these are, by the saved zone or UTC without one', ()
   expect(screen.getByText(/Days are yours \(Europe\/Sofia\)/)).toBeInTheDocument();
 });
 
+it('wealth: an estimated day is marked under the chart and in the table', () => {
+  state.row = SOME_STATE;
+  state.days = [
+    { day: '2026-12-12', opening: 500, low: 500, high: 800, closing: 800, readings: 2, estimated: true },
+    { day: '2026-12-13', opening: 800, low: 700, high: 800, closing: 700, readings: 2 },
+  ];
+  const { container } = show('wealth');
+  expect(container.querySelectorAll('[data-estimated]')).toHaveLength(1);
+  expect(screen.getByText(/A dot under a day marks an estimate/)).toBeInTheDocument();
+  const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
+  expect(rows.map((r) => within(r).getAllByRole('cell')[0].textContent)).toEqual(['2026-12-13', '2026-12-12estimated']);
+});
+
 it('playtime: without sessions it says which desktop version records them', () => {
   state.row = SOME_STATE;
   const { unmount } = show('playtime');

@@ -144,7 +144,32 @@ export interface BalanceDay {
   low: number;
   high: number;
   closing: number;
+  /** balance readings — on an estimated day, the movements undone */
   readings: number;
+  /** 061: worked back from the logbook's aUEC movements, not read */
+  estimated?: boolean;
+}
+
+/**
+ * The estimated days (061) in front of the read ones. Estimates end
+ * where readings begin: a day both have is the read day, opened where
+ * the estimate opened it and still marked — part of it was not read.
+ */
+export function mergeEstimated(read: readonly BalanceDay[], estimated: readonly BalanceDay[]): BalanceDay[] {
+  if (read.length === 0) return [];
+  const first = read[0];
+  const before = estimated.filter((d) => d.day < first.day).map((d) => ({ ...d, estimated: true }));
+  const same = estimated.find((d) => d.day === first.day);
+  if (!same) return [...before, ...read];
+  const joined: BalanceDay = {
+    ...first,
+    opening: same.opening,
+    low: Math.min(first.low, same.low),
+    high: Math.max(first.high, same.high),
+    readings: first.readings + same.readings,
+    estimated: true,
+  };
+  return [...before, joined, ...read.slice(1)];
 }
 
 const DAY_MS = 86_400_000;

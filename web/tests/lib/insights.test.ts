@@ -7,6 +7,7 @@ import {
   dayMs,
   durationWords,
   earners,
+  mergeEstimated,
   niceTicks,
   playSeries,
   playSummary,
@@ -141,4 +142,22 @@ it('a duration reads in hours and minutes', () => {
   expect(durationWords(7200)).toBe('2 h');
   expect(durationWords(20)).toBe('under a minute');
   expect(durationWords(0)).toBe('0 min');
+});
+
+it('estimated days go in front of the read ones and stop where readings begin', () => {
+  const d = (day: string, opening: number, closing: number, readings = 1) => ({
+    day, opening, low: Math.min(opening, closing), high: Math.max(opening, closing), closing, readings,
+  });
+  const read = [d('2026-12-13', 900, 1000, 3), d('2026-12-14', 1000, 700)];
+  const merged = mergeEstimated(read, [d('2026-12-10', 400, 600), d('2026-12-13', 600, 950, 2), d('2026-12-14', 1, 2)]);
+  expect(merged.map((m) => [m.day, m.opening, m.closing, m.readings, m.estimated ?? false])).toEqual([
+    ['2026-12-10', 400, 600, 1, true],
+    // the shared day: the read day, opened where the estimate opened it
+    ['2026-12-13', 600, 1000, 5, true],
+    ['2026-12-14', 1000, 700, 1, false],
+  ]);
+  expect(merged[1].low).toBe(600);
+  // no reading, no anchor: nothing is shown
+  expect(mergeEstimated([], [d('2026-12-10', 400, 600)])).toEqual([]);
+  expect(mergeEstimated(read, [])).toEqual(read);
 });
