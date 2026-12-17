@@ -66,6 +66,8 @@ grant select, insert, update, delete on table
   market_listings, market_listing_observations, market_listing_snapshots,
   market_sellers, market_daily_stats, market_price_estimates,
   market_price_averages, commodity_price_averages,
+  -- native-unit pricing (064)
+  market_native_units, market_tier_bids,
   terminal_commodity_prices
 to bosun_sync;
 
@@ -101,6 +103,7 @@ begin
         'market_listings', 'market_listing_observations', 'market_listing_snapshots',
         'market_sellers', 'market_daily_stats', 'market_price_estimates',
         'market_price_averages', 'commodity_price_averages',
+        'market_native_units', 'market_tier_bids',
         'terminal_commodity_prices'])
   loop
     execute format('grant usage, select on sequence %s to bosun_sync', s.seqname);

@@ -11,8 +11,16 @@
  * reason), profiles sellers for storefront flags, and blends the
  * kept snapshots into ONE patch-aware estimate per (material, exact
  * quality, buy|sell). Nothing here touches the network or the DB.
+ *
+ * 064: every price is in the good's NATIVE unit — SCU or piece
+ * (native-unit.ts). An SCU good runs through 024's rules unchanged; a
+ * piece good listed per unit is already priced, a lot is divided by
+ * its announced count, and a per-SCU price of a piece good is
+ * unpriceable.
  */
 import { z } from 'zod';
+import type { NativeUnit } from './native-unit.ts';
+import { QUALITY_BRACKETS } from './normalize.ts';
 
 /**
  * UEX files commodities under several marketplace categories (36
@@ -140,7 +148,10 @@ export type Reason =
   | 'storefront'
   | 'cross_tagged'
   | 'unpriceable'
+  /** no longer produced (064: a long-lived listing is fine on its own); kept for stored rows */
   | 'placeholder'
+  /** 064: a buy order for one whole tier — evidence beside the cells, never inside one */
+  | 'tier_bid'
   | 'qty_turnover'
   | 'quick_sale'
   | 'price_cut';
@@ -151,8 +162,15 @@ export interface ListingRow extends FetchedListing {
   last_seen: string;
   sold_out_on: string | null;
   qty_scu: number | null;
+  /** the SCU case of unit_price; null for a piece good */
   price_per_scu: number | null;
   per_scu_explicit: boolean;
+  /** 064: the unit the good is counted in; absent on rows stored before it */
+  native_unit?: NativeUnit | null;
+  /** 064: announced piece count read from the text */
+  qty_pieces?: number | null;
+  /** 064: normalised price in the native unit; null = unpriceable */
+  unit_price?: number | null;
   reliability: Reliability;
   reason: Reason | null;
 }
@@ -162,6 +180,7 @@ export interface Observation {
   seen_on: string;
   price: number;
   qty_scu: number | null;
+  qty_pieces?: number | null;
   is_sold_out: boolean;
 }
 
@@ -175,6 +194,8 @@ export interface SellerRow {
   sold_out_share: number;
   lot_priced_share: number;
   patch_spanning: number;
+  /** 064: live listings at one price from before the patch start until now */
+  stale_listings: number;
   flagged_auto: boolean;
   flagged_manual: boolean | null;
   note: string | null;
@@ -194,12 +215,19 @@ export interface DailyStatRow {
   n_reliable: number;
   n_unclassified: number;
   n_excluded: number;
+  /** 064: the unit the figures are in; absent = scu (rows from before it) */
+  unit?: NativeUnit;
 }
 
 export interface EstimateRow {
   commodity_uuid: string;
   quality: number;
   operation: 'buy' | 'sell';
+  /** 064: the unit of every price on the row */
+  unit: NativeUnit;
+  /** the estimate, in `unit` */
+  unit_price: number;
+  /** mirror of unit_price until every reader has moved (064 rollout) */
   price_per_scu: number;
   blend_window: 'week' | 'month' | 'previous_patch' | 'benchmark';
   game_version: string | null;
@@ -217,6 +245,19 @@ export interface EstimateRow {
   benchmark_patches: number;
   /** distinct listings ever seen for the cell */
   lifetime_listings: number;
+}
+
+/** 064: a standing buy order for one tier of one good. */
+export interface TierBidRow {
+  id_listing: number;
+  commodity_uuid: string;
+  tier: number;
+  quality_min: number;
+  quality_max: number;
+  price: number;
+  unit: NativeUnit;
+  first_seen: string;
+  last_seen: string;
 }
 
 // ---- mapping ------------------------------------------------------------
@@ -309,6 +350,82 @@ export function parseQuantityScu(
   return { qty: Number.isFinite(qty) && qty > 0 ? qty : null, perScu };
 }
 
+/** UEX units that announce a lot of unknown size: the count is in the text. */
+const LOT_UNITS = new Set(['pack', 'box', 'crate', 'stack', 'set']);
+/** UEX units that ARE a count. */
+const FIXED_LOT_UNITS = new Map([['pair', 2], ['hundred', 100], ['thousand', 1000]]);
+
+/**
+ * The announced piece count of a listing (064): "x33", "33x", "33
+ * units|pcs|pieces|gems|stones", "pack|stack|set|box|crate|lot of 33".
+ * First figure wins. Quality figures ("957q") and prices ("500k")
+ * are not counts.
+ */
+export function parsePieceCount(title: string, description: string | null): number | null {
+  const text = `${title}\n${description ?? ''}`.toLowerCase();
+  const patterns = [
+    /(?:pack|stack|set|box|crate|lot|bundle)s?\s+of\s+(\d{1,5})\b(?!\s*(?:q\b|k\b|m\b|scu))/,
+    /(?:^|[^a-z0-9.,])x\s?(\d{1,5})\b(?!\s*(?:q\b|k\b|m\b|scu))/,
+    /(?:^|[^a-z0-9.,])(\d{1,5})\s?x(?![a-z0-9])/,
+    /(?:^|[^a-z0-9.,])(\d{1,5})\s*(?:units?|pcs|pieces?|gems?|stones?)\b/,
+  ];
+  for (const re of patterns) {
+    const m = re.exec(text);
+    if (!m) continue;
+    const n = Number(m[1]);
+    if (Number.isInteger(n) && n > 0) return n;
+  }
+  return null;
+}
+
+/**
+ * The per-piece price of a piece good's listing (064), or null when
+ * there is no honest one:
+ * - listed per `unit` (UEX's default) → the price is the price; a
+ *   count in the text is stock on hand, never a divisor;
+ * - listed as a lot → price ÷ the announced count; no count, no price;
+ * - listed per SCU (the unit, or "per scu" in the text) → null.
+ */
+export function pieceUnitPrice(
+  unit: string | null,
+  price: number,
+  pieces: number | null,
+  perScuText: boolean,
+): number | null {
+  const u = (unit ?? 'unit').toLowerCase();
+  if (SCU_UNITS.has(u) || perScuText) return null;
+  if (u === 'unit') return price;
+  const fixed = FIXED_LOT_UNITS.get(u);
+  if (fixed !== undefined) return price / fixed;
+  if (LOT_UNITS.has(u)) return pieces !== null ? price / pieces : null;
+  return null;
+}
+
+/**
+ * A quality RANGE stated in the text ("800q-899q", "q800 to q899",
+ * "500–700"). A bare quality is not a range. Figures followed by a
+ * money or cargo unit are not qualities.
+ */
+export function parseQualityRange(
+  title: string,
+  description: string | null,
+): { min: number; max: number } | null {
+  const text = `${title}\n${description ?? ''}`.toLowerCase();
+  const re = /(?:^|[^0-9.,])q?\s?(\d{3,4})\s?q?\s*(?:-|–|—|~|to)\s*q?\s?(\d{3,4})(?![0-9.,])\s?(?!k\b|m\b|mil|scu|auec|uec)/g;
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    const lo = Number(m[1]);
+    const hi = Number(m[2]);
+    if (lo >= 100 && hi <= 1000 && lo < hi) return { min: lo, max: hi };
+  }
+  return null;
+}
+
+/** The in-game tier (0–7) a whole range lies in, or null across tiers. */
+export function tierOfRange(range: { min: number; max: number }): number | null {
+  const i = QUALITY_BRACKETS.findIndex(([lo, hi]) => range.min >= lo && range.max <= hi);
+  return i >= 0 ? i : null;
+}
+
 const STOPWORDS = new Set([
   'wts', 'wtb', 'wtt', 'wtr', 'q', 'ql', 'quality', 'qualite', 'scu', 'scus',
   'cscu', 'stock', 'available', 'avail', 'total', 'per', 'each', 'mil', 'mill',
@@ -365,7 +482,6 @@ export function titleLooksCrossTagged(
 
 // ---- classification ----------------------------------------------------
 
-export const FLAT_PLACEHOLDER_DAYS = 20;
 export const QUICK_SALE_DAYS = 7;
 export const SANITY_BAND: readonly [number, number] = [0.25, 4];
 /** scu-priced rows get a wide band: 60× the bracket is a joke ask, 3× may be q1000 */
@@ -394,8 +510,11 @@ export function patchInfoFrom(
 export interface ClassifyContext {
   today: string;
   flaggedSellers: Set<string>;
-  /** per-SCU reference for the (item, UEX bracket) — scu-priced median, else bracket average */
+  /** reference price in the good's native unit for the (item, UEX
+   * bracket) — the directly-priced median, else the bracket average */
   referencePerScu: (uexItemId: number, quality: number | null) => number | null;
+  /** 064: the unit each good is counted in; a good not in the map is SCU */
+  nativeUnitByUuid?: Map<string, NativeUnit>;
   materialNameByUuid: Map<string, string>;
   /** every category that is modal for some item — equipment categories never are */
   commodityCategories: Set<number>;
@@ -410,10 +529,9 @@ export interface Classification {
   qty_scu: number | null;
   price_per_scu: number | null;
   per_scu_explicit: boolean;
-}
-
-function isFlat(obs: Observation[]): boolean {
-  return obs.length > 1 && obs.every((o) => o.price === obs[0].price);
+  native_unit: NativeUnit;
+  qty_pieces: number | null;
+  unit_price: number | null;
 }
 
 /** observations before and after the current patch start at one price */
@@ -442,16 +560,28 @@ export function classifyListing(
   ctx: ClassifyContext,
 ): Classification {
   const { qty, perScu } = parseQuantityScu(l.title, l.description);
-  const base = { qty_scu: qty, per_scu_explicit: perScu };
+  const native: NativeUnit =
+    (l.commodity_uuid ? ctx.nativeUnitByUuid?.get(l.commodity_uuid) : undefined) ?? 'scu';
+  const piece = native === 'piece';
+  const pieces = piece ? parsePieceCount(l.title, l.description) : null;
+  const base = { qty_scu: qty, per_scu_explicit: perScu, native_unit: native, qty_pieces: pieces };
   const out = (
     reliability: Reliability,
     reason: Reason | null,
-    price_per_scu: number | null,
-  ): Classification => ({ reliability, reason, price_per_scu, ...base });
+    unit_price: number | null,
+  ): Classification => ({
+    reliability,
+    reason,
+    unit_price,
+    price_per_scu: piece ? null : unit_price,
+    ...base,
+  });
 
-  // per-SCU normalisation (computed first; exclusion reasons win below)
+  // native-unit normalisation (computed first; exclusion reasons win below)
   let perScuPrice: number | null = null;
-  if (isScuUnit(l.unit)) {
+  if (piece) {
+    perScuPrice = pieceUnitPrice(l.unit, l.price, pieces, perScu);
+  } else if (isScuUnit(l.unit)) {
     perScuPrice = l.unit!.toLowerCase() === 'cscu' ? l.price * 100 : l.price;
   } else if (perScu) {
     perScuPrice = l.price;
@@ -484,8 +614,10 @@ export function classifyListing(
   if (perScuPrice === null || perScuPrice <= 0) return out('unreliable', 'unpriceable', null);
   // lot rows outside the band are unpriceable; scu rows keep their price
   // but lose any reliability bonus (handled below)
-  if (!isScuUnit(l.unit) && outOfBand) return out('unreliable', 'unpriceable', null);
+  // a piece good has one band, whatever the listing's unit
+  if ((piece || !isScuUnit(l.unit)) && outOfBand) return out('unreliable', 'unpriceable', null);
   if (
+    !piece &&
     isScuUnit(l.unit) &&
     ref !== null &&
     (perScuPrice < ref * SCU_SANITY_BAND[0] || perScuPrice > ref * SCU_SANITY_BAND[1])
@@ -493,15 +625,24 @@ export function classifyListing(
     return out('unreliable', 'unpriceable', null);
   }
 
-  if (spansPatch(obs, ctx.patch)) return out('unreliable', 'placeholder', perScuPrice);
-  if (isFlat(obs) && daysBetween(obs[0].seen_on, ctx.today) >= FLAT_PLACEHOLDER_DAYS) {
-    return out('unreliable', 'placeholder', perScuPrice);
+  // 064: a buy order for one whole tier is a standing bid for the
+  // tier, not a price for the exact quality UEX files it under
+  if (l.operation === 'buy') {
+    const range = parseQualityRange(l.title, l.description);
+    if (range && tierOfRange(range) !== null) return out('unreliable', 'tier_bid', perScuPrice);
   }
+
+  // 064: a long-lived listing is fine on its own — a slow-moving good
+  // at a fair price sits for weeks. Neither a patch-spanning nor a
+  // flat listing is excluded here; staleness counts only toward its
+  // seller's storefront verdict (profileSellers).
 
   if (!outOfBand) {
     const age = daysBetween(l.first_seen, ctx.today);
     if (ctx.gone && age <= QUICK_SALE_DAYS) return out('reliable', 'quick_sale', perScuPrice);
-    const qtys = obs.map((o) => o.qty_scu).filter((q): q is number => q !== null);
+    const qtys = obs
+      .map((o) => (piece ? (o.qty_pieces ?? null) : o.qty_scu))
+      .filter((q): q is number => q !== null);
     if (qtys.length > 1 && qtys.some((q) => q !== qtys[0])) {
       return out('reliable', 'qty_turnover', perScuPrice);
     }
@@ -516,9 +657,12 @@ export function classifyListing(
 
 // ---- sellers ------------------------------------------------------------
 
-export const STOREFRONT_MIN_ITEMS = 5;
 export const STOREFRONT_MIN_LISTINGS = 10;
 export const STOREFRONT_SOLD_OUT_SHARE = 0.9;
+/** 064: an account is ousted when stale listings are a large part of
+ * what it lists — at least this many, and at least this share */
+export const STOREFRONT_MIN_STALE = 10;
+export const STOREFRONT_STALE_SHARE = 1 / 3;
 
 export interface SellerOverrides {
   allow: string[];
@@ -527,9 +671,12 @@ export interface SellerOverrides {
 
 /**
  * Per-handle profile over every listing we know, with the storefront
- * verdict: many items AND many listings, or a bulk sold-out habit, or
- * any flat listing that outlived a patch boundary. The curated list
- * wins either way (flagged_manual).
+ * verdict (loosened by 064): stale listings — still listed, at one
+ * price from before the patch start until now — that are a large
+ * part of what the account lists, or a bulk sold-out habit. Breadth
+ * (items, listings) is recorded and flags nobody: quality
+ * segregation alone gives an ordinary miner ten listings. The
+ * curated list wins either way (flagged_manual).
  */
 export function profileSellers(
   listings: Array<FetchedListing & { first_seen: string; last_seen: string }>,
@@ -558,11 +705,16 @@ export function profileSellers(
     const spanning = ls.filter((l) =>
       spansPatch(observationsByListing.get(l.id_listing) ?? [], patch),
     ).length;
+    const stale = ls.filter(
+      (l) =>
+        !l.is_sold_out &&
+        l.last_seen >= today &&
+        spansPatch(observationsByListing.get(l.id_listing) ?? [], patch),
+    ).length;
     const soldOutShare = ls.length ? soldOut / ls.length : 0;
     const flaggedAuto =
-      (items >= STOREFRONT_MIN_ITEMS && ls.length >= STOREFRONT_MIN_LISTINGS) ||
-      (ls.length >= STOREFRONT_MIN_LISTINGS && soldOutShare >= STOREFRONT_SOLD_OUT_SHARE) ||
-      spanning > 0;
+      (stale >= STOREFRONT_MIN_STALE && stale >= ls.length * STOREFRONT_STALE_SHARE) ||
+      (ls.length >= STOREFRONT_MIN_LISTINGS && soldOutShare >= STOREFRONT_SOLD_OUT_SHARE);
     const key = user.toLowerCase();
     const manual = deny.has(key) ? true : allow.has(key) ? false : null;
     rows.push({
@@ -575,6 +727,7 @@ export function profileSellers(
       sold_out_share: Math.round(soldOutShare * 1000) / 1000,
       lot_priced_share: ls.length ? Math.round((lot / ls.length) * 1000) / 1000 : 0,
       patch_spanning: spanning,
+      stale_listings: stale,
       flagged_auto: flaggedAuto,
       flagged_manual: manual,
       note: null,
@@ -599,7 +752,8 @@ export interface PricePoint {
   id_listing: number;
   seen_on: string;
   game_version: string | null;
-  price_per_scu: number;
+  /** in the good's native unit */
+  unit_price: number;
   reliability: Reliability;
   reason: Reason | null;
   weight: number;
@@ -625,13 +779,22 @@ export function weightedQuantile(points: Array<{ v: number; w: number }>, q: num
  */
 export type ReferencePerScu = (uexItemId: number, quality: number | null) => number | null;
 const NO_REFERENCE: ReferencePerScu = () => null;
+/** 064: the unit a good is counted in, by commodity uuid */
+export type UnitOf = (commodityUuid: string | null) => NativeUnit;
+const ALL_SCU: UnitOf = () => 'scu';
+
+export function unitOfFrom(map: Map<string, NativeUnit> | undefined): UnitOf {
+  return (uuid) => (uuid ? map?.get(uuid) : undefined) ?? 'scu';
+}
 
 export function snapshotPoint(
   s: SnapshotRow,
   listing: ListingRow | undefined,
   referencePerScu: ReferencePerScu = NO_REFERENCE,
+  unitOf: UnitOf = ALL_SCU,
 ): PricePoint | null {
   if (s.quality === null || s.quality <= 1) return null; // q0/q1 garbage
+  const piece = unitOf(s.commodity_uuid) === 'piece';
   let reliability: Reliability = 'unclassified';
   let reason: Reason | null = null;
   let price: number | null = null;
@@ -645,7 +808,14 @@ export function snapshotPoint(
       reliability = quick ? 'reliable' : 'unclassified';
       reason = quick ? 'quick_sale' : null;
     }
-    if (isScuUnit(s.unit)) {
+    if (piece) {
+      price = pieceUnitPrice(
+        s.unit,
+        s.price,
+        listing.qty_pieces ?? parsePieceCount(listing.title, listing.description),
+        listing.per_scu_explicit,
+      );
+    } else if (isScuUnit(s.unit)) {
       price = s.unit!.toLowerCase() === 'cscu' ? s.price * 100 : s.price;
     } else if (listing.per_scu_explicit) {
       price = s.price;
@@ -653,6 +823,14 @@ export function snapshotPoint(
       price = s.price / listing.qty_scu;
     }
     if (reliability !== 'unreliable' && price === null) {
+      reliability = 'unreliable';
+      reason = 'unpriceable';
+    }
+  } else if (piece) {
+    // an orphan of a piece good prices only when listed per unit: a
+    // lot's count went with its listing
+    price = (s.unit ?? 'unit').toLowerCase() === 'unit' ? s.price : null;
+    if (price === null) {
       reliability = 'unreliable';
       reason = 'unpriceable';
     }
@@ -670,7 +848,8 @@ export function snapshotPoint(
   // classifier's band — a "10M per cSCU" mislabel would become 1B/SCU
   if (!listing && reliability !== 'unreliable') {
     const ref = referencePerScu(s.uex_item_id, s.quality);
-    if (ref !== null && (price < ref * SCU_SANITY_BAND[0] || price > ref * SCU_SANITY_BAND[1])) {
+    const band = piece ? SANITY_BAND : SCU_SANITY_BAND;
+    if (ref !== null && (price < ref * band[0] || price > ref * band[1])) {
       reliability = 'unreliable';
       reason = 'unpriceable';
     }
@@ -679,7 +858,7 @@ export function snapshotPoint(
     id_listing: s.id_listing,
     seen_on: s.seen_on,
     game_version: s.game_version,
-    price_per_scu: price,
+    unit_price: price,
     reliability,
     reason,
     weight: CLASS_WEIGHT[reliability],
@@ -711,11 +890,12 @@ export function dailyStats(
   snapshots: SnapshotRow[],
   listingById: Map<number, ListingRow>,
   referencePerScu: ReferencePerScu = NO_REFERENCE,
+  unitOf: UnitOf = ALL_SCU,
 ): DailyStatRow[] {
   const groups = new Map<string, { head: SnapshotRow; pts: PricePoint[] }>();
   for (const s of snapshots) {
     if (!s.commodity_uuid || s.quality === null) continue;
-    const pt = snapshotPoint(s, listingById.get(s.id_listing), referencePerScu);
+    const pt = snapshotPoint(s, listingById.get(s.id_listing), referencePerScu, unitOf);
     if (!pt) continue;
     const k = `${key(s.commodity_uuid, s.quality, s.operation)}|${s.seen_on}`;
     const g = groups.get(k) ?? { head: s, pts: [] };
@@ -724,7 +904,7 @@ export function dailyStats(
   }
   const rows: DailyStatRow[] = [];
   for (const { head, pts } of groups.values()) {
-    const kept = pts.filter((p) => p.weight > 0).map((p) => ({ v: p.price_per_scu, w: p.weight }));
+    const kept = pts.filter((p) => p.weight > 0).map((p) => ({ v: p.unit_price, w: p.weight }));
     if (kept.length === 0) continue;
     rows.push({
       commodity_uuid: head.commodity_uuid!,
@@ -740,6 +920,7 @@ export function dailyStats(
       n_reliable: pts.filter((p) => p.reliability === 'reliable').length,
       n_unclassified: pts.filter((p) => p.reliability === 'unclassified').length,
       n_excluded: pts.filter((p) => p.reliability === 'unreliable').length,
+      unit: unitOf(head.commodity_uuid),
     });
   }
   return rows.sort((a, b) =>
@@ -828,11 +1009,12 @@ export function estimate(
     lifetimeListings: Map<string, number>;
   } = { dailyStats: new Map(), lifetimeListings: new Map() },
   referencePerScu: ReferencePerScu = NO_REFERENCE,
+  unitOf: UnitOf = ALL_SCU,
 ): EstimateRow[] {
   const groups = new Map<string, { head: SnapshotRow; pts: PricePoint[] }>();
   for (const s of snapshots) {
     if (!s.commodity_uuid || s.quality === null) continue;
-    const pt = snapshotPoint(s, listingById.get(s.id_listing), referencePerScu);
+    const pt = snapshotPoint(s, listingById.get(s.id_listing), referencePerScu, unitOf);
     if (!pt) continue;
     const k = key(s.commodity_uuid, s.quality, s.operation);
     const g = groups.get(k) ?? { head: s, pts: [] };
@@ -864,7 +1046,13 @@ export function estimate(
     const kept = pts.filter((p) => p.weight > 0);
     const month = kept.filter((p) => inCurrent(p) && p.seen_on > monthStart);
     const week = month.filter((p) => p.seen_on > weekStart);
-    const bench = benchmark(history.dailyStats.get(k) ?? [], patch);
+    const unit = unitOf(head.commodity_uuid);
+    // days written in another unit (a piece good's per-SCU days from
+    // before 064, until the history is recomputed) say nothing here
+    const bench = benchmark(
+      (history.dailyStats.get(k) ?? []).filter((d) => (d.unit ?? 'scu') === unit),
+      patch,
+    );
     const lifetime = Math.max(
       history.lifetimeListings.get(k) ?? 0,
       new Set(kept.map((p) => p.id_listing)).size,
@@ -877,13 +1065,13 @@ export function estimate(
     if (month.length > 0 && windowListings >= ESTIMATE_MIN_LISTINGS) {
       window = week.length > 0 ? 'week' : 'month';
       pool = month.map((p) => ({
-        v: p.price_per_scu,
+        v: p.unit_price,
         w: p.weight * (p.seen_on > weekStart ? 2 : 1),
         id: p.id_listing,
       }));
     } else if (bench && month.length > 0) {
       const live = month.map((p) => ({
-        v: p.price_per_scu,
+        v: p.unit_price,
         w: p.weight * (p.seen_on > weekStart ? 2 : 1),
         id: p.id_listing,
       }));
@@ -915,7 +1103,7 @@ export function estimate(
     } else if (month.length > 0) {
       window = week.length > 0 ? 'week' : 'month';
       pool = month.map((p) => ({
-        v: p.price_per_scu,
+        v: p.unit_price,
         w: p.weight * (p.seen_on > weekStart ? 2 : 1),
         id: p.id_listing,
       }));
@@ -927,7 +1115,7 @@ export function estimate(
       if (prev.length === 0) continue;
       window = 'previous_patch';
       version = patch.previous.version;
-      pool = prev.map((p) => ({ v: p.price_per_scu, w: p.weight, id: p.id_listing }));
+      pool = prev.map((p) => ({ v: p.unit_price, w: p.weight, id: p.id_listing }));
     } else {
       continue;
     }
@@ -956,6 +1144,8 @@ export function estimate(
       commodity_uuid: head.commodity_uuid!,
       quality: head.quality!,
       operation: head.operation,
+      unit,
+      unit_price: Math.round(median),
       price_per_scu: Math.round(median),
       blend_window: window,
       game_version: version,
@@ -1003,6 +1193,8 @@ export interface MarketDayInput {
   dailyStats?: DailyStatRow[];
   /** 024b: distinct listings ever seen per `uuid|quality|op` */
   lifetimeListings?: Map<string, number>;
+  /** 064: the unit each good is counted in; absent = every good is SCU */
+  nativeUnits?: Map<string, NativeUnit>;
 }
 
 export interface MarketDayOutput {
@@ -1011,6 +1203,8 @@ export interface MarketDayOutput {
   sellers: SellerRow[];
   dailyStats: DailyStatRow[];
   estimates: EstimateRow[];
+  /** 064: live one-tier buy orders */
+  tierBids: TierBidRow[];
 }
 
 export function uexBracketFor(quality: number): number {
@@ -1024,19 +1218,32 @@ export function uexBracketFor(quality: number): number {
   return 7;
 }
 
-/** scu-priced 30-day median per (item, bracket) from the snapshots, else the bracket average */
+/**
+ * The 30-day median of directly-priced snapshots per (item, bracket),
+ * else the bracket average: scu-priced rows for an SCU good, per-unit
+ * rows for a piece good (064) — each in the good's native unit.
+ */
 function buildReference(
   snapshots: SnapshotRow[],
   bracketAverage: Map<string, number>,
   today: string,
+  unitOf: UnitOf = ALL_SCU,
 ): ClassifyContext['referencePerScu'] {
   const since = addDays(today, -30);
   const byKey = new Map<string, number[]>();
   for (const s of snapshots) {
-    if (!isScuUnit(s.unit) || s.quality === null || s.seen_on <= since) continue;
+    if (s.quality === null || s.seen_on <= since) continue;
+    let direct: number;
+    if (unitOf(s.commodity_uuid) === 'piece') {
+      if ((s.unit ?? 'unit').toLowerCase() !== 'unit') continue;
+      direct = s.price;
+    } else {
+      if (!isScuUnit(s.unit)) continue;
+      direct = s.unit!.toLowerCase() === 'cscu' ? s.price * 100 : s.price;
+    }
     const k = `${s.uex_item_id}|${uexBracketFor(s.quality)}`;
     const arr = byKey.get(k) ?? [];
-    arr.push(s.unit!.toLowerCase() === 'cscu' ? s.price * 100 : s.price);
+    arr.push(direct);
     byKey.set(k, arr);
   }
   return (item, quality) => {
@@ -1082,6 +1289,7 @@ export function runMarketDay(input: MarketDayInput): MarketDayOutput {
     arr.push(o);
     obsByListing.set(o.id_listing, arr);
   }
+  const unitOf = unitOfFrom(input.nativeUnits);
   const todayObs: Observation[] = [];
   for (const f of input.fetchedListings) {
     const { qty } = parseQuantityScu(f.title, f.description);
@@ -1090,6 +1298,8 @@ export function runMarketDay(input: MarketDayInput): MarketDayOutput {
       seen_on: today,
       price: f.price,
       qty_scu: qty,
+      qty_pieces:
+        unitOf(f.commodity_uuid) === 'piece' ? parsePieceCount(f.title, f.description) : null,
       is_sold_out: f.is_sold_out,
     };
     todayObs.push(o);
@@ -1101,7 +1311,7 @@ export function runMarketDay(input: MarketDayInput): MarketDayOutput {
 
   const sellers = profileSellers([...merged.values()], obsByListing, patch, input.overrides, today);
   const flaggedSellers = new Set(sellers.filter(isFlagged).map((s) => s.user_username));
-  const referencePerScu = buildReference(input.snapshots, input.bracketAverage, today);
+  const referencePerScu = buildReference(input.snapshots, input.bracketAverage, today, unitOf);
   const commodityCategories = new Set(modalCategoryByItem([...merged.values()]).values());
 
   const listings: ListingRow[] = [];
@@ -1114,6 +1324,7 @@ export function runMarketDay(input: MarketDayInput): MarketDayOutput {
       commodityCategories,
       patch,
       gone: !fetchedIds.has(m.id_listing),
+      nativeUnitByUuid: input.nativeUnits,
     });
     listings.push({ ...m, ...c });
   }
@@ -1121,7 +1332,29 @@ export function runMarketDay(input: MarketDayInput): MarketDayOutput {
   const listingById = new Map(listings.map((l) => [l.id_listing, l]));
 
   // today's rollup joins the persisted history (a re-run replaces the day)
-  const todayStats = dailyStats(input.snapshots, listingById, referencePerScu);
+  const todayStats = dailyStats(input.snapshots, listingById, referencePerScu, unitOf);
+
+  // 064: the standing bids — one-tier buy orders still listed today
+  const tierBids: TierBidRow[] = [];
+  for (const l of listings) {
+    if (l.reason !== 'tier_bid' || !fetchedIds.has(l.id_listing)) continue;
+    if (!l.commodity_uuid || l.unit_price == null) continue;
+    const range = parseQualityRange(l.title, l.description);
+    const tier = range ? tierOfRange(range) : null;
+    if (!range || tier === null) continue;
+    tierBids.push({
+      id_listing: l.id_listing,
+      commodity_uuid: l.commodity_uuid,
+      tier,
+      quality_min: range.min,
+      quality_max: range.max,
+      price: Math.round(l.unit_price),
+      unit: l.native_unit ?? 'scu',
+      first_seen: l.first_seen,
+      last_seen: l.last_seen,
+    });
+  }
+
   return {
     listings,
     observations: todayObs,
@@ -1130,6 +1363,7 @@ export function runMarketDay(input: MarketDayInput): MarketDayOutput {
     estimates: estimate(input.snapshots, listingById, patch, today, {
       dailyStats: groupDailyStats([...(input.dailyStats ?? []), ...todayStats]),
       lifetimeListings: input.lifetimeListings ?? new Map(),
-    }, referencePerScu),
+    }, referencePerScu, unitOf),
+    tierBids,
   };
 }

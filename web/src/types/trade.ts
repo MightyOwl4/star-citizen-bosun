@@ -75,7 +75,13 @@ export interface MarketEstimateRow {
   commodity_uuid: string;
   quality: number;
   operation: 'buy' | 'sell';
+  /** mirror of unit_price, kept until the column is dropped (064) */
   price_per_scu: number;
+  /** 064: the unit every price on the row is in — the good's native
+   * unit; absent on a row written before it (SCU) */
+  unit?: 'scu' | 'piece';
+  /** 064: the estimate, in `unit`; null on a row written before it */
+  unit_price?: number | null;
   blend_window: 'week' | 'month' | 'previous_patch' | 'benchmark';
   n_reliable: number;
   n_unclassified: number;

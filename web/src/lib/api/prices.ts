@@ -59,7 +59,7 @@ export function useMarketEstimates() {
         supabase
           .from('market_price_estimates')
           .select(
-            'commodity_uuid, quality, operation, price_per_scu, blend_window, n_reliable, n_unclassified, n_storefront, n_sold_out, n_excluded, spread, unreliable, reason, computed_on, benchmark, benchmark_days, benchmark_patches, lifetime_listings',
+            'commodity_uuid, quality, operation, price_per_scu, unit, unit_price, blend_window, n_reliable, n_unclassified, n_storefront, n_sold_out, n_excluded, spread, unreliable, reason, computed_on, benchmark, benchmark_days, benchmark_patches, lifetime_listings',
           )
           .order('commodity_uuid')
           .order('quality')

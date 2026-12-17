@@ -179,7 +179,8 @@ export function world(): Dataset {
     market_price_estimates: [
       est(M.copper, 905, 'sell', 1100, { unreliable: false }),
       est(M.copper, 907, 'sell', 1200, { unreliable: false }),
-      est(M.copper, 907, 'buy', 900, { unreliable: false }),
+      // 064: a row that names its unit (the buy side stands in for a piece good)
+      est(M.copper, 907, 'buy', 900, { unreliable: false, unit: 'piece', unit_price: 900, benchmark: 850 }),
       est(M.copper, 970, 'sell', 2000, {
         unreliable: true,
         reason: '1 listing',

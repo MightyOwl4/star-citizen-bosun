@@ -8,12 +8,19 @@
  *
  * Throttled under UEX's 120/min quota. The first run on an empty
  * snapshot table backfills UEX's whole ~30-day window.
+ *
+ * 064 flags:
+ *   --dry-run            compute, print the before/after, write nothing
+ *   --recompute-history  restate EVERY stored day (not the 45-day
+ *                        window) — once, after a change to the rules
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { makePool } from '../src/db.ts';
 import { addDays, mapHistoryRows, mapListingRows, runMarketDay, type SellerOverrides } from '../src/market.ts';
 import { SNAPSHOT_WINDOW_DAYS, loadMarketState, writeMarketDay } from '../src/market-db.ts';
+import { marketDiff, type PublishedEstimate } from '../src/market-diff.ts';
+import { nativeUnits } from '../src/native-unit.ts';
 import {
   buildUuidResolver,
   fetchUex,
@@ -35,6 +42,15 @@ const today = (process.env.MARKET_TODAY ?? new Date().toISOString()).slice(0, 10
 const overrides: SellerOverrides = JSON.parse(
   readFileSync(fileURLToPath(new URL('../market-sellers.json', import.meta.url)), 'utf8'),
 );
+
+const curatedPieces: string[] = JSON.parse(
+  readFileSync(
+    fileURLToPath(new URL('../../../shared/vocab/commodity-units.json', import.meta.url)),
+    'utf8',
+  ),
+).pieces;
+const dryRun = process.argv.includes('--dry-run');
+const recomputeHistory = process.argv.includes('--recompute-history');
 
 const pool = makePool();
 try {
@@ -85,7 +101,10 @@ try {
     await sleep(CALL_GAP_MS);
   }
 
-  const state = await loadMarketState(pool, itemIds, today);
+  const state = await loadMarketState(pool, itemIds, today, { allSnapshots: recomputeHistory });
+  const units = nativeUnits(state.materials, curatedPieces);
+  // a full restatement must not lean on the days it is about to replace
+  const priorStats = recomputeHistory ? [] : state.dailyStats;
   const storedIds = new Set(state.snapshots.map((s) => s.uex_history_id));
   const allSnapshots = [...state.snapshots, ...snapshots.filter((s) => !storedIds.has(s.uex_history_id))];
   const out = runMarketDay({
@@ -98,18 +117,53 @@ try {
     materialNameByUuid: state.materialNameByUuid,
     bracketAverage: state.bracketAverage,
     overrides,
-    dailyStats: state.dailyStats,
+    dailyStats: priorStats,
     lifetimeListings: state.lifetimeListings,
+    nativeUnits: new Map([...units].map(([uuid, u]) => [uuid, u.unit])),
   });
-  const counts = await writeMarketDay(pool, today, { snapshots, ...out }, {
-    commodityUuids: [...new Set(uuidByItem.values())],
-    since: addDays(today, -SNAPSHOT_WINDOW_DAYS),
-  });
+  if (dryRun) {
+    const before = await pool.query<PublishedEstimate>(
+      `select commodity_uuid, quality, operation, unit,
+              coalesce(unit_price, price_per_scu)::float as unit_price, unreliable
+         from market_price_estimates`,
+    );
+    const priorFlagged = await pool.query<{ n: number }>(
+      'select count(*)::int as n from market_sellers where coalesce(flagged_manual, flagged_auto)',
+    );
+    console.log(
+      marketDiff({
+        before: before.rows,
+        after: out.estimates,
+        listings: out.listings,
+        sellersFlaggedBefore: priorFlagged.rows[0].n,
+        sellersFlaggedAfter: out.sellers.filter((s) => s.flagged_manual ?? s.flagged_auto).length,
+        sellers: out.sellers.length,
+        tierBids: out.tierBids.length,
+        nameByUuid: state.materialNameByUuid,
+        units,
+      }),
+    );
+    console.log(`[market] ${today} — DRY RUN, nothing written` + (failed ? `; ${failed} items failed` : ''));
+    await pool.end();
+    process.exit(0);
+  }
+  const counts = await writeMarketDay(
+    pool,
+    today,
+    { snapshots, ...out, nativeUnits: [...units.values()] },
+    {
+      commodityUuids: [...new Set(uuidByItem.values())],
+      since: recomputeHistory ? '1970-01-01' : addDays(today, -SNAPSHOT_WINDOW_DAYS),
+    },
+  );
   const flagged = out.sellers.filter((s) => s.flagged_manual ?? s.flagged_auto).length;
   console.log(
     `[market] ${today} — snapshots ${counts.snapshots}, listings ${counts.listings} ` +
       `(${counts.observations} observed today), sellers ${counts.sellers} (${flagged} storefront), ` +
-      `daily stats ${counts.dailyStats}, estimates ${counts.estimates}` +
+      `daily stats ${counts.dailyStats}, estimates ${counts.estimates} ` +
+      `(${out.estimates.filter((e) => e.unit === 'piece').length} per piece), ` +
+      `tier bids ${out.tierBids.length}` +
+      (recomputeHistory ? ' — HISTORY RECOMPUTED' : '') +
       (failed ? `; ${failed} items failed` : ''),
   );
 } finally {

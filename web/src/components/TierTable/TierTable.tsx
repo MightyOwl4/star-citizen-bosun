@@ -42,13 +42,14 @@ export interface TierCell {
   partial?: string;
   /** kiosk vs UEX bucket totals + the user's worth-the-trip verdict.
    * With `quantity` 0 the cell is a priced, empty bucket: it renders
-   * the per-SCU pair instead of totals (024). `unreliable` draws the
+   * the per-unit pair instead of totals (024; per SCU or per piece
+   * by the row's unit, 064). `unreliable` draws the
    * warning glyph with `reason` as its tooltip — never a dimmed cell. */
   trade?: {
     kioskTotal: number | null;
     uexTotal: number | null;
     worth: boolean;
-    /** render the per-SCU pair even for a held bucket (Market "per SCU" switch) */
+    /** render the per-unit pair even for a held bucket (Market "per unit" switch) */
     perScu?: boolean;
     kioskUnit?: number | null;
     uexUnit?: number | null;
@@ -228,7 +229,10 @@ export function TierTable({
                             const kiosk = perScu ? (t.kioskUnit ?? null) : t.kioskTotal;
                             const uex = perScu ? (t.uexUnit ?? null) : t.uexTotal;
                             if (kiosk === null && uex === null) return null;
-                            const what = perScu ? 'per SCU' : 'total';
+                            // 064: name the unit the row is counted in
+                            const what = perScu
+                              ? row.unit === 'scu' ? 'per SCU' : 'per piece'
+                              : 'total';
                             return (
                               <span className={styles.tradeLine}>
                                 <span

@@ -84,6 +84,17 @@ describe('market day round-trip', () => {
     );
     expect(est.rows).toHaveLength(1);
     expect(est.rows[0]).toMatchObject({ quality: 907, blend_window: 'week' });
+    // 064: an SCU good says so, and unit_price mirrors the old column
+    const unit = await pool.query(
+      'select unit, unit_price::float as u, price_per_scu::float as p from market_price_estimates',
+    );
+    expect(unit.rows[0].unit).toBe('scu');
+    expect(unit.rows[0].u).toBe(unit.rows[0].p);
+    const listed = await pool.query(
+      `select native_unit, unit_price::float as u, price_per_scu::float as p
+         from market_listings where id_listing = 1`,
+    );
+    expect(listed.rows[0]).toEqual({ native_unit: 'scu', u: 3_500_000, p: 3_500_000 });
     const stats = await pool.query('select seen_on::text as d, n_reliable from market_daily_stats order by seen_on');
     expect(stats.rows.map((r) => r.d)).toEqual([day1, day2]);
     // the recompute window replaces: a day with no kept points vanishes
@@ -91,5 +102,47 @@ describe('market day round-trip', () => {
       { commodityUuids: [IRON], since: day2 });
     const after = await pool.query('select seen_on::text as d from market_daily_stats order by seen_on');
     expect(after.rows.map((r) => r.d)).toEqual([day1]);
+  });
+
+  it('064: native units and tier bids are replaced each run; a piece good round-trips', async () => {
+    const GEM = 'bbbbbbbb-0000-4000-8000-000000000002';
+    const GEM_ITEM = 7001;
+    const day = '2026-08-24';
+    const gems = [11, 12, 13].map((id, i) => listing(id, { uex_item_id: GEM_ITEM, commodity_uuid: GEM,
+      id_category: 87, unit: 'unit', title: 'Dolivine 901Q', quality: 901, price: 75_000 + i * 5_000 }));
+    const bid = listing(14, { uex_item_id: GEM_ITEM, commodity_uuid: GEM, id_category: 87, unit: 'unit',
+      operation: 'buy', title: 'WTB Dolivine 800q-899q', quality: 800, price: 30_000 });
+    const snaps: SnapshotRow[] = gems.map((g, i) => ({ ...snap(100 + i, g.id_listing, day, g.price),
+      uex_item_id: GEM_ITEM, commodity_uuid: GEM, unit: 'unit', quality: 901 }));
+    const state = await loadMarketState(pool, [GEM_ITEM], day);
+    expect(state.materials).toEqual([]); // no catalog in this test DB
+    const out = runMarketDay({
+      today: day, fetchedListings: [...gems, bid], priorListings: state.priorListings,
+      priorObservations: state.priorObservations, snapshots: snaps, puVersions: state.puVersions,
+      materialNameByUuid: new Map([[GEM, 'Dolivine (Mineral)']]), bracketAverage: new Map(),
+      overrides: { allow: [], deny: [] }, nativeUnits: new Map([[GEM, 'piece']]),
+    });
+    await writeMarketDay(pool, day, {
+      snapshots: snaps, ...out,
+      nativeUnits: [{ commodity_uuid: GEM, unit: 'piece', rule: 'gem' }],
+    });
+    const est = await pool.query(
+      `select unit, unit_price::float as u from market_price_estimates where commodity_uuid = $1`, [GEM]);
+    expect(est.rows).toEqual([{ unit: 'piece', u: 80_000 }]);
+    const stats = await pool.query('select unit from market_daily_stats where commodity_uuid = $1', [GEM]);
+    expect(stats.rows).toEqual([{ unit: 'piece' }]);
+    const bids = await pool.query('select id_listing::int as id, tier, unit, price::float as price from market_tier_bids');
+    expect(bids.rows).toEqual([{ id: 14, tier: 4, unit: 'piece', price: 30_000 }]);
+    const nu = await pool.query('select unit, rule from market_native_units');
+    expect(nu.rows).toEqual([{ unit: 'piece', rule: 'gem' }]);
+    // the next day reads the piece columns back
+    const next = await loadMarketState(pool, [GEM_ITEM], '2026-08-25');
+    expect(next.priorListings.find((l) => l.id_listing === 11)).toMatchObject({ native_unit: 'piece', unit_price: 75_000, price_per_scu: null });
+    expect(next.dailyStats.find((d) => d.commodity_uuid === GEM)?.unit).toBe('piece');
+    // anon reads the published tables
+    await pool.query('set role anon');
+    const anon = await pool.query('select count(*)::int as n from market_tier_bids');
+    await pool.query('reset role');
+    expect(anon.rows[0].n).toBe(1);
   });
 });
