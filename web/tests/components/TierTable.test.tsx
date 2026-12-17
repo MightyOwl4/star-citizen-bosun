@@ -70,6 +70,18 @@ it('prices an empty bucket per SCU and flags unreliable prices with a glyph, not
   expect(screen.getAllByTestId('warn-mark')).toHaveLength(1);
 });
 
+it('names the unit of a per-unit price: a row counted in pieces says per piece (064)', () => {
+  const perTier = Array.from({ length: 8 }, () => null) as TierTableRow['perTier'][number][];
+  perTier[5] = {
+    quantity: 0,
+    qualityValue: 901,
+    trade: { kioskTotal: 0, uexTotal: 0, worth: true, kioskUnit: null, uexUnit: 80_000, unreliable: false, reason: null },
+  };
+  render(<TierTable headerLabel="M" rows={[row({ perTier, total: 0, unit: 'count' })]} />);
+  expect(screen.getByTitle('UEX per piece — clears your worth-the-trip bar')).toHaveTextContent('80k');
+  expect(screen.queryByTitle(/per SCU/)).toBeNull();
+});
+
 it('a stale box description (042) draws the corner box mark in its stale kind; sound cells draw none', () => {
   const perTier = Array.from({ length: 8 }, () => null) as TierTableRow['perTier'][number][];
   perTier[4] = { quantity: 11.222, qualityValue: 874, hint: 'Everus Harbor: 3 × 4 SCU · full', stale: 'Everus Harbor: boxes stale since 2026-11-10 · total 11.222, boxes 12' };

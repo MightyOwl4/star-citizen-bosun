@@ -101,7 +101,7 @@ it('prices every tier of a held row from estimates, and lists unheld materials o
   expect(screen.getByTitle('UEX total — clears your worth-the-trip bar')).toHaveTextContent('2.37M');
   // per SCU: every cell shows unit prices — the held T2 bucket flips to 790k,
   // the empty T5 cell shows the q907 estimate with the glyph
-  fireEvent.click(screen.getByLabelText('per SCU'));
+  fireEvent.click(screen.getByLabelText('per unit'));
   expect(screen.getByText('q907')).toBeInTheDocument();
   expect(screen.getByTitle('UEX per SCU — clears your worth-the-trip bar')).toHaveTextContent('790k');
   expect(screen.getByTitle(/UEX per SCU.*unreliable: 2 listings · 1 storefront ignored/)).toHaveTextContent('4M');

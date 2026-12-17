@@ -3,7 +3,8 @@
  * sync: load the stored state the pure layer needs, write one day
  * back in a single transaction. Snapshots are append-only (on
  * conflict do nothing); listings and observations upsert; sellers and
- * estimates are replaced; daily stats upsert per day.
+ * estimates are replaced; daily stats upsert per day. 064: the
+ * native unit per good and the tier bids are replaced each run.
  */
 import type pg from 'pg';
 import {
@@ -14,7 +15,9 @@ import {
   type Observation,
   type SellerRow,
   type SnapshotRow,
+  type TierBidRow,
 } from './market.ts';
+import type { NativeUnitRow, UnitMaterial } from './native-unit.ts';
 
 export interface MarketState {
   priorListings: ListingRow[];
@@ -28,6 +31,8 @@ export interface MarketState {
   dailyStats: DailyStatRow[];
   /** 024b: distinct listings ever seen per `uuid|quality|op` */
   lifetimeListings: Map<string, number>;
+  /** 064: the catalog rows the native-unit rule reads */
+  materials: UnitMaterial[];
 }
 
 export const SNAPSHOT_WINDOW_DAYS = 45;
@@ -37,6 +42,8 @@ export async function loadMarketState(
   pool: pg.Pool,
   itemIds: number[],
   today: string,
+  /** 064 `--recompute-history`: every stored snapshot, not the blend window */
+  opts: { allSnapshots?: boolean } = {},
 ): Promise<MarketState> {
   const [listings, observations, puVersions, materials, averages] = await Promise.all([
     pool.query<ListingRow & { date_added: Date | null; date_expiration: Date | null }>(
@@ -45,13 +52,14 @@ export async function loadMarketState(
               price_old::float as price_old, is_sold_out, sold_out_on::text as sold_out_on,
               availability, date_added, date_expiration, first_seen::text as first_seen,
               last_seen::text as last_seen, qty_scu::float as qty_scu,
-              price_per_scu::float as price_per_scu, per_scu_explicit, reliability, reason
+              price_per_scu::float as price_per_scu, per_scu_explicit, reliability, reason,
+              native_unit, qty_pieces::float as qty_pieces, unit_price::float as unit_price
          from market_listings where uex_item_id = any($1)`,
       [itemIds],
     ),
     pool.query<Observation>(
       `select o.id_listing::int as id_listing, o.seen_on::text as seen_on, o.price::float as price,
-              o.qty_scu::float as qty_scu, o.is_sold_out
+              o.qty_scu::float as qty_scu, o.qty_pieces::float as qty_pieces, o.is_sold_out
          from market_listing_observations o
          join market_listings l using (id_listing)
         where l.uex_item_id = any($1) and o.seen_on > $2
@@ -61,8 +69,9 @@ export async function loadMarketState(
     pool.query<{ version: string; seen_at: Date }>(
       'select version, seen_at from pu_versions order by seen_at',
     ),
-    pool.query<{ uuid: string; name: string }>(
-      `select distinct on (uuid) uuid, name from materials
+    pool.query<UnitMaterial>(
+      `select distinct on (uuid) uuid, name, kind, category, refines_to_uuid, has_harvestables
+         from materials
         where game_version_id = (
           select id from game_versions where status = 'complete'
           order by id desc limit 1)`,
@@ -81,7 +90,8 @@ export async function loadMarketState(
       `select d.commodity_uuid, d.quality, d.operation, d.seen_on::text as seen_on,
               d.game_version, d.median::float as median, d.p25::float as p25,
               d.p75::float as p75, d.price_min::float as price_min,
-              d.price_max::float as price_max, d.n_reliable, d.n_unclassified, d.n_excluded
+              d.price_max::float as price_max, d.n_reliable, d.n_unclassified, d.n_excluded,
+              d.unit
          from market_daily_stats d
         where d.commodity_uuid in (
           select distinct commodity_uuid from market_listing_snapshots
@@ -105,7 +115,7 @@ export async function loadMarketState(
         and (seen_on > $2 or (game_version = $3 and seen_on < $4))`,
     [
       itemIds,
-      addDays(today, -SNAPSHOT_WINDOW_DAYS),
+      opts.allSnapshots ? '1970-01-01' : addDays(today, -SNAPSHOT_WINDOW_DAYS),
       previous?.version ?? '',
       previous ? addDays(previous.seen_at.slice(0, 10), 7) : '1970-01-01',
     ],
@@ -129,6 +139,7 @@ export async function loadMarketState(
     lifetimeListings: new Map(
       lifetime.rows.map((r) => [`${r.commodity_uuid}|${r.quality}|${r.operation}`, r.n]),
     ),
+    materials: materials.rows,
   };
 }
 
@@ -167,6 +178,9 @@ export async function writeMarketDay(
     sellers: SellerRow[];
     dailyStats: DailyStatRow[];
     estimates: EstimateRow[];
+    /** 064: replaced when given */
+    tierBids?: TierBidRow[];
+    nativeUnits?: NativeUnitRow[];
   },
   /** the daily-stats window is recomputed from the loaded snapshots —
    * replace it for these materials so a reclassified day disappears */
@@ -191,7 +205,7 @@ export async function writeMarketDay(
         (id_listing, uex_item_id, commodity_uuid, id_category, user_username, operation, unit,
          title, description, quality, price, price_old, is_sold_out, sold_out_on, availability,
          date_added, date_expiration, first_seen, last_seen, qty_scu, price_per_scu,
-         per_scu_explicit, reliability, reason, fetched_at)
+         per_scu_explicit, reliability, reason, fetched_at, native_unit, qty_pieces, unit_price)
         values ${t}
         on conflict (id_listing) do update set
           commodity_uuid = excluded.commodity_uuid, id_category = excluded.id_category,
@@ -203,30 +217,37 @@ export async function writeMarketDay(
           first_seen = excluded.first_seen, last_seen = excluded.last_seen,
           qty_scu = excluded.qty_scu, price_per_scu = excluded.price_per_scu,
           per_scu_explicit = excluded.per_scu_explicit, reliability = excluded.reliability,
-          reason = excluded.reason, fetched_at = excluded.fetched_at`,
+          reason = excluded.reason, fetched_at = excluded.fetched_at,
+          native_unit = excluded.native_unit, qty_pieces = excluded.qty_pieces,
+          unit_price = excluded.unit_price`,
       data.listings.map((l) => [l.id_listing, l.uex_item_id, l.commodity_uuid, l.id_category,
         l.user_username, l.operation, l.unit, l.title, l.description, l.quality, l.price,
         l.price_old, l.is_sold_out, l.sold_out_on, l.availability, l.date_added,
         l.date_expiration, l.first_seen, l.last_seen, l.qty_scu, l.price_per_scu,
-        l.per_scu_explicit, l.reliability, l.reason, new Date()]),
+        l.per_scu_explicit, l.reliability, l.reason, new Date(), l.native_unit ?? 'scu',
+        l.qty_pieces ?? null, l.unit_price === undefined ? l.price_per_scu : l.unit_price]),
     );
     await batch(
       client,
-      (t) => `insert into market_listing_observations (id_listing, seen_on, price, qty_scu, is_sold_out)
+      (t) => `insert into market_listing_observations
+        (id_listing, seen_on, price, qty_scu, is_sold_out, qty_pieces)
         values ${t} on conflict (id_listing, seen_on) do update set
-          price = excluded.price, qty_scu = excluded.qty_scu, is_sold_out = excluded.is_sold_out`,
-      data.observations.map((o) => [o.id_listing, o.seen_on, o.price, o.qty_scu, o.is_sold_out]),
+          price = excluded.price, qty_scu = excluded.qty_scu, is_sold_out = excluded.is_sold_out,
+          qty_pieces = excluded.qty_pieces`,
+      data.observations.map((o) => [o.id_listing, o.seen_on, o.price, o.qty_scu, o.is_sold_out,
+        o.qty_pieces ?? null]),
     );
     await client.query('delete from market_sellers');
     await batch(
       client,
       (t) => `insert into market_sellers
         (user_username, first_seen, last_seen, items, listings, live_listings, sold_out_share,
-         lot_priced_share, patch_spanning, flagged_auto, flagged_manual, note, computed_on)
+         lot_priced_share, patch_spanning, flagged_auto, flagged_manual, note, computed_on,
+         stale_listings)
         values ${t}`,
       data.sellers.map((s) => [s.user_username, s.first_seen, s.last_seen, s.items, s.listings,
         s.live_listings, s.sold_out_share, s.lot_priced_share, s.patch_spanning, s.flagged_auto,
-        s.flagged_manual, s.note, today]),
+        s.flagged_manual, s.note, today, s.stale_listings]),
     );
     if (recompute) {
       await client.query(
@@ -238,15 +259,16 @@ export async function writeMarketDay(
       client,
       (t) => `insert into market_daily_stats
         (commodity_uuid, quality, operation, seen_on, game_version, median, p25, p75, price_min,
-         price_max, n_reliable, n_unclassified, n_excluded)
+         price_max, n_reliable, n_unclassified, n_excluded, unit)
         values ${t} on conflict (commodity_uuid, quality, operation, seen_on) do update set
+          unit = excluded.unit,
           game_version = excluded.game_version, median = excluded.median, p25 = excluded.p25,
           p75 = excluded.p75, price_min = excluded.price_min, price_max = excluded.price_max,
           n_reliable = excluded.n_reliable, n_unclassified = excluded.n_unclassified,
           n_excluded = excluded.n_excluded`,
       data.dailyStats.map((d) => [d.commodity_uuid, d.quality, d.operation, d.seen_on,
         d.game_version, d.median, d.p25, d.p75, d.price_min, d.price_max, d.n_reliable,
-        d.n_unclassified, d.n_excluded]),
+        d.n_unclassified, d.n_excluded, d.unit ?? 'scu']),
     );
     await client.query('delete from market_price_estimates');
     await batch(
@@ -254,13 +276,35 @@ export async function writeMarketDay(
       (t) => `insert into market_price_estimates
         (commodity_uuid, quality, operation, price_per_scu, blend_window, game_version,
          n_reliable, n_unclassified, n_storefront, n_sold_out, n_excluded, spread, unreliable,
-         reason, computed_on, benchmark, benchmark_days, benchmark_patches, lifetime_listings)
+         reason, computed_on, benchmark, benchmark_days, benchmark_patches, lifetime_listings,
+         unit, unit_price)
         values ${t}`,
       data.estimates.map((e) => [e.commodity_uuid, e.quality, e.operation, e.price_per_scu,
         e.blend_window, e.game_version, e.n_reliable, e.n_unclassified, e.n_storefront,
         e.n_sold_out, e.n_excluded, e.spread, e.unreliable, e.reason, today, e.benchmark,
-        e.benchmark_days, e.benchmark_patches, e.lifetime_listings]),
+        e.benchmark_days, e.benchmark_patches, e.lifetime_listings, e.unit, e.unit_price]),
     );
+    if (data.tierBids) {
+      await client.query('delete from market_tier_bids');
+      await batch(
+        client,
+        (t) => `insert into market_tier_bids
+          (id_listing, commodity_uuid, tier, quality_min, quality_max, price, unit, first_seen,
+           last_seen, computed_on)
+          values ${t}`,
+        data.tierBids.map((b) => [b.id_listing, b.commodity_uuid, b.tier, b.quality_min,
+          b.quality_max, b.price, b.unit, b.first_seen, b.last_seen, today]),
+      );
+    }
+    if (data.nativeUnits) {
+      await client.query('delete from market_native_units');
+      await batch(
+        client,
+        (t) => `insert into market_native_units (commodity_uuid, unit, rule, computed_on)
+          values ${t}`,
+        data.nativeUnits.map((u) => [u.commodity_uuid, u.unit, u.rule, today]),
+      );
+    }
     await client.query('commit');
   } catch (e) {
     await client.query('rollback');

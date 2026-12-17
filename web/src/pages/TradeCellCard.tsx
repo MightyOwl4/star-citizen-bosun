@@ -11,7 +11,7 @@ import { displayMaterialName, elementCodeFor } from '@/lib/elementCodes';
 import { formatQty } from '@/lib/quantity';
 import { tierIndexFor, tierTitle, uexBracketFor } from '@/lib/quality';
 import { resolveScanSignature } from '@/lib/scanSignatures';
-import { CONFIDENT_LISTINGS_MIN, nearestEstimate, type PriceBook } from '@/lib/trade';
+import { CONFIDENT_LISTINGS_MIN, estimatePrice, nearestEstimate, type PriceBook } from '@/lib/trade';
 import type { MaterialRow } from '@/types/crafting';
 import styles from './TradeCellCard.module.scss';
 
@@ -46,7 +46,7 @@ export function TradeCellCard({
   const estimate = nearestEstimate(book.estimateSell.get(material.uuid), quality);
   const kioskUnit = book.terminalSell.get(material.uuid) ?? null;
   const uexUnit = estimate
-    ? Number(estimate.price_per_scu)
+    ? estimatePrice(estimate)
     : marketRow
       ? Number(marketRow.price_avg_month ?? marketRow.price_avg)
       : null;
@@ -74,7 +74,9 @@ export function TradeCellCard({
         benchmark: `long-term benchmark: ${estimate.benchmark_days} day${estimate.benchmark_days === 1 ? '' : 's'} across ${estimate.benchmark_patches} patch${estimate.benchmark_patches === 1 ? '' : 'es'}`,
       }[estimate.blend_window]
     : null;
-  const perUnit = unit === 'scu' ? '/SCU' : '/unit';
+  // 064: the estimate names its own unit; the holding's is the fallback
+  const priceUnit = estimate?.unit ?? (unit === 'scu' ? 'scu' : 'piece');
+  const perUnit = priceUnit === 'scu' ? '/SCU' : '/piece';
   const qtyLabel = unit === 'scu' ? `${formatQty(quantity)} SCU` : `×${formatQty(quantity)}`;
   const tier = quality !== null ? tierIndexFor(quality) : -1;
 

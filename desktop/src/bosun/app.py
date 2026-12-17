@@ -29,6 +29,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         QListWidget,
         QMainWindow,
         QMessageBox,
+        QProgressBar,
         QPushButton,
         QSlider,
         QVBoxLayout,
@@ -1008,6 +1009,50 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     busy_label.setStyleSheet("color: palette(highlight);")
     busy_label.setVisible(False)
     layout.addWidget(busy_label)
+
+    # the logbook's import of past sessions runs for minutes on its own
+    # thread: say so here, not only inside Settings
+    import_row = QWidget()
+    import_box = QHBoxLayout(import_row)
+    import_box.setContentsMargins(0, 0, 0, 0)
+    import_label = QLabel()
+    import_label.setStyleSheet("color: palette(highlight);")
+    import_bar = QProgressBar()
+    import_bar.setTextVisible(False)
+    import_bar.setFixedSize(160, 12)
+    import_box.addWidget(import_label)
+    import_box.addWidget(import_bar)
+    import_box.addStretch(1)
+    import_row.setVisible(False)
+    layout.addWidget(import_row)
+    import_seen = {"running": False}
+
+    def paint_import() -> None:
+        service = logbook.get("service")
+        running = service is not None and service.importing
+        if running:
+            done, total = service.import_progress or (0, 0)
+            import_label.setText(f"Importing past sessions — {done} of {total} logs" if total
+                                 else "Importing past sessions…")
+            import_bar.setRange(0, total)  # 0..0 is Qt's busy bar
+            import_bar.setValue(done)
+        if running == import_seen["running"]:
+            return
+        import_seen["running"] = running
+        import_row.setVisible(running)
+        if not busy_label.isVisible():  # a capture in flight keeps its own words
+            tray.set_status("importing past sessions…" if running else "armed")
+        result = None if running or service is None else service.import_result
+        if result and "error" in result:
+            tray.notify("Bosun — import failed", str(result["error"])[:120])
+        elif result:
+            tray.notify("Bosun — import done",
+                        f"{result['events']} new events from {result['files']} logs")
+
+    import_timer = QTimer(window)
+    import_timer.timeout.connect(paint_import)
+    import_timer.start(500)
+
     captures_label = QLabel(
         f"captures kept: last {config.captures_keep} in {default_captures_dir()}"
         if config.captures_keep else "captures kept: none (captures.keep = 0)"

@@ -212,6 +212,9 @@ describe('price_estimate', () => {
     const out = (await toolImpls.price_estimate(catalog, { material: 'copper', quality: 906 })) as Record<string, unknown>;
     expect(out.estimate_quality).toBe(907);
     expect(out.price_per_scu).toBe(1200);
+    // 064: an estimate written before the unit columns is per SCU
+    expect(out).toMatchObject({ unit: 'scu', unit_price: 1200 });
+    expect(out.rules).toMatch(/aUEC per SCU/);
     expect((out.build as { build: string }).build).toBe('4.10.1-LIVE.9999999');
     expect(out.reliable).toBe(true);
     expect(out.evidence).toMatch(/listings/);
@@ -223,6 +226,15 @@ describe('price_estimate', () => {
     expect(out.warning).toMatch(/1 listing/);
     expect(out.based_on).toMatch(/benchmark: 40 days across 3 patches/);
     expect(out.long_term_benchmark_per_scu).toBe(1900);
+    expect(out.long_term_benchmark).toBe(1900);
+  });
+
+  it('064: a piece good answers per piece and never offers a per-SCU price', async () => {
+    const out = (await toolImpls.price_estimate(catalog, { material: 'copper', quality: 907, operation: 'buy' })) as Record<string, unknown>;
+    expect(out).toMatchObject({ unit: 'piece', unit_price: 900, long_term_benchmark: 850 });
+    expect(out.price_per_scu).toBeUndefined();
+    expect(out.long_term_benchmark_per_scu).toBeUndefined();
+    expect(out.rules).toMatch(/aUEC per piece/);
   });
 
   it('never crosses brackets: an empty bracket is an error, not a smoothed answer', async () => {

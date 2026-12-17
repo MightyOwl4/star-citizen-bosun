@@ -149,6 +149,16 @@ Prices come from Bosun's own history of player-market listings,
 recomputed daily per (material, EXACT quality, buy/sell). They reflect
 the player market, not NPC terminal prices.
 
+Every price is in the good's NATIVE unit — the unit it is counted in
+when a player holds it — and the answer names it (unit, unit_price):
+- "scu": what goes through the refinery, ore and refined, and bulk
+  cargo. price_per_scu is answered as well.
+- "piece": gems (Hadanite, Dolivine, Carinite (Pure), Jaclium,
+  Saldynium…), hand-gathered goods, and every item. There is no
+  per-SCU price for these — never convert one, and never multiply a
+  per-piece price by an SCU quantity.
+Multiply a price only by a quantity in the same unit.
+
 Reading an estimate:
 - based_on tells the blend window: "this patch, last week" is freshest;
   "this patch, last month" wider; "PREVIOUS patch, first week" means no

@@ -91,7 +91,8 @@ export function TradeMarketView({
   // size of your stock)
   const [showUnheld, setShowUnheld] = useState(false);
   // off = stock assessment: held buckets show totals, empty cells stay
-  // blank (you hold zero — valid math). on = per SCU: every cell, held
+  // blank (you hold zero — valid math). on = per unit (SCU or piece,
+  // by what the good is counted in — 064): every cell, held
   // or not, shows the unit-price pair — the "what does q907 go for?"
   // view people actually ask each other for
   const [perScu, setPerScu] = useState(false);
@@ -263,7 +264,7 @@ export function TradeMarketView({
         )}
         <label
           className={styles.switchWrap}
-          title="Off: stock assessment — totals for what you hold, blank where you hold nothing. On: market price per SCU in every cell"
+          title="Off: stock assessment — totals for what you hold, blank where you hold nothing. On: market price per unit in every cell — per SCU, or per piece for gems and other goods counted in pieces"
         >
           <input
             type="checkbox"
@@ -274,7 +275,7 @@ export function TradeMarketView({
           <span className={styles.switchTrack}>
             <span className={styles.switchKnob} />
           </span>
-          per SCU
+          per unit
         </label>
         {perScu && (
           <label

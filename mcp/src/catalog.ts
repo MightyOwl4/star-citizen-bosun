@@ -196,7 +196,13 @@ export interface EstimateRow {
   commodity_uuid: string;
   quality: number;
   operation: 'buy' | 'sell';
+  /** mirror of unit_price, kept until the column is dropped (064) */
   price_per_scu: number;
+  /** 064: the unit every price on the row is in — the good's native
+   * unit; absent on a row written before it (SCU) */
+  unit?: 'scu' | 'piece';
+  /** 064: the estimate, in `unit`; null on a row written before it */
+  unit_price?: number | null;
   blend_window: 'week' | 'month' | 'previous_patch' | 'benchmark';
   game_version: string | null;
   n_reliable: number;
@@ -497,7 +503,7 @@ export class Catalog {
     return this.market.getOrLoad(commodityUuid, () =>
       this.rest.all<EstimateRow>('market_price_estimates', {
         select:
-          'commodity_uuid,quality,operation,price_per_scu,blend_window,game_version,n_reliable,n_unclassified,n_storefront,n_sold_out,n_excluded,spread,unreliable,reason,computed_on,benchmark,benchmark_days,benchmark_patches,lifetime_listings',
+          'commodity_uuid,quality,operation,price_per_scu,unit,unit_price,blend_window,game_version,n_reliable,n_unclassified,n_storefront,n_sold_out,n_excluded,spread,unreliable,reason,computed_on,benchmark,benchmark_days,benchmark_patches,lifetime_listings',
         commodity_uuid: `eq.${commodityUuid}`,
         order: 'quality.asc,operation.asc',
       }),

@@ -13,6 +13,7 @@ import {
   resolveBuyPrice,
   resolveSellPrice,
   tradeBalances,
+  estimatePrice,
   nearestEstimate,
   representativeQualities,
   tradeSignal,
@@ -442,6 +443,17 @@ describe('estimates (024)', () => {
     expect(nearestEstimate(list, null)).toBeNull();
     const book = buildPriceBook([], [commodityAvg], list);
     expect(resolveSellPrice(book, [STILERON], 1000).unitPrice).toBe(20_000_000);
+  });
+
+  it('064: a row names its unit and its price in it; an old row answers from the per-SCU column', () => {
+    const piece = estimate({ quality: 901, unit: 'piece', unit_price: 80_000, price_per_scu: 80_000 });
+    expect(estimatePrice(piece)).toBe(80_000);
+    // the transitional mirror may be dropped: unit_price is the answer
+    expect(estimatePrice({ ...piece, price_per_scu: null as unknown as number })).toBe(80_000);
+    expect(estimatePrice(estimate({ unit_price: null }))).toBe(4_000_000);
+    expect(estimatePrice(estimate({}))).toBe(4_000_000);
+    const book = buildPriceBook([], [], [piece]);
+    expect(resolveSellPrice(book, [STILERON], 901).unitPrice).toBe(80_000);
   });
 
   it('buy side reads the buy estimates', () => {

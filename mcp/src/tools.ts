@@ -16,6 +16,8 @@ import {
   evaluatePiecewise,
   evidenceLine,
   matchScore,
+  estimatePrice,
+  estimateUnit,
   nearestEstimate,
   normalizeKey,
   predictedPercent,
@@ -847,13 +849,19 @@ export const toolImpls = {
         })),
       };
     }
+    // 064: every price names its unit — SCU, or piece for a good
+    // counted in pieces. price_per_scu is answered for SCU goods only.
+    const unit = estimateUnit(hit);
+    const price = estimatePrice(hit);
     return {
       build: buildStamp(build),
       material: m.name,
       asked_quality: args.quality,
       estimate_quality: hit.quality,
       operation,
-      price_per_scu: hit.price_per_scu,
+      unit,
+      unit_price: price,
+      ...(unit === 'scu' ? { price_per_scu: price } : {}),
       reliable: !hit.unreliable,
       ...(hit.unreliable
         ? { warning: `unreliable: ${hit.reason ?? 'thin evidence'}` }
@@ -863,10 +871,13 @@ export const toolImpls = {
       patch: hit.game_version,
       computed_on: hit.computed_on,
       ...(hit.benchmark !== null
-        ? { long_term_benchmark_per_scu: hit.benchmark }
+        ? {
+            long_term_benchmark: hit.benchmark,
+            ...(unit === 'scu' ? { long_term_benchmark_per_scu: hit.benchmark } : {}),
+          }
         : {}),
       rules:
-        'estimates are per EXACT quality and only answer within the same UEX bracket; thin data is flagged, never smoothed',
+        `every price here is aUEC per ${unit === 'scu' ? 'SCU' : 'piece'}; estimates are per EXACT quality and only answer within the same UEX bracket; thin data is flagged, never smoothed`,
     };
   },
 } as const;

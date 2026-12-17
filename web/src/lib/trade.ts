@@ -81,6 +81,15 @@ export interface ResolvedPrice {
 }
 
 /**
+ * The estimate's price, in the unit the row says (064): the good's
+ * native unit — SCU or piece. A row written before 064 carries only
+ * the per-SCU column.
+ */
+export function estimatePrice(e: MarketEstimateRow): number {
+  return Number(e.unit_price ?? e.price_per_scu);
+}
+
+/**
  * The estimate for a quality: the nearest estimated quality inside the
  * same UEX bracket (q907 answers for q905; q970 never answers for
  * q907). Ties go to the higher quality.
@@ -138,7 +147,7 @@ function resolvePrice(
     const e = nearestEstimate(estimateMap.get(uuid), quality);
     if (e) {
       return {
-        unitPrice: Number(e.price_per_scu),
+        unitPrice: estimatePrice(e),
         source: 'market',
         lowEvidence: e.unreliable,
         reason: e.unreliable ? (e.reason ?? 'thin evidence') : null,
@@ -298,7 +307,7 @@ export function assessHoldings(
 export interface TradeSignal {
   /** terminal sell average per SCU; null unknown */
   kioskUnit: number | null;
-  /** UEX market price per SCU (estimate, else bracket average); null unknown */
+  /** UEX market price per native unit — SCU or piece (estimate, else bracket average); null unknown */
   uexUnit: number | null;
   /** kiosk total for the bucket (qty × terminal avg); null unknown */
   kioskTotal: number | null;

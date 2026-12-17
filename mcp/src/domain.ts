@@ -153,6 +153,17 @@ export function nearestEstimate(
   return best;
 }
 
+/** 064: the unit an estimate is in — the good's native unit. A row
+ * written before it is per SCU. */
+export function estimateUnit(e: EstimateRow): 'scu' | 'piece' {
+  return e.unit ?? 'scu';
+}
+
+/** 064: the estimate's price, in estimateUnit(e). */
+export function estimatePrice(e: EstimateRow): number {
+  return Number(e.unit_price ?? e.price_per_scu);
+}
+
 export function blendWindowLabel(e: EstimateRow): string {
   switch (e.blend_window) {
     case 'week':
