@@ -130,6 +130,14 @@ working through the rollout.
 
 - Load the catalog fields `nativeUnit` needs; write
   `market_native_units` for every catalog material each run.
+- **As run, 2026-12-17:** `--recompute-history` restates the piece
+  goods only. The preview of a full restatement put Pressurized Ice
+  q966 at 800,000,000 per SCU: an old orphan snapshot (8M filed per
+  cSCU) judged against today's bracket reference, which two q1000
+  buy orders at 80–100M had lifted. An SCU good's stored days were
+  each judged with the listings and prices of their own time, so
+  they stay; the loosened storefront verdict reaches SCU goods
+  through the 45-day window only.
 - `--recompute-history`: load **every** stored snapshot for the swept
   materials instead of the 45-day window and replace all their daily
   stats. Run once after the change goes live (98,672 snapshots — one

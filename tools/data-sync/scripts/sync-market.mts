@@ -11,8 +11,13 @@
  *
  * 064 flags:
  *   --dry-run            compute, print the before/after, write nothing
- *   --recompute-history  restate EVERY stored day (not the 45-day
- *                        window) — once, after a change to the rules
+ *   --recompute-history  restate EVERY stored day of the piece goods
+ *                        (not the 45-day window) — once: their days
+ *                        were kept per SCU. An SCU good keeps its
+ *                        stored days: each was judged with the
+ *                        listings and prices of its own time, and a
+ *                        restatement today would judge an old orphan
+ *                        against today's prices
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -101,10 +106,23 @@ try {
     await sleep(CALL_GAP_MS);
   }
 
-  const state = await loadMarketState(pool, itemIds, today, { allSnapshots: recomputeHistory });
+  const state = await loadMarketState(pool, itemIds, today);
   const units = nativeUnits(state.materials, curatedPieces);
-  // a full restatement must not lean on the days it is about to replace
-  const priorStats = recomputeHistory ? [] : state.dailyStats;
+  const pieceUuids = [...units].filter(([, u]) => u.unit === 'piece').map(([uuid]) => uuid);
+  const isPiece = new Set(pieceUuids);
+  // a restatement must not lean on the days it is about to replace
+  const priorStats = recomputeHistory
+    ? state.dailyStats.filter((d) => !isPiece.has(d.commodity_uuid))
+    : state.dailyStats;
+  if (recomputeHistory) {
+    const whole = await loadMarketState(pool, itemIds, today, { allSnapshots: true });
+    const windowed = new Set(state.snapshots.map((s) => s.uex_history_id));
+    state.snapshots.push(
+      ...whole.snapshots.filter(
+        (s) => s.commodity_uuid !== null && isPiece.has(s.commodity_uuid) && !windowed.has(s.uex_history_id),
+      ),
+    );
+  }
   const storedIds = new Set(state.snapshots.map((s) => s.uex_history_id));
   const allSnapshots = [...state.snapshots, ...snapshots.filter((s) => !storedIds.has(s.uex_history_id))];
   const out = runMarketDay({
@@ -151,10 +169,10 @@ try {
     pool,
     today,
     { snapshots, ...out, nativeUnits: [...units.values()] },
-    {
-      commodityUuids: [...new Set(uuidByItem.values())],
-      since: recomputeHistory ? '1970-01-01' : addDays(today, -SNAPSHOT_WINDOW_DAYS),
-    },
+    [
+      { commodityUuids: [...new Set(uuidByItem.values())], since: addDays(today, -SNAPSHOT_WINDOW_DAYS) },
+      ...(recomputeHistory ? [{ commodityUuids: pieceUuids, since: '1970-01-01' }] : []),
+    ],
   );
   const flagged = out.sellers.filter((s) => s.flagged_manual ?? s.flagged_auto).length;
   console.log(
@@ -163,7 +181,7 @@ try {
       `daily stats ${counts.dailyStats}, estimates ${counts.estimates} ` +
       `(${out.estimates.filter((e) => e.unit === 'piece').length} per piece), ` +
       `tier bids ${out.tierBids.length}` +
-      (recomputeHistory ? ' — HISTORY RECOMPUTED' : '') +
+      (recomputeHistory ? ' — PIECE GOODS\' HISTORY RECOMPUTED' : '') +
       (failed ? `; ${failed} items failed` : ''),
   );
 } finally {
