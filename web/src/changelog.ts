@@ -24,6 +24,37 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.29.0',
+    date: '2026-12-17',
+    title: 'Gems by the piece',
+    sections: [
+      {
+        heading: 'Trade · Market',
+        items: [
+          'Gems and other goods sold by the piece are now priced per piece: Hadanite, Dolivine, Aphorite, Sadaryx, Carinite (Pure), Janalite and the rest, Jaclium and Saldynium, and what you gather by hand. Until now a per-piece ask was read as a price per SCU and mostly thrown away, so these had few market prices or none.',
+          'Everything that goes through the refinery is priced per SCU, as before.',
+          'The "per SCU" switch is now "per unit", and a price says which it is: /SCU or /piece.',
+          'A price built from one or two listings shows exactly what those listings ask, under the thin-data mark. Rare stones at the top qualities are often like this — read them as an ask, not as a going rate.',
+          'The wishlist, an organisation\'s Trade tab and the trade form use the per-piece prices too.',
+        ],
+      },
+      {
+        heading: 'Market prices',
+        items: [
+          'More listings count. A seller was set aside as a storefront for listing many things; now that takes at least ten stale listings that are also a third of what the account lists. 591 accounts were set aside, 23 are now.',
+          'A listing that has stood for weeks is no longer dropped for that alone: a slow good at a fair price sits.',
+          'Some prices for metals and ores moved with this, and about seventy that had no price have one. A few plainly wrong ones are corrected.',
+        ],
+      },
+      {
+        heading: 'Ask your AI',
+        items: [
+          'price_estimate says which unit a price is in, per SCU or per piece.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.28.1',
     date: '2026-12-15',
     sections: [
