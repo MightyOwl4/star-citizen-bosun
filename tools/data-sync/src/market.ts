@@ -589,7 +589,14 @@ export function classifyListing(
     perScuPrice = l.price / qty;
   }
   const ref = ctx.referencePerScu(l.uex_item_id, l.quality);
+  // 064: a piece good listed per `unit` meets no band at all. Nothing
+  // was converted, a gem's price climbs several times over inside one
+  // UEX bracket (q957 against q1000), and the cell's median already
+  // sheds an outlier wherever there is more than one listing; a lone
+  // listing shows as it is, under the thin glyph.
+  const unbanded = piece && (l.unit ?? 'unit').toLowerCase() === 'unit';
   const outOfBand =
+    !unbanded &&
     perScuPrice !== null &&
     ref !== null &&
     (perScuPrice < ref * SANITY_BAND[0] || perScuPrice > ref * SANITY_BAND[1]);
@@ -614,11 +621,12 @@ export function classifyListing(
   if (perScuPrice === null || perScuPrice <= 0) return out('unreliable', 'unpriceable', null);
   // lot rows outside the band are unpriceable; scu rows keep their price
   // but lose any reliability bonus (handled below)
-  // a piece good has one band, whatever the listing's unit
-  if ((piece || !isScuUnit(l.unit)) && outOfBand) return out('unreliable', 'unpriceable', null);
+  // a lot divided by its count keeps the narrow band (the division is
+  // where the mistakes are); cargo priced per SCU the wide one
+  const direct = !piece && isScuUnit(l.unit);
+  if (!direct && outOfBand) return out('unreliable', 'unpriceable', null);
   if (
-    !piece &&
-    isScuUnit(l.unit) &&
+    direct &&
     ref !== null &&
     (perScuPrice < ref * SCU_SANITY_BAND[0] || perScuPrice > ref * SCU_SANITY_BAND[1])
   ) {
@@ -848,8 +856,10 @@ export function snapshotPoint(
   // classifier's band — a "10M per cSCU" mislabel would become 1B/SCU
   if (!listing && reliability !== 'unreliable') {
     const ref = referencePerScu(s.uex_item_id, s.quality);
-    const band = piece ? SANITY_BAND : SCU_SANITY_BAND;
-    if (ref !== null && (price < ref * band[0] || price > ref * band[1])) {
+    // (a piece good's orphan is priced only when listed per unit, and
+    // per unit there is no band)
+    const band = SCU_SANITY_BAND;
+    if (!piece && ref !== null && (price < ref * band[0] || price > ref * band[1])) {
       reliability = 'unreliable';
       reason = 'unpriceable';
     }

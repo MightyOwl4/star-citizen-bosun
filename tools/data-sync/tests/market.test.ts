@@ -510,10 +510,15 @@ describe('064 — native-unit pricing', () => {
     const text = classifyListing(gem({ id_listing: 5, description: '80k per scu' }), [], gctx());
     expect(text).toMatchObject({ reason: 'unpriceable', unit_price: null });
   });
-  it('a lot priced under "unit" falls outside the band', () => {
-    // 33 pieces for 2.6M filed per unit: 33× the per-piece reference
-    const c = classifyListing(gem({ id_listing: 6, price: 2_640_000 }), [], gctx());
-    expect(c).toMatchObject({ reliability: 'unreliable', reason: 'unpriceable' });
+  it('per unit, a piece good meets no band; a lot keeps the narrow one', () => {
+    // 33× the bracket's reference: a q1000 ask or a lot filed per unit —
+    // the cell's median decides, not a band
+    const high = classifyListing(gem({ id_listing: 6, price: 2_640_000 }), [], gctx());
+    expect(high).toMatchObject({ reliability: 'unclassified', reason: null, unit_price: 2_640_000 });
+    const low = classifyListing(gem({ id_listing: 8, price: 2_000 }), [], gctx());
+    expect(low).toMatchObject({ reliability: 'unclassified', unit_price: 2_000 });
+    const lot = classifyListing(gem({ id_listing: 9, unit: 'pack', title: 'Dolivine 901Q pack of 10', price: 4_000_000 }), [], gctx());
+    expect(lot).toMatchObject({ reliability: 'unreliable', reason: 'unpriceable', unit_price: null });
   });
   it('stock on hand going down is turnover for a piece good too', () => {
     const o = (seen_on: string, pieces: number): Observation => ({ ...obs(7, seen_on, 80_000), qty_pieces: pieces });

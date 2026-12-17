@@ -209,6 +209,15 @@ right figure under an old "per SCU" label until it reloads.
 2. **The sanity band for piece goods.** Keep 0.25–4× against the
    bracket's per-piece median and judge by the dry run, or start
    wider for gems.
+   **Judged 2026-12-17:** the dry run shed 398 of 3,155 piece
+   listings on the band alone (14 per SCU, 14 lots without a count),
+   and the owner confirms the climb inside a bracket (q1000 asks at
+   100M where the tier below is 20–25M). A wide 0.1–10× band brought
+   half back but let lowball cells in. Owner's call: no band for a
+   listing priced per `unit` — the cell's median sheds outliers, and
+   a lone listing shows as it is under the thin glyph. A lot divided
+   by its count keeps 0.25–4×. Cost: a lot filed under `unit` is no
+   longer caught where it is the cell's only listing.
 3. **Wishlist, org trade and the trade launcher** pick the new
    estimates up through the shared resolver. Let them (plan), or hold
    piece rows back from every view but the Trade market view until
