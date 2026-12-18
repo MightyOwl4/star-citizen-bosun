@@ -24,6 +24,20 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.29.1',
+    date: '2026-12-18',
+    sections: [
+      {
+        heading: 'Logbook · Wealth monitor',
+        items: [
+          'The 7- and 30-day views draw finer candles: an hour each on 7 days, six hours each on 30. Seven daily candles said little; now a week shows how each session went.',
+          'A finer candle is a stretch of your own clock, and each midnight is marked on the chart. A dashed stretch is time the balance did not move.',
+          'The 90-day view and the table under the chart stay by day. Estimated stretches keep their dot.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.29.0',
     date: '2026-12-17',
     title: 'Gems by the piece',

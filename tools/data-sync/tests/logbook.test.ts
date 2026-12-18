@@ -482,6 +482,54 @@ it('00113: the days before the first reading are estimated by undoing the logboo
   await expect(as('anon', null, (q) => q(`select * from logbook_balance_estimate_daily()`))).rejects.toThrow(/permission denied/);
 });
 
+it('00116: finer candles — the balance by the hour of the player’s clock, opened at the previous point, the estimate in front', async () => {
+  const base = new Date(Date.now() - 3 * 86_400_000);
+  const at = (hour: number, minute = 0, dayShift = 0) => {
+    const d = new Date(base);
+    d.setUTCDate(d.getUTCDate() + dayShift);
+    d.setUTCHours(hour, minute, 0, 0);
+    return d.toISOString();
+  };
+  // pg hands a `timestamp` back as a local Date: read its wall clock
+  const stamp = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:00`;
+  const wall = (hour: number, dayShift = 0) => `${at(hour, 0, dayShift).slice(0, 10)} ${String(hour).padStart(2, '0')}:00`;
+  const buckets = async (who: string, hours: number, days = 7) =>
+    (await as('authenticated', who, (q) => q(`select * from logbook_balance_buckets($1, $2)`, [hours, days]))).rows.map((r: any) => [
+      stamp(r.bucket), Number(r.opening), Number(r.low), Number(r.high), Number(r.closing), r.readings, r.estimated,
+    ]);
+
+  await append(ANN, [
+    ev('bkt-00000001', 'commodity_trade', at(11, 0, -1), { direction: 'sold', total: 500 }),
+    ev('bkt-00000002', 'transfer', at(11, 30, -1), { direction: 'sent', amount: 200 }),
+    ev('bkt-00000003', 'balance', at(13, 5), { balance: 1000 }),
+    ev('bkt-00000004', 'balance', at(13, 40), { balance: 1400 }),
+    ev('bkt-00000005', 'balance', at(14, 10), { balance: 700 }),
+    ev('bkt-00000006', 'balance', at(19, 0), { balance: 900 }),
+    ev('bkt-00000007', 'balance', at(9, 0, 2), { balance: 950 }),
+  ]);
+  expect(await buckets(ANN, 1)).toEqual([
+    // the estimate: 700 → 1200 → 1000, an hour of its own
+    [wall(11, -1), 700, 700, 1200, 1000, 2, true],
+    [wall(13), 1000, 1000, 1400, 1400, 2, false],
+    // opens where 13:40 left it, not at its own first reading
+    [wall(14), 1400, 700, 1400, 700, 1, false],
+    [wall(19), 700, 700, 900, 900, 1, false],
+    [wall(9, 2), 900, 900, 950, 950, 1, false],
+  ]);
+  // six-hour buckets start at midnight: 13:00–14:59 share 12:00, 19:00 is 18:00
+  expect((await buckets(ANN, 6)).slice(1, 3)).toEqual([
+    [wall(12), 1000, 700, 1400, 700, 3, false],
+    [wall(18), 700, 700, 900, 900, 1, false],
+  ]);
+  // only the days asked for (and one of margin)
+  expect((await buckets(ANN, 1, 1)).map((b) => b[0])).toEqual([wall(9, 2)]);
+  // a bucket that does not divide the day is nothing; nobody reads another's; anon is refused
+  expect(await buckets(ANN, 5)).toEqual([]);
+  expect(await buckets(BOB, 1)).toEqual([]);
+  await expect(as('anon', null, (q) => q(`select * from logbook_balance_buckets(1, 7)`))).rejects.toThrow(/permission denied/);
+});
+
 it('00114: playtime is the time in the universe; sessions from before the app marked it count whole', async () => {
   const base = new Date(Date.now() - 5 * 86_400_000);
   const at = (hour: number, minute = 0, dayShift = 0) => {
