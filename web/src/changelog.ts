@@ -24,6 +24,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.29.2',
+    date: '2026-12-18',
+    sections: [
+      {
+        heading: 'A notice for the next day or two',
+        items: [
+          'Bosun is being prepared for its 1.0 release and for opening its code. While that is under way a notice stands across the top of the site: things could be bumpy for a day or two. Your data is not affected.',
+          'The desktop app download is paused for those days. The Capture page says so where the download button was, and the button comes back when the move is done.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.29.1',
     date: '2026-12-18',
     sections: [

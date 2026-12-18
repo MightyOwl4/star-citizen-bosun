@@ -1,4 +1,5 @@
 import { ReticleIcon } from '@/components/Icons/Icons';
+import { MAINTENANCE } from '@/lib/maintenance';
 import styles from './CapturePage.module.scss';
 
 /**
@@ -7,6 +8,23 @@ import styles from './CapturePage.module.scss';
  * download again with its fine print at the end.
  */
 const RELEASES = 'https://github.com/MightyOwl4/bosun-releases/releases/latest';
+
+/** The download button — or, while the project is being moved (066),
+ *  a line saying it is paused: the place it leads to is closed then. */
+function Download() {
+  if (MAINTENANCE?.downloadsPaused) {
+    return (
+      <span className={styles.downloadPaused}>
+        Download paused while Bosun moves to 1.0 &mdash; back in a day or two
+      </span>
+    );
+  }
+  return (
+    <a className={styles.download} href={RELEASES} target="_blank" rel="noreferrer">
+      Download for Windows
+    </a>
+  );
+}
 export function CapturePage() {
   return (
     <article className={styles.page}>
@@ -24,9 +42,7 @@ export function CapturePage() {
       </p>
 
       <p className={styles.cta}>
-        <a className={styles.download} href={RELEASES} target="_blank" rel="noreferrer">
-          Download for Windows
-        </a>
+        <Download />
         <span className={styles.ctaNote}>
           Free, early build, unsigned &mdash;{' '}
           <a href="#get-it">what to expect when you run it</a>.
@@ -372,9 +388,7 @@ export function CapturePage() {
 
       <h2 id="get-it">Get it</h2>
       <p>
-        <a className={styles.download} href={RELEASES} target="_blank" rel="noreferrer">
-          Download for Windows
-        </a>
+        <Download />
       </p>
       <p>
         Early build, and unsigned — Windows SmartScreen will raise an
@@ -392,15 +406,20 @@ export function CapturePage() {
           rel="noreferrer"
         >
           support Discord
-        </a>{' '}
-        or the{' '}
-        <a
-          href="https://github.com/MightyOwl4/bosun-releases/issues"
-          target="_blank"
-          rel="noreferrer"
-        >
-          issue tracker
         </a>
+        {!MAINTENANCE?.downloadsPaused && (
+          <>
+            {' '}
+            or the{' '}
+            <a
+              href="https://github.com/MightyOwl4/bosun-releases/issues"
+              target="_blank"
+              rel="noreferrer"
+            >
+              issue tracker
+            </a>
+          </>
+        )}
         .
       </p>
     </article>

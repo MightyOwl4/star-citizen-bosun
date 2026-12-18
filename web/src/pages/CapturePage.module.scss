@@ -140,3 +140,14 @@
   color: var(--text-secondary);
   margin-top: calc(-1 * var(--space-2));
 }
+
+// stands where the download button does while the download place is
+// closed (lib/maintenance): reads as a notice, not as something to press
+.downloadPaused {
+  display: inline-block;
+  padding: var(--space-2) var(--space-3);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-1);
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+}
