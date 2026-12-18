@@ -1,8 +1,32 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import type { Maintenance } from '@/lib/maintenance';
 import { CapturePage } from '@/pages/CapturePage';
 
+// the page as it normally is; one test below switches the move's notice on
+const move = vi.hoisted(() => ({ now: null as Maintenance | null }));
+vi.mock('@/lib/maintenance', () => ({
+  get MAINTENANCE() {
+    return move.now;
+  },
+}));
+
 describe('CapturePage', () => {
+  beforeEach(() => {
+    move.now = null;
+  });
+
+  it('while the project is being moved, says the download is paused and links to no closed place', () => {
+    move.now = { note: 'moving', downloadsPaused: true };
+    render(<CapturePage />);
+    expect(screen.queryByRole('link', { name: /download for windows/i })).toBeNull();
+    expect(screen.getAllByText(/download paused while bosun moves to 1\.0/i)).toHaveLength(2);
+    expect(screen.queryByRole('link', { name: /issue tracker/i })).toBeNull();
+    expect(document.querySelector('a[href*="bosun-releases"]')).toBeNull();
+    // the way to reach us stays
+    expect(screen.getByRole('link', { name: /support discord/i })).toBeInTheDocument();
+  });
+
   it('documents the vision helper as experimental with its setup steps', () => {
     render(<CapturePage />);
     expect(screen.getByRole('heading', { name: /vision helper/i })).toBeInTheDocument();

@@ -1,7 +1,6 @@
 # Web app — architecture & conventions
 
-**All code follows these
-rules from day one.**
+**All code follows these rules from day one.**
 
 Stack: **Vite** · **React 19 + React Router v7** (declarative mode, imports
 from `react-router`) · **TypeScript (strict)** · **TanStack Query v5** for
