@@ -36,6 +36,10 @@ export interface MarketState {
 }
 
 export const SNAPSHOT_WINDOW_DAYS = 45;
+export interface RecomputeScope {
+  commodityUuids: string[];
+  since: string;
+}
 const OBSERVATION_WINDOW_DAYS = 60;
 
 export async function loadMarketState(
@@ -184,7 +188,7 @@ export async function writeMarketDay(
   },
   /** the daily-stats window is recomputed from the loaded snapshots —
    * replace it for these materials so a reclassified day disappears */
-  recompute?: { commodityUuids: string[]; since: string },
+  recompute?: RecomputeScope | RecomputeScope[],
 ): Promise<MarketWriteCounts> {
   const client = await pool.connect();
   try {
@@ -249,10 +253,10 @@ export async function writeMarketDay(
         s.live_listings, s.sold_out_share, s.lot_priced_share, s.patch_spanning, s.flagged_auto,
         s.flagged_manual, s.note, today, s.stale_listings]),
     );
-    if (recompute) {
+    for (const scope of recompute ? [recompute].flat() : []) {
       await client.query(
         'delete from market_daily_stats where commodity_uuid = any($1) and seen_on >= $2',
-        [recompute.commodityUuids, recompute.since],
+        [scope.commodityUuids, scope.since],
       );
     }
     await batch(

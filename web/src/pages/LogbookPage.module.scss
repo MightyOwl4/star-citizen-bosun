@@ -214,3 +214,14 @@
 .words {
   overflow-wrap: anywhere;
 }
+
+// the Wealth plot while its finer candles load: the chart's own box, so nothing jumps
+.chartWait {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 760 / 300;
+
+  > * {
+    padding: 0;
+  }
+}

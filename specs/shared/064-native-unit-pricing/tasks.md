@@ -14,10 +14,11 @@
 - [x] T8 MCP: `unit_price` and `unit` in `price_estimate`, the guide
       paragraph, tests.
 - [x] T9 Migration to dev and prod, with the `_migrations` rows.
-- [ ] T10 Owner: web release and MCP deploy.
-- [ ] T11 Owner: dry run on prod, read the before/after:
+- [x] T10 Owner: web release and MCP deploy. (web 0.29.0 and the worker, 2026-12-17)
+- [x] T11 Owner: dry run on prod, read the before/after:
       `npm run sync:market -- --dry-run` with the hosted
       `DATABASE_URL` and `UEX_API_TOKEN`.
-- [ ] T12 Owner: `--recompute-history` once on prod; check the
+- [x] T12 Owner: `--recompute-history` once on prod (2026-12-17, piece
+      goods only — see the plan); check the
       spec's "Done when".
 - [ ] T13 Later migration: drop `market_price_estimates.price_per_scu`.

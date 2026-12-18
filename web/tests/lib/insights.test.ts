@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import {
   BUNDLE_KEY,
   OTHER_KEY,
+  bucketSeries,
   chainDays,
   dailySeries,
   dayMs,
@@ -160,4 +161,30 @@ it('estimated days go in front of the read ones and stop where readings begin', 
   // no reading, no anchor: nothing is shown
   expect(mergeEstimated([], [d('2026-12-10', 400, 600)])).toEqual([]);
   expect(mergeEstimated(read, [])).toEqual(read);
+});
+
+it('finer candles: a slot per bucket up to now; before the first one the balance sits at the carry, or the series starts there', () => {
+  const H = 3_600_000;
+  const t = (iso: string) => new Date(`${iso}:00Z`).getTime();
+  const b = (iso: string, opening: number, closing: number) => ({
+    ms: t(iso), opening, low: Math.min(opening, closing), high: Math.max(opening, closing), closing, readings: 1,
+  });
+  const buckets = [b('2026-12-17T08:00', 1, 2), b('2026-12-18T10:00', 100, 300), b('2026-12-18T12:00', 300, 250)];
+  const o = { step: H, end: t('2026-12-18T13:40'), slots: 6 };
+  // 08:00 … 13:00; the bucket of the day before is outside the window
+  expect(bucketSeries(buckets, { ...o, carry: 100 }).map((s) => [new Date(s.ms).getUTCHours(), s.closing, s.played !== null])).toEqual([
+    [8, 100, false],
+    [9, 100, false],
+    [10, 300, true],
+    [11, 300, false],
+    [12, 250, true],
+    [13, 250, false],
+  ]);
+  // the readings begin inside the window: nothing is drawn before them
+  expect(bucketSeries(buckets, { ...o, carry: null }).map((s) => new Date(s.ms).getUTCHours())).toEqual([10, 11, 12, 13]);
+  // nothing moved in the window: flat at the carry, or nothing at all
+  expect(bucketSeries([], { ...o, carry: 70 }).map((s) => s.closing)).toEqual([70, 70, 70, 70, 70, 70]);
+  expect(bucketSeries([], { ...o, carry: null })).toEqual([]);
+  // six-hour buckets end in the one now falls in
+  expect(bucketSeries([], { step: 6 * H, end: t('2026-12-18T13:40'), slots: 2, carry: 5 }).map((s) => new Date(s.ms).getUTCHours())).toEqual([6, 12]);
 });

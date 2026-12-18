@@ -192,13 +192,47 @@ export function chainDays(days: readonly BalanceDay[]): BalanceDay[] {
   });
 }
 
+/** What a candle draws: a day's, or a finer bucket's (00116). */
+export type Candle = Omit<BalanceDay, 'day'>;
+
 export interface SeriesDay {
-  /** UTC midnight of the day */
+  /** the slot's start: UTC midnight of the day, or a bucket's wall clock stamped as UTC */
   ms: number;
-  /** the balance the day ended on — carried over on a day without readings */
+  /** the balance the slot ended on — carried over on one without readings */
   closing: number;
-  /** the day's own readings; null = nothing was read (not played) */
-  played: BalanceDay | null;
+  /** the slot's own readings; null = nothing was read (not played) */
+  played: Candle | null;
+}
+
+export interface BalanceBucket extends Candle {
+  /** the bucket's start on the player's clock, stamped as UTC */
+  ms: number;
+}
+
+/**
+ * One slot per bucket for the `slots` buckets that end at `end`. The
+ * buckets already open at the previous point's balance, so the stretch
+ * before the first one sits at `carry` — or is left out when `carry`
+ * is null (the readings begin inside the window: nothing came before).
+ */
+export function bucketSeries(
+  buckets: readonly BalanceBucket[],
+  o: { step: number; end: number; slots: number; carry: number | null },
+): SeriesDay[] {
+  const last = Math.floor(o.end / o.step) * o.step;
+  const start = last - (o.slots - 1) * o.step;
+  const inside = buckets.filter((b) => b.ms >= start && b.ms <= last);
+  const by = new Map(inside.map((b) => [b.ms, b]));
+  const from = o.carry !== null ? start : inside.length > 0 ? inside[0].ms : null;
+  if (from === null) return [];
+  const out: SeriesDay[] = [];
+  let closing = o.carry ?? inside[0].opening;
+  for (let ms = from; ms <= last; ms += o.step) {
+    const played = by.get(ms) ?? null;
+    if (played) closing = played.closing;
+    out.push({ ms, closing, played });
+  }
+  return out;
 }
 
 /**

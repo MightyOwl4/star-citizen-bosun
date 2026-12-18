@@ -28,6 +28,13 @@ event kind or a desktop release.
    days not played), 7, 30 or 90 days at a time. The balance comes from the game's telemetry only, so the graph
    starts the day telemetry was first read; imported past sessions
    carry no balance.
+   The shorter views draw finer candles (owner, 2026-12-18: seven
+   daily candles are underwhelming): an hour each on 7 days, six
+   hours on 30; 90 days stays daily. A finer candle is a stretch of
+   the player's CLOCK (buckets from local midnight), not of the
+   session's day — an hour is an hour — and the x axis is marked at
+   midnights. The estimate (061) is drawn the same way, dot and all.
+   The table under the chart stays by day.
 2. **Most loved ship** — ships by how many times they were boarded: a
    pie of the top ships (the rest as "Other") and a table of all of
    them. A ride in someone else's ship counts; the owner is not shown.

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { localDay, shouldSaveTimeZone } from '@/lib/timezone';
+import { localDay, localStamp, shouldSaveTimeZone } from '@/lib/timezone';
 import { backendEmpty } from '@/lib/settingsRecord';
 
 const base = { saved: null, browser: 'Europe/Sofia', signIn: '2026-12-14T10:00:00Z', seenSignIn: null };
@@ -31,4 +31,12 @@ it('an account holding only the time zone still counts as empty for the settings
   expect(backendEmpty({})).toBe(true);
   expect(backendEmpty({ timezone: 'Europe/Sofia' })).toBe(true);
   expect(backendEmpty({ timezone: 'Europe/Sofia', theme: 'dune' })).toBe(false);
+});
+
+it('the zone’s wall clock, stamped as UTC; an unknown zone is UTC itself', () => {
+  const lateUtc = new Date('2026-12-14T23:30:15Z').getTime();
+  expect(new Date(localStamp('Europe/Sofia', lateUtc)).toISOString()).toBe('2026-12-15T01:30:15.000Z');
+  expect(new Date(localStamp('America/Los_Angeles', lateUtc)).toISOString()).toBe('2026-12-14T15:30:15.000Z');
+  expect(localStamp(null, lateUtc)).toBe(lateUtc - (lateUtc % 1000));
+  expect(localStamp('Mars/Olympus', lateUtc)).toBe(lateUtc);
 });

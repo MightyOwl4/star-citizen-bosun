@@ -10,9 +10,10 @@ import { useGameVersion } from '@/app/gameVersion';
 import { BalanceChart } from '@/components/Charts/BalanceChart';
 import { PlaytimeChart } from '@/components/Charts/PlaytimeChart';
 import { PieChart } from '@/components/Charts/PieChart';
+import { Loading } from '@/components/Loading/Loading';
 import { Segmented } from '@/components/Segmented/Segmented';
 import { useItems, useMaterials } from '@/lib/api/crafting';
-import { useBalanceDaily, usePlaceCounts, usePlaytimeDaily, useRefinedYields, useShipCounts } from '@/lib/api/insights';
+import { useBalanceBuckets, useBalanceDaily, usePlaceCounts, usePlaytimeDaily, useRefinedYields, useShipCounts } from '@/lib/api/insights';
 import { useSavedTimeZone } from '@/lib/api/timezone';
 import { useLogbookState, usePlaceNames } from '@/lib/api/logbook';
 import { useTrades } from '@/lib/api/trade';
@@ -30,7 +31,7 @@ import {
   type Slice,
 } from '@/lib/insights';
 import { LOGBOOK_DAYS, exactBalance, formatBalance, placeName } from '@/lib/logbook';
-import { localDay } from '@/lib/timezone';
+import { localDay, localStamp } from '@/lib/timezone';
 import styles from './LogbookPage.module.scss';
 
 const int = (n: number): string => Math.round(n).toLocaleString('en-US');
@@ -48,6 +49,13 @@ const SPANS = [
   { value: '30', label: '30 d' },
   { value: '90', label: '90 d' },
 ] as const;
+
+/**
+ * How long a Wealth candle is at each span, in hours of the player's
+ * clock; null = a day (the player's day, 060). Finer on the short
+ * spans, where a candle per day leaves the plot nearly empty.
+ */
+const CANDLE_HOURS: Record<(typeof SPANS)[number]['value'], number | null> = { '7': 1, '30': 6, '90': null };
 
 /** The logbook was never sent anything: say where it starts. */
 export function LogbookOff() {
@@ -99,6 +107,12 @@ export function WealthTab() {
   const newestFirst = useMemo(() => [...(days ?? [])].reverse(), [days]);
   const [span, setSpan] = useState<(typeof SPANS)[number]['value']>('90');
   const { zone, today } = useToday();
+  const hours = CANDLE_HOURS[span];
+  // while the finer candles are on their way the plot waits (a daily
+  // chart flashing by first reads as a glitch); if they fail, the daily ones stand in
+  const { data: buckets, isPending: bucketsPending } = useBalanceBuckets(hours, Number(span));
+  const waiting = hours !== null && bucketsPending;
+  const fine = hours !== null && buckets ? { hours, buckets, now: localStamp(zone) } : undefined;
 
   const body = () => {
     if (isPending || statePending) return <p className={styles.hint}>loading…</p>;
@@ -142,15 +156,27 @@ export function WealthTab() {
             <dd title={exactBalance(low)}>{formatBalance(low)}</dd>
           </div>
         </dl>
-        <BalanceChart days={days} span={Number(span)} today={today} />
+        {waiting ? (
+          <div className={styles.chartWait}>
+            <Loading label="loading candles …" />
+          </div>
+        ) : (
+          <BalanceChart days={days} span={Number(span)} today={today} fine={fine} />
+        )}
         {days.some((d) => d.estimated) && (
           <p className={styles.hint}>
             <span className={styles.estDot} aria-hidden="true">
               ●
             </span>
-            A dot under a day marks an estimate. Before the first reading the balance is worked back from
+            A dot under a candle marks an estimate. Before the first reading the balance is worked back from
             what your logbook saw move — purchases, commodity trades, aUEC sent and received. Mission
             payouts, fees and fines are not in the log, so it drifts the further back it goes.
+          </p>
+        )}
+        {fine && (
+          <p className={styles.hint}>
+            On {span} days a candle is {fine.hours === 1 ? 'an hour' : `${fine.hours} hours`} of your clock, and a dashed
+            stretch is time the balance did not move. The table stays by day.
           </p>
         )}
         <DayNote zone={zone} />
@@ -204,7 +230,8 @@ export function WealthTab() {
         <>
           Your aUEC balance over the logbook&rsquo;s {LOGBOOK_DAYS} days: a candle per day you played —
           the body runs from the day&rsquo;s opening to its closing balance, the wick from its low to its high;
-          hollow green ended higher, filled red ended lower. A dashed stretch is days you did not play. The balance is read from
+          hollow green ended higher, filled red ended lower. A dashed stretch is days you did not play. The 7- and
+          30-day views draw finer candles: an hour and six hours. The balance is read from
           the game&rsquo;s telemetry, which old logs do not carry: the days before the first reading are
           estimated from what your logbook saw move, and marked with a dot.
         </>

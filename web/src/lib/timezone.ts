@@ -36,6 +36,30 @@ export function shouldSaveTimeZone(o: {
   return o.signIn !== null && o.signIn !== o.seenSignIn;
 }
 
+/**
+ * The wall clock in a zone, stamped as if it were UTC — the time axis
+ * of a chart drawn on the player's clock. UTC when the zone is unknown.
+ */
+export function localStamp(zone: string | null, now: number = Date.now()): number {
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: zone ?? 'UTC',
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    }).formatToParts(now);
+    const n = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+    const ms = Date.UTC(n('year'), n('month') - 1, n('day'), n('hour'), n('minute'), n('second'));
+    return Number.isFinite(ms) ? ms : now;
+  } catch {
+    return now;
+  }
+}
+
 /** Today's date in a zone, YYYY-MM-DD; UTC when the zone is unknown. */
 export function localDay(zone: string | null, now: number = Date.now()): string {
   try {

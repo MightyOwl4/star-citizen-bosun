@@ -7,6 +7,9 @@ import { LogbookPage } from '@/pages/LogbookPage';
 const state = vi.hoisted(() => ({
   row: null as Record<string, unknown> | null,
   days: [] as Array<Record<string, unknown>>,
+  buckets: [] as Array<Record<string, unknown>>,
+  bucketsAsked: [] as Array<[number | null, number]>,
+  bucketsPending: false,
   ships: [] as Array<Record<string, unknown>>,
   places: [] as Array<Record<string, unknown>>,
   yields: [] as Array<Record<string, unknown>>,
@@ -24,6 +27,10 @@ vi.mock('@/lib/api/logbook', () => ({
 }));
 vi.mock('@/lib/api/insights', () => ({
   useBalanceDaily: () => ({ data: state.days, isPending: false, error: null }),
+  useBalanceBuckets: (hours: number | null, days: number) => {
+    state.bucketsAsked.push([hours, days]);
+    return { data: hours === null || state.bucketsPending ? undefined : state.buckets, isPending: hours === null || state.bucketsPending };
+  },
   useShipCounts: () => ({ data: state.ships, isPending: false, error: null }),
   usePlaytimeDaily: () => ({ data: state.play, isPending: false, error: null }),
   usePlaceCounts: () => ({ data: state.places, isPending: false, error: null }),
@@ -47,6 +54,9 @@ const SOME_STATE = { location_code: 'RR_P6_LEO', balance: 700 };
 beforeEach(() => {
   state.row = null;
   state.days = [];
+  state.buckets = [];
+  state.bucketsAsked = [];
+  state.bucketsPending = false;
   state.ships = [];
   state.places = [];
   state.yields = [];
@@ -94,6 +104,51 @@ it('wealth: a logbook without a balance points at the game’s telemetry', () =>
   expect(screen.queryByText('The logbook is not on.')).not.toBeInTheDocument();
 });
 
+it('wealth: 7 and 30 days draw finer candles — an hour, six hours — and the table stays by day', async () => {
+  state.row = SOME_STATE;
+  const now = Date.now();
+  const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+  state.days = [
+    { day: iso(now - 40 * 86_400_000), opening: 500, low: 400, high: 900, closing: 800, readings: 4 },
+    { day: iso(now - 86_400_000), opening: 800, low: 700, high: 800, closing: 700, readings: 2 },
+  ];
+  const hour = Math.floor(now / 3_600_000) * 3_600_000;
+  state.buckets = [
+    { ms: hour - 26 * 3_600_000, opening: 800, low: 750, high: 800, closing: 750, readings: 1 },
+    { ms: hour - 25 * 3_600_000, opening: 750, low: 700, high: 750, closing: 700, readings: 1, estimated: true },
+  ];
+  const { container } = show('wealth');
+  expect(state.bucketsAsked.at(-1)).toEqual([null, 90]);
+  expect(container.querySelectorAll('[class*="candleBody"]')).toHaveLength(2);
+
+  await userEvent.click(screen.getByRole('button', { name: '7 d' }));
+  expect(state.bucketsAsked.at(-1)).toEqual([1, 7]);
+  expect(screen.getByRole('img', { name: 'aUEC balance, 1-hour candles' })).toBeInTheDocument();
+  expect(container.querySelectorAll('[class*="candleBody"]')).toHaveLength(2);
+  // the readings are older than the window: every hour of the seven days has its slot
+  expect(container.querySelectorAll('[class*="idle"]')).toHaveLength(7 * 24 - 2);
+  expect(container.querySelectorAll('[data-estimated]')).toHaveLength(1);
+  expect(container.querySelectorAll('[data-midnight]')).toHaveLength(7);
+  expect(screen.getByText(/a candle is an hour of your clock/)).toBeInTheDocument();
+  expect(screen.getAllByRole('row').slice(1)).toHaveLength(2);
+
+  await userEvent.click(screen.getByRole('button', { name: '30 d' }));
+  expect(state.bucketsAsked.at(-1)).toEqual([6, 30]);
+  expect(screen.getByRole('img', { name: 'aUEC balance, 6-hour candles' })).toBeInTheDocument();
+});
+
+it('wealth: while the finer candles load the plot waits — no daily chart flashes by; 90 days never waits', async () => {
+  state.row = SOME_STATE;
+  state.days = [{ day: '2026-12-12', opening: 500, low: 400, high: 900, closing: 800, readings: 4 }];
+  state.bucketsPending = true;
+  show('wealth');
+  expect(screen.getByRole('img', { name: 'aUEC balance, daily candles' })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: '7 d' }));
+  expect(screen.queryByRole('img')).not.toBeInTheDocument();
+  expect(screen.getByRole('status')).toHaveTextContent('loading candles');
+  expect(screen.getByRole('table')).toBeInTheDocument();
+});
+
 it('wealth: draws the days, the change since the first, and a table newest first', () => {
   state.row = SOME_STATE;
   state.days = [
@@ -128,7 +183,7 @@ it('wealth: an estimated day is marked under the chart and in the table', () => 
   ];
   const { container } = show('wealth');
   expect(container.querySelectorAll('[data-estimated]')).toHaveLength(1);
-  expect(screen.getByText(/A dot under a day marks an estimate/)).toBeInTheDocument();
+  expect(screen.getByText(/A dot under a candle marks an estimate/)).toBeInTheDocument();
   const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
   expect(rows.map((r) => within(r).getAllByRole('cell')[0].textContent)).toEqual(['2026-12-13', '2026-12-12estimated']);
 });

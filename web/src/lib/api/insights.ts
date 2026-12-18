@@ -8,7 +8,7 @@ import { supabase } from '@/lib/supabase/client';
 import { fetchAllPages } from '@/lib/api/paging';
 import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
-import { chainDays, mergeEstimated, type BalanceDay, type PlayDay, type YieldLike } from '@/lib/insights';
+import { chainDays, mergeEstimated, type BalanceBucket, type BalanceDay, type PlayDay, type YieldLike } from '@/lib/insights';
 import type { LogbookEvent } from '@/lib/api/logbook';
 import type { LogbookKind } from '@/lib/logbook';
 
@@ -56,6 +56,33 @@ export function useBalanceDaily() {
           estimated.map((r) => day(r, 'movements')),
         ),
       );
+    },
+  });
+}
+
+/**
+ * The balance in candles of `hours` on the player's clock over the
+ * last `days` days (00116) — the estimate included, each bucket
+ * already opened at the previous point. `hours` null = not asked for.
+ */
+export function useBalanceBuckets(hours: number | null, days: number) {
+  const userId = currentUserId();
+  return useQuery({
+    queryKey: [...queryKeys.logbookInsight(userId, 'balance'), 'buckets', hours, days],
+    enabled: hours !== null,
+    queryFn: async (): Promise<BalanceBucket[]> => {
+      const { data, error } = await supabase.rpc('logbook_balance_buckets', { p_hours: hours, p_days: days });
+      if (error) throw new Error(error.message);
+      return ((data ?? []) as Array<Record<string, unknown>>).map((r) => ({
+        // a zone-less wall clock ("2026-12-16T18:00:00"): stamped as UTC
+        ms: new Date(`${String(r.bucket).slice(0, 19)}Z`).getTime(),
+        opening: Number(r.opening),
+        low: Number(r.low),
+        high: Number(r.high),
+        closing: Number(r.closing),
+        readings: Number(r.readings),
+        estimated: r.estimated === true,
+      }));
     },
   });
 }
