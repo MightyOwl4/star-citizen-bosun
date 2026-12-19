@@ -220,7 +220,7 @@ both end up as "1 unit" with the fractional SCU in free text.
 ### 3e. Cross-tagged crafted equipment
 
 Listings for crafted gear tagged to the material they were made from
-(a "<armor set> 853 Taranite" under Taranite).
+(a "Heavy Armor Set 853 Taranite" under Taranite).
 
 - **Structural signal first**: `id_category != 36` (Commodities). The
   Geist set is in *Sets*; 1 of 100 Iron rows is `id_category=1`. Drop.
