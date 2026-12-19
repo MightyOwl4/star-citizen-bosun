@@ -249,6 +249,20 @@ promises and is not yet true or not yet built:
   Checked: only the project's and GitHub's identities on the three
   branches, no secret file tracked or in history, no workflow trigger
   that hands secrets to a fork, a read-only default workflow token.
+- [x] T39b **Public since 2026-12-19** (the owner's switch). On, read
+  back through the API: private vulnerability reporting, secret
+  scanning with push protection, Dependabot alerts. First CodeQL run
+  on `main`: 12 findings, no secret-scanning or Dependabot alert. Two
+  were real and are fixed on `dev` — the backup job named its secret
+  through the matrix, which hands a job every secret (now named one by
+  one, a missing one stays empty); the release-notes script stripped
+  HTML comments in one pass. Ten are not defects here and wait for the
+  owner's word to be dismissed with their reason: eight "no rate
+  limiting" on the admin console (local only, never deployed), one in
+  a test file, one on the script whose purpose is to post release
+  notes to the project's own Discord webhook. **Open:** the rulesets
+  and environment reviewers (T39), fork pull requests need approval
+  only from first-time contributors (the default).
 - [ ] T39 On going public, before announcing: `docs/github-rulesets.md`
   sections 1 to 4 (tag rule, branch rules, environment reviewers,
   secrets behind environments). GitHub refuses them on a private
