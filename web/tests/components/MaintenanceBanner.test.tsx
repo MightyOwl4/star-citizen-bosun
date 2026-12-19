@@ -21,6 +21,12 @@ describe('MaintenanceBanner', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Preparing for 1.0 — bumpy for a day or two.');
   });
 
+  it('is nothing when only the download is still paused', () => {
+    move.now = { note: null, downloadsPaused: true };
+    const { container } = render(<MaintenanceBanner />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it('is nothing at all once the move is over', () => {
     const { container } = render(<MaintenanceBanner />);
     expect(container).toBeEmptyDOMElement();

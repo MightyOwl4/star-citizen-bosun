@@ -7,7 +7,7 @@ import { MAINTENANCE } from '@/lib/maintenance';
 import styles from './MaintenanceBanner.module.scss';
 
 export function MaintenanceBanner() {
-  if (!MAINTENANCE) return null;
+  if (!MAINTENANCE?.note) return null;
   return (
     <div className={styles.banner} role="status">
       <span className={styles.mark} aria-hidden="true">

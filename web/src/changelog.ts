@@ -24,6 +24,20 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.30.1',
+    date: '2026-12-19',
+    sections: [
+      {
+        heading: 'The move',
+        items: [
+          'Bosun has moved to its new home on the way to 1.0, and the notice at the top of the page is gone. Your data was not touched.',
+          'The desktop app download stays paused a little longer. It returns with the 1.0 release. An installed app is not affected by the move.',
+          'The Capture page sends rough edges to the support Discord only. The issue tracker it also named is closed.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.30.0',
     date: '2026-12-19',
     title: 'Your handle',
