@@ -1,0 +1,56 @@
+/* Bosun's palette on Starlight's variables. The values are the web
+   app's (web/src/styles/tokens.scss): Nightshade for the dark scheme,
+   Sand for the light one. Brand constants: Sand Tan #e1b382 · Sand
+   Shadow #c89666 · Night Blue #2d545e · Night Shadow #12343b ·
+   Leather #967253 · Umber Ink #382a1f. */
+
+:root {
+  --sl-font: 'Barlow', 'Segoe UI', system-ui, sans-serif;
+  --sl-font-mono: 'IBM Plex Mono', 'Cascadia Mono', ui-monospace, monospace;
+  --bosun-font-display: 'Michroma', 'Barlow', system-ui, sans-serif;
+
+  /* Nightshade — petrol surfaces, sand accents */
+  --sl-color-accent-low: #3d4a3f; /* sand sunk into night shadow: fills behind accent text */
+  --sl-color-accent: #c89666;
+  --sl-color-accent-high: #e1b382;
+  --sl-color-white: #f3e6cd;
+  --sl-color-gray-1: #ece1c8;
+  --sl-color-gray-2: #cfc3a8;
+  --sl-color-gray-3: #b7ab90;
+  --sl-color-gray-4: #5f8590;
+  --sl-color-gray-5: #33606c;
+  --sl-color-gray-6: #1a444f;
+  --sl-color-black: #12343b;
+}
+
+:root[data-theme='light'] {
+  /* Sand — warm ink on cream; no blue in it */
+  --sl-color-accent-low: #f0d9b8;
+  --sl-color-accent: #7a5f45;
+  --sl-color-accent-high: #382a1f;
+  --sl-color-white: #382a1f;
+  --sl-color-gray-1: #4b3829;
+  --sl-color-gray-2: #54402f;
+  --sl-color-gray-3: #7a5f45;
+  --sl-color-gray-4: #967253;
+  --sl-color-gray-5: #c89666;
+  --sl-color-gray-6: #e4bb8f;
+  --sl-color-gray-7: #f3e6cd;
+  --sl-color-black: #ece1c8;
+}
+
+/* The display face, as in the app: the site's name and page titles only */
+.site-title,
+h1#_top,
+.hero h1 {
+  font-family: var(--bosun-font-display);
+  letter-spacing: 0.02em;
+}
+
+.site-title {
+  font-size: var(--sl-text-lg);
+}
+
+h1#_top {
+  font-size: var(--sl-text-3xl);
+}

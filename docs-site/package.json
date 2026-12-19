@@ -1,0 +1,22 @@
+{
+  "name": "@bosun/docs-site",
+  "private": true,
+  "version": "0.0.1",
+  "description": "The documentation site of SC Bosun (docs.sc-bosun.space): guides and reference pages for players.",
+  "license": "CC-BY-SA-4.0",
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "^0.43.3",
+    "@fontsource/barlow": "^5.3.0",
+    "@fontsource/ibm-plex-mono": "^5.3.0",
+    "@fontsource/michroma": "^5.3.0",
+    "astro": "^7.3.6",
+    "sharp": "^0.35.3"
+  }
+}

@@ -19,7 +19,8 @@ mining → refinery → storage → transfer:
   Dev server: `docker compose up` at the REPO ROOT (the consolidated
   stack: nginx-proxy with a self-signed cert fronts everything —
   web at https://bosun.localhost, admin at
-  https://admin.bosun.localhost; `certs/generate.sh` once per clone);
+  https://admin.bosun.localhost, the documentation at
+  https://docs.bosun.localhost; `certs/generate.sh` once per clone);
   tests: `docker compose run --rm web npm run test:run` at the root.
 - `shared/` — contracts both apps depend on: ledger schema, closed
   vocabularies (ores, refineries, methods), sync/API contract.
@@ -46,6 +47,13 @@ mining → refinery → storage → transfer:
   design — it runs with the owner's connection strings (admin/.env)
   and is never deployed. Part of the root compose stack:
   https://admin.bosun.localhost (proxy binds 127.0.0.1 only).
+- `docs-site/` — the players' documentation (docs.sc-bosun.space;
+  Astro Starlight, Markdown under `src/content/docs/`): **guides**, one
+  per job a player does, kept lean, and **reference** pages, one per
+  screen, option and switch, which the guides and the app's help
+  buttons link to. Part of the root compose stack:
+  https://docs.bosun.localhost. A screen or option that changes takes
+  its reference page with it. Not to be confused with `docs/`.
 - `docs/` — research and feasibility notes, runbooks, security audits;
   `docs/design-mocks/` holds the brand/design artifacts (palette.html —
   the four official themes, logo-prototypes.html).

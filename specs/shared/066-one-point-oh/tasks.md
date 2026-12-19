@@ -259,11 +259,20 @@ promises and is not yet true or not yet built:
   list, with one measurement: the stream with the game's option on
   and the old variable removed. No desktop release before 1.0
   (owner): tried as a development build.
-- [ ] T50 The documentation site (part 6), first step: a wireframe —
+- [x] T50 The documentation site (part 6), first step: a wireframe —
   the page tree with titles and placeholder text — served by the
-  root compose stack at https://docs.bosun.localhost. Guides lead
-  (Welcome, then one topic per job), reference pages hold every
-  option and switch and are linked where a guide mentions one.
+  root compose stack at https://docs.bosun.localhost (2026-12-19).
+  `docs-site/`, Astro Starlight (VitePress's stable line was a year
+  and a half without a release), Bosun's palette and fonts, 94
+  pages: a Welcome page, 25 guides in eight groups, 58 reference
+  pages (words, web screens, web settings, one page per desktop
+  option, desktop windows), privacy and help. The built site calls
+  no outside host. **Waits for the owner's taste**: the tree, the
+  titles, the look.
+- [ ] T50a After that: the writing, page by page, with screenshots;
+  the public host (docs.sc-bosun.space) and its deployment; the
+  "edit this page" link's wording; the help buttons in the app that
+  open a screen's reference page.
 - [ ] T51 Tested screens (part 5): deferred past 1.0; a research
   turn first, on reading the kept captures in an automated suite
   that does not run on GitHub's runners.
