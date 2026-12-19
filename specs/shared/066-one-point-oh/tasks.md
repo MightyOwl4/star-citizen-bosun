@@ -34,7 +34,9 @@ F-numbers are from `docs/security-audit-2026-12-18.md`.
       in `_migrations`, verified from the catalogue: the new rules and
       triggers are there, five production handles wait to be chosen, no
       orphaned `holding_changes`, the three public functions unchanged.
-- [ ] T09 A web release carrying the handle prompt and the stats check.
+- [x] T09 A web release carrying the handle prompt and the stats check
+  — web 0.30.0 "Your handle", 2026-12-19, the last release cut from
+  the old repository.
       **Owner's request.** 00118 may be applied before it: the web app
       that is live keeps working, and its users are simply not asked yet.
 
@@ -167,4 +169,34 @@ F-numbers are from `docs/security-audit-2026-12-18.md`.
       will be the archive's; the readme will say so, and will carry a
       commitment to users (mission, and how the telemetry terms are
       kept) — written after the rewrite, also into `CLAUDE.md`.
-- [ ] T37 The freeze and the real run (plan, stage C, steps 1 to 9).
+- [x] T37 The freeze and the real run (2026-12-19). The old repository
+  was renamed `…-archive` and stays private; a new private repository
+  took its name. The rewrite ran on a fresh clone of the frozen tips:
+  scan clean, 840 commits before and after, all three tips with the
+  same files as the old ones, the AGPL in every commit. On the owner's
+  word the three branches were pushed; the same day they were replaced
+  once, by a variant in which 19 commits of late August also carry the
+  Claude co-author line their neighbours carry (736 of 743 non-merge
+  commits carry it; the other seven are the owner's own and the release
+  job's stamp). Commit ids quoted in specs, docs and notes written
+  before this date are the archive's.
+  - Re-pointed by the owner: secrets and variables, both deploy keys
+    (`web-release` with write, the sync box's read-only one), the
+    Vercel Git link, the backup role's trust rule (the new repository
+    id), Actions off in the archive, the Actions allow-list (five
+    actions, full-length commit ids required) on the new one.
+  - Proven: the backup workflow, the test workflow under the
+    allow-list, and web 0.30.1 — the first release from the new
+    repository: `migrate`, `promote`, `announce` green, Vercel deployed
+    the new `release` tip, the banner is off.
+  - Retired: the token that published desktop builds to the downloads
+    repository, which is private now. The Capture page keeps the
+    download paused (`lib/maintenance`, `downloadsPaused`) until 1.0
+    gives it a public home (stage D).
+- [ ] T38 After the move: the readme (with the note on old commit ids)
+  and the user-commitment section, also in `CLAUDE.md` — to be worked
+  out with the owner.
+- [ ] T39 On going public, before announcing: `docs/github-rulesets.md`
+  sections 1 to 4 (tag rule, branch rules, environment reviewers,
+  secrets behind environments). GitHub refuses them on a private
+  repository on the free plan.
