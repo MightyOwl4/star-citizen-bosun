@@ -131,9 +131,9 @@ F-numbers are from `docs/security-audit-2026-12-18.md`.
       longer a test handle; the "MIT / private" and "no user data"
       statements are corrected. F-04 was no finding: the forum
       fixture's nickname has been a placeholder since its first
-      commit. Open: the release commit's name and address in
-      `web-release.yml` (which address — it must be one the host
-      knows and the owner is content to show); `-only` or `-or-later`;
+      commit. The release commit is stamped with the handle and the
+      project's own address (owner, 2026-12-19: that address
+      everywhere). Open: `-only` or `-or-later`;
       the five screenshots (question 2); the footer line (with the
       source link, at 1.0); a root readme. `docs/` (owner's review,
       2026-12-19: the mock pages moved to `docs/design-mocks/`, the
@@ -142,3 +142,23 @@ F-numbers are from `docs/security-audit-2026-12-18.md`.
       the market study, repository ids and the bucket name out of the
       backup runbook, the owner's entity ids out of the telemetry
       research, the older audit says where its open actions stand.
+
+## Stage C — the move
+
+- [x] T35 The rewrite as a script, rehearsed (2026-12-19):
+      `tools/history-rewrite/` — a throw-away copy of the three
+      branches, no tags; identities, the values list over files and
+      messages, the old licence file replaced; every object scanned
+      before and after. Second rehearsal: 835 commits, 51 files and
+      1 message changed, 1521 identities mapped, scan clean, the only
+      identities left are the project's and GitHub's, `dev`'s tree
+      identical. A sweep beyond the list found no other personal
+      address and no user folder. `main` and `release` differ until
+      the freeze puts all three on one tree. The values list is kept
+      out of git (`values.local.json`).
+- [ ] T36 Owner's calls before the real run: replacing the old
+      licence file throughout history (rehearsed with it on); the
+      five screenshots, which the rewrite must also replace in
+      history if they are blurred; ids quoted in documents will be
+      the archive's.
+- [ ] T37 The freeze and the real run (plan, stage C, steps 1 to 9).
