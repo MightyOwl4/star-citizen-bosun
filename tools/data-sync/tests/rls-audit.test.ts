@@ -121,6 +121,7 @@ const SECDEF = new Set([
   'deletion_log_account', // trigger: an account that goes is written down (00120)
   'deletion_log_share', // trigger: a share link taken down is written down (00120)
   'deletion_log_replay', // after a restore: carries the exported log out again — the owner only (00120)
+  'export_my_data', // the caller's own rows as one document, by account number, without keys (00121)
 ]);
 
 // column-scoped INSERT/UPDATE grants to authenticated: the app edits
@@ -332,6 +333,7 @@ describe('RLS audit', () => {
       'logbook_append', // the desktop app's push, as the signed-in player (00104)
       'logbook_clear', // Settings → Logbook → Delete (00104); logbook_prune is for no API role
       'logbook_place_seen', // the desktop app, after a confirmed capture (00105)
+      'export_my_data', // Settings → Account → Download my data (00121)
     ]);
     for (const f of r.rows) {
       expect(f.pinned, `${f.proname} must pin search_path`).toBe(true);

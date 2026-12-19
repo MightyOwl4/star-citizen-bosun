@@ -12,6 +12,7 @@ import { usePuVersions } from '@/lib/api/patch';
 import { useProfile, useSetHandle } from '@/lib/api/profile';
 import { useSavedTimeZone } from '@/lib/api/timezone';
 import { HANDLE_ADVICE, HANDLE_MAX, handleProblem, tidyHandle } from '@/lib/handle';
+import { exportFileName, fetchMyData, saveAsFile } from '@/lib/exportData';
 import { buildNewer } from '@/lib/patch';
 import { supabase } from '@/lib/supabase/client';
 import { displayHandle, useAuth } from '@/lib/auth';
@@ -73,6 +74,39 @@ function HandleRow({ current }: { current: string }) {
         {message ?? `Other players see it on your share links and in organisations. ${HANDLE_ADVICE}`}
       </span>
     </form>
+  );
+}
+
+/** Everything kept under the account, as one file (066 T43). */
+function ExportRow() {
+  const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle');
+  const [problem, setProblem] = useState<string | null>(null);
+  const download = async () => {
+    setState('busy');
+    setProblem(null);
+    try {
+      saveAsFile(await fetchMyData(), exportFileName());
+      setState('done');
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : 'The export failed.');
+      setState('idle');
+    }
+  };
+  return (
+    <div className={styles.row}>
+      <span className={styles.label}>Your data</span>
+      <span className={styles.value}>
+        <button className={styles.handleSave} onClick={() => void download()} disabled={state === 'busy'}>
+          {state === 'busy' ? 'Gathering…' : 'Download my data'}
+        </button>
+      </span>
+      <span className={problem ? styles.error : styles.meta}>
+        {problem ??
+          (state === 'done'
+            ? 'Saved to your downloads.'
+            : 'everything Bosun keeps under this account, as one JSON file — made in your browser, sent nowhere')}
+      </span>
+    </div>
   );
 }
 
@@ -320,6 +354,8 @@ export function SettingsPage() {
             crashes and failed requests go to Sentry — release, browser, page path, row ids; never who you are
           </span>
         </div>
+
+        <ExportRow />
 
         <h3 className={styles.subsection}>Linked logins</h3>
         <ul className={styles.identities}>

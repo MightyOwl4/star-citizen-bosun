@@ -236,8 +236,14 @@ promises and is not yet true or not yet built:
   the update script will not move sideways. It runs web 0.30.1, and
   nothing of the old history is left on it (read back: no local
   branch, no old tag, only the project's and GitHub's identities).
-- [ ] T43 A player's own data as a file, from Settings: one JSON
-  download (owner, 2026-12-19).
+- [x] T43 A player's own data as a file, from Settings: one JSON
+  download (owner, 2026-12-19). Built 2026-12-20: `export_my_data()`
+  (00121, on dev and production) gathers the caller's rows from every
+  table that hangs on an account, by account number, without the
+  three keys; a test fails when a new such table is neither in the
+  file nor named as left out (the organisation's own rows are).
+  Settings → Account → "Download my data"; the file is made in the
+  browser. Goes out with the next web release.
 - [ ] T44 The Privacy page and the Terms say what the commitment
   says: the deletion sentence (backups, the log), the date, a link.
   With it T32, and the owner's answers of 2026-12-19 (the audit's

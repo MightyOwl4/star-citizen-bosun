@@ -193,6 +193,10 @@ then the test file.
   `tools/data-sync/tests/rls-audit.test.ts`.
 - **No administrator account** — an account carries nothing that
   could give it more rights than another: the same file.
+- **Your data in a file** — the export holds the caller's rows and
+  nobody else's, carries no key, and no table that hangs on an
+  account can stay out of it unnoticed:
+  `tools/data-sync/tests/export-my-data.test.ts`.
 - **Deleting** — a deleted account leaves nothing behind
   (`tools/data-sync/tests/audit-066.test.ts`); every deletion is
   written to the log in its own transaction, by account number only,
