@@ -46,8 +46,9 @@ mining → refinery → storage → transfer:
   design — it runs with the owner's connection strings (admin/.env)
   and is never deployed. Part of the root compose stack:
   https://admin.bosun.localhost (proxy binds 127.0.0.1 only).
-- `docs/` — brand/design artifacts (palette.html — the four official
-  themes, logo-prototypes.html).
+- `docs/` — research and feasibility notes, runbooks, security audits;
+  `docs/design-mocks/` holds the brand/design artifacts (palette.html —
+  the four official themes, logo-prototypes.html).
 
 Read `ARCHITECTURE.md` for the bird's-eye view and hard constraints,
 `RESEARCH.md` for the feasibility research behind every major decision.

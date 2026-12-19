@@ -254,7 +254,7 @@ recording alongside.
 - **Moving an item** writes, per move:
   - `<Add Inventory Management Move> New Request[45] … Type[Move]
     SourceInventory[<player id>:Location:1510935576]
-    TargetInventory[400000000001:Container:0]
+    TargetInventory[900001000000:Container:0]
     ItemClass[Harvestable_Mineral_1H_Hadanite]`
   - `<Inventory Mgmt Request Queued> … Source[Harvestable_Mineral_1H_Hadanite]
     amount[3] …`
@@ -306,7 +306,7 @@ stored to the backpack, then moved back to the location inventory.
 - **Storing from the hand** is `Type[Store]` (not `Move`), target the
   backpack, item by entity name, no amount on the line.
 - **Containers do get named** when the personal inventory opens:
-  `<Inventory Token Flow> … on Inventory[cds_combat_light_backpack_01_03_01_400000000001, …]`
+  `<Inventory Token Flow> … on Inventory[cds_combat_light_backpack_01_03_01_900001000000, …]`
   — id → item class of the backpack / armour piece.
 - Still no quality anywhere. Telemetry: nothing.
 - Unmeasured: depositing THROUGH the kiosk (stow), SCU boxes, a sale,

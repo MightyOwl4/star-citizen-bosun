@@ -134,7 +134,11 @@ F-numbers are from `docs/security-audit-2026-12-18.md`.
       commit. Open: the release commit's name and address in
       `web-release.yml` (which address — it must be one the host
       knows and the owner is content to show); `-only` or `-or-later`;
-      the five screenshots (question 2); the seller's name in
-      `docs/uex-marketplace-history.md` and the ids in `docs/`
-      (with the owner's review); the footer line (with the source
-      link, at 1.0); a root readme.
+      the five screenshots (question 2); the footer line (with the
+      source link, at 1.0); a root readme. `docs/` (owner's review,
+      2026-12-19: the mock pages moved to `docs/design-mocks/`, the
+      video scripts removed, the rest stays and is corrected): the
+      seller's name, listing ids and word-for-word titles are out of
+      the market study, repository ids and the bucket name out of the
+      backup runbook, the owner's entity ids out of the telemetry
+      research, the older audit says where its open actions stand.

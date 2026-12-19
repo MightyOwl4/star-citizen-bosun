@@ -1,7 +1,7 @@
 // Design tokens — the only place raw colors/sizes are allowed.
 // Components consume these as CSS variables: color: var(--text-primary).
 //
-// Four official themes, finalized 2026-07-18 (docs/palette.html shows all):
+// Four official themes, finalized 2026-07-18 (docs/design-mocks/palette.html shows all):
 //   Nightshade (:root, dark default) — petrol surfaces, sand accents
 //   Onyx       (data-theme)          — onyx/silver structure, palette blues
 //   Dune       (data-theme)          — onyx surfaces, sand accents
@@ -78,7 +78,7 @@
   --radius-2: 10px; // panels, cards
   --shadow-pop: 0 6px 18px rgb(0 0 0 / 0.35); // dropdowns, popovers
 
-  // Type — brand trio (2026-07-18, comparison: docs/font-compare.html).
+  // Type — brand trio (2026-07-18, comparison: docs/design-mocks/font-compare.html).
   // Michroma is single-weight and naturally wide: use it for the
   // wordmark/display moments only, at ~0.8× the size a normal face
   // would get; bold display text falls back to Barlow.

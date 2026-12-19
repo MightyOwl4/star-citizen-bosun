@@ -1,6 +1,6 @@
 /**
  * Section icons — outline stroke style (option C from
- * docs/icon-compare.html, picked 2026-07-18). currentColor throughout
+ * docs/design-mocks/icon-compare.html, picked 2026-07-18). currentColor throughout
  * so they inherit the surrounding accent in every theme.
  */
 interface IconProps {
