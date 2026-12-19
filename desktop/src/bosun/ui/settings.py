@@ -77,13 +77,15 @@ def show_settings_dialog(parent=None, path: Path | None = None, logbook=None) ->
     columns.addLayout(outer, 1)
     columns.addLayout(right, 1)
 
+    from bosun.ui.muted import muted_style
+
     overridden = env_overrides()
     getters: dict = {}
 
     def hint(text: str) -> QLabel:
         label = QLabel(text)
         label.setWordWrap(True)
-        label.setStyleSheet("color: palette(mid);")
+        label.setStyleSheet(muted_style())
         return label
 
     def lock(widget, key) -> None:
@@ -199,7 +201,7 @@ def show_settings_dialog(parent=None, path: Path | None = None, logbook=None) ->
     captures_dir = kept_captures.default_captures_dir()
     delete_row = QHBoxLayout()
     delete_note = QLabel()
-    delete_note.setStyleSheet("color: palette(mid);")
+    delete_note.setStyleSheet(muted_style())
     delete_btn = QPushButton("Delete captures…")
 
     def paint_captures() -> None:

@@ -63,7 +63,9 @@ class CollectWindow:
         self._progress.setWordWrap(True)
         layout.addWidget(self._progress)
         self._summary = QLabel("0 shots")
-        self._summary.setStyleSheet("color: palette(mid);")
+        from bosun.ui.muted import muted_style
+
+        self._summary.setStyleSheet(muted_style())
         layout.addWidget(self._summary)
         buttons = QHBoxLayout()
         page = QPushButton("Next page")

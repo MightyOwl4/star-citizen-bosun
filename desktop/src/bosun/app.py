@@ -1189,7 +1189,9 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
                 + f" in {default_captures_dir()}")
 
     captures_label = QLabel(captures_text())
-    captures_label.setStyleSheet("color: palette(mid);")
+    from bosun.ui.muted import muted_style
+
+    captures_label.setStyleSheet(muted_style())
     layout.addWidget(captures_label)
 
     auth_row = QHBoxLayout()
