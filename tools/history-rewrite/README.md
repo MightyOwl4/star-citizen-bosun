@@ -31,7 +31,8 @@ It can be run any number of times; it writes only into the folder it
 is given, pushes nowhere, and the copy has no remote.
 
 A rehearsal is good when the second scan says `clean`, the identities
-are the project's and GitHub's only, and `dev` says `tree identical` —
+are the project's and GitHub's only, no commit is without the tip's
+`LICENSE`, the commit counts are the same, and `dev` says `tree identical` —
 the files at the tip are the same, byte for byte, before and after.
 A tip whose tree changed still holds a listed value: fix the tip, not
 the list.
@@ -43,8 +44,13 @@ the list.
   messages are rewritten by the tool.
 - GitHub's signatures on its merge commits do not survive (a signature
   covers the commit it was made for).
-- With `--relicense` the old licence file is replaced, in every
-  commit, by the one at the tip. No version of this code was ever
-  published under the old one; the history should not offer what was
-  never offered.
+- With `--relicense` the licence at the tip is the licence of every
+  commit, from the first one on (the owner's decision, 2026-12-19).
+  The first commit gets the `LICENSE` file; the earlier licence file —
+  it stood in the tree from 2026-11-07 — is replaced by it; the
+  package field and the release-text sentence that named the earlier
+  licence name the new one. No version of this code was ever published
+  under the earlier terms; the history does not offer what was never
+  offered. Three commit messages still speak of the earlier intent,
+  and are left as they were written.
 - Nothing else is altered: no commit is dropped, reordered or squashed.

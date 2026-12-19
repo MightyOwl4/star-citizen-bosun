@@ -157,9 +157,14 @@ F-numbers are from `docs/security-audit-2026-12-18.md`.
       address and no user folder. `main` and `release` differ until
       the freeze puts all three on one tree. The values list is kept
       out of git (`values.local.json`).
-- [ ] T36 Owner's calls before the real run: replacing the old
-      licence file throughout history (rehearsed with it on); the
-      five screenshots, which the rewrite must also replace in
-      history if they are blurred; ids quoted in documents will be
-      the archive's.
+- [x] T36 Owner's calls before the real run (2026-12-19): the AGPL
+      from the first commit on — the script puts the tip's `LICENSE`
+      into the first commit, replaces the earlier file, and corrects
+      the two places that named it; rehearsed on a fresh clone from
+      GitHub: every one of the commits holds the tip's `LICENSE`, none
+      dropped, `dev`'s tree identical. Version 3 or later. The
+      screenshots stay as they are (reviewed). Ids quoted in documents
+      will be the archive's; the readme will say so, and will carry a
+      commitment to users (mission, and how the telemetry terms are
+      kept) — written after the rewrite, also into `CLAUDE.md`.
 - [ ] T37 The freeze and the real run (plan, stage C, steps 1 to 9).
