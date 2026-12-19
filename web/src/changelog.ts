@@ -24,6 +24,48 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.30.0',
+    date: '2026-12-19',
+    title: 'Your handle',
+    sections: [
+      {
+        heading: 'Your handle',
+        items: [
+          'Your handle is the name others see on a link you share and in an organisation. Bosun took it from the account you signed in with — for a Google sign-in that could be your real name. If yours came that way, Bosun now asks once: choose one, or keep the one you have. We suggest your in-game name or a nickname.',
+          'Until you have answered, your share links show no name at all.',
+          'Anyone can change their handle in Settings, any time. A handle is 2 to 32 characters.',
+          'Where a handle is about to be shown to others — sharing a ship, sharing a lens, an organisation invite — the page says which name that will be.',
+          'Handles are no longer readable by every signed-in account. You see your own, and those of the people in your organisations.',
+        ],
+      },
+      {
+        heading: 'Your account',
+        items: [
+          'Deleting an account could be refused when a wish on the wishlist was tied to a named preset. It goes through now.',
+          'Deleting an account takes its stock history with it. That part used to be left behind; what was left behind by earlier deletions is gone too.',
+          'The privacy page says what a handle is and where it shows.',
+        ],
+      },
+      {
+        heading: 'SCMDB link',
+        items: [
+          'The SCMDB page can make a new link. The present one stops working at once — for when a link was pasted somewhere it should not be.',
+        ],
+      },
+      {
+        heading: 'Under the hood',
+        items: [
+          'This release comes out of a security and privacy review done ahead of 1.0.',
+          'A page that fails no longer takes the whole app with it: the menu and the other pages stay up.',
+          'Error reports carry less: page addresses go without their query and with ids taken out, and the per-visit ping is off.',
+          'A sign-in answer can no longer leave session tokens in the address bar or under a copied link.',
+          'Your AI connection no longer hands a trade partner\'s in-game name to the assistant.',
+          'The notice across the top stays until the move to the new repository is done.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.29.2',
     date: '2026-12-18',
     sections: [
