@@ -103,13 +103,18 @@ F-numbers are from `docs/security-audit-2026-12-18.md`.
 
 ## Waits for the owner
 
-- [ ] T30 Production sign-in settings: site URL and the localhost entry
-      (F-16). A settings change on production. The entry was there so a
-      local build could be pointed at production data; the replacement
-      is written: `tools/data-sync/bin/pull-my-data.sh` copies the
-      owner's own account from production into dev (rehearsal by
-      default, `--apply` to keep). Tested on two local databases; a
-      rehearsal against the real pair is still to do.
+- [x] T30 Production sign-in settings (F-16): site URL is
+      `https://sc-bosun.space` and the `localhost:5173` entry is gone
+      (owner, 2026-12-19; read back through the API). A local build
+      gets real data through `tools/data-sync/bin/pull-my-data.sh`
+      instead (tested on two local databases; the first rehearsal
+      against the real pair is still to do).
+- [ ] T30a The desktop entry must become
+      `http://localhost:8734/callback*`: the app's return address
+      carries `?state=…` (038), and the exact entry was enough only
+      while the site URL's host was `localhost` — the server accepts
+      any address on the site URL's host. Not provable without a
+      sign-in; the test is a fresh desktop sign-in.
 - [ ] T31 Handles, the rest. Done: the ship share dialog, the lens share
       section and the invite page say which name will be shown. Open:
       the desktop window shows the handle.
