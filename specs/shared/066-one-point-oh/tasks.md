@@ -229,10 +229,13 @@ promises and is not yet true or not yet built:
   runbook has the replay step, tried on a test database.
   **Open, the owner's:** on the box — an instance role that may
   write under `deletions/` only, the bucket's name in the box's own
-  file, the timer (HARBOR.md §9). And first of all the box itself:
-  it still runs web 0.29.2, because the rewritten history is not a
-  descendant of its checkout and the update script will not move
-  sideways — one checkout by hand.
+  file, the timer (HARBOR.md §9); the script itself reaches the box
+  with the next web release. The box was moved onto the new history
+  by hand the same day (owner): it had stayed on web 0.29.2, because
+  the rewritten history is not a descendant of its old checkout and
+  the update script will not move sideways. It runs web 0.30.1, and
+  nothing of the old history is left on it (read back: no local
+  branch, no old tag, only the project's and GitHub's identities).
 - [ ] T43 A player's own data as a file, from Settings: one JSON
   download (owner, 2026-12-19).
 - [ ] T44 The Privacy page and the Terms say what the commitment
@@ -253,7 +256,10 @@ promises and is not yet true or not yet built:
   and a short explanation in the web app. Written 2026-12-19:
   `docs/check-bosun-with-an-ai.md` (the check is pinned to a version:
   the tag of the installed app, and the file matched by its SHA-256)
-  and the readme section. **Open:** the explanation in the web app.
+  and the readme section; the Capture page's "Don't take our word
+  for it" says the code is open and leads to the check (2026-12-19,
+  goes out with the next web release). **Open:** the same page on
+  the documentation site, and the link moved there.
   The 1.0 desktop release must be tagged here with its bare version
   number and publish its `.sha256`, or the check has nothing to read.
 - [ ] T48 With 1.0: the draft mark comes off, the history gets its

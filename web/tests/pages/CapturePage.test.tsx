@@ -27,6 +27,20 @@ describe('CapturePage', () => {
     expect(screen.getByRole('link', { name: /support discord/i })).toBeInTheDocument();
   });
 
+  it('says the code is open and how someone who is no developer can have it checked', () => {
+    render(<CapturePage />);
+    expect(screen.getByRole('heading', { name: /take our word for it/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /source code is open/i })).toHaveAttribute(
+      'href',
+      'https://github.com/MightyOwl4/star-citizen-bosun',
+    );
+    expect(screen.getByRole('link', { name: /ready-made prompt/i })).toHaveAttribute(
+      'href',
+      'https://github.com/MightyOwl4/star-citizen-bosun/blob/main/docs/check-bosun-with-an-ai.md',
+    );
+    expect(screen.getByText(/a second opinion, not a proof/i)).toBeInTheDocument();
+  });
+
   it('documents the vision helper as experimental with its setup steps', () => {
     render(<CapturePage />);
     expect(screen.getByRole('heading', { name: /vision helper/i })).toBeInTheDocument();

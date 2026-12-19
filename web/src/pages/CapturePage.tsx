@@ -8,6 +8,8 @@ import styles from './CapturePage.module.scss';
  * download again with its fine print at the end.
  */
 const RELEASES = 'https://github.com/MightyOwl4/bosun-releases/releases/latest';
+const SOURCE = 'https://github.com/MightyOwl4/star-citizen-bosun';
+const AI_CHECK = `${SOURCE}/blob/main/docs/check-bosun-with-an-ai.md`;
 
 /** The download button — or, while its place is closed (066: until
  *  1.0 gives it a public home), a line saying it is paused. */
@@ -386,6 +388,24 @@ export function CapturePage() {
         on your screen, processed locally on your CPU; the logbook reads
         only what the game itself writes out. Built to be boringly,
         demonstrably EULA-friendly.
+      </p>
+
+      <h2>Don&rsquo;t take our word for it</h2>
+      <p>
+        A program from a stranger on the internet deserves a second
+        look, and the paragraph above is only a claim. The{' '}
+        <a href={SOURCE} target="_blank" rel="noreferrer">
+          source code is open
+        </a>
+        , so it can be checked. Not a developer? An AI assistant of
+        your choice can read the code for you:{' '}
+        <a href={AI_CHECK} target="_blank" rel="noreferrer">
+          a ready-made prompt and five steps
+        </a>{' '}
+        have it audit the exact version you run and answer two
+        questions &mdash; does the app touch anything that has nothing
+        to do with Star Citizen or Bosun, and does it send anything you
+        did not agree to. It is a second opinion, not a proof.
       </p>
 
       <h2 id="get-it">Get it</h2>
