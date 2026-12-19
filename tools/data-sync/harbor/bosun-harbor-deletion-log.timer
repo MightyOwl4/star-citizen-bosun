@@ -1,0 +1,11 @@
+[Unit]
+Description=Bosun harbor: hourly copy of the deletion log
+
+[Timer]
+OnBootSec=15min
+OnUnitActiveSec=1h
+RandomizedDelaySec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,12 @@
+# The hourly copy of the deletion log out of the database (HARBOR.md).
+[Unit]
+Description=Bosun harbor: copy the deletion log beside the backups
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ec2-user
+ExecStart=/home/ec2-user/bosun/tools/data-sync/bin/harbor-deletion-log.sh
+TimeoutStartSec=10min
+Nice=10

@@ -9,6 +9,7 @@ scheduler cannot be trusted with (spec 052; the seed of 037's daemon).
 | uex poll | UEX's LIVE version, the second opinion | hourly |
 | data sync | the wiki game-data snapshot (`npm run sync -- --channel LIVE`) | every 3 h |
 | logbook prune | players' logbook history older than 90 days (056): `logbook_prune()` in batches until it answers 0 | daily |
+| deletion log | the log of deletions (00120) copied beside the backups — its own timer, §9 | hourly |
 
 The GitHub workflows (`pu-version.yml`, `data-sync.yml`) keep their
 schedules as the safety net: the box makes Bosun timely, the crons make
@@ -269,3 +270,55 @@ If the box dies, nothing breaks: `pu-version.yml` still learns of a
 release hours later and `data-sync.yml` still pulls the data. The only
 loss is timeliness, and `patch_cycle` goes stale (the web's "in PTU"
 line shows its last known state; it never claims a release).
+
+## 9. The deletion log's hourly copy
+
+`COMMITMENT.md` promises that a deletion survives a restore: every
+account deletion, cleared logbook and share link taken down is
+written to `deletion_log` (migration 00120) in the deletion's own
+transaction, and the box copies that log out of the database every
+hour, beside the backups. `docs/backup-runbook.md` says how a restore
+replays it.
+
+What the box needs, once:
+
+1. **An instance role** that may write under `deletions/` in the
+   backup bucket and nothing else (IAM → Roles → Create role → AWS
+   service → EC2; then EC2 → the instance → Actions → Security →
+   Modify IAM role). Its one policy, with the bucket's name filled in:
+
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [{
+       "Effect": "Allow",
+       "Action": "s3:PutObject",
+       "Resource": "arn:aws:s3:::<bucket>/deletions/*"
+     }]
+   }
+   ```
+
+   It cannot read, list or delete — not even its own copies.
+2. **The bucket's name**, in a file of the box's own (the name is not
+   in this repository):
+
+   ```sh
+   umask 077; mkdir -p ~/.bosun-harbor
+   echo 'BUCKET=<bucket>' > ~/.bosun-harbor/deletion-log.env
+   ```
+
+3. **The timer**, after one run by hand:
+
+   ```sh
+   ~/bosun/tools/data-sync/bin/harbor-deletion-log.sh     # "copied: N rows"
+   cd ~/bosun/tools/data-sync
+   sudo cp harbor/bosun-harbor-deletion-log.* /etc/systemd/system/
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now bosun-harbor-deletion-log.timer
+   ```
+
+The sync role reads the log by the grant in 00120 (and in
+`supabase/roles/bosun_sync.sql`); it can read nothing the log's rows
+point at. A failed copy is said once a day through the box's
+reporter. Only production is copied: the box has no connection to
+the dev project.

@@ -117,6 +117,10 @@ const SECDEF = new Set([
   'logbook_clear', // the caller's own history, state and place sightings, nothing else (00104, 00105)
   'logbook_place_seen', // one confirmed capture at a place while the log named a code (00105)
   'logbook_prune', // 90-day prune — no API role, bosun_sync by the role file (00104)
+  'deletion_log_note', // writes one row of the deletion log, forgets rows past 60 days — no API role (00120)
+  'deletion_log_account', // trigger: an account that goes is written down (00120)
+  'deletion_log_share', // trigger: a share link taken down is written down (00120)
+  'deletion_log_replay', // after a restore: carries the exported log out again — the owner only (00120)
 ]);
 
 // column-scoped INSERT/UPDATE grants to authenticated: the app edits

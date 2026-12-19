@@ -213,14 +213,26 @@ promises and is not yet true or not yet built:
   is `expire-45d` (owner, 2026-12-19); the runbook and the workflow's
   comment say so. The rule runs once a day, so the dumps older than
   45 days go within a day or two.
-- [ ] T42 The deletion log: account deletions, "delete all my
-  logbook" and deletions made from the admin console are written in
-  the same transaction as the deletion (account number, kind, time —
-  no handle, no address); copied out of the database every hour to
-  its own place beside the backups (the sync box; the box's part is
-  the owner's to run), kept a little longer than the backups; the
-  restore section of the backup runbook replays it before the service
-  comes back.
+- [ ] T42 The deletion log. **Built 2026-12-19, on dev and
+  production:** migration `00120_deletion_log.sql` — triggers write
+  an account that goes, a share link taken down (lens or ship, by
+  its owner or from the admin console, or gone with its lens, ship
+  or account) and a cleared logbook into `deletion_log` in the
+  deletion's own transaction: account number, kind, time, a link's
+  slug. No API role reads it; rows are forgotten after 60 days;
+  `deletion_log_replay` carries an exported log out again after a
+  restore and skips rows older than the backup. Nine tests
+  (`deletion-log.test.ts`), the whole tools suite green.
+  `scripts/export-deletion-log.mts`, `bin/harbor-deletion-log.sh`
+  and its timer copy the whole log hourly to `deletions/prod/` in
+  the backup bucket (`latest.json` and one per day); the backup
+  runbook has the replay step, tried on a test database.
+  **Open, the owner's:** on the box — an instance role that may
+  write under `deletions/` only, the bucket's name in the box's own
+  file, the timer (HARBOR.md §9). And first of all the box itself:
+  it still runs web 0.29.2, because the rewritten history is not a
+  descendant of its checkout and the update script will not move
+  sideways — one checkout by hand.
 - [ ] T43 A player's own data as a file, from Settings: one JSON
   download (owner, 2026-12-19).
 - [ ] T44 The Privacy page and the Terms say what the commitment

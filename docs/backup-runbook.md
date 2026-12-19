@@ -148,3 +148,51 @@ docker run --rm -v "$PWD:/b" -e URL="postgresql://…" postgres:17-alpine \
 - Afterwards: `select count(*) from holdings` / sign-in smoke test.
   OAuth users (Discord/Google) keep working — their identities live in
   `auth.identities`, restored with the data.
+
+## The deletion log — replay it after every restore
+
+A backup brings back what was deleted after it was taken. So that a
+restore does not undo a player's deletion (`COMMITMENT.md`, "Your
+data", point 6), every account deletion, cleared logbook and share
+link taken down is written to the table `deletion_log` in the same
+transaction (migration 00120; account number, kind, time, and for a
+link its slug — nothing else), and the sync box copies the whole log
+out of the database every hour, to the same bucket:
+
+- `deletions/prod/latest.json` — the copy to use;
+- `deletions/prod/<UTC date>.json` — one per day, in case `latest`
+  was overwritten by something wrong. They go with the 45-day rule.
+
+The table forgets rows after 60 days, so each copy covers every
+backup that still exists. Setting the copy up: `tools/data-sync/HARBOR.md`,
+section 9.
+
+**After a restore, before the site is opened again:**
+
+1. Fetch `deletions/prod/latest.json` (console, or `aws s3 cp` with
+   the owner's own credentials — the box's role cannot read it).
+2. Take the moment the restored dump was made from its object name
+   (`prod/2026-08-17T034312Z.pgdump` → `2026-08-17T03:43:12Z`).
+3. Replay, on the owner connection:
+
+   ```sh
+   jq -c '.rows' latest.json > rows.json
+   docker run --rm -i -v "$PWD:/b" -e URL="postgresql://…" postgres:17-alpine \
+     sh -c 'psql "$URL" -v ON_ERROR_STOP=1' <<'SQL'
+   \set rows `cat /b/rows.json`
+   select * from deletion_log_replay(:'rows'::jsonb, '2026-08-17T03:43:12Z');
+   SQL
+   ```
+
+   (The two lines between the `SQL` marks are for psql, which reads
+   the file itself; tried 2026-12-19 on a test database.)
+
+   It answers with how many rows of each kind it carried out. Rows
+   older than `since` are skipped: they are in the dump's state
+   already, and replaying an old "logbook" row would delete what the
+   player logged afterwards.
+4. Only then the sign-in smoke test and the site.
+
+A restore into a project that never had migration 00120 needs the
+migrations applied first (`npm run migrate`), or the function is not
+there.
