@@ -8,7 +8,11 @@ it('shows the endpoint and the connection instructions', () => {
   render(<McpPage />, { wrapper: MemoryRouter });
   expect(screen.getByRole('heading', { level: 1, name: /catalog mcp/i })).toBeInTheDocument();
   // the endpoint appears both standalone and inside the Claude Code command
-  const urls = screen.getAllByText((_, el) => el?.tagName === 'CODE' && (el.textContent ?? '').includes(URL));
+  // matched as a whole word of the text, never as a substring of a
+  // longer address
+  const urls = screen.getAllByText(
+    (_, el) => el?.tagName === 'CODE' && (el.textContent ?? '').split(/\s+/).some((word) => word === URL),
+  );
   expect(urls.length).toBeGreaterThanOrEqual(2);
   expect(screen.getByText(/add custom connector/i)).toBeInTheDocument();
   expect(screen.getByRole('link', { name: /thanks/i })).toHaveAttribute('href', '/thanks');

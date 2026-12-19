@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/MightyOwl4/star-citizen-bosun/actions/workflows/test.yml"><img src="https://github.com/MightyOwl4/star-citizen-bosun/actions/workflows/test.yml/badge.svg?branch=main" alt="tests"></a>
+  <a href="https://github.com/MightyOwl4/star-citizen-bosun/actions/workflows/codeql.yml"><img src="https://github.com/MightyOwl4/star-citizen-bosun/actions/workflows/codeql.yml/badge.svg?branch=main" alt="CodeQL"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-AGPL--3.0--or--later-blue" alt="Licence: AGPL-3.0-or-later"></a>
   <a href="LICENSE-docs"><img src="https://img.shields.io/badge/docs%20%26%20design-CC%20BY--SA%204.0-lightgrey" alt="Docs and design: CC BY-SA 4.0"></a>
   <a href="https://sc-bosun.space"><img src="https://img.shields.io/badge/site-sc--bosun.space-e0b283" alt="Site: sc-bosun.space"></a>

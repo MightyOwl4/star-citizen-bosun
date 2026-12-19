@@ -13,9 +13,21 @@ import { fileURLToPath } from 'node:url';
 
 const CHANGELOG = new URL('../../desktop/CHANGELOG.md', import.meta.url);
 
+/** HTML comments out, repeated until nothing changes: one pass can
+ *  leave a new "<!--" behind where a comment sat inside another's
+ *  opening mark. */
+function withoutComments(text) {
+  let before;
+  do {
+    before = text;
+    text = text.replace(/<!--[\s\S]*?-->/g, '');
+  } while (text !== before);
+  return text;
+}
+
 /** → { title: string | null, body: string } or null when absent */
 export function notesFor(version, markdown = readFileSync(CHANGELOG, 'utf8')) {
-  const lines = markdown.replace(/\r\n/g, '\n').replace(/<!--[\s\S]*?-->/g, '').split('\n');
+  const lines = withoutComments(markdown.replace(/\r\n/g, '\n')).split('\n');
   const isHead = (l) => /^##\s/.test(l);
   const start = lines.findIndex((l) => {
     const m = /^##\s+(\S+)/.exec(l);

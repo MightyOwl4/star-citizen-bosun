@@ -57,7 +57,12 @@ jobs:
           aws-region: ${{ vars.BACKUP_AWS_REGION }}
       - name: Dump and upload
         env:
-          DATABASE_URL: ${{ secrets[matrix.url_secret] }}
+          # named one by one: `secrets[matrix.…]` would hand the job every
+          # secret of the repository, not only its own (CodeQL,
+          # actions/excessive-secrets-exposure). Each branch ends in ''
+          # so that a missing secret stays empty and the step skips,
+          # and never falls through to the other database.
+          DATABASE_URL: ${{ (matrix.env_name == 'prod' && secrets.SUPABASE_DB_URL_ADMIN) || (matrix.env_name == 'dev' && secrets.SUPABASE_DB_URL_DEV) || '' }}
           ENV_NAME: ${{ matrix.env_name }}
           BUCKET: ${{ secrets.BACKUP_BUCKET }}
         run: |
