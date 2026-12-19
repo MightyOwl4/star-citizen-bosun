@@ -185,3 +185,87 @@ def test_the_snapshot_key_waits_a_beat_and_ignores_the_windows_chord():
             "lwin": [False, True, True, True] + [False] * 9}
     w, shots = _watch(path, stop_log=True, keys=keys)
     assert shots == []
+
+
+# ---- F-37: the game in front, and a session that ends itself -----------------
+
+def _snap_watch(grab, keys, polls=12, **callbacks):
+    snap = DwellSettings(dwell_s=0.4, still_px=4, move_px=40, poll_hz=10.0, retries=0,
+                         auto=False, snap_delay_s=0.0)
+    clock = Clock()
+    shots = []
+    script = iter(keys)
+    it = iter([(500, 500)] * polls)
+    state = {"down": False}
+    w = None
+
+    def cursor():
+        state["down"] = next(script, False)
+        try:
+            return next(it)
+        except StopIteration:
+            w.stop()
+            return (-1, -1)
+
+    w = DwellWatcher(on_shot=lambda img, xy, t, stop: shots.append(stop), settings=snap,
+                     grab=grab, cursor=cursor, clock=clock, sleep=clock.sleep,
+                     spawn=lambda fn: fn(),
+                     key_down=lambda name: name == "lshift" and state["down"], **callbacks)
+    w.start()
+    return w, shots
+
+
+def test_a_tap_with_the_game_not_in_front_takes_nothing_and_says_so():
+    # the gated grab answers None when another window is in front
+    in_front = {"game": False}
+    refused = []
+    frame = np.zeros((2, 2, 3), np.uint8)
+    keys = [False, True, False, False, True, False, False, True, False]
+
+    def grab():
+        return frame if in_front["game"] else None
+
+    w, shots = _snap_watch(grab, keys, on_refused=lambda: refused.append("refused"))
+    assert shots == [] and w.shots == 0 and w.stop_no == 0  # no stop was numbered
+    assert len(refused) == 3  # each tap was answered
+    in_front["game"] = True
+    w, shots = _snap_watch(grab, keys, on_refused=lambda: refused.append("again"))
+    assert shots == [1, 2, 3] and len(refused) == 3
+
+
+def test_a_dwell_over_another_window_is_silent():
+    # the cursor resting on a browser is no request: no shot, no buzz
+    refused = []
+    w, shots = _watch([(500, 500)] * 12, grab=lambda: None)
+    w._on_refused = refused.append
+    assert shots == [] and w.stop_no == 0 and refused == []
+
+
+def test_an_idle_session_ends_by_itself():
+    # 10 Hz polls, a 2 s limit: one shot at 0.4 s, then nothing — the
+    # watcher stops at 2.4 s and says so, long before the script ends
+    settings = DwellSettings(dwell_s=0.4, still_px=4, move_px=40, poll_hz=10.0, retries=0,
+                             snap_delay_s=0.0, idle_s=2.0)
+    clock = Clock()
+    shots, idle = [], []
+    w = DwellWatcher(on_shot=lambda img, xy, t, stop: shots.append(round(t, 2)),
+                     settings=settings, grab=lambda: np.zeros((2, 2, 3), np.uint8),
+                     cursor=lambda: (500, 500), clock=clock, sleep=clock.sleep,
+                     spawn=lambda fn: fn(), key_down=lambda name: False,
+                     on_idle=lambda: idle.append(round(clock.t - 50.0, 2)))
+    w.start()
+    assert shots == [0.4] and idle == [2.4] and not w.running
+    # no shot at all: the limit runs from the session's start
+    shots.clear()
+    idle.clear()
+    clock.t = 50.0
+    w._grab = lambda: None
+    w.start()
+    assert shots == [] and idle == [2.0] and not w.running
+
+
+def test_the_idle_limit_can_be_switched_off_and_defaults_to_five_minutes():
+    assert DwellSettings().idle_s == 300.0
+    never = DwellSettings(dwell_s=0.4, poll_hz=10.0, retries=0, idle_s=0.0)
+    w, shots = _watch([(500, 500)] * 12000, settings=never)  # 20 minutes of polls
+    assert len(shots) == 1 and not w.running  # ended by the script, not by the limit

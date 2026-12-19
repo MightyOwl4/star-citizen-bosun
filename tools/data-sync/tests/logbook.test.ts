@@ -523,7 +523,7 @@ it('00116: finer candles — the balance by the hour of the player’s clock, op
     [wall(18), 700, 700, 900, 900, 1, false],
   ]);
   // only the days asked for (and one of margin)
-  expect((await buckets(ANN, 1, 1)).map((b) => b[0])).toEqual([wall(9, 2)]);
+  expect((await buckets(ANN, 1, 1)).map((b: unknown[]) => b[0])).toEqual([wall(9, 2)]);
   // a bucket that does not divide the day is nothing; nobody reads another's; anon is refused
   expect(await buckets(ANN, 5)).toEqual([]);
   expect(await buckets(BOB, 1)).toEqual([]);

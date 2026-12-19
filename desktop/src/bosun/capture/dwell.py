@@ -11,6 +11,12 @@ frames, and the shutter cue at the grab tells the player the box was
 taken. Still passive and external: a screenshot of what is on screen,
 anchored by where Windows says the cursor is.
 
+F-37: a shot is taken only while the game is the window in front (the
+default `grab` is `grab_game_screen`), and a session nobody feeds ends
+by itself — `idle_s` after its last shot the watcher stops and says so
+(`on_idle`), so a forgotten session does not go on grabbing on every
+tap of the snapshot key.
+
 `grab`, `cursor`, `clock`, `sleep` and `spawn` are injectable so the
 rules test without a screen or real time.
 """
@@ -24,7 +30,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from bosun.capture.hotkey import grab_primary_monitor
+from bosun.capture.hotkey import grab_game_screen
 from bosun.capture.sweep import cursor_pos
 
 # (frame, cursor, seconds since start, stop number): one stop is one rest of
@@ -58,6 +64,9 @@ class DwellSettings:
     # the page key (042 T15): the player scrolled the warehouse — the
     # collection turns a page and the dwell re-arms where the cursor is
     page_key: str | None = "rshift"
+    # a session with no shot (and no page turned) for this long ends by
+    # itself; 0 = never
+    idle_s: float = 300.0
 
 
 # Win32 virtual-key codes for the keys the snapshot key may be
@@ -90,13 +99,15 @@ class DwellWatcher:
         *,
         on_shot: OnShot,
         settings: DwellSettings | None = None,
-        grab: Callable[[], np.ndarray] = grab_primary_monitor,
+        grab: Callable[[], np.ndarray | None] = grab_game_screen,
         cursor: Callable[[], tuple[int, int]] = cursor_pos,
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
         spawn: Callable[[Callable[[], None]], None] | None = None,
         key_down: Callable[[str], bool] = key_down,
         on_page: Callable[[], None] | None = None,
+        on_refused: Callable[[], None] | None = None,
+        on_idle: Callable[[], None] | None = None,
     ):
         self._on_shot = on_shot
         self.settings = settings or DwellSettings()
@@ -107,6 +118,11 @@ class DwellWatcher:
         self._spawn = spawn or self._thread
         self._key_down = key_down
         self._on_page = on_page
+        # the snapshot key was tapped and nothing was taken (the game is
+        # not the window in front): the caller says so, the player asked
+        self._on_refused = on_refused
+        self._on_idle = on_idle  # the session ended itself for want of shots
+        self._active_t = 0.0  # when the session last took a shot or turned a page
         self._rearm = False
         self._stop = threading.Event()
         self._stop.set()
@@ -129,7 +145,7 @@ class DwellWatcher:
         if self.running:
             return
         self._stop.clear()
-        self._started_at = self._clock()
+        self._started_at = self._active_t = self._clock()
         self.shots = 0
         self._spawn(self._run)
 
@@ -160,6 +176,11 @@ class DwellWatcher:
         page_was_down = False
         while not self._stop.is_set():
             now = self._clock()
+            if s.idle_s > 0 and now - self._active_t >= s.idle_s:
+                self._stop.set()
+                if self._on_idle is not None:
+                    self._on_idle()
+                break
             xy = self._cursor()
             snap = bool(s.snap_key) and self._key_down(s.snap_key)
             # Win+Shift+S is the snipping tool, not a snapshot: a chord with
@@ -170,6 +191,7 @@ class DwellWatcher:
             page = bool(s.page_key) and self._key_down(s.page_key)
             if page and not page_was_down:
                 self._rearm = True
+                self._active_t = now
                 if self._on_page is not None:
                     self._on_page()
             page_was_down = page
@@ -187,7 +209,7 @@ class DwellWatcher:
                     if later != (-1, -1):
                         xy = later
                 anchor, anchor_t = xy, now
-                self._open_stop(xy, now)
+                self._open_stop(xy, now, asked=True)
                 last_shot = xy
             elif anchor is None or _dist(xy, anchor) > s.still_px:
                 anchor, anchor_t, self._tries = xy, now, 0
@@ -206,12 +228,17 @@ class DwellWatcher:
                 break
             self._sleep(period)
 
-    def _open_stop(self, xy: tuple[int, int], now: float) -> None:
+    def _open_stop(self, xy: tuple[int, int], now: float, *, asked: bool = False) -> None:
         self._tries = 1  # one stop, whatever the grab does
         self._missed = 0
         self._last_try_t = now
         self.stop_no += 1
-        self._shoot(xy, now)
+        if not self._shoot(xy, now):
+            # nothing was taken — the game is not the window in front, or
+            # the grab failed: no stop to number, and a tap is answered
+            self.stop_no -= 1
+            if asked and self._on_refused is not None:
+                self._on_refused()
 
     def _shoot(self, xy: tuple[int, int], now: float) -> bool:
         try:
@@ -221,5 +248,6 @@ class DwellWatcher:
         if img is None:
             return False
         self.shots += 1
+        self._active_t = now
         self._on_shot(img, xy, now - self._started_at, self.stop_no)
         return True

@@ -5,7 +5,7 @@ import time
 
 import numpy as np
 
-from bosun.extract.helper.pipeline import read_capture
+from bosun.extract.helper.pipeline import read_capture, read_helper
 from bosun.extract.models import (
     Field,
     FieldStatus,
@@ -144,7 +144,10 @@ def test_helper_reads_panel_crops_from_ocr_geometry(vocab):
     assert any("1 panel crop" in w for w in out.screen.warnings)
 
 
-def test_helper_falls_back_to_the_whole_screen_without_ocr_panels(vocab):
+def test_the_whole_frame_never_goes_to_the_helper_without_ocr_panels(vocab):
+    # F-37: with no panel there is nothing to crop, and a frame that is
+    # not known to be a refinery screen stays on this machine — the
+    # helper is not asked at all, and the capture says why
     class BlankOcr(FakeOcr):
         def extract(self, img):
             s = _screen(968, 0.6, "rapidocr")
@@ -153,5 +156,14 @@ def test_helper_falls_back_to_the_whole_screen_without_ocr_panels(vocab):
 
     helper = FakeHelper()
     out = read_capture(IMG, BlankOcr(), vocab, helper)
-    assert helper.reads == [IMG.shape]
-    assert out.helper is not None and len(out.screen.panels) == 1  # helper-only panel
+    assert helper.reads == [] and helper.cells == [] and helper.orders == []
+    assert out.helper is None and out.report is None and not out.engaged
+    assert out.screen.panels == [] and out.screen.extractor == "local-ocr"
+    assert out.helper_skipped == "OCR found no refinery panel"
+    assert out.header_line() == ("read by OCR only — vision helper not asked: "
+                                 "OCR found no refinery panel")
+    assert out.readers_line().endswith("helper not asked: OCR found no refinery panel")
+    assert any("not asked" in w for w in out.warnings)
+    # the reader behind it holds the same line on its own (the replay harness calls it)
+    blank = BlankOcr().extract(IMG)
+    assert read_helper(IMG, blank, helper).panels == [] and helper.reads == []

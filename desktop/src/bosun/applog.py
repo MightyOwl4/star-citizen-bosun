@@ -8,6 +8,14 @@ instead — the startup line, every caught failure the scan log also
 shows, every uncaught exception on any thread, Qt's own messages — and
 a failure before the window exists gets a plain OS message box that
 names this file. Rotates at 1 MB, three old files kept.
+
+Players are asked to post this file when something goes wrong, so it
+is written for strangers' eyes (F-39): the HTTP library's own request
+lines (every URL, the account id in most of them) are not recorded,
+and every line passes `scrub` on its way to the file — the home folder
+reads `~` (its name is the Windows user name) and the signed-in
+account's id reads `<account>`, also inside an error text or a
+traceback that quotes a URL.
 """
 
 from __future__ import annotations
@@ -16,6 +24,7 @@ import logging
 import logging.handlers
 import os
 import platform
+import re
 import sys
 import threading
 from pathlib import Path
@@ -26,6 +35,50 @@ _MAX_BYTES = 1_000_000
 _BACKUPS = 3
 
 log = logging.getLogger("bosun")
+
+# httpx logs "HTTP Request: GET <full url> …" at INFO for every call;
+# httpcore is its transport. Warnings and errors of both still land.
+_QUIET = ("httpx", "httpcore")
+_redactions: dict[str, str] = {}  # a value that must not be written → what is written
+_redact_lock = threading.Lock()
+
+
+def redact(value: str, shown: str) -> None:
+    """From now on `value` is written to the log as `shown`."""
+    if value and len(value) >= 8:  # never a fragment short enough to eat ordinary words
+        with _redact_lock:
+            _redactions[value] = shown
+
+
+def _home_pattern() -> re.Pattern[str] | None:
+    """The home folder, however its separators are written (`\\`, `/`,
+    doubled in a repr). None for a home too short to be told from an
+    ordinary path (`/`)."""
+    home = os.path.expanduser("~")
+    parts = [p for p in re.split(r"[\\/]+", home) if p]
+    if len(parts) < 2 and not (parts and home.startswith("/")):
+        return None
+    head = r"[\\/]+" if home.startswith(("/", "\\")) else ""
+    return re.compile(head + r"[\\/]+".join(re.escape(p) for p in parts) + r"(?![\w.-])",
+                      re.IGNORECASE if os.name == "nt" else 0)
+
+
+def scrub(text: str) -> str:
+    """`text` as it may be written: the home folder as `~`, every
+    redacted value as its stand-in."""
+    pattern = _home_pattern()
+    if pattern is not None:
+        text = pattern.sub("~", text)
+    with _redact_lock:
+        pairs = list(_redactions.items())
+    for value, shown in pairs:
+        text = text.replace(value, shown)
+    return text
+
+
+class _Scrubbed(logging.Formatter):
+    def format(self, record: logging.LogRecord) -> str:
+        return scrub(super().format(record))
 
 
 def log_path() -> Path:
@@ -40,6 +93,8 @@ def setup_logging(path: Path | None = None) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     root = logging.getLogger()
     root.setLevel(logging.INFO)
+    for name in _QUIET:
+        logging.getLogger(name).setLevel(logging.WARNING)
     for h in root.handlers:
         if h.get_name() == _HANDLER_NAME:
             return path  # a second call adds no second copy of every line
@@ -48,7 +103,7 @@ def setup_logging(path: Path | None = None) -> Path:
     )
     handler.set_name(_HANDLER_NAME)
     handler.setFormatter(
-        logging.Formatter("%(asctime)s %(levelname)-8s %(name)s: %(message)s")
+        _Scrubbed("%(asctime)s %(levelname)-8s %(name)s: %(message)s")
     )
     root.addHandler(handler)
     # PyQt6 aborts the process on an exception in a slot only while
@@ -65,6 +120,10 @@ def teardown_logging() -> None:
         if h.get_name() == _HANDLER_NAME:
             root.removeHandler(h)
             h.close()
+    for name in _QUIET:
+        logging.getLogger(name).setLevel(logging.NOTSET)
+    with _redact_lock:
+        _redactions.clear()
     sys.excepthook = sys.__excepthook__
     threading.excepthook = threading.__excepthook__
 

@@ -160,3 +160,16 @@ def test_server_defaults_env_over_file_over_build(tmp_path, monkeypatch):
     # the checked-in defaults are empty: a dev run reads the file
     monkeypatch.undo()
     assert _defaults.SUPABASE_URL == "" and _defaults.SUPABASE_KEY == ""
+
+
+def test_capture_age_and_collecting_idle_limits(tmp_path):
+    # F-37: both have a limit by default and can be switched off with 0
+    path = tmp_path / "config.json"
+    cfg = load_config(path)
+    assert cfg.captures_max_age_days == 30 and cfg.sweep_idle_s == 300.0
+    path.write_text(json.dumps({"captures": {"max_age_days": 0}, "sweep": {"idle_s": 0}}))
+    cfg = load_config(path)
+    assert cfg.captures_max_age_days == 0 and cfg.sweep_idle_s == 0.0
+    path.write_text(json.dumps({"captures": {"max_age_days": -5}, "sweep": {"idle_s": -1}}))
+    cfg = load_config(path)
+    assert cfg.captures_max_age_days == 0 and cfg.sweep_idle_s == 0.0

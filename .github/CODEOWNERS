@@ -1,0 +1,24 @@
+# Code owners (security audit 2026-12-18, F-33).
+#
+# One owner for everything. On its own this file only requests a review;
+# it binds once the `main` ruleset requires a code-owner review
+# (docs/github-rulesets.md §2 and §5).
+#
+# The last matching line wins, so the default comes first.
+*                   @MightyOwl4
+
+# Named on their own although the line above already covers them: these
+# paths are not just code. A pull request that changes them changes what
+# runs with the repository's secrets, or what an AI session in a working
+# clone is told to do — read them as you would read a script someone
+# asks you to run.
+
+# CI and the release chain: workflows, their scripts, Dependabot, this file
+/.github/           @MightyOwl4
+
+# Instructions loaded by AI coding sessions, at any depth
+CLAUDE.md           @MightyOwl4
+.claude/            @MightyOwl4
+
+# Spec templates and the scripts beside them
+/.specify/          @MightyOwl4

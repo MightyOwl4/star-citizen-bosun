@@ -11,6 +11,7 @@ from pathlib import Path
 
 LAST_BOX_LOCATION = "last_box_location"
 HIDE_STARTUP_SKIPPED = "hide_startup_skipped"
+CAPTURES_AGE_RULE = "captures_age_rule"
 
 
 def state_path() -> Path:
@@ -59,4 +60,18 @@ def startup_skipped_hidden(path: Path | None = None) -> bool:
 def hide_startup_skipped(path: Path | None = None) -> None:
     data = load_state(path)
     data[HIDE_STARTUP_SKIPPED] = True
+    save_state(data, path)
+
+
+def captures_age_rule_known(path: Path | None = None) -> bool:
+    """Has the captures' age limit been put to the player (or found
+    nothing to delete)? Until then it deletes nothing: the limit came
+    with 1.0, and captures kept from before it are not removed behind
+    the player's back."""
+    return load_state(path).get(CAPTURES_AGE_RULE) is True
+
+
+def accept_captures_age_rule(path: Path | None = None) -> None:
+    data = load_state(path)
+    data[CAPTURES_AGE_RULE] = True
     save_state(data, path)

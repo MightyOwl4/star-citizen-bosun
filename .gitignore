@@ -17,3 +17,15 @@ scratchpad/
 .mcp.json
 .mcp.json.tmp
 docs/changelog*
+# secrets, keys and certificates, wherever they land (audit 2026-12-18,
+# F-34): the per-app ignore files cover the known ones, this covers the
+# next one — a root .env, a signing certificate, a Worker's .dev.vars
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+.dev.vars
+harbor.env

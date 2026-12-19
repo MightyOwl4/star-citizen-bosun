@@ -88,11 +88,17 @@ class Config:
     snap_key: str | None = "lshift"  # the snapshot key while collecting; null = none
     snap_delay_s: float = 0.2  # the beat between the key and the grab (chips fade in)
     page_key: str | None = "rshift"  # the page key: scrolled the warehouse; null = none
+    # a collecting session with no shot for this long ends by itself
+    # (F-37: a forgotten one grabbed on every tap of the snapshot key); 0 = never
+    sweep_idle_s: float = 300.0
     providers: tuple[Provider, ...] = field(default_factory=tuple)
     helper: Helper = field(default_factory=Helper)
     startup: Startup = field(default_factory=Startup)
     logbook: Logbook = field(default_factory=Logbook)
     captures_keep: int = 200  # retained captures (feature 041); 0 keeps none
+    # …and none older than this many days (F-37: a frame of the game shows
+    # other players' names and chat); 0 = no age limit, the count alone
+    captures_max_age_days: int = 30
     # extended box-scan evidence (042): a per-frame log in the sidecar and
     # the finder window of every shot that read no tooltip, kept as crops.
     # Off by default (space, and nobody needs it but a debugging session);
@@ -198,11 +204,14 @@ def load_config(path: Path | None = None) -> Config:
         snap_delay_s=max(0.0, float(sweep.get("snap_delay_s", Config.snap_delay_s))),
         page_key=((str(sweep["page_key"]).lower() or None) if sweep.get("page_key") else None)
         if "page_key" in sweep else Config.page_key,
+        sweep_idle_s=max(0.0, float(sweep.get("idle_s", Config.sweep_idle_s))),
         providers=tuple(providers),
         helper=helper,
         startup=startup,
         logbook=logbook,
         captures_keep=max(0, int(captures.get("keep", 200))),
+        captures_max_age_days=max(0, int(captures.get("max_age_days",
+                                                      Config.captures_max_age_days))),
         captures_evidence=(os.environ["BOSUN_EVIDENCE"] not in ("", "0", "false", "no")
                            if "BOSUN_EVIDENCE" in os.environ
                            else bool(captures.get("evidence", False))),
@@ -231,6 +240,7 @@ SETTINGS: dict[SettingKey, object] = {
     ("sweep", "snap_key"): Config.snap_key,
     ("sweep", "page_key"): Config.page_key,
     ("captures", "keep"): Config.captures_keep,
+    ("captures", "max_age_days"): Config.captures_max_age_days,
     ("captures", "evidence"): Config.captures_evidence,
     ("logbook", "consent"): Logbook.consent,
     ("logbook", "location_balance"): Logbook.location_balance,
@@ -357,7 +367,8 @@ def settings_problems(values: dict[SettingKey, object]) -> list[str]:
         problems.append("helper model name is empty — give the name the endpoint lists it under")
     for label, k, low in (("helper timeout", ("helper", "timeout_s"), 1),
                           ("startup wait", ("startup", "wait_s"), 1),
-                          ("captures kept", ("captures", "keep"), 0)):
+                          ("captures kept", ("captures", "keep"), 0),
+                          ("captures' age limit", ("captures", "max_age_days"), 0)):
         v = values.get(k)
         if isinstance(v, bool) or not isinstance(v, (int, float)) or v < low:
             problems.append(f"{label} must be a number of at least {low}")

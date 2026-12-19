@@ -232,3 +232,12 @@ def test_listener_hook_alone_when_registration_fails(monkeypatch):
     monkeypatch.setattr(sw, "_start_hold_hook", lambda hotkey, c: "hook")
     c, _, _ = _controller()
     assert start_sweep_listener("<ctrl>+<alt>+b", c).mechanisms == ("keyboard-hook",)
+
+
+def test_a_sweep_takes_no_frame_while_the_game_is_not_in_front():
+    # F-37: the gated grab answers None for a frame not taken
+    c, done, _ = _controller(fps=2.0, max_s=2.0)
+    answers = iter([None, np.zeros((2, 2, 3), np.uint8), None, np.ones((2, 2, 3), np.uint8)])
+    c._grab = lambda: next(answers)
+    c.hook_down()
+    assert [f.t for f in done[0].frames] == [0.5, 1.5]

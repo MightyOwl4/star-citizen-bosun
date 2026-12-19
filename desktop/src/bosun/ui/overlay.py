@@ -18,6 +18,9 @@ import json
 import sqlite3
 from dataclasses import dataclass
 
+# the foreground test is shared with the capture gate (F-37): one test
+from bosun.capture.game_window import GAME_TITLE, game_rect  # noqa: F401 — used and re-exported
+
 ROWS = 21
 TICK_MS = 250  # is the game in front? where is its window?
 DATA_EVERY = 4  # ticks between reads of the store
@@ -29,7 +32,6 @@ DATA_EVERY = 4  # ticks between reads of the store
 MARGIN_PX = 12
 COLS = 76  # characters per line
 INDENT = "         "  # under the time stamp
-GAME_TITLE = "Star Citizen"
 
 
 @dataclass(frozen=True)
@@ -198,32 +200,6 @@ def corner(rect: tuple[int, int, int, int], w: int, h: int) -> tuple[int, int]:
     or left of the window."""
     x0, y0, rw, rh = rect
     return (max(x0, x0 + rw - w - MARGIN_PX), max(y0, y0 + rh - h - MARGIN_PX))
-
-
-def game_rect() -> tuple[int, int, int, int] | None:
-    """The game window's rectangle in physical pixels when the game is
-    the window in front, else None. Asks Windows which window is in
-    front and for its title and position — nothing of the game itself
-    is opened or read. Elsewhere than Windows: None."""
-    import os
-
-    if os.name != "nt":
-        return None
-    import ctypes
-    from ctypes import wintypes
-
-    user32 = ctypes.windll.user32
-    hwnd = user32.GetForegroundWindow()
-    if not hwnd:
-        return None
-    title = ctypes.create_unicode_buffer(64)
-    user32.GetWindowTextW(hwnd, title, 64)
-    if title.value.strip() != GAME_TITLE:
-        return None
-    r = wintypes.RECT()
-    if not user32.GetWindowRect(hwnd, ctypes.byref(r)):
-        return None
-    return r.left, r.top, r.right - r.left, r.bottom - r.top
 
 
 class Overlay:

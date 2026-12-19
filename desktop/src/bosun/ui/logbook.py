@@ -99,8 +99,14 @@ def add_logbook_group(outer, values: dict, getters: dict, hint, service=None,
     form.addRow(row)
 
     def paint() -> None:
-        state.setText("On — Bosun reads the game's log and telemetry and keeps your logbook."
-                      if agreed else "Off — nothing is read.")
+        if not agreed:
+            words = "Off — nothing is read."
+        elif service is not None and service.stopped:
+            # switched off and on again here: the stopped logbook stays stopped
+            words = "On — from the next start of Bosun."
+        else:
+            words = "On — Bosun reads the game's log and telemetry and keeps your logbook."
+        state.setText(words)
         toggle.setText("Turn off" if agreed else "Turn on…")
 
     def flip() -> None:
@@ -108,6 +114,11 @@ def add_logbook_group(outer, values: dict, getters: dict, hint, service=None,
         if agreed:
             consent.record_answer(False, path)
             agreed = False
+            # off means off now, not at the next start: the running
+            # logbook stops reading and sends nothing more
+            if service is not None:
+                service.stop()
+            import_btn.setEnabled(False)
         elif ask_consent(box):
             consent.record_answer(True, path)
             agreed = True
@@ -151,6 +162,11 @@ def add_logbook_group(outer, values: dict, getters: dict, hint, service=None,
         s = service.status() if service is not None else {}
         lines = [
             f"Log: {s.get('log_path') or 'not followed'} · last event {last_log or '—'}",
+        ]
+        if s.get("live") is False:
+            lines.append(f"This game is a test universe ({s.get('environment')}): nothing of it "
+                         "is kept — the logbook is of the live universe only.")
+        lines += [
             f"Telemetry: {_TELEMETRY_WORDS.get(s.get('telemetry', 'off'), '—')} · "
             f"last balance {last_tel or '—'}",
             f"Kept here: {c['total']} events · waiting to be sent: {c['unsent']}"
@@ -181,7 +197,11 @@ def add_logbook_group(outer, values: dict, getters: dict, hint, service=None,
             tel_btn.setText("Enable")
             return
         on = telemetry_setting.is_enabled()
-        tel_state.setText("enabled for your Windows user" if on else "not enabled")
+        words = "enabled for your Windows user" if on else "not enabled"
+        if not telemetry_setting.in_effect():
+            # written, but the shell still hands out the old environment
+            words += " — in effect once you have signed out of Windows and in again"
+        tel_state.setText(words)
         tel_btn.setText("Disable" if on else "Enable…")
 
     def flip_tel() -> None:
@@ -194,7 +214,10 @@ def add_logbook_group(outer, values: dict, getters: dict, hint, service=None,
                 "The game switches it on when it finds the Windows user setting\n"
                 f"    {telemetry_setting.NAME}=true\n\n"
                 "Bosun will write that one setting for your Windows user. No game file is "
-                "touched. Restart the RSI Launcher and the game afterwards.\n\nWrite it now?",
+                "touched and nothing is sent to the game. Windows hands the setting to "
+                "programs started after your next sign-in: sign out of Windows and in again "
+                "(or restart the PC), then start the RSI Launcher and the game."
+                "\n\nWrite it now?",
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No)
             if ask != QMessageBox.StandardButton.Yes:

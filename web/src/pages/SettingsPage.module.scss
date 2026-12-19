@@ -332,3 +332,19 @@
   color: var(--text-secondary);
   font-size: 0.8rem;
 }
+
+.handleInput {
+  @include mixins.control;
+
+  width: 24ch;
+  padding: 2px var(--space-2);
+}
+
+.handleSave {
+  @include mixins.btn-ghost;
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+}

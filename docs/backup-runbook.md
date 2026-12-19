@@ -16,12 +16,12 @@ credentials and delete them after use.
 ## One-time AWS setup (console)
 
 Fill in `<ACCOUNT_ID>` (12-digit AWS account id) and pick a globally
-unique bucket name, e.g. `bosun-db-backups`.
+unique bucket name of your choosing (`<BUCKET>` below).
 
 ### 1. S3 bucket
 
 S3 → Create bucket:
-- Name: `bosun-db-backups`, region **eu-north-1** (prod's region).
+- Name: `<BUCKET>`, region **eu-north-1** (prod's region).
 - Block *all* public access: ON (the default). Default encryption
   (SSE-S3): keep.
 
@@ -69,8 +69,8 @@ decode a live token's `sub` in a workflow.
         },
         "StringLike": {
           "token.actions.githubusercontent.com:sub": [
-            "repo:MightyOwl4@271962939/star-citizen-bosun@1304443330:ref:refs/heads/main",
-            "repo:MightyOwl4@271962939/star-citizen-bosun@1304443330:ref:refs/heads/dev"
+            "repo:MightyOwl4@<OWNER_ID>/star-citizen-bosun@<REPO_ID>:ref:refs/heads/main",
+            "repo:MightyOwl4@<OWNER_ID>/star-citizen-bosun@<REPO_ID>:ref:refs/heads/dev"
           ]
         }
       }
@@ -89,7 +89,7 @@ a compromised run can't exfiltrate or destroy history:
     {
       "Effect": "Allow",
       "Action": "s3:PutObject",
-      "Resource": "arn:aws:s3:::bosun-db-backups/*"
+      "Resource": "arn:aws:s3:::<BUCKET>/*"
     }
   ]
 }

@@ -57,9 +57,9 @@ listing itself (§2b).
 
 - **Daily snapshots of active listings.** 715 of 835 Iron rows carry
   `date_added` at 00:xx UTC; one row per listing per day it was seen
-  (listing 900151: 32 snapshots). 83 distinct listings over 31 days.
+  (one listing: 32 snapshots). 83 distinct listings over 31 days.
 - **Not a conversions (closed-deal) feed.** User-validated on
-  2026-08-09: listing 900836 recurs daily; a seller with 18 SCU can
+  2026-08-09: one listing recurs daily; a seller with 18 SCU can
   convert 18 × 1 SCU against one listing. UEX's UI has "Negotiations &
   Conversions" but **no public endpoint exposes it** (asked on UEX
   Discord 2026-08-09). The sold-out flip (§3b) is the closest public
@@ -118,12 +118,12 @@ total_negotiations (0 on all 100), photos
   is ignored (pages 1–3 identical). Daily pulls therefore see every
   listing of a normal material; a material with >100 new listings
   per ~2.5 months would lose the tail — not the case for any ore yet.
-- `username=<handle>` works and is cross-item (bigstore → 56 listings
+- `username=<handle>` works and is cross-item (one storefront account → 56 listings
   over 21 items). The natural way to build a seller census.
 - No filter → latest 500 site-wide; `id_category=`, `is_sold_out=`
   ignored.
 - Iron shape: `unit` 56 / `scu` 38 / `set` 2 / `pack` 2 / `crate` 1;
-  76 distinct sellers (top: bigstore 7, five sellers at 3); one row with
+  76 distinct sellers (top: one account with 7, five sellers at 3); one row with
   `id_category=1` — not a commodity at all.
 
 ### Join
@@ -168,7 +168,7 @@ stock and must not price anything.
 - **The flip is a conversion proxy.** A non-storefront listing that
   flips sold-out well before `date_expiration` most likely sold near
   its last price — the best public evidence of a deal we will get
-  (see §4). Caveat: storefronts bulk-flag too (bigstore: 56/56 sold out).
+  (see §4). Caveat: storefronts bulk-flag too (one account: 56/56 sold out).
 - `in_stock` is **not** a stock signal: 63 of 100 live Iron listings
   leave it at 0; the quantity lives in the title/description.
 
@@ -206,8 +206,8 @@ both end up as "1 unit" with the fractional SCU in free text.
 - **Regex extraction**, not AI (for now): `(\d+[.,]\d+|\d+)\s*scus?`
   over title + description yields `qty_scu`; explicit "per scu" /
   "/scu" / "m per scu" marks the price as per-SCU directly. Hits on
-  most Iron rows ("0.4 SCU of the finest", "4 SCU 907Q Iron for
-  12m", "Iron 907 1.2scus").
+  most Iron rows ("0.4 SCU of the finest", "4 SCU 907Q Iron for 12m",
+  "Iron 907 1.2scus" — the shapes, not the listings' own words).
 - `price_per_scu = price / qty_scu` for lot rows; kept only if it lands
   within a **sanity band** around the `scu`-priced median for that
   (item, quality). Outside the band, or no quantity found → the row is
@@ -385,7 +385,7 @@ history yet.
 
 Raw pulls live in session scratchpads only: `hist5918.json`
 (2026-08-22); `marketplace_listings_id_item_5918.json`, `mix.json`
-(username=bigstore), `hist_recent.json` (date_start=2026-08-21), all
+(username=<handle>), `hist_recent.json` (date_start=2026-08-21), all
 2026-08-23. Re-pull any time with
 
 ```
@@ -394,5 +394,5 @@ curl -H "Authorization: Bearer $UEX_API_TOKEN" -A bosun \
 curl -H "Authorization: Bearer $UEX_API_TOKEN" -A bosun \
   https://api.uexcorp.uk/2.0/marketplace_listings?id_item=5918
 curl -H "Authorization: Bearer $UEX_API_TOKEN" -A bosun \
-  https://api.uexcorp.uk/2.0/marketplace_listings?username=bigstore
+  https://api.uexcorp.uk/2.0/marketplace_listings?username=<handle>
 ```

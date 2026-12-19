@@ -190,3 +190,16 @@ def test_real_failing_command_reports_its_exit_code(tmp_path):
                        sleep=lambda _s: __import__("time").sleep(0.05))
     assert outcome.state == FAILED
     assert "code 7" in outcome.message and "no-gpu" in outcome.message
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX shell in the tools container")
+def test_the_command_line_is_not_written_to_the_app_log(tmp_path, caplog):
+    # F-39: bosun.log gets posted; the command is whatever the player typed
+    import logging
+
+    proc = StartupProcess("true --api-key=SECRET-IN-THE-COMMAND", tmp_path / "startup.log")
+    with caplog.at_level(logging.INFO, logger="bosun.startup"):
+        proc.start()
+        proc.stop()
+    assert "startup command started" in caplog.text
+    assert "SECRET-IN-THE-COMMAND" not in caplog.text

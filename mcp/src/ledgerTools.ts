@@ -15,7 +15,8 @@ import {
   type BlueprintsSection, type PresetsSection,
   type WishlistSection,
 } from './ledger.ts';
-import { buildStamp, text } from './tools.ts';
+import { buildStamp } from './tools.ts';
+import { guarded, MAX_TEXT, MAX_TIMESTAMP } from './guard.ts';
 
 const round3 = (x: number) => Math.round(x * 1000) / 1000;
 
@@ -357,14 +358,16 @@ export const ledgerImpls = {
   },
 };
 
-/** Run a ledger tool; a dead connection answers in words, not a stack. */
-async function answer(fn: () => Promise<unknown>) {
-  try {
-    return text(await fn());
-  } catch (e) {
-    if (e instanceof LedgerError) return text({ error: e.message });
-    throw e;
-  }
+/** Run a ledger tool; a dead connection answers in words, not a stack
+ * (and not as an error: the client should read the sentence). Any other
+ * failure gets the fixed sentence of guard.ts. */
+function answer(tool: string, fn: () => Promise<unknown>) {
+  return guarded(tool, () =>
+    fn().catch((e: unknown) => {
+      if (e instanceof LedgerError) return { error: e.message };
+      throw e;
+    }),
+  );
 }
 
 export function registerLedgerTools(server: McpServer, catalog: Catalog, ledger: Ledger): void {
@@ -372,50 +375,50 @@ export function registerLedgerTools(server: McpServer, catalog: Catalog, ledger:
     'my_materials',
     "The signed-in player's own Materials and Stash in Bosun. With no arguments: one summary line per material or item (total, quality range, number of places). With subject / location / min_quality: the rows behind it — exact quality, place, quantity, boxes.",
     {
-      subject: z.string().optional().describe('Material or item name fragment, e.g. "iron"'),
-      location: z.string().optional().describe('Location name fragment'),
+      subject: z.string().max(MAX_TEXT).optional().describe('Material or item name fragment, e.g. "iron"'),
+      location: z.string().max(MAX_TEXT).optional().describe('Location name fragment'),
       min_quality: z.number().int().min(0).max(1000).optional(),
       detail: z.boolean().optional().describe('Rows instead of the summary, unfiltered (capped)'),
     },
-    async (args) => answer(() => ledgerImpls.my_materials(catalog, ledger, args)),
+    (args) => answer('my_materials', () => ledgerImpls.my_materials(catalog, ledger, args)),
   );
   server.tool(
     'my_wishlist',
     "The player's crafting wishlist in priority order: item, how many wanted and already crafted, the preset's per-slot qualities.",
     { include_archived: z.boolean().optional() },
-    async (args) => answer(() => ledgerImpls.my_wishlist(catalog, ledger, args)),
+    (args) => answer('my_wishlist', () => ledgerImpls.my_wishlist(catalog, ledger, args)),
   );
   server.tool(
     'my_fleet',
     "The player's ships, with the components they changed from stock on each.",
     {},
-    async () => answer(() => ledgerImpls.my_fleet(catalog, ledger)),
+    () => answer('my_fleet', () => ledgerImpls.my_fleet(catalog, ledger)),
   );
   server.tool(
     'my_locker',
     "The player's gear kits (worn loadout and named kits, per location) and Stash sets.",
     {},
-    async () => answer(() => ledgerImpls.my_locker(catalog, ledger)),
+    () => answer('my_locker', () => ledgerImpls.my_locker(catalog, ledger)),
   );
   server.tool(
     'my_presets',
     "The player's saved craft presets: the per-slot input qualities they chose for an item.",
-    { item: z.string().optional().describe('Item name fragment') },
-    async (args) => answer(() => ledgerImpls.my_presets(catalog, ledger, args)),
+    { item: z.string().max(MAX_TEXT).optional().describe('Item name fragment') },
+    (args) => answer('my_presets', () => ledgerImpls.my_presets(catalog, ledger, args)),
   );
   server.tool(
     'my_blueprints',
     'Which blueprints the player HAS (unlocked by default, or marked owned in Bosun) — check before proposing any craft. With items: have / not have per named item, and for the ones not held how many missions award the blueprint and where to look them up. Without: the list of blueprints marked owned.',
-    { items: z.array(z.string()).max(30).optional().describe('Item names (or fragments) whose blueprints to check, e.g. ["Genoa", "Durango"]') },
-    async (args) => answer(() => ledgerImpls.my_blueprints(catalog, ledger, args)),
+    { items: z.array(z.string().max(MAX_TEXT)).max(30).optional().describe('Item names (or fragments) whose blueprints to check, e.g. ["Genoa", "Durango"]') },
+    (args) => answer('my_blueprints', () => ledgerImpls.my_blueprints(catalog, ledger, args)),
   );
   server.tool(
     'my_history',
     "The player's recent crafts, refinery orders, trades and transits, newest first.",
     {
       limit: z.number().int().min(1).max(200).optional().describe('Per kind; default 50'),
-      before: z.string().optional().describe('ISO timestamp — only entries older than this'),
+      before: z.string().max(MAX_TIMESTAMP).optional().describe('ISO timestamp — only entries older than this'),
     },
-    async (args) => answer(() => ledgerImpls.my_history(catalog, ledger, args)),
+    (args) => answer('my_history', () => ledgerImpls.my_history(catalog, ledger, args)),
   );
 }

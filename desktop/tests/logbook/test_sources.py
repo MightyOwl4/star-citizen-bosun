@@ -166,7 +166,8 @@ def test_a_replaced_log_ends_the_session_it_held_at_its_last_line(tmp_path: Path
     f = LogFollower(log, SEED_CODES)
     assert [e.kind for e in f.poll()] == ["session", "location"]
     last = UNLISTED[1:25]
-    write(log, L.STARTED.replace("13:43:12.347", "19:00:00.000"), mode="wb")  # a new launch
+    # a new launch: the log opens, then names its universe
+    write(log, L.STARTED.replace("13:43:12.347", "19:00:00.000"), L.ENV_PUB, mode="wb")
     events = f.poll()
     assert [(e.kind, e.payload.get("phase"), e.at) for e in events] == [
         ("session", "ended", last),

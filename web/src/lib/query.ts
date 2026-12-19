@@ -108,6 +108,8 @@ export const queryKeys = {
     vehicleStats: (versionId: number, vehicleUuid: string) =>
       ['crafting', versionId, 'vehicle', vehicleUuid, 'stats'] as const,
   },
+  /** the player's own users row: handle, and whether it was chosen (00118) */
+  profile: (userId: string) => ['profile', userId] as const,
   fleet: (userId: string) => ['fleet', userId] as const,
   // the holdings audit log read back for items (031)
   history: (userId: string) => ['history', userId] as const,

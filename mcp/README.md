@@ -2,9 +2,11 @@
 
 Star Citizen game data (materials, crafting, mining, player-market
 estimates) from [SC Bosun](https://sc-bosun.space) as MCP tools, for
-any AI chat that speaks MCP. Read-only, no account, no user data —
-the server reads the same public game-data snapshots the website
-shows, via Supabase's public anon key.
+any AI chat that speaks MCP. Read-only. Without a connection token it
+needs no account and touches no user data — the server reads the same
+public game-data snapshots the website shows, via Supabase's public
+anon key. With a token a player made in Bosun's Settings it can also
+read that player's own ledger, and nothing else (see below).
 
 Spec: `specs/shared/040-catalog-mcp/`. Feasibility background:
 `docs/mcp-server-feasibility.md`.
@@ -89,13 +91,30 @@ docker compose run --rm mcp npm install
 docker compose run --rm mcp npm run test:run
 docker compose run --rm mcp npm run typecheck
 docker compose run --rm mcp npm run build        # dist/stdio.js
-docker compose run --rm mcp npm run dev          # wrangler dev on :8787
+docker compose run --rm --service-ports mcp npm run dev   # wrangler dev on 127.0.0.1:8787
 ```
 
 Tests mock PostgREST at the fetch level (`tests/helpers.ts`); no DB
 needed. Architecture: `src/tools.ts` is transport-agnostic over a
 `Catalog` (REST + caches); `worker.ts` (Cloudflare, stateless
 Streamable HTTP via Hono) and `stdio.ts` are thin entries.
+
+The container sees `mcp/` only, and `mcp/.env` reads as empty inside
+it (wrangler would otherwise load it by itself); `wrangler dev` is
+published on 127.0.0.1:8787, this machine only (`--service-ports`:
+a plain `compose run` publishes nothing).
+
+Limits and failures (`src/guard.ts`, security audit 2026-12-18): every
+string argument is capped at 200 characters and every list has a
+maximum — the schema says so, the SDK refuses the call before a tool
+runs, and `tests/guard.test.ts` fails if a new tool adds an uncapped
+one. The Worker refuses a request body over 64 KiB with 413. A read
+that fails behind a tool answers with one fixed sentence; what the
+database said never reaches the client. The detail is one JSON line
+on `console.error` — `wrangler tail` on the Worker (`wrangler.jsonc`
+switches on no log storage, so it is seen live or not at all), stderr
+on stdio — naming the tool and the failure, never the arguments. A message meant
+for the client is thrown as `PublicError`.
 
 Caching: snapshot reads are cached per `(game_version_id,
 scmdb_version)` — the scmdb part matters because `sync:crafting`

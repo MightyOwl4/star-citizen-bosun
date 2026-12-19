@@ -5,7 +5,8 @@ Still passive and external: the player's hand hovers the kiosk tiles,
 the companion only watches the screen and asks Windows where the
 cursor is (`GetCursorPos`, a read — nothing is sent to the game). The
 burst is bounded by the chord's release and by `max_s` whatever
-happens.
+happens, and a frame is taken only while the game is the window in
+front (`grab_game_screen`, F-37).
 
 Two trigger mechanisms, as in `hotkey.py`, with one difference — a
 sweep needs the RELEASE, which only the keyboard hook can see:
@@ -32,7 +33,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from bosun.capture.hotkey import _WinHotkeyListener, grab_primary_monitor, parse_win_hotkey
+from bosun.capture.hotkey import _WinHotkeyListener, grab_game_screen, parse_win_hotkey
 
 SAME_PRESS_WINDOW_S = 0.3  # registered hotkey and hook reporting one physical press
 
@@ -166,7 +167,7 @@ class SweepController:
         max_s: float,
         on_done: Callable[[Sweep], None],
         on_frame: Callable[[int], None] | None = None,
-        grab: Callable[[], np.ndarray] = grab_primary_monitor,
+        grab: Callable[[], np.ndarray | None] = grab_game_screen,
         cursor: Callable[[], tuple[int, int]] = cursor_pos,
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,

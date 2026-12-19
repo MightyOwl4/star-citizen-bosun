@@ -13,6 +13,8 @@ import {
   itemCategoryOptions,
   KIT_CATEGORY,
   kittedByHolding,
+  parseSharedStats,
+  sameSharedStats,
   sharedStatsOf,
   stashLensLines,
   stashLensStock,
@@ -250,5 +252,55 @@ describe('what others see of a crafted piece', () => {
   it('nothing known is null, and reads as nothing', () => {
     expect(sharedStatsOf({ primeStat: null, ingredients: [] })).toBeNull();
     expect(statsText(null)).toBe('');
+  });
+});
+
+describe('parseSharedStats — stats another client wrote', () => {
+  const line = { name: 'Damage', pct: '+18.8%' };
+
+  it('what this app writes comes back as it was', () => {
+    const plain = { prime: line, lines: [{ name: 'Fire rate', pct: '+5.66%' }] };
+    expect(parseSharedStats(plain)).toEqual(plain);
+    const set = {
+      prime: null,
+      lines: [],
+      set: { name: 'Night kit', pieces: [{ item_uuid: 'a', quality: 900, stats: plain }, { item_uuid: 'b', quality: null }] },
+    };
+    expect(parseSharedStats(set)).toEqual(set);
+    expect(sameSharedStats(parseSharedStats(set), set)).toBe(true);
+    expect(parseSharedStats(null)).toBeNull();
+  });
+
+  it('a shape it could not have written is no stats at all, and never throws downstream', () => {
+    const bad: unknown[] = [
+      {}, // the audit's case A reads as "no lines"
+      { set: { name: 'x' } }, // case B: a set with no pieces
+      { prime: { name: {}, pct: '1' }, lines: [] },
+      { prime: null, lines: 'many' },
+      { prime: null, lines: [{ name: 'a' }] },
+      { prime: null, lines: [], set: { name: 1, pieces: [] } },
+      { prime: null, lines: [], set: { name: 'x', pieces: [{ quality: 1 }] } },
+      { prime: null, lines: [], set: { name: 'x', pieces: [{ item_uuid: 'a', quality: 'high' }] } },
+      [], 'text', 7,
+    ];
+    for (const b of bad) {
+      const parsed = parseSharedStats(b);
+      // whatever comes out is safe to render and to compare
+      expect(() => statsText(parsed)).not.toThrow();
+      expect(() => sameSharedStats(parsed, parsed)).not.toThrow();
+      expect(typeof statsText(parsed)).toBe('string');
+    }
+    expect(parseSharedStats({})).toEqual({ prime: null, lines: [] });
+    expect(parseSharedStats({ set: { name: 'x' } })).toBeNull();
+  });
+
+  it('a set inside a piece is refused, and unknown keys do not survive', () => {
+    const nested = { prime: null, lines: [], set: { name: 'x', pieces: [] } };
+    expect(parseSharedStats({ prime: null, lines: [], set: { name: 'o', pieces: [{ item_uuid: 'a', quality: 1, stats: nested }] } })).toEqual({
+      prime: null,
+      lines: [],
+      set: { name: 'o', pieces: [{ item_uuid: 'a', quality: 1 }] },
+    });
+    expect(parseSharedStats({ prime: line, lines: [], extra: '<b>', __proto__: { x: 1 } })).toEqual({ prime: line, lines: [] });
   });
 });

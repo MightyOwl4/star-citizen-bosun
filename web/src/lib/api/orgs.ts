@@ -11,7 +11,7 @@ import type { LensRuleRow } from '@/lib/api/lenses';
 import { fetchAllPages } from '@/lib/api/paging';
 import { makeSlug } from '@/lib/api/share';
 import type { OrgShelf } from '@/lib/orgContributions';
-import type { SharedItemStats } from '@/lib/stashLens';
+import { parseSharedStats, type SharedItemStats } from '@/lib/stashLens';
 import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
 import { supabase } from '@/lib/supabase/client';
@@ -156,18 +156,25 @@ export const isContributor = (m: Pick<OrgMemberRow, 'lens_id' | 'stash_lens_id'>
 export const contributionsOfShelf = (rows: readonly OrgContributionRow[], shelf: OrgShelf): OrgContributionRow[] =>
   rows.filter((r) => (r.shelf ?? 'materials') === shelf);
 
+/** pool rows as read: `stats` is jsonb another member's client wrote,
+ * so it is checked here, once, before anything renders or compares it */
+const checkedContributions = (rows: OrgContributionRow[]): OrgContributionRow[] =>
+  rows.map((r) => ({ ...r, stats: parseSharedStats(r.stats) }));
+
 export function useOrgContributions(orgId: number | null) {
   return useQuery({
     queryKey: queryKeys.org.contributions(orgId ?? 0),
     enabled: orgId !== null,
     queryFn: async (): Promise<OrgContributionRow[]> =>
-      fetchAllPages<OrgContributionRow>((from, to) =>
-        supabase
-          .from('org_contributions')
-          .select('id, member_id, org_id, user_id, subject_uuid, quality, quantity, unit, shelf, stats, updated_at')
-          .eq('org_id', orgId!)
-          .order('id')
-          .range(from, to),
+      checkedContributions(
+        await fetchAllPages<OrgContributionRow>((from, to) =>
+          supabase
+            .from('org_contributions')
+            .select('id, member_id, org_id, user_id, subject_uuid, quality, quantity, unit, shelf, stats, updated_at')
+            .eq('org_id', orgId!)
+            .order('id')
+            .range(from, to),
+        ),
       ),
   });
 }
@@ -180,13 +187,15 @@ export function useMyContributions(enabled: boolean) {
     queryKey: queryKeys.myOrgContributions(userId),
     enabled,
     queryFn: async (): Promise<OrgContributionRow[]> =>
-      fetchAllPages<OrgContributionRow>((from, to) =>
-        supabase
-          .from('org_contributions')
-          .select('id, member_id, org_id, user_id, subject_uuid, quality, quantity, unit, shelf, stats, updated_at')
-          .eq('user_id', userId)
-          .order('id')
-          .range(from, to),
+      checkedContributions(
+        await fetchAllPages<OrgContributionRow>((from, to) =>
+          supabase
+            .from('org_contributions')
+            .select('id, member_id, org_id, user_id, subject_uuid, quality, quantity, unit, shelf, stats, updated_at')
+            .eq('user_id', userId)
+            .order('id')
+            .range(from, to),
+        ),
       ),
   });
 }

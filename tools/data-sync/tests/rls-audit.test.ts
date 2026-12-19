@@ -109,6 +109,8 @@ const SECDEF = new Set([
   'assert_row_cap', // generic BEFORE INSERT row-cap trigger — counts bypass RLS, never recurse (00078)
   'org_live_invite_count', // the 10-live-invites cap, out of org_invites' own policy (00078)
   'org_open_pledge_count', // the 50-open-pledges cap, out of org_pledges' own policy (00078)
+  'org_pledges_cap', // the same cap as a row trigger: a policy count misses its own statement's rows (00117)
+  'org_invites_cap', // ten live invites per org, as a row trigger for the same reason (00117)
   'mcp_grant_create', // mints a read grant, returns the token once (00101)
   'mcp_read', // THE door of a read grant: selects only, scoped to the grant's owner (00101)
   'logbook_append', // the only way into the logbook: checks every event, state moves forward only (00104)
@@ -132,6 +134,17 @@ const COLUMN_GRANTS = new Set([
   'org_pledges.quantity:UPDATE',
   'lenses.name:UPDATE',
   'lenses.position:UPDATE',
+  'lens_shares.name:UPDATE', // what the share dialog and the reconcilers edit; lens_id and user_id never move (00117)
+  'lens_shares.description:UPDATE',
+  'lens_shares.live:UPDATE',
+  'lens_shares.one_off:UPDATE',
+  'lens_shares.discord_id:UPDATE',
+  'lens_shares.discord_name:UPDATE',
+  'lens_shares.with_boxes:UPDATE',
+  'lens_shares.payload:UPDATE',
+  'lens_shares.snapshot_at:UPDATE',
+  'lens_shares.game_version_id:UPDATE',
+  'lens_shares.recorded_build:UPDATE',
   'stash_sets.name:UPDATE', // rename; ownership and id never move (00099)
   'stash_sets.updated_at:UPDATE',
   'uex_feeds.measure:UPDATE', // the client's half of a feed; pushed_*/error are the relay's (00086)
@@ -149,7 +162,7 @@ const COLUMN_GRANTS = new Set([
 
 // tables whose UPDATE grant is column-scoped — they must NOT carry a
 // table-wide UPDATE (that is the hole 00078 closed)
-const COLUMN_ONLY_UPDATE = new Set(['users', 'orgs', 'org_members', 'org_pledges', 'lenses', 'uex_feeds', 'stash_sets']);
+const COLUMN_ONLY_UPDATE = new Set(['users', 'orgs', 'org_members', 'org_pledges', 'lenses', 'lens_shares', 'uex_feeds', 'stash_sets']);
 
 describe('RLS audit', () => {
   it('every public table enforces row level security', async () => {
@@ -212,7 +225,7 @@ describe('RLS audit', () => {
     }
   });
 
-  it('users: authenticated reads id + handle only (no directory metadata)', async () => {
+  it('users: authenticated reads id, handle and whether it was chosen (no directory metadata)', async () => {
     const r = await pool.query(`
       select column_name
       from information_schema.column_privileges
@@ -220,7 +233,7 @@ describe('RLS audit', () => {
         and grantee = 'authenticated' and privilege_type = 'SELECT'
       order by column_name
     `);
-    expect(r.rows.map((x) => x.column_name)).toEqual(['handle', 'id']);
+    expect(r.rows.map((x) => x.column_name)).toEqual(['handle', 'handle_chosen', 'id']);
     const whole = await pool.query(
       `select has_table_privilege('authenticated', 'users', 'SELECT') as ok`,
     );

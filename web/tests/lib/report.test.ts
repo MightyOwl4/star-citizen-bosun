@@ -13,9 +13,11 @@ import {
   dropBreadcrumb,
   initReporting,
   isTransportFailure,
+  keptIntegrations,
   reportInvariant,
   reportingEnabled,
   resetReporting,
+  routePattern,
   scrubEvent,
   scrubUrl,
 } from '@/lib/report';
@@ -106,4 +108,47 @@ it('scrubs query strings from request and breadcrumb URLs', () => {
   expect(event.request?.url).toBe('https://x/rest/v1/fleet');
   expect(event.request?.query_string).toBeUndefined();
   expect(event.breadcrumbs?.[0].data?.url).toBe('https://x/rest/v1/items');
+});
+
+it('a path leaves as its route pattern: no share slug, no invite code, no row id (066, F-19)', () => {
+  expect(routePattern('/l/k3vq9xw2abcd')).toBe('/l/:key');
+  expect(routePattern('/s/k3vq9xw2abcd')).toBe('/s/:key');
+  expect(routePattern('/i/JOIN-ME-123')).toBe('/i/:key');
+  expect(routePattern('/fleet/3f2b8c1e-9a4d-4e6f-8b1a-2c3d4e5f6a7b')).toBe('/fleet/:id');
+  expect(routePattern('/orgs/42/gear')).toBe('/orgs/:id/gear');
+  expect(routePattern('/storage/materials')).toBe('/storage/materials');
+  expect(routePattern('/')).toBe('/');
+  // somebody else's host: ids still go, but /s/x there is not our share page
+  expect(routePattern('/s/keep', false)).toBe('/s/keep');
+});
+
+it('scrubs fragments too, and the page address, the referrer and navigation crumbs lose their keys', () => {
+  expect(scrubUrl('/l/k3vq9xw2abcd?item=x#access_token=abc')).toBe('/l/:key');
+  expect(scrubUrl(`${window.location.origin}/i/JOIN-ME-123`)).toBe(`${window.location.origin}/i/:key`);
+  const event = scrubEvent({
+    request: {
+      url: `${window.location.origin}/l/k3vq9xw2abcd?item=x`,
+      headers: { Referer: `${window.location.origin}/s/zzzz9999?q=1`, 'User-Agent': 'x' },
+    },
+    breadcrumbs: [{ category: 'navigation', data: { from: '/l/k3vq9xw2abcd?item=x', to: '/i/JOIN-ME-123' } }],
+  } as unknown as ErrorEvent);
+  expect(event.request?.url).toBe(`${window.location.origin}/l/:key`);
+  expect(event.request?.headers).toEqual({ Referer: `${window.location.origin}/s/:key`, 'User-Agent': 'x' });
+  expect(event.breadcrumbs?.[0].data).toEqual({ from: '/l/:key', to: '/i/:key' });
+});
+
+it('keeps an allow-list of the SDK defaults: no session ping, and nothing a later SDK adds', () => {
+  const defaults = ['EventFilters', 'FunctionToString', 'ConversationId', 'BrowserApiErrors', 'Breadcrumbs', 'Console',
+    'GlobalHandlers', 'LinkedErrors', 'Dedupe', 'HttpContext', 'CultureContext', 'BrowserSession', 'SomethingNew',
+  ].map((name) => ({ name }));
+  expect(keptIntegrations(defaults).map((i) => i.name)).toEqual([
+    'EventFilters', 'FunctionToString', 'BrowserApiErrors', 'Breadcrumbs', 'GlobalHandlers', 'LinkedErrors', 'Dedupe', 'HttpContext',
+  ]);
+  vi.stubEnv('VITE_SENTRY_DSN', 'https://k@o1.ingest.sentry.io/1');
+  vi.stubEnv('PROD', true);
+  sentry.init.mockClear();
+  initReporting();
+  expect(sentry.init).toHaveBeenCalledOnce();
+  expect(sentry.init.mock.calls[0][0].integrations).toBe(keptIntegrations);
+  vi.unstubAllEnvs();
 });

@@ -13,7 +13,7 @@ import { mergeBoxes, type BoxSpec } from '@/lib/boxes';
 import type { ExposureLine, LensRowTrace } from '@/lib/lensExposure';
 import { queryKeys } from '@/lib/query';
 import type { StashRow } from '@/lib/stash';
-import { sameSharedStats, sharedStatsOf, type SharedItemStats } from '@/lib/stashLens';
+import { parseSharedStats, sameSharedStats, sharedStatsOf, type SharedItemStats } from '@/lib/stashLens';
 import { currentUserId } from '@/lib/session';
 import { supabase } from '@/lib/supabase/client';
 
@@ -282,6 +282,20 @@ export function useDeleteLensShare() {
   });
 }
 
+/** the page's rows as read: the payload is jsonb its owner's client
+ * wrote, so the stats on each row are checked once, here (F-18) */
+function checkedShare(data: SharedLens): SharedLens {
+  const rows = Array.isArray(data.rows) ? data.rows : [];
+  return {
+    ...data,
+    rows: rows.map((row) => {
+      const { stats: raw, ...rest } = row;
+      const stats = parseSharedStats(raw);
+      return stats ? { ...rest, stats } : rest;
+    }),
+  };
+}
+
 /** the anonymous read — {consumed:true} for a burned one-off, null
  * when the slug never existed (or the link was deleted) */
 export function useSharedLens(slug: string) {
@@ -294,7 +308,8 @@ export function useSharedLens(slug: string) {
     queryFn: async (): Promise<SharedLens | SharedLensConsumed | null> => {
       const r = await supabase.rpc('shared_lens', { p_slug: slug });
       if (r.error) throw new Error(r.error.message);
-      return (r.data as SharedLens | SharedLensConsumed | null) ?? null;
+      const data = (r.data as SharedLens | SharedLensConsumed | null) ?? null;
+      return data === null || data.consumed ? data : checkedShare(data);
     },
   });
 }

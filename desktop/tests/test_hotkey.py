@@ -103,3 +103,53 @@ def test_hook_alone_for_unparseable_combo(monkeypatch):
     listener = start_hotkey_listener("<ctrl>+<alt>+space", lambda: None)
     assert listener.mechanisms == ("keyboard-hook",)
     assert len(hooks) == 1
+
+
+# ---- F-37: only the game is ever grabbed -----------------------------------
+
+def test_nothing_is_grabbed_unless_the_game_is_in_front():
+    import numpy as np
+
+    grabs = []
+
+    def grab():
+        grabs.append(1)
+        return np.zeros((2, 2, 3), np.uint8)
+
+    # a browser, a chat window, the desktop: the screen is not read at all
+    assert hk.grab_game_screen(in_front=lambda: False, grab=grab) is None
+    assert grabs == []
+    frame = hk.grab_game_screen(in_front=lambda: True, grab=grab)
+    assert frame is not None and grabs == [1]
+
+
+def test_the_gate_is_the_overlays_own_foreground_test(monkeypatch):
+    from bosun.capture import game_window
+    from bosun.ui import overlay
+
+    # one test, not two: the overlay's is the capture gate's
+    assert overlay.game_rect is game_window.game_rect
+    assert overlay.GAME_TITLE == game_window.GAME_TITLE == "Star Citizen"
+    assert game_window.game_in_front() is False  # not on Windows here
+    monkeypatch.setattr(game_window, "game_rect", lambda: (0, 0, 5120, 2160))
+    assert game_window.game_in_front() is True
+
+    def broken():
+        raise OSError("no user32")
+
+    monkeypatch.setattr(game_window, "game_rect", broken)
+    assert game_window.game_in_front() is False  # any doubt is a No
+    # and with no window in front here, the default gate refuses
+    assert hk.grab_game_screen(grab=lambda: 1 / 0) is None
+
+
+def test_every_trigger_grabs_through_the_gate():
+    import inspect
+
+    from bosun.capture.dwell import DwellWatcher
+    from bosun.capture.sweep import SweepController
+
+    # the refinery hotkey calls grab_game_screen itself (app.on_hotkey);
+    # a collecting session's shots and a sweep's frames default to it
+    for cls in (DwellWatcher, SweepController):
+        assert inspect.signature(cls.__init__).parameters["grab"].default is hk.grab_game_screen

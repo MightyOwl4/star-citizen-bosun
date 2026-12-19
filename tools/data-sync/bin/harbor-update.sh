@@ -3,8 +3,10 @@
 # bosun-harbor-update.timer, or by hand (same command, same rules).
 #
 # It follows RELEASES, never main: the checkout moves to the newest
-# web-* tag, so what runs on the box is what was last released, and the
-# release (pull request, green CI) is the review. See HARBOR.md §6.
+# web-X.Y.Z tag that sits on origin/main, so what runs on the box is
+# what was last released, and the release (pull request, green CI) is
+# the review. A tag on any other commit is ignored and said. See
+# HARBOR.md §6.
 #
 #   harbor-update.sh            move to the newest tag if behind; rebuild
 #                               when the box's code changed; refresh the
@@ -14,6 +16,8 @@
 #
 # Rules it keeps:
 #   - never moves backwards, never touches a checkout with local changes
+#   - only ever to a release tag on main; tags deleted on GitHub are
+#     dropped here too
 #   - builds first, switches second: a failed build leaves the running
 #     container alone and puts the checkout back
 #   - every move is said: the daemon's own "harbor is up (<tag>)" notice
@@ -74,9 +78,32 @@ if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
   exit 0
 fi
 
-git fetch --quiet --tags --prune origin
-tag="$(git tag -l 'web-[0-9]*' --sort=-v:refname | head -n 1)"
-if [ -z "$tag" ]; then say "no web-* tag found"; exit 0; fi
+# origin is the truth about tags: one deleted there goes away here, one
+# moved there moves here (audit 2026-12-18, F-31 — a bad tag removed on
+# GitHub used to stay on the box for good)
+git fetch --quiet --force --tags --prune --prune-tags origin
+
+MAIN=refs/remotes/origin/main
+if ! git rev-parse --verify --quiet "$MAIN^{commit}" >/dev/null; then
+  notice error "update:no-main:$today" "harbor update: the checkout on the box has no origin/main — no tag can be checked against it, nothing moved"
+  exit 1
+fi
+
+# A release is a web-X.Y.Z tag ON MAIN: main only moves by a reviewed
+# pull request, so a tag on any other commit — a branch, a commit pushed
+# for the purpose — is not a release and is never run here. The newest
+# tag that is on main wins; newer ones that are not are said once a day.
+tag=""; stray=""
+while IFS= read -r t; do
+  [[ "$t" =~ ^web-[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
+  if git merge-base --is-ancestor "$t^{commit}" "$MAIN"; then tag="$t"; break; fi
+  stray="${stray:+$stray, }$t"
+done < <(git tag -l 'web-[0-9]*' --sort=-v:refname)
+if [ -n "$stray" ] && [ "$(cat "$STATE/stray-said" 2>/dev/null)" != "$today" ]; then
+  notice warning "update:stray-tag:$today" "harbor update ignored $stray: not on main, so not a release — delete the tag on GitHub if it is not yours"
+  [ "$DRY" = 1 ] || echo "$today" > "$STATE/stray-said"
+fi
+if [ -z "$tag" ]; then say "no web-X.Y.Z tag on main found"; exit 0; fi
 target="$(git rev-list -n 1 "$tag")"
 current="$(git rev-parse HEAD)"
 # web-0.21.0-0-g0f3e423: the tag, how many commits past it, the commit
@@ -86,6 +113,13 @@ moved=0; rebuild="$FORCE"; pull=0
 if [ "$current" != "$target" ]; then
   if ! git merge-base --is-ancestor "$current" "$target"; then
     say "the checkout ($(git rev-parse --short HEAD)) is not behind $tag — leaving it"
+    # ahead of the newest release but on main is somebody's hand; off
+    # main altogether is not something this script ever does
+    if ! git merge-base --is-ancestor "$current" "$MAIN" \
+       && [ "$(cat "$STATE/off-main-said" 2>/dev/null)" != "$today" ]; then
+      notice warning "update:off-main:$today" "harbor box runs a commit that is not on main ($(git rev-parse --short HEAD)) — check the box"
+      [ "$DRY" = 1 ] || echo "$today" > "$STATE/off-main-said"
+    fi
   else
     moved=1
     # only what the image is built from

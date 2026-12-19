@@ -6,6 +6,7 @@
  */
 import { useEffect, useState } from 'react';
 import { useGameVersion } from '@/app/gameVersion';
+import { HandleNote } from '@/components/HandleNote/HandleNote';
 import { shareUrl, useShareShip, useShipShare, useStopSharing } from '@/lib/api/share';
 import base from './AddShipDialog.module.scss';
 import styles from './ShareDialog.module.scss';
@@ -64,6 +65,9 @@ export function ShareDialog({ shipId, onClose }: { shipId: string; onClose: () =
           from your account. Later edits stay private until you update the
           snapshot. Stop sharing and the link only says which model used
           to live here; share again and the same link comes back.
+        </p>
+        <p className={styles.guide}>
+          <HandleNote lead="The page says who shared it: your handle," />
         </p>
         {isPending ? null : url && !stopped ? (
           <>

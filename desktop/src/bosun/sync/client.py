@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import httpx
 
+from bosun import server
+
 LOGIN_HINT = "not signed in — run: uv run python -m bosun.login"
 CHANNEL_HEADER = "x-bosun-channel"
 DEFAULT_PREFER = "resolution=merge-duplicates,return=representation"
@@ -28,6 +30,7 @@ def rest_client(
     sweep, which the RPC pins anyway)."""
     if not auth_token:
         raise ValueError(LOGIN_HINT)
+    server.require(supabase_url)  # the bearer token never crosses plain http
     headers = {
         "apikey": supabase_key,
         "authorization": f"Bearer {auth_token}",

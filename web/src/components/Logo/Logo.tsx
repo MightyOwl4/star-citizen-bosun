@@ -1,6 +1,6 @@
 /**
  * The Bosun mark — angular bosun's call (tube, faceted buoy, keel,
- * lanyard ring), the variant picked from docs/logo-prototypes.html.
+ * lanyard ring), the variant picked from docs/design-mocks/logo-prototypes.html.
  * Draws in currentColor so it follows the surrounding text/accent.
  */
 export function Logo({ size = 24, className }: { size?: number; className?: string }) {

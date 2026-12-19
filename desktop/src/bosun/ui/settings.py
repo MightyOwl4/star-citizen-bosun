@@ -27,6 +27,8 @@ def show_settings_dialog(parent=None, path: Path | None = None, logbook=None) ->
         QHBoxLayout,
         QLabel,
         QLineEdit,
+        QMessageBox,
+        QPushButton,
         QSpinBox,
         QVBoxLayout,
     )
@@ -40,6 +42,7 @@ def show_settings_dialog(parent=None, path: Path | None = None, logbook=None) ->
         save_settings,
         settings_problems,
     )
+    from bosun.ledger import captures as kept_captures
 
     path = path or config_path()
     dialog = QDialog(parent)
@@ -181,8 +184,51 @@ def show_settings_dialog(parent=None, path: Path | None = None, logbook=None) ->
     keep.setToolTip("how many captures stay on disk; 0 keeps none")
     form.addRow("Keep the last", keep)
     getters[("captures", "keep")] = lambda: int(keep.value())
+    age = QSpinBox()
+    age.setRange(0, 3650)
+    age.setSuffix(" days")
+    age.setSpecialValueText("no age limit")  # shown at 0
+    age.setValue(int(values[("captures", "max_age_days")]))  # type: ignore[call-overload]
+    age.setToolTip("a capture older than this is deleted; 0 = the count alone decides")
+    form.addRow("…and none older than", age)
+    getters[("captures", "max_age_days")] = lambda: int(age.value())
     check(form, "Extended box-scan evidence", ("captures", "evidence"),
           tip="per-frame log and crops of shots that read no tooltip — for debugging")
+    # F-37: a frame of the game shows other players' names and chat — the
+    # player can be rid of all of them at once, not only wait for the limits
+    captures_dir = kept_captures.default_captures_dir()
+    delete_row = QHBoxLayout()
+    delete_note = QLabel()
+    delete_note.setStyleSheet("color: palette(mid);")
+    delete_btn = QPushButton("Delete captures…")
+
+    def paint_captures() -> None:
+        n = len(kept_captures.list_captures(captures_dir))
+        delete_note.setText(f"{n} capture{'s' if n != 1 else ''} in {captures_dir}")
+        delete_btn.setEnabled(n > 0)
+
+    def delete_captures() -> None:
+        n = len(kept_captures.list_captures(captures_dir))
+        ask = QMessageBox.question(
+            dialog, "Bosun — delete the captures?",
+            f"This deletes all {n} captures kept on this machine — the screenshots and what "
+            f"was read from them — in\n{captures_dir}\n\nNothing in your Bosun account "
+            "changes. It cannot be undone.\n\nDelete them?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No)
+        if ask != QMessageBox.StandardButton.Yes:
+            return
+        kept_captures.delete_all(captures_dir)
+        paint_captures()
+
+    delete_btn.clicked.connect(delete_captures)
+    delete_row.addWidget(delete_note, 1)
+    delete_row.addWidget(delete_btn)
+    form.addRow(delete_row)
+    paint_captures()
+    form.addRow(hint(
+        "A frame of the game can show other players' names and chat, so none is kept for "
+        "good: the count and the age above both apply."))
 
     # ---- logbook (feature 056) ---------------------------------------------
     from bosun.ui.logbook import add_logbook_group

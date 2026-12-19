@@ -196,7 +196,9 @@ class StartupProcess:
                     log.info("startup command runs outside a job: %s", e)
                     self._job.kill()  # empty; frees the handle
                     self._job = None
-        log.info("startup command started (pid %s): %s", self._proc.pid, self.command)
+        # the command line itself is not logged: it is whatever the player
+        # typed (paths, sometimes a key), and the log gets posted
+        log.info("startup command started (pid %s)", self._proc.pid)
 
     def exit_code(self) -> int | None:
         """The command's own exit code; None while it runs (or before

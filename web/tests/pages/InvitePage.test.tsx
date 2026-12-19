@@ -17,6 +17,10 @@ vi.mock('@/lib/auth', () => ({
   useAuth: () => ({ session, loading: false, signIn: vi.fn(), userId: 'me-uuid' }),
 }));
 vi.mock('@/lib/session', () => ({ currentUserId: () => 'me-uuid' }));
+// the handle the other members will see (066)
+vi.mock('@/lib/api/profile', () => ({
+  useProfile: () => ({ data: session ? { id: 'me-uuid', handle: 'Nightjar', handle_chosen: true } : undefined }),
+}));
 
 function wrapper({ children }: { children: ReactNode }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -61,6 +65,9 @@ it('logged in: the org shop window and the join button', async () => {
   };
   render(page(), { wrapper });
   expect(await screen.findByText('Dust Runners')).toBeInTheDocument();
+  // the name the other members will see, said before joining (066)
+  expect(screen.getByText('Nightjar')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'change it in Settings' })).toHaveAttribute('href', '/settings/account');
   expect(screen.getByText('We haul.')).toBeInTheDocument();
   expect(screen.getByText('Discord')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: /join Dust Runners/i })).toBeInTheDocument();

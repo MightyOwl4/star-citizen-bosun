@@ -9,7 +9,9 @@ import { formatAuec, parseAuec } from '@/lib/auec';
 import { useIntegration } from '@/lib/api/integrations';
 import { useUexAccount } from '@/lib/api/uex';
 import { usePuVersions } from '@/lib/api/patch';
+import { useProfile, useSetHandle } from '@/lib/api/profile';
 import { useSavedTimeZone } from '@/lib/api/timezone';
+import { HANDLE_ADVICE, HANDLE_MAX, handleProblem, tidyHandle } from '@/lib/handle';
 import { buildNewer } from '@/lib/patch';
 import { supabase } from '@/lib/supabase/client';
 import { displayHandle, useAuth } from '@/lib/auth';
@@ -37,6 +39,43 @@ const TAB_LABEL: Record<Tab, string> = {
   logbook: 'Logbook',
 };
 
+/** the handle, editable (066): the one name of the account that other
+ * players see. Re-keyed on the saved handle, so a save resets the field. */
+function HandleRow({ current }: { current: string }) {
+  const setHandle = useSetHandle();
+  const [text, setText] = useState(current);
+  const changed = tidyHandle(text) !== current;
+  const problem = changed ? handleProblem(text) : null;
+  const message = problem ?? setHandle.error?.message ?? null;
+  return (
+    <form
+      className={styles.row}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (changed && problem === null) setHandle.mutate(text);
+      }}
+    >
+      <label className={styles.label} htmlFor="settings-handle">
+        Handle
+      </label>
+      <input
+        id="settings-handle"
+        className={styles.handleInput}
+        value={text}
+        maxLength={HANDLE_MAX}
+        disabled={setHandle.isPending}
+        onChange={(e) => setText(e.target.value)}
+      />
+      <button className={styles.handleSave} disabled={!changed || problem !== null || setHandle.isPending}>
+        {setHandle.isPending ? 'Saving…' : 'Save'}
+      </button>
+      <span className={message ? styles.error : styles.hint}>
+        {message ?? `Other players see it on your share links and in organisations. ${HANDLE_ADVICE}`}
+      </span>
+    </form>
+  );
+}
+
 export function SettingsPage() {
   const { session } = useAuth();
   const navigate = useNavigate();
@@ -51,6 +90,7 @@ export function SettingsPage() {
   const { data: uex } = useUexAccount();
   const { data: feed } = usePuVersions();
   const { data: timeZone } = useSavedTimeZone();
+  const { data: profile } = useProfile();
   const [rolling, setRolling] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [typed, setTyped] = useState('');
@@ -63,7 +103,9 @@ export function SettingsPage() {
   const tab = tabParam as Tab;
 
   if (!session) return null; // route is gated; belt and braces
-  const handle = displayHandle(session);
+  // the handle the player chose (00118); the sign-in's name only while
+  // that row is on its way
+  const handle = profile?.handle ?? displayHandle(session);
   const identities = session.user.identities ?? [];
 
   // the roll's fixed target: the feed's LIVE version when it's ahead,
@@ -259,6 +301,8 @@ export function SettingsPage() {
             {session.user.email}
           </span>
         </div>
+
+        {profile && <HandleRow key={profile.handle} current={profile.handle} />}
 
         <div className={styles.row}>
           <span className={styles.label}>Time zone</span>

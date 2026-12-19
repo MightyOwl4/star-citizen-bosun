@@ -7,6 +7,16 @@ T = "[Team_CoreGameplayFeatures]"
 LOGIN = ("<2026-12-12T20:20:55.934Z> [Notice] <Legacy login response> [CIG-net] User Login "
          "Success - Handle[Pilot] - Time[186009318] ")
 
+# 5.0 (LIVE, 2026-12-19): the login line above is gone; the name comes
+# with the character list and with the hub sign-in. Ids are invented.
+LOGIN_50 = ("<2026-12-19T08:23:55.169Z> [Notice] <AccountLoginCharacterStatus_Character> "
+            "Character: createdAt 1797613495482 - updatedAt 1797613495952 - geid 200000000001 "
+            "- accountId 1000001 - name Pilot - state STATE_CURRENT [Team_GameServices][Login]")
+HUB_AUTH = ("<2026-12-19T08:23:57.372Z> [Notice] <CHubClient> [HubAuth] Authentication "
+            "{success} : name[Pilot] [Team_GameServices][Login]")
+HUB_OTHER = ("<2026-12-19T08:23:57.051Z> [Notice] <CHubClient> connected - status[0] "
+             "[Team_GameServices][Login]")
+
 ARRIVE = ("<2026-11-03T18:39:37.772Z> [Notice] <Update Inventory Location> Player [Pilot] is "
           "changing location. Landing [0] -> [4005457614]. Location [0] -> [4005457614]. "
           f"Pending [0] {T}[Inventory]")
@@ -179,8 +189,6 @@ NEGATIVE = [
     "<2026-11-30T15:45:01.000Z> [Notice] <Adding non kept item> Stranger [123] "
     "behr_rifle_ballistic_01",
     "<2026-11-30T15:45:02.000Z> [Notice] <Inventory Search> Search Text:[stileron]",
-    "<2026-11-30T15:45:03.000Z> [Notice] <AccountLoginCharacterStatus_Character> Character: "
-    "geid 200000000001 - accountId 1000001 - name Pilot - state STATE_CURRENT ",
     "<2026-11-30T15:45:04.000Z> [Notice] <UpdateNotificationItem> Notification \"Stranger has "
     "sent you:",
     "<2026-11-30T15:45:04.000Z> 9,000,000 aUEC",
@@ -195,6 +203,8 @@ NEGATIVE = [
 # 060: the log's own first lines and a clean exit's quit line
 STARTED = "<2026-12-13T13:43:12.347Z> Log started on Sun Dec 13 13:43:12 2026"
 BUILT = "<2026-12-13T13:43:12.347Z> Built on Nov 18 2026 13:20:14"
+# which universe the log is of: nine lines below the opening line
+ENV_PUB = "<2026-12-13T13:43:12.349Z> [Trace] Environment:   PUB"
 QUIT = ("<2026-12-13T17:27:20.597Z> [Notice] <SystemQuit> CSystem::Quit invoked with - "
         "cause=30016, reason=Quit via console command")
 LAST = "<2026-12-13T17:27:20.599Z> [CIG] CCIGBroker::FastShutdown"

@@ -16,6 +16,7 @@ import { Logo } from '@/components/Logo/Logo';
 import { OrgIcon } from '@/components/Icons/Icons';
 import { ProviderButtons } from '@/components/ProviderButton/ProviderButton';
 import { useAuth } from '@/lib/auth';
+import { HandleNote } from '@/components/HandleNote/HandleNote';
 import { useInvitePreview, useJoinOrg } from '@/lib/api/orgs';
 import styles from './InvitePage.module.scss';
 
@@ -113,7 +114,8 @@ function Preview({ code, previewMode }: { code: string | null; previewMode: bool
       )}
       <p className={styles.blurb}>
         You've been invited to join. Joining shares nothing by itself — your
-        stock stays yours; only a lens you later attach exposes anything.
+        stock stays yours; only a lens you later attach exposes anything.{' '}
+        <HandleNote lead="The other members will see you as" />
       </p>
       {join.isError && <p className={styles.error}>{join.error.message}</p>}
       <button

@@ -8,6 +8,7 @@ import { registerFittingTools } from './fitting.ts';
 import { INSTRUCTIONS, INSTRUCTIONS_SIGNED_IN_BASE, PROMPTS, SIGNED_IN_INSTRUCTIONS } from './knowhow.ts';
 import { Ledger } from './ledger.ts';
 import { registerLedgerTools } from './ledgerTools.ts';
+import { MAX_TEXT } from './guard.ts';
 
 export const SERVER_INFO = {
   name: 'sc-bosun-catalog',
@@ -36,7 +37,7 @@ export function makeServer(catalog: Catalog, ledger: Ledger | null = null): McpS
   for (const p of PROMPTS) {
     const shape: Record<string, z.ZodString | z.ZodOptional<z.ZodString>> = {};
     for (const a of p.args) {
-      const s = z.string().describe(a.description);
+      const s = z.string().max(MAX_TEXT).describe(a.description);
       shape[a.name] = a.required ? s : s.optional();
     }
     // zod 4 types the shape's output as unknown per key; the shape above

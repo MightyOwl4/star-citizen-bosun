@@ -67,7 +67,12 @@ class HelperClient:
         if self._client is None:
             import httpx
 
-            self._client = httpx.Client(base_url=self.base_url, timeout=self.timeout_s)
+            # trust_env off: the helper is the player's own endpoint,
+            # normally on this machine — a system or environment proxy
+            # (HTTP_PROXY, the Windows proxy setting) must never be handed
+            # the captures on their way there (F-39, DSK-9)
+            self._client = httpx.Client(base_url=self.base_url, timeout=self.timeout_s,
+                                        trust_env=False)
         return self._client
 
     def read_image(

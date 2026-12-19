@@ -27,6 +27,16 @@ export function PrivacyPage() {
           what makes your data yours and nobody else&rsquo;s.
         </li>
         <li>
+          <strong>Your handle</strong> — the one name other players see:
+          on the share links you make and in an organisation you join.
+          You choose it and can change it in Settings. A Discord sign-in
+          starts with your Discord name; a Google sign-in is asked, so
+          the name on your Google account is shown to nobody unless you
+          pick it yourself. We
+          suggest your in-game name or a nickname rather than your real
+          name. Until you have chosen, your share pages name no owner.
+        </li>
+        <li>
           <strong>What you put in</strong> — material holdings, refinery
           orders, craft presets, and similar game data you enter or
           capture. It&rsquo;s visible only to your account.

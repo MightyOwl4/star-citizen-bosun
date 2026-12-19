@@ -404,3 +404,10 @@ changes):
    `docs/github-rulesets.md` once the repo is public.
 4. Flip the CSP from `-Report-Only` to enforcing after a few days with
    no reports.
+
+**Where these stand on 2026-12-19:** 1 is done (the entry carries its
+`*`). 2 is still open: production runs the function as deployed on
+2026-07-20, without this audit's changes to it (bounded envelope
+fields, database error text kept out of replies) — the database keeps
+the same bounds, so what is missing is the tidier answer. 3 and 4 are
+open and carried by the audit of 2026-12-18 and spec 066.

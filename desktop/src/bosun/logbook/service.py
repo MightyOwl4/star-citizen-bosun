@@ -81,7 +81,7 @@ class LogbookService:
 
     def start(self) -> bool:
         """False (and nothing opened) without consent."""
-        if not self._kinds or self.running:
+        if not self._kinds or self.running or self.stopped:
             return False
         if "balance" in self._kinds:
             self._reader = self._reader_factory(self._balances.put)
@@ -91,10 +91,18 @@ class LogbookService:
         return True
 
     def stop(self) -> None:
+        """Off, at once: the telemetry reader and a running import are
+        told to end, and the round under way reads on but sends nothing
+        (turning the logbook off in Settings used to wait for a restart)."""
         self._stop.set()
         self._import_cancel.set()
         if self._reader is not None:
             self._reader.stop()
+
+    @property
+    def stopped(self) -> bool:
+        """`stop()` was called: this service is done and is not restarted."""
+        return self._stop.is_set()
 
     # ---- the loop -----------------------------------------------------
 
@@ -110,13 +118,18 @@ class LogbookService:
             while not self._stop.is_set():
                 try:
                     now = time.monotonic()
-                    if self._follower is None and now - last_find >= FIND_EVERY_S:
+                    if now - last_find >= FIND_EVERY_S:
+                        # looked for again while following: the game may be
+                        # started from another channel's folder (LIVE, then
+                        # PTU) and the log to follow is then another file
                         last_find = now
                         path = find_game_log(self._game_log_path)
-                        if path is not None:
-                            log.info("logbook: following %s", path)
-                            self._follower = LogFollower(path, store.load_codes(conn))
+                        if path is not None and (
+                                self._follower is None or path != self._follower.path):
+                            self._follow(conn, path)
                     fresh = self.step(conn)
+                    if self._stop.is_set():
+                        break  # switched off during the round: nothing is sent
                     if "location" in self._kinds and (
                             now - last_places >= PLACES_EVERY_S
                             or (not self._sightings.empty() and now - last_places >= 20.0)):
@@ -132,6 +145,24 @@ class LogbookService:
                 self._stop.wait(POLL_S)
         finally:
             conn.close()
+
+    def _follow(self, conn, path) -> None:
+        """Start following `path`; the log followed until now is over."""
+        if self._follower is not None:
+            ended = [e for e in self._follower.finish() if self._keep(e)]
+            if ended:
+                store.add_events(conn, ended, "log")
+            if self._follower.learned:
+                store.save_codes(conn, self._follower.learned)
+        log.info("logbook: following %s", path)
+        self._follower = LogFollower(path, store.load_codes(conn))
+        self._here = None
+
+    @property
+    def live(self) -> bool:
+        """Whether the game being followed is the live universe. A test
+        universe (PTU) is not kept: not its events, not its balance."""
+        return self._follower is None or self._follower.parser.live
 
     def step(self, conn) -> list[Event]:
         """One round of reading; returns what was new. (Split out for tests.)"""
@@ -156,6 +187,9 @@ class LogbookService:
                 balance = self._balances.get_nowait()
             except queue.Empty:
                 break
+            # the stream does not say which universe it is of; the log does
+            if not self.live:
+                continue
             previous = store.kv_get(conn, "balance")
             if balance == previous or "balance" not in self._kinds:
                 continue
@@ -168,8 +202,8 @@ class LogbookService:
         return out
 
     def _push(self, conn) -> None:
-        if not store.counts(conn)["unsent"]:
-            return
+        if self._stop.is_set() or not store.counts(conn)["unsent"]:
+            return  # switched off: what is unsent stays on this machine
         try:
             client = self._client_factory()
         except Exception as e:  # noqa: BLE001
@@ -233,7 +267,8 @@ class LogbookService:
     # ---- the import of past sessions ----------------------------------
 
     def start_import(self) -> bool:
-        if not self._kinds or (self._import is not None and self._import.is_alive()):
+        if not self._kinds or self.stopped or (
+                self._import is not None and self._import.is_alive()):
             return False
         path = find_game_log(self._game_log_path)
         if path is None:
@@ -278,6 +313,10 @@ class LogbookService:
         return {
             "running": self.running,
             "log_path": str(self._follower.path) if self._follower is not None else "",
+            # the universe the followed log is of; anything but PUB is not kept
+            "environment": self._follower.parser.environment
+            if self._follower is not None else None,
+            "live": self.live,
             "telemetry": getattr(self._reader, "state", telemetry.WAITING)
             if self._reader is not None else "off",
             "push_error": self.push_error,

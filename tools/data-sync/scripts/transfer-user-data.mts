@@ -1,172 +1,90 @@
 /**
- * One-off (but reusable) prod → dev user-data transfer: copies one
- * user's inventory, presets, and wishlists between Supabase projects
- * so dev mirrors the real dataset for testing.
+ * Copy ONE player's data from one database into another — the owner's
+ * own account, production → dev (src/transferUserData.ts has the
+ * rules: what travels, what never does, how keys are repointed).
  *
- * The source is opened for SELECTs only; the target user's rows are
- * wiped and replaced in a single transaction (child rows cascade from
- * their parents). Fleet rides along because holdings.location_uuid may
- * point at a fleet.id — those uuids are preserved verbatim, while
- * bigint identities (presets, holdings, entries) are remapped through
- * RETURNING maps. User tables carry no FKs into the versioned catalog
- * (invariant since 00006), so game data needs no translation. The
- * holdings audit trigger will log the inserts on the target; accepted.
+ * Run it through bin/pull-my-data.sh, which reads the two connection
+ * files on the host and fixes the direction. Directly, in the tools
+ * container:
  *
- * Usage (tools container):
  *   docker compose run --rm --no-deps \
- *     -e SOURCE_DATABASE_URL=... -e TARGET_DATABASE_URL=... \
- *     -e TRANSFER_EMAIL=... tools npx tsx scripts/transfer-user-data.mts
+ *     -e SOURCE_DATABASE_URL -e TARGET_DATABASE_URL \
+ *     tools npx tsx scripts/transfer-user-data.mts --from <who> [--to <who>] [--apply]
+ *
+ *   --from, --to   a handle or an account id; --to defaults to --from
+ *                  (the same handle on both sides)
+ *   --email        instead of both: the sign-in address, looked up on
+ *                  each side
+ *   --apply        keep the result. Without it the whole copy is run
+ *                  and rolled back — a rehearsal that prints the same
+ *                  table.
+ *
+ * The player's rows on the target are REPLACED. Both connections must
+ * be owner connections (the copy reads and writes past row security).
  */
 import type pg from 'pg';
 import { makePool } from '../src/db.ts';
+import { transferUserData } from '../src/transferUserData.ts';
+
+const args = process.argv.slice(2);
+const value = (flag: string): string | undefined => {
+  const at = args.indexOf(flag);
+  return at === -1 ? undefined : args[at + 1];
+};
+const apply = args.includes('--apply');
+const email = value('--email') ?? process.env.TRANSFER_EMAIL;
+const from = value('--from');
+const to = value('--to') ?? from;
 
 const sourceUrl = process.env.SOURCE_DATABASE_URL;
 const targetUrl = process.env.TARGET_DATABASE_URL;
-const email = process.env.TRANSFER_EMAIL;
-if (!sourceUrl || !targetUrl || !email) {
-  console.error('[transfer] SOURCE_DATABASE_URL, TARGET_DATABASE_URL and TRANSFER_EMAIL are required');
+const fail = (message: string): never => {
+  console.error(`[transfer] ${message}`);
   process.exit(1);
-}
-if (sourceUrl === targetUrl) {
-  console.error('[transfer] source and target are the same database — refusing');
-  process.exit(1);
+};
+if (!sourceUrl || !targetUrl) fail('SOURCE_DATABASE_URL and TARGET_DATABASE_URL are required');
+if (sourceUrl === targetUrl) fail('source and target are the same database — refusing');
+if (!email && !from) fail('say whose data: --from <handle or id> [--to <handle or id>], or --email <address>');
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function resolve(pool: pg.Pool, label: string, who: string | undefined): Promise<string> {
+  const found = email
+    ? await pool.query<{ id: string }>('select id from auth.users where lower(email) = lower($1)', [email])
+    : UUID.test(who!)
+      ? await pool.query<{ id: string }>('select id from public.users where id = $1', [who])
+      : await pool.query<{ id: string }>('select id from public.users where handle = $1', [who]);
+  if (found.rowCount !== 1) {
+    fail(`${label}: expected exactly one account for ${email ? 'that address' : `"${who}"`}, found ${found.rowCount}` +
+      (label === 'target' ? ' — sign in there once first, or name the account with --to' : ''));
+  }
+  return found.rows[0].id;
 }
 
 const source = makePool(sourceUrl);
 const target = makePool(targetUrl);
-
-async function userIdByEmail(pool: pg.Pool, label: string): Promise<string> {
-  const res = await pool.query('select id from auth.users where email = $1', [email]);
-  if (res.rowCount !== 1) {
-    throw new Error(`[transfer] ${label}: expected exactly one auth user for the given email, found ${res.rowCount}`);
-  }
-  return res.rows[0].id;
-}
-
-const sourceUser = await userIdByEmail(source, 'source');
-const targetUser = await userIdByEmail(target, 'target');
-
-const profile = await target.query('select 1 from users where id = $1', [targetUser]);
-if (!profile.rowCount) {
-  throw new Error('[transfer] target user has no public.users profile — sign in on dev once first');
-}
-
-const rows = async (sql: string) => (await source.query(sql, [sourceUser])).rows;
-const fleet = await rows('select id, vehicle_uuid, name, recorded_build, created_at from fleet where user_id = $1');
-const presets = await rows('select id, item_uuid, name, is_default, mode, updated_at from craft_presets where user_id = $1');
-const presetValues = await rows(
-  `select v.preset_id, v.ordinal, v.quality, v.quality_max
-     from craft_preset_values v join craft_presets p on p.id = v.preset_id
-    where p.user_id = $1`,
-);
-const holdings = await rows(
-  `select id, material_uuid, item_uuid, location_uuid, quality, quantity, unit,
-          recorded_build, created_at, updated_at
-     from holdings where user_id = $1`,
-);
-const compositions = await rows(
-  `select c.holding_id, c.material_uuid, c.quality
-     from holding_compositions c join holdings h on h.id = c.holding_id
-    where h.user_id = $1`,
-);
-const entries = await rows(
-  `select id, blueprint_uuid, preset_id, count, tier, position, created_at
-     from wishlist_entries where user_id = $1`,
-);
-const offsets = await rows(
-  `select o.entry_id, o.subject_uuid, o.priority_offset, o.slot_ordinal
-     from wishlist_material_offsets o join wishlist_entries e on e.id = o.entry_id
-    where e.user_id = $1`,
-);
-
-const client = await target.connect();
 try {
-  await client.query('begin');
-  // children cascade from their parents
-  await client.query('delete from wishlist_entries where user_id = $1', [targetUser]);
-  await client.query('delete from craft_presets where user_id = $1', [targetUser]);
-  await client.query('delete from holdings where user_id = $1', [targetUser]);
-  await client.query('delete from fleet where user_id = $1', [targetUser]);
+  const sourceUser = await resolve(source, 'source', from);
+  const targetUser = await resolve(target, 'target', to);
+  const report = await transferUserData(source, target, { sourceUser, targetUser, apply });
 
-  for (const f of fleet) {
-    await client.query(
-      `insert into fleet (id, user_id, vehicle_uuid, name, recorded_build, created_at)
-       values ($1, $2, $3, $4, $5, $6)`,
-      [f.id, targetUser, f.vehicle_uuid, f.name, f.recorded_build, f.created_at],
-    );
+  const shown = report.tables.filter((t) => t.removed + t.copied + t.skipped > 0);
+  const width = Math.max(5, ...shown.map((t) => t.table.length));
+  console.log(`${'table'.padEnd(width)}  ${'copied'.padStart(7)}  ${'replaced'.padStart(8)}  ${'left behind'.padStart(11)}`);
+  for (const t of shown) {
+    console.log(`${t.table.padEnd(width)}  ${String(t.copied).padStart(7)}  ${String(t.removed).padStart(8)}  ${String(t.skipped || '').padStart(11)}`);
   }
-
-  const presetMap = new Map<string, number>();
-  for (const p of presets) {
-    const ins = await client.query(
-      `insert into craft_presets (user_id, item_uuid, name, is_default, mode, updated_at)
-       values ($1, $2, $3, $4, $5, $6) returning id`,
-      [targetUser, p.item_uuid, p.name, p.is_default, p.mode, p.updated_at],
-    );
-    presetMap.set(String(p.id), ins.rows[0].id);
-  }
-  for (const v of presetValues) {
-    await client.query(
-      `insert into craft_preset_values (preset_id, ordinal, quality, quality_max)
-       values ($1, $2, $3, $4)`,
-      [presetMap.get(String(v.preset_id)), v.ordinal, v.quality, v.quality_max],
-    );
-  }
-
-  const holdingMap = new Map<string, number>();
-  for (const h of holdings) {
-    const ins = await client.query(
-      `insert into holdings (user_id, material_uuid, item_uuid, location_uuid, quality,
-                             quantity, unit, recorded_build, created_at, updated_at)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning id`,
-      [targetUser, h.material_uuid, h.item_uuid, h.location_uuid, h.quality,
-        h.quantity, h.unit, h.recorded_build, h.created_at, h.updated_at],
-    );
-    holdingMap.set(String(h.id), ins.rows[0].id);
-  }
-  for (const c of compositions) {
-    await client.query(
-      `insert into holding_compositions (holding_id, material_uuid, quality)
-       values ($1, $2, $3)`,
-      [holdingMap.get(String(c.holding_id)), c.material_uuid, c.quality],
-    );
-  }
-
-  const entryMap = new Map<string, number>();
-  for (const e of entries) {
-    const ins = await client.query(
-      `insert into wishlist_entries (user_id, blueprint_uuid, preset_id, count, tier, position, created_at)
-       values ($1, $2, $3, $4, $5, $6, $7) returning id`,
-      [targetUser, e.blueprint_uuid,
-        e.preset_id === null ? null : presetMap.get(String(e.preset_id)),
-        e.count, e.tier, e.position, e.created_at],
-    );
-    entryMap.set(String(e.id), ins.rows[0].id);
-  }
-  for (const o of offsets) {
-    await client.query(
-      `insert into wishlist_material_offsets (entry_id, subject_uuid, priority_offset, slot_ordinal)
-       values ($1, $2, $3, $4)`,
-      [entryMap.get(String(o.entry_id)), o.subject_uuid, o.priority_offset, o.slot_ordinal],
-    );
-  }
-
-  await client.query('commit');
+  const total = report.tables.reduce((n, t) => n + t.copied, 0);
+  console.log(`\nnever copied: ${report.never.join(', ')}`);
+  console.log(
+    report.applied
+      ? `\n[transfer] done — ${total} rows now on the target`
+      : `\n[transfer] rehearsal only — ${total} rows would be copied; nothing was kept. Add --apply to keep it.`,
+  );
 } catch (e) {
-  await client.query('rollback');
-  throw e;
+  console.error((e as Error).message);
+  process.exitCode = 1;
 } finally {
-  client.release();
+  await source.end();
+  await target.end();
 }
-
-console.log('[transfer] copied rows per table:');
-console.log(`  fleet                     ${fleet.length}`);
-console.log(`  craft_presets             ${presets.length}`);
-console.log(`  craft_preset_values       ${presetValues.length}`);
-console.log(`  holdings                  ${holdings.length}`);
-console.log(`  holding_compositions      ${compositions.length}`);
-console.log(`  wishlist_entries          ${entries.length}`);
-console.log(`  wishlist_material_offsets ${offsets.length}`);
-
-await source.end();
-await target.end();

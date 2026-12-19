@@ -297,7 +297,8 @@ def test_a_session_starts_with_the_log_and_ends_with_the_quit_line() -> None:
 def test_a_session_without_a_quit_line_ends_at_the_last_line() -> None:
     p = LogParser()
     assert p.end_session() == []  # no session was seen to start
-    p.feed(L.STARTED)
+    for line in (L.STARTED, L.BUILT, L.ENV_PUB):
+        p.feed(line)
     assert p.end_session() == []  # nothing says when the log last wrote
     p.last_at = "2026-12-13T15:00:00.000Z"
     ended = p.end_session()
@@ -326,3 +327,86 @@ def test_entering_and_leaving_the_universe_are_session_phases() -> None:
         {"phase": "started"}, {"phase": "joined"}]
     # a leave with no entry before it (a log read from its middle) says nothing
     assert LogParser({}).feed(L.LEFT) == []
+
+
+# The top of a real Game.log, in its real order: the opening line is
+# line 2, the universe is named on line 11 (the same in all 757 logs
+# looked at on 2026-12-19) and the first listed line comes hundreds of
+# lines later.
+LOG_STARTED = "<2026-12-18T13:11:20.435Z> Log started on Fri Dec 18 13:11:20 2026"
+ENV_PTU = "<2026-12-18T13:11:20.436Z> [Trace] Environment:   PTU"
+ENV_PUB = "<2026-12-18T13:11:20.436Z> [Trace] Environment:   PUB"
+
+
+def test_a_test_universe_log_yields_nothing() -> None:
+    # the game names its universe near the top, AFTER its opening line;
+    # a PTU session is not the player's ledger: no session start, no
+    # location, no purchase, no end
+    from bosun.logbook.parse import ENVIRONMENT_NEEDLE, wanted
+
+    assert wanted(ENV_PTU.encode()) and ENVIRONMENT_NEEDLE in ENV_PTU.encode()
+    p = LogParser()
+    out = []
+    for line in (LOG_STARTED, L.BUILT, ENV_PTU, L.LOGIN, L.ARRIVE, L.BUY, L.BUY_OK,
+                 L.COMMODITY_SELL):
+        out += p.feed(line)
+    p.last_at = "2026-12-18T14:00:00.000Z"
+    out += p.settle() + p.release_due("2026-12-18T15:00:00.000Z") + p.end_session()
+    assert out == []
+    assert p.environment == "PTU" and not p.live
+
+
+def test_the_session_start_waits_until_the_log_names_its_universe() -> None:
+    # the start is read first and told only once the universe is known
+    p = LogParser()
+    assert p.feed(LOG_STARTED) == [] and p.feed(L.BUILT) == []
+    assert p.settle() == [] and p.release_due("2026-12-18T13:11:30.000Z") == []
+    started = p.feed(ENV_PUB)
+    assert [(e.at, e.kind, e.payload) for e in started] == [
+        ("2026-12-18T13:11:20.435Z", "session", {"phase": "started"})]
+    assert [e.kind for line in (L.LOGIN, L.ARRIVE) for e in p.feed(line)] == ["location"]
+    assert p.environment == "PUB" and p.live
+
+
+def test_a_log_that_never_names_its_universe_is_the_live_one() -> None:
+    # told at its first listed line …
+    p = LogParser()
+    assert p.feed(LOG_STARTED) == []
+    out = [e for line in (L.LOGIN, L.ARRIVE) for e in p.feed(line)]
+    assert [e.kind for e in out] == ["session", "location"]
+    assert p.live and p.environment is None
+    # … or, with no listed line at all, when the log is over
+    p = LogParser()
+    assert p.feed(LOG_STARTED) == []
+    p.last_at = "2026-12-18T13:20:00.000Z"
+    assert [e.payload for e in p.end_session()] == [
+        {"phase": "started"}, {"phase": "ended", "clean": False}]
+
+
+def test_a_universe_named_late_stops_the_log_from_there() -> None:
+    # not seen in a real log; if the game ever moved the line, what
+    # follows it is not kept
+    p = LogParser()
+    out = [e for line in (LOG_STARTED, L.LOGIN, L.ARRIVE, ENV_PTU, L.BUY, L.BUY_OK)
+           for e in p.feed(line)]
+    p.last_at = "2026-12-18T14:00:00.000Z"
+    out += p.settle() + p.end_session()
+    assert [e.kind for e in out] == ["session", "location"]
+
+
+def test_the_name_is_learned_from_the_lines_5_0_writes() -> None:
+    # 5.0 has no "User Login Success" line: without the name every
+    # location line is somebody else's and the logbook stays where it was
+    for login in (L.LOGIN_50, L.HUB_AUTH):
+        p = LogParser(SEED_CODES)
+        assert wanted(login.encode()) and p.feed(login) == []
+        assert p.handle == "Pilot"
+        (e,) = p.feed(L.ARRIVE)
+        assert e.kind == "location" and e.payload["phase"] == "arrived"
+    # the hub's other lines say nothing, and nothing but the name is kept
+    p = LogParser(SEED_CODES)
+    assert p.feed(L.HUB_OTHER) == [] and p.handle is None
+    assert p.feed(L.ARRIVE) == []
+    # a character that is not the current one is not the player
+    p = LogParser(SEED_CODES)
+    assert p.feed(L.LOGIN_50.replace("STATE_CURRENT", "STATE_ARCHIVED")) == [] and p.handle is None

@@ -25,6 +25,9 @@ import {
   uexBracketFor,
 } from './domain.ts';
 import { FIELD_NOTES, GUIDE_TOPICS, type FieldNote } from './knowhow.ts';
+import { guarded, MAX_SLOT_INPUTS, MAX_TEXT } from './guard.ts';
+
+export { text } from './guard.ts';
 
 /** Curated field knowledge for a material, when Bosun has any. */
 function fieldNotesFor(name: string): { curated: string; notes: string[] } | undefined {
@@ -884,10 +887,6 @@ export const toolImpls = {
 
 // ---------------------------------------------------------------- MCP wiring
 
-export const text = (value: unknown) => ({
-  content: [{ type: 'text' as const, text: JSON.stringify(value, null, 1) }],
-});
-
 const GUIDE_TOPIC_NAMES = Object.keys(GUIDE_TOPICS) as [string, ...string[]];
 
 export function registerTools(server: McpServer, catalog: Catalog): void {
@@ -916,18 +915,18 @@ export function registerTools(server: McpServer, catalog: Catalog): void {
     'list_builds',
     'List the game-data snapshots Bosun holds per Star Citizen channel (LIVE/PTU/...), the current one for each, and the current PU patch.',
     {},
-    async () => text(await toolImpls.list_builds(catalog)),
+    () => guarded('list_builds', () => toolImpls.list_builds(catalog)),
   );
 
   server.tool(
     'find_entity',
     'Fuzzy-search Star Citizen materials, craftable items and ships by name. Returns uuids usable with the other tools.',
     {
-      query: z.string().min(2).describe('Name or fragment, e.g. "quantanium" or "Sabre"'),
-      kinds: z.array(z.enum(['material', 'item', 'vehicle'])).optional(),
+      query: z.string().min(2).max(MAX_TEXT).describe('Name or fragment, e.g. "quantanium" or "Sabre"'),
+      kinds: z.array(z.enum(['material', 'item', 'vehicle'])).max(3).optional(),
       channel: channelSchema,
     },
-    async (args) => text(await toolImpls.find_entity(catalog, args)),
+    (args) => guarded('find_entity', () => toolImpls.find_entity(catalog, args)),
   );
 
   server.tool(
@@ -937,87 +936,88 @@ export function registerTools(server: McpServer, catalog: Catalog): void {
       kind: z
         .enum(['raw_resource', 'refined', 'gem', 'component', 'unknown'])
         .optional(),
-      category: z.string().optional().describe('e.g. Metal, Mineral, Gem'),
+      category: z.string().max(MAX_TEXT).optional().describe('e.g. Metal, Mineral, Gem'),
       channel: channelSchema,
     },
-    async (args) => text(await toolImpls.list_materials(catalog, args)),
+    (args) => guarded('list_materials', () => toolImpls.list_materials(catalog, args)),
   );
 
   server.tool(
     'material_sources',
     'Every known way to obtain ONE material: mining locations, harvest methods, shop stock, refining origin, and which items dismantle into it (blacklist-aware), plus curated field notes.',
-    { material: z.string().describe('Material name or uuid'), channel: channelSchema },
-    async (args) => text(await toolImpls.material_sources(catalog, args)),
+    { material: z.string().max(MAX_TEXT).describe('Material name or uuid'), channel: channelSchema },
+    (args) => guarded('material_sources', () => toolImpls.material_sources(catalog, args)),
   );
 
   server.tool(
     'get_material',
     'Detail for one material: category, unit, quality tiers (incl. the q0 shop and q500 dismantle outliers), refining target, harvest flags, mining properties.',
-    { material: z.string().describe('Material name or uuid'), channel: channelSchema },
-    async (args) => text(await toolImpls.get_material(catalog, args)),
+    { material: z.string().max(MAX_TEXT).describe('Material name or uuid'), channel: channelSchema },
+    (args) => guarded('get_material', () => toolImpls.get_material(catalog, args)),
   );
 
   server.tool(
     'get_blueprint',
     'The crafting recipe for an item: input slots with default and alternate inputs, quality modifiers, craft time, fabricator, dismantle preview.',
-    { item: z.string().describe('Item name or uuid'), channel: channelSchema },
-    async (args) => text(await toolImpls.get_blueprint(catalog, args)),
+    { item: z.string().max(MAX_TEXT).describe('Item name or uuid'), channel: channelSchema },
+    (args) => guarded('get_blueprint', () => toolImpls.get_blueprint(catalog, args)),
   );
 
   server.tool(
     'crafting_cost',
     'Recursive bill of materials for crafting an item: total raw materials (SCU), intermediate crafts, uncraftable inputs, and total craft time.',
     {
-      item: z.string().describe('Item name or uuid'),
+      item: z.string().max(MAX_TEXT).describe('Item name or uuid'),
       quantity: z.number().int().positive().optional().describe('How many to craft (default 1)'),
       max_depth: z.number().int().positive().max(16).optional(),
       channel: channelSchema,
     },
-    async (args) => text(await toolImpls.crafting_cost(catalog, args)),
+    (args) => guarded('crafting_cost', () => toolImpls.crafting_cost(catalog, args)),
   );
 
   server.tool(
     'craft_outcome',
     'Predict a craft result from chosen per-slot input qualities: average quality, predicted in-game item % (calibrated model), per-stat modifier effects, min-quality floor violations. Use this instead of guessing quality math.',
     {
-      item: z.string().describe('Item name or uuid'),
+      item: z.string().max(MAX_TEXT).describe('Item name or uuid'),
       inputs: z
         .array(
           z.object({
-            slot: z.string().describe('Slot name as get_blueprint lists it'),
+            slot: z.string().max(MAX_TEXT).describe('Slot name as get_blueprint lists it'),
             quality: z.number().int().min(0).max(1000),
           }),
         )
+        .max(MAX_SLOT_INPUTS)
         .optional()
         .describe('Per-slot input quality; unspecified slots assume q500'),
       channel: channelSchema,
     },
-    async (args) => text(await toolImpls.craft_outcome(catalog, args)),
+    (args) => guarded('craft_outcome', () => toolImpls.craft_outcome(catalog, args)),
   );
 
   server.tool(
     'dismantle_returns',
     'What dismantling an item yields, with CIG dismantle-blacklist warnings and the quality rules (crafted items return INPUT qualities; shop/loot items return q500).',
-    { item: z.string().describe('Item name or uuid'), channel: channelSchema },
-    async (args) => text(await toolImpls.dismantle_returns(catalog, args)),
+    { item: z.string().max(MAX_TEXT).describe('Item name or uuid'), channel: channelSchema },
+    (args) => guarded('dismantle_returns', () => toolImpls.dismantle_returns(catalog, args)),
   );
 
   server.tool(
     'where_to_find',
     'Where a material occurs: mining locations with probabilities and quality ranges, deposit types and their sites, harvest methods, shop availability.',
-    { material: z.string().describe('Material name or uuid'), channel: channelSchema },
-    async (args) => text(await toolImpls.where_to_find(catalog, args)),
+    { material: z.string().max(MAX_TEXT).describe('Material name or uuid'), channel: channelSchema },
+    (args) => guarded('where_to_find', () => toolImpls.where_to_find(catalog, args)),
   );
 
   server.tool(
     'price_estimate',
     'Player-market price estimate for a material at an EXACT quality (estimates never cross UEX quality brackets; thin data is flagged, never smoothed).',
     {
-      material: z.string().describe('Material name or uuid'),
+      material: z.string().max(MAX_TEXT).describe('Material name or uuid'),
       quality: z.number().int().min(0).max(1000).describe('Exact quality value 0-1000'),
       operation: z.enum(['buy', 'sell']).optional().describe('Default sell'),
       channel: channelSchema,
     },
-    async (args) => text(await toolImpls.price_estimate(catalog, args)),
+    (args) => guarded('price_estimate', () => toolImpls.price_estimate(catalog, args)),
   );
 }

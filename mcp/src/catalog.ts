@@ -1,6 +1,7 @@
 import type { CatalogEnv } from './env.ts';
 import { inChunks, inList, makeRest, type Rest } from './rest.ts';
 import { CatalogStore, SnapshotCache, TtlCache } from './cache.ts';
+import { PublicError } from './guard.ts';
 
 export type Channel = 'LIVE' | 'PTU' | 'EPTU' | 'TECH-PREVIEW';
 export const CHANNELS: readonly Channel[] = ['LIVE', 'PTU', 'EPTU', 'TECH-PREVIEW'];
@@ -275,7 +276,7 @@ export class Catalog {
         limit: '1',
       });
       const v = versions[0];
-      if (!v) throw new Error(`no complete snapshot for channel ${channel}`);
+      if (!v) throw new PublicError(`no complete snapshot for channel ${channel}`);
       const meta = await this.rest.rows<CraftingMetaRow>('crafting_meta', {
         select: 'scmdb_version,dismantle_efficiency,dismantle_time_seconds',
         game_version_id: `eq.${v.id}`,

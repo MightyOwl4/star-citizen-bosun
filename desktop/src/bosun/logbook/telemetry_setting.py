@@ -3,8 +3,16 @@
 
 This module reads it, and — only when the player presses the button
 in Settings — writes or removes that one value under
-HKCU\\Environment and tells Windows the environment changed. Nothing
-under the game's folders is touched, and nothing here runs elevated.
+HKCU\\Environment. Nothing under the game's folders is touched, and
+nothing here runs elevated.
+
+No window message is sent about it. The usual companion of such a
+write is a WM_SETTINGCHANGE broadcast, and a broadcast goes to every
+top-level window — the game's included when it runs. Bosun sends the
+game nothing, so the price is paid in patience instead: the shell
+reads the stored values when the player signs in to Windows, and only
+programs started after that (the launcher, and the game from it) see
+the new value. `in_effect` says which side of that sign-in we are on.
 """
 
 from __future__ import annotations
@@ -48,16 +56,11 @@ def set_enabled(on: bool) -> None:
                 winreg.DeleteValue(key, NAME)
             except FileNotFoundError:
                 pass
-    _broadcast()
 
 
-def _broadcast() -> None:
-    """WM_SETTINGCHANGE 'Environment': programs started from now on
-    (the launcher, once restarted) see the new value."""
-    import ctypes
-
-    HWND_BROADCAST, WM_SETTINGCHANGE, SMTO_ABORTIFHUNG = 0xFFFF, 0x001A, 0x0002
-    result = ctypes.c_ulong()
-    ctypes.windll.user32.SendMessageTimeoutW(
-        HWND_BROADCAST, WM_SETTINGCHANGE, 0, "Environment", SMTO_ABORTIFHUNG, 2000,
-        ctypes.byref(result))
+def in_effect() -> bool:
+    """Whether a program started NOW would be handed the stored value.
+    A new program gets the environment of whoever starts it, and the
+    shell takes the stored values at sign-in; Bosun was started the
+    same way, so its own environment shows what the shell holds."""
+    return (os.environ.get(NAME, "").strip().lower() in _ON) == is_enabled()

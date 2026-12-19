@@ -108,6 +108,10 @@ it('a pool row is written only under the lens of its own shelf', async () => {
   await expect(
     pool.query(`update org_contributions set stats = $2 where org_id = $1`, [orgId, JSON.stringify({ pad: 'x'.repeat(3000) })]),
   ).rejects.toThrow(/org_contributions_stats_shape/);
+  // …and have a form (00119): a member's client writes them, every other member's reads them
+  await expect(
+    asUser(BOB, (q) => q(`update org_contributions set stats = $2 where org_id = $1`, [orgId, JSON.stringify({ lines: 'x' })])),
+  ).rejects.toThrow(/org_contributions_stats_well_formed/);
 });
 
 it('detach by kind wipes that shelf only; without a kind, both', async () => {
@@ -150,6 +154,6 @@ it('lens caps count per kind: five materials lenses leave room for stash ones', 
   const orgLens = (kind: string, name: string) =>
     asUser(ANN, (q) => q(`insert into lenses (org_id, name, kind) values ($1, $2, $3)`, [orgId, name, kind]));
   for (let i = 0; i < 5; i++) await orgLens('materials', `om${i}`);
-  await expect(orgLens('materials', 'om5')).rejects.toThrow(/row-level security/);
+  await expect(orgLens('materials', 'om5')).rejects.toThrow(/Lens cap reached: up to five lenses of a kind per organisation/);
   await orgLens('items', 'os0');
 });

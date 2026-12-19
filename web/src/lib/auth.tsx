@@ -12,6 +12,7 @@ import {
 } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase/client';
+import { pageLink } from '@/lib/pageLink';
 import { queryClient } from '@/lib/query';
 import { currentUserId, setSessionUserId } from '@/lib/session';
 
@@ -50,10 +51,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = async (provider: AuthProviderName) => {
     const { error } = await supabase.auth.signInWithOAuth({
       provider,
-      // full URL, not origin: signing in from a gated deep link puts
+      // the page, not the origin: signing in from a gated deep link puts
       // the user back exactly where they were headed (needs the
       // wildcard redirect patterns in the Supabase allow-list)
-      options: { redirectTo: window.location.href },
+      options: { redirectTo: pageLink() },
     });
     if (error) throw new Error(error.message);
   };

@@ -22,6 +22,11 @@ export function sinkUrl(token: string): string {
   return `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/scmdb-sink/${token}`;
 }
 
+/** a fresh credential for the sink link: 64 hex characters */
+export function newSinkToken(): string {
+  return `${crypto.randomUUID()}${crypto.randomUUID()}`.replaceAll('-', '');
+}
+
 /** Row for the given integration, or null if never used. */
 export function useIntegration(kind: IntegrationKind, enabled = true) {
   const userId = currentUserId();
@@ -79,7 +84,7 @@ export function useEnableScmdb() {
         .eq('user_id', userId)
         .eq('kind', 'scmdb')
         .maybeSingle();
-      const token = existing?.sink_token ?? `${crypto.randomUUID()}${crypto.randomUUID()}`.replaceAll('-', '');
+      const token = existing?.sink_token ?? newSinkToken();
       const { error } = await supabase.from('integrations').upsert({
         user_id: userId,
         kind: 'scmdb',
@@ -92,6 +97,30 @@ export function useEnableScmdb() {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.integrations(userId) });
       void qc.invalidateQueries({ queryKey: queryKeys.blueprintFlags(userId) });
+    },
+  });
+}
+
+/**
+ * A new link (066, audit F-21): the token is the credential, it
+ * survives disable and enable, and until now nothing could replace one
+ * that had been pasted somewhere it should not be. The old link stops
+ * working with this write; SCMDB needs the new one.
+ */
+export function useRenewScmdbLink() {
+  const userId = currentUserId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase
+        .from('integrations')
+        .update({ sink_token: newSinkToken(), updated_at: new Date().toISOString() })
+        .eq('user_id', userId)
+        .eq('kind', 'scmdb');
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.integrations(userId) });
     },
   });
 }

@@ -6,7 +6,16 @@ services:
     working_dir: /repo/mcp
     environment:
       NPM_CONFIG_UPDATE_NOTIFIER: "false"
+    # What the container can see (audit 2026-12-18, F-32): this package
+    # and nothing else — the server imports nothing from outside mcp/.
+    # It runs `npm install`, every dependency's code as root; the
+    # repository root held .git and every other package's secrets.
     volumes:
-      - ..:/repo
+      - .:/repo/mcp
+      # The Cloudflare token stays on the host: wrangler would read a
+      # .env here by itself. A deploy passes the token in explicitly
+      # (`-e CLOUDFLARE_API_TOKEN`, README "Deploy").
+      - /dev/null:/repo/mcp/.env:ro
     ports:
-      - "8787:8787" # wrangler dev
+      # this machine only — it was open to the LAN (audit 2026-12-18, F-32)
+      - "127.0.0.1:8787:8787" # wrangler dev
