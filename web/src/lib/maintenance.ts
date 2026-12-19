@@ -5,19 +5,22 @@
  * around them — the desktop download, releases, the scheduled data
  * refreshes.
  *
- * Set to `null` when the move is over: the banner disappears and the
- * Capture page offers the download again.
+ * The two parts end separately. The repository has moved (2026-12-19),
+ * so the banner is off: `note` is `null`. The desktop download stays
+ * paused, because the place it was served from is closed and its new
+ * home opens with 1.0.
+ *
+ * Set the whole thing to `null` when the download has a public home
+ * again: the Capture page offers it from then on.
  */
 export interface Maintenance {
-  /** the banner's text */
-  note: string;
+  /** the banner's text; `null` shows no banner */
+  note: string | null;
   /** the desktop app's download place is closed for the duration */
   downloadsPaused: boolean;
 }
 
 export const MAINTENANCE: Maintenance | null = {
-  note:
-    'Preparing for the 1.0 release and open-sourcing the code — things could be bumpy for a day or two. ' +
-    'Your data is not affected; the desktop app download is paused meanwhile.',
+  note: null,
   downloadsPaused: true,
 };

@@ -9,13 +9,13 @@ import styles from './CapturePage.module.scss';
  */
 const RELEASES = 'https://github.com/MightyOwl4/bosun-releases/releases/latest';
 
-/** The download button — or, while the project is being moved (066),
- *  a line saying it is paused: the place it leads to is closed then. */
+/** The download button — or, while its place is closed (066: until
+ *  1.0 gives it a public home), a line saying it is paused. */
 function Download() {
   if (MAINTENANCE?.downloadsPaused) {
     return (
       <span className={styles.downloadPaused}>
-        Download paused while Bosun moves to 1.0 &mdash; back in a day or two
+        Download paused &mdash; it returns with Bosun 1.0
       </span>
     );
   }
@@ -407,19 +407,6 @@ export function CapturePage() {
         >
           support Discord
         </a>
-        {!MAINTENANCE?.downloadsPaused && (
-          <>
-            {' '}
-            or the{' '}
-            <a
-              href="https://github.com/MightyOwl4/bosun-releases/issues"
-              target="_blank"
-              rel="noreferrer"
-            >
-              issue tracker
-            </a>
-          </>
-        )}
         .
       </p>
     </article>

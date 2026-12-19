@@ -16,11 +16,11 @@ describe('CapturePage', () => {
     move.now = null;
   });
 
-  it('while the project is being moved, says the download is paused and links to no closed place', () => {
-    move.now = { note: 'moving', downloadsPaused: true };
+  it('while the download has no public home, says it is paused and links to no closed place', () => {
+    move.now = { note: null, downloadsPaused: true };
     render(<CapturePage />);
     expect(screen.queryByRole('link', { name: /download for windows/i })).toBeNull();
-    expect(screen.getAllByText(/download paused while bosun moves to 1\.0/i)).toHaveLength(2);
+    expect(screen.getAllByText(/download paused — it returns with bosun 1\.0/i)).toHaveLength(2);
     expect(screen.queryByRole('link', { name: /issue tracker/i })).toBeNull();
     expect(document.querySelector('a[href*="bosun-releases"]')).toBeNull();
     // the way to reach us stays
@@ -75,5 +75,14 @@ describe('CapturePage', () => {
     // the fine print (SmartScreen, SHA-256) is one click away from the top
     expect(screen.getByRole('link', { name: /what to expect/i })).toHaveAttribute('href', '#get-it');
     expect(screen.getByRole('heading', { name: 'Get it' })).toHaveAttribute('id', 'get-it');
+  });
+
+  it('sends rough edges to the support Discord, the one place players use', () => {
+    render(<CapturePage />);
+    expect(screen.getByRole('link', { name: /support discord/i })).toHaveAttribute(
+      'href',
+      expect.stringContaining('discord.gg'),
+    );
+    expect(screen.queryByRole('link', { name: /issue tracker/i })).toBeNull();
   });
 });
