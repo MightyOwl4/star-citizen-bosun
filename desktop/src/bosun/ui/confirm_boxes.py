@@ -34,6 +34,7 @@ from bosun.sync.boxes import (
 )
 from bosun.ui.confirm import _uncertain, provenance_text, swap_alt
 from bosun.ui.geometry import Geometry, load_geometry, save_geometry
+from bosun.ui.plaintext import plain_label, plain_tip
 from bosun.vocab import Vocab
 
 FILL_TOL = 0.0005
@@ -376,11 +377,12 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
     loc_box.addItems(station_names)
     loc_box.setCurrentText(state.text)
     loc_row.addWidget(loc_box, 1)
-    loc_note = QLabel(state.note)
+    # read off a screen or sent back by the helper: shown as written
+    loc_note = plain_label(QLabel(state.note))
     loc_row.addWidget(loc_note)
     layout.addLayout(loc_row)
     if header:
-        header_label = QLabel(header)
+        header_label = plain_label(QLabel(header))
         header_label.setStyleSheet("color: palette(mid);")
         layout.addWidget(header_label)
 
@@ -434,7 +436,7 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
             for c in range(len(COLS)):
                 top.setFont(c, bold)
             if note:
-                top.setToolTip(0, note)
+                top.setToolTip(0, plain_tip(note))
                 for c in range(len(COLS)):
                     top.setBackground(c, caution_bg)
             if row.before_boxes:
@@ -460,7 +462,7 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
                     child.setText(c, text)
                     if f is None:
                         continue
-                    child.setToolTip(c, provenance_text(f, name_of))
+                    child.setToolTip(c, plain_tip(provenance_text(f, name_of)))
                     if _uncertain(f):
                         child.setBackground(c, caution_bg)
                 item_box[id(child)] = (b, child)
@@ -567,7 +569,7 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
                     child.setBackground(c, caution_bg)
 
     paint_errors()
-    error_label = QLabel()
+    error_label = plain_label(QLabel())  # carries a server's error text
     error_label.setVisible(False)
 
     def on_item_changed(item: QTreeWidgetItem, column: int) -> None:
@@ -580,10 +582,11 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
         f = field_of(b, column)
         if problem:
             item.setBackground(column, error_bg)
-            item.setToolTip(column, problem)
+            item.setToolTip(column, plain_tip(problem))
         else:
             item.setBackground(column, clear_bg)
-            item.setToolTip(column, provenance_text(f, name_of) if f is not None else "")
+            item.setToolTip(column,
+                            plain_tip(provenance_text(f, name_of)) if f is not None else "")
             if column == 0 and b.material.value:
                 item.setText(0, name_of.get(b.material.value, b.material.raw))
         parent = item.parent()
@@ -612,7 +615,7 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
             return
         tree.blockSignals(True)
         item.setText(c, new_text)
-        item.setToolTip(c, provenance_text(f, name_of))
+        item.setToolTip(c, plain_tip(provenance_text(f, name_of)))
         item.setBackground(c, caution_bg)
         parent = item.parent()
         row = next((r for r, t in pair_items if t is parent), None)
@@ -662,7 +665,7 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
               context=Qt.ShortcutContext.WidgetShortcut)
 
     # ---- warnings + legend
-    warn = QLabel()
+    warn = plain_label(QLabel())
     warn.setWordWrap(True)
     layout.addWidget(warn)
 

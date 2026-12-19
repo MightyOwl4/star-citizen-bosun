@@ -86,6 +86,11 @@ class LogFollower:
         self._tail = b""
         return ended
 
+    def finish(self) -> list[Event]:
+        """This log is no longer followed (the game runs from another
+        folder now): what its session still owes."""
+        return self._restart()
+
     def poll(self) -> list[Event]:
         try:
             st = self.path.stat()

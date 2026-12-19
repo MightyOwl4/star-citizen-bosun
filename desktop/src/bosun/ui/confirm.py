@@ -10,6 +10,7 @@ from bosun.extract.models import FieldStatus, RefineryScreen
 from bosun.extract.validate import arithmetic_holds, match_material, match_station
 from bosun.logbook.places import note as place_note
 from bosun.ui.geometry import Geometry, load_geometry, save_geometry
+from bosun.ui.plaintext import plain_label, plain_tip
 from bosun.vocab import Vocab
 
 UNCERTAIN = 0.9
@@ -198,7 +199,9 @@ def show_confirm_dialog(screen: RefineryScreen, on_submit, vocab: Vocab | None =
     station_row.addWidget(station_warn)
     # 057: a station taken from the logbook says so, and says when the
     # banner on the screen read another one
-    station_note = QLabel(place_note(screen.station))
+    # what was read off a screen (or sent back by the helper) is shown
+    # as written, never rendered as markup: plain_label / plain_tip
+    station_note = plain_label(QLabel(place_note(screen.station)))
     station_note.setVisible(bool(station_note.text()))
     station_row.addWidget(station_note)
     known_upper = {n.upper() for n in station_names}
@@ -208,7 +211,7 @@ def show_confirm_dialog(screen: RefineryScreen, on_submit, vocab: Vocab | None =
     )
     layout.addLayout(station_row)
     if header:
-        header_label = QLabel(header)
+        header_label = plain_label(QLabel(header))
         header_label.setStyleSheet("color: palette(mid);")
         layout.addWidget(header_label)
 
@@ -263,7 +266,7 @@ def show_confirm_dialog(screen: RefineryScreen, on_submit, vocab: Vocab | None =
             tip = provenance_text(field, name_of)
             if c == 3:
                 tip += "\n" + evidence
-            item.setToolTip(tip)
+            item.setToolTip(plain_tip(tip))
             if c == 0 and r in order_starts:
                 item.setFont(bold)
             table.setItem(r, c, item)
@@ -311,7 +314,7 @@ def show_confirm_dialog(screen: RefineryScreen, on_submit, vocab: Vocab | None =
             return
         table.blockSignals(True)
         item.setText(new_text)
-        item.setToolTip(provenance_text(f, name_of))
+        item.setToolTip(plain_tip(provenance_text(f, name_of)))
         item.setBackground(caution_bg)
         table.blockSignals(False)
 
@@ -451,7 +454,7 @@ def show_confirm_dialog(screen: RefineryScreen, on_submit, vocab: Vocab | None =
 
     confirm_all.clicked.connect(_confirm_all)
 
-    error_label = QLabel()
+    error_label = plain_label(QLabel())  # carries a server's error text
     error_label.setVisible(False)
 
     def _on_ok() -> None:

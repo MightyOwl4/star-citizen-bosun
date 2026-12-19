@@ -118,3 +118,18 @@ def test_clashing_keys_are_refused():
     assert any("snapshot key and the page key" in p for p in settings_problems(keys))
     none = defaults() | {("sweep", "snap_key"): None, ("sweep", "page_key"): None}
     assert settings_problems(none) == []
+
+
+def test_the_captures_age_limit_is_a_setting(tmp_path):
+    from bosun.config import SETTINGS
+
+    key = ("captures", "max_age_days")
+    assert SETTINGS[key] == 30
+    p = tmp_path / "config.json"
+    save_settings({key: 0}, p)  # "keep all": the limit switched off
+    assert load_config(p).captures_max_age_days == 0 and read_settings(p)[key] == 0
+    save_settings({key: 30}, p)  # the default is not pinned in the file
+    assert "captures" not in json.loads(p.read_text())
+    bad = dict(read_settings(p))
+    bad[key] = -1
+    assert any("age limit" in problem for problem in settings_problems(bad))

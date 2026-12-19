@@ -6,7 +6,10 @@ Order of reading: OCR first, then the helper by PANEL CROPS cut from
 OCR's geometry (crops.py says why: a whole-screen read of a three-
 panel ultrawide dropped rows, crops do not). The helper never sees
 OCR's values — only where the panels and the station name sit. With
-no OCR panels at all it falls back to the whole-screen read.
+no OCR panels at all the helper is NOT asked (F-37): a frame in which
+OCR finds no refinery panel is not known to be a refinery screen, and
+a whole frame — whatever was on the monitor — never leaves for the
+helper endpoint. The capture is then read by OCR alone and says so.
 
 Validation runs on EACH reader's screen before the merge and never on
 the merged screen: tier snapping and row arithmetic would otherwise
@@ -29,6 +32,8 @@ from bosun.extract.models import Field, FieldStatus, RefineryScreen, missing_fie
 from bosun.extract.validate import validate_screen
 from bosun.vocab import Vocab
 
+NO_PANEL = "OCR found no refinery panel"
+
 
 @dataclass
 class ReadOutcome:
@@ -41,12 +46,15 @@ class ReadOutcome:
     helper_error: str = ""  # timeout / transport / parse — OCR-only fallback happened
     helper_tag: str = ""  # helper:<model>@<prompt version>
     engaged: bool = False  # a helper was asked at all
+    helper_skipped: str = ""  # why a helper that is on was not asked for this frame
     warnings: list[str] = field(default_factory=list)
 
     def readers_line(self) -> str:
         """One line for the scan log's ``readers`` column."""
         bits = [f"ocr {self.ocr_ms / 1000:.1f}s"]
-        if not self.engaged:
+        if self.helper_skipped:
+            bits.append(f"helper not asked: {self.helper_skipped}")
+        elif not self.engaged:
             bits.append("helper off")
         elif self.helper_error:
             bits.append(f"{self.helper_tag or 'helper'} FAILED: {self.helper_error}")
@@ -58,6 +66,8 @@ class ReadOutcome:
 
     def header_line(self) -> str:
         """The confirm dialog's provenance header."""
+        if self.helper_skipped:
+            return f"read by OCR only — vision helper not asked: {self.helper_skipped}"
         if not self.engaged:
             return "read by OCR only (vision helper off)"
         if self.helper_error:
@@ -101,6 +111,12 @@ def read_capture(
     ocr_screen = extractor.extract(img_bgr)
     ocr_ms = int((time.perf_counter() - t0) * 1000)
     validate_screen(ocr_screen, vocab)
+    if not ocr_screen.panels:
+        # nothing to crop: the frame stays on this machine (see the module's top)
+        ocr_screen.warnings.append(f"vision helper not asked: {NO_PANEL}")
+        return ReadOutcome(screen=ocr_screen, ocr=ocr_screen.to_dict(), ocr_ms=ocr_ms,
+                           helper_tag=getattr(helper, "tag", "helper"),
+                           helper_skipped=NO_PANEL, warnings=list(ocr_screen.warnings))
     outcome = ReadOutcome(screen=ocr_screen, ocr=ocr_screen.to_dict(), ocr_ms=ocr_ms,
                           engaged=True, helper_tag=getattr(helper, "tag", "helper"))
     t1 = time.perf_counter()
@@ -151,11 +167,12 @@ def read_helper(img_bgr: np.ndarray, ocr_screen: RefineryScreen, helper) -> Refi
     """The helper's reading of a capture: one request per OCR panel crop
     (plus a banner crop for the station), assembled into one screen
     for the merge. Values stay blind: the order number is a fresh
-    digit read of the box OCR placed, never OCR's number. Whole-screen
-    read when OCR found no panels."""
-    if not ocr_screen.panels:
-        return helper.read(img_bgr)
+    digit read of the box OCR placed, never OCR's number. Crops only:
+    with no OCR panel nothing is sent and the screen comes back empty."""
     tag = getattr(helper, "tag", "helper")
+    if not ocr_screen.panels:
+        return RefineryScreen(station=missing_field("helper"), panels=[], extractor="helper",
+                              warnings=[tag, f"helper not asked: {NO_PANEL}"])
     panels = []
     for op in ocr_screen.panels:
         box = panel_box(op, img_bgr.shape)

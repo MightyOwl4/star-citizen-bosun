@@ -158,3 +158,110 @@ def test_the_telemetry_setting_is_windows_only_here() -> None:
     assert telemetry_setting.is_enabled() is False
     with pytest.raises(OSError):
         telemetry_setting.set_enabled(True)
+
+
+def test_the_telemetry_setting_sends_no_window_message() -> None:
+    # F-38: the settings-changed broadcast reached every top-level
+    # window, the game's included; nothing is sent about the setting now
+    import inspect
+
+    source = inspect.getsource(telemetry_setting)
+    assert "SendMessage" not in source and "PostMessage" not in source
+    assert "ctypes" not in source  # the registry is all it touches
+    assert not hasattr(telemetry_setting, "_broadcast")
+
+
+def test_the_setting_is_in_effect_only_when_new_programs_would_see_it(monkeypatch) -> None:
+    # here the stored value reads as off (not Windows): in effect when
+    # this process was handed no such variable either
+    monkeypatch.delenv(telemetry_setting.NAME, raising=False)
+    assert telemetry_setting.in_effect() is True
+    monkeypatch.setenv(telemetry_setting.NAME, "true")  # removed, the shell not yet told
+    assert telemetry_setting.in_effect() is False
+    monkeypatch.setattr(telemetry_setting, "is_enabled", lambda: True)
+    assert telemetry_setting.in_effect() is True
+    monkeypatch.delenv(telemetry_setting.NAME)  # written, the shell not yet told
+    assert telemetry_setting.in_effect() is False
+
+
+# the top of a real log, in its real order: opened first, universe named after
+PTU_STARTED = "<2026-12-18T13:11:20.435Z> Log started on Fri Dec 18 13:11:20 2026"
+ENV_PTU = "<2026-12-18T13:11:20.436Z> [Trace] Environment:   PTU"
+
+
+def test_a_test_universe_is_not_kept_not_even_its_balance(tmp_path: Path) -> None:
+    svc, log = make(tmp_path)
+    log.write_bytes("\r\n".join([PTU_STARTED, ENV_PTU, L.LOGIN, L.ARRIVE_UNKNOWN,
+                                  L.REQUEST_INVENTORY, ""]).encode())
+    conn = connect(tmp_path / "l.sqlite")
+    follow(svc, log, conn)
+    svc._balances.put(999_000_000)
+    assert svc.step(conn) == []
+    assert store.kv_get(conn, "balance") is None
+    assert svc.status()["live"] is False and svc.status()["environment"] == "PTU"
+    # and when that game is closed, no session end is left behind either
+    assert svc._follower.finish() == []
+    assert store.counts(conn)["total"] == 0
+
+
+def test_the_game_started_from_another_folder_is_followed_instead(tmp_path: Path) -> None:
+    # LIVE was followed; the game now runs from PTU: the live session is
+    # closed, the test one is followed and nothing of it is kept
+    svc, live = make(tmp_path)
+    live.write_bytes("\r\n".join([
+        "<2026-12-18T08:50:24.218Z> Log started on Fri Dec 18 08:50:24 2026",
+        "<2026-12-18T08:50:24.219Z> [Trace] Environment:   PUB", ""]).encode())
+    conn = connect(tmp_path / "l.sqlite")
+    follow(svc, live, conn)
+    svc._balances.put(100)
+    assert [e.kind for e in svc.step(conn)] == ["session", "balance"]
+    ptu = tmp_path / "PTU.log"
+    ptu.write_bytes("\r\n".join([PTU_STARTED, ENV_PTU, L.LOGIN, L.ARRIVE_UNKNOWN, ""]).encode())
+    svc._follow(conn, ptu)
+    assert svc._follower.path == ptu
+    kinds = [r[0] for r in conn.execute(
+        "select kind || ':' || coalesce(json_extract(payload, '$.phase'), '') "
+        "from logbook_events order by rowid")]
+    assert kinds == ["session:started", "balance:", "session:ended"]
+    svc._balances.put(999_000_000)
+    assert svc.step(conn) == []
+    assert store.kv_get(conn, "balance") == 100
+
+
+# ---- F-39: off means off at once -------------------------------------------
+
+def test_a_stopped_logbook_sends_nothing_and_does_not_start_again(tmp_path: Path) -> None:
+    sent: list[int] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(1)
+        return httpx.Response(200, json=1)
+
+    svc = LogbookService(
+        tmp_path / "l.sqlite", KINDS, reader_factory=FakeReader,
+        client_factory=lambda: rest_client("https://x.test", "anon", "t",
+                                           transport=httpx.MockTransport(handler)))
+    conn = connect(tmp_path / "l.sqlite")
+    svc._balances.put(5)
+    svc.step(conn)
+    assert svc.stopped is False
+    svc.stop()  # what "Turn off" in Settings does
+    assert svc.stopped is True
+    svc._push(conn)
+    assert sent == [] and store.counts(conn)["unsent"] == 1  # it stays on this machine
+    assert svc.start() is False and svc.start_import() is False and not svc.running
+
+
+def test_the_running_loop_ends_within_a_round_of_being_stopped(tmp_path: Path,
+                                                               monkeypatch) -> None:
+    import time
+
+    monkeypatch.setattr("bosun.logbook.service.find_game_log", lambda *a: None)
+    monkeypatch.setattr("bosun.logbook.service.POLL_S", 0.05)
+    svc = LogbookService(tmp_path / "l.sqlite", KINDS, reader_factory=FakeReader)
+    assert svc.start() is True and svc.running
+    svc.stop()
+    deadline = time.monotonic() + 5.0
+    while svc.running and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert not svc.running

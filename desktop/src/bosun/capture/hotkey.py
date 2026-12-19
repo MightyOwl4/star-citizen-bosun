@@ -1,5 +1,7 @@
 """Global hotkey → single screenshot grab. Passive and external only:
-one frame per explicit keypress, never continuous.
+one frame per explicit keypress, never continuous — and only while the
+game is the window in front (`grab_game_screen`, F-37): the chord
+pressed over a browser or a chat window grabs nothing.
 
 The listener runs BOTH Win32 RegisterHotKey and a pynput keyboard hook
 when it can, behind a shared debounce:
@@ -28,6 +30,8 @@ from collections.abc import Callable
 
 import numpy as np
 
+from bosun.capture.game_window import game_in_front
+
 WM_HOTKEY = 0x0312
 MOD_NOREPEAT = 0x4000
 _MOD_FLAGS = {
@@ -49,6 +53,20 @@ def grab_primary_monitor() -> np.ndarray:
         shot = sct.grab(sct.monitors[1])
         img = np.asarray(shot)  # BGRA
         return img[:, :, :3].copy()
+
+
+def grab_game_screen(
+    in_front: Callable[[], bool] | None = None,
+    grab: Callable[[], np.ndarray] | None = None,
+) -> np.ndarray | None:
+    """THE grab of every trigger — the refinery hotkey, a collecting
+    session's shots, a sweep's frames: one frame of the primary monitor
+    when the game is the window in front, else None and the screen is
+    not read at all. The test is the overlay's own (`game_window`): a
+    passive question to Windows about which window is in front."""
+    if not (in_front or game_in_front)():
+        return None
+    return (grab or grab_primary_monitor)()
 
 
 def parse_win_hotkey(hotkey: str) -> tuple[int, int]:

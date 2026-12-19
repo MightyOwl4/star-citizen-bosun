@@ -39,8 +39,13 @@ fixtures/    raw screenshots per game patch (fixtures/<patch>/...) — collect
 
 Dependency notes: `opencv-python-headless` on purpose (no cv2 GUI — PyQt6
 owns all windows); `pynput` for global hotkeys (swap for `keyboard` if
-elevation issues appear); OCR thread caps and below-normal process
-priority are mandatory (see RESEARCH.md §Decisions).
+elevation issues appear). OCR load is capped (RESEARCH.md §Decisions):
+rapidocr's onnxruntime sessions run on 2 threads (`BOSUN_OCR_THREADS`
+overrides), and tesseract is a child process started at below-normal
+priority with `OMP_THREAD_LIMIT=1`. The in-process rapidocr worker
+itself still runs at normal priority — lowering a Python thread that
+shares the GIL with the keyboard hook can stall key delivery; moving
+OCR to its own below-normal process is the open follow-up.
 
 ## If it does not start, or misbehaves: `~/.bosun/bosun.log`
 
@@ -52,6 +57,18 @@ entry, every push or read failure with its traceback, every uncaught
 exception on any thread, and Qt's own warnings. A failure before the
 window exists also puts a plain message box on screen naming the
 file. Ask for this file first when someone says "nothing happened".
+
+The file is written to be posted: request URLs are not recorded (the
+HTTP library logs warnings only), the home folder reads `~`, the
+signed-in account's id reads `<account>`, and command lines (the
+startup command, the restart) are left out.
+
+**The server address must be https** (plain http is accepted for this
+machine only: `localhost`, `127.0.0.1`, `::1`, `*.localhost`); the app
+refuses to start otherwise. A sign-in is bound to the server that
+issued it: with another `supabase_url` configured it is not used and
+not sent, and the window shows "not signed in". **Sign out** forgets
+the sign-in here and ends that session on the server.
 
 A release build carries the catalog URL and anon key as defaults
 (stamped by `bin/build-win.sh` from `BOSUN_SUPABASE_URL` /
@@ -65,7 +82,8 @@ environment override the build's values in that order.
 **Settings…** (main window, tray menu) is a form over
 `~/.bosun/config.json`: the startup command, the vision helper
 (on/off, endpoint, model name, timeout), the hotkeys and box-scan
-keys, and how many captures are kept. The file stays the source of
+keys, how many captures are kept and for how long, and a **Delete
+captures…** button. The file stays the source of
 truth and hand-editable — the dialog writes only the keys it shows
 and keeps everything else (providers and their sealed keys, the dwell
 fine-tuning). A value equal to its default is removed from the file
@@ -138,7 +156,10 @@ a windowed or borderless game only.
   `GRPC_CLIENT_SERVER_ENABLED=true` was set before the game started.
   One figure is read from it — the aUEC balance. Settings shows
   whether the variable is set and can write it (HKCU only, after a
-  question; restart the launcher and the game afterwards).
+  question). No window is told about the change — the broadcast that
+  did so reached the game's window too — so programs started from the
+  desktop see it only after signing out of Windows and in again (or a
+  restart); Settings says so until then.
 
 Both are passive reads of what the game writes or serves by itself: no
 game memory, no injection, no game file touched, no input.
@@ -185,7 +206,10 @@ website (Settings → Logbook).
 `tesseract` is looked for on the PATH and then in
 `C:\Program Files\Tesseract-OCR` (the UB Mannheim installer and
 `winget install UB-Mannheim.TesseractOCR` both put it there and
-neither edits PATH; when found there pytesseract is pointed at it).
+neither edits PATH). It is always started by its full path, at
+below-normal priority and on one thread; the folder Bosun runs from,
+the folder of `bosun.exe` and relative PATH entries are never searched,
+so a `tesseract.exe` dropped beside the app is not run.
 The window's `extractor:` line, the tray menu and the startup log say
 `tesseract found` / `not found`. Absent, uncertain digits get a zoomed
 rapidocr second look instead.
@@ -256,8 +280,12 @@ Config (`~/.bosun/config.json`, all optional):
 ```json
 "helper": {"enabled": true, "base_url": "http://127.0.0.1:11434",
            "model": "qwen3-vl:8b-instruct", "timeout_s": 30},
-"captures": {"keep": 200}
+"captures": {"keep": 200, "max_age_days": 30}
 ```
+
+The helper is asked about the refinery panels OCR found, cropped —
+never about a whole frame: when OCR finds no panel the helper is not
+asked for that capture. Its HTTP client ignores the system proxy.
 
 Use `127.0.0.1`, not `localhost`: Windows resolves `localhost` to IPv6
 first and ollama listens on IPv4 only, so each new connection waited
@@ -279,9 +307,21 @@ lands on a screen.
 
 **Captures folder.** Every capture is kept losslessly in
 `~/.bosun/captures/` with JSON sidecars (`.ocr`, `.helper`, `.merged`,
-`.confirmed` / `.dismissed`), pruned to the last `captures.keep`.
+`.confirmed` / `.dismissed`), pruned to the last `captures.keep`
+and to `captures.max_age_days` (30; 0 = no age limit), at start and
+with every new capture. The first start that finds captures older
+than the limit asks before deleting any ("Delete the old ones" /
+"Keep all, no age limit" / "Ask me later").
 This is debug evidence when a read goes wrong and the labeled corpus
-that scores readers. Delete anything in it whenever you like.
+that scores readers — keep the corpus with `"max_age_days": 0`.
+Delete anything in it whenever you like; Settings has a button for
+all of it.
+
+**Only the game is captured.** Every trigger (the refinery hotkey,
+the snapshot key, a dwell, a held sweep) takes a frame only while
+Star Citizen is the window in front; otherwise nothing is grabbed and
+a buzz and a tray note say so. A collecting session that gets no shot
+for `sweep.idle_s` (300 s; 0 = never) closes itself into the review.
 
 **Replay scoring** (dev, in the container; the host's ollama is
 `http://host.docker.internal:11434` from inside):

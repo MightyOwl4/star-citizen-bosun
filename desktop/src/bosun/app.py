@@ -36,11 +36,12 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         QWidget,
     )
 
+    from bosun import server as bosun_server
     from bosun._version import __version__
     from bosun.applog import log_startup, show_fatal
-    from bosun.auth import auth_path, get_valid_tokens, login
+    from bosun.auth import forget_tokens, get_valid_tokens, login, revoke_session
     from bosun.capture.dwell import DwellSettings, DwellWatcher
-    from bosun.capture.hotkey import grab_primary_monitor, start_hotkey_listener
+    from bosun.capture.hotkey import grab_game_screen, start_hotkey_listener
     from bosun.capture.sweep import SweepController, start_sweep_listener
     from bosun.config import config_path, load_config
     from bosun.extract.base import make_extractor
@@ -51,6 +52,8 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     from bosun.extract.local_ocr.engine import extractor_status, tesseract_path
     from bosun.ledger.captures import (
         default_captures_dir,
+        overdue,
+        prune,
         retain_crops,
         retain_image,
         retain_result,
@@ -61,6 +64,8 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     from bosun.logbook.service import LogbookService
     from bosun.startup import ALREADY_UP, OFF, RUNNING, bring_up
     from bosun.state import (
+        accept_captures_age_rule,
+        captures_age_rule_known,
         hide_startup_skipped,
         last_box_location,
         remember_box_location,
@@ -72,6 +77,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     from bosun.ui.collect_boxes import CollectWindow
     from bosun.ui.confirm import show_confirm_dialog
     from bosun.ui.confirm_boxes import show_confirm_boxes_dialog
+    from bosun.ui.plaintext import plain_label
     from bosun.ui.settings import show_settings_dialog
     from bosun.ui.sounds import (
         AudioPrefs,
@@ -90,6 +96,16 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
              config.extractor, config.hotkey, config.sweep_hotkey, config.sweep_mode,
              "on" if config.helper.enabled else "off")
     log.info("tesseract %s", tesseract_path() or "not found (PATH and the default folder)")
+    if config.supabase_url and bosun_server.problem(config.supabase_url):
+        # F-39: an edited config.json (or environment) must not be able to
+        # point the app, and with it the sign-in, at a plain-http server
+        show_fatal(
+            f"Bosun will not use the server address {config.supabase_url}: it "
+            f"{bosun_server.problem(config.supabase_url)}.\n\n"
+            f'Correct "supabase_url" in {config_path()} (or the BOSUN_SUPABASE_URL '
+            "environment variable), or remove it to use this build's own."
+        )
+        return 2
     vocab_path = default_cache_path()
     if vocab_path.exists():
         vocab = load_vocab(vocab_path)
@@ -115,6 +131,22 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         return 2
 
     ledger = connect(default_ledger_path())
+    # the captures' limits hold at start too: a player who stopped
+    # capturing would otherwise keep the old frames for good (F-37)
+    captures_age = config.captures_max_age_days
+    age_question = 0  # captures the new age limit would delete, the player not yet asked
+    if captures_age and not captures_age_rule_known():
+        age_question = overdue(default_captures_dir(), captures_age)
+        if age_question:
+            captures_age = 0  # nothing goes by age until the player has answered
+        else:
+            accept_captures_age_rule()
+    try:
+        dropped = prune(default_captures_dir(), config.captures_keep, max_age_days=captures_age)
+        if dropped:
+            log.info("captures: %d old files removed", dropped)
+    except OSError as e:
+        log.info("captures not pruned: %s", type(e).__name__)
 
     # Qt's own warnings (platform plugin, fonts, a null receiver) are
     # stderr-only in a windowed build — route them into the file too
@@ -136,6 +168,8 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         # hotkey fires on a pynput thread; auth on a worker thread —
         # Qt work must hop to the GUI thread via signals
         captured = pyqtSignal(object, str)  # image, source
+        capture_refused = pyqtSignal(str)  # source: the game was not the window in front
+        collect_idle = pyqtSignal()  # a collecting session nobody fed ended itself
         auth_done = pyqtSignal(object)
         auth_failed = pyqtSignal(str)
         helper_probed = pyqtSignal(object, object)  # reader | None, HelperStatus
@@ -225,6 +259,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     def startup_box(message: str, *, hideable: bool = False) -> None:
         box = QMessageBox(QMessageBox.Icon.Warning, "Bosun — startup command", message,
                           QMessageBox.StandardButton.Ok, window)
+        plain_label(box)  # the message quotes the command's own output
         box.setModal(False)  # an alert, not a gate: the app is already usable
         box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         if hideable:
@@ -356,7 +391,14 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
             service.start_import()
 
     def open_settings() -> None:
-        if not show_settings_dialog(window, logbook=logbook["service"]):
+        saved = show_settings_dialog(window, logbook=logbook["service"])
+        service = logbook["service"]
+        if service is not None and service.stopped:
+            # switched off in Settings: at once (the service stopped itself);
+            # captures no longer take their place from it either
+            logbook["service"] = None
+            log.info("logbook off (Settings)")
+        if not saved:
             return
         ask = QMessageBox.question(
             window, "Bosun — settings saved",
@@ -367,8 +409,57 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
             restart["wanted"] = True
             app.quit()
 
+    def ask_captures_age() -> None:
+        """Once, at the first start with the age limit and captures older
+        than it: they were kept under the old rule (a count, no age), so
+        they are not deleted unasked. Closed without an answer = asked
+        again at the next start, nothing deleted meanwhile."""
+        nonlocal captures_age
+        from bosun.config import save_settings
+
+        days = config.captures_max_age_days
+        box = QMessageBox(
+            QMessageBox.Icon.Question, "Bosun — captures older than the new limit",
+            f"Bosun now keeps a capture for {days} days at most: a frame of the game shows "
+            "other players' names and chat, and none should lie around for good.\n\n"
+            f"{age_question} capture{'s' if age_question != 1 else ''} in "
+            f"{default_captures_dir()} {'are' if age_question != 1 else 'is'} older than that."
+            "\n\nDelete them, or keep every capture? Keeping switches the age limit off "
+            "(Settings → Captures changes it, and has a button that deletes them all).",
+            QMessageBox.StandardButton.NoButton, window)
+        delete_btn = box.addButton("Delete the old ones", QMessageBox.ButtonRole.DestructiveRole)
+        keep_btn = box.addButton("Keep all, no age limit", QMessageBox.ButtonRole.AcceptRole)
+        later_btn = box.addButton("Ask me later", QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(later_btn)
+        box.setEscapeButton(later_btn)
+        box.exec()
+        clicked = box.clickedButton()
+        if clicked is delete_btn:
+            accept_captures_age_rule()
+            captures_age = days
+            dropped = prune(default_captures_dir(), config.captures_keep, max_age_days=days)
+            log.info("captures: age limit of %d days accepted, %d files removed", days, dropped)
+        elif clicked is keep_btn:
+            try:
+                save_settings({("captures", "max_age_days"): 0})
+            except (OSError, ValueError) as e:
+                log.info("captures: the age limit could not be switched off: %s",
+                         type(e).__name__)
+                return
+            accept_captures_age_rule()
+            log.info("captures: kept, age limit switched off")
+        else:
+            return
+        captures_label.setText(captures_text())
+
     def on_hotkey() -> None:
-        bridge.captured.emit(grab_primary_monitor(), "hotkey")
+        # F-37: only the game is ever grabbed — the chord pressed over a
+        # browser or a chat window takes nothing and says so
+        img = grab_game_screen()
+        if img is None:
+            bridge.capture_refused.emit("hotkey")
+            return
+        bridge.captured.emit(img, "hotkey")
 
     # ---- scan log -----------------------------------------------------
 
@@ -497,7 +588,8 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         def worker() -> None:
             capture_path = None
             try:
-                capture_path = retain_image(img, source, keep=config.captures_keep)
+                capture_path = retain_image(img, source, keep=config.captures_keep,
+                                            max_age_days=captures_age)
                 extractor = make_extractor(config, vocab)
                 outcome = read_capture(img, extractor, vocab, helper,
                                        helper_timeout_s=config.helper.timeout_s)
@@ -555,9 +647,15 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         tray.notify("Bosun — scan failed", message[:120])
         read_finished()
 
+    def on_capture_refused(source: str) -> None:
+        cue("failed")
+        tray.notify("Bosun — nothing captured", "Star Citizen is not the window in front")
+        record(source, "dismissed", detail="not captured: the game is not the window in front")
+
     bridge.read_done.connect(on_read_done)
     bridge.read_failed.connect(on_read_failed)
     bridge.captured.connect(handle_capture)
+    bridge.capture_refused.connect(on_capture_refused)
     listener = start_hotkey_listener(config.hotkey, on_hotkey)
 
     # ---- box sweep (042): hold the chord over the kiosk tiles ------------
@@ -588,7 +686,8 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
                                      helper_timeout_s=config.helper.timeout_s)
                 if sweep.frames:
                     frame = sweep.frames[max(0, outcome.sharpest_index)].img
-                    capture_path = retain_image(frame, "sweep", keep=config.captures_keep)
+                    capture_path = retain_image(frame, "sweep", keep=config.captures_keep,
+                                                max_age_days=captures_age)
                     retain_crops(capture_path, outcome.crops)
                     if config.captures_evidence:
                         retain_crops(capture_path, outcome.misses, kind="miss")
@@ -798,8 +897,12 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
                                    retries=config.dwell_retries, snap_key=config.snap_key,
                                    snap_delay_s=config.snap_delay_s,
                                    auto=config.sweep_mode != "snap",
-                                   page_key=config.page_key),
+                                   page_key=config.page_key, idle_s=config.sweep_idle_s),
             on_page=bridge.page_flip.emit,
+            # a tap of the snapshot key with the game not in front takes
+            # nothing: the buzz in place of the shutter says so
+            on_refused=lambda: cue("failed"),
+            on_idle=bridge.collect_idle.emit,
         )
         collect["watcher"] = watcher
         watcher.start()
@@ -841,7 +944,8 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
                 try:
                     first, crops, sidecar = session.evidence()
                     if first is not None:
-                        path = retain_image(first, "sweep", keep=config.captures_keep)
+                        path = retain_image(first, "sweep", keep=config.captures_keep,
+                                            max_age_days=captures_age)
                         retain_crops(path, crops)
                         retain_result(path, "ocr", sidecar)
                 except Exception as e:  # evidence is best effort
@@ -860,6 +964,18 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
             window.close()
         record("sweep", "dismissed", detail=f"collecting cancelled: {session.summary()}")
 
+    def on_collect_idle() -> None:
+        """No shot for `sweep.idle_s`: the session ends as if Done had
+        been pressed — what was collected goes to the review, nothing
+        is lost, and the snapshot key stops taking frames."""
+        if collect["session"] is None:
+            return
+        minutes = max(1, round(config.sweep_idle_s / 60))
+        tray.notify("Bosun — collecting ended",
+                    f"no shot for {minutes} min: the session was closed")
+        finish_collecting()
+
+    bridge.collect_idle.connect(on_collect_idle)
     bridge.dwell_shot.connect(on_dwell_shot_gui)
     bridge.shot_read.connect(on_shot_read)
     bridge.shot_failed.connect(on_shot_failed)
@@ -951,8 +1067,19 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         tray.notify("Bosun — sign-in failed", message)
 
     def sign_out() -> None:
-        auth_path().unlink(missing_ok=True)
+        # here at once; the server is told on a worker thread (F-39: the
+        # file alone left the session alive there)
+        tokens = forget_tokens()
         refresh_auth_row()
+        if tokens is None:
+            return
+
+        def worker() -> None:
+            ended = revoke_session(config.supabase_url, config.supabase_key, tokens)
+            log.info("signed out — %s", "the session was ended on the server" if ended else
+                     "the server could not be told; this machine has forgotten the sign-in")
+
+        threading.Thread(target=worker, daemon=True, name="bosun-signout").start()
 
     bridge.auth_done.connect(on_auth_done)
     bridge.auth_failed.connect(on_auth_failed)
@@ -997,7 +1124,8 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     layout.addWidget(extractor_label)
 
     helper_row = QHBoxLayout()
-    helper_label = QLabel(helper_state["status"].line())
+    # the line quotes the endpoint (model names, error text): as written
+    helper_label = plain_label(QLabel(helper_state["status"].line()))
     helper_retry = QPushButton("Retry")
     helper_retry.setToolTip("probe the vision helper endpoint again")
     helper_retry.clicked.connect(probe_helper)
@@ -1053,15 +1181,19 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     import_timer.timeout.connect(paint_import)
     import_timer.start(500)
 
-    captures_label = QLabel(
-        f"captures kept: last {config.captures_keep} in {default_captures_dir()}"
-        if config.captures_keep else "captures kept: none (captures.keep = 0)"
-    )
+    def captures_text() -> str:
+        if not config.captures_keep:
+            return "captures kept: none (captures.keep = 0)"
+        return (f"captures kept: last {config.captures_keep}"
+                + (f", {captures_age} days at most," if captures_age else "")
+                + f" in {default_captures_dir()}")
+
+    captures_label = QLabel(captures_text())
     captures_label.setStyleSheet("color: palette(mid);")
     layout.addWidget(captures_label)
 
     auth_row = QHBoxLayout()
-    auth_label = QLabel()
+    auth_label = plain_label(QLabel())  # shows the handle the provider gave
     discord_btn = QPushButton("Sign in with Discord")
     google_btn = QPushButton("Sign in with Google")
     signout_btn = QPushButton("Sign out")
@@ -1147,6 +1279,8 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     app.setQuitOnLastWindowClosed(False)
     window.show()
     log.info("window up — armed on %s", config.hotkey)
+    if age_question:
+        QTimer.singleShot(300, ask_captures_age)
     if logbook_consent.must_ask(config.logbook.consent):
         QTimer.singleShot(600, ask_logbook_consent)
     else:
@@ -1162,7 +1296,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
 
         again = ([sys.executable, *sys.argv[1:]] if getattr(sys, "frozen", False)
                  else [sys.executable, "-m", "bosun", *sys.argv[1:]])
-        log.info("restarting: %s", " ".join(again))
+        log.info("restarting")  # not the command line: it names the user's folders
         env = dict(os.environ)
         # a one-file build must unpack afresh, not reuse this instance's
         # temp folder (which is deleted as we exit)

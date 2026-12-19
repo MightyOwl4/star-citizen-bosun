@@ -61,6 +61,13 @@ _HEAD = re.compile(r"^<(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z)> \[\w+\] <([^>]+
 # the one line read without a tag: the log's own opening line (060)
 _STARTED = re.compile(r"^<(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z)> Log started on ")
 STARTED_NEEDLE = b"> Log started on "
+# Which universe the log is of. The game names it near the top
+# (`[Trace] Environment:   PUB`): PUB is the live universe, PTU a test
+# one. The channel FOLDER does not say — the launcher copies folders,
+# logs included (a PTU folder full of live sessions is the norm).
+_ENVIRONMENT = re.compile(r"^<[^>]+> \[\w+\] Environment:\s+(\S+)")
+ENVIRONMENT_NEEDLE = b"] Environment:"
+LIVE_ENVIRONMENT = "PUB"
 _CONT = re.compile(r"^<\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z> ([\d,]+) aUEC\s*$")
 
 _LOGIN = re.compile(r"User Login Success - Handle\[([^\]]+)\]")
@@ -136,10 +143,53 @@ class LogParser:
         self.last_at: str | None = None
         # 062: between entering the universe and leaving it
         self._in_universe = False
+        # which universe this log is of; None until the log says (a log
+        # that never says is taken as the live one)
+        self.environment: str | None = None
+        # The log opens ("Log started on", line 2) BEFORE it names its
+        # universe (line 11 in every one of 757 real logs, 2026-12-19):
+        # until the universe is known nothing is given out — what was
+        # read waits in `_held` and is then told, or dropped. A log
+        # that reaches its first listed line (hundreds of lines on)
+        # or its end without saying is the live one.
+        self._undecided = True
+        self._held: list[Event] = []
+        self._listed = False  # a listed line was read: the header is behind us
+
+    @property
+    def live(self) -> bool:
+        """Bosun keeps the live universe only: a test universe has its
+        own balance, its own stock and its own wipes, and none of it is
+        the player's ledger. A log of any other environment yields no
+        events at all."""
+        return self.environment is None or self.environment == LIVE_ENVIRONMENT
 
     # ---- feeding ------------------------------------------------------
 
+    def _out(self, events: list[Event], *, decide: bool = False) -> list[Event]:
+        """The one way out for events: held while the universe is not
+        known, dropped when it is a test one. `decide` says the wait is
+        over (the log named its universe, went past its header, or
+        ended)."""
+        if self._undecided:
+            if not decide:
+                self._held.extend(events)
+                return []
+            self._undecided = False
+            events = self._held + events
+            self._held = []
+        return events if self.live else []
+
     def feed(self, line: str) -> list[Event]:
+        if self.environment is None and self._transfer is None:
+            m = _ENVIRONMENT.match(line)
+            if m:
+                self.environment = m.group(1)
+                return self._out([], decide=True)
+        out = self._feed(line)
+        return self._out(out, decide=self._listed)
+
+    def _feed(self, line: str) -> list[Event]:
         if self._transfer is not None:
             # the only continuation line ever read: the amount of a transfer
             at, direction, counterparty = self._transfer
@@ -163,6 +213,7 @@ class LogParser:
         handler = _HANDLERS.get(tag.rsplit("::", 1)[-1])
         if handler is None:
             return []  # not on the list: the line ends here
+        self._listed = True
         out = self._released(at)
         out.extend(handler(self, at, line[head.end():]))
         return out
@@ -175,7 +226,7 @@ class LogParser:
         if self._listing is not None:
             out.append(self._listing)
             self._listing = None
-        return out
+        return self._out(out)
 
     def end_session(self) -> list[Event]:
         """The log is over and no quit line came (a crash, or the game
@@ -184,12 +235,14 @@ class LogParser:
             return []
         self._session_open = False
         self._in_universe = False
-        return [Event(self.last_at, "session", {"phase": "ended", "clean": False})]
+        # the log is over: one that never named its universe was live
+        return self._out([Event(self.last_at, "session", {"phase": "ended", "clean": False})],
+                         decide=True)
 
     def release_due(self, at: str) -> list[Event]:
         """What has waited long enough as of `at` (the log's clock, or
         the wall clock in UTC while following a live log)."""
-        return self._released(at)
+        return self._out(self._released(at))
 
     def _purchase_to(self, where: str) -> list[Event]:
         if self._bought is None:
@@ -484,7 +537,7 @@ _HANDLERS = {
 # Raw-byte prefilter for the import (1.2 GB of old logs): a line that
 # carries none of these never gets decoded. Same list, as bytes.
 NEEDLES: tuple[bytes, ...] = tuple(f"<{t}>".encode() for t in _HANDLERS if "::" not in t) + tuple(
-    f"::{t}>".encode() for t in _HANDLERS) + (STARTED_NEEDLE,)
+    f"::{t}>".encode() for t in _HANDLERS) + (STARTED_NEEDLE, ENVIRONMENT_NEEDLE)
 
 
 def wanted(raw: bytes) -> bool:
