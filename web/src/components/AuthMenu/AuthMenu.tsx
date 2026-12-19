@@ -20,6 +20,7 @@ import { ProviderButtons } from '@/components/ProviderButton/ProviderButton';
 import { ThemeDialog } from '@/components/ThemeDialog/ThemeDialog';
 import { useTheme } from '@/hooks/useTheme';
 import { THEMES } from '@/lib/theme';
+import { useProfile } from '@/lib/api/profile';
 import { displayHandle, useAuth } from '@/lib/auth';
 import styles from './AuthMenu.module.scss';
 
@@ -31,6 +32,7 @@ export function monogram(handle: string): string {
 
 export function AuthMenu({ onNavigate }: { onNavigate?: () => void }) {
   const { session, loading, signOut } = useAuth();
+  const { data: profile } = useProfile();
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   const [theming, setTheming] = useState(false);
@@ -55,7 +57,9 @@ export function AuthMenu({ onNavigate }: { onNavigate?: () => void }) {
 
   if (loading) return null;
 
-  const handle = session ? displayHandle(session) : null;
+  // the handle the player chose (00118); the sign-in's name only
+  // while that row is on its way
+  const handle = session ? (profile?.handle ?? displayHandle(session)) : null;
   const onSettings = pathname.startsWith('/settings') || pathname.startsWith('/logbook');
   const themeRow = (
     <button

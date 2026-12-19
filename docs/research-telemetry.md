@@ -617,3 +617,613 @@ leftover ore sold at the refinery's ore terminal.
   that request line, so on this evidence it marks an ore SALE at a
   refinery, not a work order. One session, one station; whether a
   work order elsewhere ever writes the line is unknown.
+
+---
+
+# 5.0 PTU: telemetry is back, with a passphrase (2026-12-18)
+
+From two dataminer-community posts the owner pasted (2026-11-20 and
+2026-12-18, with a screenshot of the options) and what other tool
+authors publish. **Nothing here was seen by us on the wire.** The
+other authors' material is read from the exe (starglance #189,
+magmahindenburg) or unmarked (GameGlass's field reference); the
+dataminer's post is the first report of a PTU build serving it again.
+CIG is expected to post on Spectrum around 5.0 LIVE.
+
+## What changes for the desktop app as built (056)
+
+Today the app sets a Windows user variable
+(`GRPC_CLIENT_SERVER_ENABLED=true`), opens `127.0.0.1:2942` with no
+credentials and walks the raw wire down `actor(6) → state(2) →
+uec_balance(4)`.
+
+1. **The passphrase.** Apps need it to connect. Three random words
+   joined by "-" (the screenshot: `nugget-camel-flux`), made the first
+   time telemetry is turned on, saved in the player's profile,
+   replaceable by the player (up to 128 characters) and regenerable —
+   a regenerate disconnects every app. Clicking it in the options
+   copies it. Reported as gRPC metadata `authorization: Bearer
+   <passphrase>` (read from the exe; one source says optional, one
+   says no auth at all — to be measured). The app needs: a passphrase
+   field in Settings (paste from the game), kept on the machine only
+   and never sent to Bosun's server; a distinct state for "the game
+   refused the passphrase" beside off / waiting / delivering; and to
+   keep working with no passphrase against 4.x.
+2. **The switch is in the game now.** Options, at the bottom under
+   FOIP: Game Telemetry yes/no. The cvar is
+   `server.game.telemetry.enabled`. Whether the old environment
+   variable still matters is disputed (magmahindenburg: it hosts the
+   empty server, the cvar starts telemetry on it). Our helper that
+   writes the variable may become unnecessary or half of the answer;
+   the Settings text has to say "turn it on in the game's options".
+3. **The field numbers are unverified for 5.0.** Our reader depends
+   on 6 → 2 → 4. The top-level `actor = 6` is reported unchanged;
+   nobody we read gives ActorState's numbers for 5.0. If they moved,
+   the balance silently stops. First thing to check on a 5.0 build
+   (dump the descriptors from the exe, or read one frame).
+4. **The port can be changed** (`grpc.client.server.port`, default
+   2942). A port field is cheap; not urgent.
+5. **Three settings we never want:** Game Telemetry Actions (apps
+   trigger in-game actions, 191 of them), Debug Info, and Local
+   Services Access = External (any PC on the network can read AND
+   trigger). Bosun needs none of them and the Settings text should
+   say so: telemetry on, the rest off, Local Only. The action RPC is
+   never called — the repo's hard constraint, whatever CIG allows.
+
+## New data, and what it could do for Bosun
+
+Field paths are GameGlass's; "PTU" = marked PTU-only there.
+
+- **Location** — `actor.state.location.hierarchy[]` (id +
+  displayName, system down to the area: Stanton > Crusader > Orison),
+  `.jurisdiction`, `.armisticeZone`. Only places with a valid quantum
+  marker; no coordinates. This is the big one:
+  - a second source of *where you are* beside Game.log's codes, with
+    the game's own display names (our code → name table is
+    hand-kept) and the system and body for free;
+  - **065 time at places**: a stay could end when the hierarchy
+    changes, rather than on the log's lagging leave lines; the
+    armistice flag and the tree tell a gateway or a fly-past from a
+    place one is actually at;
+  - preselecting the place in box-scan and freight dialogs (the
+    2026-12-12 ask) without reading the log.
+  Open: what it reports where there is no quantum marker (outposts,
+  caves, a ship in deep space) and how it compares with the log's
+  inventory-location codes.
+- **Game state** — `game.state` FRONT_END / LOADING / IN_GAME,
+  `game.gameMode`. A direct reading of "in the universe" for
+  playtime (062), which today is inferred from log lines; and Arena
+  Commander can be told from the PU, so its balance never lands in
+  the Wealth monitor. Open: are frames sent in the menu at all.
+- **Tracked contract** (PTU) — title, giver, current objective,
+  objectives done / total, end time. Mission payouts are the largest
+  blind spot of the logbook (061 lists them first among what the
+  estimate cannot see; Top earners has no mission income). A balance
+  rise right as the tracked contract completes or disappears is a
+  payout with a name on it. Only the TRACKED contract, so partial.
+- **Operator mode** (PTU) — flight, combat, turret, missile,
+  scanning, mining, quantum, refuel, salvage. Time spent mining or
+  salvaging per session/ship: an insight nobody else has ("hours at
+  the laser"), and a hint for labelling what a session was.
+- **Ship + seat** (already in 4.x: name, class, enter/leave seat) —
+  065's time aboard is built on ship-channel joins, which lag and
+  count standing near the ship. Seat events would sharpen it.
+  Ground vehicles sent no frames on 4.10.2.
+- **Quantum travel** (PTU) — state, destination name, ETA, remaining
+  distance. A trip log (from, to, how long) for the logistics side;
+  also explains a gateway "arrival" as a transit.
+- **Player name** — `actor.state.playerName`: the handle without
+  asking, for trade-peer matching (the log names the other party).
+- **Crime stat** (PTU), **deaths/respawns** (events, never seen
+  working on 4.10.2) — logbook colour at most.
+- **Debug info** — shard name and universe time ride in the debug
+  group, which costs a second setting. Not worth asking players for.
+
+Still absent: coordinates, cargo, inventory, mining yield, shop
+contents. The ledger still comes from screens and the log.
+
+## To measure once a build serves it (PTU now, or 5.0 LIVE)
+
+1. Connect without a passphrase: the exact error (status code) —
+   that is the "wrong or missing passphrase" state.
+2. Connect with it: header name and format; does a regenerate drop
+   the stream at once.
+3. One raw frame: is the balance still at 6 → 2 → 4; the numbers for
+   location, game state, tracked contract.
+4. Is the env var still needed with the menu setting on.
+5. Frames in the main menu and while loading.
+6. Location at: a station, a landing zone, an outpost without a
+   marker, in flight, in quantum, through a gateway — against the
+   log's lines for the same minutes.
+7. A contract completing: order and delay of the contract field and
+   the balance.
+
+## Sources
+
+Owner-pasted dataminer posts (2026-11-20, 2026-12-18) ·
+gameglass.gg/games/star-citizen/data ·
+github.com/bradqui/starglance/issues/189 ·
+github.com/magmahindenburg/StarCitizenTelemetry ·
+github.com/Wild-Knight-Squadron/sc-telemetry ·
+github.com/Purzifal/sc_make_proto (dumps the schema from the exe)
+
+## First read on 5.0 (2026-12-18, PTU RC, build 5.0.205.26720)
+
+Measured with the owner, on foot in a hangar at Orison, the options
+menu open. Read from Docker through `host.docker.internal:2942`, raw
+wire format, no schema.
+
+- **The server starts from the old variable alone.** With
+  `GRPC_CLIENT_SERVER_ENABLED=true` still set and all three telemetry
+  options on No, the log has `Service
+  'sc.game.telemetry.v1.GameTelemetryService' registered` on
+  `127.0.0.1:2942 [Insecure]` at launch. Turning the option on then
+  wrote `<GameTelemetry> Using the local services server started at
+  launch`. Not measured: the option on WITHOUT the variable.
+- **Without a passphrase:** status `UNAUTHENTICATED`, details
+  `Missing or wrong telemetry passphrase. Send 'authorization: Bearer
+  <passphrase>'.` — also before any passphrase exists.
+- **The passphrase is made when Game Telemetry is first set to Yes**
+  (`<GameTelemetry> New telemetry passphrase made`), three words
+  joined by "-", and is **written in plain text to the profile**:
+  `user\client\0\Profiles\default\attributes.xml`, beside the switch:
+  `<Attr name="GameTelemetryEnabled" value="1"/>`,
+  `<Attr name="GameTelemetryPassphrase" value="…"/>`. The log does not
+  print it. So an app on the same machine can read it where it reads
+  the log — no pasting — and can tell "telemetry is off in the game"
+  from "on". (It also means the passphrase keeps out other machines,
+  not other programs of the same user.) The profile is per channel
+  folder: LIVE and PTU each have their own.
+- **With it:** `authorization: Bearer <passphrase>` works; 19.2
+  frames/s, ~300 bytes each on foot.
+- **The balance is where the desktop reader looks:** 6 → 2 → 4
+  (`actor.state.uec_balance`), a varint. The reader needs the header
+  and nothing else.
+- **Field numbers seen** (top level: 1 header, 6 actor, 9 game):
+  - `1/1` a frame counter, `1/2` the time in unix ms;
+  - `6/1` vitals (pairs of value/max), `6/3` environment;
+  - `6/2/1` locomotion (1 = on foot), `6/2/4` balance,
+    `6/2/9` the player's handle;
+  - `6/2/6` location: `6/2/6/1` repeated, outermost first, each
+    `(1 id, 2 display name)` — `StantonSolarSystem`/"Stanton System",
+    `StantonStar`/"Stanton", `Stanton2`/"Crusader",
+    `Stanton2_Orison`/"Orison"; `6/2/6/2` jurisdiction
+    `CrusaderIndustries`/"Crusader Industries". No armistice field in
+    the frame (absent = false, or not sent in a hangar — open).
+  - `9/1` = 3 (in game), `9/2` = 1 (a menu was open), `9/3`
+    `SC_Default` (the game mode).
+- The location ids are the game's own place names — `Stanton2_Orison`
+  — the same family as the log's `Stanton1_Lorville`; the hangar
+  itself is not a level of the tree.
+- Still to measure: main menu and loading; a station, an outpost,
+  flight, quantum, a gateway; a seat; a tracked contract; a sale; a
+  regenerate; the option on without the variable; the armistice flag.
+- **The options screen does not let the passphrase be typed** (owner,
+  same session): the box shows it and copies it, the only way to
+  change it there is Regenerate. The dataminer's "set your own, up to
+  128 characters" would then be a console variable or the file, not
+  the menu — unverified.
+- **Armistice** is `6/2/6/3` = 1, absent when off. Recorded leaving
+  the Orison hangar by elevator: off in the hangar, on 19 s later;
+  the location tree stayed `… > Orison` throughout (hangar, elevator
+  and the spaceport's terminal hall are all just the landing zone).
+  Owner: in a city the personal hangar is usually the only place
+  outside armistice, and the flag follows the elevator — off while
+  the elevator is attached to the hangar (its doors opening or
+  closing there), on once it detaches. So "at a landing zone and not
+  in armistice" reads as "in one's hangar": a usable signal for where
+  freight-elevator and box scans happen, which the location alone
+  cannot give.
+  Limits of that reading (owner): only high-security space has
+  armistice at all. Stations and outposts in Stanton do; in Pyro an
+  outpost has none (and is a hunting ground), so "no armistice"
+  there says nothing about a hangar. The hangar rule is for landing
+  zones and stations that have armistice to begin with — the
+  jurisdiction field may be the way to tell which those are.
+- **Debug Info on** adds `9/5` to the frames (about 100 bytes), live
+  as soon as the option is flipped, no reconnect: `9/5/1` fps,
+  `9/5/2..5` frame / main / render / GPU time in ms, `9/5/6` video
+  memory used and budget (MB), `9/5/7` network (ping first),
+  `9/5/8` server figures (server fps first), `9/5/9` the universe
+  time in unix ms of the game's own year (2991), `9/5/10` the shard
+  name (`ptu_use1b_13459838_010`). Nothing in it Bosun needs: the
+  shard and the universe time are the only non-performance fields.
+- **Fifteen minutes recorded** (13:29:57–13:44:57 UTC, 17,352 frames):
+  hangar → spaceport hall → freight screen, a ship claimed and
+  repainted → back to the hangar → into the ship → out of the hangar.
+  - The balance never moved (15,001,986): the claim and the paint
+    cost nothing here, or were not charged on this build.
+  - `9/2` (menu open) was 1 for nine seconds once, absent otherwise.
+  - Armistice went off at 13:38:39 (back in the hangar) and on again
+    at 13:44:18 (the ship flying out of it).
+  - **Sitting down** (13:43:11): `6/2/1` 1 → 3 (seated), `6/2/3` the
+    seat, `Krig_l21_wolf_Seat_Pilot_<entity id>`, `6/2/5` = 3 (the
+    crew role). No frame of the events kind (top-level 5) came with
+    it — as on 4.10.2, the seat is read from the state, not an event.
+  - **The ship** arrives six seconds later as top-level `3`:
+    `3/2/1` "Kruger L-21 Wolf" (a display name, no instance id),
+    `3/2/2` `KRIG_L21_Wolf` (the class — what the Catalog keys on),
+    `3/2/3` "Kruger Intergalactic", `3/2/4` the type; then lights,
+    flight state, settings and power as flags, instruments under
+    `3/2/8/3` (the only busy fields in the stream). Weapons are
+    top-level `4` (`Krig_BallisticGatling_Bespoke_S4_<id>` twice).
+  - The location tree did not change once: everything so far is
+    "Orison".
+- **Orison → Seraphim Station, recorded** (13:41:55 UTC on, the
+  Wolf):
+  - **The location ids are the log's codes.** On arrival the last
+    level of the tree became `RR_CRU_LEO` / "Seraphim Station" — the
+    very code Game.log writes for that station — two seconds after
+    the jump ended (13:46:52). System, star and planet stayed
+    (`StantonSolarSystem`, `StantonStar`, `Stanton2`). The tree did
+    not empty in flight: it said Orison until it said Seraphim.
+  - **Quantum** is `3/2/13`: `/1` the state (1 before the drive was
+    armed, 2 armed, 4 travelling, 5 for a moment after, back to 2),
+    `/2` and `/3` two 0..1 ratios (spool, calibration), `/4` the
+    destination as `(1 id, 2 name)` = `RR_CRU_LEO` / "Seraphim
+    Station", `/5` seconds left, `/6` distance left. Destination,
+    time and distance were present only while travelling (a short
+    hop: about two seconds).
+  - `6/2/5` went 3 → 8 when the drive was armed and back to 3 after:
+    this is the **operator mode**, not the crew role (3 in the normal
+    flight mode, 8 in the quantum one). `3/2/12` flips with it.
+  - **Armistice by the minute:** on over Orison, off at the end of
+    the jump (13:46:50), on near the station (13:47:09), **off again
+    inside the station's hangar** (13:48:38), seven seconds before
+    the landed flag (`3/2/8/1/1` = 1). The hangar rule holds at a
+    station too. `3/2/8/1/2` is the gear (3 down, 4 moving, 1 up, 2
+    moving).
+- **A contract accepted** ("Gilly #1", 13:51:38 UTC): the tracked
+  contract is `6/2/7`. `/1` is a revision number (now 1) that stays
+  in every frame; `/2` the details — `/2/1` the contract's id (a
+  uuid), `/2/2` the title "Combat Gauntlet - Scenario #1", `/2/3`
+  the giver "Gilly's Flight School", `/2/4/1` the current objective
+  "Go to Asteroid Mining Base", `/2/6` = 1 (objectives in all; the
+  count done is absent at zero). **The details came in ONE frame and
+  were gone from the next:** they are sent when the revision changes,
+  not continuously. A reader has to keep them, and one that connects
+  later has to be checked for what it gets (open).
+  Checked at once: a NEW connection gets the details in its first
+  frame (1 of 39 frames in two seconds), then only the revision. So
+  a reader that connects late misses nothing.
+- **Seraphim → a mission's asteroid base** (13:53 UTC): the tree
+  shrinks and grows as places are left and entered, level by level —
+  `… > Stanton2 > RR_CRU_LEO`, then `… > Stanton2` (clear of the
+  station), then `StantonSolarSystem` alone (in quantum, a second
+  later), then on arrival `StantonSolarSystem > StantonStar >
+  AsteroidCluster_MiningBase_Stanton2_Medium_08` / "Mining Base
+  #R75-5PZ". So "nowhere in particular" is a short tree, and a
+  mission place has an id and a display name of its own. The
+  jurisdiction did not change. The quantum state passed through 3
+  (aligning) this time; no destination was sent for this jump.
+- **The contract through a fight** (waves of ships): every change
+  bumps the revision (`6/2/7/1`: 2 on reaching the place, then 3, 4,
+  5, 6 within a minute) and resends the details once. `/2/5` is the
+  objectives done (1 after arriving), `/2/6` the objectives in all —
+  it moved 1 → 2 → 3 → 2 → 3 as the mission added and closed steps,
+  so done/total is a moving pair, not a progress bar. The objective
+  text arrived as `Waves Defeated: %ls`: the game's own format
+  string, unfilled — the wave count is not in the stream.
+- **The contract completing, and its payout** (13:56:17 UTC):
+  1. one last details frame: done 2 of 2, revision 9, no objective
+     text;
+  2. the next frame (50 ms on) has **no contract block at all** —
+     the revision is gone too;
+  3. 0.1 s later the balance steps 15,001,986 → 15,024,986: +23,000
+     in one step.
+  So a payout is "the tracked contract reached done = total and
+  vanished, and the balance rose within a fraction of a second" — id,
+  title and giver are known from the earlier frames. This is the
+  mission income the logbook cannot see today (061's first blind
+  spot), with a name on it. Only for the contract that is TRACKED;
+  an abandoned or failed contract has to be measured (does it vanish
+  without done = total?).
+- **Dying in the seat** (two seconds later, the ship flown into the
+  wreck): one frame of the events kind, `5/1/1` = 4 and 2 (leaving
+  the seat, and death — the first events frame seen on any build);
+  the vehicle block, the seat and the operator mode disappear and
+  `6/2/1` returns to 1.
+- **Guns and ammunition** (asked by the owner after the fight): the
+  weapons block `4` lists each gun — `4/4/1` its class and entity id
+  (`Krig_BallisticGatling_Bespoke_S4_<id>`), `4/4/2` powered,
+  `4/4/3` ready, `4/4/4` in the fire group — and `4/5` the
+  countermeasures by kind with their counts (48 and 5). **No
+  ammunition count, no heat, nothing that says a gun fired:** through
+  four minutes of firing two ballistic gatlings not one field of the
+  block changed. The ship block has `3/2/11`, the hull as a 0..1
+  ratio (1 → 0.51 in the crash), and `3/2/10/1`, a 0..1 ratio that
+  moved through the fight (shields); `3/2/10/2` is four raw bytes (a
+  float — the stray "field numbers" printed for it earlier were a
+  misreading).
+- **Respawning** (died 13:56:19, woke at Orison's hospital): for
+  41 s the frames went on as before (on foot, at the mission site);
+  at 13:57:00 the whole state emptied — no balance, no handle, no
+  location, no locomotion — for eight seconds, and came back at
+  13:57:08 as `… > Stanton2 > Stanton2_Orison`, armistice on, the
+  jurisdiction two seconds after. No spawn or respawn event frame.
+  For the reader: **an absent balance is "not known", never zero**
+  (the desktop reader already ignores a frame without it) — though a
+  real balance of 0 would also be absent on the wire, so "0 aUEC"
+  cannot be told from "not sent".
+
+## Idea: where you were when the game dropped you (owner, 2026-12-18)
+
+After a crash or a kick the body and the ships stay in the world,
+marked as the player's own for about half an hour before anyone may
+salvage them. Knowing where one was — and on which shard — is then
+worth a lot. What is at hand:
+
+- **The shard** is in Game.log without any extra setting:
+  `<Update Shard Id> New Shard Id: ptu_use1b_13459838_010` (PTU
+  today; LIVE writes the same line). The telemetry has it too, but
+  only in the debug group.
+- **The place**: the telemetry's tree with display names, down to a
+  mission site ("Mining Base #R75-5PZ"), the last quantum
+  destination, armistice or not; the log's location codes as the
+  fallback.
+- **The ship**: hull class and name from the telemetry while seated.
+- **That it was a drop, and when**: the logbook already marks a
+  session that ended without the quit line (060, `clean: false`).
+- Missing: coordinates. "At Mining Base #R75-5PZ" is as fine as it
+  gets; in open space the tree is just the system.
+
+So: on an unclean end, a card "you were at X in the Y, shard Z, at
+hh:mm — about N minutes left". The half-hour is the owner's figure,
+to be checked; whether the game puts a returning player back on the
+same shard is not something we have measured.
+- **Dying on foot** (a shuttle door at Orison, 14:03:53 UTC): one
+  events frame with `5/1/1` = 2 alone — so 2 is death, and the 4
+  that came with it in the ship was leaving the seat. Nineteen
+  seconds later the state emptied for twelve seconds and came back
+  at Orison, as after the first death. Still no respawn event.
+- **Orison → HUR-L1** (14:12–14:20 UTC, the Wolf again):
+  - The balance dropped 2,065 at 14:11:18, on foot at Orison before
+    boarding (15,024,986 → 15,022,921) — what for is the owner's to
+    say; the stream gives the amount and the second, nothing else.
+  - The jump went in two legs. The long one (14:15:53 → 14:18:05)
+    carried **no destination**; the short last one named it:
+    `RR_HUR_L1` / "HUR-L1 Green Glade Station" — again the log's
+    code. So the destination field is not dependable on its own.
+  - **Jurisdiction follows the space:** "Crusader Industries" →
+    `UEE` / "UEE" three seconds after the tree shrank to the system
+    (14:15:58), and it stayed UEE at HUR-L1.
+  - The tree on arrival: `StantonSolarSystem > StantonStar >
+    RR_HUR_L1` — a Lagrange station hangs under the star, not under
+    Hurston.
+  - **Leaving the seat** wrote an events frame, `5/1/1` = 4
+    (14:19:59), five seconds before the state said "on foot". Sitting
+    down has not produced one yet.
+  - Armistice off in the station's hangar (14:19:33), on when
+    leaving it (14:20:52).
+- **The imprint (where one regenerates) is not visible anywhere.**
+  The owner transferred it to HUR-L1, reset it to the home location
+  and transferred it again (14:21–14:24 UTC). The stream had no
+  field for it and nothing changed in a frame; the balance did not
+  move; Game.log wrote NOT ONE line for any of the three actions (no
+  line at all in those minutes but the telemetry's own
+  connect/disconnect notices). The only indirect trace is where one
+  wakes up after a death — the location tree after the empty
+  seconds. So the imprint can be learned after the fact ("you woke
+  at Orison"), not when it is set.
+- **The MOLE, pilot seat, open space** (14:32 UTC): ship "Argo
+  MOLE" / `ARGO_MOLE` / "Argo Astronautics"; the seat is
+  `ARGO_MOLE_SCItem_Seat_<id>` — no "Pilot" in the name, unlike the
+  Wolf's, so a seat's name does not give the role on every ship.
+  Weapons list only the pilot's two `KLWE_LaserRepeater_S2`; the
+  mining lasers are not in it from this seat. `3/2/10/2` is 16 bytes
+  here (four floats: the shield faces).
+- **Scanning leaves nothing.** Two rocks were scanned (borase): no
+  field for a ping, a scan's progress, a contact, a signature or a
+  composition, in the stream or in Game.log.
+- **The operator mode's numbers** (`6/2/5`), from what was seen
+  against the dataminer's list "flight, combat, turret, missile,
+  scanning, mining, quantum, refuel, salvage": 3 in the Wolf's
+  normal mode, 8 with the quantum drive armed, 6 in the MOLE while
+  scanning, 7 a moment later — which fits that list counted from 2
+  (flight 2, combat 3, turret 4, missile 5, scanning 6, mining 7,
+  quantum 8, refuel 9, salvage 10). The 7 = mining reading waits on
+  the owner's word for what was switched at 14:32:23.
+  Confirmed by the owner: one scouts in scanning mode (it shows the
+  signature codes) and switches to mining mode at the rock to see
+  its composition — that was the 6 → 7. So 6 = scanning, 7 = mining,
+  and the numbering above stands for the five values seen (3, 6, 7,
+  8; 2 and the rest by position only).
+- **Scouting in the MOLE** (14:32–14:39 UTC): the mode went 6 → 7 →
+  6 four times (7 held 46 s, 19 s, 26 s, 43 s) — one stretch of
+  mining mode per rock looked at. Nothing else in the frame moved
+  with a scan. The mining turret was not reached in this session:
+  lasers, ore and quality from that seat are still unmeasured.
+- Leaving the MOLE's seat (14:39:25) wrote **no** events frame,
+  where leaving the Wolf's did — the mode fell 7 → 3 as the vehicle
+  block vanished, and "on foot" followed two seconds later. The
+  leave-the-seat event is not dependable; the state fields are.
+- **Bed logout to the menu** (14:39:52): the stream **stays up** —
+  same connection, frames keep coming, no reconnect needed.
+  `9/1` game state: 3 in game → 1 → 2 for the loading screen (2 s)
+  → 1 at the menu, so **1 = menu, 2 = loading, 3 = in game**; `9/3`
+  goes `SC_Default` → absent → `SC_Frontend`. The whole player block
+  empties in the same frame (balance, handle, location). Game.log
+  marks it `<Channel Disconnected> cause=30016 reason="Remote
+  Disconnect - Player requested disconnect"` then `Requesting game
+  mode Frontend_Main/SC_Frontend` — a wanted end of the session with
+  the game still running, to be told apart from a drop (for 060's
+  clean flag and the last-known-place card).
+  Today the desktop parser ends a session only on `SystemQuit` (or
+  a log that stops without it): a bed logout leaves the session
+  open, and time at the menu counts as play. Not changed — noted for
+  the post-5.0 work.
+- **At the menu and on quitting** (14:39:55–14:42:27): two and a
+  half minutes of menu frames with nothing but game state 1,
+  `SC_Frontend` and the debug block (its shard reads `local_shard`
+  there). The stream ended in the same second as the log's
+  `<SystemQuit>` line; the reader's connection simply closed. So for
+  the app: frames with state 1 = game running, nobody in the
+  universe; the stream closing = game gone.
+
+### Still to measure (next PTU session)
+
+- A mining turret seat: its name, the mode, whether the mining
+  lasers are listed; the laser firing, a rock breaking, collecting.
+- A purchase or a sale as a balance step; an abandoned or failed
+  contract (does it vanish without done = total?).
+- Loading into the universe and waking in a bed; Pyro's
+  jurisdiction; Regenerate on the passphrase.
+- Last, because it needs the launcher restarted: the telemetry
+  option on WITHOUT the old `GRPC_CLIENT_SERVER_ENABLED` variable.
+
+## Official: CIG's SDK, StarDeck and the Developer Terms (2026-12-18)
+
+CIG announced telemetry the same day ("Introducing Telemetry &
+StarDeck", comm-link 21500 — the article is drawn by script and was
+not read here) and published two repositories under the GitHub
+organisation `cig-oss`:
+
+- `cig-oss/starcitizen-sdk` — "Star Citizen SDK sc-5.0.4": the two
+  schema files (`crates/sc-telemetry-proto/proto/sc/game/telemetry/v1/
+  api.proto`, `types.proto`, copies of the game source), Rust crates
+  (client, mock server, field catalogue), the Telemetry Viewer (Tauri)
+  and `docs/telemetry-service.md`. Game version named: Alpha 5.0.0,
+  schema `sc.game.telemetry.v1`.
+- `cig-oss/sc-stardeck-plugin` — StarDeck 1.0.1, CIG's own Stream
+  Deck plugin (Rust). It finds the passphrase the way we meant to:
+  from `GameTelemetryPassphrase` in the profile's `attributes.xml`.
+
+Both are "source-available" under the **Star Citizen Developer Terms
+and Licence**, not an open-source licence.
+
+### What the service documentation settles
+
+- The in-game option alone starts the service ("If the service
+  started the local services server, 0 stops that server") — the old
+  environment variable should not be needed; still to confirm here.
+- The same switches as console variables for `user.cfg`:
+  `server.game.telemetry.enabled`, `.passphrase` (up to 128 printable
+  ASCII characters), `.trigger.actions.enabled`, `.debug.displayinfo`,
+  `.stream.interval.ms` (50), `grpc.client.server.port` (2942, may be
+  changed by the player), `grpc.client.server.external` (Local Only).
+- Refusals: `UNAUTHENTICATED` wrong or missing passphrase;
+  `RESOURCE_EXHAUSTED` for up to a second after a burst of wrong ones
+  (so: never retry a wrong passphrase in a loop); `UNAVAILABLE` while
+  the game has no passphrase yet. Regenerate closes open streams with
+  `UNAUTHENTICATED`.
+- The connection is not encrypted; External exposes passphrase and
+  telemetry to the network.
+- "The schemas can change in each game patch": fields are added,
+  deprecated, removed numbers reserved; a breaking change gets a new
+  package (`v2`).
+
+### The schema against what we measured
+
+Our wire readings hold. Names and corrections:
+
+- `6/2` ActorState: 1 locomotion (1 on foot, 2 EVA, 3 seated),
+  **2 crew_role (1 pilot, 2 gunner, 3 crew)** — the role comes as a
+  field, the seat's name is not needed for it; 3 seat_name;
+  4 uec_balance; 5 operator_mode; 6 location; 7 tracked_contract;
+  **8 crime_stat** (as the HUD shows it); 9 player_name.
+- Operator mode: 1 inactive, 2 flight, 3 combat, 4 turret, 5 missile,
+  6 scanning, 7 mining, 8 quantum navigation, 9 refuel, **11 salvage**
+  (10 is reserved — our guess of 10 was wrong).
+- Events `5/1/1`: 1 spawn, 2 dead, 3 enter seat, 4 leave seat,
+  5 respawn, 6 downed. We saw only 2 and 4; spawn, respawn and enter
+  seat exist in the schema and did not arrive in our session.
+- Game state: 1 front end, 2 loading, 3 in game (as read).
+- Location: "cut at the first location hidden from the star map";
+  jurisdiction "not set outside any jurisdiction".
+- Quantum destination: "only set while aligning or traveling to a
+  visible named location" — which explains the long leg without one.
+- Contract: `contract_id` is the DEFINITION's id, "stable across
+  accepts of the same contract" — not one acceptance; the objective
+  text is meant to come "with its parameters filled in", so the
+  `%ls` we saw is a defect on their side; `7` = `ends_at_unix_ms`,
+  the time limit.
+- Vehicle: 10 shields (1 level, 2 faces: 1, 2 or 4 of them),
+  11 health, 12 master mode (+ spooled), 13 quantum travel (state:
+  1 off, 2 idle, 3 aligning, 4 travelling, 5 cooldown).
+- Weapons: name, powered, ready, in the preset; countermeasures by
+  kind (1 decoy, 2 noise) with the charges left. No ammunition.
+- Turret frame (`8`): one field, light amplification. **Nothing on
+  mining, scanning, cargo, inventory or ammunition anywhere in the
+  schema** — the turret session would not have found any.
+- Actor vitals and environment (`6/1`, `6/3`): health, oxygen,
+  hunger, thirst, body temperature, heart rate, gravity, pressure,
+  intoxication; outside temperature, radiation, breathable air.
+- Debug `9/5/11`: the shard's display name.
+
+### The Developer Terms — what they ask of a tool that connects
+
+Read from `LICENSES/LicenseRef-StarCitizen-Developer-Terms.txt`;
+this is a reading, not legal advice. Sections 4–5 apply to whoever
+"develop[s], test[s], distribute[s] or operate[s] a tool that
+connects to Star Citizen"; players of a finished tool need not
+register.
+
+- **Free**: no fees, advertising, sponsorship, paywalls or paid
+  bundles; voluntary donations allowed outside RSI services, with no
+  benefits to donors. Bosun's standing rule already.
+- **Own name, plain-text compatibility, "independent, neither
+  endorsed nor supported"** on community releases. No game artwork
+  or logos licensed.
+- **Player control**: display data to the player it concerns; send
+  only documented commands the player deliberately starts; a display
+  update "must never trigger a gameplay action"; no automation, no
+  changed game files, no hidden data, no other players' information.
+  We send nothing.
+- **Before installation**: explain what the tool does, its limits
+  and how it uses data; give a support and a privacy contact.
+- **Section 5, the one that bites**: "Keep telemetry on the player's
+  device and connected local peripherals unless the documentation
+  expressly permits a specific transfer and the player enables it.
+  Do not sell player data, pool telemetry across players, track,
+  profile or re-identify players". The documentation read here
+  permits no transfer. **Bosun's desktop sends the balance it reads
+  from the stream to the player's hosted logbook** (the Wealth
+  monitor on the web is drawn from it), behind the player's consent
+  per kind — the consent half is met, the "documentation expressly
+  permits" half is not. Open, the owner's call: keep
+  telemetry-derived readings on the device (the Wealth monitor would
+  move into the desktop app or lose its source), ask RSI whether a
+  player's own data in their own account is a permitted transfer, or
+  go on as today. Until settled, nothing NEW from the stream
+  (location, contract, ship, mode) should be planned as synced.
+- Security duties (secrets out of code, fix vulnerabilities, report
+  a compromise within 24 hours through RSI Support); RSI may change
+  or retire fields with notice "where practicable"; age 18+.
+- The terms cover the designated interface only: reading Game.log and
+  taking screenshots stay where RESEARCH.md put them, under the EULA.
+- For 066 (open source): our own code is ours ("You own your
+  additions"), but anything copied from these repositories — the
+  `.proto` files included — carries their licence, restricted to
+  free Star Citizen use. Our reader walks the raw wire and holds no
+  copy; keep it that way or keep such files apart and marked.
+
+**Decided by the owner, 2026-12-18: carry on as today.** The balance
+keeps syncing to the player's own logbook. Grounds: the player gives
+explicit permission per kind, the footprint is small and controlled
+(one player's own readings in their own account, nothing pooled,
+sold or profiled), and the clause reads as aimed at companies
+farming player bases. What keeps that true and must not erode: sync
+only behind the player's consent per kind, never across players,
+never to a third party, and say plainly in the app and the docs what
+leaves the device.
+
+- **Mining a rock leaves no trace in Game.log either** (PTU build
+  13461600, session 17:04–17:25 UTC, a rock mined from the MOLE
+  without a recording): from loading in to the end the log wrote a
+  dozen lines in all — the group cache, a starmap route miss, the
+  seat released at 17:15 — and not one on the laser, the rock
+  breaking, or what was collected. With the schema silent too,
+  mining content reaches Bosun only through the screens.
+
+**Decided by the owner, 2026-12-18: the passphrase is typed in, not
+taken.** Bosun gets a passphrase field in Settings and the player
+pastes it there from the game's options. The app does NOT read it
+out of `attributes.xml` on its own, although it could (and CIG's
+plugin does): pasting it is the player's own act of letting Bosun
+onto the stream — the consent is in the gesture. What follows for
+the post-5.0 work: an empty field = telemetry not used, said plainly
+with where to find the passphrase in the game; `UNAUTHENTICATED` =
+"the passphrase is wrong or was regenerated — paste the new one",
+with no retry loop (a burst of wrong ones locks every client out for
+a second); the passphrase is kept on the machine like the other
+secrets and never synced, never logged.

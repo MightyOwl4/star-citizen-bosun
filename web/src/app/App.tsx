@@ -21,6 +21,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
 }
 import { LensShareSync } from '@/app/LensShareSync';
 import { TimezoneSync } from '@/app/TimezoneSync';
+import { HandlePrompt } from '@/components/HandlePrompt/HandlePrompt';
 import { OrgContributionSync } from '@/app/OrgContributionSync';
 import { OrgLensShareSync } from '@/app/OrgLensShareSync';
 import { UexFeedSync } from '@/app/UexFeedSync';
@@ -88,6 +89,9 @@ export function App() {
       {session && <UexFeedSync key={`uexsync-${userId}`} />}
       {/* 060: the browser's time zone, kept for the logbook's days */}
       {session && <TimezoneSync key={`tz-${userId}`} />}
+      {/* 066: a handle nobody chose (a real name from the sign-in, or
+          none at all) is asked for once, before it is shown to anyone */}
+      {session && <HandlePrompt key={`handle-${userId}`} />}
     <Routes key={userId}>
       <Route element={<Layout />}>
         <Route path="/" element={<HomePage />} />

@@ -113,7 +113,7 @@ export interface HistorySection {
   refinery_yields: { order_id: number; material_uuid: string; quality: number | null; yield_cscu: number; done_cscu: number | null }[];
   trades: { id: number; direction: string; facility: string; location_uuid: string | null; traded_at: string }[];
   trade_lines: (Line & { trade_id: number; unit_price: number | null; amount: number | null })[];
-  transits: { id: number; means: string; carrier: string | null; origin_uuid: string | null; destination_uuid: string | null; status: string; started_at: string; ended_at: string | null }[];
+  transits: { id: number; means: string; origin_uuid: string | null; destination_uuid: string | null; status: string; started_at: string; ended_at: string | null }[];
   transit_cargo: (Line & { transit_id: number })[];
   limit: number;
 }

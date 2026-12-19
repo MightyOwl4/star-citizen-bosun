@@ -150,6 +150,6 @@ it('lens caps count per kind: five materials lenses leave room for stash ones', 
   const orgLens = (kind: string, name: string) =>
     asUser(ANN, (q) => q(`insert into lenses (org_id, name, kind) values ($1, $2, $3)`, [orgId, name, kind]));
   for (let i = 0; i < 5; i++) await orgLens('materials', `om${i}`);
-  await expect(orgLens('materials', 'om5')).rejects.toThrow(/row-level security/);
+  await expect(orgLens('materials', 'om5')).rejects.toThrow(/Lens cap reached: up to five lenses of a kind per organisation/);
   await orgLens('items', 'os0');
 });

@@ -342,6 +342,46 @@ export function sharedStatsOf(row: Pick<StashRow, 'primeStat' | 'ingredients' | 
   return { prime: row.primeStat, lines };
 }
 
+/** Stats as they come back from the database, checked. The column is
+ * jsonb that ANOTHER member's client wrote (org pool rows) or that the
+ * link's owner wrote (a share payload); the database bounds its size,
+ * not its shape. Everything that reads stats reads them through here:
+ * a shape this app could not have written is dropped to "no stats",
+ * so one malformed row costs its own line a few words and never the
+ * page (audit 2026-12-18, F-18). Unknown keys do not survive. */
+export function parseSharedStats(value: unknown, depth = 0): SharedItemStats | null {
+  if (!isRecord(value)) return null;
+  const prime = value.prime ?? null;
+  if (prime !== null && !isStatLine(prime)) return null;
+  const lines = value.lines ?? [];
+  if (!Array.isArray(lines) || !lines.every(isStatLine)) return null;
+  const out: SharedItemStats = {
+    prime: prime === null ? null : { name: prime.name, pct: prime.pct },
+    lines: lines.map((l) => ({ name: l.name, pct: l.pct })),
+  };
+  if (value.set == null) return out;
+  // a set's pieces carry stats of their own, and a piece is never a set
+  const set = value.set;
+  if (depth > 0 || !isRecord(set) || typeof set.name !== 'string' || !Array.isArray(set.pieces)) return null;
+  const pieces: SharedSetInfo['pieces'] = [];
+  for (const p of set.pieces as unknown[]) {
+    if (!isRecord(p) || typeof p.item_uuid !== 'string') return null;
+    if (p.quality != null && typeof p.quality !== 'number') return null;
+    const stats = p.stats == null ? null : parseSharedStats(p.stats, depth + 1);
+    pieces.push({ item_uuid: p.item_uuid, quality: p.quality ?? null, ...(stats ? { stats } : {}) });
+  }
+  out.set = { name: set.name, pieces };
+  return out;
+}
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+function isStatLine(v: unknown): v is { name: string; pct: string } {
+  return isRecord(v) && typeof v.name === 'string' && typeof v.pct === 'string';
+}
+
 /** "+18.8% Damage · +5.66% Fire rate" — one line of chat text */
 export function statsText(stats: SharedItemStats | null): string {
   if (!stats) return '';

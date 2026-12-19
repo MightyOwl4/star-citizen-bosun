@@ -76,16 +76,25 @@ the tombstone update with the same predicate on `fleet_share`.
 The product's entire moderation policy (per /terms): accounts abusing
 the service may be removed. The user-facing `delete_account()` RPC is
 auth.uid()-scoped (00018) and only ever deletes the caller — the admin
-path is the same two deletes it performs, run directly:
+path is the same four deletes it performs (00117), run directly and in
+this order:
 
 ```sql
-delete from public.users where id = '<user_id>';  -- cascades all data
-delete from auth.users where id = '<user_id>';    -- the identity itself
+begin;
+delete from public.wishlist_entries where user_id = '<user_id>';  -- before their presets (00060 guard)
+delete from public.users where id = '<user_id>';                  -- cascades all data
+delete from public.holding_changes where user_id = '<user_id>';   -- after: the cascade writes to it
+delete from auth.users where id = '<user_id>';                    -- the identity itself
+commit;
 ```
 
-(Or the Supabase dashboard, Authentication → Users — deleting the auth
-user cascades the same way. Either route takes `lens_shares` and
-`fleet_share` rows with it.)
+The admin console's delete button runs exactly this. It takes
+`lens_shares` and `fleet_share` rows with it.
+
+Do NOT delete the user in the Supabase dashboard (Authentication →
+Users) instead: `public.users` has no foreign key to `auth.users`, so
+that removes the sign-in and leaves every row of data behind (audit
+2026-12-18, F-09).
 
 ## What we deliberately do NOT do
 

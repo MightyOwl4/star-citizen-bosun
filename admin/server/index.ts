@@ -291,8 +291,23 @@ app.delete('/api/users/:id', async (req, res) => {
     res.status(412).json({ error: 'confirm must match the handle exactly' });
     return;
   }
-  await pool.query('delete from public.users where id = $1', [id]);
-  if (hasAuth) await pool.query('delete from auth.users where id = $1', [id]);
+  // the order of delete_account() (00117): wishes before the cascade
+  // reaches their presets (the 00060 guard), the stock trail after it
+  // (the cascade writes one 'deleted' row per holding)
+  const client = await pool.connect();
+  try {
+    await client.query('begin');
+    await client.query('delete from public.wishlist_entries where user_id = $1', [id]);
+    await client.query('delete from public.users where id = $1', [id]);
+    await client.query('delete from public.holding_changes where user_id = $1', [id]);
+    if (hasAuth) await client.query('delete from auth.users where id = $1', [id]);
+    await client.query('commit');
+  } catch (e) {
+    await client.query('rollback');
+    throw e;
+  } finally {
+    client.release();
+  }
   res.json({ deleted: true, authDeleted: hasAuth });
 });
 

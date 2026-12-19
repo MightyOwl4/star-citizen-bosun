@@ -12,6 +12,12 @@ vi.mock('@/lib/auth', async (orig) => ({
   ...(await orig<typeof import('@/lib/auth')>()),
   useAuth: () => ({ session: state.session, loading: false, signOut: state.signOut }),
 }));
+// the chosen handle (00118) is the player's users row; absent here,
+// so the menu falls back to the sign-in's name unless a test sets one
+const profile = vi.hoisted(() => ({ handle: null as string | null }));
+vi.mock('@/lib/api/profile', () => ({
+  useProfile: () => ({ data: profile.handle === null ? undefined : { id: 'u-1', handle: profile.handle, handle_chosen: true } }),
+}));
 vi.mock('@/hooks/useTheme', () => ({
   useTheme: () => ({ theme: state.theme, setTheme: state.setTheme }),
 }));
@@ -92,4 +98,12 @@ it('Theme opens the theme dialog: four previews, a click wears one, Escape close
   expect(dialog).toBeInTheDocument(); // stays open to compare
   fireEvent.keyDown(window, { key: 'Escape' });
   expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('shows the handle the player chose, not the name the sign-in came with', () => {
+  profile.handle = 'Nightjar';
+  show();
+  expect(screen.getByRole('button', { name: 'account: Nightjar' })).toHaveTextContent('N');
+  expect(screen.queryByText('mighty owl')).not.toBeInTheDocument();
+  profile.handle = null;
 });
