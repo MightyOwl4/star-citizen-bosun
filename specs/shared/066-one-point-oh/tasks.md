@@ -34,7 +34,9 @@ F-numbers are from `docs/security-audit-2026-12-18.md`.
       in `_migrations`, verified from the catalogue: the new rules and
       triggers are there, five production handles wait to be chosen, no
       orphaned `holding_changes`, the three public functions unchanged.
-- [ ] T09 A web release carrying the handle prompt and the stats check.
+- [x] T09 A web release carrying the handle prompt and the stats check
+  — web 0.30.0 "Your handle", 2026-12-19, the last release cut from
+  the old repository.
       **Owner's request.** 00118 may be applied before it: the web app
       that is live keeps working, and its users are simply not asked yet.
 
@@ -99,7 +101,9 @@ F-numbers are from `docs/security-audit-2026-12-18.md`.
       owner's: the secrets files themselves still sit in the tree.
 - [x] T24 `CODEOWNERS`, `SECURITY.md`, MCP argument caps and one fixed
       failure sentence, `refresh-crafting.ps1` removed (F-33, F-34). The
-      MCP change is live after the owner's next `wrangler deploy`.
+      MCP change is live: deployed 2026-12-19 on the owner's
+      request (107 tests, the runbook's smoke, an oversized argument is
+      refused).
 
 ## Waits for the owner
 
@@ -167,4 +171,90 @@ F-numbers are from `docs/security-audit-2026-12-18.md`.
       will be the archive's; the readme will say so, and will carry a
       commitment to users (mission, and how the telemetry terms are
       kept) — written after the rewrite, also into `CLAUDE.md`.
-- [ ] T37 The freeze and the real run (plan, stage C, steps 1 to 9).
+- [x] T37 The freeze and the real run (2026-12-19). The old repository
+  was renamed `…-archive` and stays private; a new private repository
+  took its name. The rewrite ran on a fresh clone of the frozen tips:
+  scan clean, 840 commits before and after, all three tips with the
+  same files as the old ones, the AGPL in every commit. On the owner's
+  word the three branches were pushed; the same day they were replaced
+  once, by a variant in which 19 commits of late August also carry the
+  Claude co-author line their neighbours carry (736 of 743 non-merge
+  commits carry it; the other seven are the owner's own and the release
+  job's stamp). Commit ids quoted in specs, docs and notes written
+  before this date are the archive's.
+  - Re-pointed by the owner: secrets and variables, both deploy keys
+    (`web-release` with write, the sync box's read-only one), the
+    Vercel Git link, the backup role's trust rule (the new repository
+    id), Actions off in the archive, the Actions allow-list (five
+    actions, full-length commit ids required) on the new one.
+  - Proven: the backup workflow, the test workflow under the
+    allow-list, and web 0.30.1 — the first release from the new
+    repository: `migrate`, `promote`, `announce` green, Vercel deployed
+    the new `release` tip, the banner is off.
+  - Retired: the token that published desktop builds to the downloads
+    repository, which is private now. The Capture page keeps the
+    download paused (`lib/maintenance`, `downloadsPaused`) until 1.0
+    gives it a public home (stage D).
+- [x] T38 After the move: the readme — logo and badges, about, the
+  commitment in short with a link, the desktop app and what to expect
+  of it (the owner's own account of using it), "Downloading an
+  executable from a stranger" leading to the AI check, a developers'
+  section with the local stack, the note on old commit ids
+  (2026-12-19, written with the owner).
+
+## The commitment
+
+`COMMITMENT.md`, worked out with the owner on 2026-12-19: a draft, in
+force from 1.0. `CLAUDE.md` makes it binding on every spec. What it
+promises and is not yet true or not yet built:
+
+- [x] T40 The text, and the rule in `CLAUDE.md`.
+- [ ] T41 Backups live 45 days, not 90. **Owner's**, in the bucket's
+  lifecycle rule; then `docs/backup-runbook.md`.
+- [ ] T42 The deletion log: account deletions, "delete all my
+  logbook" and deletions made from the admin console are written in
+  the same transaction as the deletion (account number, kind, time —
+  no handle, no address); copied out of the database every hour to
+  its own place beside the backups (the sync box; the box's part is
+  the owner's to run), kept a little longer than the backups; the
+  restore section of the backup runbook replays it before the service
+  comes back.
+- [ ] T43 A player's own data as a file, from Settings.
+- [ ] T44 The Privacy page and the Terms say what the commitment
+  says: the deletion sentence (backups, the log), the date, a link.
+- [ ] T45 The checks: a test per promise that can be tested — no
+  analytics or advertising dependency in the web app, no call that
+  sends input or opens the game's process in the desktop app, the
+  telemetry stream never commanded, no account with more rights than
+  another — each named in the file's "Checks" section.
+- [ ] T46 The guide for running Bosun yourself (locally through the
+  Docker setup), linked from the operator section.
+- [ ] T47 "Check Bosun without being a developer": a prompt for any
+  AI assistant under `docs/`, the readme section that leads to it,
+  and a short explanation in the web app. Written 2026-12-19:
+  `docs/check-bosun-with-an-ai.md` (the check is pinned to a version:
+  the tag of the installed app, and the file matched by its SHA-256)
+  and the readme section. **Open:** the explanation in the web app.
+  The 1.0 desktop release must be tagged here with its bare version
+  number and publish its `.sha256`, or the check has nothing to read.
+- [ ] T48 With 1.0: the draft mark comes off, the history gets its
+  first date.
+- [x] T39a Before going public (2026-12-19, the owner moved the day
+  forward: public before 1.0, the readme and the draft mark say where
+  things stand). The SCMDB sink of 2026-11-07 is deployed on dev and
+  prod (version 3; it had never been deployed, and the audit of
+  November describes what the old one lacked). The catalogue server
+  is deployed. The backup's role and bucket are secrets, so run logs
+  mask them. `github/codeql-action/*@*` is on the Actions allow-list.
+  Checked: only the project's and GitHub's identities on the three
+  branches, no secret file tracked or in history, no workflow trigger
+  that hands secrets to a fork, a read-only default workflow token.
+- [ ] T39 On going public, before announcing: `docs/github-rulesets.md`
+  sections 1 to 4 (tag rule, branch rules, environment reviewers,
+  secrets behind environments). GitHub refuses them on a private
+  repository on the free plan. The same day: add
+  `github/codeql-action/*@*` to the Actions allow-list, see the first
+  `codeql` run through (`.github/workflows/codeql.yml` skips itself
+  while the repository is private), and add its badge and a
+  latest-release badge to the readme. More scanners (OpenSSF
+  Scorecard, SonarQube Cloud) may follow.

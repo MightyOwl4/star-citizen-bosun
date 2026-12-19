@@ -56,6 +56,24 @@ Read `ARCHITECTURE.md` for the bird's-eye view and hard constraints,
 Releases (web and desktop) follow `RELEASING.md` — owner-requested,
 one request per release, never on Claude's own initiative.
 
+## The commitment — `COMMITMENT.md` is the law
+
+`COMMITMENT.md` at the repo root is Bosun's promise to its players
+(the game is never touched, nothing is for sale, data stays the
+player's, consent per kind, everything in the open). It ranks above
+every other file here, this one included.
+
+- Every `spec.md` carries a short **Commitment** section: which
+  promises the feature touches and how it keeps them ("none" is a
+  valid answer, stated).
+- A feature that would break a promise is not built. Stop and say so;
+  changing a promise is the owner's act, under the file's own rule
+  (30 days' notice, never reaching back).
+- When code and the commitment disagree, the code is the bug.
+- The Privacy page, the Terms and the docs repeat it and never
+  contradict it; a change to what Bosun reads, keeps or sends is
+  named in that release's notes.
+
 ## How we develop (spec-driven, loose)
 
 We follow the speckit *pattern* — specify → clarify → plan → tasks →

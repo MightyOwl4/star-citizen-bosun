@@ -1,0 +1,52 @@
+# Code scanning with CodeQL, GitHub's own analyser: the web and tools
+# code (TypeScript), the desktop app (Python) and these workflows.
+# Findings land in the repository's Security tab.
+#
+# It runs only once the repository is public. Code scanning is free
+# there; on a private repository of the free plan the upload is
+# refused, so until then every run is skipped by the `if` below.
+#
+# Before the first run, the repository's Actions settings must allow
+# the analyser: add `github/codeql-action/*@*` to the allow-list
+# (Settings → Actions → General).
+name: codeql
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    # weekly, so a newly published query reaches code that did not change
+    - cron: '31 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: analyze (${{ matrix.language }})
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # to file the findings
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript, python, actions]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          # none of the three needs a build to be read
+          build-mode: none
+          queries: security-extended
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:${{ matrix.language }}

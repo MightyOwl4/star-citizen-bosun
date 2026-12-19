@@ -101,13 +101,17 @@ Suggested names: role `bosun-backup-writer`, policy `put-backups-only`.
 
 Settings → Secrets and variables → Actions:
 
-Variables:
-- `BACKUP_ROLE_ARN` — the role's ARN (also arms the workflow: it no-ops
-  while this is unset)
-- `BACKUP_AWS_REGION` — `eu-north-1`
+Variable:
+- `BACKUP_AWS_REGION` — `eu-north-1` (also arms the workflow: it
+  no-ops while this is unset)
+
+Secrets:
+- `BACKUP_ROLE_ARN` — the role's ARN
 - `BACKUP_BUCKET` — the bucket name
 
-Secret:
+  Neither opens anything by itself — the role's trust rule does — but
+  run logs of a public repository are public, and only a secret is
+  masked in them (since 2026-12-19; they were variables before).
 - `SUPABASE_DB_URL_DEV` — dev's **session-pooler** URL, same shape as
   `SUPABASE_DB_URL` (`postgresql://postgres.<ref>:…@aws-0-<region>
   .pooler.supabase.com:5432/postgres`; the direct `db.<ref>` host is
