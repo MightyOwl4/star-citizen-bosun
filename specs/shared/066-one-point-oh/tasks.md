@@ -193,9 +193,42 @@ F-numbers are from `docs/security-audit-2026-12-18.md`.
     repository, which is private now. The Capture page keeps the
     download paused (`lib/maintenance`, `downloadsPaused`) until 1.0
     gives it a public home (stage D).
-- [ ] T38 After the move: the readme (with the note on old commit ids)
-  and the user-commitment section, also in `CLAUDE.md` — to be worked
-  out with the owner.
+- [ ] T38 After the move: the readme — about, the commitment in short
+  with a link, the desktop app and what to expect of it, how to check
+  Bosun without being a developer, the note on old commit ids.
+
+## The commitment
+
+`COMMITMENT.md`, worked out with the owner on 2026-12-19: a draft, in
+force from 1.0. `CLAUDE.md` makes it binding on every spec. What it
+promises and is not yet true or not yet built:
+
+- [x] T40 The text, and the rule in `CLAUDE.md`.
+- [ ] T41 Backups live 45 days, not 90. **Owner's**, in the bucket's
+  lifecycle rule; then `docs/backup-runbook.md`.
+- [ ] T42 The deletion log: account deletions, "delete all my
+  logbook" and deletions made from the admin console are written in
+  the same transaction as the deletion (account number, kind, time —
+  no handle, no address); copied out of the database every hour to
+  its own place beside the backups (the sync box; the box's part is
+  the owner's to run), kept a little longer than the backups; the
+  restore section of the backup runbook replays it before the service
+  comes back.
+- [ ] T43 A player's own data as a file, from Settings.
+- [ ] T44 The Privacy page and the Terms say what the commitment
+  says: the deletion sentence (backups, the log), the date, a link.
+- [ ] T45 The checks: a test per promise that can be tested — no
+  analytics or advertising dependency in the web app, no call that
+  sends input or opens the game's process in the desktop app, the
+  telemetry stream never commanded, no account with more rights than
+  another — each named in the file's "Checks" section.
+- [ ] T46 The guide for running Bosun yourself (locally through the
+  Docker setup), linked from the operator section.
+- [ ] T47 "Check Bosun without being a developer": a prompt for any
+  AI assistant under `docs/`, the readme section that leads to it,
+  and a short explanation in the web app.
+- [ ] T48 With 1.0: the draft mark comes off, the history gets its
+  first date.
 - [ ] T39 On going public, before announcing: `docs/github-rulesets.md`
   sections 1 to 4 (tag rule, branch rules, environment reviewers,
   secrets behind environments). GitHub refuses them on a private
