@@ -4,10 +4,11 @@ Copyright (C) 2026 MightyOwl4
 Two licences cover this repository.
 
 CODE — everything that is not named below — is free software under the
-GNU Affero General Public License, version 3 (SPDX: AGPL-3.0-only).
-The full text is in LICENSE. In short: you may run, study, change and
-share it; if you run a changed version as a service for others, you owe
-them its source under the same licence. It comes with no warranty.
+GNU Affero General Public License, either version 3 or (at your option)
+any later version (SPDX: AGPL-3.0-or-later). The full text of version 3
+is in LICENSE. In short: you may run, study, change and share it; if
+you run a changed version as a service for others, you owe them its
+source under the same licence. It comes with no warranty.
 
 DOCUMENTATION AND DESIGN are under Creative Commons
 Attribution-ShareAlike 4.0 International (SPDX: CC-BY-SA-4.0). The full

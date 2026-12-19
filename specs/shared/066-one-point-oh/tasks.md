@@ -124,7 +124,8 @@ F-numbers are from `docs/security-audit-2026-12-18.md`.
       reviews `docs/` in parallel. Done outside `docs/`: `LICENSE` is
       the AGPL-3.0 text, `LICENSE-docs` the CC BY-SA 4.0 text, `NOTICE`
       carries the copyright line (the handle) and says which licence
-      covers what; every package names `AGPL-3.0-only`; the two seller
+      covers what; every package names `AGPL-3.0-or-later` (owner, 2026-12-19: version 3
+      or later); the two seller
       names and the listing ids in the market test are invented ones;
       the owner's player, ship, inventory and account ids in the
       logbook test lines are invented ones; the first name is no
@@ -133,7 +134,7 @@ F-numbers are from `docs/security-audit-2026-12-18.md`.
       fixture's nickname has been a placeholder since its first
       commit. The release commit is stamped with the handle and the
       project's own address (owner, 2026-12-19: that address
-      everywhere). Open: `-only` or `-or-later`;
+      everywhere). Open:
       the five screenshots (question 2); the footer line (with the
       source link, at 1.0); a root readme. `docs/` (owner's review,
       2026-12-19: the mock pages moved to `docs/design-mocks/`, the

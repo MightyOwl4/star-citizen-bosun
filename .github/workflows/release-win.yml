@@ -110,7 +110,8 @@ jobs:
           https://sc-bosun.space (hotkey/file refinery capture → your ledger).
 
           Bosun is free software under the GNU Affero General Public
-          License, version 3; its source opens with the 1.0 release.
+          License, version 3 or later; its source opens with the 1.0
+          release.
 
           **SHA-256** \`bosun-${GITHUB_REF_NAME}.exe\`:
           \`\`\`
