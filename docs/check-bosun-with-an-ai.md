@@ -124,7 +124,9 @@ Then check these, at least:
    a hotkey; confirm that listening is all it does with the keyboard.
 2. The telemetry stream is only read. Find the code that connects to
    the game's local telemetry stream. Does it ever send a command or
-   call an action?
+   call an action? The game asks for a passphrase: does the app get
+   it from anywhere but what the user typed in, and does the
+   passphrase leave the computer?
 3. What it looks at, and when. When does the app take a screenshot?
    What starts it? Does it read the game's log or the stream before
    the user has agreed, and is each kind of reading behind its own

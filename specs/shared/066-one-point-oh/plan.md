@@ -17,6 +17,29 @@ outlines 4 and 5, whose parts still have open questions.
 
 The site stays in maintenance mode (web 0.29.2 banner) through A to C.
 
+## Where it stands — 2026-12-19
+
+The order changed once: the owner made the repository public on
+2026-12-19, before 1.0, so stage E's "public" half is done and its
+settings checklist with it. `tasks.md` has the detail.
+
+| Stage | State |
+|---|---|
+| A | Done but for: enforcing the content policy (T15), OCR in its own process (T18), the desktop's run on Windows (T20a), the handle in the desktop window (T31), the site's wording (T32, now one piece of work with T44), the secrets files in the tree (T23, T33). |
+| B | Done. |
+| C | Done: web 0.30.1 came from the new repository, the banner is off. |
+| — | Public, with rulesets, environments and a clean code scan. Open: the remaining secrets behind environments (T39d). |
+| — | The commitment (`COMMITMENT.md`): a draft; T41 to T48 make it true before 1.0 takes the draft mark off. |
+| D | Not started. The desktop download is paused until it has a public home. |
+| E | 1.0.0 itself: the version, "alpha" out of the wording, the draft mark off. |
+
+Questions the events answered: one announcement or two (the opening
+was announced by itself); contributions (the commitment asks for
+testing and code, so a contribution page is owed); publishing the
+audit documents (they are in the public tree). Player-facing support
+links lead to Discord only (owner, 2026-12-19), which replaces "bug
+reports move to the repository's issues" in the spec's part 3.
+
 ## Stage A — close the findings
 
 Everything gated **R** or **P** in the audit. Each step is shippable by

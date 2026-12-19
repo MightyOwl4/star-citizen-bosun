@@ -1,10 +1,14 @@
-"""The game's telemetry switch: a Windows USER environment variable,
-`GRPC_CLIENT_SERVER_ENABLED=true`, read by the game when it starts.
+"""The game's telemetry switch BEFORE 5.0: a Windows USER environment
+variable, `GRPC_CLIENT_SERVER_ENABLED=true`, read by the game when it
+starts. Since 5.0 the switch is in the game's own options, and Bosun
+no longer offers to write the variable: Settings shows it only where
+it is still set, with a button that removes it.
 
-This module reads it, and — only when the player presses the button
-in Settings — writes or removes that one value under
-HKCU\\Environment. Nothing under the game's folders is touched, and
-nothing here runs elevated.
+This module reads it, and — only when the player presses that button
+— removes that one value under HKCU\\Environment. (`set_enabled(True)`
+is kept for the day a build needs the variable after all; no screen
+calls it.) Nothing under the game's folders is touched, and nothing
+here runs elevated.
 
 No window message is sent about it. The usual companion of such a
 write is a WM_SETTINGCHANGE broadcast, and a broadcast goes to every

@@ -371,9 +371,11 @@ export function CapturePage() {
         and the stream themselves never leave your machine. Two switches
         in the companion&rsquo;s Settings choose what is kept, past
         sessions can be imported from the logs the game keeps, and the
-        logbook can be turned off there at any time. Telemetry needs a
-        Windows setting the game looks for; Settings shows whether it is
-        on and can set it for you, after asking.
+        logbook can be turned off there at any time. Since Star Citizen
+        5.0 the game hands its telemetry only to an app that knows its
+        passphrase: you copy it in the game&rsquo;s options and paste it
+        into the companion&rsquo;s Settings. It stays on your machine,
+        and Bosun never takes it from the game&rsquo;s files.
       </p>
 
       <h2>What it will never do</h2>

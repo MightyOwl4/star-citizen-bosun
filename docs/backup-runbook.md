@@ -7,7 +7,8 @@ into a private S3 bucket, one object per run, named
 `<env>/<UTC timestamp>.pgdump` (e.g. `prod/2026-08-17T034312Z.pgdump`) —
 manual `workflow_dispatch` runs coexist with the dailies.
 Auth is GitHub OIDC (no stored AWS keys); the role can only `PutObject`.
-Retention: the bucket's lifecycle rule expires objects after 90 days.
+Retention: the bucket's lifecycle rule expires objects after 45 days
+(90 until 2026-12-19; `COMMITMENT.md` promises the 45).
 
 Dumps contain **user PII and auth secrets** (emails, password hashes,
 tokens). The bucket must never be public; treat downloaded dumps like
@@ -26,8 +27,8 @@ S3 → Create bucket:
   (SSE-S3): keep.
 
 Then bucket → Management → Create lifecycle rule:
-- Name `expire-90d`, scope: **all objects**.
-- Actions: *Expire current versions of objects* after **90** days, and
+- Name `expire-45d`, scope: **all objects**.
+- Actions: *Expire current versions of objects* after **45** days, and
   *Delete expired object delete markers or incomplete multipart uploads* →
   abort incomplete multipart uploads after **7** days.
 

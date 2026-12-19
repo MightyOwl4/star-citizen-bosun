@@ -209,8 +209,10 @@ force from 1.0. `CLAUDE.md` makes it binding on every spec. What it
 promises and is not yet true or not yet built:
 
 - [x] T40 The text, and the rule in `CLAUDE.md`.
-- [ ] T41 Backups live 45 days, not 90. **Owner's**, in the bucket's
-  lifecycle rule; then `docs/backup-runbook.md`.
+- [x] T41 Backups live 45 days, not 90: the bucket's lifecycle rule
+  is `expire-45d` (owner, 2026-12-19); the runbook and the workflow's
+  comment say so. The rule runs once a day, so the dumps older than
+  45 days go within a day or two.
 - [ ] T42 The deletion log: account deletions, "delete all my
   logbook" and deletions made from the admin console are written in
   the same transaction as the deletion (account number, kind, time —
@@ -219,9 +221,14 @@ promises and is not yet true or not yet built:
   the owner's to run), kept a little longer than the backups; the
   restore section of the backup runbook replays it before the service
   comes back.
-- [ ] T43 A player's own data as a file, from Settings.
+- [ ] T43 A player's own data as a file, from Settings: one JSON
+  download (owner, 2026-12-19).
 - [ ] T44 The Privacy page and the Terms say what the commitment
   says: the deletion sentence (backups, the log), the date, a link.
+  With it T32, and the owner's answers of 2026-12-19 (the audit's
+  questions 3 to 5): seller names are kept as UEX shows them; the
+  terms step at sign-in with its two paths, once the parent's yes
+  and "no age stored" are settled.
 - [ ] T45 The checks: a test per promise that can be tested — no
   analytics or advertising dependency in the web app, no call that
   sends input or opens the game's process in the desktop app, the
@@ -239,6 +246,27 @@ promises and is not yet true or not yet built:
   number and publish its `.sha256`, or the check has nothing to read.
 - [ ] T48 With 1.0: the draft mark comes off, the history gets its
   first date.
+- [x] T49 Desktop, 5.0: the telemetry passphrase (2026-12-19).
+  `logbook/passphrase` — pasted in Settings, sealed for the Windows
+  user in its own file, never logged, never read from the game's
+  profile. The reader sends it, opens nothing without one, shows a
+  refusal and tries again once a minute, drops the stream the moment
+  the passphrase is replaced or removed. The Windows variable of
+  before 5.0 is offered only for removal. Tested against a loopback
+  gRPC server that refuses as the game does; two guards: no code
+  names the profile's passphrase entry, and no call but the stream
+  is named or made. **Not yet run on Windows** — goes on T20a's
+  list, with one measurement: the stream with the game's option on
+  and the old variable removed. No desktop release before 1.0
+  (owner): tried as a development build.
+- [ ] T50 The documentation site (part 6), first step: a wireframe —
+  the page tree with titles and placeholder text — served by the
+  root compose stack at https://docs.bosun.localhost. Guides lead
+  (Welcome, then one topic per job), reference pages hold every
+  option and switch and are linked where a guide mentions one.
+- [ ] T51 Tested screens (part 5): deferred past 1.0; a research
+  turn first, on reading the kept captures in an automated suite
+  that does not run on GitHub's runners.
 - [x] T39a Before going public (2026-12-19, the owner moved the day
   forward: public before 1.0, the readme and the draft mark say where
   things stand). The SCMDB sink of 2026-11-07 is deployed on dev and
@@ -275,12 +303,17 @@ promises and is not yet true or not yet built:
   `production-deploy` only. **Open:** the other secrets behind
   environments (the scheduled jobs and the backup have none yet; the
   backup's needs the AWS trust rule changed in the same sitting).
-- [ ] T39 On going public, before announcing: `docs/github-rulesets.md`
-  sections 1 to 4 (tag rule, branch rules, environment reviewers,
-  secrets behind environments). GitHub refuses them on a private
-  repository on the free plan. The same day: add
-  `github/codeql-action/*@*` to the Actions allow-list, see the first
-  `codeql` run through (`.github/workflows/codeql.yml` skips itself
-  while the repository is private), and add its badge and a
-  latest-release badge to the readme. More scanners (OpenSSF
-  Scorecard, SonarQube Cloud) may follow.
+- [x] T39 On going public: `docs/github-rulesets.md` sections 1 to 3
+  (tag rule, branch rules, environment reviewers) applied by the
+  owner 2026-12-19; `github/codeql-action/*@*` on the Actions
+  allow-list, the first `codeql` run seen through, its badge in the
+  readme. Carried on below: section 4 (T39d) and the latest-release
+  badge (with 1.0, T48).
+- [ ] T39d The other secrets behind environments (section 4): the
+  four scheduled jobs (an environment limited to `main`, no
+  reviewer), the backup (its own environment — the AWS trust rule's
+  subject changes with it, in the same sitting), the two `announce`
+  jobs (an environment limited to release tags). Workflow lines from
+  Claude; moving the values is the owner's.
+- [ ] T39e Fork pull requests: approval for all outside contributors
+  (the owner's setting); check Vercel's protection for fork builds.

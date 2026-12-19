@@ -419,6 +419,8 @@ release, with the game running:
 8. Logbook "Turn off" stops reading and sending without a restart.
 9. `bosun.log` after a session: no request addresses, no account id, no Windows user name.
 10. A PTU session leaves nothing in the logbook; a LIVE one after it does.
+11. The telemetry passphrase (5.0, added 2026-12-19): with none, Settings says "no passphrase" and the overlay too; pasted from the game's options, the balance arrives without a restart; Regenerate in the game turns the state to "refused", the new one pasted brings it back; Forget stops the stream; `~/.bosun/telemetry.json` and `bosun.log` do not show the passphrase.
+12. The Windows variable of before 5.0: Settings offers "Remove" where it is set. After removing it and signing in to Windows again, does the stream still come with only the game's option on? (CIG's documentation says so; not yet measured here.)
 
 ---
 
@@ -474,8 +476,8 @@ Beyond the owner's list (name, personal address, the former org's name):
 
 1. **Handles (F-10).** Answered 2026-12-18: ask, and suggest the in-game name or a nickname instead of the real one. Built as migration 00118 and the "Choose your handle" prompt.
 2. **Fixtures (F-03).** Keep the handle and balance visible in the five screenshots, or blur?
-3. **Sellers (F-13).** Keep UEX usernames as they are, or hash them once a listing is classified, and how long to keep listings?
-4. **Age and terms (F-14).** A one-time "I have read the terms" step at sign-in, and which age?
-5. **Export (F-14).** Which form: one JSON download from Settings?
+3. **Sellers (F-13).** Keep UEX usernames as they are, or hash them once a listing is classified, and how long to keep listings? Answered 2026-12-19: keep them as they are. UEX is a public site and a removed listing leaves its traces there anyway (negotiations, feedback). What a player's own records name (a trade partner) is the player's own log and goes when the profile goes; nothing is pruned earlier. The Privacy page says so.
+4. **Age and terms (F-14).** A one-time "I have read the terms" step at sign-in, and which age? Answered 2026-12-19: the terms step, yes. No wall against children: the owner's own play from the age of six or seven, and "many sites kick youngsters just because". Two paths — 14 and over, and 10 to 13 with a short, friendly version of the terms in the owner's own voice. Still to settle before it is built: a parent's yes for the younger path (the law asks for it below the age of consent, 14 where the owner lives, 13 to 16 elsewhere), and that only "accepted, which version, when" is stored, never an age.
+5. **Export (F-14).** Which form: one JSON download from Settings? Answered 2026-12-19: yes.
 6. **`sec.env` (F-35).** Are the two values still valid?
-7. **This document and November's.** Publish both once the findings are closed?
+7. **This document and November's.** Publish both once the findings are closed? Both are in the public tree since 2026-12-19.

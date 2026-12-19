@@ -152,14 +152,25 @@ a windowed or borderless game only.
   it on every launch; old sessions sit in `logbackups` and can be
   imported.
 - **The local telemetry stream** (gRPC on `127.0.0.1:2942`): present
-  only when the Windows user environment variable
-  `GRPC_CLIENT_SERVER_ENABLED=true` was set before the game started.
-  One figure is read from it — the aUEC balance. Settings shows
-  whether the variable is set and can write it (HKCU only, after a
-  question). No window is told about the change — the broadcast that
-  did so reached the game's window too — so programs started from the
-  desktop see it only after signing out of Windows and in again (or a
-  restart); Settings says so until then.
+  when Game Telemetry is set to Yes in the game's options. Since
+  Star Citizen 5.0 the game answers only a request that carries its
+  telemetry passphrase. Bosun has it one way: the player copies it in
+  the game's options and pastes it into Settings. It is sealed for the
+  Windows user in `~/.bosun/telemetry.json`, never logged and sent
+  nowhere but to the game; Bosun does not take it from the game's
+  profile, where it also sits. Without one no connection is opened. A
+  refused passphrase (regenerated in the game, or another channel's)
+  is said in Settings and tried again once a minute, never in a loop.
+  One figure is read from the stream — the aUEC balance — and only
+  the stream is ever asked for: the service's call that makes the
+  game act is not in the code. The game's other three options (Game
+  Telemetry Actions, Debug Info, Local Services Access) are not
+  needed and Settings says to leave them off.
+  Before 5.0 the stream needed the Windows user environment variable
+  `GRPC_CLIENT_SERVER_ENABLED=true`, which Settings could write.
+  Settings now shows it only where it is still set, with a button
+  that removes it (HKCU only; no window is told, so it is gone for
+  programs started after the next sign-in to Windows).
 
 Both are passive reads of what the game writes or serves by itself: no
 game memory, no injection, no game file touched, no input.

@@ -307,19 +307,39 @@ step before or after it:
 3. **One announcement or two.** If the audit is not finished when
    5.0 goes LIVE: ship 1.0 (parts 2, 4-unsigned) on the day and open
    the code when the audit is done, or hold 1.0 for the code?
+   ANSWERED by events: the code was opened and announced by itself on
+   2026-12-19; 1.0 follows. The desktop app gets no release before
+   1.0 (owner, 2026-12-19): what is built meanwhile is tried as a
+   development build.
 4. **Contributions.** Are code contributions wanted, or is the
    repository "read, report, suggest" with changes made by the owner?
    It decides how much the audit's part on strangers' proposals has
    to cover, and what the contribution page says.
    The take-over reason weighs here: whoever might adopt Bosun one
    day is most likely someone who has already changed its code.
+   ANSWERED 2026-12-19 by `COMMITMENT.md`: testing and code are the
+   two ways to give to Bosun, so code is welcome and a contribution
+   page is owed.
 5. **The documentation's voice and depth.** A manual (every control
    described) or a guide (how to get each job done, the rest left to
    the screen)? Proposed: a guide.
+   ANSWERED 2026-12-19: both, in two layers. **Guides** carry the
+   structure: a Welcome page (the project in short, with "read
+   more"), then one topic per job — how to scan, how to craft, how to
+   register items crafted before, and so on. **Reference pages** (a
+   knowledge base) hold every option and switch, one page each, and
+   a guide links to them wherever it mentions one — so the guides
+   stay lean and readable. It starts as a wireframe (pages, titles,
+   placeholder text) served locally at docs.bosun.localhost, for the
+   owner to get the feel of it before the writing begins.
 6. **Which screens get the help button first.** Proposed: Materials,
    Stash, Refinement, Crafting, Wishlist, Fleet, Locker,
    Organisations, Trade, Logbook, Capture — and the desktop app's
    main window and confirm screens. Anything to add or drop?
+   Questions 7 to 10 (part 5, tested screens) are DEFERRED past 1.0
+   (owner, 2026-12-19): the part gets a research turn first — whether
+   the kept captures can be read by an automated suite, which cannot
+   be GitHub's runners.
 7. **What makes a setup "tested".** Proposed: at least one full
    scan of each screen the app reads, from at least one player, read
    without error by the release build. More, or per screen (a
