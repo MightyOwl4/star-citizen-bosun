@@ -263,6 +263,18 @@ promises and is not yet true or not yet built:
   notes to the project's own Discord webhook. **Open:** the rulesets
   and environment reviewers (T39), fork pull requests need approval
   only from first-time contributors (the default).
+- [x] T39c The scan is clean (2026-12-19): all twelve findings closed
+  on `main` after pull request 3 — the admin console's API has a rate
+  limit, the catalogue page's test matches the address as a whole
+  word, and the two fixes of T39b. The Discord script's finding closed
+  with them although the script still does what it is for. The same
+  day a red `tools` check turned out to be a race between test files
+  for the cluster-wide roles; a one-time setup creates them first.
+  Rulesets (tag, `main`, `release`) and the environments' reviewers
+  and tag rules are applied by the owner; the deploy key lives in
+  `production-deploy` only. **Open:** the other secrets behind
+  environments (the scheduled jobs and the backup have none yet; the
+  backup's needs the AWS trust rule changed in the same sitting).
 - [ ] T39 On going public, before announcing: `docs/github-rulesets.md`
   sections 1 to 4 (tag rule, branch rules, environment reviewers,
   secrets behind environments). GitHub refuses them on a private
