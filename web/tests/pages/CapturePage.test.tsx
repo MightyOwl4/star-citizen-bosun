@@ -53,6 +53,8 @@ describe('CapturePage', () => {
     // once in the GPU steps, once in the RAM path's paste-able block
     expect(screen.getAllByText(/OLLAMA_KEEP_ALIVE/)).toHaveLength(2);
     expect(screen.getAllByText(/OLLAMA_CONTEXT_LENGTH/)).toHaveLength(2);
+    // a model on the GPU still reserves system memory: said, with the measure
+    expect(screen.getByText(/9\.7 GB reserved/)).toBeInTheDocument();
     // and the one that stops the model server keeping every scan in RAM
     expect(screen.getAllByText(/LLAMA_ARG_CACHE_RAM/)).toHaveLength(2);
     // the VRAM honesty line

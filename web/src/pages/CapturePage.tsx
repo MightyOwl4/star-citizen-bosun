@@ -219,6 +219,17 @@ export function CapturePage() {
         estimate, nobody has measured it yet &mdash; your numbers are
         welcome.
       </p>
+      <p className={styles.footnote}>
+        A model on the GPU is not free of system memory. Windows
+        reserves system memory to match the video memory a program
+        takes: with the 8B on the card, ollama&rsquo;s model server had
+        9.7 GB reserved and 1.2 GB actually in RAM (measured, RTX
+        5090). The reserve takes no RAM, but it counts against what
+        Windows can hand out &mdash; RAM plus page file &mdash; and so
+        does the game&rsquo;s own. With a small, fixed page file that
+        limit is reached long before RAM is full; let Windows manage
+        the page file, or give it room.
+      </p>
       <ol className={styles.steps}>
         <li>
           Install{' '}

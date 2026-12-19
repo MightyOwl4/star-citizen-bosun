@@ -237,6 +237,15 @@ ships no model; with no endpoint the app behaves exactly as before.
 
 Setup (ollama, the default):
 
+   A model on the GPU still counts against system memory: Windows
+   reserves system memory to match the video memory a program takes.
+   With the 8B on the card the model server had 9.7 GB reserved and
+   1.2 GB actually in RAM (measured 2026-12-19, RTX 5090, prompt
+   store off). The reserve takes no RAM, but it counts against what
+   Windows can hand out (RAM plus page file), beside the game's own
+   — 47 GB that day. A fixed 40 GB page file on a 64 GB machine was
+   not enough; a page file Windows manages is.
+
 1. Install ollama, then `ollama pull qwen3-vl:8b-instruct` (~6 GB;
    `qwen3-vl:4b-instruct` is the ~3 GB lighter option). Pick by VRAM:
 
