@@ -57,6 +57,9 @@ def ask_import(parent=None) -> bool:
     return box.exec() == QMessageBox.StandardButton.Yes
 
 
+STORED_NOTE = ("A passphrase is stored and in use. It is never shown again — "
+               "the field stays empty; paste a new one to replace it.")
+
 _TELEMETRY_WORDS = {
     "off": "not read (location and balance is switched off)",
     "unavailable": "this build cannot read it",
@@ -223,6 +226,9 @@ def add_logbook_group(outer, values: dict, getters: dict, hint, service=None,
                                   else "none — paste it from the game's options")
         use_btn.setEnabled(bool(phrase.text().strip()))
         forget_btn.setEnabled(stored)
+        # the field is empty on purpose once a passphrase is stored, and
+        # an empty field reads as "lost" (owner, 2026-12-19): say it is there
+        note = note or (STORED_NOTE if stored else "")
         phrase_note.setText(note)
         phrase_note.setVisible(bool(note))
 

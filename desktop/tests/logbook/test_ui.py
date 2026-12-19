@@ -206,3 +206,16 @@ def test_settings_deletes_the_captures_only_after_a_yes(qapp, tmp_path: Path,
     assert captures.list_captures(kept) == [] and seen["enabled_after"] is False
     assert [p.name for p in kept.iterdir()] == ["mine.txt"]
     assert seen["age"] == [30]  # the age limit sits beside the count
+
+
+def test_a_stored_passphrase_is_said_to_be_there_though_the_field_is_empty(
+        qapp, tmp_path: Path, monkeypatch) -> None:
+    from bosun.logbook import passphrase
+    from bosun.ui.logbook import STORED_NOTE
+
+    passphrase.save("abc123", tmp_path / "telemetry.json")
+    host, field, button, _cfg = _logbook_group(tmp_path, monkeypatch)
+    assert field.text() == "" and button["Forget"].isEnabled()
+    assert STORED_NOTE in [w.text() for w in host.findChildren(QtWidgets.QLabel)]
+    button["Forget"].click()
+    assert STORED_NOTE not in [w.text() for w in host.findChildren(QtWidgets.QLabel)]
