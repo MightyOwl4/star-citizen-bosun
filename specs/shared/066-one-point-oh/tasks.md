@@ -44,8 +44,8 @@ F-numbers are from `docs/security-audit-2026-12-18.md`.
       app-level worker, and one around the routed page inside the layout
       (F-18, second half).
 - [x] T11 Migration `00119_pool_stats_form.sql`: `shared_stats_ok` and
-      the constraint on `org_contributions.stats` (F-18). To apply after
-      the commit.
+      the constraint on `org_contributions.stats` (F-18). Applied to dev
+      and production 2026-12-19.
 - [x] T12 Web: Sentry keeps an allow-list of the SDK's defaults (no
       session ping), paths leave as route patterns, the referrer and
       navigation crumbs are scrubbed (F-19). No report call carried a

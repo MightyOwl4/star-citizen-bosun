@@ -33,7 +33,7 @@ organisations, 3 lens share links and 3 ship share links.
 
 ## Status of the fixes
 
-Migrations 00117 and 00118 were committed and applied to the dev and
+Migrations 00117 to 00119 were committed and applied to the dev and
 production databases on 2026-12-19, and checked there from the
 catalogue. The web changes reach players with the next web release;
 until then the site that is live is the old one. "Done" below means
