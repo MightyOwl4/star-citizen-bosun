@@ -50,6 +50,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     from bosun.extract.helper.health import HelperState, HelperStatus, start_helper
     from bosun.extract.helper.pipeline import read_capture
     from bosun.extract.local_ocr.engine import extractor_status, tesseract_path
+    from bosun.failure import failure_text
     from bosun.ledger.captures import (
         default_captures_dir,
         overdue,
@@ -605,7 +606,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
                 bridge.read_done.emit(outcome, capture_path, source)
             except Exception as e:  # log, never crash the tray app
                 log.exception("capture read failed (%s)", source)
-                bridge.read_failed.emit(str(e)[:200], capture_path, source)
+                bridge.read_failed.emit(failure_text(e), capture_path, source)
 
         threading.Thread(target=worker, daemon=True, name="bosun-capture").start()
 
@@ -727,7 +728,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
                 bridge.sweep_read_done.emit(outcome, capture_path, rows, before_known, missing)
             except Exception as e:  # log, never crash the tray app
                 log.exception("sweep read failed")
-                bridge.sweep_read_failed.emit(str(e)[:200], capture_path)
+                bridge.sweep_read_failed.emit(failure_text(e), capture_path)
 
         threading.Thread(target=worker, daemon=True, name="bosun-sweep-read").start()
 
@@ -833,7 +834,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
             try:
                 bridge.shot_read.emit(session.add_shot(img, xy, t, stop))
             except Exception as e:
-                bridge.shot_failed.emit(str(e)[:120], stop)
+                bridge.shot_failed.emit(failure_text(e, 120), stop)
 
         session_pool.submit(work)
 
