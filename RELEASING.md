@@ -19,6 +19,13 @@ Tags are created through a GitHub release (never a bare `git tag`
 push), so the notes live on the release too. `main` only ever moves by
 a dev → main pull request. Nobody pushes `main` or `release` directly.
 
+Both workflows check the tag before anything else and fail the run
+otherwise: the name is exactly `web-X.Y.Z` (web) or `X.Y.Z` (desktop)
+— digits and two dots, no suffix — and the tagged commit is on `main`.
+`--target main` in step 7 satisfies both; a tag cut from `dev` or from
+any other commit does not release. The harbor box applies the same
+rule to the tags it follows.
+
 ## Steps
 
 1. **Notes, on `dev`.**
@@ -63,17 +70,22 @@ a dev → main pull request. Nobody pushes `main` or `release` directly.
    - `gh release create web-X.Y.Z --target main --title "X.Y.Z" --notes-file docs/changelog-X.Y.Z.md`
    - `gh release create X.Y.Z --target main --title "X.Y.Z" --notes-file <the CHANGELOG section>`
 8. **Watch the workflows to the end** and check the result:
-   - Web: `promote` and `announce` green; sc-bosun.space serves a new
-     bundle; new migrations are on prod, and the anon-execute query
-     of step 3 answers as expected there.
+   - Web: `migrate`, `promote` and `announce` green; sc-bosun.space
+     serves a new bundle; new migrations are on prod, and the
+     anon-execute query of step 3 answers as expected there.
    - Desktop: `build-and-release` and `announce` green; the public
      release has the exe and its `.sha256`.
+   - A job that sits in **Waiting** is an environment asking for its
+     reviewer (`production`, `production-deploy`, `desktop-release` —
+     `docs/github-rulesets.md`). That approval is the owner's click;
+     Claude never approves it, by the API or otherwise.
 9. **Report** what shipped, what was verified and what was not (the
    Discord rendering and a click-through on prod are the owner's).
 
 ## Stop and ask
 
-- CI is red, or a workflow job fails. Never re-tag, delete a tag or
+- CI is red, or a workflow job fails — the tag checks included ("not
+  a release tag", "not on main"). Never re-tag, delete a tag or
   re-run a failed release job without the owner.
 - `main` has commits `dev` lacks.
 - A migration is destructive, or not yet on dev's database.
@@ -85,8 +97,9 @@ a dev → main pull request. Nobody pushes `main` or `release` directly.
 
 ## The harbor box follows web releases
 
-The box moves itself to the newest `web-*` tag within the hour and
-rebuilds when `tools/data-sync` or `shared` changed (HARBOR.md §6). So
+The box moves itself to the newest `web-X.Y.Z` tag on `main` within
+the hour and rebuilds when `tools/data-sync` or `shared` changed
+(HARBOR.md §6). So
 a web release IS the box's deploy: when a release changes that code,
 say so in the pull request, and after the release check that the
 `harbor is up (web-X.Y.Z-0-g…)` notice arrived and the heartbeat is

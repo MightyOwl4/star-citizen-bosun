@@ -145,7 +145,7 @@ it pulls, with the read-only deploy key it already has.
 
 | Layer | What | When |
 |---|---|---|
-| Bosun's code | `bin/harbor-update.sh` moves the checkout to the newest `web-*` tag and rebuilds if `tools/data-sync` or `shared` changed | hourly |
+| Bosun's code | `bin/harbor-update.sh` moves the checkout to the newest `web-X.Y.Z` tag that is on `main` and rebuilds if `tools/data-sync` or `shared` changed | hourly |
 | Base image | the same script rebuilds with a fresh `node` image | weekly |
 | The OS | `dnf upgrade --security --releasever=latest` | Mondays 04:00 UTC |
 
@@ -159,6 +159,14 @@ The rules the script keeps: never backwards; never over local changes
 in the checkout (it says so once a day); build first and switch
 second, so a failed build leaves the running container alone and puts
 the checkout back.
+
+**A release is a tag on `main`** (security audit 2026-12-18, F-31).
+Only a tag named exactly `web-X.Y.Z` whose commit is an ancestor of
+`origin/main` counts; `main` moves by a reviewed pull request only, so
+a tag put on any other commit is not a release. Such a tag is skipped
+— the box takes the newest one that is on `main` — and said once a
+day (`harbor update ignored …`). Tags follow GitHub: one deleted
+there is deleted on the box at the next run, one moved there moves.
 
 **How you know.** Every start says which release it is:
 `harbor is up (web-0.21.0-0-g0f3e423)` — the tag, the commits past it,
@@ -212,6 +220,9 @@ cd tools/data-sync && docker compose -f docker-compose.harbor.yml up -d --build
 | `harbor is up (<release>)` | info: the process started (an update, a reboot, or after a crash) | nothing, unless you did not expect it |
 | `harbor update to … failed` | error: the hourly self-update could not build or start the new release; the previous one keeps running | `journalctl -u bosun-harbor-update`, then `bin/harbor-update.sh` by hand |
 | `harbor update skipped: … local changes` | someone edited files in the box's checkout | `git status` on the box; restore or commit elsewhere |
+| `harbor update ignored web-…: not on main` | a `web-X.Y.Z` tag exists on a commit that is not on `main`; the box did not take it | if it is not yours: delete the tag on GitHub and find out who pushed it (a stolen token is the likely reason) |
+| `harbor box runs a commit that is not on main` | the checkout was moved by hand to a commit outside `main` | `git status` / `git log -1` on the box; `git checkout --detach web-X.Y.Z` to put it back |
+| `harbor update: … no origin/main` | the box's clone does not track `main` (a single-branch clone) | `git remote set-branches origin '*' && git fetch origin` on the box |
 | `harbor box needs a reboot` | an OS update is waiting for one | `sudo reboot` at a quiet moment |
 
 **A dead box** sends nothing, so it is caught by absence: every 10

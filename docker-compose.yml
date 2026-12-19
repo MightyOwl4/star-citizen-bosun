@@ -8,6 +8,21 @@ name: bosun
 # Certs are self-signed, both hosts in the SAN: run certs/generate.sh
 # once. Everything binds to 127.0.0.1 — the admin console must never
 # be reachable from the LAN.
+#
+# What a container can see (security audit 2026-12-18, F-32). These
+# containers run `npm install` — every dependency's code, as root. So:
+#   - each service mounts its own package and what it imports, nothing
+#     else. Never the repository root: that held .git (a hook planted
+#     there runs on the host at the next git command) and every other
+#     package's secrets file.
+#   - a secrets file that sits INSIDE a mounted package is covered with
+#     /dev/null, so the container reads an empty file. A new secrets
+#     file in web/ or admin/ needs its own line below — better, keep it
+#     outside the tree. (On a clone that lacks the file Docker leaves an
+#     empty one behind as the mount point; all of them are git-ignored.)
+#   - web and admin are on separate networks and cannot reach each
+#     other; the proxy is on both, and answers for the admin host only
+#     to the machine itself (see the access rule at the bottom).
 services:
   proxy:
     image: nginxproxy/nginx-proxy:alpine
@@ -16,26 +31,46 @@ services:
       - "127.0.0.1:443:443"
     volumes:
       - /var/run/docker.sock:/tmp/docker.sock:ro
+      # the proxy is the one container that needs the certificate keys
       - ./certs:/etc/nginx/certs:ro
+    configs:
+      - source: admin_access
+        target: /etc/nginx/network_internal.conf
+    networks:
+      - web
+      - admin
 
   web:
     image: node:24
-    # repo-root mount so web can import from ./shared (contracts dir)
     working_dir: /repo/web
     command: sh -c "npm install && npm run dev"
     volumes:
-      - .:/repo
+      - ./web:/repo/web
+      # web imports the vocabularies: web/src/lib/*.ts →
+      # ../../../shared/vocab/*.json (vite: server.fs.allow ['..'])
+      - ./shared:/repo/shared:ro
+      # the Sentry READ token is for host curl only, never for the app
+      - /dev/null:/repo/web/.env.sentry:ro
     environment:
       VIRTUAL_HOST: bosun.localhost
       VIRTUAL_PORT: "5173"
       NPM_CONFIG_UPDATE_NOTIFIER: "false"
+    # no raw sockets: nothing here pings, and without them a container
+    # cannot pass itself off as another address on its network
+    cap_drop:
+      - NET_RAW
+    networks:
+      - web
 
   admin:
     image: node:24
     working_dir: /repo/admin
     command: sh -c "npm install && npm run dev"
     volumes:
-      - .:/repo
+      - ./admin:/repo/admin
+      # the api reads its connection strings from the environment
+      # (env_file below, read by compose on the host), not from the file
+      - /dev/null:/repo/admin/.env:ro
     # connection strings + default env; optional so web-only work
     # doesn't require it (the admin api exits loudly without it)
     env_file:
@@ -44,4 +79,35 @@ services:
     environment:
       VIRTUAL_HOST: admin.bosun.localhost
       VIRTUAL_PORT: "8701"
+      # nginx-proxy: include network_internal.conf for this host
+      NETWORK_ACCESS: internal
       NPM_CONFIG_UPDATE_NOTIFIER: "false"
+    networks:
+      - admin
+
+# Fixed subnets, because the access rule below names their gateways.
+# If Docker refuses to start with "Pool overlaps", another network on
+# this machine uses the range: change both here and in the rule.
+networks:
+  web:
+    ipam:
+      config:
+        - subnet: 10.213.71.0/28
+  admin:
+    ipam:
+      config:
+        - subnet: 10.213.72.0/28
+
+# Who may reach https://admin.bosun.localhost through the proxy: the
+# machine itself and nobody else. A request from the host's browser
+# arrives from a network's gateway address (.1); the web container sits
+# on the proxy's web network and would otherwise get the admin console
+# — and through it the admin api, which holds the owner's connections —
+# by asking the proxy for that host name. Checked 2026-12-19: host 200,
+# web container 403.
+configs:
+  admin_access:
+    content: |
+      allow 10.213.71.1;
+      allow 10.213.72.1;
+      deny all;

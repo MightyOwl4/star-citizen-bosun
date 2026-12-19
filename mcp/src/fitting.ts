@@ -19,7 +19,8 @@ import type {
   VehiclePortRow,
 } from './catalog.ts';
 import { ADDITIVE_PROPS, MAX_ACTIVE_SHIELDS, baseHulls, combinedPower, evaluatePiecewise } from './domain.ts';
-import { buildStamp, channelSchema, resolveBy, resolveItem, text } from './tools.ts';
+import { buildStamp, channelSchema, resolveBy, resolveItem } from './tools.ts';
+import { guarded, MAX_TEXT } from './guard.ts';
 
 /** Leaf port types a loadout can change (web: PORT_ITEM_TYPE). */
 export const COMPONENT_TYPES = [
@@ -447,8 +448,8 @@ export function registerFittingTools(server: McpServer, catalog: Catalog): void 
   server.tool(
     'ship_ports',
     "A ship's component ports: power plants, coolers, shields, quantum and jump drives, radar, guns, mining lasers — each with its size, whether the game lets it be changed, and the component it ships with. Start here for any loadout or upgrade question.",
-    { ship: z.string().describe('Ship name or uuid'), channel: channelSchema },
-    async (args) => text(await fittingImpls.ship_ports(catalog, args)),
+    { ship: z.string().max(MAX_TEXT).describe('Ship name or uuid'), channel: channelSchema },
+    (args) => guarded('ship_ports', () => fittingImpls.ship_ports(catalog, args)),
   );
 
   server.tool(
@@ -456,7 +457,7 @@ export function registerFittingTools(server: McpServer, catalog: Catalog): void 
     'Every component of one type that fits a ship (or a given size), each with its named stats, class, grade, whether it is craftable, and its stats when crafted at chosen material qualities. Returns numbers to compare — it does not pick a "best"; read guide("upgrades") first.',
     {
       type: z.enum(COMPONENT_TYPES).describe('Component type, as ship_ports lists it'),
-      ship: z.string().optional().describe('Ship name or uuid — limits the list to sizes its ports take'),
+      ship: z.string().max(MAX_TEXT).optional().describe('Ship name or uuid — limits the list to sizes its ports take'),
       size: z.number().int().min(0).max(12).optional().describe('Exact size, instead of or overriding the ship'),
       sort_by: z.enum(STAT_NAMES).optional().describe("Stat to order by (default: the type's headline stat)"),
       qualities: qualitiesSchema,
@@ -464,13 +465,13 @@ export function registerFittingTools(server: McpServer, catalog: Catalog): void 
       limit: z.number().int().positive().max(100).optional().describe('Default 25'),
       channel: channelSchema,
     },
-    async (args) => text(await fittingImpls.fitting_candidates(catalog, args)),
+    (args) => guarded('fitting_candidates', () => fittingImpls.fitting_candidates(catalog, args)),
   );
 
   server.tool(
     'get_component',
     'One ship component in full: type and size it fits, class, grade, every named stat, and its stats when crafted at chosen material qualities.',
-    { item: z.string().describe('Component name or uuid'), qualities: qualitiesSchema, channel: channelSchema },
-    async (args) => text(await fittingImpls.get_component(catalog, args)),
+    { item: z.string().max(MAX_TEXT).describe('Component name or uuid'), qualities: qualitiesSchema, channel: channelSchema },
+    (args) => guarded('get_component', () => fittingImpls.get_component(catalog, args)),
   );
 }

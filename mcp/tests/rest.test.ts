@@ -49,13 +49,16 @@ describe('makeRest', () => {
     );
   });
 
-  it('throws RestError with status and body on failure', async () => {
+  it('throws RestError with the status; what the database said stays out of the message', async () => {
     const rest = makeRest(env, (async () =>
-      new Response('permission denied', { status: 403 })) as typeof fetch);
+      new Response('permission denied ' + 'x'.repeat(500), { status: 403 })) as typeof fetch);
     const err = await rest.rows('secrets', { select: '*' }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(RestError);
     expect((err as RestError).status).toBe(403);
-    expect((err as RestError).message).toMatch(/permission denied/);
+    expect((err as RestError).message).toBe('secrets: HTTP 403');
+    // kept for the server's log only (guard.ts), and bounded
+    expect((err as RestError).detail).toMatch(/^permission denied/);
+    expect((err as RestError).detail).toHaveLength(300);
   });
 });
 

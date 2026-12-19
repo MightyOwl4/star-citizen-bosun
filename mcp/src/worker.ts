@@ -3,8 +3,10 @@
 // values live per isolate.
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
+import { bodyLimit } from 'hono/body-limit';
 import { StreamableHTTPTransport } from '@hono/mcp';
 import { envFrom } from './env.ts';
+import { MAX_BODY_BYTES } from './guard.ts';
 import { makeCatalog, makeLedger, makeServer } from './server.ts';
 import { tokenFromHeader } from './ledger.ts';
 import { CatalogStore } from './cache.ts';
@@ -17,6 +19,16 @@ const store = new CatalogStore();
 const app = new Hono<{ Bindings: Bindings }>();
 
 app.use('/mcp', cors());
+// A request is read whole before any tool sees it, so its size is
+// capped here; the tools cap each argument (guard.ts). Audit
+// 2026-12-18, F-34.
+app.use(
+  '/mcp',
+  bodyLimit({
+    maxSize: MAX_BODY_BYTES,
+    onError: (c) => c.text('Request too large for the Bosun Catalog MCP endpoint.\n', 413),
+  }),
+);
 
 app.get('/', (c) =>
   c.text(

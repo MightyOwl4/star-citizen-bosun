@@ -4,12 +4,16 @@ import type { CatalogEnv } from './env.ts';
  * truncated at 1000 rows, so any unbounded read must page. */
 export const PAGE = 1000;
 
+/** A failed catalog read. The message names the table and the status and
+ * nothing else; what the database answered is in `detail`, which is for
+ * the server's log only and never for a client (guard.ts). */
 export class RestError extends Error {
   constructor(
-    message: string,
+    table: string,
     readonly status: number,
+    readonly detail: string,
   ) {
-    super(message);
+    super(`${table}: HTTP ${status}`);
     this.name = 'RestError';
   }
 }
@@ -46,7 +50,7 @@ export function makeRest(env: CatalogEnv, fetchFn: typeof fetch = fetch): Rest {
     const res = await fetchFn(url, { headers });
     if (!res.ok) {
       const body = (await res.text()).slice(0, 300);
-      throw new RestError(`${table}: HTTP ${res.status} — ${body}`, res.status);
+      throw new RestError(table, res.status, body);
     }
     return (await res.json()) as T[];
   };
