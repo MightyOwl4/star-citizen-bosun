@@ -4,7 +4,7 @@
   "version": "0.0.1",
   "type": "module",
   "description": "SC Bosun Catalog — Star Citizen game-data MCP server (materials, crafting, mining, market)",
-  "license": "AGPL-3.0-or-later",
+  "license": "AGPL-3.0-only",
   "engines": {
     "node": ">=20"
   },

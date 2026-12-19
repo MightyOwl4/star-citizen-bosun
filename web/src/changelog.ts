@@ -1,6 +1,6 @@
 /**
- * The changelog, baked into the build (the repo is private, so there
- * is no release API to fetch from — and a static page needs no one).
+ * The changelog, baked into the build: a static page needs no release
+ * API to ask, and the notes ship with the code they describe.
  *
  * RELEASE CEREMONY: add the new version's entry HERE, on dev, BEFORE
  * tagging. The tag then ships notes and code together, and the footer

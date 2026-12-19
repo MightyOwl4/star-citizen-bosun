@@ -1,0 +1,30 @@
+SC Bosun — a Star Citizen player companion
+Copyright (C) 2026 MightyOwl4
+
+Two licences cover this repository.
+
+CODE — everything that is not named below — is free software under the
+GNU Affero General Public License, version 3 (SPDX: AGPL-3.0-only).
+The full text is in LICENSE. In short: you may run, study, change and
+share it; if you run a changed version as a service for others, you owe
+them its source under the same licence. It comes with no warranty.
+
+DOCUMENTATION AND DESIGN are under Creative Commons
+Attribution-ShareAlike 4.0 International (SPDX: CC-BY-SA-4.0). The full
+text is in LICENSE-docs. That covers:
+
+  - docs/ and specs/;
+  - the Markdown documents anywhere in the tree (architecture, research,
+    runbooks, readmes, changelogs);
+  - Bosun's design: the logo, the four themes and their palette, and the
+    way the app lays out and names things.
+
+Where one file is both — a stylesheet that carries a theme, a component
+that carries a layout — the file is code under the AGPL, and the design
+it expresses may be reused under CC BY-SA.
+
+NOT OURS, and not covered by either licence: Star Citizen and its game
+data, names and images belong to Cloud Imperium; the catalogue data comes
+from the Star Citizen Wiki and other community sources under their own
+terms. The credits page (/thanks on the site) lists them all. Bosun is a
+fan project, not affiliated with or endorsed by Cloud Imperium.

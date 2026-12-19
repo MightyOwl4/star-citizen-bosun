@@ -189,8 +189,6 @@ NEGATIVE = [
     "<2026-11-30T15:45:01.000Z> [Notice] <Adding non kept item> Stranger [123] "
     "behr_rifle_ballistic_01",
     "<2026-11-30T15:45:02.000Z> [Notice] <Inventory Search> Search Text:[stileron]",
-    "<2026-11-30T15:45:03.000Z> [Notice] <AccountLoginCharacterStatus_Character> Character: "
-    "geid 200000000001 - accountId 1000001 - name Pilot - state STATE_CURRENT ",
     "<2026-11-30T15:45:04.000Z> [Notice] <UpdateNotificationItem> Notification \"Stranger has "
     "sent you:",
     "<2026-11-30T15:45:04.000Z> 9,000,000 aUEC",

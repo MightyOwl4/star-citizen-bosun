@@ -2,9 +2,11 @@
 
 Star Citizen game data (materials, crafting, mining, player-market
 estimates) from [SC Bosun](https://sc-bosun.space) as MCP tools, for
-any AI chat that speaks MCP. Read-only, no account, no user data —
-the server reads the same public game-data snapshots the website
-shows, via Supabase's public anon key.
+any AI chat that speaks MCP. Read-only. Without a connection token it
+needs no account and touches no user data — the server reads the same
+public game-data snapshots the website shows, via Supabase's public
+anon key. With a token a player made in Bosun's Settings it can also
+read that player's own ledger, and nothing else (see below).
 
 Spec: `specs/shared/040-catalog-mcp/`. Feasibility background:
 `docs/mcp-server-feasibility.md`.

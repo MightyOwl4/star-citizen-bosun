@@ -2,9 +2,10 @@
 # windows runner packages the desktop app with the SAME bin/build-win.sh
 # used locally.
 #
-# Distribution while the source repo is private: the release publishes
-# to the PUBLIC MightyOwl4/bosun-releases repo (downloads + issue
-# tracker for users; no source leaves this repo). Needs the
+# Distribution until 1.0 (066: the downloads then move to this
+# repository's own releases): the release publishes to the
+# MightyOwl4/bosun-releases repo (downloads + issue tracker for
+# users). Needs the
 # RELEASES_TOKEN secret — a fine-grained PAT with Contents read/write
 # on bosun-releases only. SHA-256 ships in the release body and as a
 # .sha256 file next to the exe.
@@ -109,8 +110,7 @@ jobs:
           https://sc-bosun.space (hotkey/file refinery capture → your ledger).
 
           Bosun is free software under the GNU Affero General Public
-          License, version 3 or later; its source opens with the 1.0
-          release.
+          License, version 3; its source opens with the 1.0 release.
 
           **SHA-256** \`bosun-${GITHUB_REF_NAME}.exe\`:
           \`\`\`

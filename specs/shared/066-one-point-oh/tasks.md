@@ -120,5 +120,21 @@ F-numbers are from `docs/security-audit-2026-12-18.md`.
 - [ ] T32 Privacy page, delete dialog, Capture page wording (F-12 to
       F-14) — after questions 3, 4 and 5.
 - [ ] T33 `sec.env`: renew what is still valid, remove the file (F-35).
-- [ ] T34 Fixtures and third-party names at the tip (F-02 to F-05) —
-      question 2 for the screenshots; the rest is Stage B.
+- [ ] T34 Clean tip (Stage B), begun 2026-12-19 with the owner, who
+      reviews `docs/` in parallel. Done outside `docs/`: `LICENSE` is
+      the AGPL-3.0 text, `LICENSE-docs` the CC BY-SA 4.0 text, `NOTICE`
+      carries the copyright line (the handle) and says which licence
+      covers what; every package names `AGPL-3.0-only`; the two seller
+      names and the listing ids in the market test are invented ones;
+      the owner's player, ship, inventory and account ids in the
+      logbook test lines are invented ones; the first name is no
+      longer a test handle; the "MIT / private" and "no user data"
+      statements are corrected. F-04 was no finding: the forum
+      fixture's nickname has been a placeholder since its first
+      commit. Open: the release commit's name and address in
+      `web-release.yml` (which address — it must be one the host
+      knows and the owner is content to show); `-only` or `-or-later`;
+      the five screenshots (question 2); the seller's name in
+      `docs/uex-marketplace-history.md` and the ids in `docs/`
+      (with the owner's review); the footer line (with the source
+      link, at 1.0); a root readme.
