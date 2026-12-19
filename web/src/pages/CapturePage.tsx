@@ -243,12 +243,15 @@ export function CapturePage() {
           <pre className={styles.cmd}>
             <code>
               {"[Environment]::SetEnvironmentVariable('OLLAMA_KEEP_ALIVE','-1','User')\n"}
-              {"[Environment]::SetEnvironmentVariable('OLLAMA_CONTEXT_LENGTH','8192','User')"}
+              {"[Environment]::SetEnvironmentVariable('OLLAMA_CONTEXT_LENGTH','8192','User')\n"}
+              {"[Environment]::SetEnvironmentVariable('LLAMA_ARG_CACHE_RAM','0','User')"}
             </code>
           </pre>
           Then quit ollama from the tray icon and start it again from the
           Start menu. (Without the second line ollama reserves 10 GB for
-          a context this job never needs.)
+          a context this job never needs; without the third it keeps
+          every scan it has read in RAM, up to 8 GB, and none of them
+          is ever asked for again.)
         </li>
         <li>
           Optional, NVIDIA: Control Panel &rarr; Manage 3D settings &rarr;
@@ -282,6 +285,7 @@ export function CapturePage() {
           {"ollama pull qwen3-vl:8b-instruct\n"}
           {"[Environment]::SetEnvironmentVariable('OLLAMA_KEEP_ALIVE','-1','User')\n"}
           {"[Environment]::SetEnvironmentVariable('OLLAMA_CONTEXT_LENGTH','8192','User')\n"}
+          {"[Environment]::SetEnvironmentVariable('LLAMA_ARG_CACHE_RAM','0','User')\n"}
           {"[Environment]::SetEnvironmentVariable('CUDA_VISIBLE_DEVICES','-1','User')"}
         </code>
       </pre>
@@ -289,7 +293,8 @@ export function CapturePage() {
         The first line fetches the model (about 6 GB; <code>qwen3-vl:4b-instruct</code>{' '}
         is the lighter choice). The next two keep it loaded and its
         context small, so it stays pinned in RAM between captures instead
-        of reloading each time. The last hides the GPU from ollama so it
+        of reloading each time. The fourth stops it keeping every scan
+        it has read (up to 8 GB of RAM for nothing). The last hides the GPU from ollama so it
         never tries VRAM &mdash; note it hides the GPU from every CUDA
         program started under your account, so clear it if you run other
         CUDA tools. Then quit ollama from the tray icon and start it again

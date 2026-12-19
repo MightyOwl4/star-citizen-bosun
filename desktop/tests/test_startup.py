@@ -203,3 +203,27 @@ def test_the_command_line_is_not_written_to_the_app_log(tmp_path, caplog):
         proc.stop()
     assert "startup command started" in caplog.text
     assert "SECRET-IN-THE-COMMAND" not in caplog.text
+
+
+def test_the_helper_is_started_without_its_prompt_store_unless_the_player_set_it():
+    # llama.cpp's server keeps every finished prompt in RAM (8 GB at most);
+    # Bosun's tiles are never asked for twice, so the store only fills
+    from bosun.startup import command_env
+
+    env = command_env({"PATH": "x"})
+    assert env == {"PATH": "x", "LLAMA_ARG_CACHE_RAM": "0"}
+    assert command_env({"LLAMA_ARG_CACHE_RAM": "2048"})["LLAMA_ARG_CACHE_RAM"] == "2048"
+
+
+def test_the_real_command_sees_that_setting(tmp_path, monkeypatch):
+    import sys
+
+    from bosun.startup import StartupProcess
+
+    monkeypatch.delenv("LLAMA_ARG_CACHE_RAM", raising=False)
+    out = tmp_path / "startup.log"
+    proc = StartupProcess(
+        f'"{sys.executable}" -c "import os; print(os.environ.get(\'LLAMA_ARG_CACHE_RAM\'))"', out)
+    proc.start()
+    proc._proc.wait(timeout=20)
+    assert out.read_text(encoding="utf-8", errors="replace").strip().endswith("0")

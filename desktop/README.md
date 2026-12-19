@@ -259,6 +259,15 @@ Setup (ollama, the default):
    model with a 32 k context and holds 10.3 GB of VRAM; 8 k is plenty
    for one 4K capture (~4.3 k image tokens + ~0.5 k output) and
    brings it to 6.6 GB. The status line shows what is resident.
+   And set `LLAMA_ARG_CACHE_RAM=0`: ollama's model server otherwise
+   keeps every finished prompt in RAM, up to 8 GB. Each tile Bosun
+   sends is a different image (about 180 MB kept apiece), so nothing
+   is ever found again and the store only fills — 5.6 GB after a
+   day's scans, measured 2026-12-19. Without it the server held
+   15.5 GB of Windows' memory, with it 9.7 GB (most of that mirrors
+   the video memory and takes no RAM). A server that Bosun's startup
+   command starts gets this setting by itself; one that starts with
+   Windows needs the variable.
 3. NVIDIA control panel → Manage 3D settings → ollama → *CUDA - Sysmem
    Fallback Policy* = **Prefer No Sysmem Fallback**. A tight fit then
    fails honestly (helper off) instead of paging VRAM to RAM and
