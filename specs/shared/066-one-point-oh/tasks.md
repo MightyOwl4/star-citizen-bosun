@@ -109,12 +109,11 @@ F-numbers are from `docs/security-audit-2026-12-18.md`.
       gets real data through `tools/data-sync/bin/pull-my-data.sh`
       instead (tested on two local databases; the first rehearsal
       against the real pair is still to do).
-- [ ] T30a The desktop entry must become
-      `http://localhost:8734/callback*`: the app's return address
-      carries `?state=…` (038), and the exact entry was enough only
-      while the site URL's host was `localhost` — the server accepts
-      any address on the site URL's host. Not provable without a
-      sign-in; the test is a fresh desktop sign-in.
+- [x] T30a The desktop entry is `http://localhost:8734/callback*`
+      (owner, 2026-12-19; read back through the API): the app's
+      return address carries `?state=…` (038), and the exact entry
+      had been enough only while the site URL's host was
+      `localhost`. Still to see: one fresh desktop sign-in.
 - [ ] T31 Handles, the rest. Done: the ship share dialog, the lens share
       section and the invite page say which name will be shown. Open:
       the desktop window shows the handle.
