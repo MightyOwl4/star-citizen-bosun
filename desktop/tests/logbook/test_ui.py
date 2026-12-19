@@ -137,15 +137,22 @@ def test_a_pasted_passphrase_is_stored_at_once_and_the_reader_told(
     button["Use it"].click()
     assert passphrase.load(stored) == "nugget-camel-flux"
     assert service.told == ["nugget-camel-flux"]
-    # stored, and not shown again
-    assert field.text() == "" and field.placeholderText().startswith("stored")
+    # stored: it stands in the field as dots, and "Show" spells it out
+    assert field.text() == "nugget-camel-flux"
+    assert field.echoMode() == QtWidgets.QLineEdit.EchoMode.Password
+    assert not button["Use it"].isEnabled()  # nothing new to use
+    button["Show"].click()
+    assert field.echoMode() == QtWidgets.QLineEdit.EchoMode.Normal
+    assert button["Show"].text() == "Hide"
+    button["Show"].click()
+    assert field.echoMode() == QtWidgets.QLineEdit.EchoMode.Password
     assert button["Forget"].isEnabled()
     # the settings file knows nothing of it
     assert "nugget" not in cfg.read_text()
 
     button["Forget"].click()
     assert not stored.exists() and service.told == ["nugget-camel-flux", ""]
-    assert field.placeholderText().startswith("none")
+    assert field.text() == "" and field.placeholderText().startswith("none")
 
 
 def test_a_paste_that_cannot_be_the_passphrase_is_said_and_not_stored(
@@ -215,7 +222,8 @@ def test_a_stored_passphrase_is_said_to_be_there_though_the_field_is_empty(
 
     passphrase.save("abc123", tmp_path / "telemetry.json")
     host, field, button, _cfg = _logbook_group(tmp_path, monkeypatch)
-    assert field.text() == "" and button["Forget"].isEnabled()
+    assert field.text() == "abc123" and button["Forget"].isEnabled()
+    assert field.echoMode() == QtWidgets.QLineEdit.EchoMode.Password
     assert STORED_NOTE in [w.text() for w in host.findChildren(QtWidgets.QLabel)]
     button["Forget"].click()
     assert STORED_NOTE not in [w.text() for w in host.findChildren(QtWidgets.QLabel)]

@@ -57,8 +57,7 @@ def ask_import(parent=None) -> bool:
     return box.exec() == QMessageBox.StandardButton.Yes
 
 
-STORED_NOTE = ("A passphrase is stored and in use. It is never shown again — "
-               "the field stays empty; paste a new one to replace it.")
+STORED_NOTE = "Stored and in use. Paste a new one over it to replace it."
 
 _TELEMETRY_WORDS = {
     "off": "not read (location and balance is switched off)",
@@ -202,16 +201,22 @@ def add_logbook_group(outer, values: dict, getters: dict, hint, service=None,
 
     # ---- the game's telemetry passphrase (5.0) ---------------------------
     # Pasted by the player, stored at once (like the logbook's on/off:
-    # not with the dialog's Save), never shown again and never read from
-    # the game's own files.
+    # not with the dialog's Save) and never read from the game's own
+    # files. The stored one stands in the field as dots, with "Show":
+    # the game shows it in plain text in its own options and the port is
+    # this machine's alone, so hiding it for good only made the field
+    # look empty (owner, 2026-12-19). Dots by default, for a screenshot.
     pass_path = path.with_name("telemetry.json") if path is not None else None
     phrase = QLineEdit()
     phrase.setEchoMode(QLineEdit.EchoMode.Password)
     phrase.setMaxLength(4 * passphrase.MAX_LEN)  # a wrong paste is told, not cut
     use_btn = QPushButton("Use it")
     forget_btn = QPushButton("Forget")
+    show_btn = QPushButton("Show")
+    show_btn.setCheckable(True)
     phrase_row = QHBoxLayout()
     phrase_row.addWidget(phrase, 1)
+    phrase_row.addWidget(show_btn)
     phrase_row.addWidget(use_btn)
     phrase_row.addWidget(forget_btn)
     form.addRow("Telemetry passphrase", phrase_row)
@@ -221,16 +226,26 @@ def add_logbook_group(outer, values: dict, getters: dict, hint, service=None,
     form.addRow("", phrase_note)
 
     def paint_phrase(note: str = "") -> None:
-        stored = bool(passphrase.load(pass_path))
-        phrase.setPlaceholderText("stored — paste a new one to replace it" if stored
-                                  else "none — paste it from the game's options")
-        use_btn.setEnabled(bool(phrase.text().strip()))
+        kept = passphrase.load(pass_path)
+        stored = bool(kept)
+        phrase.setPlaceholderText("none — paste it from the game's options")
+        if not note:  # after a refused paste the paste stays, to be corrected
+            phrase.setText(kept)
+        paint_use()
         forget_btn.setEnabled(stored)
         # the field is empty on purpose once a passphrase is stored, and
         # an empty field reads as "lost" (owner, 2026-12-19): say it is there
         note = note or (STORED_NOTE if stored else "")
         phrase_note.setText(note)
         phrase_note.setVisible(bool(note))
+
+    def paint_use() -> None:
+        text = phrase.text().strip()
+        use_btn.setEnabled(bool(text) and text != passphrase.load(pass_path))
+
+    def show_phrase(on: bool) -> None:
+        phrase.setEchoMode(QLineEdit.EchoMode.Normal if on else QLineEdit.EchoMode.Password)
+        show_btn.setText("Hide" if on else "Show")
 
     def use_phrase() -> None:
         text = phrase.text().strip()
@@ -245,7 +260,6 @@ def add_logbook_group(outer, values: dict, getters: dict, hint, service=None,
         if why:
             paint_phrase(why[:1].upper() + why[1:] + ".")
             return
-        phrase.clear()
         if service is not None:
             service.set_passphrase(text)
         paint_phrase()
@@ -262,7 +276,8 @@ def add_logbook_group(outer, values: dict, getters: dict, hint, service=None,
         paint_phrase()
         refresh()
 
-    phrase.textChanged.connect(lambda _text: use_btn.setEnabled(bool(phrase.text().strip())))
+    phrase.textChanged.connect(lambda _text: paint_use())
+    show_btn.toggled.connect(show_phrase)
     phrase.returnPressed.connect(use_phrase)
     use_btn.clicked.connect(use_phrase)
     forget_btn.clicked.connect(forget_phrase)
