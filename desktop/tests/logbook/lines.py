@@ -7,6 +7,16 @@ T = "[Team_CoreGameplayFeatures]"
 LOGIN = ("<2026-12-12T20:20:55.934Z> [Notice] <Legacy login response> [CIG-net] User Login "
          "Success - Handle[Pilot] - Time[186009318] ")
 
+# 5.0 (LIVE, 2026-12-19): the login line above is gone; the name comes
+# with the character list and with the hub sign-in. Ids are invented.
+LOGIN_50 = ("<2026-12-19T08:23:55.169Z> [Notice] <AccountLoginCharacterStatus_Character> "
+            "Character: createdAt 1797613495482 - updatedAt 1797613495952 - geid 200000000001 "
+            "- accountId 1000001 - name Pilot - state STATE_CURRENT [Team_GameServices][Login]")
+HUB_AUTH = ("<2026-12-19T08:23:57.372Z> [Notice] <CHubClient> [HubAuth] Authentication "
+            "{success} : name[Pilot] [Team_GameServices][Login]")
+HUB_OTHER = ("<2026-12-19T08:23:57.051Z> [Notice] <CHubClient> connected - status[0] "
+             "[Team_GameServices][Login]")
+
 ARRIVE = ("<2026-11-03T18:39:37.772Z> [Notice] <Update Inventory Location> Player [Pilot] is "
           "changing location. Landing [0] -> [4005457614]. Location [0] -> [4005457614]. "
           f"Pending [0] {T}[Inventory]")

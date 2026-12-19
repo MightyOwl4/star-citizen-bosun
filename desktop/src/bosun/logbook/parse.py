@@ -71,6 +71,11 @@ LIVE_ENVIRONMENT = "PUB"
 _CONT = re.compile(r"^<\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z> ([\d,]+) aUEC\s*$")
 
 _LOGIN = re.compile(r"User Login Success - Handle\[([^\]]+)\]")
+# 5.0 dropped that line. The name is now in the character list the login
+# service sends (the current character's line) and in the hub sign-in's
+# answer; either is enough, and only the name is taken from them.
+_CHARACTER = re.compile(r"^Character: .* - name (\S+) - state STATE_CURRENT\b")
+_HUB_AUTH = re.compile(r"^\[HubAuth\] Authentication \{success\} : name\[([^\]]+)\]")
 _LOCATION = re.compile(
     r"^Player \[([^\]]+)\] is changing location\. Landing \[(\d+)\] -> \[(\d+)\]\.")
 _REQ_INVENTORY = re.compile(
@@ -301,6 +306,18 @@ class LogParser:
             self.handle = m.group(1)
         return []
 
+    def _character(self, at: str, rest: str) -> list[Event]:
+        m = _CHARACTER.match(rest)
+        if m:
+            self.handle = m.group(1)
+        return []
+
+    def _hub_auth(self, at: str, rest: str) -> list[Event]:
+        m = _HUB_AUTH.match(rest)
+        if m:
+            self.handle = m.group(1)
+        return []
+
     def _code(self, number: int) -> str:
         return self.codes.get(number) or f"#{number}"
 
@@ -512,6 +529,8 @@ class LogParser:
 # tag (the part after `::`, if any) → handler. THE allow-list.
 _HANDLERS = {
     "Legacy login response": LogParser._login,
+    "AccountLoginCharacterStatus_Character": LogParser._character,
+    "CHubClient": LogParser._hub_auth,
     "Update Inventory Location": LogParser._location,
     "RequestLocationInventory": LogParser._request_inventory,
     "FillUnstowRequest": LogParser._unstow,

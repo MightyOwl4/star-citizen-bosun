@@ -392,3 +392,21 @@ def test_a_universe_named_late_stops_the_log_from_there() -> None:
     p.last_at = "2026-12-18T14:00:00.000Z"
     out += p.settle() + p.end_session()
     assert [e.kind for e in out] == ["session", "location"]
+
+
+def test_the_name_is_learned_from_the_lines_5_0_writes() -> None:
+    # 5.0 has no "User Login Success" line: without the name every
+    # location line is somebody else's and the logbook stays where it was
+    for login in (L.LOGIN_50, L.HUB_AUTH):
+        p = LogParser(SEED_CODES)
+        assert wanted(login.encode()) and p.feed(login) == []
+        assert p.handle == "Pilot"
+        (e,) = p.feed(L.ARRIVE)
+        assert e.kind == "location" and e.payload["phase"] == "arrived"
+    # the hub's other lines say nothing, and nothing but the name is kept
+    p = LogParser(SEED_CODES)
+    assert p.feed(L.HUB_OTHER) == [] and p.handle is None
+    assert p.feed(L.ARRIVE) == []
+    # a character that is not the current one is not the player
+    p = LogParser(SEED_CODES)
+    assert p.feed(L.LOGIN_50.replace("STATE_CURRENT", "STATE_ARCHIVED")) == [] and p.handle is None
