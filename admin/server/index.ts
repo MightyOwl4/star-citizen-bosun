@@ -10,6 +10,7 @@
  * lazily.
  */
 import express from 'express';
+import { rateLimit } from 'express-rate-limit';
 import pg from 'pg';
 
 type Env = 'prod' | 'dev';
@@ -59,6 +60,20 @@ async function db(): Promise<Db> {
 
 const app = express();
 app.use(express.json());
+
+// Every route here ends in a database query with the owner's
+// credentials. The console is one person on one machine, so the limit
+// is far above any real use; it is there so that a page or a script
+// gone wrong on this machine cannot hammer production through it.
+app.use(
+  rateLimit({
+    windowMs: 60_000,
+    limit: 300,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: { error: 'too many requests to the admin api — wait a minute' },
+  }),
+);
 
 // ---- the two guards a no-auth local API still needs (038 H2/M6) ----
 // A browser resolves *.localhost to loopback, so while the stack is up
