@@ -26,6 +26,7 @@ import { UexMark } from '@/components/UexMark/UexMark';
 import { PageHelp } from '@/components/PageHelp/PageHelp';
 import { TierTable, type TierTableRow } from '@/components/TierTable/TierTable';
 import { BoxesStrip } from '@/components/EditHoldingsDialog/BoxGlyphs';
+import { HandleNote } from '@/components/HandleNote/HandleNote';
 import { useHoldingBoxes } from '@/lib/api/boxes';
 import { useItems, useMaterials } from '@/lib/api/crafting';
 import { aggregateCraftingMaterials, useAllQualityTiers, useHoldings } from '@/lib/api/materials';
@@ -465,6 +466,11 @@ function ShareDialog({
             Discord contact on the page{discord ? ` — @${discord.name}` : ''}
           </label>
         )}
+        <p className={styles.hint}>
+          <HandleNote
+            lead={withDiscord ? 'The page names your Discord contact. Without it, it names your handle,' : 'The page names its owner: your handle,'}
+          />
+        </p>
 
         {share !== null && (
           <div className={styles.linkRow}>

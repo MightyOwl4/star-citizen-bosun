@@ -33,10 +33,11 @@ organisations, 3 lens share links and 3 ship share links.
 
 ## Status of the fixes
 
-Written and tested on 2026-12-18, in the working tree only: **not
-committed, and not applied to either hosted database.** Until
-migrations 00117 and 00118 are on production, every database finding
-below is still open there.
+Migrations 00117 and 00118 were committed and applied to the dev and
+production databases on 2026-12-19, and checked there from the
+catalogue. The web changes reach players with the next web release;
+until then the site that is live is the old one. "Done" below means
+written and tested, not yet released, unless it says otherwise.
 
 | Finding | Fixed by | State |
 |---|---|---|
@@ -45,9 +46,21 @@ below is still open there.
 | F-23, F-26, F-27 | 00117 | done, tested |
 | F-24 | 00117: three caps become triggers; share links and rules lose the update that moved them; pool and wishlist caps fire on a move | done, tested |
 | F-28 | 00117 covers one item: an org owner can no longer re-sign a share link | rest open |
-| F-10 | migration 00118 and the web app: a handle is chosen, not taken from the sign-in (owner's decision, 2026-12-18: ask, and suggest the in-game name or a nickname). Only Discord's name is taken at sign-up; the accounts whose handle is their Google name are asked at the next visit and keep it until they answer; share pages name no owner until the handle is chosen; a handle is readable by its owner and org-mates only; Settings has a handle field | done, tested; the share dialog does not yet say which name will show, and the desktop window still shows the sign-in's name |
-| F-18 | web: stats are shape-checked where they are read (org pool rows, the public share page) | error boundary and database check open |
-| F-34 | root ignore rules for `.env*`, keys, certificates, `.dev.vars`, `harbor.env` | rest open |
+| F-10 | migration 00118 and the web app: a handle is chosen, not taken from the sign-in (owner's decision, 2026-12-18: ask, and suggest the in-game name or a nickname). Only Discord's name is taken at sign-up; the accounts whose handle is their Google name are asked at the next visit and keep it until they answer; share pages name no owner until the handle is chosen; a handle is readable by its owner and org-mates only; Settings has a handle field | done, tested, on production; the share dialogs and the invite page say which name will show; the desktop window still shows the sign-in's name |
+| F-18 | web: stats are shape-checked where they are read (org pool rows, the public share page); a quiet boundary around each app-level worker and one around the routed page, so a crash keeps the header; migration 00119 refuses malformed stats on the way in | done, tested; the lock-out itself was never reproduced in a browser |
+| F-17 | the third image host and the dev project are on the policy's lists | enforcing open: its own release, after a browser pass on a preview |
+| F-19 | Sentry keeps an allow-list of the SDK's defaults (the session ping is out — confirmed in the installed SDK, 11.23.0: `integrations: []` leaves every default on); paths leave as route patterns; referrer and navigation crumbs scrubbed | done, tested |
+| F-20 | a token fragment is removed before the sign-in client reads the address; copied links and the sign-in return address carry no fragment | done, tested |
+| F-21 | "New link" on the SCMDB page replaces the token | done; the token is still stored as plain text and travels in the path |
+| F-29, F-30 | both release workflows refuse a tag that is not `X.Y.Z`-shaped or not on `main`; the web release is two jobs in two environments (migrate: the owner connection and npm with `--ignore-scripts`; promote: the deploy key, git and jq only); the desktop release has its own environment and locked dependencies | written, linted; unproven until the next release. The secrets are still repository secrets: moving them into the environments is the owner's (`docs/github-rulesets.md`) |
+| F-31 | the box follows only a `web-X.Y.Z` tag that is on `origin/main`, and drops tags deleted on GitHub | done, tested on a throw-away clone; reaches the box with the next web release |
+| F-32 | each dev container mounts its own package and what it imports; `.git` and other packages' secrets are in none; secrets files inside a mounted package read as empty; the proxy answers for the admin host to the machine only (a separate network alone did not stop the web container: it could ask the proxy); loopback ports | done, running locally and checked there. The secrets files still sit in the tree |
+| F-33 | `.github/CODEOWNERS` | binds once the `main` ruleset requires a code-owner review |
+| F-34 | root ignore rules for `.env*`, keys, certificates, `.dev.vars`, `harbor.env`; `SECURITY.md`; MCP tools cap their arguments and answer a failure with one fixed sentence (live after the next `wrangler deploy`); `refresh-crafting.ps1` removed (it was not registered as a task on this machine) | rest open |
+| F-36 | Tesseract is found and started by its full path; the working folder and the exe's folder are never searched | done, tested in the container; not yet run on Windows |
+| F-37 | every grab passes one foreground test; with no panel found the helper is not asked; an idle collecting session ends; captures have an age limit (asked once before anything is deleted) and a delete button | done, tested in the container; not yet run on Windows. A cloud reader set by hand still gets the whole frame |
+| F-38 | Tesseract runs below normal priority on one thread, RapidOCR on two; the settings broadcast is gone (the setting now takes a Windows sign-out to be seen) | the in-process OCR worker's priority is open |
+| F-39 | DSK-4, -5, -6, -8, -9 (proxy), -10, -11 (but the exclusive bind), -12 | done, tested in the container; DSK-7, -13, -14, -15 open |
 | everything else | — | open; see `specs/shared/066-one-point-oh/plan.md` |
 
 Tests: `tools/data-sync/tests/audit-066.test.ts` (15 cases; the eleven
@@ -385,6 +398,25 @@ Smaller (WEB-10): the UEX key and a fresh connection token stay in the query lib
 - Any local program listening on the telemetry port while the game is closed can feed balances (DSK-13).
 - Dropped files are decoded by content, not by suffix (DSK-14).
 - A player-named chat channel might forge a "ship boarded" row; needs an in-game test (DSK-15).
+
+---
+
+### The run on Windows the desktop fixes still need
+
+The fixes for F-36 to F-39 were written and tested in the Linux test
+container. `app.py`'s wiring is exercised by no test. Before a desktop
+release, with the game running:
+
+1. Packaged exe: Tesseract is found in `Program Files\Tesseract-OCR`; a `tesseract.exe` beside `bosun.exe` is ignored; no console window flashes; Task Manager shows it below normal priority.
+2. Read time of a refinery scan with RapidOCR on two threads.
+3. The foreground test with the hotkey, the snapshot key, dwell and hold-sweep: borderless and fullscreen, and after clicking Bosun's own collect window or a confirm dialog (the game is then not in front until clicked).
+4. A collecting session left alone ends after five minutes and lands in the review.
+5. The captures age question at first start, all three answers; Settings → Delete captures.
+6. Sign-in through both providers; an `auth.json` from before this change still counts as signed in (worst case: one forced sign-in).
+7. Sign-out ends the session on the server while the web app stays signed in.
+8. Logbook "Turn off" stops reading and sending without a restart.
+9. `bosun.log` after a session: no request addresses, no account id, no Windows user name.
+10. A PTU session leaves nothing in the logbook; a LIVE one after it does.
 
 ---
 

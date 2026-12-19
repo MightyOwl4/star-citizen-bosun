@@ -11,6 +11,7 @@ import { useSearchParams } from 'react-router';
 import type { SharedLensPayload } from '@/lib/api/lensShare';
 import { fuzzyScore, WORD_START_SCORE } from '@/lib/fuzzy';
 import { formatQty } from '@/lib/quantity';
+import { pageLink } from '@/lib/pageLink';
 import { SET_TYPE, stashTypeOf, statsText } from '@/lib/stashLens';
 import type { ItemRow } from '@/types/crafting';
 import styles from './SharedLensPage.module.scss';
@@ -116,7 +117,7 @@ export function SharedStashList({ rows, items }: { rows: PayloadRow[]; items: It
       },
       { replace: true },
     );
-    const url = new URL(window.location.href);
+    const url = new URL(pageLink());
     url.searchParams.set('item', l.row.subject_uuid);
     if (l.row.quality === null) url.searchParams.delete('q');
     else url.searchParams.set('q', String(l.row.quality));

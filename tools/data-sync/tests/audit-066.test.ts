@@ -337,6 +337,43 @@ it('F-10: a Discord sign-up arrives with its nickname; any other arrives unnamed
   await pool.query(`delete from auth.users where id in ($1, $2)`, [D, G]);
 });
 
+it('F-18: pool stats have a form — what the web app could not have written is refused', async () => {
+  const ok = async (v: unknown) =>
+    (await pool.query(`select shared_stats_ok($1::jsonb) as ok`, [JSON.stringify(v)])).rows[0].ok as boolean;
+  const line = { name: 'Damage', pct: '+18.8%' };
+  for (const good of [
+    {},
+    { prime: null, lines: [] },
+    { prime: line, lines: [line, line] },
+    { prime: null, lines: [], set: { name: 'Kit', pieces: [{ item_uuid: 'u-1', quality: 812, stats: { prime: line, lines: [] } }, { item_uuid: 'u-2', quality: null }] } },
+  ]) {
+    expect(await ok(good), JSON.stringify(good)).toBe(true);
+  }
+  for (const bad of [
+    [],
+    'text',
+    { lines: 'x' },
+    { lines: [{ name: 'Damage' }] },
+    { prime: { name: 1, pct: '+1%' } },
+    { prime: line, lines: [], extra: true },
+    { set: { name: 'Kit' } },
+    { set: { name: 'Kit', pieces: [{ quality: 1 }] } },
+    { set: { name: 'Kit', pieces: [{ item_uuid: 'u', quality: 'high' }] } },
+    // a set inside a piece
+    { set: { name: 'Kit', pieces: [{ item_uuid: 'u', stats: { set: { name: 'Inner', pieces: [] } } }] } },
+  ]) {
+    expect(await ok(bad), JSON.stringify(bad)).toBe(false);
+  }
+  // signed-in members run it through the constraint; visitors have no use for it
+  const exec = (await pool.query(
+    `select has_function_privilege('authenticated', 'shared_stats_ok(jsonb, int)', 'execute') as a,
+            has_function_privilege('anon', 'shared_stats_ok(jsonb, int)', 'execute') as n`,
+  )).rows[0];
+  expect(exec).toEqual({ a: true, n: false });
+  const c = (await pool.query(`select convalidated from pg_constraint where conname = 'org_contributions_stats_well_formed'`)).rows;
+  expect(c).toEqual([{ convalidated: true }]);
+});
+
 it('F-07, F-08, F-09: an account with everything deletes whole, and leaves no trail', async () => {
   // Dave: stock, a preset with an open wish on it, a lens with a link,
   // a trade, a connection, and an org that outlives him with an entry

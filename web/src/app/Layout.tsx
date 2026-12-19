@@ -5,6 +5,7 @@ import { rememberSection } from '@/lib/sectionMemory';
 import { AuthMenu } from '@/components/AuthMenu/AuthMenu';
 import { useAuth } from '@/lib/auth';
 import { AnvilIcon, BackpackIcon, OrgIcon, ScalesIcon, ShipIcon, StarIcon, StorageIcon } from '@/components/Icons/Icons';
+import { RouteBoundary } from '@/app/boundaries';
 import { OrgNoticeBadge } from '@/app/OrgNoticeBadge';
 import { Logo } from '@/components/Logo/Logo';
 import { LogbookChip } from '@/components/LogbookChip/LogbookChip';
@@ -112,7 +113,9 @@ export function Layout() {
       <UpdateBanner />
       <PatchBanner />
       <main className={styles.main}>
-        <Outlet />
+        <RouteBoundary>
+          <Outlet />
+        </RouteBoundary>
       </main>
       <PatchWatch />
       <footer className={styles.footer}>

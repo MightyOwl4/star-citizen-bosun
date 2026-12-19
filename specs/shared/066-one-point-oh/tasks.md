@@ -4,7 +4,7 @@ Stage A of `plan.md` (closing the audit's findings). Stages B to E get
 their tasks when A is through and the open questions are answered.
 F-numbers are from `docs/security-audit-2026-12-18.md`.
 
-## Done in the working tree (2026-12-18) — to commit and apply
+## Done, committed (d75bf49) and applied to dev and production (2026-12-19)
 
 - [x] T01 Migration `00117_audit_fixes.sql`: account deletion order,
       nullable `org_wishlist.created_by`, orphaned `holding_changes`
@@ -28,55 +28,86 @@ F-numbers are from `docs/security-audit-2026-12-18.md`.
       trigger, the two share functions; four more cases in
       `audit-066.test.ts`. Web: `lib/handle`, `lib/api/profile`,
       `components/HandlePrompt`, the Settings field, the menu; tests.
-- [ ] T07 Commit the above together with the research note, this spec
-      folder and the audit document. **Owner's go.**
-- [ ] T08 Apply 00117 and 00118 to dev and to production, record them
-      in `_migrations`, verify with the catalogue queries of the audit.
-      **Follows T07.**
+- [x] T07 Committed together with the research note, this spec folder
+      and the audit document.
+- [x] T08 00117 and 00118 applied to dev and to production, recorded
+      in `_migrations`, verified from the catalogue: the new rules and
+      triggers are there, five production handles wait to be chosen, no
+      orphaned `holding_changes`, the three public functions unchanged.
 - [ ] T09 A web release carrying the handle prompt and the stats check.
       **Owner's request.** 00118 may be applied before it: the web app
       that is live keeps working, and its users are simply not asked yet.
 
 ## Next, no decision needed
 
-- [ ] T10 Web: silent error boundary around the app-level sync
-      components; route-level boundaries (F-18, second half).
-- [ ] T11 Database: shape check on `org_contributions.stats` (F-18).
-- [ ] T12 Web: Sentry integration list, route pattern as the tag,
-      breadcrumb and Referer scrub, no slug in invariant reports (F-19).
-- [ ] T13 Web: strip a token fragment at start-up; copied links from
-      origin, path and query (F-20).
-- [ ] T14 Web: "new link" for the SCMDB sink (F-21).
-- [ ] T15 Web: content policy with the third image host, then enforced,
-      as its own release (F-17).
-- [ ] T16 Desktop: Tesseract by full path (F-36).
-- [ ] T17 Desktop: capture only with the game in front; no whole frame
-      to the helper; idle collecting ends; capture age limit and delete
-      button (F-37).
-- [ ] T18 Desktop: OCR priority and thread cap; drop the settings
-      broadcast (F-38).
-- [ ] T19 Desktop: "live universe only" holds events until the
-      environment is known; test fed in the real line order (F-39,
-      DSK-12). Completes the change already waiting uncommitted.
-- [ ] T20 Desktop: log hygiene, token binding, server-side sign-out,
-      logbook off at once, helper client without the system proxy, plain
-      text labels, sign-in listener details (F-39).
-- [ ] T21 Workflows: ancestry check, migrate and push as two jobs,
-      `--ignore-scripts`, tag pattern, desktop release environment,
-      `uv run --locked` (F-29, F-30).
-- [ ] T22 `harbor-update.sh`: tag on `origin/main`, prune tags (F-31);
-      the change on the box goes to the owner as commands.
-- [ ] T23 Compose mounts narrowed, admin on its own network, loopback
-      ports; secrets out of the tree (F-32).
-- [ ] T24 `CODEOWNERS`, `SECURITY.md`, MCP Worker length caps and
-      generic errors, `refresh-crafting.ps1` removed (F-33, F-34).
+- [x] T10 Web: `app/boundaries` — a quiet boundary around each
+      app-level worker, and one around the routed page inside the layout
+      (F-18, second half).
+- [x] T11 Migration `00119_pool_stats_form.sql`: `shared_stats_ok` and
+      the constraint on `org_contributions.stats` (F-18). To apply after
+      the commit.
+- [x] T12 Web: Sentry keeps an allow-list of the SDK's defaults (no
+      session ping), paths leave as route patterns, the referrer and
+      navigation crumbs are scrubbed (F-19). No report call carried a
+      slug.
+- [x] T13 Web: `lib/pageLink` — a token fragment is taken out before
+      the sign-in client reads the address; copied links and the sign-in
+      return address are origin, path and query (F-20).
+- [x] T14 Web: "New link" on the SCMDB page (F-21).
+- [ ] T15 Web: content policy (F-17). Done: the third image host and
+      the dev project are on the list. Open: enforcing it, as its own
+      release, after a pass in a browser on a preview build — a report
+      address is not an option, the browser would send the page address
+      with its slug.
+- [x] T16 Desktop: Tesseract is found and started by full path, never
+      from the working folder or the exe's folder (F-36). Tests pass in
+      the container; **not yet run on Windows.**
+- [x] T17 Desktop: every grab goes through one foreground test
+      (`capture/game_window`); no panel, no helper call; a collecting
+      session ends after five idle minutes; captures get an age limit
+      (30 days, asked once before anything is deleted) and Settings a
+      delete button (F-37). **Not yet run on Windows.**
+- [ ] T18 Desktop (F-38). Done: Tesseract runs below normal priority
+      on one thread; RapidOCR is capped at two threads; the settings
+      broadcast is gone. Open: the in-process OCR worker's priority — it
+      shares the interpreter lock with the keyboard hook, so the clean
+      form is OCR in its own low-priority child process, a change of its
+      own size. The thread cap's cost in read time needs measuring on
+      the real machine.
+- [x] T19 Desktop: "live universe only" holds events until the log
+      names its universe; tests feed the real line order, confirmed
+      against the logs on this machine (F-39, DSK-12).
+- [x] T20 Desktop: log hygiene, tokens bound to their server and https
+      only, server-side sign-out, logbook off at once, helper client
+      without the system proxy, plain text labels, sign-in listener on
+      both loopback addresses (F-39). Left: exclusive port bind, a
+      warning for a helper endpoint that is not on this machine, and
+      DSK-7, -13, -14, -15.
+- [ ] T20a Desktop: one run on Windows with the game — the list is in
+      the audit document, section 6. Nothing above is released before it.
+- [x] T21 Workflows: tag name and ancestry checks, migrate and promote
+      as two jobs in two environments, `--ignore-scripts`, the desktop
+      release environment, locked uv (F-29, F-30). **Unproven until the
+      next release runs them.**
+- [x] T22 `harbor-update.sh`: only a `web-X.Y.Z` tag on `origin/main`,
+      tags pruned (F-31). Reaches the box with the next web release;
+      nothing to run there.
+- [ ] T23 Compose (F-32). Done and running locally: each service mounts
+      its own package and what it imports, never `.git`; secrets files
+      inside a mounted package read as empty; the proxy answers for the
+      admin host to this machine only; loopback ports. Open, the
+      owner's: the secrets files themselves still sit in the tree.
+- [x] T24 `CODEOWNERS`, `SECURITY.md`, MCP argument caps and one fixed
+      failure sentence, `refresh-crafting.ps1` removed (F-33, F-34). The
+      MCP change is live after the owner's next `wrangler deploy`.
 
 ## Waits for the owner
 
 - [ ] T30 Production sign-in settings: site URL and the localhost entry
       (F-16). A settings change on production.
-- [ ] T31 Handles, the rest: the share dialog and the org join say which
-      name will be shown; the desktop window shows the handle.
+- [ ] T31 Handles, the rest. Done: the ship share dialog, the lens share
+      section and the invite page say which name will be shown. Open:
+      the desktop window shows the handle.
 - [ ] T32 Privacy page, delete dialog, Capture page wording (F-12 to
       F-14) — after questions 3, 4 and 5.
 - [ ] T33 `sec.env`: renew what is still valid, remove the file (F-35).

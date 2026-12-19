@@ -21,6 +21,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
 }
 import { LensShareSync } from '@/app/LensShareSync';
 import { TimezoneSync } from '@/app/TimezoneSync';
+import { Background } from '@/app/boundaries';
 import { HandlePrompt } from '@/components/HandlePrompt/HandlePrompt';
 import { OrgContributionSync } from '@/app/OrgContributionSync';
 import { OrgLensShareSync } from '@/app/OrgLensShareSync';
@@ -78,20 +79,22 @@ export function App() {
   }, []);
   return (
     <>
+      {/* each app-level worker sits in its own quiet boundary: one that
+          throws stops alone, and the pages carry on (066, F-18) */}
       {/* signed in, the client keeps LIVE lens share links fresh —
           the engine is TS-only, so the owner's session is the one
           place a live payload can be computed (00065) */}
-      {session && <LensShareSync key={`sync-${userId}`} />}
+      {session && <Background key={`sync-${userId}`}><LensShareSync /></Background>}
       {/* …and the org pools their attached lenses feed (022, 00069) */}
-      {session && <OrgContributionSync key={`orgsync-${userId}`} />}
+      {session && <Background key={`orgsync-${userId}`}><OrgContributionSync /></Background>}
       {/* …and, as an org owner, the org lenses' live links (00072) */}
-      {session && <OrgLensShareSync key={`orglenssync-${userId}`} />}
-      {session && <UexFeedSync key={`uexsync-${userId}`} />}
+      {session && <Background key={`orglenssync-${userId}`}><OrgLensShareSync /></Background>}
+      {session && <Background key={`uexsync-${userId}`}><UexFeedSync /></Background>}
       {/* 060: the browser's time zone, kept for the logbook's days */}
-      {session && <TimezoneSync key={`tz-${userId}`} />}
+      {session && <Background key={`tz-${userId}`}><TimezoneSync /></Background>}
       {/* 066: a handle nobody chose (a real name from the sign-in, or
           none at all) is asked for once, before it is shown to anyone */}
-      {session && <HandlePrompt key={`handle-${userId}`} />}
+      {session && <Background key={`handle-${userId}`}><HandlePrompt /></Background>}
     <Routes key={userId}>
       <Route element={<Layout />}>
         <Route path="/" element={<HomePage />} />

@@ -21,6 +21,7 @@ import { BoxGlyph } from '@/components/EditHoldingsDialog/BoxGlyphs';
 import { Loading } from '@/components/Loading/Loading';
 import { TierTable } from '@/components/TierTable/TierTable';
 import { useItems, useMaterials } from '@/lib/api/crafting';
+import { pageLink } from '@/lib/pageLink';
 import { useSharedLens } from '@/lib/api/lensShare';
 import {
   aggregateCraftingMaterials,
@@ -461,7 +462,7 @@ function SharedBoxesDialog({
     window.setTimeout(() => setCopied(false), 1600);
   };
   const copyLink = async () => {
-    await navigator.clipboard.writeText(window.location.href);
+    await navigator.clipboard.writeText(pageLink());
     setLinkCopied(true);
     window.setTimeout(() => setLinkCopied(false), 1600);
   };

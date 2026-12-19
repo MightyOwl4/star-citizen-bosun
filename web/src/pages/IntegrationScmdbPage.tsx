@@ -11,6 +11,7 @@ import {
   sinkUrl,
   useDisableScmdb,
   useEnableScmdb,
+  useRenewScmdbLink,
   useIntegration,
 } from '@/lib/api/integrations';
 import styles from './IntegrationScmdbPage.module.scss';
@@ -20,6 +21,8 @@ export function IntegrationScmdbPage() {
   const { data: flags } = useBlueprintFlags();
   const enable = useEnableScmdb();
   const disable = useDisableScmdb();
+  const renew = useRenewScmdbLink();
+  const [confirmingRenew, setConfirmingRenew] = useState(false);
   const [confirmingEnable, setConfirmingEnable] = useState(false);
   const [confirmingDisable, setConfirmingDisable] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -120,6 +123,30 @@ export function IntegrationScmdbPage() {
                 {copied ? 'Copied ✓' : 'Copy'}
               </button>
             </div>
+            {!confirmingRenew ? (
+              <p>
+                Pasted it somewhere it should not be?{' '}
+                <button className={styles.ghostBtn} onClick={() => setConfirmingRenew(true)}>
+                  New link
+                </button>
+              </p>
+            ) : (
+              <p>
+                The present link stops working at once, and SCMDB keeps sending to it until you
+                paste the new one there (Step 2).{' '}
+                <button
+                  className={styles.primaryBtn}
+                  disabled={renew.isPending}
+                  onClick={() => renew.mutate(undefined, { onSuccess: () => setConfirmingRenew(false) })}
+                >
+                  {renew.isPending ? 'Making…' : 'Make a new link'}
+                </button>{' '}
+                <button className={styles.ghostBtn} onClick={() => setConfirmingRenew(false)}>
+                  Keep this one
+                </button>
+              </p>
+            )}
+            {renew.isError && <p className={styles.error}>{renew.error.message}</p>}
           </section>
 
           <section className={styles.card}>

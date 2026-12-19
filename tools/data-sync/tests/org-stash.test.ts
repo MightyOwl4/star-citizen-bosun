@@ -108,6 +108,10 @@ it('a pool row is written only under the lens of its own shelf', async () => {
   await expect(
     pool.query(`update org_contributions set stats = $2 where org_id = $1`, [orgId, JSON.stringify({ pad: 'x'.repeat(3000) })]),
   ).rejects.toThrow(/org_contributions_stats_shape/);
+  // …and have a form (00119): a member's client writes them, every other member's reads them
+  await expect(
+    asUser(BOB, (q) => q(`update org_contributions set stats = $2 where org_id = $1`, [orgId, JSON.stringify({ lines: 'x' })])),
+  ).rejects.toThrow(/org_contributions_stats_well_formed/);
 });
 
 it('detach by kind wipes that shelf only; without a kind, both', async () => {
