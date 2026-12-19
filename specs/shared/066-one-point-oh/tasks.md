@@ -244,11 +244,15 @@ promises and is not yet true or not yet built:
   questions 3 to 5): seller names are kept as UEX shows them; the
   terms step at sign-in with its two paths, once the parent's yes
   and "no age stored" are settled.
-- [ ] T45 The checks: a test per promise that can be tested — no
-  analytics or advertising dependency in the web app, no call that
-  sends input or opens the game's process in the desktop app, the
-  telemetry stream never commanded, no account with more rights than
-  another — each named in the file's "Checks" section.
+- [x] T45 The checks (2026-12-19): a test per promise that can be
+  tested, each named in the file's "Checks" section, with what no
+  test can hold said beside them. New: the desktop app's code is
+  read as code (comments may name what is forbidden) for calls that
+  send input, open another process or touch its memory, and for
+  packages made for that; the web app's packages are a closed,
+  reviewed list, the page loads nothing from another site and no
+  file names a tracker, advertiser or payment service; an account
+  carries no mark of rank. With the two telemetry guards of T49.
 - [ ] T46 The guide for running Bosun yourself (locally through the
   Docker setup), linked from the operator section.
 - [ ] T47 "Check Bosun without being a developer": a prompt for any

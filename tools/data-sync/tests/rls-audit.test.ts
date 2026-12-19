@@ -386,4 +386,27 @@ describe('RLS audit', () => {
       client.release();
     }
   });
+
+  // COMMITMENT.md, "Your data", point 7: no account has more rights
+  // than another — there is no administrator account. What an account
+  // may do follows from what it owns and which organisations it is
+  // in, never from a mark on the account itself.
+  it('an account carries nothing that could give it more rights than another', async () => {
+    const cols = await pool.query(
+      `select column_name from information_schema.columns
+        where table_schema = 'public' and table_name = 'users' order by ordinal_position`,
+    );
+    // a new column on the account is a conscious review, like the whitelists above
+    expect(cols.rows.map((r) => r.column_name)).toEqual(['id', 'handle', 'created_at', 'handle_chosen']);
+    const marked = await pool.query(
+      `select table_name || '.' || column_name as name from information_schema.columns
+        where table_schema = 'public'
+          and (column_name ~* '(admin|moderator|staff|superuser|privilege)'
+            or table_name ~* '(admin|moderator|staff|superuser)')
+       union all
+       select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+        where n.nspname = 'public' and p.proname ~* '(admin|moderator|staff|superuser)'`,
+    );
+    expect(marked.rows.map((r) => r.name)).toEqual([]);
+  });
 });
