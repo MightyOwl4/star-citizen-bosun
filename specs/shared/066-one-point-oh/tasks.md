@@ -193,9 +193,12 @@ F-numbers are from `docs/security-audit-2026-12-18.md`.
     repository, which is private now. The Capture page keeps the
     download paused (`lib/maintenance`, `downloadsPaused`) until 1.0
     gives it a public home (stage D).
-- [ ] T38 After the move: the readme — about, the commitment in short
-  with a link, the desktop app and what to expect of it, how to check
-  Bosun without being a developer, the note on old commit ids.
+- [x] T38 After the move: the readme — logo and badges, about, the
+  commitment in short with a link, the desktop app and what to expect
+  of it (the owner's own account of using it), "Downloading an
+  executable from a stranger" leading to the AI check, a developers'
+  section with the local stack, the note on old commit ids
+  (2026-12-19, written with the owner).
 
 ## The commitment
 
@@ -226,10 +229,20 @@ promises and is not yet true or not yet built:
   Docker setup), linked from the operator section.
 - [ ] T47 "Check Bosun without being a developer": a prompt for any
   AI assistant under `docs/`, the readme section that leads to it,
-  and a short explanation in the web app.
+  and a short explanation in the web app. Written 2026-12-19:
+  `docs/check-bosun-with-an-ai.md` (the check is pinned to a version:
+  the tag of the installed app, and the file matched by its SHA-256)
+  and the readme section. **Open:** the explanation in the web app.
+  The 1.0 desktop release must be tagged here with its bare version
+  number and publish its `.sha256`, or the check has nothing to read.
 - [ ] T48 With 1.0: the draft mark comes off, the history gets its
   first date.
 - [ ] T39 On going public, before announcing: `docs/github-rulesets.md`
   sections 1 to 4 (tag rule, branch rules, environment reviewers,
   secrets behind environments). GitHub refuses them on a private
-  repository on the free plan.
+  repository on the free plan. The same day: add
+  `github/codeql-action/*@*` to the Actions allow-list, see the first
+  `codeql` run through (`.github/workflows/codeql.yml` skips itself
+  while the repository is private), and add its badge and a
+  latest-release badge to the readme. More scanners (OpenSSF
+  Scorecard, SonarQube Cloud) may follow.
