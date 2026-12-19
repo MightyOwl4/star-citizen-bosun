@@ -26,8 +26,12 @@ jobs:
     permissions:
       id-token: write
       contents: read
-    # green no-op until the AWS side is configured (prices.yml precedent)
-    if: ${{ vars.BACKUP_ROLE_ARN != '' }}
+    # green no-op until the AWS side is configured (prices.yml precedent).
+    # The region is the switch: it is the one backup setting that is a
+    # plain variable. The role and the bucket are SECRETS, not because
+    # they open anything (the role's trust rule does that) but because
+    # run logs are public and a secret is masked in them.
+    if: ${{ vars.BACKUP_AWS_REGION != '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -49,13 +53,13 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends postgresql-client-17
       - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
-          role-to-assume: ${{ vars.BACKUP_ROLE_ARN }}
+          role-to-assume: ${{ secrets.BACKUP_ROLE_ARN }}
           aws-region: ${{ vars.BACKUP_AWS_REGION }}
       - name: Dump and upload
         env:
           DATABASE_URL: ${{ secrets[matrix.url_secret] }}
           ENV_NAME: ${{ matrix.env_name }}
-          BUCKET: ${{ vars.BACKUP_BUCKET }}
+          BUCKET: ${{ secrets.BACKUP_BUCKET }}
         run: |
           set -euo pipefail
           if [[ -z "$DATABASE_URL" ]]; then

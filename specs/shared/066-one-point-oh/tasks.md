@@ -101,7 +101,9 @@ F-numbers are from `docs/security-audit-2026-12-18.md`.
       owner's: the secrets files themselves still sit in the tree.
 - [x] T24 `CODEOWNERS`, `SECURITY.md`, MCP argument caps and one fixed
       failure sentence, `refresh-crafting.ps1` removed (F-33, F-34). The
-      MCP change is live after the owner's next `wrangler deploy`.
+      MCP change is live: deployed 2026-12-19 on the owner's
+      request (107 tests, the runbook's smoke, an oversized argument is
+      refused).
 
 ## Waits for the owner
 
@@ -237,6 +239,16 @@ promises and is not yet true or not yet built:
   number and publish its `.sha256`, or the check has nothing to read.
 - [ ] T48 With 1.0: the draft mark comes off, the history gets its
   first date.
+- [x] T39a Before going public (2026-12-19, the owner moved the day
+  forward: public before 1.0, the readme and the draft mark say where
+  things stand). The SCMDB sink of 2026-11-07 is deployed on dev and
+  prod (version 3; it had never been deployed, and the audit of
+  November describes what the old one lacked). The catalogue server
+  is deployed. The backup's role and bucket are secrets, so run logs
+  mask them. `github/codeql-action/*@*` is on the Actions allow-list.
+  Checked: only the project's and GitHub's identities on the three
+  branches, no secret file tracked or in history, no workflow trigger
+  that hands secrets to a fork, a read-only default workflow token.
 - [ ] T39 On going public, before announcing: `docs/github-rulesets.md`
   sections 1 to 4 (tag rule, branch rules, environment reviewers,
   secrets behind environments). GitHub refuses them on a private
