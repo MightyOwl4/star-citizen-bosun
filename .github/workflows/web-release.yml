@@ -130,8 +130,9 @@ jobs:
           # the unstamped parent instead). That rules out the usual
           # github-actions[bot] identity too — the author must resolve
           # to a Vercel project member, so this identity is load-bearing
-          # (audit 2026-11-04: reviewed, kept on purpose). The address
-          # is already public on every commit of this repo.
+          # (audit 2026-11-04: reviewed, kept on purpose). It is the
+          # project's own address, the one the hosting account signs in
+          # with and every commit of this repository carries (066).
           git config user.name "MightyOwl4"
           git config user.email "sc.bosun.space@gmail.com"
           # No npm in the job that holds the deploy key: the two files
