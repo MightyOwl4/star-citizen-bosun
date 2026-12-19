@@ -87,6 +87,11 @@ F-numbers are from `docs/security-audit-2026-12-18.md`.
       DSK-7, -13, -14, -15.
 - [ ] T20a Desktop: one run on Windows with the game — the list is in
       the audit document, section 6. Nothing above is released before it.
+      Confirmed by the owner on the dev build with 5.0 (2026-12-19/20):
+      the pasted passphrase is accepted and the balance arrives; the
+      stream comes with the old Windows variable removed, the game's
+      option alone; box scans go through with the collecting window on
+      top and the game keeping the focus. The rest of the list is open.
 - [x] T21 Workflows: tag name and ancestry checks, migrate and promote
       as two jobs in two environments, `--ignore-scripts`, the desktop
       release environment, locked uv (F-29, F-30). **Unproven until the
