@@ -187,6 +187,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         # dwell collecting (042): shots on the poller thread, reads on a session worker
         dwell_shot = pyqtSignal(object, object, float, int)  # image, cursor, t, stop
         page_flip = pyqtSignal()  # the page key (poller thread) → the GUI
+        shot_refused = pyqtSignal()  # the snapshot key, with the game not in front
         shot_read = pyqtSignal(object)  # Shot
         shot_failed = pyqtSignal(str, int)  # message, stop
         toggle_collect = pyqtSignal()
@@ -900,8 +901,9 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
                                    page_key=config.page_key, idle_s=config.sweep_idle_s),
             on_page=bridge.page_flip.emit,
             # a tap of the snapshot key with the game not in front takes
-            # nothing: the buzz in place of the shutter says so
-            on_refused=lambda: cue("failed"),
+            # nothing: the buzz in place of the shutter says so, and the
+            # collecting window says why
+            on_refused=bridge.shot_refused.emit,
             on_idle=bridge.collect_idle.emit,
         )
         collect["watcher"] = watcher
@@ -975,6 +977,12 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
                     f"no shot for {minutes} min: the session was closed")
         finish_collecting()
 
+    def on_shot_refused() -> None:
+        cue("failed")
+        if collect["window"] is not None:
+            collect["window"].set_refused()
+
+    bridge.shot_refused.connect(on_shot_refused)
     bridge.collect_idle.connect(on_collect_idle)
     bridge.dwell_shot.connect(on_dwell_shot_gui)
     bridge.shot_read.connect(on_shot_read)
