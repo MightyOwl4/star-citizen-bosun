@@ -121,8 +121,8 @@ F-numbers are from `docs/security-audit-2026-12-18.md`.
 - [ ] T31 Handles, the rest. Done: the ship share dialog, the lens share
       section and the invite page say which name will be shown. Open:
       the desktop window shows the handle.
-- [ ] T32 Privacy page, delete dialog, Capture page wording (F-12 to
-      F-14) — after questions 3, 4 and 5.
+- [x] T32 Privacy page, delete dialog, Capture page wording (F-12 to
+      F-14) — done 2026-12-20 with T44, the terms step apart.
 - [ ] T33 `sec.env`: renew what is still valid, remove the file (F-35).
 - [ ] T34 Clean tip (Stage B), begun 2026-12-19 with the owner, who
       reviews `docs/` in parallel. Done outside `docs/`: `LICENSE` is
@@ -246,6 +246,14 @@ promises and is not yet true or not yet built:
   browser. Goes out with the next web release.
 - [ ] T44 The Privacy page and the Terms say what the commitment
   says: the deletion sentence (backups, the log), the date, a link.
+  **Done 2026-12-20** (the owner reads the wording): the Privacy
+  page links the commitment and names every way data is shown to
+  others, who else is involved and where (Supabase in Stockholm,
+  Vercel, AWS, Cloudflare, Sentry in the US, the three picture
+  hosts), the sellers and other players' names, what the operator
+  sees, the file, and deleting with the 45 days and the log; the
+  Terms and the delete dialog say the same. **Open:** the terms
+  step below.
   With it T32, and the owner's answers of 2026-12-19 (the audit's
   questions 3 to 5): seller names are kept as UEX shows them; the
   terms step at sign-in with its two paths, once the parent's yes

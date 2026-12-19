@@ -425,7 +425,10 @@ export function SettingsPage() {
           <div className={styles.row}>
             <span className={styles.dangerText}>
               Delete this account and everything under it — holdings,
-              refinery orders, presets. There is no undo.
+              orders, presets, ships, trades, the logbook, lenses, share
+              links, connections and your place in any organisation.
+              There is no undo; &ldquo;Download my data&rdquo; above
+              gives you a copy first.
             </span>
             <button className={styles.dangerBtn} onClick={() => setConfirming(true)}>
               Delete account…
