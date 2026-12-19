@@ -35,13 +35,17 @@ def add_events(conn: sqlite3.Connection, events: list[Event], source: str) -> li
     return fresh
 
 
+def _send_floor(now: datetime | None = None) -> str:
+    floor = (now or datetime.now(UTC)) - timedelta(days=SEND_WINDOW_DAYS)
+    return floor.strftime("%Y-%m-%dT%H:%M:%S.000Z")
+
+
 def unsent(conn: sqlite3.Connection, limit: int = 200, now: datetime | None = None) -> list[dict]:
     """Oldest first, inside the server's window; older ones stay local."""
-    floor = (now or datetime.now(UTC)) - timedelta(days=SEND_WINDOW_DAYS)
     rows = conn.execute(
         "SELECT id, at, kind, payload, event_key FROM logbook_events "
         "WHERE sent_at IS NULL AND at >= ? ORDER BY at, id LIMIT ?",
-        (floor.strftime("%Y-%m-%dT%H:%M:%S.000Z"), limit),
+        (_send_floor(now), limit),
     ).fetchall()
     return [{"id": r[0], "at": r[1], "kind": r[2], "payload": json.loads(r[3]), "key": r[4]}
             for r in rows]
@@ -55,10 +59,15 @@ def mark(conn: sqlite3.Connection, ids: list[int], state: str | None = None) -> 
     conn.commit()
 
 
-def counts(conn: sqlite3.Connection) -> dict[str, int]:
-    total, waiting = conn.execute(
-        "SELECT COUNT(*), COALESCE(SUM(sent_at IS NULL), 0) FROM logbook_events").fetchone()
-    return {"total": total, "unsent": waiting}
+def counts(conn: sqlite3.Connection, now: datetime | None = None) -> dict[str, int]:
+    """`unsent` is what will still be sent; `local_only` what never will
+    be — older than the server's window (an import of old sessions
+    leaves thousands, and they used to be shown as "waiting")."""
+    total, waiting, old = conn.execute(
+        "SELECT COUNT(*), COALESCE(SUM(sent_at IS NULL AND at >= ?1), 0), "
+        "COALESCE(SUM(sent_at IS NULL AND at < ?1), 0) FROM logbook_events",
+        (_send_floor(now),)).fetchone()
+    return {"total": total, "unsent": waiting, "local_only": old}
 
 
 def last_at(conn: sqlite3.Connection, source: str) -> str | None:

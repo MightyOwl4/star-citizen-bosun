@@ -183,7 +183,9 @@ def add_logbook_group(outer, values: dict, getters: dict, hint, service=None,
             f"Telemetry: {_TELEMETRY_WORDS.get(s.get('telemetry', 'off'), '—')} · "
             f"last balance {last_tel or '—'}",
             f"Kept here: {c['total']} events · waiting to be sent: {c['unsent']}"
-            + (f" ({s['push_error']})" if s.get("push_error") else ""),
+            + (f" ({s['push_error']})" if s.get("push_error") else "")
+            + (f" · older than 90 days, kept here only: {c['local_only']}"
+               if c["local_only"] else ""),
         ]
         if s.get("importing") and s.get("import_progress"):
             done, total = s["import_progress"]
