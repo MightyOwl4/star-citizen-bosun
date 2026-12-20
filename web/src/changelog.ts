@@ -32,7 +32,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         heading: 'Bosun 1.0',
         items: [
           'Bosun is 1.0, and its code is open. Anyone can read it, and the footer\'s Source link leads there. It is free software under the GNU AGPL, version 3 or later.',
-          'Bosun\'s commitment to its players is in force from today: the game is never touched, nothing is for sale, your data stays yours, consent is asked per kind, and everything is in the open. A change to it is announced at least 30 days ahead and never reaches back.',
+          'Bosun\'s commitment to the players who use it is in force from today: the game is never touched, nothing is for sale, your data stays yours, consent is asked per kind, and everything is in the open. A change to it is announced at least 30 days ahead and never reaches back.',
           'The Privacy page links to it.',
         ],
       },

@@ -1,4 +1,4 @@
-# Bosun's commitment to its players
+# Bosun's commitment to the players who use it
 
 > **In force since 2026-12-20, with Bosun 1.0.**
 
