@@ -86,6 +86,14 @@ export function TermsPage() {
         and on the site itself, at least 30 days ahead, and until then
         you can take what&rsquo;s yours with you as a file.
       </p>
+      <p>
+        Bosun is built to run with little upkeep, for a number of
+        players we could reasonably foresee. If use grows well past
+        that, parts of the service may be slowed, limited or paused
+        for a time. A limit is never a paid tier, and your own data,
+        its download and deleting your account stay available
+        throughout.
+      </p>
 
       <h2>Third parties</h2>
       <p>
