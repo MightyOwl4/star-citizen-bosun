@@ -28,7 +28,7 @@ def test_a_reread_adds_nothing() -> None:
     events = [ev(1), ev(2)]
     assert len(store.add_events(conn, events, "log")) == 2
     assert store.add_events(conn, events, "import") == []
-    assert store.counts(conn) == {"total": 2, "unsent": 2}
+    assert store.counts(conn) == {"total": 2, "unsent": 2, "local_only": 0}
 
 
 def test_events_past_the_servers_window_stay_local() -> None:
@@ -104,3 +104,19 @@ def test_one_refused_event_does_not_hold_the_rest_back() -> None:
     assert [(json.loads(p)["tiles"], s == "rejected") for p, s in rows] == [
         (1, False), (2, True), (3, False)]
     assert store.counts(conn)["unsent"] == 0
+
+
+def test_events_too_old_to_send_are_counted_apart_from_those_waiting(tmp_path) -> None:
+    # an import of old sessions leaves thousands the server will never
+    # take; Settings showed them all as "waiting to be sent"
+    conn = connect(tmp_path / "l.sqlite")
+    now = datetime(2026, 12, 19, tzinfo=UTC)
+    stamp = lambda days: (now - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%S.000Z")  # noqa: E731
+    store.add_events(conn, [Event(stamp(200), "balance", {"balance": 1}),
+                            Event(stamp(95), "balance", {"balance": 2}),
+                            Event(stamp(10), "balance", {"balance": 3}),
+                            Event(stamp(1), "balance", {"balance": 4})], "import")
+    assert store.counts(conn, now) == {"total": 4, "unsent": 2, "local_only": 2}
+    assert len(store.unsent(conn, now=now)) == 2
+    store.mark(conn, [r["id"] for r in store.unsent(conn, now=now)])
+    assert store.counts(conn, now) == {"total": 4, "unsent": 0, "local_only": 2}

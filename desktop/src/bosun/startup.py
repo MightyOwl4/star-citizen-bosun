@@ -156,6 +156,24 @@ class _Job:
             self._handle = None
 
 
+# What the command is started with, beside the player's own environment.
+# llama.cpp's server (ollama runs one per model) keeps every finished
+# prompt in RAM, up to 8 GB; each tile Bosun sends is a different image
+# (about 180 MB kept apiece), so nothing is ever found again and the
+# store only fills — measured 2026-12-19: 5.6 GB after a day's scans, on
+# the day Windows ran out of memory beside the game. Off unless the
+# player set it themselves. Another server ignores the name.
+HELPER_ENV = {"LLAMA_ARG_CACHE_RAM": "0"}
+
+
+def command_env(base: dict[str, str] | None = None) -> dict[str, str]:
+    """The player's environment, with `HELPER_ENV` where they set nothing."""
+    env = dict(os.environ if base is None else base)
+    for name, value in HELPER_ENV.items():
+        env.setdefault(name, value)
+    return env
+
+
 class StartupProcess:
     """The command as a child process: hidden, its output written to
     the startup log, and everything it spawns kept track of."""
@@ -187,7 +205,8 @@ class StartupProcess:
                 kwargs["start_new_session"] = True
             self._proc = subprocess.Popen(  # noqa: S602 — the player's own line, by design
                 self.command, shell=True, stdin=subprocess.DEVNULL, stdout=out,
-                stderr=subprocess.STDOUT, cwd=os.path.expanduser("~"), **kwargs,
+                stderr=subprocess.STDOUT, cwd=os.path.expanduser("~"),
+                env=command_env(), **kwargs,
             )
             if self._job is not None:
                 try:

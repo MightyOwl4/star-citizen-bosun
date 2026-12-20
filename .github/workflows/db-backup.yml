@@ -3,7 +3,7 @@
 # projects, uploaded to a private S3 bucket. Auth is via GitHub OIDC —
 # the runner assumes an IAM role at runtime, no AWS keys in secrets —
 # and the role can ONLY PutObject: a leaked run can't read, list, or
-# delete history. Retention is the bucket's 90-day lifecycle rule, not
+# delete history. Retention is the bucket's 45-day lifecycle rule, not
 # code. One-time AWS setup + restore drill: docs/backup-runbook.md.
 # The dev leg doubles as a keep-alive: free projects pause after a
 # week without connections (bit us 2026-08).

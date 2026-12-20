@@ -152,14 +152,25 @@ a windowed or borderless game only.
   it on every launch; old sessions sit in `logbackups` and can be
   imported.
 - **The local telemetry stream** (gRPC on `127.0.0.1:2942`): present
-  only when the Windows user environment variable
-  `GRPC_CLIENT_SERVER_ENABLED=true` was set before the game started.
-  One figure is read from it — the aUEC balance. Settings shows
-  whether the variable is set and can write it (HKCU only, after a
-  question). No window is told about the change — the broadcast that
-  did so reached the game's window too — so programs started from the
-  desktop see it only after signing out of Windows and in again (or a
-  restart); Settings says so until then.
+  when Game Telemetry is set to Yes in the game's options. Since
+  Star Citizen 5.0 the game answers only a request that carries its
+  telemetry passphrase. Bosun has it one way: the player copies it in
+  the game's options and pastes it into Settings. It is sealed for the
+  Windows user in `~/.bosun/telemetry.json`, never logged and sent
+  nowhere but to the game; Bosun does not take it from the game's
+  profile, where it also sits. Without one no connection is opened. A
+  refused passphrase (regenerated in the game, or another channel's)
+  is said in Settings and tried again once a minute, never in a loop.
+  One figure is read from the stream — the aUEC balance — and only
+  the stream is ever asked for: the service's call that makes the
+  game act is not in the code. The game's other three options (Game
+  Telemetry Actions, Debug Info, Local Services Access) are not
+  needed and Settings says to leave them off.
+  Before 5.0 the stream needed the Windows user environment variable
+  `GRPC_CLIENT_SERVER_ENABLED=true`, which Settings could write.
+  Settings now shows it only where it is still set, with a button
+  that removes it (HKCU only; no window is told, so it is gone for
+  programs started after the next sign-in to Windows).
 
 Both are passive reads of what the game writes or serves by itself: no
 game memory, no injection, no game file touched, no input.
@@ -226,6 +237,15 @@ ships no model; with no endpoint the app behaves exactly as before.
 
 Setup (ollama, the default):
 
+   A model on the GPU still counts against system memory: Windows
+   reserves system memory to match the video memory a program takes.
+   With the 8B on the card the model server had 9.7 GB reserved and
+   1.2 GB actually in RAM (measured 2026-12-19, RTX 5090, prompt
+   store off). The reserve takes no RAM, but it counts against what
+   Windows can hand out (RAM plus page file), beside the game's own
+   — 47 GB that day. A fixed 40 GB page file on a 64 GB machine was
+   not enough; a page file Windows manages is.
+
 1. Install ollama, then `ollama pull qwen3-vl:8b-instruct` (~6 GB;
    `qwen3-vl:4b-instruct` is the ~3 GB lighter option). Pick by VRAM:
 
@@ -248,6 +268,15 @@ Setup (ollama, the default):
    model with a 32 k context and holds 10.3 GB of VRAM; 8 k is plenty
    for one 4K capture (~4.3 k image tokens + ~0.5 k output) and
    brings it to 6.6 GB. The status line shows what is resident.
+   And set `LLAMA_ARG_CACHE_RAM=0`: ollama's model server otherwise
+   keeps every finished prompt in RAM, up to 8 GB. Each tile Bosun
+   sends is a different image (about 180 MB kept apiece), so nothing
+   is ever found again and the store only fills — 5.6 GB after a
+   day's scans, measured 2026-12-19. Without it the server held
+   15.5 GB of Windows' memory, with it 9.7 GB (most of that mirrors
+   the video memory and takes no RAM). A server that Bosun's startup
+   command starts gets this setting by itself; one that starts with
+   Windows needs the variable.
 3. NVIDIA control panel → Manage 3D settings → ollama → *CUDA - Sysmem
    Fallback Policy* = **Prefer No Sysmem Fallback**. A tight fit then
    fails honestly (helper off) instead of paging VRAM to RAM and

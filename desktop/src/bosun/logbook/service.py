@@ -17,7 +17,7 @@ from pathlib import Path
 
 import httpx
 
-from bosun.logbook import backfill, places, store
+from bosun.logbook import backfill, passphrase, places, store
 from bosun.logbook.parse import Event
 from bosun.logbook.push import push_once
 from bosun.logbook.sources import telemetry
@@ -55,7 +55,10 @@ class LogbookService:
         self._game_log_path = game_log_path
         self._client_factory = client_factory
         self._connect = connect or ledger_connect
-        self._reader_factory = reader_factory or (lambda cb: telemetry.TelemetryReader(cb))
+        # the passphrase is the one the player pasted into Settings; with
+        # none the reader opens no connection
+        self._reader_factory = reader_factory or (
+            lambda cb: telemetry.TelemetryReader(cb, passphrase=passphrase.load()))
         self._stop = threading.Event()
         self._balances: queue.Queue[int] = queue.Queue()
         self._thread: threading.Thread | None = None
@@ -103,6 +106,13 @@ class LogbookService:
     def stopped(self) -> bool:
         """`stop()` was called: this service is done and is not restarted."""
         return self._stop.is_set()
+
+    def set_passphrase(self, text: str) -> None:
+        """Settings stored a new telemetry passphrase, or removed it: the
+        running reader takes it at once."""
+        setter = getattr(self._reader, "set_passphrase", None)
+        if setter is not None:
+            setter(text)
 
     # ---- the loop -----------------------------------------------------
 

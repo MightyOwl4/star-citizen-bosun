@@ -212,7 +212,9 @@ def show_confirm_dialog(screen: RefineryScreen, on_submit, vocab: Vocab | None =
     layout.addLayout(station_row)
     if header:
         header_label = plain_label(QLabel(header))
-        header_label.setStyleSheet("color: palette(mid);")
+        from bosun.ui.muted import muted_style
+
+        header_label.setStyleSheet(muted_style())
         layout.addWidget(header_label)
 
     rows = [

@@ -87,6 +87,11 @@ F-numbers are from `docs/security-audit-2026-12-18.md`.
       DSK-7, -13, -14, -15.
 - [ ] T20a Desktop: one run on Windows with the game — the list is in
       the audit document, section 6. Nothing above is released before it.
+      Confirmed by the owner on the dev build with 5.0 (2026-12-19/20):
+      the pasted passphrase is accepted and the balance arrives; the
+      stream comes with the old Windows variable removed, the game's
+      option alone; box scans go through with the collecting window on
+      top and the game keeping the focus. The rest of the list is open.
 - [x] T21 Workflows: tag name and ancestry checks, migrate and promote
       as two jobs in two environments, `--ignore-scripts`, the desktop
       release environment, locked uv (F-29, F-30). **Unproven until the
@@ -121,8 +126,8 @@ F-numbers are from `docs/security-audit-2026-12-18.md`.
 - [ ] T31 Handles, the rest. Done: the ship share dialog, the lens share
       section and the invite page say which name will be shown. Open:
       the desktop window shows the handle.
-- [ ] T32 Privacy page, delete dialog, Capture page wording (F-12 to
-      F-14) — after questions 3, 4 and 5.
+- [x] T32 Privacy page, delete dialog, Capture page wording (F-12 to
+      F-14) — done 2026-12-20 with T44, the terms step apart.
 - [ ] T33 `sec.env`: renew what is still valid, remove the file (F-35).
 - [ ] T34 Clean tip (Stage B), begun 2026-12-19 with the owner, who
       reviews `docs/` in parallel. Done outside `docs/`: `LICENSE` is
@@ -209,24 +214,64 @@ force from 1.0. `CLAUDE.md` makes it binding on every spec. What it
 promises and is not yet true or not yet built:
 
 - [x] T40 The text, and the rule in `CLAUDE.md`.
-- [ ] T41 Backups live 45 days, not 90. **Owner's**, in the bucket's
-  lifecycle rule; then `docs/backup-runbook.md`.
-- [ ] T42 The deletion log: account deletions, "delete all my
-  logbook" and deletions made from the admin console are written in
-  the same transaction as the deletion (account number, kind, time —
-  no handle, no address); copied out of the database every hour to
-  its own place beside the backups (the sync box; the box's part is
-  the owner's to run), kept a little longer than the backups; the
-  restore section of the backup runbook replays it before the service
-  comes back.
-- [ ] T43 A player's own data as a file, from Settings.
+- [x] T41 Backups live 45 days, not 90: the bucket's lifecycle rule
+  is `expire-45d` (owner, 2026-12-19); the runbook and the workflow's
+  comment say so. The rule runs once a day, so the dumps older than
+  45 days go within a day or two.
+- [ ] T42 The deletion log. **Built 2026-12-19, on dev and
+  production:** migration `00120_deletion_log.sql` — triggers write
+  an account that goes, a share link taken down (lens or ship, by
+  its owner or from the admin console, or gone with its lens, ship
+  or account) and a cleared logbook into `deletion_log` in the
+  deletion's own transaction: account number, kind, time, a link's
+  slug. No API role reads it; rows are forgotten after 60 days;
+  `deletion_log_replay` carries an exported log out again after a
+  restore and skips rows older than the backup. Nine tests
+  (`deletion-log.test.ts`), the whole tools suite green.
+  `scripts/export-deletion-log.mts`, `bin/harbor-deletion-log.sh`
+  and its timer copy the whole log hourly to `deletions/prod/` in
+  the backup bucket (`latest.json` and one per day); the backup
+  runbook has the replay step, tried on a test database.
+  **Open, the owner's:** on the box — an instance role that may
+  write under `deletions/` only, the bucket's name in the box's own
+  file, the timer (HARBOR.md §9); the script itself reaches the box
+  with the next web release. The box was moved onto the new history
+  by hand the same day (owner): it had stayed on web 0.29.2, because
+  the rewritten history is not a descendant of its old checkout and
+  the update script will not move sideways. It runs web 0.30.1, and
+  nothing of the old history is left on it (read back: no local
+  branch, no old tag, only the project's and GitHub's identities).
+- [x] T43 A player's own data as a file, from Settings: one JSON
+  download (owner, 2026-12-19). Built 2026-12-20: `export_my_data()`
+  (00121, on dev and production) gathers the caller's rows from every
+  table that hangs on an account, by account number, without the
+  three keys; a test fails when a new such table is neither in the
+  file nor named as left out (the organisation's own rows are).
+  Settings → Account → "Download my data"; the file is made in the
+  browser. Goes out with the next web release.
 - [ ] T44 The Privacy page and the Terms say what the commitment
   says: the deletion sentence (backups, the log), the date, a link.
-- [ ] T45 The checks: a test per promise that can be tested — no
-  analytics or advertising dependency in the web app, no call that
-  sends input or opens the game's process in the desktop app, the
-  telemetry stream never commanded, no account with more rights than
-  another — each named in the file's "Checks" section.
+  **Done 2026-12-20** (the owner reads the wording): the Privacy
+  page links the commitment and names every way data is shown to
+  others, who else is involved and where (Supabase in Stockholm,
+  Vercel, AWS, Cloudflare, Sentry in the US, the three picture
+  hosts), the sellers and other players' names, what the operator
+  sees, the file, and deleting with the 45 days and the log; the
+  Terms and the delete dialog say the same. **Open:** the terms
+  step below.
+  With it T32, and the owner's answers of 2026-12-19 (the audit's
+  questions 3 to 5): seller names are kept as UEX shows them; the
+  terms step at sign-in with its two paths, once the parent's yes
+  and "no age stored" are settled.
+- [x] T45 The checks (2026-12-19): a test per promise that can be
+  tested, each named in the file's "Checks" section, with what no
+  test can hold said beside them. New: the desktop app's code is
+  read as code (comments may name what is forbidden) for calls that
+  send input, open another process or touch its memory, and for
+  packages made for that; the web app's packages are a closed,
+  reviewed list, the page loads nothing from another site and no
+  file names a tracker, advertiser or payment service; an account
+  carries no mark of rank. With the two telemetry guards of T49.
 - [ ] T46 The guide for running Bosun yourself (locally through the
   Docker setup), linked from the operator section.
 - [ ] T47 "Check Bosun without being a developer": a prompt for any
@@ -234,11 +279,60 @@ promises and is not yet true or not yet built:
   and a short explanation in the web app. Written 2026-12-19:
   `docs/check-bosun-with-an-ai.md` (the check is pinned to a version:
   the tag of the installed app, and the file matched by its SHA-256)
-  and the readme section. **Open:** the explanation in the web app.
+  and the readme section; the Capture page's "Don't take our word
+  for it" says the code is open and leads to the check (2026-12-19,
+  goes out with the next web release). **Open:** the same page on
+  the documentation site, and the link moved there.
   The 1.0 desktop release must be tagged here with its bare version
   number and publish its `.sha256`, or the check has nothing to read.
 - [ ] T48 With 1.0: the draft mark comes off, the history gets its
   first date.
+- [x] T49 Desktop, 5.0: the telemetry passphrase (2026-12-19).
+  `logbook/passphrase` — pasted in Settings, sealed for the Windows
+  user in its own file, never logged, never read from the game's
+  profile. The reader sends it, opens nothing without one, shows a
+  refusal and tries again once a minute, drops the stream the moment
+  the passphrase is replaced or removed. The Windows variable of
+  before 5.0 is offered only for removal. Tested against a loopback
+  gRPC server that refuses as the game does; two guards: no code
+  names the profile's passphrase entry, and no call but the stream
+  is named or made. **Not yet run on Windows** — goes on T20a's
+  list, with one measurement: the stream with the game's option on
+  and the old variable removed. No desktop release before 1.0
+  (owner): tried as a development build.
+- [x] T50 The documentation site (part 6), first step: a wireframe —
+  the page tree with titles and placeholder text — served by the
+  root compose stack at https://docs.bosun.localhost (2026-12-19).
+  `docs-site/`, Astro Starlight (VitePress's stable line was a year
+  and a half without a release), Bosun's palette and fonts, 94
+  pages: a Welcome page, 25 guides in eight groups, 58 reference
+  pages (words, web screens, web settings, one page per desktop
+  option, desktop windows), privacy and help. The built site calls
+  no outside host. **Waits for the owner's taste**: the tree, the
+  titles, the look.
+- [ ] T52 The desktop release path and the installer (2026-12-20).
+  **Written, not yet run:** `release-win.yml` builds in one job
+  (no secret, read-only) and publishes in another (no project code,
+  behind `desktop-release`) to this repository's own releases with
+  the workflow's token — `bosun-releases` and its personal token are
+  out; the tag stays `X.Y.Z`; the installer (`desktop/installer/
+  bosun.iss`, Inno Setup from the runner image) installs per user,
+  without administrator rights, and touches neither the game nor
+  `~/.bosun`; the exe carries its product name and version; the
+  site's button goes to the repository's latest release, which web
+  releases leave alone (`--latest=false`). A trial run (Run
+  workflow) builds 0.0.0 and publishes nothing — possible once the
+  file is on `main`. **Open:** that trial and the owner's try of the
+  installer; at 1.0 the Capture page's download comes back
+  (`MAINTENANCE` to `null`) and its "early build" wording goes;
+  signing (SignPath Foundation, applied for after 1.0 is out).
+- [ ] T50a After that: the writing, page by page, with screenshots;
+  the public host (docs.sc-bosun.space) and its deployment; the
+  "edit this page" link's wording; the help buttons in the app that
+  open a screen's reference page.
+- [ ] T51 Tested screens (part 5): deferred past 1.0; a research
+  turn first, on reading the kept captures in an automated suite
+  that does not run on GitHub's runners.
 - [x] T39a Before going public (2026-12-19, the owner moved the day
   forward: public before 1.0, the readme and the draft mark say where
   things stand). The SCMDB sink of 2026-11-07 is deployed on dev and
@@ -263,12 +357,29 @@ promises and is not yet true or not yet built:
   notes to the project's own Discord webhook. **Open:** the rulesets
   and environment reviewers (T39), fork pull requests need approval
   only from first-time contributors (the default).
-- [ ] T39 On going public, before announcing: `docs/github-rulesets.md`
-  sections 1 to 4 (tag rule, branch rules, environment reviewers,
-  secrets behind environments). GitHub refuses them on a private
-  repository on the free plan. The same day: add
-  `github/codeql-action/*@*` to the Actions allow-list, see the first
-  `codeql` run through (`.github/workflows/codeql.yml` skips itself
-  while the repository is private), and add its badge and a
-  latest-release badge to the readme. More scanners (OpenSSF
-  Scorecard, SonarQube Cloud) may follow.
+- [x] T39c The scan is clean (2026-12-19): all twelve findings closed
+  on `main` after pull request 3 — the admin console's API has a rate
+  limit, the catalogue page's test matches the address as a whole
+  word, and the two fixes of T39b. The Discord script's finding closed
+  with them although the script still does what it is for. The same
+  day a red `tools` check turned out to be a race between test files
+  for the cluster-wide roles; a one-time setup creates them first.
+  Rulesets (tag, `main`, `release`) and the environments' reviewers
+  and tag rules are applied by the owner; the deploy key lives in
+  `production-deploy` only. **Open:** the other secrets behind
+  environments (the scheduled jobs and the backup have none yet; the
+  backup's needs the AWS trust rule changed in the same sitting).
+- [x] T39 On going public: `docs/github-rulesets.md` sections 1 to 3
+  (tag rule, branch rules, environment reviewers) applied by the
+  owner 2026-12-19; `github/codeql-action/*@*` on the Actions
+  allow-list, the first `codeql` run seen through, its badge in the
+  readme. Carried on below: section 4 (T39d) and the latest-release
+  badge (with 1.0, T48).
+- [ ] T39d The other secrets behind environments (section 4): the
+  four scheduled jobs (an environment limited to `main`, no
+  reviewer), the backup (its own environment — the AWS trust rule's
+  subject changes with it, in the same sitting), the two `announce`
+  jobs (an environment limited to release tags). Workflow lines from
+  Claude; moving the values is the owner's.
+- [ ] T39e Fork pull requests: approval for all outside contributors
+  (the owner's setting); check Vercel's protection for fork builds.

@@ -24,6 +24,10 @@ def shot_text(stop: int, status: str, line: str) -> str:
 RANK = {NONE: 0, OTHER: 1, EMPTY: 2, BOX: 3}
 
 
+REFUSED_NOTE = ("Not taken — Star Citizen is not the window in front. "
+                "Click into the game and try again.")
+
+
 class CollectWindow:
     """Created and driven on the GUI thread."""
 
@@ -31,7 +35,7 @@ class CollectWindow:
                  on_cancel: Callable[[], None], on_page: Callable[[], None] | None = None,
                  page_key: str | None = None):
         from PyQt6.QtCore import Qt
-        from PyQt6.QtGui import QColor, QKeySequence, QShortcut
+        from PyQt6.QtGui import QColor
         from PyQt6.QtWidgets import (
             QDialog,
             QHBoxLayout,
@@ -47,6 +51,12 @@ class CollectWindow:
         dialog = QDialog()
         dialog.setWindowTitle("Bosun — collecting boxes")
         dialog.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
+        # On top, and never the window in front: a shot is taken only
+        # while the game is (F-37), so a collecting window that took the
+        # keyboard — on appearing, or on a click on "Next page" — would
+        # stop the collection it shows. Its buttons work all the same.
+        dialog.setWindowFlag(Qt.WindowType.WindowDoesNotAcceptFocus, True)
+        dialog.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
         dialog.setModal(False)
         layout = QVBoxLayout(dialog)
         intro = QLabel(
@@ -63,7 +73,9 @@ class CollectWindow:
         self._progress.setWordWrap(True)
         layout.addWidget(self._progress)
         self._summary = QLabel("0 shots")
-        self._summary.setStyleSheet("color: palette(mid);")
+        from bosun.ui.muted import muted_style
+
+        self._summary.setStyleSheet(muted_style())
         layout.addWidget(self._summary)
         buttons = QHBoxLayout()
         page = QPushButton("Next page")
@@ -74,7 +86,7 @@ class CollectWindow:
         buttons.addStretch(1)
         cancel = QPushButton("Cancel")
         done = QPushButton("Done — review && push")
-        done.setToolTip("Ctrl+Enter")
+        done.setToolTip(f"or {hotkey}")
         buttons.addWidget(cancel)
         buttons.addWidget(done)
         layout.addLayout(buttons)
@@ -85,7 +97,6 @@ class CollectWindow:
             page.clicked.connect(on_page)
         done.clicked.connect(self._done)
         cancel.clicked.connect(self._cancel)
-        QShortcut(QKeySequence("Ctrl+Return"), dialog, activated=self._done)
         self._colours = {
             BOX: QColor(0, 0, 0, 0),
             EMPTY: QColor(120, 120, 120, 60),
@@ -146,6 +157,11 @@ class CollectWindow:
         self._progress.setText(" · ".join(lines) if lines else "no tile labels read")
         self._summary.setText(summary)
         self._done_btn.setText("Done — review && push" if boxes else "Done (nothing to push)")
+
+    def set_refused(self) -> None:
+        """The snapshot key was tapped and nothing was taken: say why,
+        beside the buzz. The next shot's progress replaces the line."""
+        self._progress.setText(REFUSED_NOTE)
 
     def set_busy(self, reading: int) -> None:
         self._summary.setText(self._summary.text().split("  ·  reading")[0]

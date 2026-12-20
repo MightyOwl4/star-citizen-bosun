@@ -9,7 +9,7 @@ export function TermsPage() {
   return (
     <article className={styles.page}>
       <h1>Terms of Service</h1>
-      <p className={styles.updated}>Last updated: 2026-10-24</p>
+      <p className={styles.updated}>Last updated: 2026-12-20</p>
 
       <p>
         Bosun is a free, non-commercial hobby project for Star Citizen
@@ -22,9 +22,11 @@ export function TermsPage() {
       <p>
         You sign in with a Discord or Google account and you must be old
         enough to hold one under their terms. Your data stays yours: you
-        can delete your account and everything under it at any time via
-        Settings → Account, immediately and permanently. What we store
-        and why is covered by the <a href="/privacy">privacy page</a>.
+        can download everything under your account as a file, and
+        delete the account and everything under it, at any time via
+        Settings → Account. A deleted account is gone from the service
+        at once and from the backups after 45 days. What we store and
+        why is covered by the <a href="/privacy">privacy page</a>.
       </p>
 
       <h2>Fair use</h2>
@@ -75,7 +77,8 @@ export function TermsPage() {
         >
           Discord
         </a>{' '}
-        with enough notice to export what&rsquo;s yours.
+        and on the site itself, at least 30 days ahead, and until then
+        you can take what&rsquo;s yours with you as a file.
       </p>
 
       <h2>Third parties</h2>

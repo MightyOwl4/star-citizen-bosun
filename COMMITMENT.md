@@ -165,7 +165,49 @@ keep these.
 
 ## Checks
 
-*To be filled as the tests are written — see the task list.*
+Where a promise can be tested, a test holds it, and a change that
+breaks one fails before it is released. Each line names the promise,
+then the test file.
+
+- **No memory reading, no injection, no input sent** — the desktop
+  app's code names no call that sends keys or clicks, opens another
+  process or touches its memory, and requires no package made for
+  that: `desktop/tests/test_commitment_guards.py`.
+- **The telemetry stream is only read** — one call to the game is
+  named in the code, the stream; and the passphrase comes from your
+  paste alone, never from the game's files, never into the log:
+  `desktop/tests/logbook/test_telemetry_passphrase.py`.
+- **Nothing is read before you agree, and off means off** — without
+  consent no file and no connection is opened; a kind switched off is
+  dropped; turning the logbook off stops it at once:
+  `desktop/tests/logbook/test_service.py`.
+- **A test universe is not kept** — `desktop/tests/logbook/`
+  (`test_parse.py`, `test_service.py`).
+- **No tracking, no advertising, nothing for sale** — the web app is
+  built from a closed, reviewed list of packages, loads nothing from
+  another site, and names no tracker, advertiser or payment service:
+  `web/tests/lib/commitment.test.ts`.
+- **Your data is yours alone** — every table is closed unless a rule
+  opens it; what a signed-in or anonymous visitor may read, write or
+  call is a reviewed list, checked exactly:
+  `tools/data-sync/tests/rls-audit.test.ts`.
+- **No administrator account** — an account carries nothing that
+  could give it more rights than another: the same file.
+- **Your data in a file** — the export holds the caller's rows and
+  nobody else's, carries no key, and no table that hangs on an
+  account can stay out of it unnoticed:
+  `tools/data-sync/tests/export-my-data.test.ts`.
+- **Deleting** — a deleted account leaves nothing behind
+  (`tools/data-sync/tests/audit-066.test.ts`); every deletion is
+  written to the log in its own transaction, by account number only,
+  and a restore carries it out again
+  (`tools/data-sync/tests/deletion-log.test.ts`).
+
+What no test can hold, and rests on the code being open to read and
+on MightyOwl4's word: that no money is taken, that the operator does
+not look, that backups are destroyed after 45 days (a setting of the
+storage, shown in `docs/backup-runbook.md`), and that the site you
+are on is built from this repository's code.
 
 ## History
 

@@ -120,3 +120,7 @@ select 'bosun_sync ready' as status;
 -- gets the function and nothing on the tables — it cannot read a
 -- single event.
 grant execute on function logbook_prune (integer) to bosun_sync;
+
+-- The deletion log (00120): read only, for the hourly copy out of the
+-- database (docs/backup-runbook.md).
+grant select on table deletion_log to bosun_sync;

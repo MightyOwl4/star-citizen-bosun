@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Bosun mark (angular bosun's call) in Sand Tan — favicon build -->
+  <g transform="rotate(-28 50 58)" fill="#e1b382" stroke="none">
+    <polygon points="10,44.5 14.8,47.2 14.8,52.8 10,55.5 5.2,52.8 5.2,47.2"
+             fill="none" stroke="#e1b382" stroke-width="3"/>
+    <polygon points="16,45 58,48 58,54 16,55"/>
+    <path fill-rule="evenodd" d="M58,50 L68,45 L78,50 L83,60 L78,70 L68,75 L58,70 L53,60 Z
+             M68,45.8 L71.2,49 L68,52.2 L64.8,49 Z"/>
+    <polygon points="18.5,55 62,71 56,76 17,59"/>
+  </g>
+</svg>

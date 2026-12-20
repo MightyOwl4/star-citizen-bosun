@@ -27,6 +27,20 @@ describe('CapturePage', () => {
     expect(screen.getByRole('link', { name: /support discord/i })).toBeInTheDocument();
   });
 
+  it('says the code is open and how someone who is no developer can have it checked', () => {
+    render(<CapturePage />);
+    expect(screen.getByRole('heading', { name: /take our word for it/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /source code is open/i })).toHaveAttribute(
+      'href',
+      'https://github.com/MightyOwl4/star-citizen-bosun',
+    );
+    expect(screen.getByRole('link', { name: /ready-made prompt/i })).toHaveAttribute(
+      'href',
+      'https://github.com/MightyOwl4/star-citizen-bosun/blob/main/docs/check-bosun-with-an-ai.md',
+    );
+    expect(screen.getByText(/a second opinion, not a proof/i)).toBeInTheDocument();
+  });
+
   it('documents the vision helper as experimental with its setup steps', () => {
     render(<CapturePage />);
     expect(screen.getByRole('heading', { name: /vision helper/i })).toBeInTheDocument();
@@ -39,6 +53,10 @@ describe('CapturePage', () => {
     // once in the GPU steps, once in the RAM path's paste-able block
     expect(screen.getAllByText(/OLLAMA_KEEP_ALIVE/)).toHaveLength(2);
     expect(screen.getAllByText(/OLLAMA_CONTEXT_LENGTH/)).toHaveLength(2);
+    // a model on the GPU still reserves system memory: said, with the measure
+    expect(screen.getByText(/9\.7 GB reserved/)).toBeInTheDocument();
+    // and the one that stops the model server keeping every scan in RAM
+    expect(screen.getAllByText(/LLAMA_ARG_CACHE_RAM/)).toHaveLength(2);
     // the VRAM honesty line
     expect(screen.getByText(/6\.6 GB of VRAM/)).toBeInTheDocument();
     // the RAM path: its own section, one paste-able block, the timeout
@@ -68,7 +86,7 @@ describe('CapturePage', () => {
     render(<CapturePage />);
     const downloads = screen.getAllByRole('link', { name: /download for windows/i });
     expect(downloads).toHaveLength(2);
-    for (const a of downloads) expect(a).toHaveAttribute('href', expect.stringContaining('bosun-releases'));
+    for (const a of downloads) expect(a).toHaveAttribute('href', 'https://github.com/MightyOwl4/star-citizen-bosun/releases/latest');
     const firstSection = screen.getByRole('heading', { name: 'What it does' });
     // DOCUMENT_POSITION_FOLLOWING: the heading comes after the first button
     expect(downloads[0].compareDocumentPosition(firstSection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

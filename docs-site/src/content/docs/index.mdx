@@ -1,0 +1,44 @@
+---
+title: Welcome aboard
+description: How to use SC Bosun, the Star Citizen player companion.
+template: splash
+banner:
+  content: "Wireframe: the page tree and titles are real, the text is a placeholder."
+hero:
+  title: SC Bosun
+  tagline: Lorem ipsum dolor sit amet — the ship's officer for your equipment, stores and rigging. Two or three sentences of who Bosun is and what it does for a player.
+  image:
+    file: ../../assets/bosun.svg
+    alt: ""
+  actions:
+    - text: Read more about Bosun
+      link: /about/
+      icon: right-arrow
+    - text: Your first ten minutes
+      link: /guides/setup/first-ten-minutes/
+      variant: minimal
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+## How do I…
+
+<CardGrid>
+  <LinkCard title="Scan a refinery screen" description="Capture an order with a hotkey instead of typing it." href="/guides/storage/scan-a-refinery-screen/" />
+  <LinkCard title="Scan my boxes" description="Read a freight elevator or a warehouse, tile by tile." href="/guides/storage/scan-your-boxes/" />
+  <LinkCard title="Craft an item" description="From a blueprint to the finished item." href="/guides/crafting/craft-an-item/" />
+  <LinkCard title="Register items I crafted before" description="Bring what you already own into Bosun." href="/guides/crafting/register-earlier-crafts/" />
+  <LinkCard title="Plan what to build" description="The wishlist, and what it reserves." href="/guides/crafting/plan-with-the-wishlist/" />
+  <LinkCard title="Share stock with friends" description="Lenses and organisations." href="/guides/sharing/show-stock-with-a-lens/" />
+  <LinkCard title="Read market prices" description="What a material sells for, by quality." href="/guides/trade/read-market-prices/" />
+  <LinkCard title="Keep a logbook" description="Where you were, what moved, what it earned." href="/guides/logbook/read-your-logbook/" />
+</CardGrid>
+
+## Looking something up
+
+<CardGrid>
+  <LinkCard title="Words Bosun uses" description="Quality, lens, pledge and the rest." href="/reference/concepts/quality/" />
+  <LinkCard title="Every screen of the web app" description="What each one is for." href="/reference/web/screens/materials/" />
+  <LinkCard title="Every option of the desktop app" description="One page per switch." href="/reference/desktop/settings/refinery-hotkey/" />
+  <LinkCard title="What Bosun reads" description="And what leaves your machine." href="/privacy/what-bosun-reads/" />
+</CardGrid>

@@ -1,58 +1,69 @@
-# Tag-triggered Windows release: push a version tag (e.g. 0.1.0) and a
-# windows runner packages the desktop app with the SAME bin/build-win.sh
-# used locally.
+# The desktop app's Windows release: push a version tag (e.g. 1.0.0)
+# and a windows runner packages the app with the SAME bin/build-win.sh
+# used locally, wraps it in an installer, and publishes both to THIS
+# repository's own releases (066: the separate releases repository and
+# its personal token are retired).
 #
-# Distribution until 1.0 (066: the downloads then move to this
-# repository's own releases): the release publishes to the
-# MightyOwl4/bosun-releases repo (downloads + issue tracker for
-# users). Needs the
-# RELEASES_TOKEN secret — a fine-grained PAT with Contents read/write
-# on bosun-releases only. SHA-256 ships in the release body and as a
-# .sha256 file next to the exe.
+# Two jobs, on purpose:
+#   build   — installs the locked dependencies and builds. It holds no
+#             secret and may write nothing: `contents: read`.
+#   publish — runs no project code at all; it takes the built files and
+#             attaches them to the release. It alone may write, and it
+#             sits behind the `desktop-release` environment (required
+#             reviewer, tag-only — docs/github-rulesets.md).
+#
+# A TRIAL RUN (Actions → release-win → Run workflow) does the build job
+# only, as version 0.0.0: the installer and the exe come out as the
+# run's own files, kept three days, and nothing is published. Use it to
+# try the installer before a tag.
 #
 # RELEASE NOTES: desktop/CHANGELOG.md — add the version's section on
-# dev before tagging. The section goes into the public release body
-# and the Discord post; a version without one still releases, with the
+# dev before tagging. The section goes into the release body and the
+# Discord post; a version without one still releases, with the
 # standing text only.
 #
-# The job first refuses a tag that is not named X.Y.Z or whose commit
+# The build first refuses a tag that is not named X.Y.Z or whose commit
 # is not on main (security audit 2026-12-18, F-29): main moves by a
 # reviewed pull request only, so a tag on any other commit is not a
 # release. The name check is also what keeps bin/build-win.sh safe —
-# it writes the tag name into Python source as given.
+# it writes the version into Python source as given.
 name: release-win
 
 on:
   push:
     tags:
       - "[0-9]*"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  build-and-release:
+  build:
     runs-on: windows-latest
-    # Publishes an exe that players run. Its own environment, so
-    # Settings → Environments can gate it (required reviewer, tag-only
-    # deployment rule) and hold RELEASES_TOKEN — and later the signing
-    # certificate — as environment secrets. GitHub creates the
-    # environment on first run; rules per docs/github-rulesets.md.
-    environment: desktop-release
     outputs:
-      sha256: ${{ steps.hash.outputs.sha256 }}
+      version: ${{ steps.version.outputs.version }}
+      sha256_setup: ${{ steps.hash.outputs.sha256_setup }}
+      sha256_exe: ${{ steps.hash.outputs.sha256_exe }}
     defaults:
       run:
         working-directory: desktop
         shell: bash
     steps:
-      - name: The tag is a release tag (X.Y.Z)
+      - name: Which version this is
+        id: version
         # before the checkout: desktop/ does not exist yet
         working-directory: ${{ github.workspace }}
         run: |
-          if [[ "$GITHUB_REF_TYPE" != tag || ! "$GITHUB_REF_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::not a release tag — expected X.Y.Z"
-            exit 1
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            if [[ ! "$GITHUB_REF_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::not a release tag — expected X.Y.Z"
+              exit 1
+            fi
+            echo "version=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::trial run — built as 0.0.0, nothing is published"
+            echo "version=0.0.0" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -61,6 +72,7 @@ jobs:
           # nothing in this job pushes to this repository
           persist-credentials: false
       - name: The tagged commit is on main
+        if: github.ref_type == 'tag'
         run: |
           if ! git rev-parse --verify --quiet "refs/remotes/origin/main^{commit}" >/dev/null; then
             echo "::error::origin/main was not fetched — the tag cannot be checked"
@@ -85,66 +97,138 @@ jobs:
           BOSUN_SUPABASE_KEY: ${{ vars.BOSUN_SUPABASE_ANON_KEY }}
           # the script's own `uv run` is `uv run --locked` with this set
           UV_LOCKED: "1"
-        run: ./bin/build-win.sh "$GITHUB_REF_NAME"
-      - name: Rename exe with version
-        run: cp build/win/dist/bosun.exe "build/win/dist/bosun-${GITHUB_REF_NAME}.exe"
+          VERSION: ${{ steps.version.outputs.version }}
+        run: ./bin/build-win.sh "$VERSION"
+      - name: Build the installer
+        # Inno Setup comes with the runner image; nothing is downloaded.
+        # The script (desktop/installer/bosun.iss) says what the
+        # installer does and what it never touches.
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          ISCC="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+          if [[ ! -x "$ISCC" ]]; then
+            echo "::error::Inno Setup 6 is not on this runner image — the installer cannot be built"
+            exit 1
+          fi
+          "$ISCC" "//DAppVersion=$VERSION" "//DSourceExe=$(cygpath -w "$PWD/build/win/dist/bosun.exe")" \
+            "//O$(cygpath -w "$PWD/build/win/dist")" "$(cygpath -w "$PWD/installer/bosun.iss")"
+          cp build/win/dist/bosun.exe "build/win/dist/bosun-${VERSION}.exe"
+          rm build/win/dist/bosun.exe
+          ls -l build/win/dist
       - name: Compute SHA-256
         id: hash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           cd build/win/dist
-          sha256sum "bosun-${GITHUB_REF_NAME}.exe" | tee "bosun-${GITHUB_REF_NAME}.exe.sha256"
-          echo "sha256=$(cut -d' ' -f1 "bosun-${GITHUB_REF_NAME}.exe.sha256")" >> "$GITHUB_OUTPUT"
+          for f in "bosun-setup-${VERSION}.exe" "bosun-${VERSION}.exe"; do
+            sha256sum "$f" | tee "$f.sha256"
+          done
+          echo "sha256_setup=$(cut -d' ' -f1 "bosun-setup-${VERSION}.exe.sha256")" >> "$GITHUB_OUTPUT"
+          echo "sha256_exe=$(cut -d' ' -f1 "bosun-${VERSION}.exe.sha256")" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bosun-desktop-${{ steps.version.outputs.version }}
+          path: desktop/build/win/dist/
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    # Publishes files that players run. Its own environment, so
+    # Settings → Environments gates it (required reviewer, tag-only
+    # deployment rule) — and later holds the signing step.
+    environment: desktop-release
+    permissions:
+      contents: write # attach the files to this repository's release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bosun-desktop-${{ needs.build.outputs.version }}
+          path: dist
+      - name: The files are the ones the build made
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          SHA_SETUP: ${{ needs.build.outputs.sha256_setup }}
+          SHA_EXE: ${{ needs.build.outputs.sha256_exe }}
+        run: |
+          cd dist
+          echo "${SHA_SETUP}  bosun-setup-${VERSION}.exe" | sha256sum --check -
+          echo "${SHA_EXE}  bosun-${VERSION}.exe" | sha256sum --check -
       - name: Write the release body
         # this version's notes from desktop/CHANGELOG.md (nothing when
-        # there is no section), then the standing text and the hash
+        # there is no section), then the standing text and the hashes
         env:
-          SHA256: ${{ steps.hash.outputs.sha256 }}
+          VERSION: ${{ needs.build.outputs.version }}
+          SHA_SETUP: ${{ needs.build.outputs.sha256_setup }}
+          SHA_EXE: ${{ needs.build.outputs.sha256_exe }}
         run: |
           {
-            NOTES="$(node ../.github/scripts/desktop-release-notes.mjs "$GITHUB_REF_NAME")"
+            NOTES="$(node .github/scripts/desktop-release-notes.mjs "$VERSION")"
             if [ -n "$NOTES" ]; then
               printf '## What changed\n\n%s\n\n---\n\n' "$NOTES"
             fi
             cat <<EOF
-          Bosun desktop ${GITHUB_REF_NAME} — the Windows companion for
-          https://sc-bosun.space (hotkey/file refinery capture → your ledger).
+          Bosun desktop ${VERSION} — the Windows companion for
+          https://sc-bosun.space (screen capture and logbook → your ledger).
+
+          **Download \`bosun-setup-${VERSION}.exe\`** and run it. It installs
+          for your Windows account only (no administrator rights), adds a
+          Start menu entry and an uninstaller, and touches neither the
+          game nor your data in \`%USERPROFILE%\\.bosun\`.
+          \`bosun-${VERSION}.exe\` is the same program without the
+          installer, to run from wherever you keep it.
+
+          **SHA-256**
+          \`\`\`
+          ${SHA_SETUP}  bosun-setup-${VERSION}.exe
+          ${SHA_EXE}  bosun-${VERSION}.exe
+          \`\`\`
+          Verify: \`Get-FileHash bosun-setup-${VERSION}.exe\` (PowerShell)
+          and compare. Both files were built by this repository's
+          \`release-win\` workflow from the tagged commit.
+
+          The files are not signed yet, so Windows SmartScreen stops them
+          once: "More info" → "Run anyway". If nothing appears after
+          that, the log at \`%USERPROFILE%\\.bosun\\bosun.log\` says why —
+          bring it to the Discord.
 
           Bosun is free software under the GNU Affero General Public
-          License, version 3 or later; its source opens with the 1.0
-          release.
-
-          **SHA-256** \`bosun-${GITHUB_REF_NAME}.exe\`:
-          \`\`\`
-          ${SHA256}
-          \`\`\`
-          Verify: \`Get-FileHash bosun-${GITHUB_REF_NAME}.exe\` (PowerShell)
-          and compare.
-
-          Windows SmartScreen stops an unsigned exe once: "More info" →
-          "Run anyway". If nothing appears after that, the log at
-          \`%USERPROFILE%\\.bosun\\bosun.log\` says why — bring it to the
-          Discord or an issue here.
+          License, version 3 or later; this repository is its source.
           EOF
-          } > build/win/release-body.md
-          cat build/win/release-body.md
-      - name: Publish to the public releases repo
+          } > release-body.md
+          cat release-body.md
+      - name: Publish to this repository's releases
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
-          repository: MightyOwl4/bosun-releases
-          token: ${{ secrets.RELEASES_TOKEN }}
-          tag_name: ${{ github.ref_name }}
-          name: Bosun ${{ github.ref_name }}
+          tag_name: ${{ needs.build.outputs.version }}
+          name: Bosun desktop ${{ needs.build.outputs.version }}
+          # the Capture page's download button goes to "the latest
+          # release": that is always the desktop app's (web releases
+          # are created with --latest=false, RELEASING.md)
+          make_latest: "true"
           files: |
-            desktop/build/win/dist/bosun-*.exe
-            desktop/build/win/dist/bosun-*.exe.sha256
-          body_path: desktop/build/win/release-body.md
+            dist/bosun-setup-*.exe
+            dist/bosun-setup-*.exe.sha256
+            dist/bosun-[0-9]*.exe
+            dist/bosun-[0-9]*.exe.sha256
+          body_path: release-body.md
 
   # Tell the Discord #announcements channel what shipped: this
   # version's notes from desktop/CHANGELOG.md, the download link and
   # the SHA-256. Best-effort: a Discord hiccup must never fail a
   # release, hence continue-on-error on the whole job.
   announce:
-    needs: build-and-release
+    needs: [build, publish]
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
@@ -157,5 +241,6 @@ jobs:
       - name: Post release to Discord
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_ANNOUNCE_WEBHOOK }}
-          SHA256: ${{ needs.build-and-release.outputs.sha256 }}
-        run: node .github/scripts/discord-desktop-post.mjs "$GITHUB_REF_NAME"
+          SHA256: ${{ needs.build.outputs.sha256_setup }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: node .github/scripts/discord-desktop-post.mjs "$VERSION"

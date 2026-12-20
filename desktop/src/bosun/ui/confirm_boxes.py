@@ -383,7 +383,9 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
     layout.addLayout(loc_row)
     if header:
         header_label = plain_label(QLabel(header))
-        header_label.setStyleSheet("color: palette(mid);")
+        from bosun.ui.muted import muted_style
+
+        header_label.setStyleSheet(muted_style())
         layout.addWidget(header_label)
 
     def paint_location(level: str, note: str) -> None:

@@ -50,6 +50,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     from bosun.extract.helper.health import HelperState, HelperStatus, start_helper
     from bosun.extract.helper.pipeline import read_capture
     from bosun.extract.local_ocr.engine import extractor_status, tesseract_path
+    from bosun.failure import failure_text
     from bosun.ledger.captures import (
         default_captures_dir,
         overdue,
@@ -187,6 +188,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         # dwell collecting (042): shots on the poller thread, reads on a session worker
         dwell_shot = pyqtSignal(object, object, float, int)  # image, cursor, t, stop
         page_flip = pyqtSignal()  # the page key (poller thread) → the GUI
+        shot_refused = pyqtSignal()  # the snapshot key, with the game not in front
         shot_read = pyqtSignal(object)  # Shot
         shot_failed = pyqtSignal(str, int)  # message, stop
         toggle_collect = pyqtSignal()
@@ -604,7 +606,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
                 bridge.read_done.emit(outcome, capture_path, source)
             except Exception as e:  # log, never crash the tray app
                 log.exception("capture read failed (%s)", source)
-                bridge.read_failed.emit(str(e)[:200], capture_path, source)
+                bridge.read_failed.emit(failure_text(e), capture_path, source)
 
         threading.Thread(target=worker, daemon=True, name="bosun-capture").start()
 
@@ -726,7 +728,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
                 bridge.sweep_read_done.emit(outcome, capture_path, rows, before_known, missing)
             except Exception as e:  # log, never crash the tray app
                 log.exception("sweep read failed")
-                bridge.sweep_read_failed.emit(str(e)[:200], capture_path)
+                bridge.sweep_read_failed.emit(failure_text(e), capture_path)
 
         threading.Thread(target=worker, daemon=True, name="bosun-sweep-read").start()
 
@@ -832,7 +834,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
             try:
                 bridge.shot_read.emit(session.add_shot(img, xy, t, stop))
             except Exception as e:
-                bridge.shot_failed.emit(str(e)[:120], stop)
+                bridge.shot_failed.emit(failure_text(e, 120), stop)
 
         session_pool.submit(work)
 
@@ -900,8 +902,9 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
                                    page_key=config.page_key, idle_s=config.sweep_idle_s),
             on_page=bridge.page_flip.emit,
             # a tap of the snapshot key with the game not in front takes
-            # nothing: the buzz in place of the shutter says so
-            on_refused=lambda: cue("failed"),
+            # nothing: the buzz in place of the shutter says so, and the
+            # collecting window says why
+            on_refused=bridge.shot_refused.emit,
             on_idle=bridge.collect_idle.emit,
         )
         collect["watcher"] = watcher
@@ -975,6 +978,12 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
                     f"no shot for {minutes} min: the session was closed")
         finish_collecting()
 
+    def on_shot_refused() -> None:
+        cue("failed")
+        if collect["window"] is not None:
+            collect["window"].set_refused()
+
+    bridge.shot_refused.connect(on_shot_refused)
     bridge.collect_idle.connect(on_collect_idle)
     bridge.dwell_shot.connect(on_dwell_shot_gui)
     bridge.shot_read.connect(on_shot_read)
@@ -1189,7 +1198,9 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
                 + f" in {default_captures_dir()}")
 
     captures_label = QLabel(captures_text())
-    captures_label.setStyleSheet("color: palette(mid);")
+    from bosun.ui.muted import muted_style
+
+    captures_label.setStyleSheet(muted_style())
     layout.addWidget(captures_label)
 
     auth_row = QHBoxLayout()

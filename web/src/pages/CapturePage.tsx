@@ -7,7 +7,11 @@ import styles from './CapturePage.module.scss';
  * pipeline) — pitch and download on top, the long read below, the
  * download again with its fine print at the end.
  */
-const RELEASES = 'https://github.com/MightyOwl4/bosun-releases/releases/latest';
+const SOURCE = 'https://github.com/MightyOwl4/star-citizen-bosun';
+// the repository's latest release is always the desktop app's: web
+// releases are created with --latest=false (RELEASING.md)
+const RELEASES = `${SOURCE}/releases/latest`;
+const AI_CHECK = `${SOURCE}/blob/main/docs/check-bosun-with-an-ai.md`;
 
 /** The download button — or, while its place is closed (066: until
  *  1.0 gives it a public home), a line saying it is paused. */
@@ -217,6 +221,17 @@ export function CapturePage() {
         estimate, nobody has measured it yet &mdash; your numbers are
         welcome.
       </p>
+      <p className={styles.footnote}>
+        A model on the GPU is not free of system memory. Windows
+        reserves system memory to match the video memory a program
+        takes: with the 8B on the card, ollama&rsquo;s model server had
+        9.7 GB reserved and 1.2 GB actually in RAM (measured, RTX
+        5090). The reserve takes no RAM, but it counts against what
+        Windows can hand out &mdash; RAM plus page file &mdash; and so
+        does the game&rsquo;s own. With a small, fixed page file that
+        limit is reached long before RAM is full; let Windows manage
+        the page file, or give it room.
+      </p>
       <ol className={styles.steps}>
         <li>
           Install{' '}
@@ -241,12 +256,15 @@ export function CapturePage() {
           <pre className={styles.cmd}>
             <code>
               {"[Environment]::SetEnvironmentVariable('OLLAMA_KEEP_ALIVE','-1','User')\n"}
-              {"[Environment]::SetEnvironmentVariable('OLLAMA_CONTEXT_LENGTH','8192','User')"}
+              {"[Environment]::SetEnvironmentVariable('OLLAMA_CONTEXT_LENGTH','8192','User')\n"}
+              {"[Environment]::SetEnvironmentVariable('LLAMA_ARG_CACHE_RAM','0','User')"}
             </code>
           </pre>
           Then quit ollama from the tray icon and start it again from the
           Start menu. (Without the second line ollama reserves 10 GB for
-          a context this job never needs.)
+          a context this job never needs; without the third it keeps
+          every scan it has read in RAM, up to 8 GB, and none of them
+          is ever asked for again.)
         </li>
         <li>
           Optional, NVIDIA: Control Panel &rarr; Manage 3D settings &rarr;
@@ -280,6 +298,7 @@ export function CapturePage() {
           {"ollama pull qwen3-vl:8b-instruct\n"}
           {"[Environment]::SetEnvironmentVariable('OLLAMA_KEEP_ALIVE','-1','User')\n"}
           {"[Environment]::SetEnvironmentVariable('OLLAMA_CONTEXT_LENGTH','8192','User')\n"}
+          {"[Environment]::SetEnvironmentVariable('LLAMA_ARG_CACHE_RAM','0','User')\n"}
           {"[Environment]::SetEnvironmentVariable('CUDA_VISIBLE_DEVICES','-1','User')"}
         </code>
       </pre>
@@ -287,7 +306,8 @@ export function CapturePage() {
         The first line fetches the model (about 6 GB; <code>qwen3-vl:4b-instruct</code>{' '}
         is the lighter choice). The next two keep it loaded and its
         context small, so it stays pinned in RAM between captures instead
-        of reloading each time. The last hides the GPU from ollama so it
+        of reloading each time. The fourth stops it keeping every scan
+        it has read (up to 8 GB of RAM for nothing). The last hides the GPU from ollama so it
         never tries VRAM &mdash; note it hides the GPU from every CUDA
         program started under your account, so clear it if you run other
         CUDA tools. Then quit ollama from the tray icon and start it again
@@ -371,9 +391,11 @@ export function CapturePage() {
         and the stream themselves never leave your machine. Two switches
         in the companion&rsquo;s Settings choose what is kept, past
         sessions can be imported from the logs the game keeps, and the
-        logbook can be turned off there at any time. Telemetry needs a
-        Windows setting the game looks for; Settings shows whether it is
-        on and can set it for you, after asking.
+        logbook can be turned off there at any time. Since Star Citizen
+        5.0 the game hands its telemetry only to an app that knows its
+        passphrase: you copy it in the game&rsquo;s options and paste it
+        into the companion&rsquo;s Settings. It stays on your machine,
+        and Bosun never takes it from the game&rsquo;s files.
       </p>
 
       <h2>What it will never do</h2>
@@ -384,6 +406,24 @@ export function CapturePage() {
         on your screen, processed locally on your CPU; the logbook reads
         only what the game itself writes out. Built to be boringly,
         demonstrably EULA-friendly.
+      </p>
+
+      <h2>Don&rsquo;t take our word for it</h2>
+      <p>
+        A program from a stranger on the internet deserves a second
+        look, and the paragraph above is only a claim. The{' '}
+        <a href={SOURCE} target="_blank" rel="noreferrer">
+          source code is open
+        </a>
+        , so it can be checked. Not a developer? An AI assistant of
+        your choice can read the code for you:{' '}
+        <a href={AI_CHECK} target="_blank" rel="noreferrer">
+          a ready-made prompt and five steps
+        </a>{' '}
+        have it audit the exact version you run and answer two
+        questions &mdash; does the app touch anything that has nothing
+        to do with Star Citizen or Bosun, and does it send anything you
+        did not agree to. It is a second opinion, not a proof.
       </p>
 
       <h2 id="get-it">Get it</h2>

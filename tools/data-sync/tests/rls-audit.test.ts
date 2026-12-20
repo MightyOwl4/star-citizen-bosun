@@ -117,6 +117,11 @@ const SECDEF = new Set([
   'logbook_clear', // the caller's own history, state and place sightings, nothing else (00104, 00105)
   'logbook_place_seen', // one confirmed capture at a place while the log named a code (00105)
   'logbook_prune', // 90-day prune — no API role, bosun_sync by the role file (00104)
+  'deletion_log_note', // writes one row of the deletion log, forgets rows past 60 days — no API role (00120)
+  'deletion_log_account', // trigger: an account that goes is written down (00120)
+  'deletion_log_share', // trigger: a share link taken down is written down (00120)
+  'deletion_log_replay', // after a restore: carries the exported log out again — the owner only (00120)
+  'export_my_data', // the caller's own rows as one document, by account number, without keys (00121)
 ]);
 
 // column-scoped INSERT/UPDATE grants to authenticated: the app edits
@@ -328,6 +333,7 @@ describe('RLS audit', () => {
       'logbook_append', // the desktop app's push, as the signed-in player (00104)
       'logbook_clear', // Settings → Logbook → Delete (00104); logbook_prune is for no API role
       'logbook_place_seen', // the desktop app, after a confirmed capture (00105)
+      'export_my_data', // Settings → Account → Download my data (00121)
     ]);
     for (const f of r.rows) {
       expect(f.pinned, `${f.proname} must pin search_path`).toBe(true);
@@ -381,5 +387,28 @@ describe('RLS audit', () => {
     } finally {
       client.release();
     }
+  });
+
+  // COMMITMENT.md, "Your data", point 7: no account has more rights
+  // than another — there is no administrator account. What an account
+  // may do follows from what it owns and which organisations it is
+  // in, never from a mark on the account itself.
+  it('an account carries nothing that could give it more rights than another', async () => {
+    const cols = await pool.query(
+      `select column_name from information_schema.columns
+        where table_schema = 'public' and table_name = 'users' order by ordinal_position`,
+    );
+    // a new column on the account is a conscious review, like the whitelists above
+    expect(cols.rows.map((r) => r.column_name)).toEqual(['id', 'handle', 'created_at', 'handle_chosen']);
+    const marked = await pool.query(
+      `select table_name || '.' || column_name as name from information_schema.columns
+        where table_schema = 'public'
+          and (column_name ~* '(admin|moderator|staff|superuser|privilege)'
+            or table_name ~* '(admin|moderator|staff|superuser)')
+       union all
+       select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+        where n.nspname = 'public' and p.proname ~* '(admin|moderator|staff|superuser)'`,
+    );
+    expect(marked.rows.map((r) => r.name)).toEqual([]);
   });
 });
