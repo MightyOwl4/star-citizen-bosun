@@ -257,8 +257,13 @@ promises and is not yet true or not yet built:
   Vercel, AWS, Cloudflare, Sentry in the US, the three picture
   hosts), the sellers and other players' names, what the operator
   sees, the file, and deleting with the 45 days and the log; the
-  Terms and the delete dialog say the same. **Open:** the terms
-  step below.
+  Terms and the delete dialog say the same. **Read by the owner
+  2026-12-20,** both pages approved; from that read the Terms'
+  "No warranty" says open-source, what is done to keep data (daily
+  backups, 45 days, the download) and that a patch could wipe, and
+  "Availability" says use past what was foreseen may be limited —
+  never a paid tier, own data, download and deletion stay.
+  **Open:** the terms step below.
   With it T32, and the owner's answers of 2026-12-19 (the audit's
   questions 3 to 5): seller names are kept as UEX shows them; the
   terms step at sign-in with its two paths, once the parent's yes
@@ -286,7 +291,13 @@ promises and is not yet true or not yet built:
   The 1.0 desktop release must be tagged here with its bare version
   number and publish its `.sha256`, or the check has nothing to read.
 - [ ] T48 With 1.0: the draft mark comes off, the history gets its
-  first date.
+  first date. **Prepared on `dev` 2026-12-20** for the 1.0 release
+  the owner asked for: the commitment reads "in force since
+  2026-12-20", the home page's "alpha" badge and the Capture page's
+  "early build" are out, the download is back (`MAINTENANCE` is
+  `null`) and names the installer, the footer has its Source link,
+  both changelogs carry 1.0.0. Done when the release is out; the
+  date follows the release day if it slips.
 - [x] T49 Desktop, 5.0: the telemetry passphrase (2026-12-19).
   `logbook/passphrase` — pasted in Settings, sealed for the Windows
   user in its own file, never logged, never read from the game's
@@ -310,8 +321,14 @@ promises and is not yet true or not yet built:
   option, desktop windows), privacy and help. The built site calls
   no outside host. **Waits for the owner's taste**: the tree, the
   titles, the look.
-- [ ] T52 The desktop release path and the installer (2026-12-20).
-  **Written, not yet run:** `release-win.yml` builds in one job
+- [x] T52 The desktop release path and the installer (2026-12-20).
+  **Tried by the owner the same day** (trial builds of 0.0.0 from
+  `main` and from `dev`): installs without an administrator prompt,
+  starts from the Start menu on the existing `~/.bosun`, shows in
+  Installed apps, uninstalls and leaves `~/.bosun`; run over an
+  installed Bosun, the first page says so. The publish job runs for
+  the first time with the 1.0 tag. The two artifact actions are on
+  the repository's allow-list. **As written:** `release-win.yml` builds in one job
   (no secret, read-only) and publishes in another (no project code,
   behind `desktop-release`) to this repository's own releases with
   the workflow's token — `bosun-releases` and its personal token are

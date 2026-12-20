@@ -1,6 +1,6 @@
-# Bosun's commitment to its players
+# Bosun's commitment to the players who use it
 
-> **Draft, 2026-12-19 — not in force yet.**
+> **In force since 2026-12-20, with Bosun 1.0.**
 
 Bosun is a companion for Star Citizen players: a website and an
 optional desktop app. This file says what Bosun will and will not do
@@ -211,4 +211,4 @@ are on is built from this repository's code.
 
 ## History
 
-- *(draft)*
+- 2026-12-20 — the first version, in force with Bosun 1.0.

@@ -77,8 +77,6 @@ const SECTIONS: Section[] = [
     title: 'Capture',
     blurb: 'The Windows companion: hotkey your refinery screens straight into the ledger.',
     Icon: ReticleIcon,
-    badge: 'alpha',
-    badgeTitle: 'rofl',
   },
   {
     href: DISCORD_INVITE,

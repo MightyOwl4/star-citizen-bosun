@@ -12,7 +12,7 @@ one release.
 
 | | Tag | Ships | Notes come from |
 |---|---|---|---|
-| Web | `web-X.Y.Z` on `main` | `web-release.yml`: prod migrations, then the `release` branch → Vercel prod, then Discord | `web/src/changelog.ts` |
+| Web | `web-X.Y.Z` on `main` | `release-web.yml`: prod migrations, then the `release` branch → Vercel prod, then Discord | `web/src/changelog.ts` |
 | Desktop | `X.Y.Z` on `main` | `release-win.yml`: the installer and the exe → this repository's release, then Discord | `desktop/CHANGELOG.md` |
 
 Tags are created through a GitHub release (never a bare `git tag`

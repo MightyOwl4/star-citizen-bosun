@@ -5,13 +5,10 @@
  * around them — the desktop download, releases, the scheduled data
  * refreshes.
  *
- * The two parts end separately. The repository has moved (2026-12-19),
- * so the banner is off: `note` is `null`. The desktop download stays
- * paused, because the place it was served from is closed and its new
- * home opens with 1.0.
- *
- * Set the whole thing to `null` when the download has a public home
- * again: the Capture page offers it from then on.
+ * The two parts end separately. Both have ended: the repository
+ * moved on 2026-12-19, and with 1.0 the desktop download has its
+ * public home in the repository's own releases — so this is `null`.
+ * Kept for the next time something around the site has to pause.
  */
 export interface Maintenance {
   /** the banner's text; `null` shows no banner */
@@ -20,7 +17,4 @@ export interface Maintenance {
   downloadsPaused: boolean;
 }
 
-export const MAINTENANCE: Maintenance | null = {
-  note: null,
-  downloadsPaused: true,
-};
+export const MAINTENANCE: Maintenance | null = null;

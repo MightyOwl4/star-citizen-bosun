@@ -106,8 +106,11 @@ What to expect:
   `%USERPROFILE%\.bosun\bosun.log`. Bring that file to the
   [support Discord](https://discord.gg/T8fceZxsze).
 
-The download is paused until the 1.0 release. From then on, builds
-are published with this repository's releases.
+Builds are published with this repository's
+[releases](https://github.com/MightyOwl4/star-citizen-bosun/releases/latest):
+`bosun-setup-X.Y.Z.exe` installs for your Windows account only, without
+administrator rights; `bosun-X.Y.Z.exe` is the same program without the
+installer.
 
 ## Downloading an executable from a stranger on the internet — a horror story… or not?
 
@@ -166,7 +169,7 @@ check can and cannot show.
   it: you need a Supabase project of your own, and the free tier is
   enough. Its address and public key go into `web/.env`
   (`web/.env.example` shows which), and the migrations under
-  `supabase/` build the schema. A step-by-step guide comes with 1.0.
+  `supabase/` build the schema. A step-by-step guide is still to be written.
 - [SECURITY.md](SECURITY.md) — how to report a vulnerability.
   [RELEASING.md](RELEASING.md) — how a release is cut.
 - Bosun's code is written with an AI assistant (Claude) under

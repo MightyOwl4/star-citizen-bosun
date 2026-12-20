@@ -4,7 +4,7 @@
 # Since 022 T01 that secret is the least-privilege bosun_sync role
 # (supabase/roles/bosun_sync.sql) — sync tables only, NO DDL, so this
 # workflow never applies migrations: schema is primed manually on
-# landing (standing rule) and by web-release's owner-credential
+# landing (standing rule) and by release-web's owner-credential
 # pre-flight.
 name: data-sync
 

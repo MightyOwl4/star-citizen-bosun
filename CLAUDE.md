@@ -66,8 +66,8 @@ one request per release, never on Claude's own initiative.
 
 ## The commitment — `COMMITMENT.md` is the law
 
-`COMMITMENT.md` at the repo root is Bosun's promise to its players
-(the game is never touched, nothing is for sale, data stays the
+`COMMITMENT.md` at the repo root is Bosun's promise to the players
+who use it (the game is never touched, nothing is for sale, data stays the
 player's, consent per kind, everything in the open). It ranks above
 every other file here, this one included.
 

@@ -2,7 +2,7 @@
 
 Why (security audit 2026-11-04, M8; again 2026-12-18, F-29 / F-30 /
 F-33): the two release workflows fire on **tag pushes** —
-`web-release.yml` on `web-*` (prod DDL with the owner credential, then
+`release-web.yml` on `web-*` (prod DDL with the owner credential, then
 a force-push of the `release` deploy pointer) and `release-win.yml` on
 `[0-9]*` (ships an exe to the public releases repo). Once the repo is
 public with collaborators, *creating a tag* is therefore the privilege
@@ -151,8 +151,8 @@ To edit later: `gh api --method PUT "repos/$REPO/rulesets/<id>" --input body.jso
 
 | Environment | Job | The secret that belongs in it |
 |---|---|---|
-| `production` | `web-release.yml` → `migrate` (runs npm) | `SUPABASE_DB_URL_ADMIN` |
-| `production-deploy` | `web-release.yml` → `promote` (git and jq only) | `RELEASE_DEPLOY_KEY` |
+| `production` | `release-web.yml` → `migrate` (runs npm) | `SUPABASE_DB_URL_ADMIN` |
+| `production-deploy` | `release-web.yml` → `promote` (git and jq only) | `RELEASE_DEPLOY_KEY` |
 | `desktop-release` | `release-win.yml` → `publish` (runs no project code) | none today — it publishes with the workflow's own token; later the signing step |
 
 Two environments for one web release, on purpose (audit 2026-12-18,
@@ -262,3 +262,24 @@ once the `main` ruleset of §2 is in force (`require_code_owner_review`).
 Also for the public repository, under Settings → Actions → General:
 "Require approval for all external contributors" before a fork's pull
 request may run workflows.
+
+## Allowed actions
+
+Settings → Actions → General allows only actions from this account
+and the ones named there, each pinned to a full commit id. A workflow
+that uses anything else does not start. The list (2026-12-20):
+
+```
+actions/checkout@*
+actions/setup-node@*
+actions/upload-artifact@*
+actions/download-artifact@*
+astral-sh/setup-uv@*
+aws-actions/configure-aws-credentials@*
+github/codeql-action/*@*
+softprops/action-gh-release@*
+```
+
+The two artifact actions are what `release-win.yml` hands its built
+files from the build job to the publish job with. A new action is the
+owner's addition here first, then the workflow's.

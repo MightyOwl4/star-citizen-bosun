@@ -82,7 +82,7 @@ Branch ladder: **`dev`** (unstable, daily work) → **`main`** (stable,
 CI-green; every push makes a Vercel *preview* = staging, deliberately
 against the production DB — prerelease validation on real data) →
 **`release`** (production at https://sc-bosun.space; moved only by
-pushing a `web-<version>` tag, which `.github/workflows/web-release.yml`
+pushing a `web-<version>` tag, which `.github/workflows/release-web.yml`
 fast-forwards — Vercel's Git integration ignores tags). Desktop releases
 keep their separate plain-version tags.
 

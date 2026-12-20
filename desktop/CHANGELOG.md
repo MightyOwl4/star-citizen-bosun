@@ -11,6 +11,29 @@ Format: "## <version> — <optional title>", then plain "- " bullets
 for them, not how.
 -->
 
+## 1.0.0 — Bosun 1.0
+
+### 1.0
+- Bosun is 1.0 and its code is open: this repository is the source of the file you download.
+- An installer: `bosun-setup` installs for your Windows account only, without administrator rights, and adds a Start menu entry and an uninstaller. It touches neither the game nor your data in `%USERPROFILE%\.bosun`. The plain exe is still published beside it.
+- Downloads now come from the Bosun repository's releases.
+
+### Star Citizen 5.0
+- The game's telemetry now asks for a passphrase. Paste it in Settings → Logbook; it is kept on this machine only. Bosun says when the game refuses it.
+- The logbook reads your name from the lines 5.0 writes, so your place, moves and stays are followed again.
+- Play on the test universe (PTU) is no longer recorded.
+
+### Scanning
+- Screens are captured only while the game is the window in front.
+- The box-collecting window stays on top and never takes the keyboard, so the game keeps the focus and a scan is not cut short. A refused shot says why.
+- A scan that fails because Windows has run out of memory says so in plain words.
+- The vision helper's model server no longer keeps every scan it has read in memory.
+
+### Settings and logbook
+- Hints and notes are readable on a dark Windows theme.
+- Logbook events too old to be sent to your account are counted apart from those waiting to be sent.
+- An import of old sessions shows its progress in the main window.
+
 ## 0.5.4
 
 - Logbook: Bosun now notes when you enter and leave the universe, so the website's Playtime counts the time you played, not the time the game sat at the menu. It widens one item on the list of what is sent, so Bosun asks for your agreement again; until you answer, the logbook reads nothing. "Import past sessions" reads the old logs once more to pick it up.

@@ -153,6 +153,14 @@ export function Layout() {
         <NavLink to="/changelog" className={styles.footerLink}>
           Changelog
         </NavLink>
+        <a
+          className={styles.footerLink}
+          href="https://github.com/MightyOwl4/star-citizen-bosun"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Source
+        </a>
         <span
           className={styles.version}
           title={__APP_COMMIT__ ? `deploy ${__APP_COMMIT__}` : 'local build'}

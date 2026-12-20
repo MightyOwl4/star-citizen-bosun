@@ -13,13 +13,13 @@ const SOURCE = 'https://github.com/MightyOwl4/star-citizen-bosun';
 const RELEASES = `${SOURCE}/releases/latest`;
 const AI_CHECK = `${SOURCE}/blob/main/docs/check-bosun-with-an-ai.md`;
 
-/** The download button — or, while its place is closed (066: until
- *  1.0 gives it a public home), a line saying it is paused. */
+/** The download button — or, while its place is closed, a line
+ *  saying it is paused. */
 function Download() {
   if (MAINTENANCE?.downloadsPaused) {
     return (
       <span className={styles.downloadPaused}>
-        Download paused &mdash; it returns with Bosun 1.0
+        Download paused for the moment
       </span>
     );
   }
@@ -35,7 +35,6 @@ export function CapturePage() {
       <div className={styles.hero}>
         <ReticleIcon size={64} className={styles.heroIcon} />
         <h1>Bosun Capture</h1>
-        <span className={styles.live}>early build</span>
       </div>
 
       <p className={styles.pitch}>
@@ -48,7 +47,7 @@ export function CapturePage() {
       <p className={styles.cta}>
         <Download />
         <span className={styles.ctaNote}>
-          Free, early build, unsigned &mdash;{' '}
+          Free and open source, not signed yet &mdash;{' '}
           <a href="#get-it">what to expect when you run it</a>.
         </span>
       </p>
@@ -431,15 +430,21 @@ export function CapturePage() {
         <Download />
       </p>
       <p>
-        Early build, and unsigned — Windows SmartScreen will raise an
-        eyebrow the first time (&ldquo;More info&rdquo; →
+        Take <code>bosun-setup</code>: it installs Bosun for your
+        Windows account only, asks for no administrator rights, and
+        adds a Start menu entry and an uninstaller. It touches neither
+        the game nor your data. The plain <code>bosun</code> exe beside
+        it is the same program without the installer.
+      </p>
+      <p>
+        The files are not signed yet, so Windows SmartScreen will raise
+        an eyebrow the first time (&ldquo;More info&rdquo; →
         &ldquo;Run anyway&rdquo;). If nothing appears after that, the
         app&rsquo;s log at <code>%USERPROFILE%\.bosun\bosun.log</code>{' '}
         says why &mdash; bring it along. Every release publishes its SHA-256
-        so you can verify exactly what you got. It&rsquo;s been ferrying
-        real work orders from Ruin Station every day, but expect rough
-        edges under the &rsquo;verse&rsquo;s creative lighting — bring
-        them to the{' '}
+        so you can verify exactly what you got. The &rsquo;verse&rsquo;s
+        creative lighting still fools a read now and then, which is what
+        the review step is for — bring what it gets wrong to the{' '}
         <a
           href="https://discord.gg/T8fceZxsze"
           target="_blank"

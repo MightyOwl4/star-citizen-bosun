@@ -24,6 +24,37 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.0.0',
+    date: '2026-12-20',
+    title: 'Bosun 1.0',
+    sections: [
+      {
+        heading: 'Bosun 1.0',
+        items: [
+          'Bosun is 1.0, and its code is open. Anyone can read it, and the footer\'s Source link leads there. It is free software under the GNU AGPL, version 3 or later.',
+          'Bosun\'s commitment to the players who use it is in force from today: the game is never touched, nothing is for sale, your data stays yours, consent is asked per kind, and everything is in the open. A change to it is announced at least 30 days ahead and never reaches back.',
+          'The Privacy page links to it.',
+        ],
+      },
+      {
+        heading: 'Your data',
+        items: [
+          'Settings → Your data → Download my data gives you everything Bosun holds for your account as one file.',
+          'Deleting your account removes your data at once. Backups are kept for 45 days and then destroyed.',
+          'The Privacy page and the Terms are rewritten. They name every way your data can be shown to others, who else is involved and where, and what the operator can see.',
+        ],
+      },
+      {
+        heading: 'Bosun Capture, the desktop app',
+        items: [
+          'The download is back, on the Capture page. It now comes with an installer: for your Windows account only, no administrator rights, with an uninstaller.',
+          'The Capture page has a new section, "Don\'t take our word for it": how someone who is no developer can have an AI assistant check the app they run.',
+          'The files are not signed yet, so Windows asks once before the first run.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.30.1',
     date: '2026-12-19',
     sections: [

@@ -59,11 +59,17 @@ export function TermsPage() {
 
       <h2>No warranty</h2>
       <p>
-        Bosun is alpha software provided <em>as is</em>, with no
-        warranty of any kind. It tracks a game whose patches routinely
-        wipe the very things it tracks; expect rough edges, shifting
-        features, and the occasional lost cargo. Don&rsquo;t make it the
-        only home of numbers you can&rsquo;t afford to lose.
+        Bosun is open-source software provided <em>as is</em>, with no
+        warranty of any kind. Within that, we do our best to keep your
+        data intact: the database is backed up every day, the backups
+        are kept for 45 days, and the service can be restored from
+        them if something goes wrong. You can also download your own
+        data as a file from Settings at any time.
+      </p>
+      <p>
+        Bosun tracks a game whose patches could wipe the very things
+        it tracks. When the game takes something away, Bosun&rsquo;s
+        record of it cannot bring it back.
       </p>
 
       <h2>Availability</h2>
@@ -79,6 +85,14 @@ export function TermsPage() {
         </a>{' '}
         and on the site itself, at least 30 days ahead, and until then
         you can take what&rsquo;s yours with you as a file.
+      </p>
+      <p>
+        Bosun is built to run with little upkeep, for a number of
+        players we could reasonably foresee. If use grows well past
+        that, parts of the service may be slowed, limited or paused
+        for a time. A limit is never a paid tier, and your own data,
+        its download and deleting your account stay available
+        throughout.
       </p>
 
       <h2>Third parties</h2>
