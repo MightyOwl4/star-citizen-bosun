@@ -310,8 +310,14 @@ promises and is not yet true or not yet built:
   option, desktop windows), privacy and help. The built site calls
   no outside host. **Waits for the owner's taste**: the tree, the
   titles, the look.
-- [ ] T52 The desktop release path and the installer (2026-12-20).
-  **Written, not yet run:** `release-win.yml` builds in one job
+- [x] T52 The desktop release path and the installer (2026-12-20).
+  **Tried by the owner the same day** (trial builds of 0.0.0 from
+  `main` and from `dev`): installs without an administrator prompt,
+  starts from the Start menu on the existing `~/.bosun`, shows in
+  Installed apps, uninstalls and leaves `~/.bosun`; run over an
+  installed Bosun, the first page says so. The publish job runs for
+  the first time with the 1.0 tag. The two artifact actions are on
+  the repository's allow-list. **As written:** `release-win.yml` builds in one job
   (no secret, read-only) and publishes in another (no project code,
   behind `desktop-release`) to this repository's own releases with
   the workflow's token — `bosun-releases` and its personal token are
