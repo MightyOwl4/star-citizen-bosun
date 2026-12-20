@@ -43,6 +43,9 @@ DisableDirPage=yes
 DefaultGroupName=Bosun
 DisableProgramGroupPage=yes
 DisableReadyPage=no
+; the first page says what is about to happen — a first install, an
+; update, or the same version again (see [Code])
+DisableWelcomePage=no
 UninstallDisplayIcon={app}\bosun.exe
 UninstallDisplayName=Bosun
 SetupIconFile=..\assets\bosun.ico
@@ -73,6 +76,39 @@ Name: "{userdesktop}\Bosun"; Filename: "{app}\bosun.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\bosun.exe"; Description: "Start Bosun"; Flags: nowait postinstall skipifsilent
+
+[Code]
+// Run over an installed Bosun, setup said nothing and went straight to
+// the shortcut question (owner, 2026-12-20): was it reinstalling? The
+// first page now says so, with the versions, and where to remove it.
+function InstalledVersion(): String;
+var
+  Found: String;
+begin
+  Result := '';
+  if RegQueryStringValue(HKCU,
+      'Software\Microsoft\Windows\CurrentVersion\Uninstall\{7B6C0A52-3F1E-4C0B-9D6B-B05C1E8BE115}_is1',
+      'DisplayVersion', Found) then
+    Result := Found;
+end;
+
+procedure InitializeWizard();
+var
+  Old, What: String;
+begin
+  Old := InstalledVersion();
+  if Old = '' then
+    Exit;
+  if Old = '{#AppVersion}' then
+    What := 'Bosun ' + Old + ' is already installed for this Windows account. Setup will install the same version again, over itself.'
+  else
+    What := 'Bosun ' + Old + ' is installed for this Windows account. Setup will replace it with Bosun {#AppVersion}.';
+  WizardForm.WelcomeLabel1.Caption := 'Bosun is already installed';
+  WizardForm.WelcomeLabel2.Caption := What + #13#10 + #13#10 +
+    'Your ledger, settings and log are kept: setup does not touch them.' + #13#10 + #13#10 +
+    'To remove Bosun instead, cancel and use Settings ' + #8594 + ' Apps ' + #8594 + ' Installed apps.' + #13#10 + #13#10 +
+    'Click Next to continue, or Cancel to leave everything as it is.';
+end;
 
 [Messages]
 FinishedLabel=Bosun is installed. Your ledger, settings and log live in your own folder (%USERPROFILE%\.bosun) and are never touched by setup or by uninstalling.
