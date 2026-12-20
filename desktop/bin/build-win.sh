@@ -69,6 +69,37 @@ if command -v cygpath >/dev/null 2>&1; then
   ICON_SRC="$(cygpath -w "${ICON_SRC}")"
 fi
 
+# The exe's own properties (Explorer → Properties → Details): product
+# name and version, so the file says what it is. Only for a release
+# version (X.Y.Z); a dev build carries none.
+VERSION_ARGS=()
+if [[ "${VERSION}" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+  V_TUPLE="${BASH_REMATCH[1]}, ${BASH_REMATCH[2]}, ${BASH_REMATCH[3]}, 0"
+  VERSION_FILE="${BUILD_ROOT}/version-info.txt"
+  cat > "${VERSION_FILE}" <<VERINFO
+VSVersionInfo(
+  ffi=FixedFileInfo(filevers=(${V_TUPLE}), prodvers=(${V_TUPLE}), mask=0x3f, flags=0x0,
+                    OS=0x40004, fileType=0x1, subtype=0x0, date=(0, 0)),
+  kids=[
+    StringFileInfo([StringTable('040904B0', [
+      StringStruct('CompanyName', 'MightyOwl4'),
+      StringStruct('FileDescription', 'Bosun desktop'),
+      StringStruct('FileVersion', '${VERSION}'),
+      StringStruct('InternalName', 'bosun'),
+      StringStruct('LegalCopyright', 'MightyOwl4 - GNU AGPL-3.0-or-later'),
+      StringStruct('OriginalFilename', 'bosun.exe'),
+      StringStruct('ProductName', 'Bosun'),
+      StringStruct('ProductVersion', '${VERSION}')])]),
+    VarFileInfo([VarStruct('Translation', [1033, 1200])])
+  ]
+)
+VERINFO
+  if command -v cygpath >/dev/null 2>&1; then
+    VERSION_FILE="$(cygpath -w "${VERSION_FILE}")"
+  fi
+  VERSION_ARGS=(--version-file "${VERSION_FILE}")
+fi
+
 echo "[build-win] Running PyInstaller"
 cd "${ROOT_DIR}"
 # PyInstaller is pinned (security audit 2026-11-04, L12): a floating
@@ -79,6 +110,7 @@ uv run --with "pyinstaller==6.22.3" pyinstaller \
   --windowed \
   --name bosun \
   --icon "${ICON_SRC}" \
+  "${VERSION_ARGS[@]}" \
   --distpath "${DIST_DIR}" \
   --workpath "${BUILD_ROOT}/build" \
   --specpath "${BUILD_ROOT}/spec" \

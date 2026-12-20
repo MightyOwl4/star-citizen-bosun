@@ -310,6 +310,22 @@ promises and is not yet true or not yet built:
   option, desktop windows), privacy and help. The built site calls
   no outside host. **Waits for the owner's taste**: the tree, the
   titles, the look.
+- [ ] T52 The desktop release path and the installer (2026-12-20).
+  **Written, not yet run:** `release-win.yml` builds in one job
+  (no secret, read-only) and publishes in another (no project code,
+  behind `desktop-release`) to this repository's own releases with
+  the workflow's token — `bosun-releases` and its personal token are
+  out; the tag stays `X.Y.Z`; the installer (`desktop/installer/
+  bosun.iss`, Inno Setup from the runner image) installs per user,
+  without administrator rights, and touches neither the game nor
+  `~/.bosun`; the exe carries its product name and version; the
+  site's button goes to the repository's latest release, which web
+  releases leave alone (`--latest=false`). A trial run (Run
+  workflow) builds 0.0.0 and publishes nothing — possible once the
+  file is on `main`. **Open:** that trial and the owner's try of the
+  installer; at 1.0 the Capture page's download comes back
+  (`MAINTENANCE` to `null`) and its "early build" wording goes;
+  signing (SignPath Foundation, applied for after 1.0 is out).
 - [ ] T50a After that: the writing, page by page, with screenshots;
   the public host (docs.sc-bosun.space) and its deployment; the
   "edit this page" link's wording; the help buttons in the app that

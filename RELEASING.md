@@ -13,7 +13,7 @@ one release.
 | | Tag | Ships | Notes come from |
 |---|---|---|---|
 | Web | `web-X.Y.Z` on `main` | `web-release.yml`: prod migrations, then the `release` branch → Vercel prod, then Discord | `web/src/changelog.ts` |
-| Desktop | `X.Y.Z` on `main` | `release-win.yml`: the exe → public `bosun-releases`, then Discord | `desktop/CHANGELOG.md` |
+| Desktop | `X.Y.Z` on `main` | `release-win.yml`: the installer and the exe → this repository's release, then Discord | `desktop/CHANGELOG.md` |
 
 Tags are created through a GitHub release (never a bare `git tag`
 push), so the notes live on the release too. `main` only ever moves by
@@ -67,14 +67,21 @@ rule to the tags it follows.
 6. **Merge** with a merge commit (`gh pr merge N --merge`). `dev` is
    never deleted.
 7. **Cut the release(s)** on `main`:
-   - `gh release create web-X.Y.Z --target main --title "X.Y.Z" --notes-file docs/changelog-X.Y.Z.md`
-   - `gh release create X.Y.Z --target main --title "X.Y.Z" --notes-file <the CHANGELOG section>`
+   - `gh release create web-X.Y.Z --target main --title "web X.Y.Z" --latest=false --notes-file docs/changelog-X.Y.Z.md`
+   - `gh release create X.Y.Z --target main --title "Bosun desktop X.Y.Z" --notes-file <the CHANGELOG section>`
+
+   `--latest=false` on the web release is not optional: the site's
+   download button goes to this repository's "latest release", and
+   that must always be the desktop app's.
 8. **Watch the workflows to the end** and check the result:
    - Web: `migrate`, `promote` and `announce` green; sc-bosun.space
      serves a new bundle; new migrations are on prod, and the
      anon-execute query of step 3 answers as expected there.
-   - Desktop: `build-and-release` and `announce` green; the public
-     release has the exe and its `.sha256`.
+   - Desktop: `build`, `publish` and `announce` green; the release
+     has `bosun-setup-X.Y.Z.exe`, `bosun-X.Y.Z.exe` and a `.sha256`
+     for each, and is marked "Latest". The installer can be tried
+     before any tag: Actions → release-win → Run workflow builds it
+     as 0.0.0 and publishes nothing.
    - A job that sits in **Waiting** is an environment asking for its
      reviewer (`production`, `production-deploy`, `desktop-release` —
      `docs/github-rulesets.md`). That approval is the owner's click;

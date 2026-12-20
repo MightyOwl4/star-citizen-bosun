@@ -7,8 +7,10 @@ import styles from './CapturePage.module.scss';
  * pipeline) — pitch and download on top, the long read below, the
  * download again with its fine print at the end.
  */
-const RELEASES = 'https://github.com/MightyOwl4/bosun-releases/releases/latest';
 const SOURCE = 'https://github.com/MightyOwl4/star-citizen-bosun';
+// the repository's latest release is always the desktop app's: web
+// releases are created with --latest=false (RELEASING.md)
+const RELEASES = `${SOURCE}/releases/latest`;
 const AI_CHECK = `${SOURCE}/blob/main/docs/check-bosun-with-an-ai.md`;
 
 /** The download button — or, while its place is closed (066: until

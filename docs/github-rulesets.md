@@ -153,7 +153,7 @@ To edit later: `gh api --method PUT "repos/$REPO/rulesets/<id>" --input body.jso
 |---|---|---|
 | `production` | `web-release.yml` → `migrate` (runs npm) | `SUPABASE_DB_URL_ADMIN` |
 | `production-deploy` | `web-release.yml` → `promote` (git and jq only) | `RELEASE_DEPLOY_KEY` |
-| `desktop-release` | `release-win.yml` → `build-and-release` | `RELEASES_TOKEN`, later the signing certificate |
+| `desktop-release` | `release-win.yml` → `publish` (runs no project code) | none today — it publishes with the workflow's own token; later the signing step |
 
 Two environments for one web release, on purpose (audit 2026-12-18,
 F-30): the job that runs third-party code from npm must never be handed
@@ -222,9 +222,17 @@ repository secret is readable by any workflow file on any branch.
 ```sh
 gh secret set SUPABASE_DB_URL_ADMIN --env production        < /dev/stdin
 gh secret set RELEASE_DEPLOY_KEY    --env production-deploy < /dev/stdin
-gh secret set RELEASES_TOKEN        --env desktop-release   < /dev/stdin
 gh secret delete RELEASE_DEPLOY_KEY
+```
+
+`RELEASES_TOKEN` is retired (2026-12-20): the desktop release goes to
+this repository's own releases with the workflow's token. If the
+secret still exists anywhere, delete it, and revoke the token itself
+under the account's developer settings:
+
+```sh
 gh secret delete RELEASES_TOKEN
+gh secret delete RELEASES_TOKEN --env desktop-release
 ```
 
 **`SUPABASE_DB_URL_ADMIN` cannot simply be deleted at repository

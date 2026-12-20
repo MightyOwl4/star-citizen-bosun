@@ -86,7 +86,7 @@ describe('CapturePage', () => {
     render(<CapturePage />);
     const downloads = screen.getAllByRole('link', { name: /download for windows/i });
     expect(downloads).toHaveLength(2);
-    for (const a of downloads) expect(a).toHaveAttribute('href', expect.stringContaining('bosun-releases'));
+    for (const a of downloads) expect(a).toHaveAttribute('href', 'https://github.com/MightyOwl4/star-citizen-bosun/releases/latest');
     const firstSection = screen.getByRole('heading', { name: 'What it does' });
     // DOCUMENT_POSITION_FOLLOWING: the heading comes after the first button
     expect(downloads[0].compareDocumentPosition(firstSection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

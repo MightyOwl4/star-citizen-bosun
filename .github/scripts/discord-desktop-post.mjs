@@ -6,7 +6,7 @@
  *
  * Usage: node discord-desktop-post.mjs <version> [--dry-run]
  * Env:   DISCORD_WEBHOOK_URL — the #announcements webhook
- *        SHA256              — of bosun-<version>.exe
+ *        SHA256              — of bosun-setup-<version>.exe
  * --dry-run prints the payload and posts nothing.
  */
 import { notesFor } from './desktop-release-notes.mjs';
@@ -18,12 +18,12 @@ const sha256 = process.env.SHA256 ?? '';
 if (!version) throw new Error('usage: discord-desktop-post.mjs <version> [--dry-run]');
 if (!webhook && !dryRun) throw new Error('DISCORD_WEBHOOK_URL is not set');
 
-const releaseUrl = `https://github.com/MightyOwl4/bosun-releases/releases/tag/${version}`;
+const releaseUrl = `https://github.com/MightyOwl4/star-citizen-bosun/releases/tag/${version}`;
 const notes = notesFor(version);
 
 // the tail is never trimmed: the download and the hash must survive
 const tail =
-  `Download: [bosun-${version}.exe](${releaseUrl})` +
+  `Download: [bosun-setup-${version}.exe](${releaseUrl})` +
   (sha256 ? `\n\n**SHA-256**\n\`\`\`\n${sha256}\n\`\`\`` : '');
 
 // Discord caps an embed description at 4096
