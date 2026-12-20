@@ -59,7 +59,7 @@ export function TermsPage() {
 
       <h2>No warranty</h2>
       <p>
-        Bosun is alpha software provided <em>as is</em>, with no
+        Bosun is open-source software provided <em>as is</em>, with no
         warranty of any kind. It tracks a game whose patches routinely
         wipe the very things it tracks; expect rough edges, shifting
         features, and the occasional lost cargo. Don&rsquo;t make it the
