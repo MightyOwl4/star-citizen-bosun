@@ -257,8 +257,13 @@ promises and is not yet true or not yet built:
   Vercel, AWS, Cloudflare, Sentry in the US, the three picture
   hosts), the sellers and other players' names, what the operator
   sees, the file, and deleting with the 45 days and the log; the
-  Terms and the delete dialog say the same. **Open:** the terms
-  step below.
+  Terms and the delete dialog say the same. **Read by the owner
+  2026-12-20,** both pages approved; from that read the Terms'
+  "No warranty" says open-source, what is done to keep data (daily
+  backups, 45 days, the download) and that a patch could wipe, and
+  "Availability" says use past what was foreseen may be limited —
+  never a paid tier, own data, download and deletion stay.
+  **Open:** the terms step below.
   With it T32, and the owner's answers of 2026-12-19 (the audit's
   questions 3 to 5): seller names are kept as UEX shows them; the
   terms step at sign-in with its two paths, once the parent's yes
