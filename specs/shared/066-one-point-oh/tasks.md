@@ -291,7 +291,13 @@ promises and is not yet true or not yet built:
   The 1.0 desktop release must be tagged here with its bare version
   number and publish its `.sha256`, or the check has nothing to read.
 - [ ] T48 With 1.0: the draft mark comes off, the history gets its
-  first date.
+  first date. **Prepared on `dev` 2026-12-20** for the 1.0 release
+  the owner asked for: the commitment reads "in force since
+  2026-12-20", the home page's "alpha" badge and the Capture page's
+  "early build" are out, the download is back (`MAINTENANCE` is
+  `null`) and names the installer, the footer has its Source link,
+  both changelogs carry 1.0.0. Done when the release is out; the
+  date follows the release day if it slips.
 - [x] T49 Desktop, 5.0: the telemetry passphrase (2026-12-19).
   `logbook/passphrase` — pasted in Settings, sealed for the Windows
   user in its own file, never logged, never read from the game's

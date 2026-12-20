@@ -20,7 +20,7 @@ describe('CapturePage', () => {
     move.now = { note: null, downloadsPaused: true };
     render(<CapturePage />);
     expect(screen.queryByRole('link', { name: /download for windows/i })).toBeNull();
-    expect(screen.getAllByText(/download paused — it returns with bosun 1\.0/i)).toHaveLength(2);
+    expect(screen.getAllByText(/download paused for the moment/i)).toHaveLength(2);
     expect(screen.queryByRole('link', { name: /issue tracker/i })).toBeNull();
     expect(document.querySelector('a[href*="bosun-releases"]')).toBeNull();
     // the way to reach us stays
