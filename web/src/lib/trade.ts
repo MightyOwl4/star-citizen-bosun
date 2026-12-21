@@ -471,6 +471,9 @@ export interface LogFilter {
   /** location uuid; transit-drawn sells carry no location and never
    * match a location filter */
   location?: string | null;
+  /** part of the other player's handle, case ignored; a trade with no
+   * handle on it (a kiosk) never matches (067) */
+  peer?: string | null;
 }
 
 /**
@@ -485,9 +488,11 @@ export function filterTradeLog<
     direction?: string;
     traded_at: string;
     location_uuid: string | null;
+    peer_handle?: string | null;
     lines: Array<{ material_uuid: string | null; item_uuid: string | null }>;
   },
 >(trades: T[], f: LogFilter): T[] {
+  const peer = f.peer?.trim().toLowerCase() || null;
   const fromMs = f.from ? new Date(`${f.from}T00:00:00`).getTime() : null;
   const toMs = f.to ? new Date(`${f.to}T23:59:59.999`).getTime() : null;
   const subjects = new Set(f.subjects);
@@ -499,6 +504,7 @@ export function filterTradeLog<
     if (f.facility !== null && t.facility !== f.facility) continue;
     if (f.direction != null && t.direction !== f.direction) continue;
     if (f.location != null && t.location_uuid !== f.location) continue;
+    if (peer !== null && !(t.peer_handle ?? '').toLowerCase().includes(peer)) continue;
     if (subjects.size > 0) {
       const goods = t.lines.filter(
         (l) => subjects.has(l.material_uuid ?? '') || subjects.has(l.item_uuid ?? ''),

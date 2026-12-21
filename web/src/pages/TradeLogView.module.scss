@@ -94,6 +94,13 @@
   flex: 0 0 auto;
 }
 
+.peerInput {
+  @include mixins.control;
+
+  width: 11rem;
+  flex: 0 0 auto;
+}
+
 .filterDash {
   color: var(--text-secondary);
 }

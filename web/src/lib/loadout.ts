@@ -32,10 +32,38 @@ const TYPE_ORDER: readonly string[] = [
   'Shield',
   'QuantumInterdictionGenerator', 'WeaponGun',
   'WeaponMining', 'MiningModifier',
+  'Container',
 ];
 export function typeRank(itemType: string): number {
   const i = TYPE_ORDER.indexOf(itemType);
   return i < 0 ? TYPE_ORDER.length : i;
+}
+
+/** ore pods (067): a miner's pod saddles are `Container`/`Cargo`
+ * ports like many fixed cargo fittings — the pod ones are the
+ * editable ones that carry an ore pod from the factory */
+const POD_ITEM_TYPE = 'Container';
+const POD_CLASS = 'cargo_shipmining_pod_';
+export function isOrePodPort(port: VehiclePortRow): boolean {
+  return (
+    port.port_type === 'Container' &&
+    port.sub_type === 'Cargo' &&
+    port.editable &&
+    /\bore pod\b/i.test(port.equipped_item_name ?? '')
+  );
+}
+/** the hull family a stock pod is made for ("mole", "prospector",
+ * "golem"), read off its class; null when it does not say */
+export function podFamily(stock: Pick<ItemRow, 'class'> | null): string | null {
+  const cls = stock?.class?.toLowerCase() ?? '';
+  if (!cls.startsWith(POD_CLASS)) return null;
+  return cls.slice(POD_CLASS.length).split('_')[0] || null;
+}
+/** a pod fits the hulls its class names — the enhanced MISC pod's
+ * `…_moleprospector_…` goes on both the MOLE and the Prospector */
+export function podFits(item: Pick<ItemRow, 'class'>, family: string): boolean {
+  const cls = item.class?.toLowerCase() ?? '';
+  return cls.startsWith(POD_CLASS) && cls.slice(POD_CLASS.length).split('_')[0].includes(family);
 }
 
 const MODULE_ITEM_TYPE: Record<string, string> = {
@@ -61,6 +89,7 @@ export function groupForType(itemType: string): PortGroup {
       return 'offence';
     case 'WeaponMining':
     case 'MiningModifier':
+    case 'Container':
       return 'utility';
     default:
       return 'other';
@@ -79,6 +108,7 @@ export function kindForType(itemType: string): ComponentKind {
     case 'WeaponGun': return 'gun';
     case 'WeaponMining': return 'laser';
     case 'MiningModifier': return 'module';
+    case 'Container': return 'pod';
     default: return 'generic';
   }
 }
@@ -95,6 +125,7 @@ export function isLoadoutPort(
   /** port types with at least one editable port on this hull */
   editableTypes: ReadonlySet<string> = new Set(),
 ): boolean {
+  if (isOrePodPort(port)) return true;
   if (port.port_type === null || !(port.port_type in PORT_ITEM_TYPE)) return false;
   if (!port.editable) {
     // weapons/lasers only when editable (a fixed gun port is just a child of its mount)
@@ -127,6 +158,8 @@ export interface Slot {
   /** when set, the item's sub_type must match too (gear slots, 035:
    * an IronSight rail must not offer barrels) — ship slots never set it */
   subTypes?: readonly (string | null)[];
+  /** ore pod saddles only (067): the hull family the pod must be made for */
+  podFamily?: string;
 }
 
 export type EquipSource = 'stash' | 'loose' | 'stock';
@@ -145,11 +178,12 @@ export interface SlotView {
 /** type match (and sub_type, when the slot narrows it) and size inside
  * the slot's range (unknown sizes pass) */
 export function slotAccepts(
-  slot: Pick<Slot, 'itemType' | 'sizeMin' | 'sizeMax' | 'subTypes'>,
+  slot: Pick<Slot, 'itemType' | 'sizeMin' | 'sizeMax' | 'subTypes' | 'podFamily'>,
   item: ItemRow,
 ): boolean {
   if (item.type !== slot.itemType) return false;
   if (slot.subTypes && !slot.subTypes.includes(item.sub_type)) return false;
+  if (slot.podFamily && !podFits(item, slot.podFamily)) return false;
   if (item.size === null) return true;
   if (slot.sizeMin !== null && item.size < slot.sizeMin) return false;
   if (slot.sizeMax !== null && item.size > slot.sizeMax) return false;
@@ -215,10 +249,14 @@ export function loadoutView(
     return null;
   };
 
+  // a pod saddle earns a row only when the catalog knows its stock
+  // pod and so which pods fit (the ROC's pod is not an item)
+  const podFamilyOf = (p: VehiclePortRow): string | null =>
+    isOrePodPort(p) ? podFamily(itemsByUuid.get(p.equipped_item_uuid ?? '') ?? null) : null;
   const leaves = ports
-    .filter((p) => isLoadoutPort(p, editableTypes))
+    .filter((p) => isLoadoutPort(p, editableTypes) && (!isOrePodPort(p) || podFamilyOf(p) !== null))
     .map((port) => {
-      const itemType = PORT_ITEM_TYPE[port.port_type!];
+      const itemType = isOrePodPort(port) ? POD_ITEM_TYPE : PORT_ITEM_TYPE[port.port_type!];
       return { port, itemType, group: groupForType(itemType), mount: listedMount(port) };
     })
     .sort(
@@ -269,6 +307,7 @@ export function loadoutView(
       locked: !port.editable,
       stock,
       stockName: port.equipped_item_name,
+      ...(podFamilyOf(port) ? { podFamily: podFamilyOf(port)! } : {}),
     };
     const equipped = equippedFor(slot.key, stock, port.equipped_item_name);
     views.push({ slot, equipped });

@@ -67,6 +67,7 @@ export function TradeLogView({
   const direction = dirParam === 'buy' || dirParam === 'sell' ? dirParam : null;
   const subjects = (searchParams.get('res') ?? '').split(',').filter(Boolean);
   const loc = searchParams.get('loc');
+  const peer = searchParams.get('peer');
   const setParam = (key: string, value: string | null) => {
     const p = new URLSearchParams(searchParams);
     if (value) p.set(key, value);
@@ -74,7 +75,12 @@ export function TradeLogView({
     setSearchParams(p, { replace: true });
   };
   const anyFilter =
-    from !== null || to !== null || facility !== null || subjects.length > 0 || loc !== null;
+    from !== null ||
+    to !== null ||
+    facility !== null ||
+    subjects.length > 0 ||
+    loc !== null ||
+    peer !== null;
 
   const [resQuery, setResQuery] = useState('');
   // offer only subjects that actually appear in the ledger
@@ -114,8 +120,8 @@ export function TradeLogView({
   }, [trades, locationsByUuid]);
 
   const filtered = useMemo(
-    () => filterTradeLog(trades, { from, to, facility, direction, subjects, location: loc }),
-    [trades, from, to, facility, direction, subjects, loc],
+    () => filterTradeLog(trades, { from, to, facility, direction, subjects, location: loc, peer }),
+    [trades, from, to, facility, direction, subjects, loc, peer],
   );
   const total = (t: Trade) => t.lines.reduce((acc, l) => acc + Number(l.amount ?? 0), 0);
   const balances = useMemo(() => tradeBalances(filtered), [filtered]);
@@ -181,6 +187,18 @@ export function TradeLogView({
           value={to ?? ''}
           onChange={(e) => setParam('to', e.target.value || null)}
         />
+        {/* the other player's handle (067). Off in screenshot mode: a
+            typed handle in the bar would undo what anonymize hides */}
+        <input
+          className={styles.peerInput}
+          type="search"
+          aria-label="trading partner's handle"
+          placeholder={anonymize ? 'handle — off while anonymized' : 'handle…'}
+          title="trades with a player whose handle contains this"
+          value={anonymize ? '' : (peer ?? '')}
+          disabled={anonymize}
+          onChange={(e) => setParam('peer', e.target.value || null)}
+        />
         <span className={styles.resPicker}>
           <Autocomplete
             placeholder="+ material or item…"
@@ -231,7 +249,11 @@ export function TradeLogView({
           className={anonymize ? styles.anonBtnOn : styles.anonBtn}
           title="hide trading partners' handles — screenshot-safe"
           aria-pressed={anonymize}
-          onClick={() => setAnonymize((v) => !v)}
+          onClick={() => {
+            // a handle in the filter would show who is behind "Trader N"
+            if (!anonymize && peer !== null) setParam('peer', null);
+            setAnonymize((v) => !v);
+          }}
         >
           🕶 anonymize
         </button>

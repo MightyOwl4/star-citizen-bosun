@@ -245,6 +245,89 @@ describe('locker (00058 + 00091)', () => {
   });
 });
 
+describe('the patch roll and stowed kits (00122)', () => {
+  const HOME = '55555555-5555-4555-8555-555555555555';
+  const roll = (partsStayAboard = true) =>
+    asUser(
+      async (c) =>
+        (
+          await c.query(
+            `select roll_patch($1, false, false, '{}'::uuid[], '{}'::uuid[], false, $2, false) as r`,
+            [HOME, partsStayAboard],
+          )
+        ).rows[0].r,
+    );
+  const kitPlace = async (kitId: string) =>
+    (await pool.query('select location_uuid from locker_kits where id = $1', [kitId])).rows[0]
+      .location_uuid as string | null;
+
+  it('a stowed kit moves home with its gear, and its lines find their units there', async () => {
+    const kit = await kitAt(LOC, 'bunker heavy');
+    const armor = await holdingAt(LOC, ITEM);
+    await slot(kit, 'torso', ITEM, armor);
+    await slot(kit, 'wep_sidearm', KNIFE, null); // a loose pick stays loose
+
+    const receipt = await roll();
+
+    expect(await kitPlace(kit)).toBe(HOME);
+    expect(await rowsOf(kit)).toEqual([
+      { slot_key: 'torso', item_uuid: ITEM, from_stash: true, at: HOME, quantity: '1' },
+      { slot_key: 'wep_sidearm', item_uuid: KNIFE, from_stash: false, at: null, quantity: null },
+    ]);
+    expect(receipt).toMatchObject({ kits_moved: 1, gear_unlinked: 0, moved: 1 });
+    await cleanup();
+  });
+
+  it('a unit that merges into a row already at home is found there too', async () => {
+    const atHome = await holdingAt(HOME, ITEM);
+    const kit = await kitAt(LOC, 'spare');
+    const away = await holdingAt(LOC, ITEM);
+    await slot(kit, 'torso', ITEM, away);
+
+    const receipt = await roll();
+
+    const rows = await rowsOf(kit);
+    expect(rows).toEqual([
+      { slot_key: 'torso', item_uuid: ITEM, from_stash: true, at: HOME, quantity: '2' },
+    ]);
+    const linked = await pool.query('select holding_id from locker_slots where kit_id = $1', [kit]);
+    expect(Number(linked.rows[0].holding_id)).toBe(Number(atHome));
+    expect(receipt).toMatchObject({ kits_moved: 1, gear_unlinked: 0, merged: 1 });
+    await cleanup();
+  });
+
+  it('a kit already at home is not counted, and the worn loadout stays the worn loadout', async () => {
+    const worn = await kitAt(null);
+    const onBody = await holdingAt(worn, ITEM);
+    await slot(worn, 'torso', ITEM, onBody);
+    const homeKit = await kitAt(HOME, 'at home');
+
+    const receipt = await roll(true);
+
+    expect(await kitPlace(worn)).toBeNull();
+    expect(await kitPlace(homeKit)).toBe(HOME);
+    expect(await rowsOf(worn)).toEqual([
+      { slot_key: 'torso', item_uuid: ITEM, from_stash: true, at: worn, quantity: '1' },
+    ]);
+    expect(receipt).toMatchObject({ kits_moved: 0, aboard_kept: 1 });
+    await cleanup();
+  });
+
+  it('without "parts stay aboard" worn gear goes home and its link stays released', async () => {
+    const worn = await kitAt(null);
+    const onBody = await holdingAt(worn, ITEM);
+    await slot(worn, 'torso', ITEM, onBody);
+
+    const receipt = await roll(false);
+
+    expect(await kitPlace(worn)).toBeNull();
+    const rows = await pool.query('select holding_id from locker_slots where kit_id = $1', [worn]);
+    expect(rows.rows[0].holding_id).toBeNull();
+    expect(receipt).toMatchObject({ kits_moved: 0, gear_unlinked: 1 });
+    await cleanup();
+  });
+});
+
 describe('equip_gear_slot (00094)', () => {
   const gear = (slotKey: string, itemUuid: string, from: number | null) =>
     asUser((c) => c.query('select equip_gear_slot($1, $2, $3) as id', [slotKey, itemUuid, from]));

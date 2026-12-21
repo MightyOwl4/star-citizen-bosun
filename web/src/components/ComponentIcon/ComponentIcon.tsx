@@ -22,6 +22,7 @@ export type ComponentKind =
   | 'missile'
   | 'tool'
   | 'module'
+  | 'pod'
   | 'armor'
   | 'generic';
 
@@ -57,6 +58,7 @@ export const KIND_LABEL: Record<ComponentKind, string> = {
   missile: 'missile rack',
   tool: 'tool arm',
   module: 'module',
+  pod: 'ore pod',
   armor: 'armor',
   generic: 'component',
 };
@@ -92,6 +94,8 @@ const PATHS: Record<ComponentKind, string[]> = {
   tool: ['M12,3 V10', 'M12,10 L7,15 L9,20', 'M12,10 L17,15 L15,20', 'M7,15 H17'],
   // a cube
   module: ['M12,3 L20,7.5 V16.5 L12,21 L4,16.5 V7.5 Z', 'M4,7.5 L12,12 L20,7.5', 'M12,12 V21'],
+  // a canister: a tall drum with two bands
+  pod: ['M8,4 H16 V20 H8 Z', 'M8,9 H16', 'M8,15 H16'],
   // plates
   armor: ['M4,6 H20 V10 H4 Z', 'M6,14 H18 V18 H6 Z'],
   generic: ['M12,12 m-5,0 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0'],

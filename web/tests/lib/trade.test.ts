@@ -258,6 +258,22 @@ describe('filterTradeLog', () => {
     expect(got).toHaveLength(1);
   });
 
+  it('a handle narrows to trades with that player: part of the name, case ignored (067)', () => {
+    const trades = [
+      t({ peer_handle: 'Mossy_Rock' }),
+      t({ peer_handle: 'rockhound' }),
+      t({ peer_handle: 'Other' }),
+      t({ peer_handle: null }),
+      t({}),
+    ];
+    const f = { from: null, to: null, facility: null, subjects: [] };
+    expect(filterTradeLog(trades, { ...f, peer: 'ROCK' })).toHaveLength(2);
+    expect(filterTradeLog(trades, { ...f, peer: 'mossy' })).toHaveLength(1);
+    // nothing typed, or only spaces, is no filter
+    expect(filterTradeLog(trades, { ...f, peer: '  ' })).toHaveLength(5);
+    expect(filterTradeLog(trades, { ...f, peer: null })).toHaveLength(5);
+  });
+
   it('direction narrows to bought or sold; absent means both (033)', () => {
     const trades = [t({ direction: 'buy' }), t({ direction: 'sell' }), t({ direction: 'sell' })];
     const base = { from: null, to: null, facility: null, subjects: [] };
