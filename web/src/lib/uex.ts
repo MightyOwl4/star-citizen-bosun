@@ -174,12 +174,22 @@ export interface MatchResult {
  * sync maps to an item) and whose title contains the set's name. When
  * several lines answer by name, the longest name wins — "Defiance
  * suit" before "Defiance".
+ *
+ * 067: a listing for stock the player HOLDS but the lens does not
+ * show (hidden by a rule, or all of it reserved) is tied too — to the
+ * held line, which the lens releases nothing of, so it is fed zero
+ * and goes out of stock. Without the tie nothing could ever tell UEX
+ * the stock is withdrawn. Only by the catalog's UEX item id and the
+ * exact quality: a guess by name must never zero a listing. A listing
+ * for something the player does not hold at all stays unmatched.
  */
 export function matchListings(
   listings: readonly UexListing[],
   lines: readonly MatchLine[],
   feeds: ReadonlyArray<{ id: number; listing_id: number; subject_uuid: string; quality: number | null; unit: string; auto: boolean }>,
   catalogItemIds: ReadonlySet<number> = new Set(),
+  /** what the player holds that the lens does not expose (067) */
+  held: readonly MatchLine[] = [],
 ): MatchResult {
   const live = new Set(listings.map((l) => l.id));
   const fedListings = new Set(feeds.map((f) => f.listing_id));
@@ -205,7 +215,13 @@ export function matchListings(
       .sort((a, b) => Number(b.uexItemId !== null) - Number(a.uexItemId !== null) || b.name.length - a.name.length);
     const byQuality =
       l.quality === null ? (bySubject.length === 1 ? bySubject : []) : bySubject.filter((ln) => ln.quality === l.quality);
-    const line = byQuality[0];
+    const line =
+      byQuality[0] ??
+      (l.quality === null || l.id_item === null
+        ? undefined
+        : held.find(
+            (ln) => !fedLines.has(ln.key) && ln.uexItemId === l.id_item && ln.quality === l.quality,
+          ));
     if (!line) {
       unmatched.push(l);
       continue;
