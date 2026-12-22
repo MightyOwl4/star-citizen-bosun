@@ -99,7 +99,7 @@ export function useTrades(enabled = true) {
 }
 
 interface TradeHead {
-  facility: 'commodity' | 'uex' | 'discord';
+  facility: 'commodity' | 'uex' | 'discord' | 'direct';
   peerHandle: string;
   /** 058: recorded from a pending action — the trade remembers its
    * logbook event and carries the deal's own time, not the typing's */
@@ -132,7 +132,7 @@ async function tieToLogbook(tradeId: number, from: FromLogbook | undefined): Pro
 async function insertTrade(
   userId: string,
   head: TradeHead & {
-    direction: 'buy' | 'sell';
+    direction: 'buy' | 'sell' | 'donate';
     location_uuid: string | null;
     transit_id: number | null;
     recorded_build: string;
@@ -168,11 +168,16 @@ export type PricedCargoPick = CargoPick & { unitPrice: number | null };
 
 export type SellInput = TradeHead & {
   recordedBuild: string;
-  /** the bundle's money when any pick is unpriced (047); null otherwise */
+  /** the bundle's money when any pick is unpriced (047); null otherwise.
+   * On a donation: the money given, null when none was */
   bundleTotal: number | null;
+  /** 068: given away, not sold — no line carries a price */
+  donate?: boolean;
 } & (
     | { source: 'location'; locationUuid: string; picks: PricedHoldingPick[] }
     | { source: 'transit'; transit: Transit; picks: PricedCargoPick[] }
+    /** 068: a donation of money alone — no goods, no place */
+    | { source: 'money' }
   );
 
 export function useRecordSell() {
@@ -180,20 +185,22 @@ export function useRecordSell() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: SellInput) => {
-      if (input.source === 'location') {
+      if (input.source === 'location' || input.source === 'money') {
         // record_sell (00083), one transaction: lines, their boxes and
         // the origin's shrink (by box when boxes were picked, by
-        // quantity otherwise — the boxes go stale)
+        // quantity otherwise — the boxes go stale). A donation of
+        // money alone (068) is the same call with no lines.
         const { data: soldId, error } = await supabase.rpc(
           'record_sell',
           recordSellPayload(
             {
               facility: input.facility,
               peerHandle: input.peerHandle,
-              locationUuid: input.locationUuid,
+              locationUuid: input.source === 'location' ? input.locationUuid : null,
               recordedBuild: input.recordedBuild,
+              donate: input.donate,
             },
-            input.picks,
+            input.source === 'location' ? input.picks : [],
             input.bundleTotal,
           ),
         );
@@ -208,17 +215,21 @@ export function useRecordSell() {
         quality: p.cargo.quality,
         quantity: p.take,
         unit: p.cargo.unit,
-        unit_price: p.unitPrice,
-        amount: p.unitPrice === null ? null : lineAmount(p.take, p.unitPrice),
+        unit_price: input.donate ? null : p.unitPrice,
+        amount: input.donate || p.unitPrice === null ? null : lineAmount(p.take, p.unitPrice),
       }));
-      // the bundle line carries what the unpriced picks left out (047)
-      if (input.bundleTotal !== null && input.picks.some((p) => p.unitPrice === null)) {
+      // the bundle line carries what the unpriced picks left out (047);
+      // on a donation, the money given when there was any (068)
+      if (
+        input.bundleTotal !== null &&
+        (input.donate ? input.bundleTotal > 0 : input.picks.some((p) => p.unitPrice === null))
+      ) {
         lines.push(bundleLine(input.bundleTotal));
       }
       const transitTradeId = await insertTrade(
         userId,
         {
-          direction: 'sell',
+          direction: input.donate ? 'donate' : 'sell',
           facility: input.facility,
           peerHandle: input.peerHandle,
           location_uuid: null,

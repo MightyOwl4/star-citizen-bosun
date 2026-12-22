@@ -161,3 +161,54 @@ describe('bundle price (00092)', () => {
     expect(await linesOf(trade)).toHaveLength(1);
   });
 });
+
+describe('donations (00123)', () => {
+  const headOf = async (id: number) =>
+    (await pool.query('select direction, facility, location_uuid from trades where id = $1', [id])).rows[0];
+
+  it('goods given away: lines without a price, the stock shrinks, a price sent along is dropped', async () => {
+    const copper = await holdingAt(COPPER, 2, 958);
+    const id = await sell({ direction: 'donate', facility: 'direct' }, [
+      { holding_id: copper, quantity: 1.5, unit_price: 9_000_000 },
+    ]);
+    expect(await headOf(id)).toEqual({ direction: 'donate', facility: 'direct', location_uuid: LOC });
+    expect(await linesOf(id)).toEqual([
+      { material_uuid: COPPER, quantity: 1.5, unit: 'scu', unit_price: null, amount: null },
+    ]);
+    const left = await pool.query('select quantity from holdings where id = $1', [copper]);
+    expect(Number(left.rows[0].quantity)).toBe(0.5);
+  });
+
+  it('money given: alone it needs no goods and no place; with goods it rides as the money line', async () => {
+    const money = await sell({ direction: 'donate', facility: 'direct', location_uuid: null, bundle_total: 250_000 }, []);
+    expect(await headOf(money)).toEqual({ direction: 'donate', facility: 'direct', location_uuid: null });
+    expect(await linesOf(money)).toEqual([
+      { material_uuid: null, quantity: 1, unit: 'count', unit_price: 250_000, amount: 250_000 },
+    ]);
+
+    const iron = await holdingAt(IRON, 1, 874);
+    const both = await sell({ direction: 'donate', facility: 'direct', bundle_total: 1000 }, [
+      { holding_id: iron, quantity: 1, unit_price: null },
+    ]);
+    expect(await linesOf(both)).toEqual([
+      { material_uuid: IRON, quantity: 1, unit: 'scu', unit_price: null, amount: null },
+      { material_uuid: null, quantity: 1, unit: 'count', unit_price: 1000, amount: 1000 },
+    ]);
+  });
+
+  it('refuses an empty donation, goods without a place, and any other kind; a sale is as it was', async () => {
+    await expect(sell({ direction: 'donate', facility: 'direct' }, [])).rejects.toThrow(/goods or money/);
+    await expect(sell({ direction: 'donate', facility: 'direct', bundle_total: 0 }, [])).rejects.toThrow(/goods or money/);
+    const copper = await holdingAt(COPPER, 1, 958);
+    await expect(
+      sell({ direction: 'donate', facility: 'direct', location_uuid: null }, [{ holding_id: copper, quantity: 1 }]),
+    ).rejects.toThrow(/location is required/);
+    await expect(sell({ direction: 'buy' }, [{ holding_id: copper, quantity: 1, unit_price: 1 }])).rejects.toThrow(
+      /sell or donate/,
+    );
+    await expect(sell({}, [])).rejects.toThrow(/at least one line/);
+    await expect(sell({}, [{ holding_id: copper, quantity: 1, unit_price: null }])).rejects.toThrow(/unit price/);
+    const sold = await sell({}, [{ holding_id: copper, quantity: 1, unit_price: 5 }]);
+    expect((await headOf(sold)).direction).toBe('sell');
+  });
+});

@@ -103,3 +103,18 @@ it('money between players is offered as a sale or a purchase, or as not a trade'
   await userEvent.click(screen.getByRole('button', { name: 'Record sale…' }));
   expect(state.opened[0]).toMatchObject({ action: { eventId: 20, kind: 'player' } });
 });
+
+it('money SENT to a player has a third answer: record it as a donation (068)', async () => {
+  const sent: PendingTrade = {
+    ...sale, kind: 'player', direction: 'buy', eventId: 40, eventIds: [40], total: 250000, counterparty: 'SomeFriend',
+    materialUuid: null, scu: null, unitPrice: null, shop: '', placeCode: null, locationUuid: null,
+  };
+  state.opened.length = 0;
+  state.pending = [sent, { ...sent, eventId: 41, eventIds: [41], direction: 'sell' }, sale];
+  render(<PendingActions variant="chip" />);
+  await userEvent.click(screen.getByRole('button', { name: '3 pending' }));
+  // only the one sent: money received and a kiosk deal are never a gift given
+  expect(screen.getAllByRole('button', { name: 'Record donation…' })).toHaveLength(1);
+  await userEvent.click(screen.getByRole('button', { name: 'Record donation…' }));
+  expect(state.opened[0]).toMatchObject({ action: { eventId: 40 }, donate: true });
+});

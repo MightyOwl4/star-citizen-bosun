@@ -189,3 +189,28 @@ it('a deal paid in several transfers is one action: 20 + 20 + 30 is 70', () => {
   ]);
   expect(chain.map((a) => a.eventIds)).toEqual([[1, 2, 3], [4]]);
 });
+
+it('money sent is accounted for by a donation of that money; money received and kiosk deals never are (068)', () => {
+  const sent = fromEvent(
+    { id: 70, occurred_at: '2026-12-22T10:00:00Z', kind: 'transfer', payload: { direction: 'sent', amount: 250_000, counterparty: 'SomeFriend' } },
+    null,
+  )!;
+  const got = fromEvent(
+    { id: 71, occurred_at: '2026-12-22T10:00:00Z', kind: 'transfer', payload: { direction: 'received', amount: 250_000, counterparty: 'SomeFriend' } },
+    null,
+  )!;
+  const gift = (amount: number | null, over: Partial<TradeLike> = {}): TradeLike => ({
+    id: 5, direction: 'donate', facility: 'direct', traded_at: '2026-12-22T11:00:00Z',
+    lines: [{ material_uuid: null, quantity: 1, unit: 'count', amount }],
+    ...over,
+  });
+  expect(sent.direction).toBe('buy');
+  expect(matches(sent, gift(250_000))).toBe(true);
+  expect(matches(sent, gift(255_000))).toBe(true); // loosely the same
+  expect(matches(sent, gift(100_000))).toBe(false);
+  // goods given with no money say nothing about a transfer
+  expect(matches(sent, gift(null))).toBe(false);
+  expect(matches(sent, gift(250_000, { traded_at: '2026-12-25T11:00:00Z' }))).toBe(false);
+  expect(matches(got, gift(250_000))).toBe(false);
+  expect(matches(sale, gift(10108800))).toBe(false);
+});

@@ -544,3 +544,56 @@ describe('bundle (047)', () => {
     expect(recordSellPayload(head, [{ holding: HOLDING, take: 1, unitPrice: 2 }]).p_head).not.toHaveProperty('bundle_total');
   });
 });
+
+describe('donations (068)', () => {
+  const line = (over: Record<string, unknown>) => ({
+    material_uuid: 'stileron' as string | null, item_uuid: null as string | null,
+    quantity: 1, unit: 'scu' as const, amount: null as number | null, ...over,
+  });
+  const trades = [
+    { direction: 'sell' as const, recorded_build: '5.0.0', lines: [line({ amount: 1000 })] },
+    { direction: 'buy' as const, recorded_build: '5.0.0', lines: [line({ amount: 400 })] },
+    {
+      direction: 'donate' as const, recorded_build: '5.0.0',
+      lines: [line({ quantity: 1.742 }), line({ material_uuid: null, unit: 'count', amount: 250_000 })],
+    },
+    { direction: 'donate' as const, recorded_build: '5.0.0', lines: [line({ quantity: 0.5 })] },
+  ];
+
+  it('a donation is no trade: the balance counts sells and buys only', async () => {
+    const { tradeBalances } = await import('@/lib/trade');
+    expect(tradeBalances(trades).total).toBe(600);
+  });
+
+  it('what was given away is told apart: money added up, goods counted per subject', async () => {
+    const { donatedTotals } = await import('@/lib/trade');
+    expect(donatedTotals(trades)).toEqual({
+      count: 2,
+      money: 250_000,
+      goods: [{ key: 'stileron', subject: 'material', unit: 'scu', quantity: 2.242 }],
+    });
+    expect(donatedTotals(trades.slice(0, 2))).toEqual({ count: 0, money: 0, goods: [] });
+  });
+
+  it('the kind filter narrows to donations; the payload sends no price for a gift', async () => {
+    const { filterTradeLog, recordSellPayload } = await import('@/lib/trade');
+    const rows = trades.map((t, i) => ({
+      ...t, id: i, facility: 'uex', traded_at: '2026-12-22T10:00:00Z', location_uuid: null,
+    }));
+    expect(
+      filterTradeLog(rows, { from: null, to: null, facility: null, direction: 'donate', subjects: [] }).map((t) => t.id),
+    ).toEqual([2, 3]);
+    const p = recordSellPayload(
+      { facility: 'direct', peerHandle: 'p', locationUuid: 'loc', recordedBuild: '5.0', donate: true },
+      [{ holding: { id: 7 } as never, take: 1.5, unitPrice: 9 }],
+      250_000,
+    );
+    expect(p.p_head).toMatchObject({ direction: 'donate', facility: 'direct', bundle_total: 250_000 });
+    expect(p.p_lines).toEqual([{ holding_id: 7, quantity: 1.5, unit_price: null }]);
+    const money = recordSellPayload(
+      { facility: 'direct', peerHandle: '', locationUuid: null, recordedBuild: '5.0', donate: true }, [], 100,
+    );
+    expect(money.p_head.location_uuid).toBeNull();
+    expect(money.p_lines).toEqual([]);
+  });
+});

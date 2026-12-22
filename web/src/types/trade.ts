@@ -23,11 +23,16 @@ export interface CommodityAvgRow {
   fetched_at: string;
 }
 
+export type TradeDirection = 'buy' | 'sell' | 'donate';
+
 export interface TradeRow {
   id: number;
   user_id: string;
-  direction: 'buy' | 'sell';
-  facility: 'commodity' | 'uex' | 'discord';
+  /** 068: 'donate' is something given away — goods without a price,
+   * money as the bundle-shaped line, or both */
+  direction: TradeDirection;
+  /** 'direct' = hand to hand, a donation's only channel */
+  facility: 'commodity' | 'uex' | 'discord' | 'direct';
   peer_handle: string;
   location_uuid: string | null;
   transit_id: number | null;

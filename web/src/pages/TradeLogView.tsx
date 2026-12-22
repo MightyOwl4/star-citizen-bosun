@@ -11,7 +11,8 @@ import { BoxesStrip } from '@/components/EditHoldingsDialog/BoxGlyphs';
 import { Segmented } from '@/components/Segmented/Segmented';
 import { formatAuec } from '@/lib/auec';
 import { useDeleteTrade, useTrades, type Trade } from '@/lib/api/trade';
-import { filterTradeLog, isBundleLine, peerAliases, tradeBalances, tradePatch } from '@/lib/trade';
+import { donatedTotals, filterTradeLog, isBundleLine, peerAliases, tradeBalances, tradePatch } from '@/lib/trade';
+import { formatQty } from '@/lib/quantity';
 import { displayMaterialName } from '@/lib/elementCodes';
 import { fuzzyFilter } from '@/lib/fuzzy';
 import type { ItemRow, LocationRow, MaterialRow } from '@/types/crafting';
@@ -19,7 +20,7 @@ import type { TradeLineRow } from '@/types/trade';
 import { PendingActions } from '@/components/PendingActions/PendingActions';
 import styles from './TradeLogView.module.scss';
 
-const FACILITY_LABEL = { commodity: 'commodity kiosk', uex: 'UEX', discord: 'Discord' } as const;
+const FACILITY_LABEL = { commodity: 'commodity kiosk', uex: 'UEX', discord: 'Discord', direct: 'hand to hand' } as const;
 const FACILITIES = ['commodity', 'uex', 'discord'] as const;
 
 export function TradeLogView({
@@ -64,7 +65,7 @@ export function TradeLogView({
     ? (chParam as (typeof FACILITIES)[number])
     : null;
   const dirParam = searchParams.get('dir');
-  const direction = dirParam === 'buy' || dirParam === 'sell' ? dirParam : null;
+  const direction = dirParam === 'buy' || dirParam === 'sell' || dirParam === 'donate' ? dirParam : null;
   const subjects = (searchParams.get('res') ?? '').split(',').filter(Boolean);
   const loc = searchParams.get('loc');
   const peer = searchParams.get('peer');
@@ -125,6 +126,8 @@ export function TradeLogView({
   );
   const total = (t: Trade) => t.lines.reduce((acc, l) => acc + Number(l.amount ?? 0), 0);
   const balances = useMemo(() => tradeBalances(filtered), [filtered]);
+  // 068: what was given away is its own line, never inside the balance
+  const donated = useMemo(() => donatedTotals(filtered), [filtered]);
   // patch demarcation: separators render at every patch boundary in
   // the time-ordered flow, each carrying that patch's subtotal over
   // the filtered slice — but only when the log spans several patches
@@ -156,6 +159,7 @@ export function TradeLogView({
           options={[
             { value: 'buy', label: 'bought' },
             { value: 'sell', label: 'sold' },
+            { value: 'donate', label: 'donated' },
           ]}
           value={direction}
           onChange={(d) => setParam('dir', d)}
@@ -265,11 +269,22 @@ export function TradeLogView({
                 ? styles.balanceMinus
                 : styles.balanceZero
           }
-          title="all trades tracked via Bosun: sells earn, buys spend"
+          title="all trades tracked via Bosun: sells earn, buys spend; donations are not counted here"
         >
           {signed(balances.total)} aUEC
         </span>
       </div>
+      {donated.count > 0 && (
+        <p className={styles.donatedLine}>
+          <span className={styles.donateTag}>donated</span>
+          {donated.money > 0 && <span>{formatAuec(donated.money)} aUEC</span>}
+          {donated.goods.map((g) => (
+            <span key={g.key}>
+              {subjectName(g.key)} {g.unit === 'scu' ? `${formatQty(g.quantity)} SCU` : `×${formatQty(g.quantity)}`}
+            </span>
+          ))}
+        </p>
+      )}
       {deleteError && <p className={styles.deleteErrorLine}>{deleteError}</p>}
       {isPending && <p className={styles.hint}>loading trades…</p>}
       {!isPending && trades.length === 0 && (
@@ -301,8 +316,12 @@ export function TradeLogView({
             <span className={styles.date} title={new Date(t.traded_at).toLocaleString()}>
               {new Date(t.traded_at).toLocaleDateString()}
             </span>
-            <span className={t.direction === 'sell' ? styles.sellTag : styles.buyTag}>
-              {t.direction === 'sell' ? 'sold' : 'bought'}
+            <span
+              className={
+                t.direction === 'sell' ? styles.sellTag : t.direction === 'donate' ? styles.donateTag : styles.buyTag
+              }
+            >
+              {t.direction === 'sell' ? 'sold' : t.direction === 'donate' ? 'donated' : 'bought'}
             </span>
             <span className={styles.facility}>
               {FACILITY_LABEL[t.facility]}
@@ -320,7 +339,10 @@ export function TradeLogView({
               </span>
             )}
             {t.transit_id !== null && <span className={styles.place}>from transit</span>}
-            <span className={styles.total}>{formatAuec(total(t))} aUEC</span>
+            {/* a gift of goods has no figure to show */}
+            {(t.direction !== 'donate' || total(t) > 0) && (
+              <span className={styles.total}>{formatAuec(total(t))} aUEC</span>
+            )}
             {deleteFor === t.id ? (
               <span className={styles.deleteConfirm}>
                 <span className={styles.deleteWarn}>Remove the record?</span>
@@ -362,9 +384,13 @@ export function TradeLogView({
                 <span
                   key={l.id}
                   className={styles.bundleChip}
-                  title="one price for the lot — the lines marked 'in bundle' settled together at this figure"
+                  title={
+                    t.direction === 'donate'
+                      ? 'the money given'
+                      : "one price for the lot — the lines marked 'in bundle' settled together at this figure"
+                  }
                 >
-                  bundle
+                  {t.direction === 'donate' ? 'money' : 'bundle'}
                   <span className={styles.amount}>{formatAuec(Number(l.amount))}</span>
                 </span>
               ) : (
@@ -379,7 +405,7 @@ export function TradeLogView({
                       <BoxesStrip boxes={l.boxes} />
                     </span>
                   )}
-                  {l.unit_price === null || l.amount === null ? (
+                  {t.direction === 'donate' ? null : l.unit_price === null || l.amount === null ? (
                     <span className={styles.inBundle}>in bundle</span>
                   ) : (
                     <>

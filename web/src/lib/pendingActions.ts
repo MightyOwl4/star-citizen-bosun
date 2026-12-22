@@ -151,7 +151,7 @@ export function placeAt(locations: EventLike[], at: string): string | null {
 
 export interface TradeLike {
   id: number;
-  direction: 'buy' | 'sell';
+  direction: 'buy' | 'sell' | 'donate';
   facility: string;
   traded_at: string;
   lines: Array<{ material_uuid: string | null; quantity: number; unit: string; amount: number | null }>;
@@ -162,9 +162,16 @@ export interface TradeLike {
  * direction, a line of the same material and quantity, within a day,
  * the money loosely the same (a bundled line has no money of its own
  * and matches on the rest). A transfer between players has no
- * material: a UEX or Discord trade whose money adds up to it.
+ * material: a UEX or Discord trade whose money adds up to it — or,
+ * for money SENT, a donation of that money (068).
  */
 export function matches(action: PendingAction, trade: TradeLike): boolean {
+  if (trade.direction === 'donate') {
+    if (isCommodity(action) || action.direction !== 'buy') return false;
+    if (Math.abs(new Date(trade.traded_at).getTime() - new Date(action.at).getTime()) > MATCH_WINDOW_MS) return false;
+    const given = trade.lines.reduce((sum, l) => sum + (l.amount ?? 0), 0);
+    return Math.abs(given - action.total) <= action.total * MATCH_TOTAL_TOLERANCE;
+  }
   if (trade.direction !== action.direction) return false;
   if (Math.abs(new Date(trade.traded_at).getTime() - new Date(action.at).getTime()) > MATCH_WINDOW_MS) return false;
   const loosely = (amount: number) => Math.abs(amount - action.total) <= action.total * MATCH_TOTAL_TOLERANCE;

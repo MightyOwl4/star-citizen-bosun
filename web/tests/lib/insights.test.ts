@@ -188,3 +188,15 @@ it('finer candles: a slot per bucket up to now; before the first one the balance
   // six-hour buckets end in the one now falls in
   expect(bucketSeries([], { step: 6 * H, end: t('2026-12-18T13:40'), slots: 2, carry: 5 }).map((s) => new Date(s.ms).getUTCHours())).toEqual([6, 12]);
 });
+
+it('a donation earns nothing and buys nothing: it stays out of the earners (068)', () => {
+  const line = (over: object) => ({ material_uuid: 'm', item_uuid: null, quantity: 2, unit: 'scu' as const, amount: 0 as number | null, ...over });
+  const rows = earners(
+    [
+      { direction: 'sell', traded_at: '2026-12-22T10:00:00Z', lines: [line({ amount: 100 })] },
+      { direction: 'donate', traded_at: '2026-12-22T10:00:00Z', lines: [line({ amount: null }), line({ material_uuid: null, quantity: 1, unit: 'count', amount: 500 })] },
+    ],
+    null,
+  );
+  expect(rows).toEqual([{ key: 'm', subject: 'material', unit: 'scu', soldQty: 2, earned: 100, boughtQty: 0, spent: 0 }]);
+});

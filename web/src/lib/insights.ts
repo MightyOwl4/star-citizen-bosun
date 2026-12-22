@@ -73,7 +73,7 @@ export function refinedTotals(yields: readonly YieldLike[], since: number | null
 // ---- trade earnings ----------------------------------------------------
 
 export interface EarnerTrade {
-  direction: 'buy' | 'sell';
+  direction: 'buy' | 'sell' | 'donate';
   traded_at: string;
   lines: ReadonlyArray<{
     material_uuid: string | null;
@@ -107,6 +107,8 @@ export function earners(trades: readonly EarnerTrade[], since: number | null): E
   const by = new Map<string, EarnerRow>();
   for (const t of trades) {
     if (since !== null && new Date(t.traded_at).getTime() < since) continue;
+    // a donation earned nothing and bought nothing (068)
+    if (t.direction === 'donate') continue;
     for (const l of t.lines) {
       if (l.amount === null) continue;
       const key = l.material_uuid ?? l.item_uuid ?? BUNDLE_KEY;

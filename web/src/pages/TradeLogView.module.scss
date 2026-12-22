@@ -162,6 +162,7 @@
 }
 
 .sellTag,
+.donateTag,
 .buyTag {
   font-family: var(--font-mono);
   font-size: 0.78rem;
@@ -175,6 +176,21 @@
 
 .buyTag {
   color: var(--warning);
+}
+
+// 068: given away — neither earned nor spent, so neither colour
+.donateTag {
+  color: var(--accent);
+}
+
+.donatedLine {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
 }
 
 .facility {
