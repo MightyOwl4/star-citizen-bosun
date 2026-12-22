@@ -10,6 +10,7 @@ import type { ItemRow, LocationRow, MaterialRow } from '@/types/crafting';
 
 vi.mock('@/lib/api/logistics', () => ({
   useCreateTransit: () => ({ mutateAsync: vi.fn() }),
+  useLoadTransit: () => ({ mutateAsync: vi.fn() }),
 }));
 // the picker's autocomplete is its own test subject — one click picks
 // 051: no sets in these fixtures — the set picks render nothing

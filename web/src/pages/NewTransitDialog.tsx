@@ -10,7 +10,7 @@ import { LocationPicker } from '@/components/LocationPicker/LocationPicker';
 import { Segmented } from '@/components/Segmented/Segmented';
 import { BoxPicker } from '@/components/BoxSelector/BoxSelector';
 import type { BoxesByHolding } from '@/lib/api/boxes';
-import { useCreateTransit } from '@/lib/api/logistics';
+import { useCreateTransit, useLoadTransit, type Transit } from '@/lib/api/logistics';
 import { isStale, sumBoxes, toSpec, type BoxSpec } from '@/lib/boxes';
 import { wholeBoxTake } from '@/lib/freeOf';
 import { pickValid, type TransitPick } from '@/lib/logistics';
@@ -29,8 +29,15 @@ export function NewTransitDialog({
   itemsByUuid,
   initialKind = null,
   boxes,
+  into = null,
+  currentLocationUuid = null,
   onClose,
 }: {
+  /** 069: load MORE into this transit under way — the same picker,
+   * from any place; no means, carrier or destination to set */
+  into?: Transit | null;
+  /** 069: where the logbook last saw the player — pre-sets "From" */
+  currentLocationUuid?: string | null;
   holdings: HoldingRow[];
   storageLocations: LocationRow[];
   materialsByUuid: Map<string, MaterialRow>;
@@ -43,6 +50,7 @@ export function NewTransitDialog({
   onClose: () => void;
 }) {
   const create = useCreateTransit();
+  const load = useLoadTransit();
   /** holding id → the boxes chosen to leave (the row is "by box") */
   const [byBox, setByBox] = useState<Record<number, BoxSpec[]>>({});
   // a holding's boxes when they can be picked: SCU, known, not stale
@@ -66,7 +74,9 @@ export function NewTransitDialog({
     });
   const [means, setMeans] = useState<'personal' | 'ship'>('ship');
   const [carrier, setCarrier] = useState('');
-  const [origin, setOrigin] = useState<LocationRow | null>(null);
+  const [origin, setOrigin] = useState<LocationRow | null>(
+    () => (into ? (storageLocations.find((l) => l.uuid === currentLocationUuid) ?? null) : null),
+  );
   const [dest, setDest] = useState<LocationRow | null>(null);
   /** holding id → take-quantity as typed ('' = not loaded) */
   const [takes, setTakes] = useState<Record<number, string>>({});
@@ -126,23 +136,29 @@ export function NewTransitDialog({
   const invalid = picks.filter((p) => !pickValid(p)).length;
 
   const canSubmit =
-    origin !== null && dest !== null && picks.length > 0 && invalid === 0 && !busy;
+    origin !== null && (into !== null || dest !== null) && picks.length > 0 && invalid === 0 && !busy;
   // why the button is disabled — the form has no mandatory-field marks
   const why = busy
     ? null
     : origin === null
-      ? 'pick an origin'
-      : dest === null
+      ? into ? 'pick where you are loading' : 'pick an origin'
+      : dest === null && into === null
         ? 'pick a destination'
         : picks.length === 0
           ? 'load at least one stack'
           : null;
 
   const submit = async () => {
-    if (!origin || !dest) return;
+    if (!origin) return;
     setBusy(true);
     setError(null);
     try {
+      if (into) {
+        await load.mutateAsync({ transitId: into.id, picks });
+        onClose();
+        return;
+      }
+      if (!dest) return;
       await create.mutateAsync({
         means,
         carrier: carrier.trim(),
@@ -166,8 +182,8 @@ export function NewTransitDialog({
         onClick={(e) => e.stopPropagation()}
       >
         <header className={styles.head}>
-          <h3 className={styles.title}>New transit</h3>
-          <div className={styles.meansSeg}>
+          <h3 className={styles.title}>{into ? 'Load more' : 'New transit'}</h3>
+          <div className={styles.meansSeg} hidden={into !== null}>
             {(['personal', 'ship'] as const).map((m) => (
               <button
                 key={m}
@@ -183,7 +199,7 @@ export function NewTransitDialog({
           </button>
         </header>
 
-        <div className={styles.fieldRow}>
+        <div className={styles.fieldRow} hidden={into !== null}>
           <span className={styles.label}>Carrier</span>
           <input
             className={styles.carrier}
@@ -200,10 +216,10 @@ export function NewTransitDialog({
             locations={storageLocations}
             picked={origin}
             onPick={setOrigin}
-            placeholder="Origin…"
+            placeholder={into ? 'Where are you loading…' : 'Origin…'}
           />
         </div>
-        <div className={styles.fieldRow}>
+        <div className={styles.fieldRow} hidden={into !== null}>
           <span className={styles.label}>To</span>
           <LocationPicker
             locations={storageLocations}
@@ -340,7 +356,9 @@ export function NewTransitDialog({
             </span>
           )}
           <button className={styles.submit} disabled={!canSubmit} onClick={() => void submit()}>
-            {busy ? 'Starting…' : `Start transit (${picks.length} cargo)`}
+            {into
+              ? busy ? 'Loading…' : `Load ${picks.length} cargo`
+              : busy ? 'Starting…' : `Start transit (${picks.length} cargo)`}
           </button>
         </footer>
       </div>

@@ -113,6 +113,31 @@
   }
 }
 
+// 069: unload / load / reroute — quieter than Complete
+.amendBtn {
+  @include mixins.btn-ghost;
+
+  color: var(--text-secondary);
+
+  &:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+}
+
+.reroute {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+.amendError {
+  margin: var(--space-1) 0 0;
+  color: var(--danger);
+  font-size: 0.84rem;
+}
+
 .discardTrigger {
   @include mixins.btn-ghost;
 

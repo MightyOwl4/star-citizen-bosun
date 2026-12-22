@@ -48,6 +48,41 @@ export function useLogbookState(enabled = true) {
   });
 }
 
+/**
+ * Where the logbook last saw the player, as a catalog location — null
+ * when the desktop app sent nothing, the player has left that place,
+ * or the game's code is not tied to a location. A pre-set for place
+ * pickers (069), never more: the player picks freely.
+ */
+export function useCurrentLocationUuid(versionId: number | null): string | null {
+  const { data: state } = useLogbookState();
+  const code =
+    state?.location_code &&
+    !(state.location_left_at && state.location_at && state.location_left_at >= state.location_at)
+      ? state.location_code
+      : null;
+  const { data } = useQuery({
+    queryKey: [...queryKeys.placeCodes, 'location', code ?? '', versionId ?? -1] as const,
+    enabled: code !== null && versionId !== null,
+    staleTime: 60 * 60_000,
+    queryFn: async (): Promise<string | null> => {
+      const tied = await supabase.from('game_place_codes').select('location_slug').eq('code', code!).maybeSingle();
+      if (tied.error) throw new Error(tied.error.message);
+      const slug = (tied.data as { location_slug: string | null } | null)?.location_slug ?? null;
+      if (!slug) return null;
+      const place = await supabase
+        .from('locations')
+        .select('uuid')
+        .eq('game_version_id', versionId!)
+        .eq('slug', slug)
+        .maybeSingle();
+      if (place.error) throw new Error(place.error.message);
+      return (place.data as { uuid: string } | null)?.uuid ?? null;
+    },
+  });
+  return code === null ? null : (data ?? null);
+}
+
 /** The game's location codes → place names (game data, a short table). */
 export function usePlaceNames(enabled = true) {
   return useQuery({

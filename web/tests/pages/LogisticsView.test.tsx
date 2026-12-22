@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { LogisticsView } from '@/pages/LogisticsView';
 import type { LocationRow, MaterialRow } from '@/types/crafting';
@@ -8,6 +8,7 @@ const MAT = 'aaaaaaaa-0000-4000-8000-000000000001';
 const ORIGIN = 'cccccccc-0000-4000-8000-000000000001';
 const DEST = 'cccccccc-0000-4000-8000-000000000002';
 
+vi.mock('@/app/gameVersion', () => ({ useGameVersion: () => ({ selected: { id: 7 } }) }));
 // Table-aware supabase mock: any chain resolves to that table's rows.
 vi.mock('@/lib/supabase/client', () => {
   const data: Record<string, unknown[]> = {
@@ -41,6 +42,8 @@ vi.mock('@/lib/supabase/client', () => {
     const p: Record<string, unknown> = {};
     const self = () => p;
     for (const m of ['select', 'eq', 'in', 'order', 'range', 'update', 'insert', 'delete']) p[m] = self;
+    // the logbook's one state row: none here (no desktop app)
+    p.maybeSingle = () => Promise.resolve({ data: null, error: null });
     p.then = (resolve: (v: unknown) => void) =>
       resolve({ data: data[table] ?? [], error: null });
     return p;
@@ -104,4 +107,50 @@ it('renders active transits with cargo and closed history', async () => {
 
   // the new-transit entry point exists
   expect(screen.getByRole('button', { name: /new transit/i })).toBeInTheDocument();
+});
+
+it('a transit under way can be amended: unload at a stop, load more, reroute (069)', async () => {
+  render(
+    <LogisticsView
+      holdings={[]}
+      locationsByUuid={new Map([[ORIGIN, loc(ORIGIN, 'Ruin Station')], [DEST, loc(DEST, 'MIC-L5')]])}
+      storageLocations={[loc(ORIGIN, 'Ruin Station'), loc(DEST, 'MIC-L5')]}
+      materialsByUuid={new Map([[MAT, material]])}
+      items={[]}
+    />,
+    { wrapper },
+  );
+  await screen.findByText('Fat Bird');
+  // only the transit under way offers them — the lost one is history
+  expect(screen.getAllByRole('button', { name: 'Unload…' })).toHaveLength(1);
+
+  // unload: the cargo line with what is aboard; nothing picked yet, no place known
+  fireEvent.click(screen.getByRole('button', { name: 'Unload…' }));
+  const unload = screen.getByRole('dialog');
+  expect(unload).toHaveTextContent('Unload here');
+  expect(unload).toHaveTextContent('pick where you are unloading');
+  expect(screen.getByRole('button', { name: /^Unload 0 lines$/ })).toBeDisabled();
+  // all of the one line = everything: the transit would close here
+  fireEvent.click(screen.getByRole('button', { name: 'Everything' }));
+  expect(screen.getByLabelText('leave of Stileron')).toHaveValue('0.722');
+  expect(unload).toHaveTextContent('the transit closes as delivered here');
+  expect(screen.getByRole('button', { name: 'Unload everything' })).toBeDisabled(); // still no place
+  // more than is aboard is refused on the spot
+  fireEvent.change(screen.getByLabelText('leave of Stileron'), { target: { value: '2' } });
+  expect(unload).toHaveTextContent('1 quantity invalid');
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+  // load more: the new-transit picker without means, carrier or destination
+  fireEvent.click(screen.getByRole('button', { name: 'Load…' }));
+  expect(screen.getByRole('dialog')).toHaveTextContent('Load more');
+  expect(screen.getByRole('button', { name: 'Load 0 cargo' })).toBeDisabled();
+  fireEvent.keyDown(window, { key: 'Escape' });
+
+  // reroute: a destination picker in place of the actions, and a way back
+  fireEvent.click(screen.getByRole('button', { name: 'Reroute…' }));
+  expect(screen.getByPlaceholderText('New destination…')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /complete/i })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByTitle('keep the destination'));
+  expect(screen.getByRole('button', { name: /complete/i })).toBeInTheDocument();
 });

@@ -540,8 +540,10 @@ export function useDeleteTrade() {
 
 /** Inverse of a BUY line: take the bought quantity back OUT. */
 async function removeStock(userId: string, trade: Trade, l: TradeLineRow): Promise<void> {
-  if (trade.transit_id !== null && trade.location_uuid === null) {
-    // bought into an existing transit — must still be underway
+  if (trade.transit_id !== null) {
+    // bought into a transit, an existing one or one the buy started
+    // (that one also names the place of purchase, but the goods never
+    // lay there — 069) — must still be underway
     await decrementRows(
       'transit_cargo',
       await matchTransitCargo(trade.transit_id, l),
