@@ -595,6 +595,11 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
                 extractor = make_extractor(config, vocab)
                 outcome = read_capture(img, extractor, vocab, helper,
                                        helper_timeout_s=config.helper.timeout_s)
+                # how long each reader took: the only way to tell a slow
+                # OCR from a slow helper afterwards (no content, numbers only)
+                log.info("refinery read (%s): %d panels · ocr %.1f s · helper %.1f s",
+                         source, len(outcome.screen.panels),
+                         outcome.ocr_ms / 1000, outcome.helper_ms / 1000)
                 # 057: the logbook knows the station; the banner read
                 # stays as the fallback and the cross-check
                 outcome.screen.station = place_from_logbook(
