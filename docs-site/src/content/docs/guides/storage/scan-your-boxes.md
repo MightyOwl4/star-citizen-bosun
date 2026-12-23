@@ -41,6 +41,16 @@ the default [snapshot key](/reference/desktop/settings/snapshot-key/).
   window, for example `IRON · q970 · 1 SCU · full`.
 - A buzz means no tooltip was read. Hover the tile again.
 
+A shot that was read only in part, or not at all, stays in the list as
+a red line that says what is missing.
+
+- With the built-in reading alone, take the shot again. The picture of
+  some materials behind the tooltip can confuse the reader, so move the
+  pointer a little on the tile first.
+- With the [vision helper](/reference/desktop/settings/vision-helper/)
+  on, the helper reads the same picture as well, and often fills in the
+  values the built-in reading missed.
+
 Go on to the next tile. The window counts the tiles you hovered against
 the labels on the grid, for example `q874: 1 of 4 tiles`.
 
