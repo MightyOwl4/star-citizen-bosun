@@ -15,6 +15,8 @@ import { PatchBanner } from '@/components/PatchBanner/PatchBanner';
 import { PatchWatch } from '@/components/PatchWatch/PatchWatch';
 import { UpdateBanner } from '@/components/UpdateBanner/UpdateBanner';
 import { VersionSelector } from '@/components/VersionSelector/VersionSelector';
+import { RouteHelp } from '@/components/PageHelp/PageHelp';
+import { DOCS_URL } from '@/lib/docs';
 import styles from './Layout.module.scss';
 
 const link = ({ isActive }: { isActive: boolean }) =>
@@ -116,6 +118,9 @@ export function Layout() {
         <RouteBoundary>
           <Outlet />
         </RouteBoundary>
+        {/* every screen has a help button: its own, or this one, which
+            points at the screen's page in the docs */}
+        <RouteHelp />
       </main>
       <PatchWatch />
       <footer className={styles.footer}>
@@ -137,6 +142,9 @@ export function Layout() {
           className={styles.footerLink}
         >
           Discord
+        </a>
+        <a href={DOCS_URL} target="_blank" rel="noreferrer" className={styles.footerLink}>
+          Docs
         </a>
         <NavLink to="/mcp" className={styles.footerLink}>
           MCP

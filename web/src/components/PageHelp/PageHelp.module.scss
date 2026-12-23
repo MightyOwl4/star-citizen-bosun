@@ -79,6 +79,16 @@
   font-size: 0.95rem;
 }
 
+// the link to the screen's page in the documentation
+.docs {
+  margin: 0;
+  color: var(--text-secondary);
+
+  a {
+    color: var(--accent);
+  }
+}
+
 .foot {
   display: flex;
   justify-content: flex-end;
