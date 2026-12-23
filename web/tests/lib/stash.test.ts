@@ -276,3 +276,17 @@ describe('tradableItems', () => {
     expect(noImage.map((i) => i.uuid)).toEqual(['mt-base']);
   });
 });
+
+describe('showsCraftStats', () => {
+  const ing = (quality: number | null) => ({ slotOrdinal: 0, propName: 'Damage Mitigation', tier: null as never, quality, valuePct: '0.0%' });
+  it('an uncrafted item — q500 loot, q0 shop — shows no ingredient stats; a craft does', async () => {
+    const { showsCraftStats } = await import('@/lib/stash');
+    expect(showsCraftStats({ quality: 500, ingredients: [ing(500), ing(500)] })).toBe(false);
+    expect(showsCraftStats({ quality: 0, ingredients: [ing(0)] })).toBe(false);
+    expect(showsCraftStats({ quality: 500, ingredients: [ing(null)] })).toBe(false);
+    expect(showsCraftStats({ quality: 501, ingredients: [ing(501)] })).toBe(true);
+    expect(showsCraftStats({ quality: 320, ingredients: [ing(320)] })).toBe(true);
+    // a craft whose slot mix merely averages 500 is still a craft
+    expect(showsCraftStats({ quality: 500, ingredients: [ing(700), ing(300)] })).toBe(true);
+  });
+});

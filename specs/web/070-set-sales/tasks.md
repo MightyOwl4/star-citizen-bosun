@@ -8,7 +8,7 @@
 - [x] T3 Trade dialog: a suggestion's amount becomes the bundle total
       when the sale turns into a bundle; "recorded as N × “name”".
 - [x] T4 Trade log chip and Top earners rows by set name.
-- [ ] T5 Applied to dev and prod.
+- [x] T5 Applied to dev and prod.
 - [ ] T6 Owner's look in the app.
 - [ ] T7 Release notes entry at 1.0.1; the trade log and insights
       reference pages.

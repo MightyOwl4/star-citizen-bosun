@@ -24,6 +24,53 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.0.1',
+    date: '2026-12-23',
+    sections: [
+      {
+        heading: 'Trade log',
+        items: [
+          'Donations are a kind of their own, beside sold and bought: goods given away without a price, money given, or both. Donate… is in the trade form. Donations stay out of your balance and out of Top earners, and the log sums them on a line of their own.',
+          'A trade suggestion for money you sent can be recorded as a donation, not only logged as a buy or dismissed.',
+          'A set sold as a bundle is recorded as that set: when the lot is whole copies of one of your Stash sets, the log shows the set\'s name and how many, and Top earners counts it under that name. Mixed lots stay "bundle". Trades already in the log are not changed.',
+          'Logging a sale against a suggestion no longer loses the amount when you pick a set or switch to a bundle: the amount received becomes the bundle total.',
+          'The log can be searched by the other player\'s handle.',
+        ],
+      },
+      {
+        heading: 'Logistics',
+        items: [
+          'A transit under way can be amended. Unload… leaves cargo at any place: all of it, some lines, or part of a line, by quantity or by box. What you leave lands in your stock there and the rest stays in transit; when nothing stays aboard, the transit closes as delivered at that place.',
+          'Load… takes more aboard from any place you hold stock. Reroute… changes the destination.',
+          'With the desktop app\'s logbook on, the place is pre-set to where you are. You can pick any other.',
+          'Deleting a buy that started a transit, with rollback, now takes the goods back out of the transit. Discard no longer touches a transit that was already delivered.',
+        ],
+      },
+      {
+        heading: 'Crafting · Wishlist · Stash',
+        items: [
+          'On a blueprint\'s page, a quality you hold stock of has a green border, and its tooltip says how much you hold and how much of it is free. A dashed border means all of it is reserved.',
+          'The wishlist badge now reads "buying crafted beats buying mats", and compares like for like: the materials are priced for the cheapest craft that sells at the same price as the one you asked for. The tooltip on the missing figure lists what each material adds.',
+          'Crafted armor shows the right temperature range. It scales around 21 °C, not around zero, so the cold end was understated and the warm end overstated.',
+          'In the Stash, an item that was not crafted (q500 loot, q0 from a shop) shows no ingredient stats, so the crafts stand out.',
+        ],
+      },
+      {
+        heading: 'Fleet · Locker',
+        items: [
+          'Mining ships show their ore pods as one slot with a count, and a crafted pod can be fitted from your Stash.',
+          'After a patch roll, stowed kits move home with the rest of your inventory.',
+        ],
+      },
+      {
+        heading: 'UEX',
+        items: [
+          'A listing for stock you still hold but no longer show on the lens — hidden by a rule, or reserved — is now set out of stock. Before, it was left as it was.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.0.0',
     date: '2026-12-20',
     title: 'Bosun 1.0',
