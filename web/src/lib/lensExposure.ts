@@ -102,7 +102,10 @@ export interface LensTraceStep {
   kind: LensRuleSpec['kind'] | 'rest';
   /** 'bound' (043): stock pinned in a box a lock holds — neither
    * claimed nor exposable, this lens's view */
-  action: 'withheld' | 'exposed' | 'hidden' | 'trimmed' | 'private' | 'bound';
+  /** 'met': a keep that matches this row but took nothing from it —
+   * what it wanted was already kept from another row (a better
+   * quality, or the same stock at another place). Quantity 0. */
+  action: 'withheld' | 'exposed' | 'hidden' | 'trimmed' | 'private' | 'bound' | 'met';
   quantity: number;
   /** the rule broke the chain here — nothing below touched this row */
   broke?: boolean;
@@ -374,10 +377,15 @@ export function lensExposure(
           curSubject = cs;
           want = r.maxQuantity ?? Infinity;
         }
-      } else if (want <= 0) break;
-      if (want <= 0) continue;
+      }
       if (ri > breakIdx.get(row)!) continue;
       if (unclaimed(row) <= 0 || !matches(ri, r, row)) continue;
+      if (want <= 0) {
+        // the rule matches, its quantity is already kept elsewhere —
+        // said in the trace, so the chain does not read "does not match"
+        row.steps.push({ ruleIndex: ri, kind: 'reserve', action: 'met', quantity: 0 });
+        continue;
+      }
       const take = Math.min(unclaimed(row), want);
       if (boxed(row)) row.kept = round3(row.kept + take);
       else row.left = round3(row.left - take);
@@ -577,4 +585,73 @@ export function exposureToWtsRows(
     rows.set(l.subjectUuid, row);
   }
   return [...rows.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// ---- one chain per line ---------------------------------------------
+
+/** the traces of one subject at one quality, summed over the places
+ * that hold it */
+export interface PooledTrace {
+  key: string;
+  quality: number | null;
+  unit: 'scu' | 'count';
+  /** free stock over all the rows */
+  quantity: number;
+  /** the holdings summed here — usually one, more when the same
+   * quality sits at several places */
+  holdingIds: number[];
+  /** set when every row was moved by box: the numbers summed, the
+   * free boxes merged */
+  boxes: { locked: number; bound: number; free: BoxSpec[] } | null;
+  /** one step per rule that touched the stock, quantities summed */
+  steps: LensTraceStep[];
+}
+
+/**
+ * A lens, like every other claim on stock, does not care where a
+ * thing lies: the same quality at two places is one line to it. The
+ * engine walks holdings (boxes are a holding's), so its trace has a
+ * row per holding; this sums those rows into the single chain the
+ * player reads. Per rule the quantities add up; a keep that took from
+ * one row and was 'met' on the other is simply a keep of that much.
+ */
+export function poolTraces(traces: readonly LensRowTrace[]): PooledTrace[] {
+  const by = new Map<string, LensRowTrace[]>();
+  for (const t of traces) {
+    const key = `${t.row.subjectUuid}|${t.row.quality ?? ''}|${t.row.unit}`;
+    by.set(key, [...(by.get(key) ?? []), t]);
+  }
+  return [...by.entries()].map(([key, rows]) => {
+    const steps: LensTraceStep[] = [];
+    for (const s of rows.flatMap((r) => r.steps)) {
+      // rule steps merge per rule; the implicit tail per action
+      const same = steps.find(
+        (x) => x.ruleIndex === s.ruleIndex && (s.ruleIndex !== null || x.action === s.action),
+      );
+      if (!same) {
+        steps.push({ ...s });
+        continue;
+      }
+      // 'met' gives way to whatever the rule actually did on another row
+      if (same.action === 'met' && s.action !== 'met') same.action = s.action;
+      same.quantity = round3(same.quantity + s.quantity);
+      if (s.broke) same.broke = true;
+    }
+    const boxed = rows.every((r) => r.boxes !== undefined);
+    return {
+      key,
+      quality: rows[0].row.quality,
+      unit: rows[0].row.unit,
+      quantity: round3(rows.reduce((a, r) => a + r.row.quantity, 0)),
+      holdingIds: [...new Set(rows.map((r) => r.row.holdingId))],
+      boxes: boxed
+        ? {
+            locked: round3(rows.reduce((a, r) => a + r.boxes!.locked, 0)),
+            bound: round3(rows.reduce((a, r) => a + r.boxes!.bound, 0)),
+            free: rows.reduce<BoxSpec[]>((a, r) => mergeBoxes(a, r.boxes!.free), []),
+          }
+        : null,
+      steps,
+    };
+  });
 }
