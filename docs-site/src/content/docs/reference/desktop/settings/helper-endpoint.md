@@ -3,29 +3,33 @@ title: "Helper endpoint"
 description: "Where the vision helper answers."
 sidebar:
   order: 11
-banner:
-  content: "Wireframe: the page tree and titles are real, the text is a placeholder."
 ---
 
 Where the vision helper answers.
 
 ## What it does
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco.
+This is the address at which Bosun looks for the [vision helper](/reference/desktop/settings/vision-helper/). When Bosun starts it asks that address whether a model is there. If one answers, the pictures of each capture are sent to it for a second reading. If nothing answers, Bosun reads on its own and the main window says why the helper is off.
+
+The pictures go to this address and nowhere else. With the default it is a program on your own machine.
 
 ## Default
 
-Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident.
+`http://127.0.0.1:11434`, the address ollama uses on your own machine.
 
 ## Where to find it
 
-Curabitur pretium tincidunt lacus. Nulla gravida orci a odio, nullam varius turpis et commodo pharetra.
+Settings window, group **Vision helper**, field **Endpoint**.
 
 ## When to change it
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco.
+Change it when your model server listens on another port, or when you use a server other than ollama. The address must start with `http://` or `https://`.
+
+Write `127.0.0.1`, not `localhost`. On Windows `localhost` made every connection to ollama wait about two seconds.
+
+The change takes effect when Bosun starts again. After you start the model late, **Retry** on the "vision helper:" line of the main window asks the address again without a restart.
 
 ## Related guides
 
-Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident.
-
+- [Vision helper](/reference/desktop/settings/vision-helper/), for the set-up
+- [Troubleshooting](/help/troubleshooting/)

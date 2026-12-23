@@ -28,7 +28,7 @@ import { TierTable, type TierTableRow } from '@/components/TierTable/TierTable';
 import { BoxesStrip } from '@/components/EditHoldingsDialog/BoxGlyphs';
 import { HandleNote } from '@/components/HandleNote/HandleNote';
 import { useHoldingBoxes } from '@/lib/api/boxes';
-import { useItems, useMaterials } from '@/lib/api/crafting';
+import { useItems, useLocations, useMaterials } from '@/lib/api/crafting';
 import { aggregateCraftingMaterials, useAllQualityTiers, useHoldings } from '@/lib/api/materials';
 import { useAllReservations } from '@/lib/api/reservations';
 import {
@@ -70,6 +70,7 @@ import {
   freeStock,
   materialsLensStock,
   type LensExposure,
+  poolTraces,
   type LensTraceStep,
 } from '@/lib/lensExposure';
 import { craftingFamilyFor, rawForMap } from '@/lib/materialFamily';
@@ -123,6 +124,7 @@ type StepTone = 'keep' | 'out' | 'back' | 'trim' | 'quiet';
 function effectOf(s: LensTraceStep, unit: string): { text: string; tone: StepTone } {
   const qty = `${formatQty(s.quantity)} ${unit}`;
   if (s.action === 'withheld') return { text: `kept ${qty} back for you`, tone: 'keep' };
+  if (s.action === 'met') return { text: 'matched — already kept from another row', tone: 'quiet' };
   if (s.action === 'exposed')
     return s.quantity > 0
       ? { text: `let ${qty} out`, tone: 'out' }
@@ -792,6 +794,14 @@ export function LensesPage() {
     (l) => l.quality === null || tierIndexFor(l.quality) === -1,
   );
 
+  // a chain is one line — the same quality at two places is summed
+  // (poolTraces) — and says where that stock lies
+  const { data: allLocations = [] } = useLocations(versionId);
+  const placeOfHolding = useMemo(() => {
+    const names = new Map(allLocations.map((l) => [l.uuid, l.name]));
+    return new Map(holdings.map((h) => [h.id, names.get(h.location_uuid) ?? '']));
+  }, [allLocations, holdings]);
+
   // the clicked cell's stock rows, straight from the engine's trace
   const chainRows = useMemo(() => {
     if (chainItem) {
@@ -1355,8 +1365,9 @@ export function LensesPage() {
             {chainRows.length === 0 ? (
               <p className={styles.hint}>no free stock {chainItem ? 'on this line' : 'in this cell'}</p>
             ) : (
-              chainRows.map((t) => {
-                const unit = t.row.unit === 'scu' ? 'SCU' : 'pcs';
+              poolTraces(chainRows).map((t) => {
+                const unit = t.unit === 'scu' ? 'SCU' : 'pcs';
+                const places = [...new Set(t.holdingIds.map((id) => placeOfHolding.get(id) ?? '').filter(Boolean))];
                 // every rule gets its line in defined order — the
                 // trace fills the ones that touched this stock
                 const stepByRule = new Map(
@@ -1365,18 +1376,21 @@ export function LensesPage() {
                 const brokeAt = t.steps.find((s) => s.broke)?.ruleIndex ?? null;
                 const tail = t.steps.filter((s) => s.ruleIndex === null);
                 return (
-                  <div key={t.row.holdingId} className={styles.chainRow}>
+                  <div key={t.key} className={styles.chainRow}>
                     <strong className={styles.chainHead}>
-                      q{t.row.quality} · {formatQty(t.row.quantity)} {unit} free
+                      q{t.quality} · {formatQty(t.quantity)} {unit} free
                       {/* 043: by box — the three numbers and the boxes that may leave */}
                       {t.boxes ? (
                         <span className={styles.chainBoxes}>
                           {' '}· locked {formatQty(t.boxes.locked)} · bound {formatQty(t.boxes.bound)} ·{' '}
                           <BoxesStrip boxes={t.boxes.free} />
                         </span>
-                      ) : t.row.unit === 'scu' ? (
+                      ) : t.unit === 'scu' ? (
                         <span className={styles.chainBoxes}> · by quantity (boxes unknown / stale)</span>
                       ) : null}
+                      {places.length > 1 && (
+                        <span className={styles.chainBoxes}> · at {places.join(' + ')}</span>
+                      )}
                     </strong>
                     <ul className={styles.chainSteps}>
                       {rules.map((r, i) => {

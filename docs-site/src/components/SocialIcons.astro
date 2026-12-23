@@ -1,0 +1,27 @@
+---
+// The header's links, with the one that matters most put first as a
+// button: the docs describe an app, so the way into it is always in view.
+import Default from '@astrojs/starlight/components/SocialIcons.astro';
+---
+
+<a class="bosun-cta" href="https://sc-bosun.space">Open Bosun</a>
+<Default><slot /></Default>
+
+<style>
+  .bosun-cta {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.3rem 0.9rem;
+    border-radius: 999px;
+    background: var(--sl-color-text-accent);
+    color: var(--sl-color-black);
+    font-weight: 600;
+    font-size: var(--sl-text-sm);
+    line-height: 1.4;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .bosun-cta:hover {
+    filter: brightness(1.1);
+  }
+</style>

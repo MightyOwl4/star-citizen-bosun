@@ -653,3 +653,49 @@ describe('categoryMap — crafting families, not raw category tokens', () => {
     expect(map.has('inert')).toBe(false);
   });
 });
+
+describe('lensExposure trace — a keep already met elsewhere', () => {
+  it('the same quality at two places: the keep takes from one row and says "met" on the other', () => {
+    const stock = [row(IRON, 942, 1.233), row(IRON, 942, 2.675), row(ALU, 942, 1)];
+    const { trace, exposed } = lensExposure(
+      [rule39({ kind: 'include' }), rule39({ kind: 'reserve', maxQuantity: 1, quantityScope: 'each' })],
+      stock,
+      NO_BRIDGE,
+    );
+    const keeps = trace
+      .filter((t) => t.row.subjectUuid === IRON)
+      .map((t) => t.steps.filter((s) => s.kind === 'reserve').map((s) => [s.action, s.quantity]));
+    // one row gives the whole 1 SCU, the other matched and gave nothing
+    expect(keeps.flat().sort()).toEqual([['met', 0], ['withheld', 1]].sort());
+    // the exposure itself is what it was: 3.908 held, 1 kept
+    expect(exposed.find((l) => l.subjectUuid === IRON)?.quantity).toBeCloseTo(2.908, 3);
+    // aluminium has one row: kept from it, nothing "met"
+    const alu = trace.find((t) => t.row.subjectUuid === ALU)!;
+    expect(alu.steps.some((s) => s.action === 'met')).toBe(false);
+  });
+});
+
+describe('poolTraces — one chain per line', () => {
+  it('sums the rows of one quality over its places; another quality stays its own chain', async () => {
+    const { poolTraces } = await import('@/lib/lensExposure');
+    const stock = [row(IRON, 942, 1.233), row(IRON, 942, 2.675), row(IRON, 800, 4)];
+    const { trace } = lensExposure(
+      [rule39({ kind: 'include' }), rule39({ kind: 'reserve', maxQuantity: 1, quantityScope: 'each' })],
+      stock,
+      NO_BRIDGE,
+    );
+    const pooled = poolTraces(trace);
+    expect(pooled.map((p) => [p.quality, p.quantity, p.holdingIds.length])).toEqual([
+      [942, 3.908, 2],
+      [800, 4, 1],
+    ]);
+    const top = pooled[0];
+    // the keep took 1 SCU of the line; what went out is the rest of it
+    expect(top.steps.filter((s) => s.ruleIndex !== null).map((s) => [s.ruleIndex, s.action, s.quantity]).sort()).toEqual([
+      [0, 'exposed', 2.908],
+      [1, 'withheld', 1],
+    ]);
+    // the lower quality matched the keep, which was already filled above it
+    expect(pooled[1].steps.find((s) => s.ruleIndex === 1)).toMatchObject({ action: 'met', quantity: 0 });
+  });
+});

@@ -418,11 +418,6 @@ export function LockerPage() {
 
   return (
     <div className={styles.page}>
-      <p className={styles.earlyWarn}>
-        <strong>Under active development</strong> — the Locker is an early,
-        unpolished section: slots and rules still shift as the game data
-        teaches us its manners.
-      </p>
       <div className={styles.grid}>
         <section className={styles.panel}>
           <div className={styles.wornHead}>

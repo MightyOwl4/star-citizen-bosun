@@ -24,6 +24,40 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.0.2',
+    date: '2026-12-23',
+    sections: [
+      {
+        heading: 'Logbook',
+        items: [
+          'Most loved ship and Home sweet home have a period: the last 30 or the last 90 days. The logbook keeps 90 days, so there is no all time on these two.',
+          'Top earners and Most mined ore get a Last 30 days period beside Last 90 days and All time.',
+          'The Logbook\'s icon in the menu is a rising chart.',
+        ],
+      },
+      {
+        heading: 'Crafting',
+        items: [
+          'On a blueprint\'s page, stock of a quality is now marked by a dot before the number: filled when some of it is free, a hollow ring when all of it is reserved. The border of a quality means it is selected, and nothing else.',
+        ],
+      },
+      {
+        heading: 'Lenses',
+        items: [
+          'The decision chain of a cell is one chain per quality. The same quality held at several places is summed, and the chain names the places.',
+          'A keep rule that was already filled from other stock now says so, where it used to say "does not match".',
+        ],
+      },
+      {
+        heading: 'Locker',
+        items: [
+          'The "under active development" notice is gone.',
+          'A kit\'s contents open in a wider dialog that scrolls as one list.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.0.1',
     date: '2026-12-23',
     sections: [

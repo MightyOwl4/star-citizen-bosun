@@ -3,37 +3,85 @@ title: "Scan your boxes"
 description: "Read the boxes in a freight elevator or warehouse, tile by tile."
 sidebar:
   order: 3
-banner:
-  content: "Wireframe: the page tree and titles are real, the text is a placeholder."
 ---
 
 Read the boxes in a freight elevator or warehouse, tile by tile.
 
-:::note[How guides and reference pages work together]
-A guide names an option and links to it; the option is explained on its own reference page. Here: [box-scan chord](/reference/desktop/settings/box-scan-chord/), [scan mode](/reference/desktop/settings/scan-mode/), [box states](/reference/concepts/box-states/).
-:::
+The box scan is experimental. Bring what it gets wrong to the
+[Discord](https://discord.gg/T8fceZxsze).
 
 ## Before you start
 
-Curabitur pretium tincidunt lacus. Nulla gravida orci a odio, nullam varius turpis et commodo pharetra.
+- The desktop app is running and signed in; see
+  [Install the desktop app](/guides/setup/install-the-desktop-app/).
+- In the game, open the freight kiosk and stand square to it. A skewed
+  screen is not read. Filter the kiosk to ore if you like.
+- Star Citizen must be the window in front, or no shot is taken.
+
+Each shot is a screenshot, taken where Windows says the cursor is.
+Nothing is sent to the game.
 
 ## 1. Start collecting
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco. See [box-scan chord](/reference/desktop/settings/box-scan-chord/).
+Press **Ctrl+Alt+Z**, the default
+[box-scan chord](/reference/desktop/settings/box-scan-chord/), or press
+**Collect boxes** in the app's window. The small
+[collecting window](/reference/desktop/windows/collect-window/) opens. It
+stays on top and does not take the keyboard from the game.
 
 ## 2. Hover and snap
 
-Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident. See [scan mode](/reference/desktop/settings/scan-mode/).
+Hover a box tile so the game shows its tooltip, then tap **Left Shift**,
+the default [snapshot key](/reference/desktop/settings/snapshot-key/).
+
+- A shutter click means the shot was taken.
+- A ping means the tooltip was read. The box appears as a line in the
+  window, for example `IRON · q970 · 1 SCU · full`.
+- A buzz means no tooltip was read. Hover the tile again.
+
+Go on to the next tile. The window counts the tiles you hovered against
+the labels on the grid, for example `q874: 1 of 4 tiles`.
+
+If you would sooner not press a key for every box, the
+[scan mode](/reference/desktop/settings/scan-mode/) **dwell** also takes
+a shot when the cursor rests on a tile.
 
 ## 3. Scroll and carry on
 
-Curabitur pretium tincidunt lacus. Nulla gravida orci a odio, nullam varius turpis et commodo pharetra. See [box states](/reference/concepts/box-states/).
+A warehouse taller than the screen is scanned in pages. Scroll the
+kiosk, then tap **Right Shift** (the default
+[page key](/reference/desktop/settings/page-key/)) or press **Next page**
+in the window, and hover on.
+
+Never hover the same tile on two pages. Bosun cannot see how far you
+scrolled, and counts that box twice.
 
 ## 4. Review and save
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco. See [box-scan chord](/reference/desktop/settings/box-scan-chord/).
+Press the chord again, or **Done — review & push**. The
+[review window](/reference/desktop/windows/confirm-boxes/) opens.
+**Cancel** in the collecting window discards the shots.
+
+1. Check the **Location**. The kiosk does not name it. An amber location
+   is the one you used last; **Confirm** waits until a location is
+   picked.
+2. Check the rows: one per material and quality, with **Before** (what
+   Bosun holds there), **Scanned** and the difference. Expand a row to
+   see its boxes. Double-click a box cell to edit it; Del drops a box
+   from the scan.
+3. Look at **Delete inventory not in the scan**. It lists qualities of
+   the scanned ores that Bosun holds at this place and the kiosk did not
+   show. Ticked rows are deleted. Untick what you want to keep.
+4. Press **Confirm**.
+
+Confirm replaces exactly the scanned material-and-quality pairs at that
+place and deletes the ticked ones. Everything else there stays.
+**Cancel** writes nothing.
 
 ## What next
 
-- Lorem ipsum dolor sit amet
-- Consectetur adipiscing elit
+- On the website the scanned holdings now carry their boxes; see
+  [box states](/reference/concepts/box-states/) for what exact, partial
+  and over mean.
+- The change is listed under Storage → History as *scanned*; see
+  [History](/reference/web/screens/history/).

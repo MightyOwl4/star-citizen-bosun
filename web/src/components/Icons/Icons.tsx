@@ -208,6 +208,20 @@ export function ClockIcon({ size = 24, className }: IconProps) {
   );
 }
 
+/** Rising bars under a trend arrow — the Logbook: what it adds up to
+ * (wealth, earners, time), not the raw log behind it. */
+export function TrendIcon({ size = 24, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" className={className} aria-hidden>
+      <g fill="none" stroke="currentColor" strokeWidth={8} strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12,50 L32,32 L50,46 L86,14" />
+        <path d="M64,12 H88 V36" />
+        <path d="M20,88 V68 M44,88 V72 M68,88 V60 M90,88 V50" strokeWidth={10} />
+      </g>
+    </svg>
+  );
+}
+
 /** Camera aperture — the Lenses affordances (021). Deliberately not a
  * magnifier: a lens here frames what others get to see. */
 export function ApertureIcon({ size = 24, className }: IconProps) {

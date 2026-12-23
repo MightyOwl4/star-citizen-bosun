@@ -43,6 +43,18 @@ export default defineConfig({
       description: 'How to use SC Bosun, the Star Citizen player companion.',
       logo: { src: './src/assets/bosun.svg', alt: '' },
       favicon: '/favicon.svg',
+      // pictures open at full size on a click — a small script of the site's own
+      head: [
+        // dark unless the reader chose otherwise, like the app itself:
+        // Starlight follows the system when nothing is stored, so a
+        // first visit stores "dark" before its theme script reads it
+        {
+          tag: 'script',
+          content:
+            "try{if(!localStorage.getItem('starlight-theme'))localStorage.setItem('starlight-theme','dark')}catch(e){}",
+        },
+        { tag: 'script', attrs: { src: '/zoom.js', defer: true } },
+      ],
       customCss: [
         '@fontsource/barlow/400.css',
         '@fontsource/barlow/500.css',
@@ -51,6 +63,8 @@ export default defineConfig({
         '@fontsource/ibm-plex-mono/400.css',
         './src/styles/bosun.css',
       ],
+      // the header's links get an "Open Bosun" button in front of them
+      components: { SocialIcons: './src/components/SocialIcons.astro' },
       social: [
         { icon: 'discord', label: 'Discord — ask here', href: 'https://discord.gg/T8fceZxsze' },
         { icon: 'github', label: 'Source code', href: 'https://github.com/MightyOwl4/star-citizen-bosun' },

@@ -3,29 +3,28 @@ title: "Page key"
 description: "The key that tells Bosun you scrolled the warehouse."
 sidebar:
   order: 5
-banner:
-  content: "Wireframe: the page tree and titles are real, the text is a placeholder."
 ---
 
 The key that tells Bosun you scrolled the warehouse.
 
 ## What it does
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco.
+A warehouse with more boxes than fit on the screen is scanned in pages. Scroll the kiosk, tap the page key, and go on hovering. Bosun reads the grid of tiles afresh, adds its tiles to the total, and the [collecting window](/reference/desktop/windows/collect-window/) shows a line such as "— page 2 —". The **Next page** button in that window does the same.
+
+Bosun does not know how far you scrolled. Never hover the same tile on two pages: it would be counted twice.
 
 ## Default
 
-Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident.
+`rshift`, the right Shift key.
 
 ## Where to find it
 
-Curabitur pretium tincidunt lacus. Nulla gravida orci a odio, nullam varius turpis et commodo pharetra.
+Settings window, group **Hotkeys & box scan**, list **Page key**. The list offers the same key names as the [snapshot key](/reference/desktop/settings/snapshot-key/), and `none`.
 
 ## When to change it
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco.
+Change it when Right Shift is awkward to reach or does something in the game you do not want. With `none` you turn pages with the **Next page** button only. It must differ from the snapshot key. The change takes effect when Bosun starts again.
 
 ## Related guides
 
-Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident.
-
+- [Scan your boxes](/guides/storage/scan-your-boxes/)

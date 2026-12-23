@@ -15,7 +15,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation } from 'react-router';
-import { ClockIcon, GearIcon, PaletteIcon } from '@/components/Icons/Icons';
+import { GearIcon, PaletteIcon, TrendIcon } from '@/components/Icons/Icons';
 import { ProviderButtons } from '@/components/ProviderButton/ProviderButton';
 import { ThemeDialog } from '@/components/ThemeDialog/ThemeDialog';
 import { useTheme } from '@/hooks/useTheme';
@@ -123,7 +123,7 @@ export function AuthMenu({ onNavigate }: { onNavigate?: () => void }) {
                 onNavigate?.();
               }}
             >
-              <ClockIcon size={18} />
+              <TrendIcon size={18} />
               Logbook
             </NavLink>
             {themeRow}

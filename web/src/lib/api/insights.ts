@@ -25,8 +25,8 @@ export interface PlaceCount {
   last_at: string;
 }
 
-async function rpcRows<T>(fn: string): Promise<T[]> {
-  const { data, error } = await supabase.rpc(fn);
+async function rpcRows<T>(fn: string, args?: Record<string, unknown>): Promise<T[]> {
+  const { data, error } = await supabase.rpc(fn, args);
   if (error) throw new Error(error.message);
   return (data ?? []) as T[];
 }
@@ -102,12 +102,13 @@ export function usePlaytimeDaily() {
   });
 }
 
-export function useShipCounts() {
+/** `days`: how far to look back; null = all the logbook holds. */
+export function useShipCounts(days: number | null = null) {
   const userId = currentUserId();
   return useQuery({
-    queryKey: queryKeys.logbookInsight(userId, 'ships'),
+    queryKey: [...queryKeys.logbookInsight(userId, 'ships'), days],
     queryFn: async (): Promise<ShipCount[]> =>
-      (await rpcRows<ShipCount>('logbook_ship_counts')).map((r) => ({
+      (await rpcRows<ShipCount>('logbook_ship_counts', days === null ? undefined : { p_days: days })).map((r) => ({
         ...r,
         boardings: Number(r.boardings),
         borrowed: Number(r.borrowed),
@@ -115,12 +116,15 @@ export function useShipCounts() {
   });
 }
 
-export function usePlaceCounts() {
+export function usePlaceCounts(days: number | null = null) {
   const userId = currentUserId();
   return useQuery({
-    queryKey: queryKeys.logbookInsight(userId, 'places'),
+    queryKey: [...queryKeys.logbookInsight(userId, 'places'), days],
     queryFn: async (): Promise<PlaceCount[]> =>
-      (await rpcRows<PlaceCount>('logbook_place_counts')).map((r) => ({ ...r, arrivals: Number(r.arrivals) })),
+      (await rpcRows<PlaceCount>('logbook_place_counts', days === null ? undefined : { p_days: days })).map((r) => ({
+        ...r,
+        arrivals: Number(r.arrivals),
+      })),
   });
 }
 

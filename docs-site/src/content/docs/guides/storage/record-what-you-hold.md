@@ -3,33 +3,74 @@ title: "Record what you hold"
 description: "Put your materials into Bosun by hand, one by one or many at once."
 sidebar:
   order: 1
-banner:
-  content: "Wireframe: the page tree and titles are real, the text is a placeholder."
 ---
 
 Put your materials into Bosun by hand, one by one or many at once.
 
-:::note[How guides and reference pages work together]
-A guide names an option and links to it; the option is explained on its own reference page. Here: [Materials](/reference/web/screens/materials/), [quality](/reference/concepts/quality/).
-:::
-
 ## Before you start
 
-Curabitur pretium tincidunt lacus. Nulla gravida orci a odio, nullam varius turpis et commodo pharetra.
+You need to be signed in on the website. Have the game's inventory open
+beside it: for every material you need its name, its
+[quality](/reference/concepts/quality/), how much there is, and the
+[place](/reference/concepts/place/) where it sits.
 
-## 1. Add one material
+Quality is never optional. Bosun does not record a material without
+one.
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco. See [Materials](/reference/web/screens/materials/).
+## 1. Open the Add dialog
 
-## 2. Add many at once
+Go to **Storage**, tab **Materials**, and press **+ Add**. The
+**Add materials** dialog opens.
 
-Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident. See [quality](/reference/concepts/quality/).
+Pick the **Location** first. One dialog adds to one place; for a second
+place, open the dialog again.
+
+## 2. Fill the rows
+
+Each row is one material at one quality:
+
+1. Type the name into **Resource…** and pick it from the list.
+2. Choose the quality from **q…**. The list holds the qualities the game
+   allows for that material. A few materials have no such list; they
+   take a number from 0 to 1000 instead.
+3. Type the quantity.
+
+The **SCU / cSCU** switch in the dialog's header sets the unit for all
+rows. Which one it starts on is a choice in
+[Preferences](/reference/web/settings/preferences/). Gems and other
+hand-gathered materials are counted in pieces, and their field says
+**pcs**.
+
+![The Add materials dialog: the location, the SCU / cSCU switch, and one row filled with a material, its quality and quantity](../../../../assets/screenshots/add-materials-dialog.png)
+
+The dialog starts with five rows and adds another as you fill the last
+one. Rows you leave untouched are ignored. When no row is incomplete,
+press **Add N holdings**.
+
+If you already hold the same material at the same quality in that place,
+the new quantity is added to it.
 
 ## 3. Fix a mistake
 
-Curabitur pretium tincidunt lacus. Nulla gravida orci a odio, nullam varius turpis et commodo pharetra. See [Materials](/reference/web/screens/materials/).
+In the Materials table, press the pencil at the end of a row (**edit
+holdings**). Every holding of that material is one line, with its place.
+Change the quantity or the quality and press **Save**, or **Save all**
+for several lines. The bin deletes a holding after a confirmation.
+
+![Edit holdings for one material: a line per place and quality, each with its boxes, and Save all](../../../../assets/screenshots/materials-edit-holdings.png)
+
+Moving a holding to another place is not an edit; see
+[Move materials between places](/guides/storage/move-materials/).
+
+![The Materials table: one row per material, one column per quality tier, totals on the right](../../../../assets/screenshots/materials-table.png)
 
 ## What next
 
-- Lorem ipsum dolor sit amet
-- Consectetur adipiscing elit
+- Every column and switch of the table is explained in
+  [Materials](/reference/web/screens/materials/).
+- Items go into the Stash and trade goods into Commodities: see
+  [Register items you crafted before](/guides/crafting/register-earlier-crafts/)
+  and [Keep track of commodities](/guides/storage/commodities/).
+- With the desktop app you can
+  [scan a refinery screen](/guides/storage/scan-a-refinery-screen/) or
+  [scan your boxes](/guides/storage/scan-your-boxes/) instead of typing.

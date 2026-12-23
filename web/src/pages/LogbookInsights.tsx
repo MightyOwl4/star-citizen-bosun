@@ -28,6 +28,7 @@ import {
   refinedTotals,
   shareWords,
   sinceOf,
+  MONTH_DAYS,
   topSlices,
   type Slice,
 } from '@/lib/insights';
@@ -39,11 +40,22 @@ const int = (n: number): string => Math.round(n).toLocaleString('en-US');
 const qty = (n: number): string => n.toLocaleString('en-US', { maximumFractionDigits: 2 });
 const day = (iso: string): string => iso.slice(0, 10);
 
-type Period = 'recent' | 'all';
+type Period = 'month' | 'recent' | 'all';
+const periodWords = (p: Period) =>
+  p === 'all' ? 'yet' : `in the last ${p === 'month' ? MONTH_DAYS : LOGBOOK_DAYS} days`;
 const PERIODS = [
+  { value: 'month', label: `Last ${MONTH_DAYS} days` },
   { value: 'recent', label: `Last ${LOGBOOK_DAYS} days` },
   { value: 'all', label: 'All time' },
 ] as const;
+// boardings and arrivals are counted from the logbook's own events,
+// which the server keeps LOGBOOK_DAYS: there is no "all time" there
+type Lookback = 'month' | 'recent';
+const LOOKBACKS = [
+  { value: 'month', label: `Last ${MONTH_DAYS} days` },
+  { value: 'recent', label: `Last ${LOGBOOK_DAYS} days` },
+] as const;
+const lookbackDays = (s: Lookback) => (s === 'month' ? MONTH_DAYS : LOGBOOK_DAYS);
 
 const SPANS = [
   { value: '7', label: '7 d' },
@@ -370,9 +382,11 @@ function RankedCard({
   centerLabel,
   noteLabel,
   empty,
+  action,
 }: {
   title: string;
   lead: ReactNode;
+  action?: ReactNode;
   rows: Ranked[] | undefined;
   isPending: boolean;
   error: Error | null;
@@ -385,7 +399,7 @@ function RankedCard({
   const { data: state, isPending: statePending } = useLogbookState();
   const total = (rows ?? []).reduce((sum, r) => sum + r.value, 0);
   return (
-    <Card title={title} lead={lead}>
+    <Card title={title} lead={lead} action={action}>
       {isPending || statePending ? (
         <p className={styles.hint}>loading…</p>
       ) : error ? (
@@ -430,7 +444,8 @@ function RankedCard({
 }
 
 export function ShipsTab() {
-  const { data, isPending, error } = useShipCounts();
+  const [span, setSpan] = useState<Lookback>('recent');
+  const { data, isPending, error } = useShipCounts(span === 'month' ? MONTH_DAYS : null);
   const rows = data?.map((s): Ranked => ({
     key: s.ship,
     label: s.ship,
@@ -443,7 +458,7 @@ export function ShipsTab() {
       title="Most loved ship"
       lead={
         <>
-          Ships by how many times you boarded them in the last {LOGBOOK_DAYS} days. It counts boardings, not
+          Ships by how many times you boarded them in the last {lookbackDays(span)} days. It counts boardings, not
           hours: the logbook cannot tell how long you stayed aboard. A ride in someone else&rsquo;s ship
           counts too.
         </>
@@ -455,13 +470,15 @@ export function ShipsTab() {
       countLabel="Boardings"
       centerLabel="boardings"
       noteLabel="Someone else’s"
-      empty={`No ship boarded in the last ${LOGBOOK_DAYS} days.`}
+      empty={`No ship boarded in the last ${lookbackDays(span)} days.`}
+      action={<Segmented options={LOOKBACKS} value={span} onChange={(v) => v && setSpan(v)} ariaLabel="Period" />}
     />
   );
 }
 
 export function PlacesTab() {
-  const { data, isPending, error } = usePlaceCounts();
+  const [span, setSpan] = useState<Lookback>('recent');
+  const { data, isPending, error } = usePlaceCounts(span === 'month' ? MONTH_DAYS : null);
   const { data: names = {} } = usePlaceNames();
   // two codes can share a name ("Unknown place"): rank by name
   const rows = useMemo(() => {
@@ -481,7 +498,7 @@ export function PlacesTab() {
       title="Home sweet home"
       lead={
         <>
-          Places by how many times you arrived there in the last {LOGBOOK_DAYS} days — stations, cities and
+          Places by how many times you arrived there in the last {lookbackDays(span)} days — stations, cities and
           jump points the game&rsquo;s log names. Arrivals, not hours.
         </>
       }
@@ -491,7 +508,8 @@ export function PlacesTab() {
       noun="place"
       countLabel="Arrivals"
       centerLabel="arrivals"
-      empty={`No arrival in the last ${LOGBOOK_DAYS} days.`}
+      empty={`No arrival in the last ${lookbackDays(span)} days.`}
+      action={<Segmented options={LOOKBACKS} value={span} onChange={(v) => v && setSpan(v)} ariaLabel="Period" />}
     />
   );
 }
@@ -525,7 +543,7 @@ export function OreTab() {
         <p className={styles.error}>{error.message}</p>
       ) : rows.length === 0 ? (
         <p className={styles.hint}>
-          No refinery order {period === 'recent' ? `in the last ${LOGBOOK_DAYS} days` : 'yet'} — orders arrive
+          No refinery order {periodWords(period)} — orders arrive
           from the desktop app&rsquo;s refinery scan.
         </p>
       ) : (
@@ -599,7 +617,7 @@ export function EarnersTab() {
         <p className={styles.error}>{error.message}</p>
       ) : rows.length === 0 ? (
         <p className={styles.hint}>
-          No trade {period === 'recent' ? `in the last ${LOGBOOK_DAYS} days` : 'yet'} —{' '}
+          No trade {periodWords(period)} —{' '}
           <NavLink to="/trade/log">the trade log</NavLink> is where they are recorded.
         </p>
       ) : (

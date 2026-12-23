@@ -3,29 +3,30 @@ title: "Helper model"
 description: "Which model the vision helper runs."
 sidebar:
   order: 12
-banner:
-  content: "Wireframe: the page tree and titles are real, the text is a placeholder."
 ---
 
 Which model the vision helper runs.
 
 ## What it does
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco.
+Bosun asks the [helper endpoint](/reference/desktop/settings/helper-endpoint/) for a model by this name. It must be the exact name under which that server lists the model. Bosun does not download or start a model by itself; the model is yours to choose and run.
 
 ## Default
 
-Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident.
+`qwen3-vl:8b-instruct`.
 
 ## Where to find it
 
-Curabitur pretium tincidunt lacus. Nulla gravida orci a odio, nullam varius turpis et commodo pharetra.
+Settings window, group **Vision helper**, field **Model name**.
 
 ## When to change it
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco.
+Change it when you run another model, for example the lighter `qwen3-vl:4b-instruct` on a card with less video memory. Fetch the model first (`ollama pull qwen3-vl:4b-instruct`), then write the same name here.
+
+Take a name ending in `-instruct`. The plain `qwen3-vl:8b` is a "thinking" model: it is several times slower and reads these screens worse.
+
+The field cannot be left empty. The change takes effect when Bosun starts again. The "vision helper:" line of the main window then shows the model in use, or says why the helper is off.
 
 ## Related guides
 
-Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident.
-
+- [Vision helper](/reference/desktop/settings/vision-helper/), for the set-up and the memory each model needs

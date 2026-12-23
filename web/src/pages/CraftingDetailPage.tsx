@@ -874,9 +874,10 @@ export function CraftingDetailPage() {
                   {s.stops.map((v) => {
                     const onBound = v === q || (rangeMode && v === qMax);
                     const inside = rangeMode && v > q && v < qMax;
-                    // 067: stock of exactly this quality. A solid mark
-                    // when the free part covers one item of this slot,
-                    // a dashed one when it is held but spoken for
+                    // 067: stock of exactly this quality — said by a dot
+                    // before the number (the border is the selection's):
+                    // filled when the free part covers one item of this
+                    // slot, a hollow ring when held but spoken for
                     const stock = stockBySlot.get(s.ordinal)?.get(v);
                     const perItem = Number(s.option?.quantity ?? 0);
                     const unit = s.option?.kind === 'item' ? 'count' : 'scu';

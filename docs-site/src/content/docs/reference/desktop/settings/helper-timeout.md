@@ -3,29 +3,31 @@ title: "Helper timeout"
 description: "How long Bosun waits for the helper."
 sidebar:
   order: 13
-banner:
-  content: "Wireframe: the page tree and titles are real, the text is a placeholder."
 ---
 
 How long Bosun waits for the helper.
 
 ## What it does
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco.
+This is the longest Bosun waits for the [vision helper](/reference/desktop/settings/vision-helper/) to answer one read. If the model has not answered by then, Bosun stops waiting and goes on with its own reading for that capture. You still get the confirm window; the cells are only checked by one reader.
 
 ## Default
 
-Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident.
+**30 s**. The field takes 1 to 600 seconds.
 
 ## Where to find it
 
-Curabitur pretium tincidunt lacus. Nulla gravida orci a odio, nullam varius turpis et commodo pharetra.
+Settings window, group **Vision helper**, field **Timeout per read**.
 
 ## When to change it
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco.
+Raise it when the model runs from system memory on the processor and not on the graphics card. A read can then take a minute or more; 180 seconds is a reasonable value. With the default, such a slow model never gets its answer in.
+
+On a graphics card that holds the model, a capture is read in a few seconds and the default is enough. If the helper is slow there, the "vision helper:" line of the main window says "SLOW" and suggests checking the video memory.
+
+The change takes effect when Bosun starts again.
 
 ## Related guides
 
-Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident.
-
+- [Vision helper](/reference/desktop/settings/vision-helper/)
+- [Troubleshooting](/help/troubleshooting/)
