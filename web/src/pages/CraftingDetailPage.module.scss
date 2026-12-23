@@ -541,24 +541,37 @@
 }
 
 // 067: you hold stock of exactly this quality. The BORDER is the
-// selection's alone (accent, above); stock is said by the NUMBER:
-// green and heavier when the free part covers one item of this slot,
-// a quieter green with a dotted underline when it is held but
-// reserved. Selected or not, a held quality reads green.
+// selection's alone (accent, above); stock is said by a DOT before
+// the number — a shape, so it reads in every theme, with the colour
+// only helping: filled when the free part covers one item of this
+// slot, a hollow ring when it is held but reserved.
 .stop[data-stock],
 .stopActive[data-stock],
 .stopIn[data-stock] {
   color: var(--success);
-  font-weight: 600;
+
+  &::before {
+    content: '';
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 5px;
+    border-radius: 50%;
+    border: 1.5px solid var(--success);
+    background: var(--success);
+    box-sizing: border-box;
+    vertical-align: 0.05em;
+  }
 }
 
 .stop[data-stock='held'],
 .stopActive[data-stock='held'],
 .stopIn[data-stock='held'] {
   color: color-mix(in srgb, var(--success) 65%, var(--text-secondary));
-  font-weight: 400;
-  text-decoration: underline dotted;
-  text-underline-offset: 2px;
+
+  &::before {
+    background: transparent;
+  }
 }
 
 // ---- dual-thumb range slider (011) ----
