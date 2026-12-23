@@ -330,6 +330,9 @@ it('00110: the summaries count the caller’s own ships, places and daily balanc
     ev('ins-00000011', 'balance', day(2, 3), { balance: 700 }),
     ev('ins-00000012', 'balance', day(1, 1), { balance: 100 }),
     ev('ins-00000013', 'balance', day(1, 2), { balance: 'lots' }),
+    // 00126: three days back — inside "everything", outside a 2-day period
+    ev('ins-00000014', 'ship_boarded', ago(3 * 1440), { ship: 'Argo MOLE' }),
+    ev('ins-00000015', 'location', ago(3 * 1440), { code: 'Stanton1_Lorville', phase: 'arrived' }),
   ]);
   await append(BOB, [
     ev('ins-b0000001', 'ship_boarded', ago(10), { ship: 'Drake Corsair' }),
@@ -339,11 +342,22 @@ it('00110: the summaries count the caller’s own ships, places and daily balanc
 
   const ships = (await as('authenticated', ANN, (q) => q(`select * from logbook_ship_counts()`))).rows;
   expect(ships.map((r: any) => [r.ship, Number(r.boardings), Number(r.borrowed)])).toEqual([
-    ['Argo MOLE', 2, 0],
+    ['Argo MOLE', 3, 0],
     ['Anvil Liberator', 1, 1],
   ]);
   const places = (await as('authenticated', ANN, (q) => q(`select * from logbook_place_counts()`))).rows;
   expect(places.map((r: any) => [r.code, Number(r.arrivals)])).toEqual([
+    ['RR_P6_LEO', 2],
+    ['Stanton1_Lorville', 2],
+  ]);
+  // 00126: a period in days leaves out what is older
+  const recentShips = (await as('authenticated', ANN, (q) => q(`select * from logbook_ship_counts(2)`))).rows;
+  expect(recentShips.map((r: any) => [r.ship, Number(r.boardings)])).toEqual([
+    ['Argo MOLE', 2],
+    ['Anvil Liberator', 1],
+  ]);
+  const recentPlaces = (await as('authenticated', ANN, (q) => q(`select * from logbook_place_counts(2)`))).rows;
+  expect(recentPlaces.map((r: any) => [r.code, Number(r.arrivals)])).toEqual([
     ['RR_P6_LEO', 2],
     ['Stanton1_Lorville', 1],
   ]);
