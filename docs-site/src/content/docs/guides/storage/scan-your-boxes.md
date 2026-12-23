@@ -34,6 +34,8 @@ stays on top and does not take the keyboard from the game.
 Hover a box tile so the game shows its tooltip, then tap **Left Shift**,
 the default [snapshot key](/reference/desktop/settings/snapshot-key/).
 
+![The collecting window after fourteen shots: one line per box read, one red line for a shot that caught half a tooltip, and the tile counts per quality at the bottom](../../../../assets/screenshots/desktop-collecting-boxes.png)
+
 - A shutter click means the shot was taken.
 - A ping means the tooltip was read. The box appears as a line in the
   window, for example `IRON · q970 · 1 SCU · full`.
@@ -61,6 +63,8 @@ scrolled, and counts that box twice.
 Press the chord again, or **Done — review & push**. The
 [review window](/reference/desktop/windows/confirm-boxes/) opens.
 **Cancel** in the collecting window discards the shots.
+
+![The box scan review window: Location, one bold row per material and quality with before, scanned and difference, its boxes underneath, and the list of inventory the scan did not show](../../../../assets/screenshots/desktop-box-scan-review.png)
 
 1. Check the **Location**. The kiosk does not name it. An amber location
    is the one you used last; **Confirm** waits until a location is

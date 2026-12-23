@@ -15,6 +15,8 @@ After a refinery capture Bosun shows what it read and waits for you. You are the
 
 **Station.** The refinery the orders belong to, with a list to pick from. With the logbook on, the place comes from it and the note reads "from the logbook"; if the screen read another name, the note says so. "⚠ unresolved — pick the station" means Bosun could not tell, and you must choose.
 
+![The refinery confirm window on top of the game's refinery screen: the station, and one row per yield with its order, material, quality and yield; three yields of order 3 are amber, read with low confidence, and can be compared with the game screen behind](../../../../../assets/screenshots/desktop-refinery-capture.png)
+
 **The line below** says who read the capture: the built-in reading alone, or together with the [vision helper](/reference/desktop/settings/vision-helper/).
 
 **The table** has one row per material of each work order, with the columns **Order**, **Material**, **Quality** and **Yield cSCU**. A line marks where each order starts.
