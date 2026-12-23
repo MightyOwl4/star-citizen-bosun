@@ -3,29 +3,48 @@ title: "Logbook: what is kept"
 description: "The two switches that choose the kinds of events."
 sidebar:
   order: 16
-banner:
-  content: "Wireframe: the page tree and titles are real, the text is a placeholder."
 ---
 
 The two switches that choose the kinds of events.
 
 ## What it does
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco.
+The logbook's events fall into two groups, each with a tick box. An event of a group that is off is dropped the moment it is read. It is not kept on your machine and not sent.
+
+**Location, balance and ships** covers:
+
+- arriving at and leaving a place
+- your aUEC balance
+- boarding and leaving a ship, calling and storing your ships
+- when the game was started and closed, and when you entered and left the universe
+
+**Inventory movements, purchases and transfers** covers:
+
+- items moved in or out of an inventory, cargo taken down a freight elevator
+- purchases and sales at shops
+- commodity trades, the box sizes a commodity terminal listed, ore sold at a refinery
+- aUEC you sent or received
+
+The switches only matter while the [logbook is on](/reference/desktop/settings/logbook-on-off/).
 
 ## Default
 
-Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident.
+Both ticked.
 
 ## Where to find it
 
-Curabitur pretium tincidunt lacus. Nulla gravida orci a odio, nullam varius turpis et commodo pharetra.
+Settings window, group **Logbook**, tick boxes **Location, balance and ships** and **Inventory movements, purchases and transfers**.
 
 ## When to change it
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco.
+Untick a group when you want part of the logbook only, for example your place and balance on the website but no record of what you buy and sell.
+
+Two things depend on the first group. With it on, a refinery scan and a box scan take their place from the logbook, so you seldom have to pick it. And the [event overlay](/reference/desktop/windows/overlay/) only shows while the logbook says you are in the universe.
+
+Press **Save**. The change takes effect when Bosun starts again. Events already kept or sent are not removed by unticking a group.
 
 ## Related guides
 
-Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident.
-
+- [Turn on the logbook](/guides/setup/turn-on-the-logbook/)
+- [Read your logbook](/guides/logbook/read-your-logbook/)
+- [What Bosun reads](/privacy/what-bosun-reads/)

@@ -3,29 +3,27 @@ title: "Delete captures"
 description: "Removing every kept screenshot at once."
 sidebar:
   order: 8
-banner:
-  content: "Wireframe: the page tree and titles are real, the text is a placeholder."
 ---
 
 Removing every kept screenshot at once.
 
 ## What it does
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco.
+The button deletes all captures kept on your machine: the screenshots and what was read from them, in `%USERPROFILE%\.bosun\captures`. Bosun asks first and names how many there are. Nothing in your Bosun account changes; what you confirmed from those scans stays there. It cannot be undone.
 
-## Default
-
-Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident.
+It happens at once. You do not need to press Save.
 
 ## Where to find it
 
-Curabitur pretium tincidunt lacus. Nulla gravida orci a odio, nullam varius turpis et commodo pharetra.
+Settings window, group **Captures**, button **Delete captures…**. The line beside it reads, for example, "37 captures in C:\Users\you\.bosun\captures". The button is greyed when the folder is empty.
 
-## When to change it
+## When to use it
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco.
+Use it when you want the screenshots gone now and not when the [number kept](/reference/desktop/settings/captures-kept/) or the [age limit](/reference/desktop/settings/captures-age-limit/) removes them. A frame of the game can show other players' names and chat, so you may want to clear the folder before you hand the machine to someone else.
+
+To stop captures being kept from now on, set **Keep the last** to `0`. You can also delete single files in the folder by hand at any time.
 
 ## Related guides
 
-Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident.
-
+- [Your data](/privacy/your-data/)
+- [What Bosun reads](/privacy/what-bosun-reads/)

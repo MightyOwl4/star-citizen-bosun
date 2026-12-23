@@ -54,3 +54,48 @@ h1#_top,
 h1#_top {
   font-size: var(--sl-text-3xl);
 }
+
+/* Screenshots: the app's own dark teal would melt into the dark page,
+   so every picture in a page gets an edge. A click opens it at full
+   size (public/zoom.js). */
+.sl-markdown-content img {
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 6px;
+  cursor: zoom-in;
+}
+
+.sl-markdown-content a img {
+  cursor: pointer;
+}
+
+.sl-markdown-content img:focus-visible {
+  outline: 2px solid var(--sl-color-accent);
+  outline-offset: 2px;
+}
+
+dialog.bosun-zoom {
+  /* the whole window, scrolling when the picture is larger still */
+  width: 100vw;
+  height: 100vh;
+  max-width: 100vw;
+  max-height: 100vh;
+  margin: 0;
+  padding: 2rem;
+  border: 0;
+  background: rgb(0 0 0 / 0.82);
+  overflow: auto;
+  cursor: zoom-out;
+}
+
+dialog.bosun-zoom[open] {
+  display: flex;
+}
+
+dialog.bosun-zoom img {
+  /* natural size, never upscaled; centred while it fits, scrollable when it does not */
+  margin: auto;
+  max-width: none;
+  flex: none;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 6px;
+}

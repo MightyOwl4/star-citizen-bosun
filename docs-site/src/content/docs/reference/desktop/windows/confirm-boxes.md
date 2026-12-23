@@ -3,25 +3,38 @@ title: "Confirm: boxes"
 description: "Reviewing a box scan, tile by tile."
 sidebar:
   order: 3
-banner:
-  content: "Wireframe: the page tree and titles are real, the text is a placeholder."
 ---
 
 Reviewing a box scan, tile by tile.
 
 ## What this screen is for
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco.
+When you end a box collection, Bosun reads all the shots together and shows the result here. You check it against what your account holds at that place, correct what was misread, and press **Confirm**. Nothing is written before that.
 
 ## The parts of the screen
 
-Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident.
+**Location.** The kiosk does not name where it is, so the window does. With the logbook on, the place comes from it ("from the logbook"). Otherwise the last place you confirmed is filled in amber, "last used — check it is where you are". With no place, the field is red and **Confirm** is greyed until you pick one from the list.
+
+**The table** has one bold row per material and quality that was scanned:
+
+- **Before** is what your account holds there, **Scanned** is what the scan found, **Δ** is the difference. Without a connection, Before and Δ read "?".
+- Open a row to see its boxes: **Boxes / count**, **Capacity** and **Fill**.
+- **Amber** is an unsure read, or a number of hovered boxes that does not match the kiosk's tiles ("3 of 4 tiles of q874 hovered"). **Red** cannot be sent; fix it.
+
+**Delete inventory not in the scan.** Below the table: the qualities of the scanned materials that your account holds at this place and the kiosk did not show. The tick box is off until you tick it. The qualities under it start ticked, so one click takes them all, and you can untick single ones.
 
 ## What you can do here
 
-Curabitur pretium tincidunt lacus. Nulla gravida orci a odio, nullam varius turpis et commodo pharetra.
+- **Edit a box.** Double-click a cell: material, quality, count, capacity or fill. After a change of material or quality the rows regroup.
+- **Use the other reading.** Right-click a cell, **Use other reading: …**, or Ctrl+Space.
+- **Drop a box** that should not be there, such as a tile read twice: select it and press Del, or right-click, **Drop this box from the scan**.
+- **Pick another location.** Before, Δ and the list below are fetched again for that place.
+- **Confirm**, or Ctrl+Enter, replaces exactly the scanned material and quality pairs at that place and deletes the ticked ones. Everything else there stays. A tray note reads "Bosun — boxes replaced".
+- **Cancel** writes nothing.
+
+A scan only speaks for the materials it saw: scanning iron says nothing about the rest of what you hold there. How a quantity relates to its boxes afterwards is explained under [box states](/reference/concepts/box-states/).
 
 ## Related guides
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco.
-
+- [Scan your boxes](/guides/storage/scan-your-boxes/)
+- [Record what you hold](/guides/storage/record-what-you-hold/)

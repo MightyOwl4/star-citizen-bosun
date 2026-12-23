@@ -3,29 +3,33 @@ title: "Game log"
 description: "Which Game.log Bosun follows."
 sidebar:
   order: 17
-banner:
-  content: "Wireframe: the page tree and titles are real, the text is a placeholder."
 ---
 
 Which Game.log Bosun follows.
 
 ## What it does
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco.
+The game writes a file named `Game.log` while it runs. With the [logbook on](/reference/desktop/settings/logbook-on-off/), Bosun follows that file and takes the logbook's events from it. It only reads the file; it never changes it. A line is looked at only as far as its type, and a type that is not on the logbook's list is not read further.
+
+This field tells Bosun where the file is when it cannot find it by itself.
 
 ## Default
 
-Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident.
+Empty: Bosun finds the file. It looks on every drive in the usual install folders, `Roberts Space Industries\StarCitizen` and `Program Files\Roberts Space Industries\StarCitizen`, and follows the `Game.log` that was written to most recently.
 
 ## Where to find it
 
-Curabitur pretium tincidunt lacus. Nulla gravida orci a odio, nullam varius turpis et commodo pharetra.
+Settings window, group **Logbook**, field **Game log**. The **Now** lines below it show which file is followed and when the last event came from it.
 
 ## When to change it
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco.
+Fill it in when the game is installed somewhere else and the **Now** line reads "Log: not followed". Give the folder that holds `Game.log` (for the live game, the `LIVE` folder of your install), or the file itself. Bosun refuses a path that does not exist.
+
+Press **Save**. The change takes effect when Bosun starts again.
+
+Only the live universe is recorded. When the game you run is a test universe (PTU), the **Now** lines say so and nothing of that session is kept.
 
 ## Related guides
 
-Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident.
-
+- [Turn on the logbook](/guides/setup/turn-on-the-logbook/)
+- [Troubleshooting](/help/troubleshooting/)

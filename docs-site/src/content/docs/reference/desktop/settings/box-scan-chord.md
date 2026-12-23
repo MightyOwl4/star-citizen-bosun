@@ -3,29 +3,28 @@ title: "Box-scan chord"
 description: "The key combination that starts and ends a box scan."
 sidebar:
   order: 2
-banner:
-  content: "Wireframe: the page tree and titles are real, the text is a placeholder."
 ---
 
 The key combination that starts and ends a box scan.
 
 ## What it does
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco.
+Press it at a freight kiosk to start collecting: the [collecting window](/reference/desktop/windows/collect-window/) opens and Bosun is ready to take a shot of each box you hover. Press it again to end the collection and open the [Confirm: boxes](/reference/desktop/windows/confirm-boxes/) window. The **Collect boxes** button in the main window does the same as the chord.
+
+In the **hold** [scan mode](/reference/desktop/settings/scan-mode/) the chord works differently: you hold it down while you move the cursor over the tiles.
 
 ## Default
 
-Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident.
+`<ctrl>+<alt>+z`, which is Ctrl+Alt+Z.
 
 ## Where to find it
 
-Curabitur pretium tincidunt lacus. Nulla gravida orci a odio, nullam varius turpis et commodo pharetra.
+Settings window, group **Hotkeys & box scan**, field **Box-scan chord**.
 
 ## When to change it
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco.
+Change it when Ctrl+Alt+Z is taken by the game or by another program. Write the new one in the same form, for example `<ctrl>+<alt>+z`. It must differ from the [refinery hotkey](/reference/desktop/settings/refinery-hotkey/). The change takes effect when Bosun starts again.
 
 ## Related guides
 
-Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident.
-
+- [Scan your boxes](/guides/storage/scan-your-boxes/)

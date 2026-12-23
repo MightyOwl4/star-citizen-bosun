@@ -3,29 +3,31 @@ title: "Import past sessions"
 description: "Reading the logs the game keeps of earlier sessions."
 sidebar:
   order: 19
-banner:
-  content: "Wireframe: the page tree and titles are real, the text is a placeholder."
 ---
 
 Reading the logs the game keeps of earlier sessions.
 
 ## What it does
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco.
+The game keeps the logs of your past sessions on your machine. The import reads those too, under the same rules as the live log, so that your logbook does not start empty. The last 90 days go to your account. Older sessions stay on your machine only.
+
+Importing twice adds nothing: a session that was already imported, or was read live, is not added again. Play on the test universe (PTU) is not recorded.
 
 ## Default
 
-Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident.
+Not done. Bosun asks once, right after you agree to the logbook, and the answer it suggests is No.
 
 ## Where to find it
 
-Curabitur pretium tincidunt lacus. Nulla gravida orci a odio, nullam varius turpis et commodo pharetra.
+Settings window, group **Logbook**, button **Import past sessions**. Bosun asks "Import past sessions now?" before it starts. The button is greyed while the logbook is off or not running.
 
-## When to change it
+An import can take minutes. The **Now** lines in Settings and a line with a progress bar in the main window show how far it is ("Importing past sessions — 12 of 40 logs"), and a tray note says when it is done and how many new events it found. While it runs, the button reads **Cancel import**.
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco.
+## When to use it
+
+Use it once after you turn the logbook on, if you want your earlier sessions in it. Run it again after an update whose notes say that the import picks up something new from the old logs.
 
 ## Related guides
 
-Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident.
-
+- [Turn on the logbook](/guides/setup/turn-on-the-logbook/)
+- [Read your logbook](/guides/logbook/read-your-logbook/)

@@ -4,8 +4,11 @@ The pages behind docs.sc-bosun.space, written for players. Built with
 [Astro Starlight](https://starlight.astro.build/); every page is a
 Markdown file under `src/content/docs/`.
 
-**State, 2026-12-19: a wireframe.** The page tree and the titles are
-meant; the text under them is a placeholder.
+**State, 2026-12-23: the first edition.** Every page has real text,
+written from the code as of web 1.0.1 and desktop 1.0.0, most screens
+have a current picture, and the site builds. Still owed: pages for
+what 1.0.1 added (donations, set sales, amending a transit), and a
+few retakes of pictures that newer changes have overtaken.
 
 ## Two layers
 
