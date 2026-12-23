@@ -390,7 +390,11 @@ export function TradeLogView({
                       : "one price for the lot — the lines marked 'in bundle' settled together at this figure"
                   }
                 >
-                  {t.direction === 'donate' ? 'money' : 'bundle'}
+                  {t.direction === 'donate'
+                    ? 'money'
+                    : l.set_name
+                      ? `${Number(l.quantity) > 1 ? `${Number(l.quantity)} × ` : ''}${l.set_name} (set)`
+                      : 'bundle'}
                   <span className={styles.amount}>{formatAuec(Number(l.amount))}</span>
                 </span>
               ) : (

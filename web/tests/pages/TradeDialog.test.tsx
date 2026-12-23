@@ -4,7 +4,7 @@
  * lines (items at the fixed q500 convention, commodities flat q0).
  */
 import { fireEvent, render, screen } from '@testing-library/react';
-import { TradeDialog } from '@/pages/TradeDialog';
+import { TradeDialog, type TradePrefill } from '@/pages/TradeDialog';
 import { buildPriceBook } from '@/lib/trade';
 import type { HoldingRow } from '@/types/materials';
 import type { ItemRow, LocationRow, MaterialRow } from '@/types/crafting';
@@ -18,7 +18,9 @@ vi.mock('@/lib/api/trade', async (importOriginal) => ({
 }));
 // the picker's autocomplete is its own test subject — one click picks
 // 051: no sets in these fixtures — the set picks render nothing
-vi.mock('@/lib/api/stashSets', () => ({ useStashSets: () => ({ data: [] }) }));
+// 070: one test hands the dialog a set
+let stashSets: unknown[] = [];
+vi.mock('@/lib/api/stashSets', () => ({ useStashSets: () => ({ data: stashSets }) }));
 vi.mock('@/components/LocationPicker/LocationPicker', () => ({
   LocationPicker: ({
     picked,
@@ -79,12 +81,18 @@ const holding = (over: Partial<HoldingRow>): HoldingRow =>
     ...over,
   }) as HoldingRow;
 
-function mount(initialMode: 'sell' | 'buy' | null, initialKind?: 'material' | 'stash' | 'commodity') {
+function mount(
+  initialMode: 'sell' | 'buy' | null,
+  initialKind?: 'material' | 'stash' | 'commodity',
+  extra: { holdings?: HoldingRow[]; prefill?: TradePrefill } = {},
+) {
   render(
     <TradeDialog
       initialMode={initialMode}
       initialKind={initialKind}
+      prefill={extra.prefill}
       holdings={[
+        ...(extra.holdings ?? []),
         holding({ id: 1, material_uuid: 'm-agri-ref', quality: 700, quantity: 2 }),
         holding({ id: 2, item_uuid: 'i-rifle', quality: 500, quantity: 1, unit: 'count' }),
         holding({ id: 3, material_uuid: 'm-widow', quality: 0, quantity: 3 }),
@@ -108,6 +116,7 @@ function mount(initialMode: 'sell' | 'buy' | null, initialKind?: 'material' | 's
 }
 
 beforeEach(() => {
+  stashSets = [];
   sellSpy.mockClear();
   buySpy.mockClear();
 });
@@ -190,4 +199,46 @@ it('sell: bundle (047) — unpriced lines pass, the lot total is required, the p
   const input = sellSpy.mock.calls[0][0];
   expect(input.bundleTotal).toBe(9_500_000);
   expect(input.picks.map((p: { unitPrice: number | null; take: number }) => [p.take, p.unitPrice])).toEqual([[2, null]]);
+});
+
+it('sell from a suggestion: picking a set keeps the transferred amount as the set price and names the set (070)', () => {
+  stashSets = [
+    { id: 's1', name: 'Woodland suit', pieces: [{ itemUuid: 'i-helm', quality: 900 }, { itemUuid: 'i-core', quality: 900 }] },
+  ];
+  mount('sell', undefined, {
+    holdings: [
+      holding({ id: 11, item_uuid: 'i-helm', quality: 900, quantity: 2, unit: 'count' }),
+      holding({ id: 12, item_uuid: 'i-core', quality: 900, quantity: 2, unit: 'count' }),
+    ],
+    prefill: {
+      kind: 'player', mode: 'sell', eventId: 7, at: '2026-12-22T18:00:00Z', materialUuid: null, scu: null,
+      unitPrice: null, total: 4_200_000, counterparty: 'SomePilot', locationUuid: null, placeLabel: 'somewhere',
+    },
+  });
+  if (screen.queryByRole('button', { name: 'Stock at…' })) fireEvent.click(screen.getByRole('button', { name: 'Stock at…' }));
+  fireEvent.click(screen.getByRole('button', { name: /\+ Woodland suit/ }));
+  // the amount the logbook saw is the bundle total — not lost with the line prices
+  expect(screen.getByLabelText('bundle total')).toHaveValue('4200000');
+  expect(screen.getByText(/recorded as “Woodland suit”/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Sell 2 lines · bundle' }));
+  expect(sellSpy).toHaveBeenCalledTimes(1);
+  const input = sellSpy.mock.calls[0][0];
+  expect(input.bundleTotal).toBe(4_200_000);
+  expect(input.bundleSet).toEqual({ name: 'Woodland suit', count: 1 });
+});
+
+it('sell from a suggestion: the bundle button takes the transferred amount too; a lot that is no set stays a bundle (070)', () => {
+  mount('sell', undefined, {
+    prefill: {
+      kind: 'player', mode: 'sell', eventId: 7, at: '2026-12-22T18:00:00Z', materialUuid: null, scu: null,
+      unitPrice: null, total: 900_000, counterparty: null, locationUuid: null, placeLabel: 'somewhere',
+    },
+  });
+  if (screen.queryByRole('button', { name: 'Stock at…' })) fireEvent.click(screen.getByRole('button', { name: 'Stock at…' }));
+  fireEvent.click(screen.getByRole('button', { name: '2 SCU' }));
+  fireEvent.click(screen.getByRole('button', { name: 'bundle' }));
+  expect(screen.getByLabelText('bundle total')).toHaveValue('900000');
+  expect(screen.queryByText(/recorded as/)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Sell 1 line · bundle' }));
+  expect(sellSpy.mock.calls[0][0].bundleSet).toBeNull();
 });

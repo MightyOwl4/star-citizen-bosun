@@ -597,3 +597,16 @@ describe('donations (068)', () => {
     expect(money.p_lines).toEqual([]);
   });
 });
+
+describe('recordSellPayload: a sold set (070)', () => {
+  const head = { facility: 'discord' as const, peerHandle: 'p', locationUuid: 'loc', recordedBuild: '5.0' };
+  const pick = { holding: { id: 1 } as never, take: 1, unitPrice: null };
+  it('names the set only beside a sale\'s bundle money', async () => {
+    const { recordSellPayload } = await import('@/lib/trade');
+    const set = { name: 'Woodland suit', count: 2 };
+    expect(recordSellPayload(head, [pick], 5_000_000, set).p_head).toMatchObject({ bundle_total: 5_000_000, bundle_set: set });
+    expect(recordSellPayload(head, [pick], null, set).p_head).not.toHaveProperty('bundle_set');
+    expect(recordSellPayload({ ...head, donate: true }, [pick], 1000, set).p_head).not.toHaveProperty('bundle_set');
+    expect(recordSellPayload(head, [pick], 1000).p_head).not.toHaveProperty('bundle_set');
+  });
+});

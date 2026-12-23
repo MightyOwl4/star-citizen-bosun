@@ -14,6 +14,8 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { SetPicks } from '@/components/SetPicks/SetPicks';
+import { useStashSets } from '@/lib/api/stashSets';
+import { wholeSetsOf } from '@/lib/stashSets';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
 import { BoxPicker } from '@/components/BoxSelector/BoxSelector';
 import { LocationPicker } from '@/components/LocationPicker/LocationPicker';
@@ -442,6 +444,31 @@ export function TradeDialog({
             ? 'type the bundle total'
             : null;
 
+  // 070: the lines riding in the bundle are exactly N whole copies of
+  // one set — the money line will say so
+  const { data: stashSets = [] } = useStashSets();
+  const soldSet = useMemo(
+    () =>
+      bundle && !donate && source === 'location'
+        ? wholeSetsOf(
+            stashSets,
+            sellPicks
+              .filter((p) => p.priceRaw.trim() === '')
+              .map((p) => ({ itemUuid: p.row.itemUuid, quality: p.row.quality, take: p.take })),
+          )
+        : null,
+    [bundle, donate, source, stashSets, sellPicks],
+  );
+  /** a sale turning into a bundle: line prices go (they were guesses,
+   * or the suggestion's amount parked on a line) — and the amount a
+   * logbook suggestion brought becomes the bundle total (070) */
+  const enterBundle = () => {
+    setBundle(true);
+    if (fromPlayer && fromPlayer.mode === 'sell') {
+      setBundleTotal((cur) => (cur.trim() === '' ? String(Math.round(fromPlayer.total)) : cur));
+    }
+  };
+
   const submitSell = async () => {
     setBusy(true);
     setError(null);
@@ -468,7 +495,8 @@ export function TradeDialog({
         if (picks.some((p) => !pickValid(p))) throw new Error('invalid pick');
         await sell.mutateAsync({
           ...gift, peerHandle: peerOut(), recordedBuild, source: 'location',
-          locationUuid: location.uuid, picks, bundleTotal: bundleMoney, ...fromLogbook,
+          locationUuid: location.uuid, picks, bundleTotal: bundleMoney,
+          bundleSet: bundleMoney !== null ? soldSet : null, ...fromLogbook,
         });
       } else if (transit) {
         const picks: PricedCargoPick[] = sellPicks.map((p) => ({
@@ -909,7 +937,8 @@ export function TradeDialog({
                   title="one price for the lot: lines you leave unpriced ride in the bundle total — no price is invented for them"
                   onClick={() => {
                     const next = !bundle;
-                    setBundle(next);
+                    if (next) enterBundle();
+                    else setBundle(false);
                     // the prefilled estimates are guesses — a bundle keeps
                     // only what you type
                     if (next) {
@@ -975,7 +1004,7 @@ export function TradeDialog({
                 verb="sell"
                 onAdd={(ids) => {
                   const asBundle = !perScu;
-                  if (asBundle) setBundle(true);
+                  if (asBundle) enterBundle();
                   setTakes((ts) => {
                     // a bundle keeps only typed prices: switching it on
                     // here drops the estimates, as the bundle button does
@@ -1125,10 +1154,15 @@ export function TradeDialog({
                   {sellInvalid} row{sellInvalid > 1 ? 's' : ''} invalid
                 </span>
               )}
+              {soldSet && bundleNeeded && (
+                <span className={styles.tip} title="the money line in your trade log will carry the set's name, and Top earners counts it under that name">
+                  recorded as {soldSet.count > 1 ? `${soldSet.count} × ` : ''}“{soldSet.name}”
+                </span>
+              )}
               {bundle && (
                 <input
                   className={bundleBad && bundleTotal.trim() !== '' ? styles.inputBad : styles.input}
-                  placeholder={donate ? 'money given, aUEC (optional)' : 'bundle total aUEC'}
+                  placeholder={donate ? 'money given, aUEC (optional)' : soldSet ? 'set price aUEC' : 'bundle total aUEC'}
                   aria-label={donate ? 'money given' : 'bundle total'}
                   inputMode="numeric"
                   title={

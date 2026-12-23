@@ -20,6 +20,7 @@ import { useTrades } from '@/lib/api/trade';
 import { displayMaterialName } from '@/lib/elementCodes';
 import {
   BUNDLE_KEY,
+  SET_KEY_PREFIX,
   dayMs,
   durationWords,
   earners,
@@ -574,7 +575,10 @@ export function EarnersTab() {
   }, [materials, items]);
   const rows = useMemo(() => earners(trades ?? [], sinceOf(period, LOGBOOK_DAYS)), [trades, period]);
   const earned = rows.reduce((sum, r) => sum + r.earned, 0);
-  const slices = rows.map((r): Slice => ({ key: r.key, label: nameOf.get(r.key) ?? '(unknown)', value: r.earned }));
+  // 070: a sold set goes by the name its sale recorded
+  const labelOf = (key: string) =>
+    key.startsWith(SET_KEY_PREFIX) ? `${key.slice(SET_KEY_PREFIX.length)} (set)` : (nameOf.get(key) ?? '(unknown)');
+  const slices = rows.map((r): Slice => ({ key: r.key, label: labelOf(r.key), value: r.earned }));
   const amount = (n: number, unit: 'scu' | 'count', bundle: boolean) =>
     bundle || n === 0 ? '—' : `${qty(n)}${unit === 'scu' ? ' SCU' : ''}`;
 
@@ -624,7 +628,7 @@ export function EarnersTab() {
                 return (
                   <tr key={r.key}>
                     <td className={styles.dim}>{i + 1}</td>
-                    <td>{nameOf.get(r.key) ?? '(unknown)'}</td>
+                    <td>{labelOf(r.key)}</td>
                     <td className={styles.num}>{amount(r.soldQty, r.unit, r.subject === 'bundle')}</td>
                     <td className={styles.num}>{r.earned ? int(r.earned) : '—'}</td>
                     <td className={`${styles.num} ${styles.dim}`}>{r.earned ? shareWords(r.earned, earned) : ''}</td>

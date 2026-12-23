@@ -62,6 +62,27 @@ export interface SetStandings {
   taken: Map<number, { loose: number; kit: number }>;
 }
 
+/**
+ * 070: the set a sale's bundle IS, when it is one — the lines given
+ * (the picks that ride in the bundle) are exactly N whole copies of
+ * one set: every piece of it, N of each, and nothing else. Two kinds
+ * of set, or a set with extras, are no set: one total cannot be split.
+ */
+export function wholeSetsOf(
+  sets: readonly StashSet[],
+  lines: ReadonlyArray<{ itemUuid: string | null; quality: number | null; take: number }>,
+): { name: string; count: number } | null {
+  if (lines.length < 2) return null;
+  const n = lines[0].take;
+  if (!Number.isInteger(n) || n < 1 || lines.some((l) => l.itemUuid === null || l.take !== n)) return null;
+  const keys = new Set(lines.map((l) => lineKeyOf(l.itemUuid!, l.quality)));
+  if (keys.size !== lines.length) return null;
+  const set = sets.find(
+    (s) => s.pieces.length === keys.size && s.pieces.every((p) => keys.has(lineKeyOf(p.itemUuid, p.quality))),
+  );
+  return set ? { name: set.name, count: n } : null;
+}
+
 export const lineKeyOf = (itemUuid: string, quality: number | null): string => `${itemUuid}|${quality ?? ''}`;
 
 /** the quality a set's pieces share — what a quality window can match */

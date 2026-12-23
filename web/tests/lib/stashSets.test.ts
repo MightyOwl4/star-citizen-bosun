@@ -182,3 +182,27 @@ describe('what a take does to the sets at a place', () => {
     expect(setTakeImpact([SUIT], [row(1, 'helmet', 3, 1), row(2, 'core', 3, 0), row(3, 'arms', 2, 0, 910)])).toEqual([]);
   });
 });
+
+describe('wholeSetsOf (070)', () => {
+  const suit = { id: 's1', name: 'Woodland suit', pieces: [{ itemUuid: 'helm', quality: 900 }, { itemUuid: 'core', quality: 900 }] };
+  const other = { id: 's2', name: 'Desert suit', pieces: [{ itemUuid: 'helm', quality: 500 }, { itemUuid: 'legs', quality: 500 }] };
+  const line = (itemUuid: string | null, quality: number | null, take: number) => ({ itemUuid, quality, take });
+
+  it('names the set when the lines are exactly N whole copies of it', async () => {
+    const { wholeSetsOf } = await import('@/lib/stashSets');
+    expect(wholeSetsOf([suit, other], [line('core', 900, 1), line('helm', 900, 1)])).toEqual({ name: 'Woodland suit', count: 1 });
+    expect(wholeSetsOf([suit, other], [line('helm', 900, 3), line('core', 900, 3)])).toEqual({ name: 'Woodland suit', count: 3 });
+  });
+
+  it('is no set with a piece missing, an extra line, uneven counts, another quality, or two kinds of set', async () => {
+    const { wholeSetsOf } = await import('@/lib/stashSets');
+    expect(wholeSetsOf([suit], [line('helm', 900, 1)])).toBeNull();
+    expect(wholeSetsOf([suit], [line('helm', 900, 1), line('core', 900, 1), line('gun', null, 1)])).toBeNull();
+    expect(wholeSetsOf([suit], [line('helm', 900, 2), line('core', 900, 1)])).toBeNull();
+    expect(wholeSetsOf([suit], [line('helm', 900, 1), line('core', 899, 1)])).toBeNull();
+    expect(wholeSetsOf([suit], [line('helm', 900, 1), line(null, 900, 1)])).toBeNull();
+    expect(
+      wholeSetsOf([suit, other], [line('helm', 900, 1), line('core', 900, 1), line('helm', 500, 1), line('legs', 500, 1)]),
+    ).toBeNull();
+  });
+});

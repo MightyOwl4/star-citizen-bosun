@@ -59,6 +59,9 @@ export interface TradeLineRow {
   unit_price: number | null;
   /** line total as dealt (aUEC, never the quantity); null in a bundle */
   amount: number | null;
+  /** 070: on a bundle line only — the lot was `quantity` whole copies
+   * of this Stash set (the name as it was when the sale was recorded) */
+  set_name: string | null;
 }
 
 /** the boxes a sell line handed over (043, 00083) */

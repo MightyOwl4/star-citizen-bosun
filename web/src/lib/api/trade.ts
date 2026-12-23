@@ -68,7 +68,7 @@ export function useTrades(enabled = true) {
         supabase
           .from('trade_lines')
           .select(
-            'id, trade_id, material_uuid, item_uuid, quality, quantity, unit, unit_price, amount',
+            'id, trade_id, material_uuid, item_uuid, quality, quantity, unit, unit_price, amount, set_name',
           )
           .in('trade_id', trades.map((t) => t.id))
           .order('id')
@@ -137,7 +137,7 @@ async function insertTrade(
     transit_id: number | null;
     recorded_build: string;
   },
-  lines: Array<Omit<TradeLineRow, 'id' | 'trade_id'>>,
+  lines: Array<Omit<TradeLineRow, 'id' | 'trade_id' | 'set_name'>>,
 ): Promise<number> {
   const [created] = unwrap<Array<{ id: number }>>(
     await supabase
@@ -173,6 +173,8 @@ export type SellInput = TradeHead & {
   bundleTotal: number | null;
   /** 068: given away, not sold — no line carries a price */
   donate?: boolean;
+  /** 070: the picks in the bundle are exactly this many whole sets */
+  bundleSet?: { name: string; count: number } | null;
 } & (
     | { source: 'location'; locationUuid: string; picks: PricedHoldingPick[] }
     | { source: 'transit'; transit: Transit; picks: PricedCargoPick[] }
@@ -202,6 +204,7 @@ export function useRecordSell() {
             },
             input.source === 'location' ? input.picks : [],
             input.bundleTotal,
+            input.source === 'location' ? (input.bundleSet ?? null) : null,
           ),
         );
         if (error) throw new Error(error.message);
@@ -209,7 +212,7 @@ export function useRecordSell() {
         return;
       }
 
-      const lines: Array<Omit<TradeLineRow, 'id' | 'trade_id'>> = input.picks.map((p) => ({
+      const lines: Array<Omit<TradeLineRow, 'id' | 'trade_id' | 'set_name'>> = input.picks.map((p) => ({
         material_uuid: p.cargo.material_uuid,
         item_uuid: p.cargo.item_uuid,
         quality: p.cargo.quality,

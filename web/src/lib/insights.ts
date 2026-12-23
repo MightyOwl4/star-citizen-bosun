@@ -81,15 +81,20 @@ export interface EarnerTrade {
     quantity: number;
     unit: 'scu' | 'count';
     amount: number | null;
+    /** 070: a bundle line that paid for whole sets */
+    set_name?: string | null;
   }>;
 }
+
+/** 070: a sold set's row key — by the name the sale recorded */
+export const SET_KEY_PREFIX = 'set:';
 
 export const BUNDLE_KEY = '__bundle';
 
 export interface EarnerRow {
   /** the material's or item's uuid, or BUNDLE_KEY for bundle prices */
   key: string;
-  subject: 'material' | 'item' | 'bundle';
+  subject: 'material' | 'item' | 'bundle' | 'set';
   unit: 'scu' | 'count';
   soldQty: number;
   earned: number;
@@ -111,12 +116,13 @@ export function earners(trades: readonly EarnerTrade[], since: number | null): E
     if (t.direction === 'donate') continue;
     for (const l of t.lines) {
       if (l.amount === null) continue;
-      const key = l.material_uuid ?? l.item_uuid ?? BUNDLE_KEY;
+      const set = l.material_uuid === null && l.item_uuid === null ? (l.set_name ?? null) : null;
+      const key = l.material_uuid ?? l.item_uuid ?? (set !== null ? SET_KEY_PREFIX + set : BUNDLE_KEY);
       const row =
         by.get(key) ??
         ({
           key,
-          subject: l.material_uuid ? 'material' : l.item_uuid ? 'item' : 'bundle',
+          subject: l.material_uuid ? 'material' : l.item_uuid ? 'item' : set !== null ? 'set' : 'bundle',
           unit: l.unit,
           soldQty: 0,
           earned: 0,

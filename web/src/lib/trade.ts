@@ -442,7 +442,9 @@ export function recordSellPayload(
   head: SellHead,
   picks: ReadonlyArray<TransitPick & { unitPrice: number | null }>,
   bundleTotal: number | null = null,
-): { p_head: Record<string, string | number | null>; p_lines: Array<Record<string, unknown>> } {
+  /** 070: the unpriced picks are exactly this many whole sets */
+  bundleSet: { name: string; count: number } | null = null,
+): { p_head: Record<string, unknown>; p_lines: Array<Record<string, unknown>> } {
   return {
     p_head: {
       facility: head.facility,
@@ -451,6 +453,8 @@ export function recordSellPayload(
       recorded_build: head.recordedBuild,
       ...(head.donate ? { direction: 'donate' } : {}),
       ...(bundleTotal !== null ? { bundle_total: Math.round(bundleTotal) } : {}),
+      // a set's name rides only with a sale's bundle money
+      ...(bundleTotal !== null && bundleSet !== null && !head.donate ? { bundle_set: bundleSet } : {}),
     },
     p_lines: picks.map((p) => ({
       holding_id: p.holding.id,
