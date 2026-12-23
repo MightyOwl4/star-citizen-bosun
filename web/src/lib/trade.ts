@@ -424,10 +424,13 @@ export function bundleLine(total: number): {
 }
 
 export interface SellHead {
-  facility: 'commodity' | 'uex' | 'discord';
+  facility: 'commodity' | 'uex' | 'discord' | 'direct';
   peerHandle: string;
-  locationUuid: string;
+  /** null only for a donation of money alone (068) */
+  locationUuid: string | null;
   recordedBuild: string;
+  /** 068: given away — the lines go unpriced, bundleTotal is the money given */
+  donate?: boolean;
 }
 
 /** the record_sell(p_head, p_lines) call (00083, 00092) for a sell
@@ -439,19 +442,24 @@ export function recordSellPayload(
   head: SellHead,
   picks: ReadonlyArray<TransitPick & { unitPrice: number | null }>,
   bundleTotal: number | null = null,
-): { p_head: Record<string, string | number>; p_lines: Array<Record<string, unknown>> } {
+  /** 070: the unpriced picks are exactly this many whole sets */
+  bundleSet: { name: string; count: number } | null = null,
+): { p_head: Record<string, unknown>; p_lines: Array<Record<string, unknown>> } {
   return {
     p_head: {
       facility: head.facility,
       peer_handle: head.peerHandle,
       location_uuid: head.locationUuid,
       recorded_build: head.recordedBuild,
+      ...(head.donate ? { direction: 'donate' } : {}),
       ...(bundleTotal !== null ? { bundle_total: Math.round(bundleTotal) } : {}),
+      // a set's name rides only with a sale's bundle money
+      ...(bundleTotal !== null && bundleSet !== null && !head.donate ? { bundle_set: bundleSet } : {}),
     },
     p_lines: picks.map((p) => ({
       holding_id: p.holding.id,
       quantity: round3(p.take),
-      unit_price: p.unitPrice,
+      unit_price: head.donate ? null : p.unitPrice,
       ...(p.boxes && p.boxes.length > 0 ? { boxes: p.boxes.map(toPayload) } : {}),
     })),
   };
@@ -464,13 +472,16 @@ export interface LogFilter {
   from: string | null;
   to: string | null;
   facility: 'commodity' | 'uex' | 'discord' | null;
-  /** bought or sold; null/absent = both */
-  direction?: 'buy' | 'sell' | null;
+  /** bought, sold or donated; null/absent = all */
+  direction?: 'buy' | 'sell' | 'donate' | null;
   /** material/item uuids; empty = all */
   subjects: string[];
   /** location uuid; transit-drawn sells carry no location and never
    * match a location filter */
   location?: string | null;
+  /** part of the other player's handle, case ignored; a trade with no
+   * handle on it (a kiosk) never matches (067) */
+  peer?: string | null;
 }
 
 /**
@@ -485,9 +496,11 @@ export function filterTradeLog<
     direction?: string;
     traded_at: string;
     location_uuid: string | null;
+    peer_handle?: string | null;
     lines: Array<{ material_uuid: string | null; item_uuid: string | null }>;
   },
 >(trades: T[], f: LogFilter): T[] {
+  const peer = f.peer?.trim().toLowerCase() || null;
   const fromMs = f.from ? new Date(`${f.from}T00:00:00`).getTime() : null;
   const toMs = f.to ? new Date(`${f.to}T23:59:59.999`).getTime() : null;
   const subjects = new Set(f.subjects);
@@ -499,6 +512,7 @@ export function filterTradeLog<
     if (f.facility !== null && t.facility !== f.facility) continue;
     if (f.direction != null && t.direction !== f.direction) continue;
     if (f.location != null && t.location_uuid !== f.location) continue;
+    if (peer !== null && !(t.peer_handle ?? '').toLowerCase().includes(peer)) continue;
     if (subjects.size > 0) {
       const goods = t.lines.filter(
         (l) => subjects.has(l.material_uuid ?? '') || subjects.has(l.item_uuid ?? ''),
@@ -538,9 +552,55 @@ export function peerAliases(
 // ---- trade balance --------------------------------------------------
 
 export interface BalanceTrade {
-  direction: 'buy' | 'sell';
+  direction: 'buy' | 'sell' | 'donate';
   recorded_build: string;
   lines: Array<{ amount: number | null }>;
+}
+
+/** what was given away (068): the money, and the goods — which have
+ * no price, so they are counted, never added up in aUEC */
+export interface DonatedTotals {
+  /** how many donations */
+  count: number;
+  money: number;
+  goods: Array<{ key: string; subject: 'material' | 'item'; unit: 'scu' | 'count'; quantity: number }>;
+}
+
+export function donatedTotals(
+  trades: ReadonlyArray<{
+    direction: string;
+    lines: ReadonlyArray<{
+      material_uuid: string | null;
+      item_uuid: string | null;
+      quantity: number | string;
+      unit: 'scu' | 'count';
+      amount: number | null;
+    }>;
+  }>,
+): DonatedTotals {
+  const goods = new Map<string, DonatedTotals['goods'][number]>();
+  let money = 0;
+  let count = 0;
+  for (const t of trades) {
+    if (t.direction !== 'donate') continue;
+    count += 1;
+    for (const l of t.lines) {
+      const key = l.material_uuid ?? l.item_uuid;
+      if (key === null) {
+        money += Number(l.amount ?? 0);
+        continue;
+      }
+      const row = goods.get(key) ?? {
+        key,
+        subject: l.material_uuid ? ('material' as const) : ('item' as const),
+        unit: l.unit,
+        quantity: 0,
+      };
+      row.quantity = round3(row.quantity + Number(l.quantity));
+      goods.set(key, row);
+    }
+  }
+  return { count, money, goods: [...goods.values()].sort((a, b) => b.quantity - a.quantity) };
 }
 
 /** The patch a trade belongs to — mixed stamps ("4.10" typed on patch
@@ -550,7 +610,8 @@ export function tradePatch(recordedBuild: string): string {
 }
 
 /**
- * The Bosun-tracked trading balance: sells earn, buys spend. Broken
+ * The Bosun-tracked trading balance: sells earn, buys spend; a
+ * donation is no trade and counts nothing here (068). Broken
  * down per patch (016 — the log's demarcation subtotals) because
  * patch economies are incomparable.
  */
@@ -561,6 +622,7 @@ export function tradeBalances(trades: BalanceTrade[]): {
   const perPatch = new Map<string, number>();
   let total = 0;
   for (const t of trades) {
+    if (t.direction === 'donate') continue;
     // an unpriced line (in a bundle, 047) counts nothing of its own
     const sum = t.lines.reduce((acc, l) => acc + Number(l.amount ?? 0), 0);
     const signed = t.direction === 'sell' ? sum : -sum;

@@ -254,17 +254,30 @@ export function WishlistPage() {
   const missingCost = (
     alloc: EntryAllocation,
     at?: (ordinal: number) => { quality: number; missing: number },
-  ): { total: number; unknown: boolean } => {
+  ): { total: number; unknown: boolean; lines: string[] } => {
     let total = 0;
     let unknown = false;
+    // 067: what the total is made of, one line per missing slot — a
+    // single thin listing can carry the whole figure, and it must show
+    const lines: string[] = [];
     for (const s of alloc.slots) {
       const c = at ? at(s.ordinal) : { quality: s.targetQuality, missing: s.missing };
       if (c.missing <= 0) continue;
       const p = resolveBuyPrice(book, buyUuids(s.subjectUuid), c.quality);
-      if (p.unitPrice === null) unknown = true;
-      else total += p.unitPrice * c.missing;
+      const what = `${s.name} q${c.quality}, ${s.unit === 'scu' ? `${formatQty(c.missing)} SCU` : `×${formatQty(c.missing)}`}`;
+      if (p.unitPrice === null) {
+        unknown = true;
+        lines.push(`${what}: no price`);
+      } else {
+        total += p.unitPrice * c.missing;
+        lines.push(
+          `${what}: ≈ ${formatAuec(Math.round(p.unitPrice * c.missing))} aUEC` +
+            ` (${formatAuec(Math.round(p.unitPrice))} per ${s.unit === 'scu' ? 'SCU' : 'piece'})` +
+            (p.lowEvidence ? ` ⚠ ${p.reason ?? 'thin evidence'}` : ''),
+        );
+      }
     }
-    return { total: Math.round(total), unknown };
+    return { total: Math.round(total), unknown, lines };
   };
   const productValue = (r: ResolvedEntry, quality: number): number | null => {
     const p = resolveSellPrice(book, buyUuids(r.outputItemUuid), quality);
@@ -788,7 +801,7 @@ function EntryCard({
   missingCost: (
     alloc: EntryAllocation,
     at?: (ordinal: number) => { quality: number; missing: number },
-  ) => { total: number; unknown: boolean };
+  ) => { total: number; unknown: boolean; lines: string[] };
   productValue: (r: ResolvedEntry, quality: number) => number | null;
   slotBuyPrice: (subjectUuid: string, quality: number) => number | null;
   /** the output item's base stats (grp|key → row) — absolute values */
@@ -808,9 +821,35 @@ function EntryCard({
   // chevron; at rest it sits on the best fulfillable tier
   const [hoverStep, setHoverStep] = useState<{ ordinal: number; quality: number } | null>(null);
   const totalValue = value === null ? null : value * r.row.count;
-  // per-unit craft gap vs buying the item outright
+  // Buying the item crafted vs buying its missing mats — like for
+  // like (067). The market prices a crafted item by BRACKET ("950+"),
+  // and a bracket's listings are mostly made of mats near its floor;
+  // setting that against mats at the range's top (q1000) compares a
+  // cheap item with the dearest mats. So the mats are priced at the
+  // cheapest step of the range whose product still sells for the same
+  // price as the target's — the item that listing actually is.
+  const fair = (() => {
+    let best = cost;
+    let bestStep: number | null = null;
+    for (const c of alloc.clicks ?? []) {
+      if (productValue(r, c.productQuality) !== value) continue;
+      const byOrdinal = new Map(c.slots.map((s) => [s.ordinal, s]));
+      const at = missingCost(alloc, (ordinal) => {
+        const s = byOrdinal.get(ordinal);
+        return s ? { quality: s.quality, missing: s.missing } : { quality: 0, missing: 0 };
+      });
+      // a step with a price missing where the target has one would
+      // only look cheaper for knowing less
+      if (at.unknown && !cost.unknown) continue;
+      if (at.total < best.total) {
+        best = at;
+        bestStep = c.productQuality;
+      }
+    }
+    return { cost: best, step: bestStep };
+  })();
   const buyBeats =
-    value !== null && cost.total > 0 && value * r.row.count < cost.total;
+    value !== null && fair.cost.total > 0 && value * r.row.count < fair.cost.total;
 
   const fmt = (qty: number, unit: 'scu' | 'count') =>
     unit === 'scu' ? `${formatQty(qty)} SCU` : `×${formatQty(qty)}`;
@@ -1193,7 +1232,14 @@ function EntryCard({
       </div>
 
       <footer className={styles.cardFoot}>
-        <span className={cost.total > 0 ? styles.costWarn : styles.costOk}>
+        <span
+          className={cost.total > 0 ? styles.costWarn : styles.costOk}
+          title={
+            cost.lines.length > 0
+              ? `What is missing, priced at each slot's target quality (the top of a range):\n${cost.lines.join('\n')}`
+              : undefined
+          }
+        >
           {cost.total > 0
             ? `missing ≈ ${formatAuec(cost.total)} aUEC${cost.unknown ? ' (+unpriced)' : ''}`
             : cost.unknown
@@ -1206,8 +1252,17 @@ function EntryCard({
             : 'no product price'}
         </span>
         {buyBeats && (
-          <span className={styles.buyBadge} title="the missing mats cost more than the product's market price — buying may beat crafting">
-            buying beats crafting
+          <span
+            className={styles.buyBadge}
+            title={
+              `Buying the missing materials (≈ ${formatAuec(fair.cost.total)} aUEC) costs more than buying the finished item crafted (≈ ${formatAuec(totalValue ?? 0)} aUEC).` +
+              (fair.step !== null
+                ? ` Compared like for like: the materials are priced for the cheapest craft that sells at the same price (a q${fair.step} item), not for the top of your range.`
+                : '') +
+              `\n${fair.cost.lines.join('\n')}`
+            }
+          >
+            buying crafted beats buying mats
           </span>
         )}
         {/* actuator: fixed label, only the chevron breathes; a second

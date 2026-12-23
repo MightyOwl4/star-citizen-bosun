@@ -9,10 +9,13 @@ import type { PendingTrade } from '@/lib/api/pendingActions';
 export function PendingTradeDialog({
   action,
   placeLabel,
+  donate = false,
   onClose,
 }: {
   action: PendingTrade;
   placeLabel: string;
+  /** 068: money sent that was a gift */
+  donate?: boolean;
   onClose: () => void;
 }) {
   const { holdingsLoaded, ...data } = useTradeDialogData();
@@ -25,6 +28,7 @@ export function PendingTradeDialog({
       prefill={{
         kind: action.kind,
         mode: action.direction,
+        donate,
         eventId: action.eventId,
         at: action.at,
         materialUuid: action.materialUuid,

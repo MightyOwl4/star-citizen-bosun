@@ -235,3 +235,10 @@
   font-size: 0.9rem;
   padding: var(--space-2) 0;
 }
+
+// 069: "load more" reuses the dialog without the parts a transit
+// under way already has — the display rules above beat [hidden]
+.fieldRow[hidden],
+.meansSeg[hidden] {
+  display: none;
+}

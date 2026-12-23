@@ -12,6 +12,7 @@ import { buildSlotMeta } from '@/lib/slotMeta';
 import { stashTypeOf } from '@/lib/stashLens';
 import { primaryKeys, TIER_RANK, type StatTier } from '@/lib/statPriority';
 import { round3 } from '@/lib/quantity';
+import { DISMANTLE_QUALITY, SHOP_QUALITY } from '@/lib/specialTiers';
 import { uniqueItemByCommodity } from '@/lib/wishlistAllocation';
 import type {
   BlueprintRow,
@@ -37,6 +38,18 @@ export interface StashIngredient {
   quality: number | null;
   /** the property's value at that quality, as "+5.66%" */
   valuePct: string | null;
+}
+
+/**
+ * Whether a row's ingredient cells have anything to say. An item at
+ * q500 (loot) or q0 (shop) was not crafted: its slots would all read
+ * "0.0% @ q500", noise between the real crafts — so they stay empty.
+ * A craft that merely averages there keeps its stats: its stored slot
+ * mix differs from the row's quality.
+ */
+export function showsCraftStats(row: Pick<StashRow, 'quality' | 'ingredients'>): boolean {
+  if (row.quality !== DISMANTLE_QUALITY && row.quality !== SHOP_QUALITY) return true;
+  return row.ingredients.some((i) => i.quality !== null && i.quality !== row.quality);
 }
 
 export interface StashRow {

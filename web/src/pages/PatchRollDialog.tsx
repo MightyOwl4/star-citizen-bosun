@@ -174,6 +174,12 @@ export function PatchRollDialog({
               {receipt.unequipped > 0 && (
                 <li>{receipt.unequipped} ports reverted to stock — the parts moved home</li>
               )}
+              {(receipt.kits_moved ?? 0) > 0 && (
+                <li>
+                  {receipt.kits_moved} stowed {receipt.kits_moved === 1 ? 'kit' : 'kits'} moved to{' '}
+                  {home?.name} with {receipt.kits_moved === 1 ? 'its' : 'their'} gear
+                </li>
+              )}
               {receipt.gear_unlinked > 0 && (
                 <li>{receipt.gear_unlinked} locker links released — the gear moved home</li>
               )}

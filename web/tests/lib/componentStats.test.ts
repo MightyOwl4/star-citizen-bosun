@@ -108,7 +108,15 @@ describe('statTextAt — the wishlist’s absolute value (2026-09-08)', () => {
   });
   it('temperature lands in degrees; unknown keys and missing stats fall back to null', () => {
     const armor = new Map([stat('base', 'temperatureResistance.max', 105)]);
-    expect(statTextAt('armor_temperaturemax', armor, 0.1)).toBe('116 °C');
+    // the range widens around 21 °C, not around zero: 21 + 84 × 1.1
+    expect(statTextAt('armor_temperaturemax', armor, 0.1)).toBe('113 °C');
+    // read in game 2026-12-22: −35 / 65 stock at ×1.1852 → −45.37 / +73.15
+    const light = new Map([
+      stat('base', 'temperatureResistance.max', 65),
+      stat('base', 'temperatureResistance.min', -35),
+    ]);
+    expect(statTextAt('armor_temperaturemax', light, 0.1852)).toBe('73 °C');
+    expect(statTextAt('armor_temperaturemin', light, 0.1852)).toBe('-45 °C');
     expect(statTextAt('armor_temperaturemax', new Map(), 0.1)).toBeNull();
     expect(statTextAt('weapon_damage', armor, 0.1)).toBeNull(); // deltaOnly by design
     expect(statTextAt('no_such_prop', armor, 0.1)).toBeNull();

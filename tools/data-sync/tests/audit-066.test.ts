@@ -256,7 +256,8 @@ const WHOLE_ROW_TABLES: Record<string, string[]> = {
   craft_log: ['backfilled', 'blueprint_uuid', 'crafted_at', 'deducted', 'id', 'item_uuid', 'location_uuid', 'quality', 'recorded_build', 'slots', 'user_id', 'wishlist_entry_id'],
   refinery_orders: ['captured_at', 'eta', 'id', 'location_uuid', 'order_number', 'status', 'updated_at', 'user_id'],
   refinery_order_yields: ['done_cscu', 'material_uuid', 'order_id', 'position', 'quality', 'yield_cscu'],
-  trade_lines: ['amount', 'id', 'item_uuid', 'material_uuid', 'quality', 'quantity', 'trade_id', 'unit', 'unit_price'],
+  // set_name (070): the player's own name for a set they sold, on their own trade line
+  trade_lines: ['amount', 'id', 'item_uuid', 'material_uuid', 'quality', 'quantity', 'set_name', 'trade_id', 'unit', 'unit_price'],
   transit_cargo: ['id', 'item_uuid', 'material_uuid', 'quality', 'quantity', 'recorded_build', 'transit_id', 'unit'],
 };
 

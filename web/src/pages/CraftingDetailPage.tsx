@@ -21,6 +21,8 @@ import { useIntegration } from '@/lib/api/integrations';
 import { useOptionalAuth } from '@/lib/auth';
 import { ProviderButtons } from '@/components/ProviderButton/ProviderButton';
 import { useAllQualityTiers, useHoldings } from '@/lib/api/materials';
+import { useAllReservations } from '@/lib/api/reservations';
+import { itemsCovered, stockByQuality, stockNote } from '@/lib/slotStock';
 import { uniqueItemByCommodity } from '@/lib/wishlistAllocation';
 import { mapPresetToSibling, setSiblingsOf } from '@/lib/armorSet';
 import { storageLocationsOf } from '@/lib/locationPicker';
@@ -132,6 +134,9 @@ export function CraftingDetailPage() {
     minQuality: number;
     subjectName: string;
     code: string | null;
+    /** what a holding of this slot's material is filed under: the
+     * material, or a gem's item and its commodity (067) */
+    stockSubjects: string[];
   }
 
   const slotViews = useMemo<SlotView[]>(() => {
@@ -214,6 +219,9 @@ export function CraftingDetailPage() {
           minQuality: option?.min_quality ?? 0,
           subjectName,
           code,
+          stockSubjects: [option?.material_uuid, option?.item_uuid, subjectUuid].filter(
+            (u, i, all): u is string => typeof u === 'string' && all.indexOf(u) === i,
+          ),
         };
       });
   }, [bp, slots, options, modifiers, allTiers, materials, materialsByUuid, itemsByUuid, rawByRefined]);
@@ -221,6 +229,20 @@ export function CraftingDetailPage() {
   // ---- slider state (011: precise/range is a global switch,
   // orthogonal to snap/free; qualities holds the precise value or the
   // range's lower bound, qualitiesMax the upper bound in range mode)
+  // 067: which quality pills you hold stock for, and how far it goes —
+  // held, and free once the wishlist and the other claims are out
+  const claims = useAllReservations(versionId);
+  const stockBySlot = useMemo(
+    () =>
+      new Map(
+        slotViews.map((s) => [
+          s.ordinal,
+          stockByQuality(holdings, claims, new Set(s.stockSubjects)),
+        ]),
+      ),
+    [slotViews, holdings, claims],
+  );
+
   const [mode, setMode] = useState<'snap' | 'free'>('snap');
   const [rangeMode, setRangeMode] = useState(false);
   const [qualities, setQualities] = useState<Record<number, number>>({});
@@ -852,9 +874,19 @@ export function CraftingDetailPage() {
                   {s.stops.map((v) => {
                     const onBound = v === q || (rangeMode && v === qMax);
                     const inside = rangeMode && v > q && v < qMax;
+                    // 067: stock of exactly this quality. A solid mark
+                    // when the free part covers one item of this slot,
+                    // a dashed one when it is held but spoken for
+                    const stock = stockBySlot.get(s.ordinal)?.get(v);
+                    const perItem = Number(s.option?.quantity ?? 0);
+                    const unit = s.option?.kind === 'item' ? 'count' : 'scu';
                     return (
                       <button
                         key={v}
+                        data-stock={
+                          stock ? (itemsCovered(stock.free, perItem) > 0 ? 'free' : 'held') : undefined
+                        }
+                        title={stock ? stockNote(stock, perItem, unit) : undefined}
                         className={
                           onBound ? styles.stopActive : inside ? styles.stopIn : styles.stop
                         }

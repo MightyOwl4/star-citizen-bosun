@@ -25,6 +25,8 @@ export function PendingActions({ variant }: { variant: 'chip' | 'line' }) {
   const [open, setOpen] = useState(false);
   const [showDismissed, setShowDismissed] = useState(false);
   const [recording, setRecording] = useState<PendingTrade | null>(null);
+  // 068: the one being recorded is a gift, not a purchase
+  const [recordingGift, setRecordingGift] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const shown = variant === 'chip' ? pending.length > 0 : pending.length + dismissed.length > 0;
   const { data: names = {} } = usePlaceNames(shown);
@@ -89,12 +91,28 @@ export function PendingActions({ variant }: { variant: 'chip' | 'line' }) {
             type="button"
             className={styles.primary}
             onClick={() => {
+              setRecordingGift(false);
               setRecording(a);
               setOpen(false);
             }}
           >
             {a.kind === 'player' ? (a.direction === 'sell' ? 'Record sale…' : 'Record purchase…') : 'Record…'}
           </button>
+          {/* 068: money sent to a player may have been a gift */}
+          {a.kind === 'player' && a.direction === 'buy' && (
+            <button
+              type="button"
+              className={styles.act}
+              title="you gave this money away — it goes in the log as a donation, out of your trade figures"
+              onClick={() => {
+                setRecordingGift(true);
+                setRecording(a);
+                setOpen(false);
+              }}
+            >
+              Record donation…
+            </button>
+          )}
           <button
             type="button"
             className={styles.act}
@@ -145,7 +163,12 @@ export function PendingActions({ variant }: { variant: 'chip' | 'line' }) {
         </div>
       )}
       {recording && (
-        <PendingTradeDialog action={recording} placeLabel={place(recording)} onClose={() => setRecording(null)} />
+        <PendingTradeDialog
+          action={recording}
+          placeLabel={place(recording)}
+          donate={recordingGift}
+          onClose={() => setRecording(null)}
+        />
       )}
     </div>
   );

@@ -461,7 +461,7 @@ function ShipCard({
           <div className={styles.pills}>
             {PORT_GROUP_ORDER.filter((g) => groups.has(g)).map((g) => (
               <span key={g} className={styles.pillGroup}>
-                {groups.get(g)!.map((v) => (
+                {groups.get(g)!.filter((v) => v.slot.kind !== 'pod').map((v) => (
                   <ComponentPill
                     key={v.slot.key}
                     kind={v.slot.kind}
@@ -470,6 +470,23 @@ function ShipCard({
                     name={v.equipped?.name ?? 'empty'}
                   />
                 ))}
+                {/* 067: the pod saddles (eight on a MOLE) tell as one pill */}
+                {(() => {
+                  const pods = groups.get(g)!.filter((v) => v.slot.kind === 'pod');
+                  if (pods.length === 0) return null;
+                  const replaced = pods.filter((v) => v.equipped && v.equipped.source !== 'stock');
+                  const names = [...new Set(pods.map((v) => v.equipped?.name ?? 'empty'))];
+                  return (
+                    <ComponentPill
+                      key="pods"
+                      kind="pod"
+                      source="stock"
+                      quality={null}
+                      name={names.join(', ')}
+                      tally={{ done: replaced.length, of: pods.length }}
+                    />
+                  );
+                })()}
               </span>
             ))}
           </div>

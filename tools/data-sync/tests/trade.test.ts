@@ -161,3 +161,112 @@ describe('bundle price (00092)', () => {
     expect(await linesOf(trade)).toHaveLength(1);
   });
 });
+
+describe('donations (00123)', () => {
+  const headOf = async (id: number) =>
+    (await pool.query('select direction, facility, location_uuid from trades where id = $1', [id])).rows[0];
+
+  it('goods given away: lines without a price, the stock shrinks, a price sent along is dropped', async () => {
+    const copper = await holdingAt(COPPER, 2, 958);
+    const id = await sell({ direction: 'donate', facility: 'direct' }, [
+      { holding_id: copper, quantity: 1.5, unit_price: 9_000_000 },
+    ]);
+    expect(await headOf(id)).toEqual({ direction: 'donate', facility: 'direct', location_uuid: LOC });
+    expect(await linesOf(id)).toEqual([
+      { material_uuid: COPPER, quantity: 1.5, unit: 'scu', unit_price: null, amount: null },
+    ]);
+    const left = await pool.query('select quantity from holdings where id = $1', [copper]);
+    expect(Number(left.rows[0].quantity)).toBe(0.5);
+  });
+
+  it('money given: alone it needs no goods and no place; with goods it rides as the money line', async () => {
+    const money = await sell({ direction: 'donate', facility: 'direct', location_uuid: null, bundle_total: 250_000 }, []);
+    expect(await headOf(money)).toEqual({ direction: 'donate', facility: 'direct', location_uuid: null });
+    expect(await linesOf(money)).toEqual([
+      { material_uuid: null, quantity: 1, unit: 'count', unit_price: 250_000, amount: 250_000 },
+    ]);
+
+    const iron = await holdingAt(IRON, 1, 874);
+    const both = await sell({ direction: 'donate', facility: 'direct', bundle_total: 1000 }, [
+      { holding_id: iron, quantity: 1, unit_price: null },
+    ]);
+    expect(await linesOf(both)).toEqual([
+      { material_uuid: IRON, quantity: 1, unit: 'scu', unit_price: null, amount: null },
+      { material_uuid: null, quantity: 1, unit: 'count', unit_price: 1000, amount: 1000 },
+    ]);
+  });
+
+  it('refuses an empty donation, goods without a place, and any other kind; a sale is as it was', async () => {
+    await expect(sell({ direction: 'donate', facility: 'direct' }, [])).rejects.toThrow(/goods or money/);
+    await expect(sell({ direction: 'donate', facility: 'direct', bundle_total: 0 }, [])).rejects.toThrow(/goods or money/);
+    const copper = await holdingAt(COPPER, 1, 958);
+    await expect(
+      sell({ direction: 'donate', facility: 'direct', location_uuid: null }, [{ holding_id: copper, quantity: 1 }]),
+    ).rejects.toThrow(/location is required/);
+    await expect(sell({ direction: 'buy' }, [{ holding_id: copper, quantity: 1, unit_price: 1 }])).rejects.toThrow(
+      /sell or donate/,
+    );
+    await expect(sell({}, [])).rejects.toThrow(/at least one line/);
+    await expect(sell({}, [{ holding_id: copper, quantity: 1, unit_price: null }])).rejects.toThrow(/unit price/);
+    const sold = await sell({}, [{ holding_id: copper, quantity: 1, unit_price: 5 }]);
+    expect((await headOf(sold)).direction).toBe('sell');
+  });
+});
+
+describe('set sales (00125)', () => {
+  const setLine = async (id: number) =>
+    (
+      await pool.query(
+        `select set_name, quantity::float as quantity, unit_price::float as unit_price, amount::float as amount
+           from trade_lines where trade_id = $1 and material_uuid is null and item_uuid is null`,
+        [id],
+      )
+    ).rows;
+
+  it('a bundle that is whole sets names the set and counts it on the money line', async () => {
+    const copper = await holdingAt(COPPER, 2, 958);
+    const iron = await holdingAt(IRON, 2, 874);
+    const id = await sell({ bundle_total: 5_000_001, bundle_set: { name: '  Woodland suit ', count: 2 } }, [
+      { holding_id: copper, quantity: 2, unit_price: null },
+      { holding_id: iron, quantity: 2, unit_price: null },
+    ]);
+    expect(await setLine(id)).toEqual([
+      { set_name: 'Woodland suit', quantity: 2, unit_price: 2_500_000.5, amount: 5_000_001 },
+    ]);
+  });
+
+  it('a plain bundle is as it was; a donation never names a set; a bad count or name is refused', async () => {
+    const copper = await holdingAt(COPPER, 3, 958);
+    const plain = await sell({ bundle_total: 1000 }, [{ holding_id: copper, quantity: 1, unit_price: null }]);
+    expect(await setLine(plain)).toEqual([{ set_name: null, quantity: 1, unit_price: 1000, amount: 1000 }]);
+    const gift = await sell(
+      { direction: 'donate', facility: 'direct', bundle_total: 500, bundle_set: { name: 'Woodland suit', count: 3 } },
+      [{ holding_id: copper, quantity: 1 }],
+    );
+    expect(await setLine(gift)).toEqual([{ set_name: null, quantity: 1, unit_price: 500, amount: 500 }]);
+    await expect(
+      sell({ bundle_total: 1000, bundle_set: { name: 'Woodland suit', count: 0 } }, [
+        { holding_id: copper, quantity: 1, unit_price: null },
+      ]),
+    ).rejects.toThrow(/not a set count or name/);
+    await expect(
+      sell({ bundle_total: 1000, bundle_set: { name: 'x'.repeat(81), count: 1 } }, [
+        { holding_id: copper, quantity: 1, unit_price: null },
+      ]),
+    ).rejects.toThrow(/not a set count or name/);
+  });
+
+  it('the table refuses a set name on a goods line and a counted bundle without a name', async () => {
+    const copper = await holdingAt(COPPER, 1, 958);
+    const id = await sell({}, [{ holding_id: copper, quantity: 1, unit_price: 10 }]);
+    await expect(
+      pool.query(`update trade_lines set set_name = 'x' where trade_id = $1`, [id]),
+    ).rejects.toThrow(/trade_lines_set_name/);
+    await expect(
+      pool.query(
+        `insert into trade_lines (trade_id, quantity, unit, unit_price, amount) values ($1, 2, 'count', 5, 10)`,
+        [id],
+      ),
+    ).rejects.toThrow(/trade_lines_subject/);
+  });
+});

@@ -94,6 +94,9 @@ export interface RollPatchReceipt {
   unequipped: number;
   /** locker slots that released a unit which rolled home (00090) */
   gear_unlinked: number;
+  /** stowed kits that moved to the home location with their gear
+   * (00122); absent on a database that predates it */
+  kits_moved?: number;
   wishlist_reset: number;
   archived: number;
 }

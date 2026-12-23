@@ -12,7 +12,14 @@ import { queryKeys } from '@/lib/query';
 import { currentUserId } from '@/lib/session';
 import { holdingsChanged } from '@/lib/api/holdingsMutations';
 import { withChannel, type ChangeContext } from '@/lib/api/channel';
-import { startTransitPayload, type CargoDraft, type TransitPick } from '@/lib/logistics';
+import {
+  loadPayload,
+  startTransitPayload,
+  unloadPayload,
+  type CargoDraft,
+  type TransitPick,
+  type UnloadPick,
+} from '@/lib/logistics';
 import type { BoxSpec } from '@/lib/boxes';
 import type { TransitCargoBoxRow, TransitCargoRow, TransitRow } from '@/types/materials';
 
@@ -191,6 +198,63 @@ export function useCompleteTransit() {
   });
 }
 
+// ---- 069: amending a transit under way ---------------------------------
+
+/** Leave cargo at a stop — unload_transit (00124), one transaction.
+ * `picks: null` is everything aboard; a transit unloaded to nothing
+ * closes as delivered at that place. */
+export function useUnloadTransit() {
+  const userId = currentUserId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { transitId: number; locationUuid: string; picks: UnloadPick[] | null }) => {
+      const { error } = await supabase.rpc(
+        'unload_transit',
+        unloadPayload(input.transitId, input.locationUuid, input.picks),
+      );
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.transits(userId) });
+      holdingsChanged(qc, userId);
+      void qc.invalidateQueries({ queryKey: queryKeys.materials.boxes(userId) });
+    },
+  });
+}
+
+/** Take more aboard, from any place — load_transit (00124). */
+export function useLoadTransit() {
+  const userId = currentUserId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { transitId: number; picks: TransitPick[] }) => {
+      const { error } = await supabase.rpc('load_transit', loadPayload(input.transitId, input.picks));
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.transits(userId) });
+      holdingsChanged(qc, userId);
+      void qc.invalidateQueries({ queryKey: queryKeys.materials.boxes(userId) });
+    },
+  });
+}
+
+/** Head somewhere else with the same cargo — redirect_transit (00124). */
+export function useRedirectTransit() {
+  const userId = currentUserId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { transitId: number; destinationUuid: string }) => {
+      const { error } = await supabase.rpc('redirect_transit', {
+        p_transit_id: input.transitId,
+        p_destination: input.destinationUuid,
+      });
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.transits(userId) }),
+  });
+}
+
 /**
  * Cargo lost (bad landing, bug, pirates): the record is KEPT as loss
  * history — only the status flips. Nothing returns to holdings.
@@ -205,6 +269,9 @@ export function useLoseTransit() {
           .from('transits')
           .update({ status: 'lost', ended_at: new Date().toISOString() })
           .eq('id', transitId)
+          // only a transit still under way can be lost (069): a second
+          // tab must not turn a delivered one into a loss
+          .eq('status', 'in_transit')
           .select('id'),
       );
     },

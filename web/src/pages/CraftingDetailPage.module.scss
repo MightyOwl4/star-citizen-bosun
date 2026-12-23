@@ -540,6 +540,22 @@
   @include mixins.chip-active;
 }
 
+// 067: you hold stock of exactly this quality. Subdued, so the
+// selected pill (accent text) still reads as the selection. Solid:
+// the free part covers one item of this slot; dashed: held, but
+// reserved.
+.stop[data-stock],
+.stopActive[data-stock],
+.stopIn[data-stock] {
+  border-color: color-mix(in srgb, var(--success) 75%, transparent);
+}
+
+.stop[data-stock='held'],
+.stopActive[data-stock='held'],
+.stopIn[data-stock='held'] {
+  border-style: dashed;
+}
+
 // ---- dual-thumb range slider (011) ----
 .dual {
   position: relative;

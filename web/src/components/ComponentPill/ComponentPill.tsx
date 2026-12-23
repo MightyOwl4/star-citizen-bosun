@@ -24,12 +24,35 @@ export function ComponentPill({
   source,
   quality,
   name,
+  tally,
 }: {
   kind: ComponentKind;
   source: EquipSource | 'empty';
   quality: number | null;
   name: string;
+  /** several slots of one kind told as one pill (067, ore pods on the
+   * fleet cards): the ring fills with how many are replaced, not with
+   * a quality — a pod is either the factory one or a crafted one */
+  tally?: { done: number; of: number };
 }) {
+  if (tally) {
+    const all = tally.done >= tally.of;
+    return (
+      <span
+        className={`${styles.pill} ${tally.done === 0 ? styles.stock : all ? styles.band_high : styles.band_mid}`}
+        title={`${KIND_LABEL[kind]}s · ${name} · ${tally.done} of ${tally.of} replaced`}
+      >
+        <ComponentIcon
+          kind={kind}
+          size="100%"
+          ring
+          progress={tally.of > 0 ? tally.done / tally.of : 0}
+          className={styles.circle}
+        />
+        <span className={styles.q}>{tally.done}/{tally.of}</span>
+      </span>
+    );
+  }
   // loose library parts and unranked loot are baseline gear — that IS
   // q500, not an unknown (user, 2026-08-24); stock/empty stay wordy
   const q = quality ?? (source === 'stock' || source === 'empty' ? null : 500);

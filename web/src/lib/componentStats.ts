@@ -23,6 +23,24 @@ export interface StatSpec {
   deltaOnly?: boolean;
   /** the raw stat isn't the number players read: derive the base from it */
   fromStat?: (raw: number) => number;
+  /** the craft scales the stat's distance from this value, not from
+   * zero (temperatures) */
+  pivot?: number;
+}
+
+/**
+ * Armor temperature scales around room temperature, not around 0 °C:
+ * the craft widens the range on both sides of 21 °C. Read in game
+ * 2026-12-22 (5.0) on a TrueDef-Pro Core Base, −35 / 65 °C stock,
+ * insulated with q963 (×1.1852): −45.37 / +73.15 °C — both ends fit
+ * 21 + (base − 21) × 1.1852 to the hundredth; scaling from zero gives
+ * −41.5 / 77.0 and fits neither. One item so far.
+ */
+export const TEMPERATURE_PIVOT_C = 21;
+
+/** a base stat with a summed multiplier delta applied */
+export function scaled(base: number, delta: number, pivot = 0): number {
+  return pivot + (base - pivot) * (1 + delta);
 }
 
 export const COMPONENT_STAT_MAP: Record<string, StatSpec> = {
@@ -52,11 +70,13 @@ export const COMPONENT_STAT_MAP: Record<string, StatSpec> = {
   weapon_hullscraping_speed: { stat: 'base|salvageSpeedMultiplier', label: 'Speed', digits: 2 },
   weapon_hullscraping_radius: { stat: 'base|radiusMultiplier', label: 'Radius', digits: 2 },
   weapon_hullscraping_efficiency: { stat: 'base|extractionEfficiency', label: 'Efficiency', digits: 2 },
-  armor_temperaturemax: { stat: 'base|temperatureResistance.max', label: 'Max Temp', unit: ' °C', digits: 0 },
-  // no goodDown: the base is negative, so a POSITIVE % is what pushes the
-  // floor lower (−75 → −82 at +9.64%) — the usual sign reading holds
+  armor_temperaturemax: {
+    stat: 'base|temperatureResistance.max', label: 'Max Temp', unit: ' °C', digits: 0, pivot: TEMPERATURE_PIVOT_C,
+  },
+  // no goodDown: a POSITIVE % is what pushes the floor lower — the
+  // range widens away from the pivot — so the usual sign reading holds
   armor_temperaturemin: {
-    stat: 'base|temperatureResistance.min', label: 'Min Temp', unit: ' °C', digits: 0,
+    stat: 'base|temperatureResistance.min', label: 'Min Temp', unit: ' °C', digits: 0, pivot: TEMPERATURE_PIVOT_C,
   },
   armor_radiationdissipation: {
     stat: 'base|radiationResistance.dissipationRate', label: 'Radiation Dissipation', unit: ' mRem/s', digits: 2,
@@ -112,8 +132,9 @@ export function craftedText(
   d: Delta,
   f: (v: number) => string,
   additive = false,
+  pivot = 0,
 ): string {
-  const apply = (x: number) => (additive ? base + x : base * (1 + x));
+  const apply = (x: number) => (additive ? base + x : scaled(base, x, pivot));
   return d.min === d.max ? f(apply(d.min)) : `${f(apply(d.min))} – ${f(apply(d.max))}`;
 }
 
@@ -153,7 +174,7 @@ export function statTextAt(
   if (!spec || spec.deltaOnly) return null;
   const base = baseOf(spec, statMap?.get(spec.stat)?.value_num ?? null);
   if (base === null) return null;
-  const v = isAdditiveProp(key) ? base + totalDelta : base * (1 + totalDelta);
+  const v = isAdditiveProp(key) ? base + totalDelta : scaled(base, totalDelta, spec.pivot);
   return `${fmtStat(v, spec.digits ?? 1)}${spec.unit ?? ''}`;
 }
 
@@ -236,7 +257,7 @@ export function componentStatLines(
       tier,
       label,
       base: f(base),
-      crafted: craftedText(base, d, f, isAdditiveProp(key)),
+      crafted: craftedText(base, d, f, isAdditiveProp(key), spec.pivot),
       delta: d,
       goodDown: spec.goodDown,
     });
@@ -296,7 +317,7 @@ export function primaryReadout(
   const base = spec && !spec.deltaOnly ? baseOf(spec, statMap?.get(spec.stat)?.value_num ?? null) : null;
   if (spec && base !== null) {
     const f = (t: number, digits: number) => {
-      const v = isAdditiveProp(key) ? base + t : base * (1 + t);
+      const v = isAdditiveProp(key) ? base + t : scaled(base, t, spec.pivot);
       return `${fmtStat(v, digits)}${spec.unit ?? ''}`;
     };
     const digits = spec.digits ?? 1;

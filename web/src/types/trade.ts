@@ -23,11 +23,16 @@ export interface CommodityAvgRow {
   fetched_at: string;
 }
 
+export type TradeDirection = 'buy' | 'sell' | 'donate';
+
 export interface TradeRow {
   id: number;
   user_id: string;
-  direction: 'buy' | 'sell';
-  facility: 'commodity' | 'uex' | 'discord';
+  /** 068: 'donate' is something given away — goods without a price,
+   * money as the bundle-shaped line, or both */
+  direction: TradeDirection;
+  /** 'direct' = hand to hand, a donation's only channel */
+  facility: 'commodity' | 'uex' | 'discord' | 'direct';
   peer_handle: string;
   location_uuid: string | null;
   transit_id: number | null;
@@ -54,6 +59,9 @@ export interface TradeLineRow {
   unit_price: number | null;
   /** line total as dealt (aUEC, never the quantity); null in a bundle */
   amount: number | null;
+  /** 070: on a bundle line only — the lot was `quantity` whole copies
+   * of this Stash set (the name as it was when the sale was recorded) */
+  set_name: string | null;
 }
 
 /** the boxes a sell line handed over (043, 00083) */

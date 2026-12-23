@@ -22,6 +22,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useGameVersion } from '@/app/gameVersion';
 import { usePreferences } from '@/app/settings';
 import { useItems, useMaterials } from '@/lib/api/crafting';
+import { useHoldings } from '@/lib/api/materials';
 import { useLensView } from '@/lib/api/lensView';
 import { useStashSets } from '@/lib/api/stashSets';
 import { useLensFeedWanted } from '@/app/useUexWanted';
@@ -100,13 +101,14 @@ function LensFeedSync({
   // 051: a stash lens may expose sets — subjects with a name of their own
   const { data: stashSets } = useStashSets();
   const { data: listings } = useOwnListings(matcher ? username : null);
+  const { data: holdings } = useHoldings();
   const addFeed = useAddFeed();
   const removeFeed = useRemoveFeed();
   const updateFeed = useUpdateFeed();
 
   // ---- the matcher: listings ↔ lines, on the UEX lens only ----------
   const match = useMemo(() => {
-    if (!matcher || !view.ready || !listings || !materials || !items) return null;
+    if (!matcher || !view.ready || !listings || !materials || !items || !holdings) return null;
     const nameOf = new Map<string, string>();
     for (const m of materials) nameOf.set(m.uuid, m.name);
     for (const i of items) nameOf.set(i.uuid, i.name);
@@ -120,8 +122,35 @@ function LensFeedSync({
       uexItemId: itemIds?.get(l.subjectUuid) ?? null,
       ...(setNames.has(l.subjectUuid) ? { set: true } : {}),
     }));
+    // 067: held, but not on the lens (hidden by a rule, or reserved) —
+    // a listing for it is tied and fed zero, so it goes out of stock
+    // Each lens answers for its own kind of stock only — a Materials
+    // lens for materials and gems, a Stash lens for gear — or the
+    // Stash lens would take a material listing for "hidden" and zero it.
+    const gems = new Set(items.filter((i) => i.commodity_uuid !== null).map((i) => i.uuid));
+    const ownKind = (h: (typeof holdings)[number]) => {
+      const gear = h.material_uuid === null && h.item_uuid !== null && !gems.has(h.item_uuid);
+      return view.kind === 'items' ? gear : !gear;
+    };
+    const exposedKeys = new Set(lines.map((l) => l.key));
+    const held = new Map<string, MatchLine>();
+    for (const h of holdings) {
+      if (!ownKind(h)) continue;
+      const subjectUuid = h.material_uuid ?? h.item_uuid;
+      if (!subjectUuid || h.quality === null || !(Number(h.quantity) > 0)) continue;
+      const key = lineKey(subjectUuid, h.quality, h.unit);
+      if (exposedKeys.has(key) || held.has(key)) continue;
+      held.set(key, {
+        key,
+        subjectUuid,
+        quality: h.quality,
+        unit: h.unit,
+        name: nameOf.get(subjectUuid) ?? '',
+        uexItemId: itemIds?.get(subjectUuid) ?? null,
+      });
+    }
     // feeds of every lens count: a listing is fed once, anywhere
-    const m = matchListings(listings, lines, allFeeds, new Set(itemIds?.values() ?? []));
+    const m = matchListings(listings, lines, allFeeds, new Set(itemIds?.values() ?? []), [...held.values()]);
     // v4: a fed listing whose price, title or place moved on UEX
     // refreshes its row (the value floor reads the price from it)
     const byId = new Map(listings.map((l) => [l.id, l]));
@@ -131,7 +160,7 @@ function LensFeedSync({
       return patch ? [{ id: f.id, patch }] : [];
     });
     return { ...m, refresh };
-  }, [matcher, view.ready, listings, materials, items, itemIds, stashSets, exposure, allFeeds]);
+  }, [matcher, view.ready, listings, materials, items, itemIds, stashSets, exposure, allFeeds, holdings, view.kind]);
 
   const matchSig = useMemo(
     () =>

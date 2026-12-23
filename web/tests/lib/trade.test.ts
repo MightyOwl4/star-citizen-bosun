@@ -258,6 +258,22 @@ describe('filterTradeLog', () => {
     expect(got).toHaveLength(1);
   });
 
+  it('a handle narrows to trades with that player: part of the name, case ignored (067)', () => {
+    const trades = [
+      t({ peer_handle: 'Mossy_Rock' }),
+      t({ peer_handle: 'rockhound' }),
+      t({ peer_handle: 'Other' }),
+      t({ peer_handle: null }),
+      t({}),
+    ];
+    const f = { from: null, to: null, facility: null, subjects: [] };
+    expect(filterTradeLog(trades, { ...f, peer: 'ROCK' })).toHaveLength(2);
+    expect(filterTradeLog(trades, { ...f, peer: 'mossy' })).toHaveLength(1);
+    // nothing typed, or only spaces, is no filter
+    expect(filterTradeLog(trades, { ...f, peer: '  ' })).toHaveLength(5);
+    expect(filterTradeLog(trades, { ...f, peer: null })).toHaveLength(5);
+  });
+
   it('direction narrows to bought or sold; absent means both (033)', () => {
     const trades = [t({ direction: 'buy' }), t({ direction: 'sell' }), t({ direction: 'sell' })];
     const base = { from: null, to: null, facility: null, subjects: [] };
@@ -526,5 +542,71 @@ describe('bundle (047)', () => {
       p_lines: [{ holding_id: 7, quantity: 1, unit_price: null }],
     });
     expect(recordSellPayload(head, [{ holding: HOLDING, take: 1, unitPrice: 2 }]).p_head).not.toHaveProperty('bundle_total');
+  });
+});
+
+describe('donations (068)', () => {
+  const line = (over: Record<string, unknown>) => ({
+    material_uuid: 'stileron' as string | null, item_uuid: null as string | null,
+    quantity: 1, unit: 'scu' as const, amount: null as number | null, ...over,
+  });
+  const trades = [
+    { direction: 'sell' as const, recorded_build: '5.0.0', lines: [line({ amount: 1000 })] },
+    { direction: 'buy' as const, recorded_build: '5.0.0', lines: [line({ amount: 400 })] },
+    {
+      direction: 'donate' as const, recorded_build: '5.0.0',
+      lines: [line({ quantity: 1.742 }), line({ material_uuid: null, unit: 'count', amount: 250_000 })],
+    },
+    { direction: 'donate' as const, recorded_build: '5.0.0', lines: [line({ quantity: 0.5 })] },
+  ];
+
+  it('a donation is no trade: the balance counts sells and buys only', async () => {
+    const { tradeBalances } = await import('@/lib/trade');
+    expect(tradeBalances(trades).total).toBe(600);
+  });
+
+  it('what was given away is told apart: money added up, goods counted per subject', async () => {
+    const { donatedTotals } = await import('@/lib/trade');
+    expect(donatedTotals(trades)).toEqual({
+      count: 2,
+      money: 250_000,
+      goods: [{ key: 'stileron', subject: 'material', unit: 'scu', quantity: 2.242 }],
+    });
+    expect(donatedTotals(trades.slice(0, 2))).toEqual({ count: 0, money: 0, goods: [] });
+  });
+
+  it('the kind filter narrows to donations; the payload sends no price for a gift', async () => {
+    const { filterTradeLog, recordSellPayload } = await import('@/lib/trade');
+    const rows = trades.map((t, i) => ({
+      ...t, id: i, facility: 'uex', traded_at: '2026-12-22T10:00:00Z', location_uuid: null,
+    }));
+    expect(
+      filterTradeLog(rows, { from: null, to: null, facility: null, direction: 'donate', subjects: [] }).map((t) => t.id),
+    ).toEqual([2, 3]);
+    const p = recordSellPayload(
+      { facility: 'direct', peerHandle: 'p', locationUuid: 'loc', recordedBuild: '5.0', donate: true },
+      [{ holding: { id: 7 } as never, take: 1.5, unitPrice: 9 }],
+      250_000,
+    );
+    expect(p.p_head).toMatchObject({ direction: 'donate', facility: 'direct', bundle_total: 250_000 });
+    expect(p.p_lines).toEqual([{ holding_id: 7, quantity: 1.5, unit_price: null }]);
+    const money = recordSellPayload(
+      { facility: 'direct', peerHandle: '', locationUuid: null, recordedBuild: '5.0', donate: true }, [], 100,
+    );
+    expect(money.p_head.location_uuid).toBeNull();
+    expect(money.p_lines).toEqual([]);
+  });
+});
+
+describe('recordSellPayload: a sold set (070)', () => {
+  const head = { facility: 'discord' as const, peerHandle: 'p', locationUuid: 'loc', recordedBuild: '5.0' };
+  const pick = { holding: { id: 1 } as never, take: 1, unitPrice: null };
+  it('names the set only beside a sale\'s bundle money', async () => {
+    const { recordSellPayload } = await import('@/lib/trade');
+    const set = { name: 'Woodland suit', count: 2 };
+    expect(recordSellPayload(head, [pick], 5_000_000, set).p_head).toMatchObject({ bundle_total: 5_000_000, bundle_set: set });
+    expect(recordSellPayload(head, [pick], null, set).p_head).not.toHaveProperty('bundle_set');
+    expect(recordSellPayload({ ...head, donate: true }, [pick], 1000, set).p_head).not.toHaveProperty('bundle_set');
+    expect(recordSellPayload(head, [pick], 1000).p_head).not.toHaveProperty('bundle_set');
   });
 });

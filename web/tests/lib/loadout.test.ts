@@ -178,3 +178,58 @@ it('locked ports hide when an editable sibling of the type exists (MOLE cab rada
     ['3', true],
   ]);
 });
+
+describe('ore pods (067)', () => {
+  const ARGO_POD = item({ uuid: 'argo-pod', name: 'Argo Ore Pod', type: 'Container', sub_type: 'Cargo', class: 'cargo_shipmining_pod_mole' });
+  const MISC_POD = item({ uuid: 'misc-pod', name: 'MISC Ore Pod', type: 'Container', sub_type: 'Cargo', class: 'cargo_shipmining_pod_prospector' });
+  const ENHANCED = item({ uuid: 'enh-pod', name: 'MISC Enhanced Ore Pod', type: 'Container', sub_type: 'Cargo', class: 'cargo_shipmining_pod_moleprospector_btgl' });
+  const GOLEM_POD = item({ uuid: 'golem-pod', name: 'GOLEM MC-4 Ore Pod', type: 'Container', sub_type: 'Cargo', class: 'cargo_shipmining_pod_golem_btgl' });
+  const podItems = new Map([ARGO_POD, MISC_POD, ENHANCED, GOLEM_POD, BULWARK].map((i) => [i.uuid, i]));
+  const saddle = (ordinal: number, over: Partial<VehiclePortRow> = {}) =>
+    port({
+      ordinal, name: `hardpoint_mining_pod_${ordinal}`, port_type: 'Container', sub_type: 'Cargo',
+      equipped_item_uuid: 'argo-pod', equipped_item_name: 'Argo Ore Pod', ...over,
+    });
+
+  it('a pod saddle is a slot; other cargo fittings and fixed pods are not', () => {
+    expect(isLoadoutPort(saddle(1))).toBe(true);
+    expect(isLoadoutPort(saddle(1, { editable: false }))).toBe(false);
+    expect(isLoadoutPort(saddle(1, { equipped_item_uuid: null, equipped_item_name: '<= PLACEHOLDER =>' }))).toBe(false);
+    expect(isLoadoutPort(saddle(1, { equipped_item_name: 'GEO Resource Pod' }))).toBe(false);
+  });
+
+  it('pods list with the utility gear, after the lasers, holding the stock pod', () => {
+    const views = loadoutView(
+      [saddle(5), saddle(6), port({ ordinal: 2, port_type: 'WeaponMining', name: 'laser', size_min: 2, size_max: 2, equipped_item_uuid: 'arbor', equipped_item_name: 'Arbor MH2' })],
+      [row('6', 'enh-pod', 11, 812)],
+      new Map([...podItems, ['arbor', ARBOR]]),
+    );
+    expect(views.map((v) => [v.slot.key, v.slot.kind, v.slot.group, v.equipped?.source])).toEqual([
+      ['2', 'laser', 'utility', 'stock'],
+      ['5', 'pod', 'utility', 'stock'],
+      ['6', 'pod', 'utility', 'stash'],
+    ]);
+    expect(views[1].slot.podFamily).toBe('mole');
+  });
+
+  it('a saddle whose stock pod the catalog does not know earns no row', () => {
+    const views = loadoutView(
+      [saddle(1, { equipped_item_uuid: 'roc-pod', equipped_item_name: 'Greycat ROC Ore Pod' })],
+      [],
+      podItems,
+    );
+    expect(views).toEqual([]);
+  });
+
+  it('a pod fits the hulls its class names: the enhanced MISC pod on MOLE and Prospector, never a Golem pod', () => {
+    const [mole] = loadoutView([saddle(1)], [], podItems);
+    const [prospector] = loadoutView(
+      [saddle(1, { equipped_item_uuid: 'misc-pod', equipped_item_name: 'MISC Ore Pod' })],
+      [],
+      podItems,
+    );
+    const fits = (v: typeof mole) => [ARGO_POD, MISC_POD, ENHANCED, GOLEM_POD, BULWARK].filter((i) => slotAccepts(v.slot, i)).map((i) => i.uuid);
+    expect(fits(mole)).toEqual(['argo-pod', 'enh-pod']);
+    expect(fits(prospector)).toEqual(['misc-pod', 'enh-pod']);
+  });
+});

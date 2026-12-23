@@ -46,7 +46,7 @@ import { fuzzyScore, WORD_START_SCORE } from '@/lib/fuzzy';
 import { formatQty } from '@/lib/quantity';
 import { storageLocationsOf } from '@/lib/locationPicker';
 import { tierIndexFor, tierTitle } from '@/lib/quality';
-import { aggregateStash, tradableItems, type StashRow } from '@/lib/stash';
+import { aggregateStash, showsCraftStats, tradableItems, type StashRow } from '@/lib/stash';
 import { PAGE_SIZE, useUrlTableState } from '@/lib/urlTableState';
 import { BulkAddDialog } from './BulkAddDialog';
 import { NewTransitDialog } from './NewTransitDialog';
@@ -381,7 +381,8 @@ export function StashPage() {
                     )}
                   </td>
                   {Array.from({ length: INGREDIENT_COLUMNS }, (_, i) => {
-                    const ing = r.ingredients[i];
+                    // an uncrafted item (q500 loot, q0 shop) shows no stats
+                    const ing = showsCraftStats(r) ? r.ingredients[i] : undefined;
                     return (
                       <td key={i} className={styles.ingCol}>
                         {ing && ing.propName ? (

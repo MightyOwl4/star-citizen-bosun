@@ -2,13 +2,19 @@
  * Logistics (feature 007): the transits grid — cargo on the move, not
  * safely stored anywhere. Complete merges cargo into holdings at the
  * destination; Discard marks the transit lost (kept as history).
+ * 069: a transit under way can be amended — unload at a stop (all or
+ * part), load more from any place, head somewhere else.
  */
 import { useMemo, useState } from 'react';
 import { BoxesStrip } from '@/components/EditHoldingsDialog/BoxGlyphs';
+import { LocationPicker } from '@/components/LocationPicker/LocationPicker';
+import { useGameVersion } from '@/app/gameVersion';
 import { useHoldingBoxes } from '@/lib/api/boxes';
+import { useCurrentLocationUuid } from '@/lib/api/logbook';
 import {
   useCompleteTransit,
   useLoseTransit,
+  useRedirectTransit,
   useTransits,
   type Transit,
 } from '@/lib/api/logistics';
@@ -17,6 +23,7 @@ import { formatQty } from '@/lib/quantity';
 import type { HoldingRow, TransitCargoRow } from '@/types/materials';
 import type { ItemRow, LocationRow, MaterialRow } from '@/types/crafting';
 import { NewTransitDialog } from './NewTransitDialog';
+import { TransitUnloadDialog } from './TransitUnloadDialog';
 import styles from './LogisticsView.module.scss';
 
 const MEANS_LABEL = { personal: 'personal storage', ship: 'ship' } as const;
@@ -41,6 +48,14 @@ export function LogisticsView({
   const lose = useLoseTransit();
   const [discardFor, setDiscardFor] = useState<number | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  // 069: amending a transit under way
+  const redirect = useRedirectTransit();
+  const [unloadFor, setUnloadFor] = useState<number | null>(null);
+  const [loadFor, setLoadFor] = useState<number | null>(null);
+  const [rerouteFor, setRerouteFor] = useState<number | null>(null);
+  const [amendError, setAmendError] = useState<string | null>(null);
+  // where the logbook last saw the player: a pre-set for the place pickers
+  const here = useCurrentLocationUuid(useGameVersion().selected?.id ?? null);
 
   const itemsByUuid = useMemo(() => new Map(items.map((i) => [i.uuid, i])), [items]);
   const cargoName = (c: TransitCargoRow): string =>
@@ -103,7 +118,27 @@ export function LogisticsView({
               {locName(t.origin_uuid)} <span className={styles.arrow}>→</span>{' '}
               {locName(t.destination_uuid)}
             </span>
-            {discardFor === t.id ? (
+            {rerouteFor === t.id ? (
+              <span className={styles.reroute}>
+                <LocationPicker
+                  locations={storageLocations}
+                  picked={null}
+                  placeholder="New destination…"
+                  onPick={(l) => {
+                    if (!l) return;
+                    setAmendError(null);
+                    redirect.mutate(
+                      { transitId: t.id, destinationUuid: l.uuid },
+                      { onError: (e) => setAmendError((e as Error).message) },
+                    );
+                    setRerouteFor(null);
+                  }}
+                />
+                <button className={styles.cancel} title="keep the destination" onClick={() => setRerouteFor(null)}>
+                  ✕
+                </button>
+              </span>
+            ) : discardFor === t.id ? (
               <span className={styles.discardConfirm}>
                 <span className={styles.discardWarn}>
                   Cargo lost? The transit is kept as loss history.
@@ -133,6 +168,27 @@ export function LogisticsView({
                   Complete
                 </button>
                 <button
+                  className={styles.amendBtn}
+                  title="leave cargo at a stop — all of it or part; the rest stays in transit"
+                  onClick={() => setUnloadFor(t.id)}
+                >
+                  Unload…
+                </button>
+                <button
+                  className={styles.amendBtn}
+                  title="take more aboard, from any place you hold stock"
+                  onClick={() => setLoadFor(t.id)}
+                >
+                  Load…
+                </button>
+                <button
+                  className={styles.amendBtn}
+                  title="head somewhere else with the same cargo"
+                  onClick={() => setRerouteFor(t.id)}
+                >
+                  Reroute…
+                </button>
+                <button
                   className={styles.discardTrigger}
                   title="Cargo lost — keep the transit as loss history"
                   onClick={() => setDiscardFor(t.id)}
@@ -145,6 +201,7 @@ export function LogisticsView({
           {renderCargo(t)}
         </div>
       ))}
+      {amendError && <p className={styles.amendError}>{amendError}</p>}
 
       {closed.length > 0 && (
         <>
@@ -182,6 +239,33 @@ export function LogisticsView({
         </>
       )}
 
+      {(() => {
+        const t = active.find((x) => x.id === unloadFor);
+        return t ? (
+          <TransitUnloadDialog
+            transit={t}
+            storageLocations={storageLocations}
+            currentLocationUuid={here}
+            cargoName={cargoName}
+            onClose={() => setUnloadFor(null)}
+          />
+        ) : null;
+      })()}
+      {(() => {
+        const t = active.find((x) => x.id === loadFor);
+        return t ? (
+          <NewTransitDialog
+            holdings={holdings}
+            storageLocations={storageLocations}
+            materialsByUuid={materialsByUuid}
+            itemsByUuid={itemsByUuid}
+            boxes={boxes}
+            into={t}
+            currentLocationUuid={here}
+            onClose={() => setLoadFor(null)}
+          />
+        ) : null;
+      })()}
       {dialogOpen && (
         <NewTransitDialog
           holdings={holdings}

@@ -85,3 +85,41 @@ it('display-rounded takes validate against raw stored floats', () => {
   expect(pickValid({ holding: h, take: 3.64 })).toBe(true);
   expect(pickValid({ holding: h, take: 3.65 })).toBe(false);
 });
+
+describe('amending a transit (069)', () => {
+  it('unload: everything goes as null, a whole line sends its exact amount and no boxes, part of a line may go by box', async () => {
+    const { unloadPayload, unloadValid } = await import('@/lib/logistics');
+    expect(unloadPayload(7, 'stop', null)).toEqual({ p_transit_id: 7, p_location: 'stop', p_lines: null });
+    expect(
+      unloadPayload(7, 'stop', [
+        // display-rounded "all of it": no crumb stays aboard, and the boxes need no naming
+        { cargoId: 1, aboard: 3.6399, take: 3.64, boxes: [{ capacity: 4, fill: 3.64, count: 1 }] },
+        { cargoId: 2, aboard: 10, take: 4, boxes: [{ capacity: 4, fill: 4, count: 1 }] },
+        { cargoId: 3, aboard: 5, take: 1.2345 },
+      ]).p_lines,
+    ).toEqual([
+      { cargo_id: 1, quantity: 3.6399 },
+      { cargo_id: 2, quantity: 4, boxes: [{ capacity: 4, fill: 4, count: 1 }] },
+      { cargo_id: 3, quantity: 1.235 },
+    ]);
+    expect(unloadValid({ cargoId: 1, aboard: 2, take: 2.004 })).toBe(true);
+    expect(unloadValid({ cargoId: 1, aboard: 2, take: 2.1 })).toBe(false);
+    expect(unloadValid({ cargoId: 1, aboard: 2, take: 0 })).toBe(false);
+  });
+
+  it('load more: the picks of the new-transit dialog, for a transit that exists', async () => {
+    const { loadPayload } = await import('@/lib/logistics');
+    expect(
+      loadPayload(7, [
+        { holding: { id: 11 } as never, take: 1.25 },
+        { holding: { id: 12 } as never, take: 2, boxes: [{ capacity: 2, fill: 2, count: 1 }] },
+      ]),
+    ).toEqual({
+      p_transit_id: 7,
+      p_cargo: [
+        { holding_id: 11, quantity: 1.25 },
+        { holding_id: 12, quantity: 2, boxes: [{ capacity: 2, fill: 2, count: 1 }] },
+      ],
+    });
+  });
+});

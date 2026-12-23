@@ -14,6 +14,8 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { SetPicks } from '@/components/SetPicks/SetPicks';
+import { useStashSets } from '@/lib/api/stashSets';
+import { wholeSetsOf } from '@/lib/stashSets';
 import { Autocomplete } from '@/components/Autocomplete/Autocomplete';
 import { BoxPicker } from '@/components/BoxSelector/BoxSelector';
 import { LocationPicker } from '@/components/LocationPicker/LocationPicker';
@@ -64,6 +66,9 @@ export interface TradePrefill {
   /** a commodity terminal deal, or aUEC moved between players */
   kind: 'commodity' | 'player';
   mode: 'sell' | 'buy';
+  /** 068: money sent that was a gift — opens as a donation, the
+   * amount as the money given */
+  donate?: boolean;
   eventId: number;
   /** the deal's own time (the game's stamp) */
   at: string;
@@ -86,6 +91,7 @@ export interface TradePrefill {
 
 export function TradeDialog({
   initialMode,
+  initialDonate = false,
   initialKind = null,
   holdings,
   transits,
@@ -109,6 +115,8 @@ export function TradeDialog({
   prefill?: TradePrefill | null;
   /** null opens the Buy-or-Sell chooser (the shelf entry points) */
   initialMode: 'sell' | 'buy' | null;
+  /** 068: open as a donation — the sell form with no prices */
+  initialDonate?: boolean;
   /** box rows per holding (042): a boxed, non-stale row offers the box
    * icon and sells BY BOX (043) */
   boxes?: BoxesByHolding;
@@ -161,13 +169,17 @@ export function TradeDialog({
   const prefillName = fromTerminal
     ? displayMaterialName(materialsByUuid.get(fromTerminal.materialUuid)?.name ?? 'an unknown material')
     : '';
-  const [mode, setMode] = useState<'sell' | 'buy' | null>(initialMode);
+  // 068: a donation is the sell form without prices — stock leaves the
+  // same way; what money was given rides where a bundle's total does
+  const [donate, setDonate] = useState(initialDonate || prefill?.donate === true);
+  const [mode, setMode] = useState<'sell' | 'buy' | null>(donate ? 'sell' : initialMode);
   // a deal between players opens on UEX: its usernames are most often the IGN
-  const [facility, setFacility] = useState<Facility>(fromPlayer ? 'uex' : 'commodity');
+  const [facility, setFacility] = useState<Facility>(donate ? 'discord' : fromPlayer ? 'uex' : 'commodity');
   const [peer, setPeer] = useState('');
-  // UEX: a handle left empty is the in-game name; Discord: it is not
+  // UEX: a handle left empty is the in-game name; Discord: it is not.
+  // A gift went to that player, whatever they are called elsewhere
   const peerOut = (): string =>
-    peer.trim() || (facility === 'uex' && fromPlayer?.counterparty ? fromPlayer.counterparty : '');
+    peer.trim() || ((facility === 'uex' || donate) && fromPlayer?.counterparty ? fromPlayer.counterparty : '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -197,8 +209,10 @@ export function TradeDialog({
   );
   /** 047: one price for the lot — picked lines may go unpriced, the
    * bundle total carries their money; never for kiosk sells */
-  const [bundle, setBundle] = useState(false);
-  const [bundleTotal, setBundleTotal] = useState('');
+  const [bundle, setBundle] = useState(donate);
+  const [bundleTotal, setBundleTotal] = useState(
+    donate && fromPlayer ? String(Math.round(fromPlayer.total)) : '',
+  );
   /** holding id → the boxes chosen to leave (043: the row sells "by box") */
   const [byBox, setByBox] = useState<Record<number, BoxSpec[]>>({});
   // a location row's boxes when they can be picked: SCU, known, not stale
@@ -369,7 +383,10 @@ export function TradeDialog({
       !(p.take > 0 && p.take <= p.row.available + 0.005) ||
       (p.total === null && (!bundle || p.priceRaw.trim() !== '')),
   ).length;
-  const bundleNeeded = bundle && sellPicks.some((p) => p.priceRaw.trim() === '');
+  // a donation's money is optional: asked for only once something is typed
+  const bundleNeeded = donate
+    ? bundleTotal.trim() !== ''
+    : bundle && sellPicks.some((p) => p.priceRaw.trim() === '');
   const bundleParsed = parseAuec(bundleTotal);
   const bundleBad = bundleNeeded && bundleParsed === null;
   const sellTotal =
@@ -402,15 +419,19 @@ export function TradeDialog({
   // the kiosk dump-everything move (fills the FILTERED view)
   const sellAll = () => sellVisible.forEach(fillRow);
 
+  // a donation may be money alone: then no stock, and no place to pick
+  const moneyOnly = donate && sellPicks.length === 0 && (bundleParsed ?? 0) > 0;
   const canSell =
-    sellPicks.length > 0 &&
+    (sellPicks.length > 0 || moneyOnly) &&
     sellInvalid === 0 &&
     !bundleBad &&
-    (source === 'location' ? location !== null : transit !== null) &&
+    (moneyOnly || (source === 'location' ? location !== null : transit !== null)) &&
     !busy;
   // why the button is disabled — the form has no mandatory-field marks
-  const sellWhy = busy
+  const sellWhy = busy || moneyOnly
     ? null
+    : donate && sellPicks.length === 0
+      ? 'fill a quantity on a row, or type the money given'
     : source === 'location' && location === null
       ? 'pick a location to sell from'
       : source === 'transit' && transit === null
@@ -423,6 +444,31 @@ export function TradeDialog({
             ? 'type the bundle total'
             : null;
 
+  // 070: the lines riding in the bundle are exactly N whole copies of
+  // one set — the money line will say so
+  const { data: stashSets = [] } = useStashSets();
+  const soldSet = useMemo(
+    () =>
+      bundle && !donate && source === 'location'
+        ? wholeSetsOf(
+            stashSets,
+            sellPicks
+              .filter((p) => p.priceRaw.trim() === '')
+              .map((p) => ({ itemUuid: p.row.itemUuid, quality: p.row.quality, take: p.take })),
+          )
+        : null,
+    [bundle, donate, source, stashSets, sellPicks],
+  );
+  /** a sale turning into a bundle: line prices go (they were guesses,
+   * or the suggestion's amount parked on a line) — and the amount a
+   * logbook suggestion brought becomes the bundle total (070) */
+  const enterBundle = () => {
+    setBundle(true);
+    if (fromPlayer && fromPlayer.mode === 'sell') {
+      setBundleTotal((cur) => (cur.trim() === '' ? String(Math.round(fromPlayer.total)) : cur));
+    }
+  };
+
   const submitSell = async () => {
     setBusy(true);
     setError(null);
@@ -432,7 +478,14 @@ export function TradeDialog({
       const unitPriceOf = (p: (typeof sellPicks)[number]): number | null =>
         p.unit ?? (p.total === null ? null : p.total / p.take);
       const bundleMoney = bundleNeeded ? bundleParsed : null;
-      if (source === 'location' && location) {
+      // 068: hand to hand, no price on any line
+      const gift = donate ? ({ facility: 'direct', donate: true } as const) : { facility };
+      if (moneyOnly) {
+        await sell.mutateAsync({
+          ...gift, peerHandle: peerOut(), recordedBuild, source: 'money',
+          bundleTotal: bundleMoney, ...fromLogbook,
+        });
+      } else if (source === 'location' && location) {
         const picks: PricedHoldingPick[] = sellPicks.map((p) => ({
           holding: holdings.find((h) => h.id === p.row.id)!,
           take: p.take,
@@ -441,8 +494,9 @@ export function TradeDialog({
         }));
         if (picks.some((p) => !pickValid(p))) throw new Error('invalid pick');
         await sell.mutateAsync({
-          facility, peerHandle: peerOut(), recordedBuild, source: 'location',
-          locationUuid: location.uuid, picks, bundleTotal: bundleMoney, ...fromLogbook,
+          ...gift, peerHandle: peerOut(), recordedBuild, source: 'location',
+          locationUuid: location.uuid, picks, bundleTotal: bundleMoney,
+          bundleSet: bundleMoney !== null ? soldSet : null, ...fromLogbook,
         });
       } else if (transit) {
         const picks: PricedCargoPick[] = sellPicks.map((p) => ({
@@ -452,7 +506,7 @@ export function TradeDialog({
         }));
         if (picks.some((p) => !cargoPickValid(p))) throw new Error('invalid pick');
         await sell.mutateAsync({
-          facility, peerHandle: peerOut(), recordedBuild, source: 'transit',
+          ...gift, peerHandle: peerOut(), recordedBuild, source: 'transit',
           transit, picks, bundleTotal: bundleMoney, ...fromLogbook,
         });
       }
@@ -694,9 +748,9 @@ export function TradeDialog({
       >
         <header className={styles.head}>
           <h3 className={styles.title}>
-            {mode === 'sell' ? 'Sell' : mode === 'buy' ? 'Buy' : 'Trade'}
+            {donate ? 'Donate' : mode === 'sell' ? 'Sell' : mode === 'buy' ? 'Buy' : 'Trade'}
           </h3>
-          {mode !== null && (
+          {mode !== null && !donate && (
           <span className={styles.seg}>
             {(['commodity', 'uex', 'discord'] as const).map((f) => (
               <button
@@ -754,11 +808,15 @@ export function TradeDialog({
                   {prefill.placeLabel}.
                 </p>
                 <p>
-                  {prefill.mode === 'sell'
-                    ? 'Pick what you sold: the amount goes on the first line you give a quantity.'
-                    : 'Pick what you bought and where it landed: the amount is on the first line.'}
+                  {donate
+                    ? 'Recorded as a donation: the amount is the money given. Add goods only if you gave some along with it.'
+                    : prefill.mode === 'sell'
+                      ? 'Pick what you sold: the amount goes on the first line you give a quantity.'
+                      : 'Pick what you bought and where it landed: the amount is on the first line.'}
                   {fromPlayer.counterparty
-                    ? ` Their in-game name is kept with the trade; on UEX an empty handle is saved as it.`
+                    ? donate
+                      ? ' Their in-game name is kept with it.'
+                      : ` Their in-game name is kept with the trade; on UEX an empty handle is saved as it.`
                     : ''}
                 </p>
               </>
@@ -798,9 +856,13 @@ export function TradeDialog({
             <input
               className={styles.peerInput}
               placeholder={
-                facility === 'uex' && fromPlayer?.counterparty
-                  ? `UEX handle (empty = ${fromPlayer.counterparty})`
-                  : `${facility === 'uex' ? 'UEX' : 'Discord'} handle (optional)`
+                donate
+                  ? fromPlayer?.counterparty
+                    ? `who it went to (empty = ${fromPlayer.counterparty})`
+                    : 'who it went to (optional)'
+                  : facility === 'uex' && fromPlayer?.counterparty
+                    ? `UEX handle (empty = ${fromPlayer.counterparty})`
+                    : `${facility === 'uex' ? 'UEX' : 'Discord'} handle (optional)`
               }
               value={peer}
               onChange={(e) => setPeer(e.target.value)}
@@ -820,6 +882,20 @@ export function TradeDialog({
               Sell…
               <span className={styles.chooseHint}>
                 sell from stock at a location or a transit
+              </span>
+            </button>
+            <button
+              className={styles.chooseBtn}
+              onClick={() => {
+                setDonate(true);
+                setBundle(true);
+                setFacility('discord');
+                setMode('sell');
+              }}
+            >
+              Donate…
+              <span className={styles.chooseHint}>
+                give stock or money away — no price, kept out of your trade figures
               </span>
             </button>
           </div>
@@ -852,16 +928,17 @@ export function TradeDialog({
                 onClick={sellAll}
                 disabled={sellRows.length === 0}
               >
-                Sell all
+                {donate ? 'Give all' : 'Sell all'}
               </button>
-              {!perScu && (
+              {!perScu && !donate && (
                 <button
                   className={bundle ? styles.segActive : styles.segBtn}
                   aria-pressed={bundle}
                   title="one price for the lot: lines you leave unpriced ride in the bundle total — no price is invented for them"
                   onClick={() => {
                     const next = !bundle;
-                    setBundle(next);
+                    if (next) enterBundle();
+                    else setBundle(false);
                     // the prefilled estimates are guesses — a bundle keeps
                     // only what you type
                     if (next) {
@@ -927,7 +1004,7 @@ export function TradeDialog({
                 verb="sell"
                 onAdd={(ids) => {
                   const asBundle = !perScu;
-                  if (asBundle) setBundle(true);
+                  if (asBundle) enterBundle();
                   setTakes((ts) => {
                     // a bundle keeps only typed prices: switching it on
                     // here drops the estimates, as the bundle button does
@@ -1028,8 +1105,11 @@ export function TradeDialog({
                     />
                     <input
                       className={badPrice ? styles.inputBad : styles.input}
+                      disabled={donate}
                       placeholder={
-                        perScu
+                        donate
+                          ? 'gift'
+                          : perScu
                           ? r.unit === 'scu'
                             ? 'aUEC/SCU'
                             : 'aUEC each'
@@ -1058,7 +1138,9 @@ export function TradeDialog({
 
             <footer className={styles.foot}>
               <span className={styles.footLeft}>
-                <span className={styles.tip}>tip: click a stock number to sell all of it</span>
+                <span className={styles.tip}>
+                  tip: click a stock number to {donate ? 'give' : 'sell'} all of it
+                </span>
                 {perScu && (
                   <span className={styles.tip}>
                     kiosk screens can total only one box stack — enter ¤/SCU, the total computes
@@ -1072,13 +1154,22 @@ export function TradeDialog({
                   {sellInvalid} row{sellInvalid > 1 ? 's' : ''} invalid
                 </span>
               )}
+              {soldSet && bundleNeeded && (
+                <span className={styles.tip} title="the money line in your trade log will carry the set's name, and Top earners counts it under that name">
+                  recorded as {soldSet.count > 1 ? `${soldSet.count} × ` : ''}“{soldSet.name}”
+                </span>
+              )}
               {bundle && (
                 <input
                   className={bundleBad && bundleTotal.trim() !== '' ? styles.inputBad : styles.input}
-                  placeholder="bundle total aUEC"
-                  aria-label="bundle total"
+                  placeholder={donate ? 'money given, aUEC (optional)' : soldSet ? 'set price aUEC' : 'bundle total aUEC'}
+                  aria-label={donate ? 'money given' : 'bundle total'}
                   inputMode="numeric"
-                  title="what the lot settled at — covers every line left unpriced (0 when the rest was thrown in)"
+                  title={
+                    donate
+                      ? 'aUEC you gave along — leave empty when you gave goods only'
+                      : 'what the lot settled at — covers every line left unpriced (0 when the rest was thrown in)'
+                  }
                   value={bundleTotal}
                   onChange={(e) => setBundleTotal(e.target.value)}
                 />
@@ -1089,7 +1180,11 @@ export function TradeDialog({
               <button className={styles.submit} disabled={!canSell} onClick={() => void submitSell()}>
                 {busy
                   ? 'Recording…'
-                  : `Sell ${sellPicks.length} line${sellPicks.length === 1 ? '' : 's'}${bundleNeeded ? ' · bundle' : ''}`}
+                  : donate
+                    ? moneyOnly
+                      ? 'Record the donation'
+                      : `Donate ${sellPicks.length} line${sellPicks.length === 1 ? '' : 's'}`
+                    : `Sell ${sellPicks.length} line${sellPicks.length === 1 ? '' : 's'}${bundleNeeded ? ' · bundle' : ''}`}
               </button>
             </footer>
           </>

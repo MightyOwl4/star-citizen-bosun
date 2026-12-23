@@ -177,6 +177,49 @@ describe('matchListings (v2)', () => {
     expect(r.prune).toEqual([51]);
     expect(r.add).toEqual([]);
   });
+  it('ties a listing for stock that is held but not on the lens, so it is fed zero (067)', async () => {
+    const { matchListings, feedWantedList } = await import('@/lib/uex');
+    const hidden = line({ key: 'm1:747:scu', quality: 747 });
+    const r = matchListings(
+      [
+        ad({}),
+        ad({ id: 2, quality: 747, title: 'Stileron Q747 [5.0 inventory]' }),
+        // no item id: a name is never enough to zero a listing
+        ad({ id: 3, quality: 747, id_item: null, title: 'Stileron Q747 again' }),
+        // not held at all: stays unmatched
+        ad({ id: 4, quality: 681, title: 'Stileron Q681' }),
+        // no quality on the listing: nothing exact to go by
+        ad({ id: 5, quality: null, title: 'Stileron' }),
+      ],
+      [line({})],
+      [],
+      new Set([777]),
+      [hidden],
+    );
+    expect(r.add.map((a) => [a.listing.id, a.line.key])).toEqual([[1, 'm1:970:scu'], [2, 'm1:747:scu']]);
+    expect(r.unmatched.map((u) => u.id)).toEqual([3, 4, 5]);
+    // the tie made, the lens releases nothing of it: sold out
+    const feed = { id: 9, subject_uuid: 'm1', quality: 747, unit: 'scu', measure: 'scu', listing_location: null, min_stock: null, listing_price: null };
+    const [w] = feedWantedList(
+      [feed as never],
+      { exposed: [{ subjectUuid: 'm1', quality: 970, quantity: 3, unit: 'scu' }], trace: [] as never },
+      { chainOf: () => [], known: new Set() } as never,
+      { rounding: 'cut', locationOnly: false },
+    );
+    expect(w.raw).toBe(0);
+  });
+  it('a held line already fed elsewhere takes no second listing', async () => {
+    const { matchListings } = await import('@/lib/uex');
+    const r = matchListings(
+      [ad({ id: 2, quality: 747 })],
+      [],
+      [{ id: 60, listing_id: 99, subject_uuid: 'm1', quality: 747, unit: 'scu', auto: true }],
+      new Set([777]),
+      [line({ key: 'm1:747:scu', quality: 747 })],
+    );
+    expect(r.add).toEqual([]);
+    expect(r.unmatched.map((u) => u.id)).toEqual([2]);
+  });
 });
 
 describe('locations (v2)', () => {
