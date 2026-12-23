@@ -222,3 +222,13 @@ describe('earners: sold sets (070)', () => {
     ]);
   });
 });
+
+describe('sinceOf', () => {
+  it('month is the last 30 days, recent the logbook window, all has no start', async () => {
+    const { sinceOf } = await import('@/lib/insights');
+    const now = Date.UTC(2026, 11, 23);
+    expect(sinceOf('month', 90, now)).toBe(now - 30 * 86_400_000);
+    expect(sinceOf('recent', 90, now)).toBe(now - 90 * 86_400_000);
+    expect(sinceOf('all', 90, now)).toBeNull();
+  });
+});

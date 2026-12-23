@@ -28,6 +28,7 @@ import {
   refinedTotals,
   shareWords,
   sinceOf,
+  MONTH_DAYS,
   topSlices,
   type Slice,
 } from '@/lib/insights';
@@ -39,8 +40,11 @@ const int = (n: number): string => Math.round(n).toLocaleString('en-US');
 const qty = (n: number): string => n.toLocaleString('en-US', { maximumFractionDigits: 2 });
 const day = (iso: string): string => iso.slice(0, 10);
 
-type Period = 'recent' | 'all';
+type Period = 'month' | 'recent' | 'all';
+const periodWords = (p: Period) =>
+  p === 'all' ? 'yet' : `in the last ${p === 'month' ? MONTH_DAYS : LOGBOOK_DAYS} days`;
 const PERIODS = [
+  { value: 'month', label: `Last ${MONTH_DAYS} days` },
   { value: 'recent', label: `Last ${LOGBOOK_DAYS} days` },
   { value: 'all', label: 'All time' },
 ] as const;
@@ -525,7 +529,7 @@ export function OreTab() {
         <p className={styles.error}>{error.message}</p>
       ) : rows.length === 0 ? (
         <p className={styles.hint}>
-          No refinery order {period === 'recent' ? `in the last ${LOGBOOK_DAYS} days` : 'yet'} — orders arrive
+          No refinery order {periodWords(period)} — orders arrive
           from the desktop app&rsquo;s refinery scan.
         </p>
       ) : (
@@ -599,7 +603,7 @@ export function EarnersTab() {
         <p className={styles.error}>{error.message}</p>
       ) : rows.length === 0 ? (
         <p className={styles.hint}>
-          No trade {period === 'recent' ? `in the last ${LOGBOOK_DAYS} days` : 'yet'} —{' '}
+          No trade {periodWords(period)} —{' '}
           <NavLink to="/trade/log">the trade log</NavLink> is where they are recorded.
         </p>
       ) : (

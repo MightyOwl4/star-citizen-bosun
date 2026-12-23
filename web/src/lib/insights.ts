@@ -37,9 +37,13 @@ export function shareWords(value: number, total: number): string {
   return `${Math.round(pct)}%`;
 }
 
-/** The start of the logbook's window, as a timestamp; null = all time. */
-export function sinceOf(period: 'recent' | 'all', days: number, now: number = Date.now()): number | null {
-  return period === 'all' ? null : now - days * 86_400_000;
+/** the short window of the period switches */
+export const MONTH_DAYS = 30;
+
+/** The start of a period, as a timestamp; null = all time. 'recent' is
+ * the logbook's window (`days`), 'month' the last 30 days. */
+export function sinceOf(period: 'month' | 'recent' | 'all', days: number, now: number = Date.now()): number | null {
+  return period === 'all' ? null : now - (period === 'month' ? MONTH_DAYS : days) * 86_400_000;
 }
 
 // ---- refined material --------------------------------------------------
