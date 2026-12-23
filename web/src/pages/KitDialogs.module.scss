@@ -26,8 +26,28 @@
 
   display: flex;
   align-items: center;
+  // the row mixin spreads its children; a kit line reads left to right
+  justify-content: flex-start;
   gap: var(--space-2);
   cursor: default;
+}
+
+// the contents panel scrolls as ONE body — its lists never scroll on
+// their own, so no group grows a scrollbar of its own
+.contents {
+  min-height: 0;
+  overflow: hidden auto;
+
+  .tickList {
+    max-height: none;
+    overflow: visible;
+  }
+}
+
+// a long name wraps inside its line and never pushes the line wide
+.lineName {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .tick {
@@ -35,14 +55,22 @@
 }
 
 .railLine {
+  // indented, and narrower by as much: a full-width row with a margin
+  // overflowed the list and drew a horizontal scrollbar
+  width: calc(100% - var(--space-4));
   margin-left: var(--space-4);
   font-size: 0.85rem;
 }
 
 .tickLabel {
+  flex: none;
   color: var(--text-secondary);
   font-size: 0.78rem;
   min-width: 5.5rem;
+}
+
+.railLine .tickLabel {
+  min-width: calc(5.5rem - var(--space-4));
 }
 
 .railsNote {
@@ -95,4 +123,11 @@
   font: inherit;
   font-size: 0.78rem;
   cursor: pointer;
+}
+
+// the contents panel is wider than the house dialog: a line carries a
+// label, a name, quality, source and whereabouts (doubled selector so
+// it wins over the base dialog's width whatever the bundle order)
+.wide.wide {
+  width: min(640px, 96vw);
 }

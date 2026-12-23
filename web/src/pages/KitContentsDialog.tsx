@@ -41,7 +41,7 @@ export function KitContentsDialog({
         )}
       </span>
       <span className={kit.tickLabel}>{rail ? 'rail' : l.label}</span>
-      <span className={styles.rowName}>{l.name}</span>
+      <span className={`${styles.rowName} ${kit.lineName}`}>{l.name}</span>
       {l.quality !== null && <span className={styles.q}>q{l.quality}</span>}
       <span className={kit.src}>{l.source}</span>
       {l.where && (
@@ -73,7 +73,7 @@ export function KitContentsDialog({
 
   return (
     <div className={base.overlay} onClick={onClose}>
-      <div className={base.dialog} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+      <div className={`${base.dialog} ${kit.wide}`} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         <header className={base.head}>
           <h3 className={base.title}>“{name || '(unnamed kit)'}”</h3>
           <button className={base.close} title="close" onClick={onClose}>
@@ -86,9 +86,11 @@ export function KitContentsDialog({
           its place for every line, and tells you what it could not find.
         </p>
         {lines.length === 0 && <p className={styles.empty}>nothing listed — stow worn pieces here</p>}
-        {group('Armor')}
-        {group('Weapons')}
-        {group('Utility')}
+        <div className={kit.contents}>
+          {group('Armor')}
+          {group('Weapons')}
+          {group('Utility')}
+        </div>
       </div>
     </div>
   );
