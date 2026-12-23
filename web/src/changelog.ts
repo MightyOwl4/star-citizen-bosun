@@ -24,6 +24,20 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.0.3',
+    date: '2026-12-23',
+    sections: [
+      {
+        heading: 'Documentation',
+        items: [
+          'Bosun has a manual: docs.sc-bosun.space. Guides for each job you do, and a reference page for every screen and setting.',
+          'The footer has a Docs link.',
+          'Every screen has a help button in the top-right corner. Where a screen had none, it points at that screen\'s page in the docs; the help dialogs that already existed gain the same link.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.0.2',
     date: '2026-12-23',
     sections: [
