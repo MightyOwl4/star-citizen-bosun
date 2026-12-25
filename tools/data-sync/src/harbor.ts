@@ -19,9 +19,11 @@ export interface Pace {
   syncHours: number;
   /** hours between logbook prunes (056: history older than 90 days) */
   pruneHours: number;
+  /** seconds between reads of UEX's newest listings (072); 0 = the job is off */
+  feedSec: number;
 }
 
-export const DEFAULT_PACE: Pace = { watchMin: 10, watchRcMin: 5, uexMin: 60, syncHours: 3, pruneHours: 24 };
+export const DEFAULT_PACE: Pace = { watchMin: 10, watchRcMin: 5, uexMin: 60, syncHours: 3, pruneHours: 24, feedSec: 60 };
 
 const MIN = 60_000;
 const MAX_BACKOFF_MS = 60 * MIN;
@@ -39,6 +41,8 @@ export function paceFromEnv(env: Record<string, string | undefined>): Pace {
     uexMin: positive(env.HARBOR_UEX_MIN, DEFAULT_PACE.uexMin, 10, 1440),
     syncHours: positive(env.HARBOR_SYNC_HOURS, DEFAULT_PACE.syncHours, 1, 48),
     pruneHours: positive(env.HARBOR_PRUNE_HOURS, DEFAULT_PACE.pruneHours, 1, 168),
+    // 0 switches the job off; anything else below 30 s is nonsense
+    feedSec: env.HARBOR_FEED_SEC?.trim() === '0' ? 0 : positive(env.HARBOR_FEED_SEC, DEFAULT_PACE.feedSec, 30, 3600),
   };
 }
 
@@ -54,6 +58,17 @@ export function nextWatchDelayMs(pace: Pace, last: WatchResult | null, failures:
   }
   const close = last !== null && (last.rcOpen || last.candidate !== null);
   return (close ? Math.min(pace.watchRcMin, pace.watchMin) : pace.watchMin) * MIN;
+}
+
+/**
+ * When UEX's feed is read next (072). After failures it backs off,
+ * doubling up to a quarter of an hour: a UEX that is down is not
+ * asked every minute, and the monitor is back within 15 minutes of
+ * UEX being back.
+ */
+export function nextFeedDelayMs(pace: Pace, failures: number): number {
+  const base = pace.feedSec * 1000;
+  return failures > 0 ? Math.min(base * 2 ** (failures - 1), 15 * MIN) : base;
 }
 
 /** consecutive failed forum reads before the watch calls itself blind */

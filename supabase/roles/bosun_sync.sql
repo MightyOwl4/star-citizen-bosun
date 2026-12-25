@@ -124,3 +124,11 @@ grant execute on function logbook_prune (integer) to bosun_sync;
 -- The deletion log (00120): read only, for the hourly copy out of the
 -- database (docs/backup-runbook.md).
 grant select on table deletion_log to bosun_sync;
+
+-- 072: the UEX monitor's feed. The role writes the listings it read
+-- and runs the matcher; it has nothing on watches, hits or tiers —
+-- it cannot read what any player watches for.
+grant select, insert on table uex_feed_listings to bosun_sync;
+grant select, update on table uex_feed_state to bosun_sync;
+grant usage, select on sequence uex_feed_listings_seq_seq to bosun_sync;
+grant execute on function run_uex_watches () to bosun_sync;

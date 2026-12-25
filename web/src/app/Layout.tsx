@@ -13,6 +13,7 @@ import { MaintenanceBanner } from '@/components/MaintenanceBanner/MaintenanceBan
 import { PendingActions } from '@/components/PendingActions/PendingActions';
 import { PatchBanner } from '@/components/PatchBanner/PatchBanner';
 import { RestockBanner } from '@/components/RestockBanner/RestockBanner';
+import { UexMonitorBadge, UexMonitorNotifier } from './UexMonitorNotifier';
 import { PatchWatch } from '@/components/PatchWatch/PatchWatch';
 import { UpdateBanner } from '@/components/UpdateBanner/UpdateBanner';
 import { VersionSelector } from '@/components/VersionSelector/VersionSelector';
@@ -90,6 +91,7 @@ export function Layout() {
             <NavLink to="/trade" className={link} onClick={close}>
               <ScalesIcon size={20} />
               Trade
+              {session !== null && <UexMonitorBadge />}
             </NavLink>
             <NavLink to="/fleet" className={link} onClick={close}>
               <ShipIcon size={20} />
@@ -116,6 +118,7 @@ export function Layout() {
       <UpdateBanner />
       <PatchBanner />
       {session !== null && <RestockBanner />}
+      {session !== null && <UexMonitorNotifier />}
       <main className={styles.main}>
         <RouteBoundary>
           <Outlet />

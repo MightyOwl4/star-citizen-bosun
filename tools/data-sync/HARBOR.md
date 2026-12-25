@@ -9,6 +9,7 @@ scheduler cannot be trusted with (spec 052; the seed of 037's daemon).
 | uex poll | UEX's LIVE version, the second opinion | hourly |
 | data sync | the wiki game-data snapshot (`npm run sync -- --channel LIVE`) | every 3 h |
 | logbook prune | players' logbook history older than 90 days (056): `logbook_prune()` in batches until it answers 0 | daily |
+| uex feed | UEX's newest listings for the UEX monitor (072): one unfiltered read of `marketplace_listings`, the listings not seen before into `uex_feed_listings`, then `run_uex_watches()`. `HARBOR_FEED_SEC` sets the pace (30–3600), `0` switches the job off. After failures it backs off, doubling up to 15 min. One log line an hour. | every minute |
 | deletion log | the log of deletions (00120) copied beside the backups — its own timer, §9 | hourly |
 
 The GitHub workflows (`pu-version.yml`, `data-sync.yml`) keep their
@@ -109,6 +110,12 @@ nothing is typed or shown (run in `tools/data-sync`):
   delete old history and cannot read an event. Until it is re-run the
   daily prune fails with "permission denied" and says so after three
   days in a row; nothing else is affected.
+  The 072 grants ride the same re-run where migration 00128 could not
+  give them (it grants them itself when the role exists): insert and
+  select on `uex_feed_listings`, update on `uex_feed_state`, EXECUTE
+  on `run_uex_watches`. Nothing on watches, hits or tiers — the box
+  cannot read what any player watches for. Without them the feed job
+  fails with "permission denied" and says so after three reads.
 - `UEX_API_TOKEN` — the same token the workflows use. Optional.
 - `SENTRY_DSN` — the Bosun project's DSN; notices arrive with
   environment `daemon`. Optional (log only without it).

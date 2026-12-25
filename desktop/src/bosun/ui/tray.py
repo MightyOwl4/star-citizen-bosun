@@ -89,6 +89,9 @@ class Tray:
         menu.addAction(quit_item)
 
         self._menu = menu  # keep alive: QSystemTrayIcon doesn't own it
+        # a click on a notification does what its sender asked for, once
+        self._on_click: Callable[[], None] | None = None
+        self._tray.messageClicked.connect(self._clicked)
         self._tray.setContextMenu(menu)
         self.set_status("armed")
         self._tray.show()
@@ -97,9 +100,16 @@ class Tray:
         self._status_item.setText(status)
         self._tray.setToolTip(f"Bosun v{self._version} — {status}")
 
-    def notify(self, title: str, message: str) -> None:
+    def _clicked(self) -> None:
+        action, self._on_click = self._on_click, None
+        if action is not None:
+            action()
+
+    def notify(self, title: str, message: str,
+               on_click: Callable[[], None] | None = None) -> None:
         from PyQt6.QtWidgets import QSystemTrayIcon
 
+        self._on_click = on_click  # a later notice without one clears it
         self._tray.showMessage(title, message, QSystemTrayIcon.MessageIcon.Information)
 
     def hide(self) -> None:

@@ -67,6 +67,17 @@ class Logbook:
 
 
 @dataclass(frozen=True)
+class UexMonitor:
+    """Feature 072: a Windows notification when one of the player's
+    watches (made on the website) found a listing. Off until switched
+    on. `quiet_min`: the least time between two notifications — what
+    arrives meanwhile is said together when it is over."""
+
+    enabled: bool = False
+    quiet_min: int = 5
+
+
+@dataclass(frozen=True)
 class Config:
     supabase_url: str = ""
     supabase_key: str = ""
@@ -95,6 +106,7 @@ class Config:
     helper: Helper = field(default_factory=Helper)
     startup: Startup = field(default_factory=Startup)
     logbook: Logbook = field(default_factory=Logbook)
+    uex_monitor: UexMonitor = field(default_factory=UexMonitor)
     captures_keep: int = 200  # retained captures (feature 041); 0 keeps none
     # …and none older than this many days (F-37: a frame of the game shows
     # other players' names and chat); 0 = no age limit, the count alone
@@ -213,6 +225,7 @@ def load_config(path: Path | None = None) -> Config:
         helper=helper,
         startup=startup,
         logbook=logbook,
+        uex_monitor=_uex_monitor(data.get("uex_monitor")),
         captures_keep=max(0, int(captures.get("keep", 200))),
         captures_max_age_days=max(0, int(captures.get("max_age_days",
                                                       Config.captures_max_age_days))),
@@ -221,6 +234,15 @@ def load_config(path: Path | None = None) -> Config:
                            else bool(captures.get("evidence", False))),
         overlay_enabled=bool((data.get("overlay") or {}).get("enabled", False)),
     )
+
+
+def _uex_monitor(raw: object) -> UexMonitor:
+    um = raw if isinstance(raw, dict) else {}
+    try:
+        quiet = int(um.get("quiet_min", UexMonitor.quiet_min))
+    except (TypeError, ValueError):
+        quiet = UexMonitor.quiet_min
+    return UexMonitor(enabled=bool(um.get("enabled", False)), quiet_min=min(120, max(0, quiet)))
 
 
 # ---- the settings dialog's contract (feature 049) ----------------------
@@ -248,6 +270,8 @@ SETTINGS: dict[SettingKey, object] = {
     ("captures", "max_age_days"): Config.captures_max_age_days,
     ("captures", "evidence"): Config.captures_evidence,
     ("overlay", "enabled"): Config.overlay_enabled,
+    ("uex_monitor", "enabled"): UexMonitor.enabled,
+    ("uex_monitor", "quiet_min"): UexMonitor.quiet_min,
     ("logbook", "consent"): Logbook.consent,
     ("logbook", "location_balance"): Logbook.location_balance,
     ("logbook", "inventory_purchases"): Logbook.inventory_purchases,

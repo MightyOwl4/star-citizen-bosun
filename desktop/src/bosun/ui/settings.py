@@ -246,6 +246,25 @@ def show_settings_dialog(parent=None, path: Path | None = None, logbook=None) ->
     form.addRow(hint(
         "A troubleshooting readout over the game. The tray menu shows or hides it at any "
         "time, whatever is set here."))
+    # ---- UEX monitor (072) -------------------------------------------------
+    monitor_box = QGroupBox("UEX monitor")
+    form = QFormLayout(monitor_box)
+    right.addWidget(monitor_box)
+    check(form, "Notify me when a watch finds a listing", ("uex_monitor", "enabled"),
+          tip="a Windows notification from Bosun's tray icon; a click opens the tab")
+    quiet = QSpinBox()
+    quiet.setRange(0, 120)
+    quiet.setSuffix(" min")
+    quiet.setValue(int(values[("uex_monitor", "quiet_min")]))  # type: ignore[call-overload]
+    quiet.setToolTip("the least time between two notifications; what arrives meanwhile "
+                     "is said together afterwards")
+    form.addRow("Quiet period", quiet)
+    getters[("uex_monitor", "quiet_min")] = quiet.value
+    form.addRow(hint(
+        "Watches are made on the website: Trade → UEX monitor. Bosun reads what they "
+        "found once a minute and sends nothing. Windows shows no notification while Do "
+        "not disturb is on — it switches itself on for a full-screen game unless you "
+        "change that in Windows' own settings."))
     right.addStretch(1)
     outer.addStretch(1)
 

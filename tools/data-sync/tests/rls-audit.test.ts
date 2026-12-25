@@ -58,6 +58,7 @@ const AUTH_WRITE = new Set([
   'uex_accounts', // DELETE = forget the key; the relay writes it (service role) (00086)
   'uex_feeds', // lens line → UEX listing ties, own rows; wanted_* column-scoped (00086)
   'stash_sets', // named lists of Stash lines, own rows; name column-scoped (00099)
+  'uex_watches', // 072: saved filters over UEX's feed, own rows; count, pace and expiry held by a trigger (00128)
   'stash_set_pieces', // a set's lines, own rows via the composite FK to the set (00099)
   'fleet',
   'fleet_loadout', // per-port equipment, own rows via the parent ship (00045)
@@ -119,6 +120,12 @@ const SECDEF = new Set([
   'logbook_prune', // 90-day prune — no API role, bosun_sync by the role file (00104)
   'deletion_log_note', // writes one row of the deletion log, forgets rows past 60 days — no API role (00120)
   'deletion_log_account', // trigger: an account that goes is written down (00120)
+  'tier_claim', // 072: works an account's tier out and raises the flag — no API role, called by the two below (00128)
+  'claim_tier', // 072: the caller's own tier, by auth.uid() alone (00128)
+  'uex_watches_rules', // 072 trigger: watch count and pace by tier, expiry clamped (00128)
+  'uex_watch_collect', // 072: writes hits for given watches — no API role (00128)
+  'uex_watches_start', // 072 trigger: a new watch's place in the feed and its look-back (00128)
+  'run_uex_watches', // 072: the matcher's pass — no API role, bosun_sync by the role file (00128)
   'deletion_log_share', // trigger: a share link taken down is written down (00120)
   'deletion_log_replay', // after a restore: carries the exported log out again — the owner only (00120)
   'export_my_data', // the caller's own rows as one document, by account number, without keys (00121)
@@ -163,11 +170,12 @@ const COLUMN_GRANTS = new Set([
   'uex_feeds.location_note:UPDATE',
   'uex_feeds.min_stock:UPDATE', // v4: the owner's per-listing floor; the listing's own price for the value floor (00088)
   'uex_feeds.listing_price:UPDATE',
+  'uex_watch_hits.seen_at:UPDATE', // 072: a hit is marked seen by its owner, and nothing else about it changes (00128)
 ]);
 
 // tables whose UPDATE grant is column-scoped — they must NOT carry a
 // table-wide UPDATE (that is the hole 00078 closed)
-const COLUMN_ONLY_UPDATE = new Set(['users', 'orgs', 'org_members', 'org_pledges', 'lenses', 'lens_shares', 'uex_feeds', 'stash_sets']);
+const COLUMN_ONLY_UPDATE = new Set(['users', 'orgs', 'org_members', 'org_pledges', 'lenses', 'lens_shares', 'uex_feeds', 'stash_sets', 'uex_watch_hits']);
 
 describe('RLS audit', () => {
   it('every public table enforces row level security', async () => {
@@ -334,6 +342,7 @@ describe('RLS audit', () => {
       'logbook_clear', // Settings → Logbook → Delete (00104); logbook_prune is for no API role
       'logbook_place_seen', // the desktop app, after a confirmed capture (00105)
       'export_my_data', // Settings → Account → Download my data (00121)
+      'claim_tier', // Trade → UEX monitor: the caller's tier (00128); the matcher and tier_claim are for no API role
     ]);
     for (const f of r.rows) {
       expect(f.pinned, `${f.proname} must pin search_path`).toBe(true);

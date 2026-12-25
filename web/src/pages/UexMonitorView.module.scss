@@ -1,0 +1,247 @@
+@use '@/styles/mixins';
+
+.view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.headText {
+  flex: 1;
+  min-width: 0;
+}
+
+.lead {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  max-width: 72ch;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin-top: var(--space-1);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+
+  span[title] {
+    cursor: help;
+  }
+}
+
+.warn {
+  color: var(--warning);
+}
+
+.headActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.primaryBtn {
+  @include mixins.btn-primary;
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+}
+
+.ghostBtn {
+  @include mixins.btn-ghost;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.empty,
+.noHits {
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+}
+
+// ---- a watch ----------------------------------------------------------
+.watch,
+.watchOff {
+  @include mixins.panel;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.watchOff {
+  opacity: 0.7;
+}
+
+.watchHead {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+
+.watchName {
+  font-weight: 600;
+}
+
+.watchWhat,
+.watchMeta {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.watchMeta {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+
+.watchActions {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1);
+}
+
+.linkBtn,
+.dangerBtn {
+  @include mixins.section-label;
+
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  padding: 2px 6px;
+  text-decoration: none;
+
+  &:hover {
+    color: var(--accent);
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+}
+
+.dangerBtn:hover {
+  color: var(--danger);
+}
+
+.hits {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px dashed var(--border);
+}
+
+.hit {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+  font-size: 0.88rem;
+
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+.hitTitle {
+  color: var(--text-primary);
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  &:hover {
+    color: var(--accent);
+  }
+}
+
+.newTag {
+  @include mixins.section-label;
+
+  color: var(--accent);
+}
+
+.hitLine {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.hitMeta {
+  margin-inline-start: auto;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+// ---- the form ---------------------------------------------------------
+.dialog.dialog {
+  max-width: none;
+  width: min(860px, 92vw);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.field,
+.fieldWide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.fieldWide .input {
+  width: 100%;
+}
+
+.input {
+  @include mixins.control;
+
+  min-width: 0;
+}
+
+.fieldNote,
+.fieldError,
+.formNote {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.fieldError {
+  color: var(--danger);
+}
+
+.formActions {
+  display: flex;
+  gap: var(--space-2);
+}

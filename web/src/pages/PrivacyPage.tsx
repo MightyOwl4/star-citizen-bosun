@@ -97,6 +97,18 @@ export function PrivacyPage() {
           &ldquo;Forget&rdquo; on the UEX page removes the key.
         </li>
         <li>
+          <strong>The UEX monitor</strong> — a watch you save (Trade →
+          UEX monitor) and the listings it found are kept in your
+          account: a listing&rsquo;s title, quality, price and place,
+          for 48 hours, without the seller&rsquo;s name. Nobody else
+          can read them, and they need no UEX account. How many watches
+          you may keep is set by a tier: one number, worked out from
+          how long your account has existed, whether it holds
+          anything, and on how many days it changed or your desktop
+          app wrote to it. The tab shows it with its reasons; it is
+          used for nothing else.
+        </li>
+        <li>
           <strong>SCMDB</strong> — if you switch the link on, SCMDB
           sends your owned and favourite blueprint marks to your
           account through a personal address; nothing goes the other
@@ -159,7 +171,9 @@ export function PrivacyPage() {
         public listings of the UEX marketplace once a day and keeps
         them as UEX shows them, the seller&rsquo;s UEX username
         included. No page of Bosun shows those names and no account can
-        read them.
+        read them. For the UEX monitor Bosun reads UEX&rsquo;s newest
+        public listings every minute and keeps them for 48 hours,
+        this time without the seller&rsquo;s name.
       </p>
 
       <h2>What the operator can see</h2>

@@ -192,6 +192,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         shot_read = pyqtSignal(object)  # Shot
         shot_failed = pyqtSignal(str, int)  # message, stop
         toggle_collect = pyqtSignal()
+        monitor_notice = pyqtSignal(object)  # uexmonitor Notice (072)
 
     bridge = Bridge()
 
@@ -302,6 +303,8 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     # log is opened and no telemetry socket is tried.
     logbook: dict = {"service": None}
     overlay: dict = {}
+    # the UEX monitor (072): built only when its setting is on
+    monitor: dict = {"service": None, "busy": False}
 
     def logbook_client():
         tokens = get_valid_tokens(config.supabase_url, config.supabase_key)
@@ -358,7 +361,14 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         # waiting = what will still be sent (an import leaves old events
         # outside the 90 days unsent for good: they are not "waiting")
         waiting = len(logbook_store.unsent(conn, 500))
-        return overlay_ui.header(status, code, place, waiting), overlay_ui.lines(conn)
+        body = overlay_ui.lines(conn)
+        last = monitor["service"].last if monitor["service"] is not None else None
+        if last is not None:
+            # the last thing the UEX monitor said (072), under the captures
+            at, notice = last
+            body.append(overlay_ui.Line(at.strftime("%H:%M:%S"), "uex monitor", "local",
+                                        notice.body[:90]))
+        return overlay_ui.header(status, code, place, waiting), body
 
     def overlay_playing() -> bool:
         from bosun.ui import overlay as overlay_ui
@@ -1292,6 +1302,43 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         on_overlay=lambda on: event_overlay().set_visible(on),
         overlay_on=config.overlay_enabled,
     )
+    # ---- UEX monitor (072): one read a minute, one notification ------------
+    def monitor_tick() -> None:
+        if monitor["busy"]:  # a slow read: skip this minute
+            return
+        monitor["busy"] = True
+
+        def worker() -> None:
+            try:
+                notice = monitor["service"].poll()
+            except Exception as e:  # noqa: BLE001 — never take the app down
+                log.info("uex monitor: unexpected %s: %s", type(e).__name__, e)
+                notice = None
+            finally:
+                monitor["busy"] = False
+            if notice is not None:
+                bridge.monitor_notice.emit(notice)
+
+        threading.Thread(target=worker, daemon=True, name="bosun-uex-monitor").start()
+
+    def show_monitor_notice(notice) -> None:
+        import webbrowser
+
+        from bosun.uexmonitor import SITE_TAB
+
+        tray.notify(notice.title, notice.body[:200], on_click=lambda: webbrowser.open(SITE_TAB))
+
+    if config.uex_monitor.enabled:
+        from bosun.uexmonitor.service import Monitor
+
+        monitor["service"] = Monitor(logbook_client, quiet_s=config.uex_monitor.quiet_min * 60)
+        bridge.monitor_notice.connect(show_monitor_notice)
+        monitor_timer = QTimer(window)
+        monitor_timer.timeout.connect(monitor_tick)
+        monitor_timer.start(60_000)
+        QTimer.singleShot(5_000, monitor_tick)
+        log.info("uex monitor on — quiet period %d min", config.uex_monitor.quiet_min)
+
     # closing the window minimizes to the tray; Quit lives in its menu
     app.setQuitOnLastWindowClosed(False)
     window.show()
