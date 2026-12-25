@@ -24,6 +24,33 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.1.0',
+    date: '2026-12-25',
+    title: 'On watch',
+    sections: [
+      {
+        heading: 'UEX monitor',
+        items: [
+          'New tab: Trade → UEX monitor. A watch is a saved search over the newest listings on the UEX marketplace; Bosun tells you when a new listing answers it. You read it and deal on UEX.',
+          'Make a watch from a small form or by pasting the link of a search from UEX’s Marketplace page: a good or words in the title, a quality range, a highest price, a system, listings that sell or that want to buy.',
+          'Each watch is checked every 15, 30 or 60 minutes, as you choose. What it found in the last 48 hours is listed under it; a listing opens on UEX, and “Open in UEX” opens UEX’s own search with the watch’s filters.',
+          'A watch runs 7 days. Renew gives it 7 days from that moment; a lapsed watch stays in the list and can be started again.',
+          'While Bosun is open, a count beside Trade and one line under the header tell you about new finds. A browser notification can be switched on in the tab; it works only while a Bosun tab is open.',
+          'How many watches you may keep depends on a tier: 3 for every account, 10 for an account in use for four weeks, 20 and an immediate pace with the desktop app in regular use. The tab shows your tier and what the next one takes. A tier, once reached, stays.',
+          'No UEX account or key is needed.',
+        ],
+      },
+      {
+        heading: 'What Bosun newly reads and keeps',
+        items: [
+          'Bosun now reads the newest public listings of the UEX marketplace every minute and keeps them for 48 hours, without the seller’s name.',
+          'Your watches and what they found are kept in your account, visible to you alone. They are in the file “Download my data” gives you and go when you delete your account.',
+          'Your tier is one number kept with your account, worked out from how old the account is, whether it holds anything, and on how many days it changed or your desktop app wrote to it. It is used for the number of watches and nothing else. The Privacy page says all of this.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.0.5',
     date: '2026-12-25',
     sections: [
