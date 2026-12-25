@@ -1578,7 +1578,9 @@ export function UexControls({
           </label>
           {status && (
             <span
-              className={status.short > 0 ? styles.uexShort : styles.uexStatus}
+              className={
+                status.minStock !== null && status.stock < status.minStock ? styles.uexShort : styles.uexStatus
+              }
               title={
                 `${status.craftable} craftable from the reserved materials` +
                 (status.quality !== null ? ` at q${status.quality}` : '') +
@@ -1594,9 +1596,7 @@ export function UexControls({
                     : '')
               }
             >
-              {status.craftable} craftable
-              {status.quality !== null && ` q${status.quality}`} · {status.stock} in stock
-              {status.short > 0 && ` · craft ${status.short}`}
+              {status.stock} in stock
             </span>
           )}
         </>

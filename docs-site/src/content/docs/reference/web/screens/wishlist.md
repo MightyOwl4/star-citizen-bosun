@@ -28,7 +28,7 @@ All entries draw on the same stock. Higher entries claim their materials first. 
 - one line per ingredient with have and need at each quality;
 - **missing ≈ … aUEC**, or **fully stocked**; and **product ≈ … aUEC**;
 - **buying crafted beats buying mats**, when the missing materials cost more than the item's market price;
-- the **UEX** switch, and with it on a **min** field and a line such as **2 craftable q874 · 1 in stock**;
+- the **UEX** switch, and with it on a **min** field and the finished items in your Stash, such as **1 in stock** (hover it for how many the wish can craft, and at which quality);
 - **material priorities ▾**, to set which entry claims a material first within its section;
 - **⚒ Craft**.
 
