@@ -436,6 +436,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  flex-wrap: wrap;
 }
 
 .presetNewBtn {
@@ -450,6 +451,23 @@
 
   flex: 1;
   min-width: 0;
+
+  &[aria-invalid='true'] {
+    border-color: var(--danger);
+  }
+}
+
+// 071: under a name field — the count, or why the name was refused
+.presetNameNote,
+.presetNameError {
+  flex-basis: 100%;
+  font-size: 0.75rem;
+  font-family: var(--font-mono);
+  color: var(--text-secondary);
+}
+
+.presetNameError {
+  color: var(--danger);
 }
 
 .slots {

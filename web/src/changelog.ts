@@ -24,6 +24,36 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.0.4',
+    date: '2026-12-25',
+    sections: [
+      {
+        heading: 'Wishlist',
+        items: [
+          'A wish can carry a note: one short line under its header, such as "for my Guardian". A set has one note for all its pieces.',
+          'A wish can be marked as made for UEX with the new UEX switch in its footer. WHAT BOSUN SENDS TO UEX CHANGES for such a wish: the stock number of the listing fed by that item, at the exact quality the craft comes out at, now also counts the items the wish\'s reserved materials can make. Nothing changes for a wish whose switch is off, and it is off until you turn it on.',
+          'With the UEX switch on, a wish takes a minimum to keep in stock. When your Stash holds fewer finished items than that, a notice on every page says what to craft, summed over all your wishes.',
+          'The tabs have a "show UEX wishes" switch. Off hides the cards of those wishes; they keep reserving materials and feeding their listings.',
+          'A set folds: click its name. Sets start open, and a folded one stays folded.',
+          'A range preset now treats its minimum as a real limit. Material below it no longer counts as progress, except as a top-up that completes an ingredient while the whole mix still averages inside the range; the mix is then shown as one average.',
+          'The item\'s name and its preset on a wish open the blueprint with that preset loaded.',
+        ],
+      },
+      {
+        heading: 'Crafting',
+        items: [
+          'A preset\'s name is at most 30 characters. The field counts them, says why a name was refused and keeps what you typed, where a too long name used to be dropped without a word.',
+        ],
+      },
+      {
+        heading: 'Fleet',
+        items: [
+          'A ship\'s page lists its hydrogen and quantum fuel tank capacity.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.0.3',
     date: '2026-12-23',
     sections: [

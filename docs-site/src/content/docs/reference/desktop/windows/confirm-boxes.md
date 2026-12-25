@@ -15,6 +15,8 @@ When you end a box collection, Bosun reads all the shots together and shows the 
 
 **Location.** The kiosk does not name where it is, so the window does. With the logbook on, the place comes from it ("from the logbook"). Otherwise the last place you confirmed is filled in amber, "last used — check it is where you are". With no place, the field is red and **Confirm** is greyed until you pick one from the list.
 
+![The box scan review window: Location, one bold row per material and quality with before, scanned and difference, its boxes underneath, and the list of inventory the scan did not show](../../../../../assets/screenshots/desktop-box-scan-review.png)
+
 **The table** has one bold row per material and quality that was scanned:
 
 - **Before** is what your account holds there, **Scanned** is what the scan found, **Δ** is the difference. Without a connection, Before and Δ read "?".

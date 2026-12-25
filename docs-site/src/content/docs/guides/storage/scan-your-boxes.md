@@ -34,10 +34,22 @@ stays on top and does not take the keyboard from the game.
 Hover a box tile so the game shows its tooltip, then tap **Left Shift**,
 the default [snapshot key](/reference/desktop/settings/snapshot-key/).
 
+![The collecting window after fourteen shots: one line per box read, one red line for a shot that caught half a tooltip, and the tile counts per quality at the bottom](../../../../assets/screenshots/desktop-collecting-boxes.png)
+
 - A shutter click means the shot was taken.
 - A ping means the tooltip was read. The box appears as a line in the
   window, for example `IRON · q970 · 1 SCU · full`.
 - A buzz means no tooltip was read. Hover the tile again.
+
+A shot that was read only in part, or not at all, stays in the list as
+a red line that says what is missing.
+
+- With the built-in reading alone, take the shot again. The picture of
+  some materials behind the tooltip can confuse the reader, so move the
+  pointer a little on the tile first.
+- With the [vision helper](/reference/desktop/settings/vision-helper/)
+  on, the helper reads the same picture as well, and often fills in the
+  values the built-in reading missed.
 
 Go on to the next tile. The window counts the tiles you hovered against
 the labels on the grid, for example `q874: 1 of 4 tiles`.
@@ -61,6 +73,8 @@ scrolled, and counts that box twice.
 Press the chord again, or **Done — review & push**. The
 [review window](/reference/desktop/windows/confirm-boxes/) opens.
 **Cancel** in the collecting window discards the shots.
+
+![The box scan review window: Location, one bold row per material and quality with before, scanned and difference, its boxes underneath, and the list of inventory the scan did not show](../../../../assets/screenshots/desktop-box-scan-review.png)
 
 1. Check the **Location**. The kiosk does not name it. An amber location
    is the one you used last; **Confirm** waits until a location is

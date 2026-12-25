@@ -35,6 +35,8 @@ export function prefsFromRecord(rec: SettingsRecord): Preferences {
     uexMinListingAuec: num(rec.uexMinListingAuec),
     currentPatch: rec.currentPatch,
     recentLocations: rec.recentLocations,
+    wishlistShowUex: rec.wishlistShowUex === undefined ? undefined : rec.wishlistShowUex === 'true',
+    wishlistCollapsedSets: rec.wishlistCollapsedSets,
   });
 }
 
@@ -57,6 +59,8 @@ export function recordFromPrefs(prefs: Preferences, theme: ThemeId): SettingsRec
     uexMinListingAuec: String(prefs.uexMinListingAuec),
     currentPatch: prefs.currentPatch,
     recentLocations: prefs.recentLocations,
+    wishlistShowUex: String(prefs.wishlistShowUex),
+    wishlistCollapsedSets: prefs.wishlistCollapsedSets,
   };
 }
 

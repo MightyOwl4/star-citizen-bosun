@@ -21,6 +21,23 @@ function presetsChanged(
   void qc.invalidateQueries({ queryKey: queryKeys.wishlistPresets(userId) });
 }
 
+/** 071: a preset's name fits a card's head and a wish's chip. Said in
+ * the app; names saved longer before it stay until they are edited
+ * (the database's own cap is 80, 00078). */
+export const PRESET_NAME_MAX = 30;
+
+/** why a typed preset name cannot be saved, in words; null = fine */
+export function presetNameProblem(name: string): string | null {
+  const n = name.trim().length;
+  return n > PRESET_NAME_MAX ? `${PRESET_NAME_MAX} characters at most — this is ${n}` : null;
+}
+
+/** a refused save in words: the unique (item, name) rule, else the cause */
+export function presetSaveError(e: unknown): string {
+  const text = e instanceof Error ? e.message : String(e);
+  return /duplicate key|unique/i.test(text) ? 'another preset of this item has that name' : `not saved: ${text}`;
+}
+
 function unwrap<T>(result: { data: T | null; error: { message: string } | null }): T {
   if (result.error) throw new Error(result.error.message);
   if (result.data === null) throw new Error('empty response');

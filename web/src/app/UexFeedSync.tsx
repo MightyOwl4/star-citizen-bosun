@@ -26,6 +26,7 @@ import { useHoldings } from '@/lib/api/materials';
 import { useLensView } from '@/lib/api/lensView';
 import { useStashSets } from '@/lib/api/stashSets';
 import { useLensFeedWanted } from '@/app/useUexWanted';
+import { useUexWishes } from '@/app/useUexWishes';
 import {
   listingDrift,
   pushFeed,
@@ -101,6 +102,8 @@ function LensFeedSync({
   // 051: a stash lens may expose sets — subjects with a name of their own
   const { data: stashSets } = useStashSets();
   const { data: listings } = useOwnListings(matcher ? username : null);
+  // 071: what a UEX wish can craft is a line too, even with none held
+  const wishes = useUexWishes();
   const { data: holdings } = useHoldings();
   const addFeed = useAddFeed();
   const removeFeed = useRemoveFeed();
@@ -109,6 +112,7 @@ function LensFeedSync({
   // ---- the matcher: listings ↔ lines, on the UEX lens only ----------
   const match = useMemo(() => {
     if (!matcher || !view.ready || !listings || !materials || !items || !holdings) return null;
+    if (view.kind === 'items' && !wishes.ready) return null;
     const nameOf = new Map<string, string>();
     for (const m of materials) nameOf.set(m.uuid, m.name);
     for (const i of items) nameOf.set(i.uuid, i.name);
@@ -149,6 +153,23 @@ function LensFeedSync({
         uexItemId: itemIds?.get(subjectUuid) ?? null,
       });
     }
+    // 071: an item (or a Stash set) a UEX wish can craft, with none of
+    // it held or shown yet — its listing is tied like a held one (by
+    // the UEX item id and the exact quality) and fed the craftable count
+    if (view.kind === 'items') {
+      for (const c of wishes.report.lines) {
+        const key = lineKey(c.subjectUuid, c.quality, c.unit);
+        if (exposedKeys.has(key) || held.has(key)) continue;
+        held.set(key, {
+          key,
+          subjectUuid: c.subjectUuid,
+          quality: c.quality,
+          unit: c.unit,
+          name: nameOf.get(c.subjectUuid) ?? '',
+          uexItemId: itemIds?.get(c.subjectUuid) ?? null,
+        });
+      }
+    }
     // feeds of every lens count: a listing is fed once, anywhere
     const m = matchListings(listings, lines, allFeeds, new Set(itemIds?.values() ?? []), [...held.values()]);
     // v4: a fed listing whose price, title or place moved on UEX
@@ -160,7 +181,7 @@ function LensFeedSync({
       return patch ? [{ id: f.id, patch }] : [];
     });
     return { ...m, refresh };
-  }, [matcher, view.ready, listings, materials, items, itemIds, stashSets, exposure, allFeeds, holdings, view.kind]);
+  }, [matcher, view.ready, listings, materials, items, itemIds, stashSets, exposure, allFeeds, holdings, view.kind, wishes.ready, wishes.report]);
 
   const matchSig = useMemo(
     () =>

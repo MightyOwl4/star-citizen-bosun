@@ -22,6 +22,8 @@ describe('preferences', () => {
       uexMinListingAuec: 0,
       currentPatch: '',
       recentLocations: '',
+      wishlistShowUex: true,
+      wishlistCollapsedSets: '',
     });
   });
 
@@ -39,6 +41,8 @@ describe('preferences', () => {
       uexMinListingAuec: 1_000_000,
       currentPatch: '4.10',
       recentLocations: 'u1,u2',
+      wishlistShowUex: false,
+      wishlistCollapsedSets: 'g1,g2',
     });
     expect(loadPreferences()).toEqual({
       meaningfulRowsDefault: true,
@@ -53,6 +57,8 @@ describe('preferences', () => {
       uexMinListingAuec: 1_000_000,
       currentPatch: '4.10',
       recentLocations: 'u1,u2',
+      wishlistShowUex: false,
+      wishlistCollapsedSets: 'g1,g2',
     });
   });
 

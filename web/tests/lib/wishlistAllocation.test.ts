@@ -74,15 +74,15 @@ describe('slotSteps — the chevron ladder', () => {
   });
 
   it('percents decompose the mix: reservedAt slices per bracket (the Feyn case)', () => {
-    // ×58 needed at 906–1000; 20 q1000 + 21 q965 + 40 q880 held →
-    // reserve 20@1000 + 21@965 + 17@880 (dredged below range)
-    const def = slot({ subjectUuid: 'item-feyn', name: 'Feynmaline', unit: 'count', qtyPerUnit: 58, min: 906, max: 1000, stops: [906, 965, 1000] });
+    // ×58 needed at 874–1000; 20 q1000 + 21 q965 + 40 q880 held →
+    // reserve 20@1000 + 21@965 + 17@880 (off-stop, inside the range)
+    const def = slot({ subjectUuid: 'item-feyn', name: 'Feynmaline', unit: 'count', qtyPerUnit: 58, min: 874, max: 1000, stops: [874, 965, 1000] });
     const stock = [row('item-feyn', 880, 40), row('item-feyn', 965, 21), row('item-feyn', 1000, 20)];
     const [a] = allocateWishlist([entry({ slots: [def] })], stock);
     expect(a.slots[0].missing).toBe(0);
     expect(slotSteps(def, a.slots[0])).toEqual([
-      // 906's bracket is empty — the q880 dredge lives in the Σ, not here
-      { quality: 906, usable: 41, missing: 17, anchored: false, reservedAt: 0 },
+      // the q880 sits in 874's bracket without anchoring the stop
+      { quality: 874, usable: 58, missing: 0, anchored: false, reservedAt: 17 },
       { quality: 965, usable: 41, missing: 17, anchored: true, reservedAt: 21 },
       { quality: 1000, usable: 20, missing: 38, anchored: true, reservedAt: 20 },
     ]);
@@ -151,7 +151,7 @@ describe('dynamicStep — the fabricator-mix Σ chevron', () => {
   it('a full reservation reads coverage 1 despite float crumbs', () => {
     // 0.58 + 0.1 = 0.6799999… in floats; the field bug showed an amber
     // Σ wearing "100%" (Stileron 0.68 SCU, 2026-08-07)
-    const def = slot({ min: 972, max: 1000, qtyPerUnit: 0.68, stops: [972, 1000] });
+    const def = slot({ min: 874, max: 1000, qtyPerUnit: 0.68, stops: [874, 972, 1000] });
     const stock = [row(IRON, 947, 0.58), row(IRON, 874, 0.1)];
     const [a] = allocateWishlist([entry({ slots: [def] })], stock);
     const d = dynamicStep(def, a.slots[0])!;
@@ -203,9 +203,9 @@ describe('allocateWishlist — range claims', () => {
     expect(s.blendedQuality).toBe(Math.round(0.01 * 1000 + 0.99 * 907));
   });
 
-  it('the range is a goal, not a filter: below-range stock fills the mix', () => {
-    // the fabricator goes the extra mile (user call 2026-08-07) —
-    // null-quality loot still never pushes toward a range
+  it('the range min is a real filter: below-range stock is never counted', () => {
+    // user call 2026-12-24 (prod: q718 Taranite "stocked" a 925–1000
+    // wish) — null-quality loot still never pushes toward a range
     const stock = [row(IRON, 747, 10), row(IRON, null, 10), row(IRON, 907, 0.4)];
     const [a] = allocateWishlist(
       [entry({ slots: [slot({ min: 907, max: 1000 })] })],
@@ -214,10 +214,18 @@ describe('allocateWishlist — range claims', () => {
     const s = a.slots[0];
     expect(s.reserved).toEqual([
       { holdingId: expect.any(Number), quality: 907, qty: 0.4 },
-      { holdingId: expect.any(Number), quality: 747, qty: 0.6 },
     ]);
-    expect(s.missing).toBe(0);
-    expect(s.blendedQuality).toBe(Math.round(0.4 * 907 + 0.6 * 747));
+    expect(s.missing).toBe(0.6);
+    // with only below-range stock the wish holds nothing at all
+    const def = slot({ min: 925, max: 1000, stops: [853, 925, 1000] });
+    const low = [row(IRON, 718, 5)];
+    const [b] = allocateWishlist([entry({ slots: [def] })], low);
+    expect(b.slots[0].reserved).toEqual([]);
+    expect(b.slots[0].missing).toBe(1);
+    expect(dynamicStep(def, b.slots[0])).toBeNull();
+    expect(maxCraftable(entry({ slots: [def] }), low)).toBe(0);
+    // an explicit craft pick (036) is still the operator's to make
+    expect(maxCraftable(entry({ slots: [def] }), low, new Map([[0, 718]]))).toBe(1);
   });
 
   it('never reaches above the range max: a q970 Iron is not a 710–874 wish to lock', () => {
@@ -240,16 +248,45 @@ describe('allocateWishlist — range claims', () => {
     expect(b.slots[0].missing).toBe(0.64);
   });
 
-  it('50 q1000 + 8 q561 toward ×58 at 965–1000 crafts at Σq939', () => {
-    const def = slot({ subjectUuid: 'item-feyn', name: 'Feynmaline', unit: 'count', qtyPerUnit: 58, min: 965, max: 1000, stops: [965, 1000] });
-    const stock = [row('item-feyn', 1000, 50), row('item-feyn', 561, 8)];
-    const [a] = allocateWishlist([entry({ slots: [def] })], stock);
+  it('below-range stock tops a slot up only when the mix averages inside the range', () => {
+    // 50 q1000 + 8 q561 toward ×58 blends to Σq939 (user call
+    // 2026-12-24): fine for 906–1000, off for 965–1000
+    const feyn = (min: number) =>
+      slot({ subjectUuid: 'item-feyn', name: 'Feynmaline', unit: 'count', qtyPerUnit: 58, min, max: 1000, stops: [min, 1000] });
+    const stock = () => [row('item-feyn', 1000, 50), row('item-feyn', 561, 8)];
+    const wide = feyn(906);
+    const [a] = allocateWishlist([entry({ slots: [wide] })], stock());
     expect(a.slots[0].missing).toBe(0);
-    expect(dynamicStep(def, a.slots[0])).toEqual({
+    expect(dynamicStep(wide, a.slots[0])).toEqual({
       quality: 939, // (50·1000 + 8·561) / 58 = 939.4
       mix: [{ quality: 1000, qty: 50 }, { quality: 561, qty: 8 }],
       coverage: 1,
     });
+    const [b] = allocateWishlist([entry({ slots: [feyn(965)] })], stock());
+    expect(b.slots[0].reserved).toEqual([
+      { holdingId: expect.any(Number), quality: 1000, qty: 50 },
+    ]);
+    expect(b.slots[0].missing).toBe(8);
+  });
+
+  it('the top-up is all or nothing, and what it leaves stays in the pool', () => {
+    // too little below-range stock to complete the slot: none is held
+    const def = slot({ min: 907, max: 1000, qtyPerUnit: 1 });
+    const low = row(IRON, 880, 0.05);
+    const pool = makeStockPool([row(IRON, 1000, 0.9), low]);
+    const [a] = allocateWishlist([entry({ slots: [def] })], pool);
+    expect(a.slots[0].reserved).toEqual([
+      { holdingId: expect.any(Number), quality: 1000, qty: 0.9 },
+    ]);
+    expect(a.slots[0].missing).toBe(0.1);
+    expect(pool.remaining.get(low.id)).toBe(0.05);
+    // the best below-range stock goes first: q880 before q300
+    const stock = [row(IRON, 1000, 0.9), row(IRON, 300, 1), row(IRON, 880, 0.05)];
+    const [b] = allocateWishlist([entry({ slots: [def] })], stock);
+    expect(b.slots[0].reserved.map((r) => [r.quality, r.qty])).toEqual([
+      [1000, 0.9], [880, 0.05], [300, 0.05],
+    ]);
+    expect(b.slots[0].blendedQuality).toBe(959);
   });
 });
 

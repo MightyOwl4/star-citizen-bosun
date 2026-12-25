@@ -104,6 +104,10 @@ class Config:
     # Off by default (space, and nobody needs it but a debugging session);
     # `"captures": {"evidence": true}` or BOSUN_EVIDENCE=1 turns it on
     captures_evidence: bool = False
+    # the event overlay (ui/overlay.py) shown from the start. Off by default:
+    # it is a troubleshooting readout, and the tray menu still shows or
+    # hides it for the session either way
+    overlay_enabled: bool = False
 
 
 def config_path() -> Path:
@@ -215,6 +219,7 @@ def load_config(path: Path | None = None) -> Config:
         captures_evidence=(os.environ["BOSUN_EVIDENCE"] not in ("", "0", "false", "no")
                            if "BOSUN_EVIDENCE" in os.environ
                            else bool(captures.get("evidence", False))),
+        overlay_enabled=bool((data.get("overlay") or {}).get("enabled", False)),
     )
 
 
@@ -242,6 +247,7 @@ SETTINGS: dict[SettingKey, object] = {
     ("captures", "keep"): Config.captures_keep,
     ("captures", "max_age_days"): Config.captures_max_age_days,
     ("captures", "evidence"): Config.captures_evidence,
+    ("overlay", "enabled"): Config.overlay_enabled,
     ("logbook", "consent"): Logbook.consent,
     ("logbook", "location_balance"): Logbook.location_balance,
     ("logbook", "inventory_purchases"): Logbook.inventory_purchases,

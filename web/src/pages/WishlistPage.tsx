@@ -12,7 +12,11 @@ import { Link, Navigate, NavLink, useParams } from 'react-router';
 import { useArchiveWishlistEntry } from '@/lib/api/craftLog';
 import { CraftLogView } from './CraftLogView';
 import { useGameVersion } from '@/app/gameVersion';
+import { useSettings } from '@/app/settings';
+import { useUexWishes } from '@/app/useUexWishes';
 import { Loading } from '@/components/Loading/Loading';
+import { Switch } from '@/components/Switch/Switch';
+import type { UexWishStatus } from '@/lib/uexWishes';
 import { useCurrentBuild } from '@/lib/currentBuild';
 import {
   useBlueprints,
@@ -41,6 +45,7 @@ import {
   useRemoveSet,
   useRemoveWishlistEntry,
   useSetSetCount,
+  useSetSetMeta,
   useSetWishlistPositions,
   useTakeOutOfSet,
   useSetWishlistOffset,
@@ -76,6 +81,11 @@ import styles from './WishlistPage.module.scss';
 
 const TIER_LABEL = ['must have', 'desired', 'nice to have'] as const;
 const TABS = ['plan', 'log'] as const;
+/** 071: a wish's note is one short line (the database's cap, 00127) */
+const NOTE_MAX = 60;
+
+/** what a card or a set header writes of its 071 facts */
+type WishMeta = { note?: string | null; uex?: boolean; uex_min_stock?: number | null };
 
 interface ResolvedEntry {
   row: WishlistEntryRow;
@@ -171,6 +181,22 @@ export function WishlistPage() {
   const takeOut = useTakeOutOfSet();
   const setPositions = useSetWishlistPositions();
   const setSetCount = useSetSetCount();
+  const setSetMeta = useSetSetMeta();
+  // 071: wishes made for UEX — what they can craft, what is in stock
+  const uexWishes = useUexWishes().report;
+  const { prefs, setPref } = useSettings();
+  const showUex = prefs.wishlistShowUex;
+  const collapsedSets = useMemo(
+    () => new Set(prefs.wishlistCollapsedSets.split(',').filter(Boolean)),
+    [prefs.wishlistCollapsedSets],
+  );
+  const toggleSet = (group: string) => {
+    const next = new Set(collapsedSets);
+    if (!next.delete(group)) next.add(group);
+    // sets that are gone drop out of the memory as it is rewritten
+    const known = new Set((wishlist?.entries ?? []).map((e) => e.set_group));
+    setPref('wishlistCollapsedSets', [...next].filter((g) => known.has(g)).join(','));
+  };
 
   const book = useMemo(
     () => buildPriceBook(marketPrices, commodityPrices, estimates),
@@ -358,6 +384,17 @@ export function WishlistPage() {
       <NavLink to="/wishlist/log" className={({ isActive }) => (isActive ? styles.tabActive : styles.tab)}>
         Craft log
       </NavLink>
+      {tab === 'plan' && (
+        <span className={styles.tabAction}>
+          <Switch
+            checked={showUex}
+            onChange={(on) => setPref('wishlistShowUex', on)}
+            title="Show the wishes made for UEX. Off hides their cards only — they keep reserving materials, feeding their listings and warning."
+          >
+            show UEX wishes
+          </Switch>
+        </span>
+      )}
     </nav>
   );
 
@@ -398,8 +435,16 @@ export function WishlistPage() {
           against your stock and the cost of what&apos;s missing.
         </p>
       )}
-      {byTier.map((list, tier) =>
-        list.length === 0 ? null : (
+      {!showUex && resolved.some((r) => r.row.uex) && (
+        <p className={styles.hint}>
+          {resolved.filter((r) => r.row.uex).length} wishes made for UEX are hidden — “show UEX wishes” brings
+          them back. They still reserve materials and feed their listings.
+        </p>
+      )}
+      {byTier.map((tierAll, tier) => {
+        // 071: the UEX wishes can be put out of sight (cards only)
+        const list = showUex ? tierAll : tierAll.filter((r) => !r.row.uex);
+        return list.length === 0 ? null : (
           <section key={tier} className={styles.tierSection}>
             <header className={styles.tierHead}>
               <h2 className={styles.tierTitle}>{TIER_LABEL[tier]}</h2>
@@ -444,6 +489,8 @@ export function WishlistPage() {
                 statMap={statsByItem?.get(r.outputItemUuid)}
                 outputType={itemsByUuid.get(r.outputItemUuid)?.type ?? null}
                 onCraft={() => setCraftFor(r.row.id)}
+                onMeta={(patch) => update.mutate({ id: r.row.id, ...patch })}
+                uexStatus={uexWishes.byEntry.get(r.row.id)}
                 inSet={inSet}
                 onTakeOut={inSet ? () => takeOut.mutate(r.row.id) : null}
                 bpMissing={bpFlags !== undefined && bpFlags.get(r.row.blueprint_uuid)?.owned !== true}
@@ -475,6 +522,13 @@ export function WishlistPage() {
                     onCraft={() => setCraftSetFor(group)}
                     onBreakUp={() => breakUpSet.mutate(group)}
                     onRemove={() => setRemoveSetFor(group)}
+                    note={all.find((r) => r.row.note !== null)?.row.note ?? null}
+                    uex={all.some((r) => r.row.uex)}
+                    minStock={all.find((r) => r.row.uex_min_stock !== null)?.row.uex_min_stock ?? null}
+                    uexStatus={uexWishes.bySet.get(group)}
+                    onMeta={(patch) => setSetMeta.mutate({ setGroup: group, patch })}
+                    collapsed={collapsedSets.has(group)}
+                    onToggle={() => toggleSet(group)}
                   >
                     {f.entries.map((r, k) =>
                       card(
@@ -489,13 +543,13 @@ export function WishlistPage() {
               });
             })()}
           </section>
-        ),
-      )}
+        );
+      })}
 
       {(() => {
         // fulfilled wishes: closed entries reserve nothing and rest here
         const closed = (wishlist?.entries ?? []).filter(
-          (e) => e.count - e.crafted_count <= 0,
+          (e) => e.count - e.crafted_count <= 0 && (showUex || !e.uex),
         );
         if (closed.length === 0) return null;
         const nameOf = (bpUuid: string) =>
@@ -643,6 +697,13 @@ function SetBlock({
   onCraft,
   onBreakUp,
   onRemove,
+  note,
+  uex,
+  minStock,
+  uexStatus,
+  onMeta,
+  collapsed,
+  onToggle,
   children,
 }: {
   name: string;
@@ -661,8 +722,18 @@ function SetBlock({
   onCraft: () => void;
   onBreakUp: () => void;
   onRemove: () => void;
+  /** 071: ONE note, UEX switch and minimum for the whole set */
+  note: string | null;
+  uex: boolean;
+  minStock: number | null;
+  uexStatus: UexWishStatus | undefined;
+  onMeta: (patch: WishMeta) => void;
+  /** 071: the pieces are folded away (remembered) */
+  collapsed: boolean;
+  onToggle: () => void;
   children: ReactNode;
 }) {
+  const [noteEditing, setNoteEditing] = useState(false);
   // the set's quantity is THE quantity: the pieces' own counters are
   // off. Counts that differ (from before the header ruled) are
   // levelled by the first press
@@ -672,12 +743,26 @@ function SetBlock({
   return (
     <section className={styles.setBlock} aria-label={`set ${name}`}>
       <header className={styles.setHead}>
-        <span className={styles.setLabel}>
+        <button
+          className={styles.setLabel}
+          aria-expanded={!collapsed}
+          title={collapsed ? 'show the pieces' : 'fold the pieces away — remembered'}
+          onClick={onToggle}
+        >
+          <span className={styles.setFold} aria-hidden="true">
+            {collapsed ? '▸' : '▾'}
+          </span>
           Set{name ? ` · ${name}` : ''} · {total} piece{total === 1 ? '' : 's'}
           {here < total && ` · ${here} here`}
           {crafted > 0 && ` · ${crafted} crafted`}
-        </span>
+        </button>
         <span className={styles.setActions}>
+          {note === null && !noteEditing && (
+            <button className={styles.setAction} title="a short note on the set — why it is wished" onClick={() => setNoteEditing(true)}>
+              + note
+            </button>
+          )}
+          <UexControls on={uex} minStock={minStock} status={uexStatus} onMeta={onMeta} what="set" />
           <span className={styles.setCounter} aria-label="set quantity">
             <button
               className={styles.counterBtn}
@@ -727,7 +812,8 @@ function SetBlock({
           </button>
         </span>
       </header>
-      {children}
+      <NoteLine note={note} editing={noteEditing} onEditing={setNoteEditing} onSave={(n) => onMeta({ note: n })} />
+      {!collapsed && children}
     </section>
   );
 }
@@ -783,6 +869,8 @@ function EntryCard({
   statMap,
   outputType,
   onCraft,
+  onMeta,
+  uexStatus,
   bpMissing,
   inSet = false,
   onTakeOut = null,
@@ -809,6 +897,9 @@ function EntryCard({
   /** the output item's raw type — guns resolve their keys differently */
   outputType: string | null;
   onCraft: () => void;
+  /** 071: the wish's note, UEX switch and minimum (a set's are on its header) */
+  onMeta: (patch: WishMeta) => void;
+  uexStatus: UexWishStatus | undefined;
   /** the blueprint is not marked Owned — you cannot start this craft */
   bpMissing: boolean;
   /** a piece of a set (048): accent edge, and it can be taken out */
@@ -866,10 +957,18 @@ function EntryCard({
           }),
         );
 
+  const presetState = r.preset ? { presetId: r.preset.id } : undefined;
+  const [noteEditing, setNoteEditing] = useState(false);
   return (
     <article className={inSet ? `${styles.card} ${styles.cardInSet}` : styles.card}>
       <header className={styles.cardHead}>
-        <Link className={styles.cardName} to={`/crafting/${r.row.blueprint_uuid}`}>
+        {/* both links open the blueprint with THIS wish's preset loaded
+            (not the starred one) — the way back to what the wish targets */}
+        <Link
+          className={styles.cardName}
+          to={`/crafting/${r.row.blueprint_uuid}`}
+          state={presetState}
+        >
           {r.outputName}
         </Link>
         {bpMissing && (
@@ -880,10 +979,21 @@ function EntryCard({
             ⚠
           </span>
         )}
-        <span className={styles.presetChip}>
-          {r.preset ? r.preset.name : 'T3 baseline'}
-          {r.presetGone && <span className={styles.presetGone}> · linked preset gone</span>}
-        </span>
+        {r.preset ? (
+          <Link
+            className={`${styles.presetChip} ${styles.presetChipLink}`}
+            to={`/crafting/${r.row.blueprint_uuid}`}
+            state={presetState}
+            title="open this preset on the blueprint's page"
+          >
+            {r.preset.name}
+          </Link>
+        ) : (
+          <span className={styles.presetChip}>
+            T3 baseline
+            {r.presetGone && <span className={styles.presetGone}> · linked preset gone</span>}
+          </span>
+        )}
         <span
           className={inSet ? `${styles.counter} ${styles.counterOff}` : styles.counter}
           title={inSet ? 'a set is counted on its header — take the piece out to count it alone' : undefined}
@@ -934,6 +1044,15 @@ function EntryCard({
           <span className={styles.q}>q{alloc.productQuality}</span>
         )}
         <span className={styles.headControls}>
+          {!inSet && r.row.note === null && !noteEditing && (
+            <button
+              className={styles.ctl}
+              title="a short note on the wish — why it is here"
+              onClick={() => setNoteEditing(true)}
+            >
+              + note
+            </button>
+          )}
           <button className={styles.ctl} disabled={!onMoveUp} onClick={onMoveUp ?? undefined}>
             ↑
           </button>
@@ -969,6 +1088,14 @@ function EntryCard({
           </button>
         </span>
       </header>
+      {!inSet && (
+        <NoteLine
+          note={r.row.note}
+          editing={noteEditing}
+          onEditing={setNoteEditing}
+          onSave={(n) => onMeta({ note: n })}
+        />
+      )}
 
       <div className={styles.slots}>
         {alloc.slots.map((s) => {
@@ -1265,6 +1392,15 @@ function EntryCard({
             buying crafted beats buying mats
           </span>
         )}
+        {!inSet && (
+          <UexControls
+            on={r.row.uex}
+            minStock={r.row.uex_min_stock}
+            status={uexStatus}
+            onMeta={onMeta}
+            what="item"
+          />
+        )}
         {/* actuator: fixed label, only the chevron breathes; a second
             press (or the widget's ✕) closes */}
         <button
@@ -1324,5 +1460,144 @@ function EntryCard({
         </div>
       )}
     </article>
+  );
+}
+
+/**
+ * The one-line note of a wish or a set (071): notice styled, under the
+ * header's separator. A click edits it in place; emptied, it is gone.
+ */
+export function NoteLine({
+  note,
+  editing,
+  onEditing,
+  onSave,
+}: {
+  note: string | null;
+  editing: boolean;
+  onEditing: (on: boolean) => void;
+  onSave: (note: string | null) => void;
+}) {
+  const [text, setText] = useState(note ?? '');
+  useEffect(() => {
+    if (editing) setText(note ?? '');
+  }, [editing, note]);
+  if (!editing) {
+    return note === null ? null : (
+      <button className={styles.noteLine} title="edit the note" onClick={() => onEditing(true)}>
+        {note}
+      </button>
+    );
+  }
+  const commit = () => {
+    const next = text.trim().slice(0, NOTE_MAX) || null;
+    if (next !== note) onSave(next);
+    onEditing(false);
+  };
+  return (
+    <span className={styles.noteEdit}>
+      <input
+        className={styles.noteInput}
+        autoFocus
+        maxLength={NOTE_MAX}
+        placeholder="a short note — for my guardian, for trade on UEX…"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') commit();
+          if (e.key === 'Escape') onEditing(false);
+        }}
+      />
+      <span className={styles.noteCount}>
+        {text.length}/{NOTE_MAX}
+      </span>
+    </span>
+  );
+}
+
+/**
+ * A wish made for UEX (071): the switch, the minimum to keep in stock,
+ * and what stands behind it right now — how many the reserved
+ * materials can make (counted as available on the fed listing) and how
+ * many finished ones are in the Stash.
+ */
+export function UexControls({
+  on,
+  minStock,
+  status,
+  onMeta,
+  what,
+}: {
+  on: boolean;
+  minStock: number | null;
+  status: UexWishStatus | undefined;
+  onMeta: (patch: WishMeta) => void;
+  what: 'item' | 'set';
+}) {
+  const [text, setText] = useState(minStock === null ? '' : String(minStock));
+  // resync when the server value changes underneath
+  useEffect(() => setText(minStock === null ? '' : String(minStock)), [minStock]);
+  const commit = () => {
+    const n = Math.min(9999, Math.floor(Number(text)));
+    const next = text.trim() === '' || !Number.isFinite(n) || n <= 0 ? null : n;
+    setText(next === null ? '' : String(next));
+    if (next !== minStock) onMeta({ uex_min_stock: next });
+  };
+  const many = what === 'set' ? 'sets' : 'items';
+  return (
+    <span className={styles.uexBox}>
+      <Switch
+        checked={on}
+        onChange={(v) => onMeta({ uex: v })}
+        title={
+          `Made for sale on UEX: the ${many} the reserved materials can make count as available on the fed ` +
+          `listing of this ${what}, at the exact quality the craft comes out at.`
+        }
+      >
+        UEX
+      </Switch>
+      {on && (
+        <>
+          <label
+            className={styles.uexMin}
+            title={`Finished ${many} to keep in the Stash. Under it, a notice on every page reminds to craft. Empty = no minimum.`}
+          >
+            min
+            <input
+              className={styles.uexMinInput}
+              inputMode="numeric"
+              placeholder="—"
+              value={text}
+              onChange={(e) => setText(e.target.value.replace(/[^\d]/g, ''))}
+              onBlur={commit}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+              }}
+            />
+          </label>
+          {status && (
+            <span
+              className={status.short > 0 ? styles.uexShort : styles.uexStatus}
+              title={
+                `${status.craftable} craftable from the reserved materials` +
+                (status.quality !== null ? ` at q${status.quality}` : '') +
+                `; ${status.stock} finished in the Stash` +
+                (status.short > 0 ? ` — ${status.short} under the minimum of ${status.minStock}` : '') +
+                (what === 'set' && status.craftable > 0 && status.stashSet === null
+                  ? '. No Stash set lists these pieces at these qualities yet, so no listing is fed — a set craft makes one.'
+                  : what === 'set' && status.stashSet
+                    ? `. Added to the listing fed by the Stash set “${status.stashSet}”.`
+                    : '')
+              }
+            >
+              {status.craftable} craftable
+              {status.quality !== null && ` q${status.quality}`} · {status.stock} in stock
+              {status.short > 0 && ` · craft ${status.short}`}
+            </span>
+          )}
+        </>
+      )}
+    </span>
   );
 }

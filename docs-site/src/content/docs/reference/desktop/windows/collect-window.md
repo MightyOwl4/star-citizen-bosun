@@ -17,6 +17,8 @@ It stays on top of the game and never takes the keyboard. The game remains the w
 
 **The list** has one line per shot, for example `3 ✓ IRON · q970 · 1 SCU · full`. The sign after the number tells what the shot was:
 
+![The collecting window after fourteen shots: one line per box read, one red line for a shot that caught half a tooltip, and the tile counts per quality at the bottom](../../../../../assets/screenshots/desktop-collecting-boxes.png)
+
 - `✓` a box was read
 - `∅` an empty container; it is skipped and counted
 - `–` the tooltip of something that is not a box

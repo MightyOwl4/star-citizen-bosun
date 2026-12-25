@@ -9,6 +9,7 @@ import { useMemo } from 'react';
 import { useGameVersion } from '@/app/gameVersion';
 import { usePreferences } from '@/app/settings';
 import { useLocations } from '@/lib/api/crafting';
+import { useUexWishes } from '@/app/useUexWishes';
 import { useLensView } from '@/lib/api/lensView';
 import { useHoldings } from '@/lib/api/materials';
 import type { UexFeedRow } from '@/lib/api/uex';
@@ -28,7 +29,12 @@ export function useLensFeedWanted(
   const view = useLensView(lensId, versionId);
   const exposure = view.exposure;
   const places = useMemo(() => placeChainBuilder(locations ?? [], holdings ?? []), [locations, holdings]);
-  const ready = view.ready && !!holdings && !!locations && lensId !== null;
+  // 071: a stash lens's listings also count what a UEX wish can craft
+  // — and wait for that count, or a half-loaded page would push less
+  const wishes = useUexWishes();
+  const craftable = view.kind === 'items' ? wishes.report.extra : undefined;
+  const ready =
+    view.ready && !!holdings && !!locations && lensId !== null && (view.kind !== 'items' || wishes.ready);
   const wanted = useMemo(
     () =>
       ready
@@ -36,9 +42,10 @@ export function useLensFeedWanted(
             rounding: prefs.uexStockRounding,
             locationOnly: prefs.uexLocationOnly,
             minValueAuec: prefs.uexMinListingAuec,
+            craftable,
           })
         : null,
-    [ready, feeds, exposure, places, prefs.uexStockRounding, prefs.uexLocationOnly, prefs.uexMinListingAuec],
+    [ready, feeds, exposure, places, prefs.uexStockRounding, prefs.uexLocationOnly, prefs.uexMinListingAuec, craftable],
   );
   return { wanted, exposure, ready };
 }

@@ -46,6 +46,12 @@ export interface Preferences {
    * first, capped at 5. Every location picker records picks here and
    * leads its dropdown with them. Not shown in Settings. */
   recentLocations: string;
+  /** 071: the Wishlist shows the wishes made for UEX. Off hides
+   * their cards only — they keep reserving, feeding and warning. */
+  wishlistShowUex: boolean;
+  /** 071: the wishlist sets folded away, comma-joined set ids, capped
+   * at 60. Sets are open by default. Not shown in Settings. */
+  wishlistCollapsedSets: string;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -61,6 +67,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
   uexMinListingAuec: 0,
   currentPatch: '',
   recentLocations: '',
+  wishlistShowUex: true,
+  wishlistCollapsedSets: '',
 };
 
 // -20% / normal / +20% on the root font size; index.html's boot
@@ -131,6 +139,19 @@ export function sanitizePreferences(parsed: Partial<Preferences>): Preferences {
               .slice(0, 5)
               .join(',')
           : DEFAULT_PREFERENCES.recentLocations,
+      wishlistShowUex:
+        typeof parsed.wishlistShowUex === 'boolean'
+          ? parsed.wishlistShowUex
+          : DEFAULT_PREFERENCES.wishlistShowUex,
+      wishlistCollapsedSets:
+        typeof parsed.wishlistCollapsedSets === 'string'
+          ? parsed.wishlistCollapsedSets
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean)
+              .slice(0, 60)
+              .join(',')
+          : DEFAULT_PREFERENCES.wishlistCollapsedSets,
     };
 }
 

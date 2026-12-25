@@ -40,6 +40,8 @@ The [confirm window](/reference/desktop/windows/confirm-refinery/) opens
 on top of the game. It shows the **Station** and one row per yield:
 **Order**, **Material**, **Quality**, **Yield cSCU**.
 
+![The refinery confirm window on top of the game's refinery screen: the station, and one row per yield with its order, material, quality and yield; three yields of order 3 are amber, read with low confidence, and can be compared with the game screen behind](../../../../assets/screenshots/desktop-refinery-capture.png)
+
 - **Amber** is a low-confidence read. Check it against the game.
 - **Red** is invalid or missing. It must be fixed before the capture can
   be sent.
