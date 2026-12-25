@@ -1583,7 +1583,10 @@ export function UexControls({
                 `${status.craftable} craftable from the reserved materials` +
                 (status.quality !== null ? ` at q${status.quality}` : '') +
                 `; ${status.stock} finished in the Stash` +
-                (status.short > 0 ? ` — ${status.short} under the minimum of ${status.minStock}` : '') +
+                (status.minStock !== null && status.stock < status.minStock
+                  ? ` — under the minimum of ${status.minStock}` +
+                    (status.short > 0 ? `, craft ${status.short}` : ', and nothing can be crafted yet')
+                  : '') +
                 (what === 'set' && status.craftable > 0 && status.stashSet === null
                   ? '. No Stash set lists these pieces at these qualities yet, so no listing is fed — a set craft makes one.'
                   : what === 'set' && status.stashSet

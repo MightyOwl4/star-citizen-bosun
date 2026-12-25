@@ -108,7 +108,7 @@ describe('uexWishReport — single wishes', () => {
   });
 
   it('the minimum counts finished Stash units at the quality the wish crafts', () => {
-    const w = wishesOf([{ entry: entry({}), item: POD, over: { minStock: 3 } }], []);
+    const w = wishesOf([{ entry: entry({}), item: POD, over: { minStock: 3 } }], [row(IRON, 874, 9)]);
     const stash = {
       stock: [
         { subjectUuid: POD, quality: 874, quantity: 1 },
@@ -125,7 +125,7 @@ describe('uexWishReport — single wishes', () => {
     expect(uexWishReport(w, stash).shortfalls).toEqual([]);
   });
 
-  it('a range preset counts any quality it can produce; a fulfilled wish still warns', () => {
+  it('a range preset counts any quality it can produce; nothing craftable, nothing to remind of', () => {
     const ranged = entry({ slots: [slot({ min: 874, max: 1000 })] });
     const [w] = wishesOf([{ entry: ranged, item: POD, over: { minStock: 2 } }], []);
     const fulfilled: UexWish = { ...w, open: null };
@@ -136,7 +136,16 @@ describe('uexWishReport — single wishes', () => {
       ],
       standings: [],
     });
-    expect(r.byEntry.get(1)).toMatchObject({ craftable: 0, stock: 1, short: 1 });
+    expect(r.byEntry.get(1)).toMatchObject({ craftable: 0, stock: 1, short: 0 });
+    expect(r.shortfalls).toEqual([]);
+  });
+
+  it('the reminder asks for no more than can be crafted', () => {
+    // 3 under the minimum, materials for one
+    const w = wishesOf([{ entry: entry({}), item: POD, over: { minStock: 3 } }], [row(IRON, 874, 1.5)]);
+    const r = uexWishReport(w, NO_STASH);
+    expect(r.byEntry.get(1)).toMatchObject({ craftable: 1, stock: 0, short: 1 });
+    expect(r.shortfalls).toEqual([{ key: 'e1', name: POD, set: false, need: 1 }]);
   });
 });
 
@@ -172,7 +181,7 @@ describe('uexWishReport — sets', () => {
   });
 
   it('the minimum counts complete Stash sets, one notice line per set', () => {
-    const r = uexWishReport(pieces([], { minStock: 2 }), { stock: [], standings: [standing(1)] });
+    const r = uexWishReport(pieces([row(IRON, 874, 3), row(TIN, 874, 6)], { minStock: 2 }), { stock: [], standings: [standing(1)] });
     expect(r.bySet.get('g')).toMatchObject({ stock: 1, short: 1 });
     expect(r.shortfalls).toEqual([{ key: 'sg', name: 'Heavy armor', set: true, need: 1 }]);
     expect(shortfallText([...r.shortfalls, { key: 'e9', name: 'Argo Ore Pod', set: false, need: 2 }])).toBe(
