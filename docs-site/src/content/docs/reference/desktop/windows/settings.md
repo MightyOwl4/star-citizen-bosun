@@ -15,7 +15,7 @@ The Settings window, titled "Bosun settings", holds the options of the desktop a
 
 ![The Bosun settings window: Startup, Vision helper, Hotkeys & box scan and Captures on the left, Logbook on the right](../../../../../assets/screenshots/desktop-settings.png)
 
-The window has two columns. On the left are four groups, on the right the logbook.
+The window has two columns. On the left are four groups, on the right the logbook and the event overlay.
 
 **Startup**
 
@@ -52,6 +52,10 @@ The window has two columns. On the left are four groups, on the right the logboo
 - [Telemetry passphrase](/reference/desktop/settings/telemetry-passphrase/)
 - [Import past sessions](/reference/desktop/settings/import-past-sessions/)
 - [Clear local logbook](/reference/desktop/settings/clear-local-logbook/)
+
+**Event overlay**
+
+- [Show the event overlay when Bosun starts](/reference/desktop/settings/event-overlay/)
 
 Signing in is not here; it is in the main window. See [Sign in and out](/reference/desktop/settings/sign-in/).
 

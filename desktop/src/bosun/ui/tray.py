@@ -52,6 +52,7 @@ class Tray:
         version: str,
         on_quit: Callable[[], None],
         on_settings: Callable[[], None] | None = None,
+        overlay_on: bool = False,
         on_overlay: Callable[[bool], None] | None = None,
     ) -> None:
         from PyQt6.QtGui import QAction
@@ -80,6 +81,7 @@ class Tray:
         if on_overlay is not None:
             overlay_item = QAction("Event overlay", menu)
             overlay_item.setCheckable(True)
+            overlay_item.setChecked(overlay_on)  # before the signal is wired
             overlay_item.toggled.connect(lambda on: on_overlay(on))
             menu.addAction(overlay_item)
         quit_item = QAction("Quit", menu)

@@ -30,7 +30,7 @@ Other players' handles are never shown on it, because your screen may be recorde
 
 ## What you can do here
 
-- **Turn it on or off:** tray menu → **Event overlay**. It is off each time Bosun starts.
+- **Turn it on or off:** tray menu → **Event overlay**. It starts hidden unless [Show the event overlay when Bosun starts](/reference/desktop/settings/event-overlay/) is ticked in Settings.
 - **Check that the logbook follows you.** Arrive somewhere, buy something, and see the entry appear and turn green.
 - **See why something is not arriving.** Entries that stay yellow mean nothing is being sent; check that you are [signed in](/reference/desktop/settings/sign-in/).
 

@@ -1290,11 +1290,15 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         on_quit=app.quit,
         on_settings=lambda: (window.show(), window.raise_(), open_settings()),
         on_overlay=lambda on: event_overlay().set_visible(on),
+        overlay_on=config.overlay_enabled,
     )
     # closing the window minimizes to the tray; Quit lives in its menu
     app.setQuitOnLastWindowClosed(False)
     window.show()
     log.info("window up — armed on %s", config.hotkey)
+    if config.overlay_enabled:
+        # the Settings option: on from the start (the tray item is ticked)
+        QTimer.singleShot(0, lambda: event_overlay().set_visible(True))
     if age_question:
         QTimer.singleShot(300, ask_captures_age)
     if logbook_consent.must_ask(config.logbook.consent):

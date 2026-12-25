@@ -22,7 +22,7 @@ Bosun runs beside the game and stays out of its way. Its icon sits in the Window
 - "extractor: …", which says how screens are read and whether the optional Tesseract was found
 - **Show window** brings the main window back
 - **Settings…** opens the [Settings window](/reference/desktop/windows/settings/)
-- **Event overlay** shows or hides the [overlay](/reference/desktop/windows/overlay/)
+- **Event overlay** shows or hides the [overlay](/reference/desktop/windows/overlay/); ticked from the start when the [setting](/reference/desktop/settings/event-overlay/) is on
 - **Quit** closes Bosun
 
 **The notes.** Examples: "Bosun — pushed" with the number of orders and yield rows, "Bosun — boxes replaced", "Bosun — nothing captured" when the game was not the window in front, "Bosun — sign in required", "Bosun — scan failed".

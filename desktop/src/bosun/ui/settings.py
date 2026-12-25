@@ -236,6 +236,16 @@ def show_settings_dialog(parent=None, path: Path | None = None, logbook=None) ->
     from bosun.ui.logbook import add_logbook_group
 
     logbook_result = add_logbook_group(right, values, getters, hint, logbook, path)
+
+    # ---- event overlay -----------------------------------------------------
+    overlay_box = QGroupBox("Event overlay")
+    form = QFormLayout(overlay_box)
+    right.addWidget(overlay_box)
+    check(form, "Show the event overlay when Bosun starts", ("overlay", "enabled"),
+          tip="the readout of the last captures over the game's window")
+    form.addRow(hint(
+        "A troubleshooting readout over the game. The tray menu shows or hides it at any "
+        "time, whatever is set here."))
     right.addStretch(1)
     outer.addStretch(1)
 

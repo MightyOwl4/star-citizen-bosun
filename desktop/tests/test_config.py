@@ -173,3 +173,20 @@ def test_capture_age_and_collecting_idle_limits(tmp_path):
     path.write_text(json.dumps({"captures": {"max_age_days": -5}, "sweep": {"idle_s": -1}}))
     cfg = load_config(path)
     assert cfg.captures_max_age_days == 0 and cfg.sweep_idle_s == 0.0
+
+
+def test_event_overlay_is_off_until_the_setting_turns_it_on(tmp_path):
+    from bosun.config import apply_settings, read_settings
+
+    path = tmp_path / "config.json"
+    _write(path, [])
+    assert load_config(path).overlay_enabled is False
+    assert read_settings(path)[("overlay", "enabled")] is False
+
+    data = apply_settings(json.loads(path.read_text(encoding="utf-8")),
+                          {("overlay", "enabled"): True})
+    assert data["overlay"] == {"enabled": True}
+    path.write_text(json.dumps(data), encoding="utf-8")
+    assert load_config(path).overlay_enabled is True
+    # back to the default: the key leaves the file instead of being pinned
+    assert "overlay" not in apply_settings(data, {("overlay", "enabled"): False})
