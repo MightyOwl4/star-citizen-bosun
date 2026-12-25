@@ -24,6 +24,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.0.5',
+    date: '2026-12-25',
+    sections: [
+      {
+        heading: 'Wishlist',
+        items: [
+          'The restock notice asks only for what you can craft: what the minimum lacks, never more than the materials allow. With nothing craftable there is no notice.',
+          'A UEX wish shows only its stock beside the minimum. How many it can craft, and at which quality, is in the hover text.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.0.4',
     date: '2026-12-25',
     sections: [

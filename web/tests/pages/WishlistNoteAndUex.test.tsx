@@ -76,8 +76,10 @@ describe('UexControls', () => {
     expect(min.value).toBe('');
   });
 
-  it('says what stands behind the wish, and what to craft when under the minimum', () => {
+  it('shows the stock, with what stands behind the wish on hover', () => {
     render(<UexControls on minStock={3} status={status} onMeta={vi.fn()} what="item" />);
-    expect(screen.getByText(/2 craftable q874 · 1 in stock · craft 2/)).toBeTruthy();
+    // the line is the stock alone; the rest is one hover away
+    const line = screen.getByText('1 in stock');
+    expect(line.title).toMatch(/2 craftable.*q874.*under the minimum of 3, craft 2/);
   });
 });

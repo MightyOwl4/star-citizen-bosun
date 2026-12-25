@@ -96,7 +96,9 @@ export interface UexWishStatus {
   /** finished items (complete sets) in the Stash that count */
   stock: number;
   minStock: number | null;
-  /** how many the minimum lacks; 0 = fine or no minimum */
+  /** how many to craft NOW toward the minimum: what it lacks, capped
+   * by what can be crafted — a reminder nobody can act on is noise.
+   * 0 = fine, no minimum, or nothing craftable */
   short: number;
   /** sets only: the Stash set the craftable sets are added to, null
    * when no Stash set lists the pieces at the craft's qualities */
@@ -153,7 +155,8 @@ export function uexWishReport(wishes: readonly UexWish[], stash: StashView): Uex
     if (known) known.units += line.units;
     else lines.push({ ...line });
   };
-  const shortOf = (min: number | null, stock: number) => (min !== null && min > stock ? min - stock : 0);
+  const shortOf = (min: number | null, stock: number, craftable: number) =>
+    min !== null && min > stock ? Math.min(min - stock, craftable) : 0;
 
   // ---- single wishes ----------------------------------------------------
   for (const w of wishes) {
@@ -164,7 +167,7 @@ export function uexWishReport(wishes: readonly UexWish[], stash: StashView): Uex
         .filter((r) => r.subjectUuid === w.itemUuid && inWindow(r.quality, w.window))
         .reduce((n, r) => n + r.quantity, 0),
     );
-    const short = shortOf(w.minStock, stock);
+    const short = shortOf(w.minStock, stock, made.units);
     byEntry.set(w.entryId, { craftable: made.units, quality: made.quality, stock, minStock: w.minStock, short });
     if (made.units > 0) addLine({ subjectUuid: w.itemUuid, quality: made.quality, unit: 'count', units: made.units });
     if (short > 0) shortfalls.push({ key: `e${w.entryId}`, name: w.itemName, set: false, need: short });
@@ -199,7 +202,7 @@ export function uexWishReport(wishes: readonly UexWish[], stash: StashView): Uex
           open.every((p) => s.set.pieces.some((sp) => sp.itemUuid === p.itemUuid && inWindow(sp.quality, p.window))),
       )
       .reduce((n, s) => n + s.complete, 0);
-    const short = shortOf(minStock, stock);
+    const short = shortOf(minStock, stock, sets);
     const qualities = new Set(made.map((m) => m.quality));
     const status: UexWishStatus = {
       craftable: sets,

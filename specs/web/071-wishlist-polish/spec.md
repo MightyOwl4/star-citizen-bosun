@@ -72,10 +72,11 @@ together with what was collected on `dev` on 2026-12-24 (below).
   header says so. Piece listings get nothing from a set wish. For
   the minimum, a set's stock is its complete Stash sets; a single
   wish's stock is the spare units, the ones no complete set uses.
-- **A fulfilled wish still warns.** Fully crafted and sold again, a
-  wish under its minimum keeps its place in the notice ("+1" on the
-  Crafted line reopens it). An archived wish is gone and warns
-  nothing.
+- **The notice asks only for what can be crafted** (owner, 2026-12-25,
+  after 1.0.4): what the minimum lacks, capped by the craftable count.
+  With nothing craftable there is no notice — a low-stock warning is
+  a different thing, not wanted yet. So a fulfilled or archived wish
+  warns nothing.
 - **With "stock at the listing's place only" on,** craftable items
   are added all the same: they are made, not stored, and are at no
   place yet. The feed's note says how many were added.
