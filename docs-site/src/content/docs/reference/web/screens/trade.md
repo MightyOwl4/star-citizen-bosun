@@ -1,6 +1,6 @@
 ---
 title: "Trade"
-description: "Market prices, your trade log, your listings."
+description: "Market prices, your trade log, your listings, your UEX watches."
 sidebar:
   order: 13
 ---
@@ -13,7 +13,7 @@ Two questions: what is my stock worth, at the kiosk and on the player market; an
 
 ## The parts of the screen
 
-**Two tabs:** **Market** and **Log**. On the right of the tab row: **Sell…** and **Buy…**.
+**Three tabs:** **Market**, **Log** and **UEX monitor**. On the right of the tab row: **Sell…** and **Buy…**.
 
 ### Market
 
@@ -46,6 +46,43 @@ Under **Trade log**: every trade with its date, where it was made (**commodity k
 - A line above the list offers trades your logbook saw that are not recorded yet.
 - **Delete…** on a trade gives two choices: **Record only** removes the entry and leaves stock as it is; **+ roll back stock** also undoes its effect on your holdings, and is refused if that stock has since moved.
 
+### UEX monitor
+
+Your watches over the newest listings on the UEX marketplace. A watch is a saved search; Bosun tells you when a new listing answers it.
+
+- The line under the introduction shows your **tier**, how many watches it allows and how many you have. Hover it for what the next tier takes. It also says when UEX was last read, or **UEX is not answering**.
+- **+ New watch** opens the form. It is greyed out when you have as many watches as your tier allows.
+- **🔕 notify in this browser** switches on a browser notification for new finds. The browser asks its own permission question. It works only while a Bosun tab is open.
+
+**The form**
+
+- **Paste a UEX search link:** the link of a search on UEX's Marketplace page. Its search words, item, quality range, highest price, system and buy or sell are taken over. Other parts are named as not carried over. Links for services, rentals and swaps are refused.
+- **Good:** a material or an item. **Words in the title:** every word must be in the listing's title. One of the two is needed; words alone need three letters.
+- **Listings that:** **want to sell** or **want to buy**.
+- **Quality from / to:** a quality limit leaves out listings that state no quality.
+- **Price up to:** compared as the listing states it, in its own unit.
+- **System:** **any**, Stanton, Pyro or Nyx.
+- **Check:** how often the watch is checked: **every 15 min**, **every 30 min** (the default), **every 60 min**, or **immediate** at tier 3. One check gives one notification.
+- **Name:** optional, up to 40 characters.
+
+**A watch**
+
+- Its name or what it looks for, its pace, and the time it has left. A watch runs 7 days.
+- **Renew:** 7 days from now. **Pause:** stop watching; **Renew** starts it again.
+- **Open in UEX ↗:** UEX's own search with the watch's filters, newest first.
+- **Edit** keeps the time left. **Remove** deletes the watch and what it found.
+- Under it, what it found in the last 48 hours, at most 200 listings: title, quality, price and unit, place, and when it was found. A listing opens on UEX. The seller is shown there, not in Bosun.
+
+**Tiers**
+
+| Tier | Watches | Immediate pace | What it takes |
+|---|---|---|---|
+| 1 | 3 | no | an account |
+| 2 | 10 | no | an account 4 weeks old that holds something and changed in 2 of the last 4 weeks |
+| 3 | 20 | yes | the desktop app in use on at least 2 days a week for 4 weeks running |
+
+A tier, once reached, stays.
+
 ## What you can do here
 
 - **Record a sale:** **Sell…**. Choose **kiosk**, **uex** or **discord**, the **Peer** for a player trade, the place the goods leave **From**, then the quantity and price per line. **Sell all** fills in everything at that place; **bundle** records one price for the lot.
@@ -59,3 +96,4 @@ The **Trade** button on the Storage tabs opens the same dialog.
 - [Log a trade](/guides/trade/log-a-trade/)
 - [Read the market prices](/guides/trade/read-market-prices/)
 - [Keep your UEX listings in step](/guides/trade/keep-uex-in-step/)
+- [Watch UEX for goods](/guides/trade/watch-uex-for-goods/)

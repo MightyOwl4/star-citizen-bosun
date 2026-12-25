@@ -190,3 +190,30 @@ def test_event_overlay_is_off_until_the_setting_turns_it_on(tmp_path):
     assert load_config(path).overlay_enabled is True
     # back to the default: the key leaves the file instead of being pinned
     assert "overlay" not in apply_settings(data, {("overlay", "enabled"): False})
+
+
+def test_uex_monitor_is_off_until_switched_on_and_its_quiet_period_is_bounded(tmp_path):
+    from bosun.config import apply_settings, read_settings
+
+    path = tmp_path / "config.json"
+    _write(path, [])
+    cfg = load_config(path)
+    assert cfg.uex_monitor.enabled is False and cfg.uex_monitor.quiet_min == 5
+    assert read_settings(path)[("uex_monitor", "enabled")] is False
+
+    data = apply_settings(json.loads(path.read_text(encoding="utf-8")),
+                          {("uex_monitor", "enabled"): True, ("uex_monitor", "quiet_min"): 15})
+    assert data["uex_monitor"] == {"enabled": True, "quiet_min": 15}
+    path.write_text(json.dumps(data), encoding="utf-8")
+    cfg = load_config(path)
+    assert cfg.uex_monitor.enabled is True and cfg.uex_monitor.quiet_min == 15
+    # back to the defaults: the section leaves the file
+    assert "uex_monitor" not in apply_settings(
+        data, {("uex_monitor", "enabled"): False, ("uex_monitor", "quiet_min"): 5})
+    # a hand-edited file with nonsense falls back instead of failing the start
+    nonsense = (({"quiet_min": "soon"}, 5), ({"quiet_min": -3}, 0), ({"quiet_min": 9999}, 120))
+    for raw, want in nonsense:
+        path.write_text(json.dumps({**data, "uex_monitor": raw}), encoding="utf-8")
+        assert load_config(path).uex_monitor.quiet_min == want
+    path.write_text(json.dumps({**data, "uex_monitor": "yes"}), encoding="utf-8")
+    assert load_config(path).uex_monitor.enabled is False

@@ -171,6 +171,11 @@ export const queryKeys = {
   /** 045: the UEX account row (no key) and the lens → listing feeds */
   uexAccount: (userId: string) => ['uex', userId, 'account'] as const,
   uexFeeds: (userId: string) => ['uex', userId, 'feeds'] as const,
+  /** 072: the UEX monitor — watches, their hits, the tier, when the feed was read */
+  uexWatches: (userId: string) => ['uexMonitor', userId, 'watches'] as const,
+  uexWatchHits: (userId: string) => ['uexMonitor', userId, 'hits'] as const,
+  uexTier: (userId: string) => ['uexMonitor', userId, 'tier'] as const,
+  uexFeedState: ['uexMonitor', 'feedState'] as const,
   settings: (userId: string) => ['settings', userId] as const,
   /** 060: the saved time zone — its own row, read apart from the preferences */
   timezone: (userId: string) => ['settings-timezone', userId] as const,

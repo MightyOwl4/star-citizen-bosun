@@ -1,11 +1,12 @@
 /**
  * The harbor watch (052): `npm run harbor` — the long-running process
- * on the box. Four jobs on its own clock:
+ * on the box. Five jobs on its own clock:
  *
  *   patch watch   forum → patch_cycle / pu_versions   10 min (5 near a release)
  *   uex poll      UEX's LIVE version, second opinion  hourly
  *   data sync     the wiki snapshot (`npm run sync`)  every 3 h
  *   logbook prune history older than 90 days (056)    daily
+ *   uex feed      UEX's newest listings → the monitor  every minute (072)
  *
  * A job that fails logs, may report, and waits for its next turn; it
  * never takes the others down. Docker's `restart: always` is the
@@ -15,10 +16,12 @@ import { spawn } from 'node:child_process';
 import { makePool } from '../src/db.ts';
 import {
   BLIND_AFTER,
+  FAILING_AFTER,
   blindNotice,
   crashNotice,
   disagreeNotice,
   failingNotice,
+  nextFeedDelayMs,
   nextWatchDelayMs,
   paceFromEnv,
   watchNotices,
@@ -26,6 +29,7 @@ import {
 import { compareVersions } from '../src/patchwatch.ts';
 import { pollUexVersion, runPatchWatch, spectrumForum, type WatchResult } from '../src/patchwatch-run.ts';
 import { pruneLogbook } from '../src/logbook-prune.ts';
+import { knownListingIds, noteFeedFailure, runFeedTick } from '../src/uex-feed.ts';
 import { HEARTBEAT_MIN, makeReporter, sendHeartbeat } from '../src/report.ts';
 
 const pace = paceFromEnv(process.env);
@@ -100,6 +104,43 @@ async function uexTick(): Promise<void> {
     }
   }
   later(pace.uexMin * 60_000, uexTick);
+}
+
+// ---- uex feed (072) -------------------------------------------------
+// One read of UEX's newest listings for everybody; the database checks
+// the watches. What the box remembers is which listings it has seen —
+// seeded from the table, so a restart announces nothing twice.
+let feedKnown: Set<number> | null = null;
+let feedFailures = 0;
+let feedTicks = 0;
+let feedFresh = 0;
+let feedHits = 0;
+async function feedTick(): Promise<void> {
+  try {
+    feedKnown ??= await knownListingIds(pool);
+    const tick = await runFeedTick(pool, feedKnown, process.env.UEX_API_TOKEN);
+    if (feedFailures >= FAILING_AFTER) {
+      await reporter.say({ level: 'info', key: `feed-back:${Date.now()}`, message: 'uex feed can be read again' });
+    }
+    feedFailures = 0;
+    feedTicks += 1;
+    feedFresh += tick.fresh;
+    feedHits += tick.hits;
+    // one line an hour: a line a minute would bury the log
+    if (feedTicks % 60 === 0) {
+      log(`feed: ${feedTicks} reads, ${feedFresh} new listings and ${feedHits} hits in the last 60`);
+      feedFresh = 0;
+      feedHits = 0;
+    }
+  } catch (e) {
+    feedFailures += 1;
+    log(`feed failed (${feedFailures}): ${String(e).slice(0, 200)}`);
+    // the tab says "UEX is not answering"; a database that is down cannot be told
+    await noteFeedFailure(pool, e).catch(() => undefined);
+    const f = failingNotice('uex feed', feedFailures, e, new Date());
+    if (f) await reporter.say(f);
+  }
+  later(nextFeedDelayMs(pace, feedFailures), feedTick);
 }
 
 // ---- game-data sync -------------------------------------------------
@@ -205,7 +246,7 @@ process.on('SIGINT', () => void stop('SIGINT'));
 
 // which release this is, as the self-update stamps it (HARBOR_REV)
 const rev = process.env.HARBOR_REV?.trim() || null;
-log(`up${rev ? ` (${rev})` : ''} — watch ${pace.watchMin} min (${pace.watchRcMin} near a release), uex ${pace.uexMin} min, sync ${pace.syncHours} h, logbook prune ${pace.pruneHours} h` +
+log(`up${rev ? ` (${rev})` : ''} — watch ${pace.watchMin} min (${pace.watchRcMin} near a release), uex ${pace.uexMin} min, sync ${pace.syncHours} h, logbook prune ${pace.pruneHours} h, uex feed ${pace.feedSec ? `${pace.feedSec} s` : 'off'}` +
   `${process.env.SENTRY_DSN ? '' : ' · no SENTRY_DSN: notices go to the log only'}` +
   `${process.env.UEX_API_TOKEN ? '' : ' · no UEX_API_TOKEN: the second opinion is off'}`);
 // said on every start: a deploy shows as one event, a crash loop as many
@@ -222,3 +263,5 @@ later(30_000, uexTick);
 later(5 * 60_000, syncTick);
 // well clear of the first sync; then once a day
 later(20 * 60_000, pruneTick);
+// the UEX monitor's feed (072): its own minute, off with HARBOR_FEED_SEC=0
+if (pace.feedSec > 0) later(45_000, feedTick);

@@ -7,6 +7,7 @@ import {
   crashNotice,
   disagreeNotice,
   failingNotice,
+  nextFeedDelayMs,
   nextWatchDelayMs,
   paceFromEnv,
   watchNotices,
@@ -34,6 +35,12 @@ it('pace from the environment: nonsense falls back, never to zero', () => {
   expect(paceFromEnv({ HARBOR_WATCH_MIN: '0', HARBOR_UEX_MIN: 'soon', HARBOR_SYNC_HOURS: '-1' })).toEqual(DEFAULT_PACE);
   expect(DEFAULT_PACE.pruneHours).toBe(24);
   expect(paceFromEnv({ HARBOR_PRUNE_HOURS: '6' }).pruneHours).toBe(6);
+  // 072: the feed is read every minute; 0 switches the job off, nonsense falls back
+  expect(DEFAULT_PACE.feedSec).toBe(60);
+  expect(paceFromEnv({ HARBOR_FEED_SEC: '0' }).feedSec).toBe(0);
+  expect(paceFromEnv({ HARBOR_FEED_SEC: '120' }).feedSec).toBe(120);
+  expect(paceFromEnv({ HARBOR_FEED_SEC: '5' }).feedSec).toBe(60);
+  expect([0, 1, 2, 3, 5, 9].map((f) => nextFeedDelayMs(DEFAULT_PACE, f) / 1000)).toEqual([60, 60, 120, 240, 900, 900]);
   expect(paceFromEnv({ HARBOR_PRUNE_HOURS: '0' }).pruneHours).toBe(24);
 });
 

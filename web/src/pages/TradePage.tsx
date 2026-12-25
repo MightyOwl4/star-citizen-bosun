@@ -10,6 +10,7 @@ import { useGameVersion } from '@/app/gameVersion';
 import { usePreferences } from '@/app/settings';
 import { ApertureIcon } from '@/components/Icons/Icons';
 import { UexMark } from '@/components/UexMark/UexMark';
+import { UexMonitorBadge } from '@/app/UexMonitorNotifier';
 import { useLensFeedWanted } from '@/app/useUexWanted';
 import {
   forcePushMemoKey,
@@ -46,9 +47,10 @@ import { TradeDialog } from './TradeDialog';
 import { TradeLogView } from './TradeLogView';
 import { TradeMarketView } from './TradeMarketView';
 import { UexFeedsDialog } from './UexFeedsDialog';
+import { UexMonitorView, type WatchGood } from './UexMonitorView';
 import styles from './TradePage.module.scss';
 
-const TABS = ['market', 'log'] as const;
+const TABS = ['market', 'log', 'monitor'] as const;
 type Tab = (typeof TABS)[number];
 
 export function TradePage() {
@@ -215,6 +217,17 @@ export function TradePage() {
     [commodityRows],
   );
 
+  // 072: what a watch can name — every good of this build UEX knows by an item id
+  const watchGoods = useMemo((): WatchGood[] => {
+    if (!uexItemIds) return [];
+    const out: WatchGood[] = [];
+    for (const g of [...materials, ...items]) {
+      const uexItemId = uexItemIds.get(g.uuid);
+      if (uexItemId !== undefined) out.push({ uuid: g.uuid, name: g.name, uexItemId });
+    }
+    return out;
+  }, [materials, items, uexItemIds]);
+
   if (!TABS.includes(tabParam as Tab)) {
     return <Navigate to="/trade/market" replace />;
   }
@@ -229,6 +242,15 @@ export function TradePage() {
       <nav className={styles.tabs}>
         <TradeTab to="/trade/market" label="Market" />
         <TradeTab to="/trade/log" label="Log" />
+        <TradeTab
+          to="/trade/monitor"
+          label={
+            <>
+              UEX monitor
+              <UexMonitorBadge />
+            </>
+          }
+        />
         <span className={styles.tabAction}>
           {isUexLens && (
             <>
@@ -330,6 +352,8 @@ export function TradePage() {
           }
         />
       )}
+      {tab === 'monitor' && <UexMonitorView goods={watchGoods} />}
+
       {tab === 'log' && (
         <TradeLogView
           materialsByUuid={materialsByUuid}
