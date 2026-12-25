@@ -14,13 +14,17 @@
  * stock always carries a quality since 00032; null-quality rows are
  * item-kind loot and count as the target for precise claims — the
  * craft-consumption rule — but can never push toward a range goal).
- * Range claims consume specified quality UP TO THE RANGE MAX, best
- * first — the range is the goal, not a filter: the fabricator goes
- * the extra mile and dredges below-range stock to fulfill (user call
- * 2026-08-07: 50 q1000 + 8 q561 must craft, averaging q939). Stock
+ * Range claims consume specified quality INSIDE THE RANGE only, best
+ * first — both ends are real boundaries. Stock BELOW the min counts
+ * only as a top-up that completes the slot while the whole mix still
+ * averages inside the range (user call 2026-12-24, narrowing the
+ * 2026-08-07 "dredge to fulfill" rule: 50 q1000 + 8 q561 is a fine
+ * Σq939 for a 906–1000 wish, but a 972–1000 wish shown as stocked by
+ * a q330 pile is noise; otherwise the wish stays missing). Stock
  * ABOVE the max is never touched (user call 2026-11-21: a q970 Iron
  * is a flex a 710–874 wish has no business locking; the explicit
- * boundary is the ceiling). Slot outcomes use the real
+ * boundary is the ceiling). An operator's craft pick (036) is the one
+ * way to spend an out-of-range quality. Slot outcomes use the real
  * fabricator model — the quantity-weighted blend of the mix; missing
  * units count at the goal quality (that is what you would buy).
  */
@@ -316,11 +320,15 @@ export function allocateWishlist(
             // materials always carry one, so no null-loot rule here
             rows.filter((r) => r.quality === pick)
           : isRange(slot)
-            ? // the range is the GOAL, not a filter — best-first over all
-              // specified stock up to the max (above it is over-spec the
-              // wish must not hold); the blend reports what the mix yields
+            ? // the range is a FILTER at both ends — best-first over the
+              // specified stock inside it (above the max is over-spec the
+              // wish must not hold; below the min only joins through the
+              // dredge after this pass); the blend reports what the mix
+              // yields
               rows
-                .filter((r) => r.quality !== null && r.quality <= slot.max)
+                .filter(
+                  (r) => r.quality !== null && r.quality >= slot.min && r.quality <= slot.max,
+                )
                 .sort((a, b) => b.quality! - a.quality!)
             : // precise: exact quality; null-quality (item loot) counts as
               // the target, consumed after specified stock
@@ -337,6 +345,33 @@ export function allocateWishlist(
         remaining.set(r.id, round3(avail - take));
         reserved.push({ holdingId: r.id, quality: r.quality ?? slot.min, qty: take });
         need = round3(need - take);
+      }
+      // the dredge: below-range stock may top a ranged slot up ONLY
+      // when it completes the slot and the whole mix still averages
+      // inside the range — all or nothing, best-first (the highest
+      // below-range stock gives the best average, so if this fill
+      // misses the floor no other does)
+      if (need > 0 && pick === undefined && isRange(slot) && reserved.length > 0) {
+        const below = rows
+          .filter((r) => r.quality !== null && r.quality < slot.min)
+          .sort((a, b) => b.quality! - a.quality!);
+        const extra: Reservation[] = [];
+        let left = need;
+        for (const r of below) {
+          if (left <= 0) break;
+          const avail = remaining.get(r.id) ?? 0;
+          if (avail <= 0) continue;
+          const take = round3(Math.min(avail, left));
+          extra.push({ holdingId: r.id, quality: r.quality!, qty: take });
+          left = round3(left - take);
+        }
+        if (left <= 0 && blend([...reserved, ...extra], 0, slot.max, required) >= slot.min) {
+          for (const x of extra) {
+            remaining.set(x.holdingId, round3((remaining.get(x.holdingId) ?? 0) - x.qty));
+            reserved.push(x);
+          }
+          need = 0;
+        }
       }
       const missing = Math.max(0, need);
       const target = slot.max;

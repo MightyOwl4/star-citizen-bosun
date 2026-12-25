@@ -31,6 +31,9 @@ import { WishlistSetDialog, type SetPieceRow } from './WishlistSetDialog';
 import { PresetDeleteDialog } from './PresetDeleteDialog';
 import { OrgWishlistAddButton } from './OrgWishlistAdd';
 import {
+  presetNameProblem,
+  presetSaveError,
+  PRESET_NAME_MAX,
   useCraftPresets,
   useDeletePreset,
   useRenamePreset,
@@ -347,6 +350,15 @@ export function CraftingDetailPage() {
       setLinkedId(null);
       return;
     }
+    // arriving from a WISH loads the preset that wish targets, linked —
+    // it beats the starred one (the wishlist's way back to its preset)
+    const wished = presets.find(
+      (p) => p.id === (location.state as { presetId?: number } | null)?.presetId,
+    );
+    if (wished) {
+      applyPreset(wished);
+      return;
+    }
     const def = presets.find((p) => p.is_default);
     if (def) {
       applyPreset(def); // the starred preset auto-loads AND arrives linked
@@ -420,12 +432,25 @@ export function CraftingDetailPage() {
   // rename-in-place on a card (never touches values)
   const [renamingId, setRenamingId] = useState<number | null>(null);
   const [renameText, setRenameText] = useState('');
-  const commitRename = () => {
-    const name = renameText.trim();
-    if (name && output && renamingId !== null) {
-      renamePreset.mutate({ itemUuid: output.uuid, presetId: renamingId, name });
-    }
+  // 071: a refused name (too long, already taken) keeps the field open
+  // with the reason — what was typed is never thrown away
+  const [renameError, setRenameError] = useState<string | null>(null);
+  const stopRename = () => {
     setRenamingId(null);
+    setRenameError(null);
+  };
+  const commitRename = async () => {
+    const name = renameText.trim();
+    const current = presets.find((p) => p.id === renamingId)?.name;
+    if (!name || !output || renamingId === null || name === current) return stopRename();
+    const problem = presetNameProblem(name);
+    if (problem) return setRenameError(problem);
+    try {
+      await renamePreset.mutateAsync({ itemUuid: output.uuid, presetId: renamingId, name });
+      stopRename();
+    } catch (e) {
+      setRenameError(presetSaveError(e));
+    }
   };
 
   // back to square one: T3 baselines, precise mode, no linked preset
@@ -442,12 +467,21 @@ export function CraftingDetailPage() {
   // linked card's "Save as new…")
   const [naming, setNaming] = useState(false);
   const [newName, setNewName] = useState('');
-  const saveAsNew = () => {
-    const name = newName.trim();
-    if (!name) return;
-    void persist(undefined, name);
+  const [newNameError, setNewNameError] = useState<string | null>(null);
+  const stopNaming = () => {
     setNaming(false);
     setNewName('');
+    setNewNameError(null);
+  };
+  const saveAsNew = async () => {
+    const name = newName.trim();
+    if (!name || presetNameProblem(name)) return;
+    try {
+      await persist(undefined, name);
+      stopNaming();
+    } catch (e) {
+      setNewNameError(presetSaveError(e));
+    }
   };
 
   const blacklistSet = useMemo(() => new Set(blacklist), [blacklist]);
@@ -1048,11 +1082,15 @@ export function CraftingDetailPage() {
                     className={styles.presetInput}
                     autoFocus
                     value={renameText}
-                    onChange={(e) => setRenameText(e.target.value)}
-                    onBlur={commitRename}
+                    aria-invalid={(renameError ?? presetNameProblem(renameText)) !== null}
+                    onChange={(e) => {
+                      setRenameText(e.target.value);
+                      setRenameError(null);
+                    }}
+                    onBlur={() => void commitRename()}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter') commitRename();
-                      if (e.key === 'Escape') setRenamingId(null);
+                      if (e.key === 'Enter') void commitRename();
+                      if (e.key === 'Escape') stopRename();
                     }}
                   />
                 ) : (
@@ -1084,6 +1122,7 @@ export function CraftingDetailPage() {
                   ★
                 </button>
               </div>
+              {renamingId === p.id && <PresetNameNote text={renameText} error={renameError} />}
               <div className={styles.presetAvg}>
                 <span className={styles.presetAvgValue}>
                   {headline ? headline.value : avg ? formatQualityRange(avg) : '—'}
@@ -1223,22 +1262,27 @@ export function CraftingDetailPage() {
                 autoFocus
                 placeholder="preset name…"
                 value={newName}
-                onChange={(e) => setNewName(e.target.value)}
+                aria-invalid={(newNameError ?? presetNameProblem(newName)) !== null}
+                onChange={(e) => {
+                  setNewName(e.target.value);
+                  setNewNameError(null);
+                }}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') saveAsNew();
-                  if (e.key === 'Escape') setNaming(false);
+                  if (e.key === 'Enter') void saveAsNew();
+                  if (e.key === 'Escape') stopNaming();
                 }}
               />
               <button
                 className={styles.presetBtn}
-                disabled={newName.trim() === '' || savePreset.isPending}
-                onClick={saveAsNew}
+                disabled={newName.trim() === '' || presetNameProblem(newName) !== null || savePreset.isPending}
+                onClick={() => void saveAsNew()}
               >
                 Save
               </button>
-              <button className={styles.presetDelete} onClick={() => setNaming(false)}>
+              <button className={styles.presetDelete} onClick={stopNaming}>
                 ✕
               </button>
+              <PresetNameNote text={newName} error={newNameError} />
             </>
           ) : (
             <button className={styles.presetNewBtn} onClick={() => setNaming(true)}>
@@ -1564,5 +1608,16 @@ function WeaponStats({
         </div>
       )}
     </section>
+  );
+}
+
+/** the line under a preset-name field (071): how much of the limit is
+ * used, or why the name was not taken */
+function PresetNameNote({ text, error }: { text: string; error: string | null }) {
+  const problem = error ?? presetNameProblem(text);
+  return (
+    <span className={problem ? styles.presetNameError : styles.presetNameNote} role={problem ? 'alert' : undefined}>
+      {problem ?? `${text.trim().length}/${PRESET_NAME_MAX}`}
+    </span>
   );
 }

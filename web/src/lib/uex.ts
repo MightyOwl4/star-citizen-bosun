@@ -399,7 +399,9 @@ export function placeChainBuilder(
   };
 }
 
-const wantedLineKey = (subject: string, quality: number | null, unit: string) =>
+/** a feed's line: subject, exact quality, unit — the key every wanted
+ * computation (and 071's craftable extras) agrees on */
+export const wantedLineKey = (subject: string, quality: number | null, unit: string) =>
   `${subject}:${quality ?? 'x'}:${unit}`;
 
 /**
@@ -415,15 +417,25 @@ export function feedWantedList(
     trace: Parameters<typeof exposedByHolding>[0];
   },
   places: PlaceIndex,
-  opts: { rounding: StockRounding; locationOnly: boolean; minValueAuec?: number },
+  opts: {
+    rounding: StockRounding;
+    locationOnly: boolean;
+    minValueAuec?: number;
+    /** 071: items a UEX wish can craft, by line — added to what the
+     * lens releases (they are made, not stored: no place, no boxes) */
+    craftable?: ReadonlyMap<string, number>;
+  },
 ): FeedWanted[] {
   const floor: FloorOpts = { minValueAuec: opts.minValueAuec ?? 0 };
-  const out = (feed: FeedWanted['feed'], raw: number | null, note: string | null): FeedWanted => ({
-    feed,
-    raw,
-    note,
-    ...applyFloor(feed, raw, floor),
-  });
+  const out = (feed: FeedWanted['feed'], released: number | null, releasedNote: string | null): FeedWanted => {
+    const more =
+      feed.unit === 'count' && feed.measure === 'pieces'
+        ? (opts.craftable?.get(wantedLineKey(feed.subject_uuid, feed.quality, feed.unit)) ?? 0)
+        : 0;
+    const raw = released === null || more === 0 ? released : released + more;
+    const note = more === 0 ? releasedNote : [releasedNote, `+${more} craftable`].filter(Boolean).join(' · ');
+    return { feed, raw, note, ...applyFloor(feed, raw, floor) };
+  };
   const byHolding = exposedByHolding(exposure.trace);
   // the lines, with the boxes behind them merged across holdings
   const lines = new Map<string, { quantity: number; unit: 'scu' | 'count'; boxes?: BoxSpec[] }>();

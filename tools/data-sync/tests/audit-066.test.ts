@@ -243,7 +243,9 @@ const WHOLE_ROW_TABLES: Record<string, string[]> = {
   holding_boxes: ['capacity_scu', 'count', 'fill_scu', 'holding_id', 'id', 'source', 'written_at'],
   holding_slot_qualities: ['holding_id', 'quality', 'slot_ordinal'],
   holding_compositions: ['holding_id', 'material_uuid', 'quality'],
-  wishlist_entries: ['archived_at', 'blueprint_uuid', 'count', 'crafted_count', 'created_at', 'id', 'last_crafted_at', 'position', 'preset_id', 'set_group', 'tier', 'user_id'],
+  // note, uex, uex_min_stock (071): the player's own label on their own wish and two switches
+  // of their own — the same kind of thing as a preset's or a kit's name, which leave too
+  wishlist_entries: ['archived_at', 'blueprint_uuid', 'count', 'crafted_count', 'created_at', 'id', 'last_crafted_at', 'note', 'position', 'preset_id', 'set_group', 'tier', 'uex', 'uex_min_stock', 'user_id'],
   wishlist_material_offsets: ['entry_id', 'priority_offset', 'slot_ordinal', 'subject_uuid'],
   craft_presets: ['id', 'is_default', 'item_uuid', 'mode', 'name', 'updated_at', 'user_id'],
   craft_preset_values: ['ordinal', 'preset_id', 'quality', 'quality_max'],

@@ -94,7 +94,7 @@ export function orgWishlistCards(
         archived_at: null,
         tier: e.tier,
         position: e.position,
-        set_group: null,
+        set_group: null, note: null, uex: false, uex_min_stock: null,
       })),
       offsets: [],
     },

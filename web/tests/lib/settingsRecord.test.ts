@@ -23,6 +23,8 @@ describe('settings record conversions', () => {
       uexMinListingAuec: 2_000_000,
       currentPatch: '4.10',
       recentLocations: 'u1,u2,u3',
+      wishlistShowUex: false,
+      wishlistCollapsedSets: 'g1,g2',
     };
     const rec = recordFromPrefs(prefs, 'dune');
     expect(prefsFromRecord(rec)).toEqual(prefs);

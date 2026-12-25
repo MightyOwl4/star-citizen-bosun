@@ -36,6 +36,13 @@ export interface WishlistEntryRow {
   /** entries born together from the armor-set fan-out share one id
    * (00060) — the delete-the-set offer keys off it */
   set_group: string | null;
+  /** 071: the player's one-line note on the wish */
+  note: string | null;
+  /** 071: made for sale on UEX — craftable units count toward the fed
+   * listing */
+  uex: boolean;
+  /** 071: finished items to keep in the Stash; null = no minimum */
+  uex_min_stock: number | null;
 }
 
 export interface WishlistOffsetRow {
@@ -61,7 +68,7 @@ export function useWishlist() {
       const entries = await fetchAllPages<WishlistEntryRow>((from, to) =>
         supabase
           .from('wishlist_entries')
-          .select('id, blueprint_uuid, preset_id, count, crafted_count, last_crafted_at, archived_at, tier, position, set_group')
+          .select('id, blueprint_uuid, preset_id, count, crafted_count, last_crafted_at, archived_at, tier, position, set_group, note, uex, uex_min_stock')
           .eq('user_id', userId)
           .is('archived_at', null)
           .order('tier')
@@ -192,6 +199,9 @@ export function useUpdateWishlistEntry() {
       tier?: number;
       position?: number;
       preset_id?: number | null;
+      note?: string | null;
+      uex?: boolean;
+      uex_min_stock?: number | null;
     }) => {
       unwrap(
         await supabase.from('wishlist_entries').update(patch).eq('id', id).select('id'),
@@ -345,6 +355,30 @@ export function useSetSetCount() {
         await supabase
           .from('wishlist_entries')
           .update({ count: input.count })
+          .eq('user_id', userId)
+          .eq('set_group', input.setGroup)
+          .is('archived_at', null)
+          .select('id'),
+      );
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.wishlist(userId) }),
+  });
+}
+
+/** 071: a set carries ONE note, UEX switch and minimum — written over
+ * every piece, like its quantity. Archived pieces are left alone. */
+export function useSetSetMeta() {
+  const userId = currentUserId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: {
+      setGroup: string;
+      patch: { note?: string | null; uex?: boolean; uex_min_stock?: number | null };
+    }) => {
+      unwrap(
+        await supabase
+          .from('wishlist_entries')
+          .update(input.patch)
           .eq('user_id', userId)
           .eq('set_group', input.setGroup)
           .is('archived_at', null)

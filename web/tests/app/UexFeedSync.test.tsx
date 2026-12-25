@@ -85,9 +85,14 @@ vi.mock('@/lib/session', () => ({ currentUserId: () => 'user-1' }));
 vi.mock('@/app/gameVersion', () => ({ useGameVersion: () => ({ selected: { id: 14 } }) }));
 vi.mock('@/app/settings', () => ({ usePreferences: () => prefs }));
 let viewReady = true;
+let viewKind: 'materials' | 'items' = 'materials';
 vi.mock('@/lib/api/lensView', () => ({
-  useLensView: () => ({ exposure, ready: viewReady, kind: 'materials' }),
+  useLensView: () => ({ exposure, ready: viewReady, kind: viewKind }),
 }));
+// 071: what the UEX wishes can craft — nothing unless a test says so
+const NO_WISHES = { extra: new Map<string, number>(), lines: [] as Array<{ subjectUuid: string; quality: number; unit: 'count'; units: number }>, byEntry: new Map(), bySet: new Map(), shortfalls: [] };
+let wishes = { report: NO_WISHES, ready: true, any: false };
+vi.mock('@/app/useUexWishes', () => ({ useUexWishes: () => wishes }));
 vi.mock('@/lib/api/crafting', () => ({
   useMaterials: () => ({ data: [{ uuid: M1, name: 'Stileron' }] }),
   useItems: () => ({ data: [] }),
@@ -141,6 +146,8 @@ describe('UexFeedSync', () => {
     listings = [];
     exposure = trace;
     viewReady = true;
+    viewKind = 'materials';
+    wishes = { report: NO_WISHES, ready: true, any: false };
   });
   afterEach(() => vi.useRealTimers());
 
@@ -307,5 +314,30 @@ describe('UexFeedSync', () => {
     mount();
     await vi.advanceTimersByTimeAsync(1200);
     expect(addFeed.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ lensId: 3, auto: true }));
+  });
+
+  it('071: an item a UEX wish can craft ties its listing with none held, and waits for the count', async () => {
+    prefs = { uexStockRounding: 'cut', uexLensId: null, uexStashLensId: 3, uexLocationOnly: false, uexMinListingAuec: 0 };
+    viewKind = 'items';
+    exposure = { exposed: [], withheld: [], trace: [], remaining: [] };
+    listings = [listing({ unit: 'unit', quality: 874 })];
+    feeds = [];
+    const craftable = {
+      ...NO_WISHES,
+      extra: new Map([[`${M1}:874:count`, 2]]),
+      lines: [{ subjectUuid: M1, quality: 874, unit: 'count' as const, units: 2 }],
+    };
+    // the wishlist has not answered: nothing is tied on half a picture
+    wishes = { report: NO_WISHES, ready: false, any: true };
+    const first = mount();
+    await vi.advanceTimersByTimeAsync(1600);
+    expect(addFeed.mutateAsync).not.toHaveBeenCalled();
+    first.unmount();
+    wishes = { report: craftable, ready: true, any: true };
+    mount();
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(addFeed.mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ lensId: 3, auto: true, subjectUuid: M1, quality: 874 }),
+    );
   });
 });

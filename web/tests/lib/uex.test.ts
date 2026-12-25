@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { defaultMeasure, feedMismatch, feedStock, parseListingRef, type UexListing } from '@/lib/uex';
+import {
+  defaultMeasure,
+  feedMismatch,
+  feedStock,
+  feedWantedList,
+  parseListingRef,
+  wantedLineKey,
+  type UexListing,
+} from '@/lib/uex';
 
 describe('parseListingRef', () => {
   it('takes a bare id, an ?id= query, a numeric tail or a slug tail', () => {
@@ -362,5 +370,36 @@ describe('v3: one wanted list for the reconciler, the button and the marks', () 
     );
     expect([...m.keys()]).toEqual(['m1:9', 'm1:8']);
     expect(m.get('m1:9')?.length).toBe(2);
+  });
+});
+
+describe('071: craftable items count as available', () => {
+  const places = { chainOf: () => [], known: new Set<string>() };
+  const feed = (over: Partial<Parameters<typeof feedWantedList>[0][number]> = {}) => ({
+    id: 1, subject_uuid: 'item-pod', quality: 874, unit: 'count' as const, measure: 'pieces' as const,
+    listing_location: null, wanted_stock: null, location_note: null, ...over,
+  });
+  const opts = { rounding: 'cut' as const, locationOnly: false };
+
+  it('adds the craftable count to what the lens releases, and says so', () => {
+    const exposure = { exposed: [{ subjectUuid: 'item-pod', quality: 874, quantity: 1, unit: 'count' as const }], trace: [] };
+    const craftable = new Map([[wantedLineKey('item-pod', 874, 'count'), 3]]);
+    const [w] = feedWantedList([feed()], exposure, places, { ...opts, craftable });
+    expect(w).toMatchObject({ wanted: 4, raw: 4, note: '+3 craftable' });
+  });
+
+  it('a line with nothing in the Stash is not sold out while items are craftable', () => {
+    const craftable = new Map([[wantedLineKey('item-pod', 874, 'count'), 2]]);
+    const [w] = feedWantedList([feed()], { exposed: [], trace: [] }, places, { ...opts, craftable });
+    expect(w.wanted).toBe(2);
+    // another quality of the same item gets nothing: quality stays exact
+    const [other] = feedWantedList([feed({ quality: 900 })], { exposed: [], trace: [] }, places, { ...opts, craftable });
+    expect(other).toMatchObject({ wanted: 0, note: null });
+  });
+
+  it('the floor judges the whole number', () => {
+    const craftable = new Map([[wantedLineKey('item-pod', 874, 'count'), 2]]);
+    const [w] = feedWantedList([feed({ min_stock: 3 })], { exposed: [], trace: [] }, places, { ...opts, craftable });
+    expect(w).toMatchObject({ wanted: 0, raw: 2 });
   });
 });

@@ -12,6 +12,7 @@ import { LogbookChip } from '@/components/LogbookChip/LogbookChip';
 import { MaintenanceBanner } from '@/components/MaintenanceBanner/MaintenanceBanner';
 import { PendingActions } from '@/components/PendingActions/PendingActions';
 import { PatchBanner } from '@/components/PatchBanner/PatchBanner';
+import { RestockBanner } from '@/components/RestockBanner/RestockBanner';
 import { PatchWatch } from '@/components/PatchWatch/PatchWatch';
 import { UpdateBanner } from '@/components/UpdateBanner/UpdateBanner';
 import { VersionSelector } from '@/components/VersionSelector/VersionSelector';
@@ -114,6 +115,7 @@ export function Layout() {
       <MaintenanceBanner />
       <UpdateBanner />
       <PatchBanner />
+      {session !== null && <RestockBanner />}
       <main className={styles.main}>
         <RouteBoundary>
           <Outlet />

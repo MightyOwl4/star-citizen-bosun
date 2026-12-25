@@ -42,6 +42,17 @@ An amount in aUEC, empty by default (no floor). A fed listing whose number times
 
 **Forget key**, then **Yes, forget it**. Every feed stops at once and both UEX lenses are unset. The ties stay, paused, until you paste a key and choose a lens again.
 
+## Items you can craft
+
+A wish on the [Wishlist](/reference/web/screens/wishlist/) can be marked as made for UEX with its **UEX** switch. For such a wish, Bosun adds the items you can craft to the number it sends for the listing:
+
+- **what is added:** the whole items the wish's own reserved materials cover, never more than the wish still asks for. Nothing is added while you do not own the blueprint. Where the materials are does not matter.
+- **which listing:** the one fed by that item at exactly the quality the craft would come out at. A listing of another quality gets nothing. Bosun ties such a listing by itself on the UEX stash lens, even with no finished item in the Stash yet.
+- **a set:** complete sets count, and they are added to the listing fed by the Stash set that lists the same pieces at those qualities. Without such a Stash set nothing is added; a set craft makes one.
+- **the minimums** (the value floor and a listing's own) judge the whole number, stock plus craftable.
+
+The switch is off for every wish until you turn it on. With it on, a buyer on UEX can see stock you have not crafted yet.
+
 ## Related guides
 
 - [Keep your UEX listings in step](/guides/trade/keep-uex-in-step/)

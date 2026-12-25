@@ -60,7 +60,7 @@ describe('buildAllocEntries — fulfilment (00037)', () => {
     entries: [{
       id: 1, blueprint_uuid: 'bp', preset_id: null,
       count, crafted_count: crafted, last_crafted_at: null, archived_at: null,
-      tier: 0, position: 0, set_group: null,
+      tier: 0, position: 0, set_group: null, note: null, uex: false, uex_min_stock: null,
     }],
     offsets: [],
   });
