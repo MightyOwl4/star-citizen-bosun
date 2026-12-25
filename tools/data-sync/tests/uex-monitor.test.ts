@@ -207,26 +207,29 @@ it('nobody writes a tier by hand, or reads another player\'s', async () => {
 
 // ---- the matcher ------------------------------------------------------
 
-it('a new watch shows what already answers it, as seen, and is told only of what comes after', async () => {
-  const old = await listing();
+it('a new watch finds only what arrives after it was made', async () => {
+  await listing({ title: 'WTS Iron, there before the watch' });
   const id = await watch(ANN);
-  expect(await hitsOf(id)).toMatchObject([{ listing_id: String(old) }]);
-  expect((await hitsOf(id))[0].seen_at).not.toBeNull();
+  expect(await hitsOf(id)).toEqual([]);
+  // due or not, what was there before is never found
+  await age(id, 31);
+  expect(await run()).toBe(0);
 
   const fresh = await listing({ title: 'WTS Iron fresh' });
   // not due yet: its pace is 30 minutes
+  await age(id, 5);
   expect(await run()).toBe(0);
   await age(id, 31);
   expect(await run()).toBe(1);
   const hits = await hitsOf(id);
-  expect(hits.map((h: any) => Number(h.listing_id))).toEqual([old, fresh]);
-  expect(hits[1].seen_at).toBeNull();
+  expect(hits.map((h: any) => Number(h.listing_id))).toEqual([fresh]);
+  expect(hits[0].seen_at).toBeNull();
   // the cursor moved: the same listing is not found again
   await age(id, 31);
   expect(await run()).toBe(0);
 });
 
-it('every filter narrows: item, operation, quality, price, system, words', async () => {
+it('every filter narrows: item, category, operation, quality, price, system, words', async () => {
   const cases: Array<[Record<string, unknown>, Record<string, unknown>, boolean]> = [
     [{}, {}, true],
     [{}, { uex_item_id: 202 }, false],
@@ -241,6 +244,11 @@ it('every filter narrows: item, operation, quality, price, system, words', async
     [{ price_max: 4200 }, { price: null }, false],
     [{ id_star_system: 64 }, { id_star_system: 68 }, false],
     [{ id_star_system: 68 }, { id_star_system: 68 }, true],
+    [{ id_category: 36 }, { id_category: 36 }, true],
+    [{ id_category: 36 }, { id_category: 3 }, false],
+    // a listing without a category never answers a category
+    [{ id_category: 36 }, {}, false],
+    [{ uex_item_id: null, words: 'iron', id_category: 3 }, { uex_item_id: 999, title: 'Iron Will helmet', id_category: 3 }, true],
     [{ uex_item_id: null, words: 'iron 1000q' }, { uex_item_id: 999, title: 'WTS IRON ore 1000Q fresh' }, true],
     [{ uex_item_id: null, words: 'iron 1000q' }, { title: 'WTS Iron 990q' }, false],
     // a word is plain text: % and _ are themselves
@@ -270,14 +278,28 @@ it('a watch is checked at its own pace; an immediate one every minute', async ()
   expect(await run()).toBe(1);
 });
 
-it('a lapsed watch finds nothing until it is renewed', async () => {
+it('a lapsed watch finds nothing, and renewed it starts from then', async () => {
   const id = await watch(ANN);
   await pool.query(`update uex_watches set expires_at = now() - interval '1 minute' where id = $1`, [id]);
   // the trigger clamps, it does not revive: still lapsed
-  await listing();
+  await listing({ title: 'WTS Iron, while it was off' });
   await age(id, 61);
   expect(await run()).toBe(0);
   await as('authenticated', ANN, (q) => q(`update uex_watches set expires_at = now() + interval '7 days' where id = $1`, [id]));
+  // what arrived while it was off is not reported
+  await age(id, 61);
+  expect(await run()).toBe(0);
+  const fresh = await listing({ title: 'WTS Iron fresh' });
+  await age(id, 61);
+  expect(await run()).toBe(1);
+  expect((await hitsOf(id)).map((h: any) => Number(h.listing_id))).toEqual([fresh]);
+});
+
+it('renewing a watch that is running does not skip what is waiting', async () => {
+  const id = await watch(ANN);
+  await listing();
+  await as('authenticated', ANN, (q) => q(`update uex_watches set expires_at = now() + interval '7 days' where id = $1`, [id]));
+  await age(id, 31);
   expect(await run()).toBe(1);
 });
 

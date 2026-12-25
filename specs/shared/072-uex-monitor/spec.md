@@ -54,13 +54,14 @@ Two ways in, one result:
 
 1. **A small form.** What (an item from Bosun's catalog, or words
    that must be in the listing's title), the kind of listing (wants
-   to sell, wants to buy), a quality range, a highest price, a star
-   system. Every field but "what" is optional. What can be watched
+   to sell, wants to buy), one UEX marketplace category (added
+   2026-12-25: "iron" alone answers ore, armour and decorations
+   alike), a quality range, a highest price, a star system. Every field but "what" is optional. What can be watched
    is what UEX's marketplace search covers as goods: minables,
    harvestables and items. Services and contracts are not.
 2. **A pasted UEX link.** A marketplace search link fills the form
-   from the parts a watch has (words, item, buy or sell, quality and
-   price range, star system). Parts a watch has no use for (sort,
+   from the parts a watch has (words, item, category, buy or sell,
+   quality and price range, star system). Parts a watch has no use for (sort,
    language, seller) are named as ignored, never silently dropped. The form is then the watch; the
    link is not kept.
 
@@ -74,7 +75,16 @@ nothing has to be held back or batched afterwards.
 ### Hits
 
 Under each watch, its recent hits: title, quality, price and unit,
-place, how long ago it was found. The seller is not shown: the hit
+place, how long ago it was listed on UEX and how long ago it was
+found — both, because UEX reviews a listing before showing it and
+the two can be hours apart. The last found is on top.
+
+A watch reports only what arrives after it starts (owner,
+2026-12-26): a new watch does not show what already answered it,
+and a watch renewed from a pause or a lapse does not report what
+arrived while it was off. The first build looked back over the
+kept 48 hours when a watch was saved; with the review delay those
+rows read as stale finds. The seller is not shown: the hit
 opens the listing on UEX, which says who sells and whether it is still there.
 
 - A click on a hit opens **that listing on UEX**

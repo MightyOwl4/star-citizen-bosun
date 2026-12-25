@@ -56,9 +56,10 @@ Your watches over the newest listings on the UEX marketplace. A watch is a saved
 
 **The form**
 
-- **Paste a UEX search link:** the link of a search on UEX's Marketplace page. Its search words, item, quality range, highest price, system and buy or sell are taken over. Other parts are named as not carried over. Links for services, rentals and swaps are refused.
+- **Paste a UEX search link:** the link of a search on UEX's Marketplace page. Its search words, item, category, quality range, highest price, system and buy or sell are taken over. Other parts are named as not carried over. Links for services, rentals and swaps are refused.
 - **Good:** a material or an item. **Words in the title:** every word must be in the listing's title. One of the two is needed; words alone need three letters.
 - **Listings that:** **want to sell** or **want to buy**.
+- **Category on UEX:** **any**, or one category from the tree on the left of UEX's Marketplace page. It narrows words like "iron" to the ore, the armour or the decoration. A listing filed under no category answers no category.
 - **Quality from / to:** a quality limit leaves out listings that state no quality.
 - **Price up to:** compared as the listing states it, in its own unit.
 - **System:** **any**, Stanton, Pyro or Nyx.
@@ -71,7 +72,7 @@ Your watches over the newest listings on the UEX marketplace. A watch is a saved
 - **Renew:** 7 days from now. **Pause:** stop watching; **Renew** starts it again.
 - **Open in UEX ↗:** UEX's own search with the watch's filters, newest first.
 - **Edit** keeps the time left. **Remove** deletes the watch and what it found.
-- Under it, what it found in the last 48 hours, at most 200 listings: title, quality, price and unit, place, and when it was found. A listing opens on UEX. The seller is shown there, not in Bosun.
+- Under it, what it found in the last 48 hours, at most 200 listings: title, quality, price and unit, place, how long ago it was listed on UEX and how long ago Bosun found it. The two differ: UEX reviews a listing before showing it. The last found is on top. A watch finds only what is listed after it was made, or after it was renewed from a pause or a lapse. A listing opens on UEX. The seller is shown there, not in Bosun.
 
 **Tiers**
 

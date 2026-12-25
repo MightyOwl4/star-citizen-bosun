@@ -14,7 +14,7 @@ const DAY = 24 * 60 * 60_000;
 const FEED_READ_AT = new Date(Date.now() - 40_000).toISOString();
 const watch = (over: Partial<UexWatch> = {}): UexWatch => ({
   id: 7, name: null, uex_item_id: 101, item_uuid: 'iron-uuid', words: null, operation: 'sell',
-  quality_min: 950, quality_max: null, price_max: null, id_star_system: null, pace_min: 30,
+  quality_min: 950, id_category: null, quality_max: null, price_max: null, id_star_system: null, pace_min: 30,
   expires_at: new Date(Date.now() + 6 * DAY).toISOString(), created_at: '2026-12-25T10:00:00Z', ...over,
 });
 const hit = (over: Partial<WatchHit> = {}): WatchHit => ({
@@ -100,7 +100,7 @@ describe('UexMonitorView', () => {
     expect(setRunning.mutate).toHaveBeenCalledWith({ id: 8, running: true });
     fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
     expect(setRunning.mutate).toHaveBeenCalledWith({ id: 9, running: false });
-    expect(screen.getAllByText('Nothing in the last 48 hours.')).toHaveLength(2);
+    expect(screen.getAllByText(/Nothing new yet/)).toHaveLength(2);
   });
 
   it('a pasted UEX link fills the form, and Watch saves it', async () => {
@@ -121,7 +121,7 @@ describe('UexMonitorView', () => {
       id: undefined,
       draft: {
         name: null, uex_item_id: 102, item_uuid: 'gold-uuid', words: 'pristine', operation: 'sell',
-        quality_min: 1000, quality_max: null, price_max: null, id_star_system: null, pace_min: 30,
+        quality_min: 1000, id_category: null, quality_max: null, price_max: null, id_star_system: null, pace_min: 30,
       },
     });
   });
