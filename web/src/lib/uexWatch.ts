@@ -8,6 +8,8 @@
  * the database's (migration 00128); nothing here decides a hit.
  */
 
+import { uexCategoryName } from './uexCategories';
+
 export type WatchOperation = 'sell' | 'buy';
 /** minutes between two checks; 1 = immediate (tier 3) */
 export type WatchPace = 1 | 15 | 30 | 60;
@@ -19,6 +21,8 @@ export interface WatchDraft {
   /** Bosun's own id of the good, for its name; null for a words-only watch */
   item_uuid: string | null;
   words: string | null;
+  /** one UEX marketplace category (uexCategories.ts); null = any */
+  id_category: number | null;
   operation: WatchOperation;
   quality_min: number | null;
   quality_max: number | null;
@@ -55,6 +59,7 @@ export const EMPTY_DRAFT: WatchDraft = {
   uex_item_id: null,
   item_uuid: null,
   words: null,
+  id_category: null,
   operation: 'sell',
   quality_min: null,
   quality_max: null,
@@ -95,6 +100,7 @@ export function watchSummary(w: WatchDraft, itemName: string | null): string {
   const words = w.words?.trim() ? `“${w.words.trim()}”` : null;
   return [
     [what, words].filter(Boolean).join(' + '),
+    w.id_category !== null ? uexCategoryName(w.id_category) : null,
     qualityText(w.quality_min, w.quality_max),
     w.price_max !== null ? `≤ ${whole(w.price_max)}` : null,
     systemName(w.id_star_system),
@@ -170,7 +176,9 @@ export function parseUexLink(text: string): ParsedLink {
   const fields: Partial<WatchDraft> = {};
   const ignored: string[] = [];
   // the path form: …/home/id_category/36/
-  if (/\/id_category\/\d+/.test(url.pathname)) ignored.push('id_category');
+  const inPath = /\/id_category\/(\d+)/.exec(url.pathname);
+  const pathCategory = inPath ? wholeIn(inPath[1], 1, 1_000_000) : null;
+  if (pathCategory !== null) fields.id_category = pathCategory;
 
   for (const [key, raw] of url.searchParams) {
     const v = raw.trim();
@@ -208,6 +216,11 @@ export function parseUexLink(text: string): ParsedLink {
         if (Number.isFinite(n) && n > 0) fields.price_max = n;
         break;
       }
+      case 'id_category': {
+        const n = wholeIn(v, 1, 1_000_000);
+        if (n !== null) fields.id_category = n;
+        break;
+      }
       case 'id_star_system': {
         const n = wholeIn(v, 1, 100_000);
         if (n !== null) fields.id_star_system = n;
@@ -233,6 +246,7 @@ export function uexSearchLink(w: WatchDraft, itemName: string | null): string {
   q.set('type', 'item');
   q.set('operation', w.operation);
   if (w.uex_item_id !== null) q.set('id_item', String(w.uex_item_id));
+  if (w.id_category !== null) q.set('id_category', String(w.id_category));
   if (w.quality_min !== null) q.set('quality_start', String(w.quality_min));
   if (w.quality_max !== null) q.set('quality_end', String(w.quality_max));
   if (w.price_max !== null) q.set('price_end', String(w.price_max));
@@ -331,6 +345,26 @@ const priceText = (h: Pick<WatchHit, 'price' | 'unit' | 'currency'>): string | n
 /** what a hit says about itself: "q1000 · 4,200 aUEC/scu · Lorville" */
 export function hitLine(h: WatchHit): string {
   return [h.quality !== null ? `q${h.quality}` : null, priceText(h), h.location].filter(Boolean).join(' · ');
+}
+
+const time = (iso: string | null): number => (iso ? new Date(iso).getTime() : 0);
+
+/** a watch's hits as they are shown: the last found on top; what one
+ * check found together, by the listing's own date. */
+export function newestFirst(hits: readonly WatchHit[]): WatchHit[] {
+  return [...hits].sort(
+    (a, b) => time(b.found_at) - time(a.found_at) || time(b.listed_at) - time(a.listed_at) || b.id - a.id,
+  );
+}
+
+/** a hit's two ages: "listed 3 h ago · found 2 min ago". Both are said
+ * because they differ — UEX reviews a listing before it shows, so one
+ * found a moment ago may have been listed hours before. A listing
+ * without a date says only when it was found. */
+export function hitAges(h: WatchHit, now: number): string {
+  return [h.listed_at ? `listed ${ago(h.listed_at, now)}` : null, `found ${ago(h.found_at, now)}`]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 /**

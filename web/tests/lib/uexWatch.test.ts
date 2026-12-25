@@ -4,7 +4,9 @@ import {
   ago,
   cleanDraft,
   foldHits,
+  hitAges,
   hitLine,
+  newestFirst,
   paceLabel,
   parseUexLink,
   tierInfo,
@@ -39,6 +41,12 @@ describe('watchSummary', () => {
     expect(watchSummary(draft({ words: 'pristine' }), 'Iron')).toBe('Iron + “pristine” · for sale');
     expect(watchSummary(draft(), null)).toBe('UEX item 101 · for sale');
     expect(watchSummary(draft({ id_star_system: 999 }), 'Iron')).toBe('Iron · system 999 · for sale');
+  });
+
+  it('names the UEX category: section and name, one word when they agree, the number when unknown', () => {
+    expect(watchSummary(draft({ uex_item_id: null, words: 'iron', id_category: 36 }), null)).toBe('“iron” · Commodities · for sale');
+    expect(watchSummary(draft({ uex_item_id: null, words: 'iron', id_category: 3 }), null)).toBe('“iron” · Armor › Helmets · for sale');
+    expect(watchSummary(draft({ id_category: 9999 }), 'Iron')).toBe('Iron · category 9999 · for sale');
   });
 });
 
@@ -76,18 +84,18 @@ describe('parseUexLink', () => {
   it('reads every part a watch has, and names the parts it has no use for', () => {
     const r = parseUexLink(
       'https://uexcorp.space/marketplace/home/?search=iron&type=item&operation=buy&id_item=101' +
-        '&quality_start=900&quality_end=1000&price_end=9000&id_star_system=68&sort=date_desc&advertiser=bob&unit=scu&page=',
+        '&id_category=36&quality_start=900&quality_end=1000&price_end=9000&id_star_system=68&sort=date_desc&advertiser=bob&unit=scu&page=',
     );
     expect(r.problem).toBeNull();
     expect(r.fields).toEqual({
-      words: 'iron', operation: 'buy', uex_item_id: 101, quality_min: 900, quality_max: 1000, price_max: 9000, id_star_system: 68,
+      words: 'iron', operation: 'buy', uex_item_id: 101, id_category: 36, quality_min: 900, quality_max: 1000, price_max: 9000, id_star_system: 68,
     });
     expect(r.ignored).toEqual(['sort', 'advertiser', 'unit']);
   });
 
-  it('the category in the path is named as ignored; UEX’s empty parts are not', () => {
+  it('the category in the path is read; UEX’s empty parts are not named', () => {
     const r = parseUexLink('https://uexcorp.space/marketplace/home/id_category/36/?search=quartz&mode=&favorites=&set_lang=en_US');
-    expect(r).toEqual({ fields: { words: 'quartz' }, ignored: ['id_category'], problem: null });
+    expect(r).toEqual({ fields: { words: 'quartz', id_category: 36 }, ignored: [], problem: null });
   });
 
   it('a link that is not a marketplace search says so', () => {
@@ -113,20 +121,20 @@ describe('parseUexLink', () => {
 
 describe('links to UEX', () => {
   it('a watch opens UEX’s own search with its filters, newest first', () => {
-    const link = uexSearchLink(draft({ quality_min: 950, price_max: 4200, id_star_system: 68 }), 'Iron');
+    const link = uexSearchLink(draft({ id_category: 36, quality_min: 950, price_max: 4200, id_star_system: 68 }), 'Iron');
     const u = new URL(link);
     expect(u.origin + u.pathname).toBe('https://uexcorp.space/marketplace/home/');
     expect(Object.fromEntries(u.searchParams)).toEqual({
-      search: 'Iron', type: 'item', operation: 'sell', id_item: '101', quality_start: '950', price_end: '4200',
+      search: 'Iron', type: 'item', operation: 'sell', id_item: '101', id_category: '36', quality_start: '950', price_end: '4200',
       id_star_system: '68', sort: 'date_desc',
     });
   });
 
   it('what is built reads back as the same watch', () => {
-    const w = draft({ uex_item_id: null, words: 'defiance core', operation: 'buy', quality_min: 800, quality_max: 900 });
+    const w = draft({ uex_item_id: null, words: 'defiance core', id_category: 5, operation: 'buy', quality_min: 800, quality_max: 900 });
     const back = parseUexLink(uexSearchLink(w, null));
     expect(back.problem).toBeNull();
-    expect(back.fields).toEqual({ words: 'defiance core', operation: 'buy', quality_min: 800, quality_max: 900 });
+    expect(back.fields).toEqual({ words: 'defiance core', id_category: 5, operation: 'buy', quality_min: 800, quality_max: 900 });
     expect(back.ignored).toEqual(['sort']);
   });
 
@@ -214,5 +222,29 @@ describe('foldHits — one notice, never a burst', () => {
   it('a hit without a price or a quality says what it has', () => {
     expect(hitLine(hit({ price: null, quality: null }))).toBe('Lorville');
     expect(foldHits([hit({ price: null }), hit({ id: 2, listing_id: 5002, price: null })], nameOf)!.body).toBe('2 new listings');
+  });
+});
+
+describe('a hit’s ages', () => {
+  const now = new Date('2026-12-25T12:00:00Z').getTime();
+
+  it('says when it was listed and when it was found', () => {
+    expect(hitAges(hit({ listed_at: '2026-12-25T09:00:00Z', found_at: '2026-12-25T11:58:00Z' }), now)).toBe(
+      'listed 3 h ago · found 2 min ago',
+    );
+  });
+
+  it('a listing without a date says only when it was found', () => {
+    expect(hitAges(hit({ found_at: '2026-12-25T11:55:00Z' }), now)).toBe('found 5 min ago');
+  });
+
+  it('orders hits by when they were found, newest first; one check’s finds by the listing’s date', () => {
+    const hits = [
+      hit({ id: 1, found_at: '2026-12-25T10:00:00Z', listed_at: '2026-12-25T09:59:00Z' }),
+      hit({ id: 2, found_at: '2026-12-25T11:00:00Z', listed_at: '2026-12-25T06:00:00Z' }),
+      hit({ id: 3, found_at: '2026-12-25T11:00:00Z', listed_at: '2026-12-25T10:30:00Z' }),
+      hit({ id: 4, found_at: '2026-12-25T11:00:00Z', listed_at: null }),
+    ];
+    expect(newestFirst(hits).map((h) => h.id)).toEqual([3, 2, 4, 1]);
   });
 });

@@ -24,7 +24,9 @@ import {
   STAR_SYSTEMS,
   WORDS_MAX,
   ago,
+  hitAges,
   hitLine,
+  newestFirst,
   paceLabel,
   parseUexLink,
   tierInfo,
@@ -38,6 +40,7 @@ import {
   type WatchHit,
   type WatchPace,
 } from "@/lib/uexWatch";
+import { uexCategoryName, uexCategorySections } from "@/lib/uexCategories";
 import { browserNotifyState, setBrowserNotify } from "@/lib/uexMonitorNotify";
 import styles from "./UexMonitorView.module.scss";
 import base from "./WtsDialog.module.scss";
@@ -102,6 +105,7 @@ export function UexMonitorView({ goods }: { goods: WatchGood[] }) {
   const hitsByWatch = useMemo(() => {
     const m = new Map<number, WatchHit[]>();
     for (const h of hits) m.set(h.watch_id, [...(m.get(h.watch_id) ?? []), h]);
+    for (const [id, list] of m) m.set(id, newestFirst(list));
     return m;
   }, [hits]);
 
@@ -255,7 +259,10 @@ export function UexMonitorView({ goods }: { goods: WatchGood[] }) {
               </span>
             </header>
             {mine.length === 0 ? (
-              <p className={styles.noHits}>Nothing in the last 48 hours.</p>
+              <p className={styles.noHits}>
+                Nothing new yet. A watch reports what is listed after it
+                started; hits are kept 48 hours.
+              </p>
             ) : (
               <ul className={styles.hits}>
                 {mine.map((h) => (
@@ -273,15 +280,7 @@ export function UexMonitorView({ goods }: { goods: WatchGood[] }) {
                     )}
                     <span className={styles.hitLine}>{hitLine(h)}</span>
                     <span className={styles.hitMeta}>
-                      <span
-                        title={
-                          h.listed_at
-                            ? `listed on UEX ${ago(h.listed_at, now)}`
-                            : undefined
-                        }
-                      >
-                        found {ago(h.found_at, now)}
-                      </span>
+                      {hitAges(h, now)}
                     </span>
                   </li>
                 ))}
@@ -374,6 +373,7 @@ function WatchForm({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  const sections = useMemo(uexCategorySections, []);
   const problem = watchProblem(draft);
   const submit = async () => {
     if (problem) return setError(problem);
@@ -497,6 +497,39 @@ function WatchForm({
               >
                 <option value="sell">want to sell</option>
                 <option value="buy">want to buy</option>
+              </select>
+            </label>
+            <label className={styles.field}>
+              <span>Category on UEX</span>
+              <select
+                className={styles.input}
+                value={draft.id_category ?? ""}
+                title="The tree on the left of UEX’s Marketplace page. Narrows a search like “iron” to the ore, the armour or the decoration."
+                onChange={(e) =>
+                  set({
+                    id_category:
+                      e.target.value === "" ? null : Number(e.target.value),
+                  })
+                }
+              >
+                <option value="">any</option>
+                {sections.map((s) => (
+                  <optgroup key={s.section} label={s.section}>
+                    {s.categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+                {draft.id_category !== null &&
+                  !sections.some((s) =>
+                    s.categories.some((c) => c.id === draft.id_category),
+                  ) && (
+                    <option value={draft.id_category}>
+                      {uexCategoryName(draft.id_category)}
+                    </option>
+                  )}
               </select>
             </label>
           </div>

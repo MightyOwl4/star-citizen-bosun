@@ -18,7 +18,7 @@ import { currentUserId, isSignedIn } from '@/lib/session';
 import { cleanDraft, type TierClaim, type UexWatch, type WatchDraft, type WatchHit } from '@/lib/uexWatch';
 
 const WATCH_COLS =
-  'id, name, uex_item_id, item_uuid, words, operation, quality_min, quality_max, price_max, id_star_system, pace_min, expires_at, created_at';
+  'id, name, uex_item_id, item_uuid, words, id_category, operation, quality_min, quality_max, price_max, id_star_system, pace_min, expires_at, created_at';
 const HIT_COLS =
   'id, watch_id, listing_id, slug, title, operation, quality, price, unit, currency, location, listed_at, found_at, seen_at';
 /** what PostgREST hands back as text */
@@ -110,8 +110,8 @@ function useWatchMutation<T>(fn: (input: T, userId: string) => Promise<void>) {
   });
 }
 
-/** a new watch (no id) or an edit. A new one runs 7 days and shows
- * at once what already answers it — both the database's doing. */
+/** a new watch (no id) or an edit. A new one runs 7 days and reports
+ * only what is listed from then on — both the database's doing. */
 export function useSaveWatch() {
   return useWatchMutation<{ id?: number; draft: WatchDraft }>(async ({ id, draft }, userId) => {
     const row = cleanDraft(draft);

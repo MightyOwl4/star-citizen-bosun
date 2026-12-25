@@ -24,6 +24,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.1.1',
+    date: '2026-12-26',
+    sections: [
+      {
+        heading: 'UEX monitor',
+        items: [
+          'A watch can name a UEX category, the tree on the left of UEX’s Marketplace page. “iron” alone answers ore, armour and decorations alike; the category says which. A pasted UEX link brings its category along, and “Open in UEX” carries it back.',
+          'A watch now reports only what is listed after it was made. Before, a new watch also showed listings of the last 48 hours that answered it, which read as fresh finds. To see what is on UEX already, use “Open in UEX” on the watch.',
+          'A watch renewed after a pause or a lapse likewise starts from that moment and does not report what arrived while it was off.',
+          'Each find says both how long ago it was listed on UEX and how long ago Bosun found it. The two differ because UEX reviews a listing before showing it.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.1.0',
     date: '2026-12-25',
     title: 'On watch',

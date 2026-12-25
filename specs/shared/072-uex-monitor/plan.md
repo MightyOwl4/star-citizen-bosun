@@ -109,10 +109,10 @@ granted to the box's role only. One call:
    rows older than 48 hours.
 
 A new watch starts with `cursor_seq` at the feed's current top, so
-it announces what arrives from now on; the tab shows "what matches
-right now" by a one-off look-back (step 2 over the kept 48 hours,
-run once when the watch is saved), marked as seen so nothing is
-notified.
+it announces what arrives from now on. (The first build also showed
+"what matches right now" by a one-off look-back when the watch was
+saved; removed 2026-12-26 by migration 00130, which also restarts a
+renewed lapsed watch at the feed's top.)
 
 Cost, from the measurement: about 230 new feed rows a day. A due
 watch scans the rows since its cursor — a handful — through the

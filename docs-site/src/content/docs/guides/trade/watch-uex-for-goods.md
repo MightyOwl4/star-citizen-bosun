@@ -15,10 +15,10 @@ Every part of the tab is explained on the [Trade](/reference/web/screens/trade/#
 
 1. Open **Trade**, then the **UEX monitor** tab, and click **+ New watch**.
 2. Either fill in the form, or paste the link of a search you made on UEX's Marketplace page into **Paste a UEX search link**. The form takes over what the link says; anything a watch has no use for is named under the field.
-3. Pick the **Good**, or type **Words in the title**, or both. One of the two is needed. Narrow it with a quality range, a highest price and a system if you like.
+3. Pick the **Good**, or type **Words in the title**, or both. One of the two is needed. Narrow it with a UEX category, a quality range, a highest price and a system if you like.
 4. Choose how often it is checked under **Check**, then click **Watch**.
 
-The watch shows at once what already answers it on UEX. After that it reports only listings that are new.
+A watch reports what is listed after it was made. It does not show what was on UEX before; **Open in UEX ↗** on the watch does that.
 
 ## 2. Read what it found
 
