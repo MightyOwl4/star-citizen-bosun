@@ -135,10 +135,11 @@ F-numbers are from `docs/security-audit-2026-12-18.md`.
       release, and has not been seen on Windows.
 - [x] T32 Privacy page, delete dialog, Capture page wording (F-12 to
       F-14) — done 2026-12-20 with T44, the terms step apart.
-- [ ] T33 `sec.env`: renew what is still valid, remove the file (F-35).
+- [x] T33 `sec.env`: renew what is still valid, remove the file (F-35).
       The file is gone (owner, 2026-12-26), with the history
       rewrite's private values list and the old root `scratchpad/`.
-      Open: renewing whatever in it was still valid.
+      Renewing whatever in it was still valid: taken by the owner,
+      outside this list (2026-12-26).
 - [ ] T34 Clean tip (Stage B), begun 2026-12-19 with the owner, who
       reviews `docs/` in parallel. Done outside `docs/`: `LICENSE` is
       the AGPL-3.0 text, `LICENSE-docs` the CC BY-SA 4.0 text, `NOTICE`
@@ -430,3 +431,6 @@ promises and is not yet true or not yet built:
   jobs run with empty values.
 - [ ] T39e Fork pull requests: approval for all outside contributors
   (the owner's setting); check Vercel's protection for fork builds.
+  2026-12-26: Vercel's Git Fork Protection is on (owner's screen;
+  the site's and the docs' projects each have the switch). GitHub
+  still reads "first-time contributors" through the API — open.
