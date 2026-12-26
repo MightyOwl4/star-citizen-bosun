@@ -70,7 +70,7 @@ const GROUPS: ReadonlyArray<{ title: string; specs: readonly Spec[] }> = [
   {
     title: 'Quantum travel',
     specs: [
-      { stat: 'base|driveSpeed', label: 'Speed', unit: ' km/s', digits: 0, from: (raw) => raw / 1000 },
+      { stat: 'base|driveSpeed', label: 'Speed', unit: ' Mm/s', digits: 2, from: (raw) => raw / 1_000_000 },
       { stat: 'base|stageOneAccelRate', label: 'Acceleration — Stage 1', unit: ' km/s²', digits: 0, from: (raw) => raw / 1000 },
       { stat: 'base|stageTwoAccelRate', label: 'Acceleration — Stage 2', unit: ' km/s²', digits: 0, from: (raw) => raw / 1000 },
       { stat: 'base|spoolUpTime', label: 'Spool-Up Time', unit: ' s', digits: 1 },
@@ -80,7 +80,7 @@ const GROUPS: ReadonlyArray<{ title: string; specs: readonly Spec[] }> = [
   {
     title: 'Fuel',
     specs: [
-      { stat: 'base|quantumFuelRequirement', label: 'Quantum Fuel Burn', digits: 4 },
+      { stat: 'base|quantumFuelRequirement', label: 'Quantum Fuel Burn', unit: ' per Km', digits: 2, from: (raw) => raw * 1000 },
       { stat: 'base|quantumFuelRate', label: 'Quantum Fuel Rate', digits: 2 },
       { stat: 'base|fuelRate', label: 'Fuel Rate', digits: 2 },
     ],
