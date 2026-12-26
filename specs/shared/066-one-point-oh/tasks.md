@@ -146,7 +146,7 @@ F-numbers are from `docs/security-audit-2026-12-18.md`.
       rewrite's private values list and the old root `scratchpad/`.
       Renewing whatever in it was still valid: taken by the owner,
       outside this list (2026-12-26).
-- [ ] T34 Clean tip (Stage B), begun 2026-12-19 with the owner, who
+- [x] T34 Clean tip (Stage B), begun 2026-12-19 with the owner, who
       reviews `docs/` in parallel. Done outside `docs/`: `LICENSE` is
       the AGPL-3.0 text, `LICENSE-docs` the CC BY-SA 4.0 text, `NOTICE`
       carries the copyright line (the handle) and says which licence
@@ -162,7 +162,11 @@ F-numbers are from `docs/security-audit-2026-12-18.md`.
       project's own address (owner, 2026-12-19: that address
       everywhere). Open:
       the five screenshots (question 2); the footer line (with the
-      source link, at 1.0); a root readme. `docs/` (owner's review,
+      source link, at 1.0); a root readme. All three closed: the
+      footer's Source link and the root readme came with 1.0, and the
+      five refinery fixtures stay as they are (owner, 2026-12-26: the
+      handle is the project's stated owner everywhere, the pictures
+      are fine). `docs/` (owner's review,
       2026-12-19: the mock pages moved to `docs/design-mocks/`, the
       video scripts removed, the rest stays and is corrected): the
       seller's name, listing ids and word-for-word titles are out of
