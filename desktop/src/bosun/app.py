@@ -39,7 +39,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     from bosun import server as bosun_server
     from bosun._version import __version__
     from bosun.applog import log_startup, show_fatal
-    from bosun.auth import forget_tokens, get_valid_tokens, login, revoke_session
+    from bosun.auth import forget_tokens, get_valid_tokens, load_tokens, login, revoke_session
     from bosun.capture.dwell import DwellSettings, DwellWatcher
     from bosun.capture.hotkey import grab_game_screen, start_hotkey_listener
     from bosun.capture.sweep import SweepController, start_sweep_listener
@@ -63,6 +63,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     from bosun.logbook import consent as logbook_consent
     from bosun.logbook import places as logbook_places
     from bosun.logbook.service import LogbookService
+    from bosun.profile import auth_line, read_profile
     from bosun.startup import ALREADY_UP, OFF, RUNNING, bring_up
     from bosun.state import (
         accept_captures_age_rule,
@@ -173,6 +174,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         collect_idle = pyqtSignal()  # a collecting session nobody fed ended itself
         auth_done = pyqtSignal(object)
         auth_failed = pyqtSignal(str)
+        profile_read = pyqtSignal(object)  # Profile | None — the Bosun handle (066 T31)
         helper_probed = pyqtSignal(object, object)  # reader | None, HelperStatus
         startup_note = pyqtSignal(str)  # the helper line while the command runs
         startup_failed = pyqtSignal(str)  # the startup command's alert (049)
@@ -1056,12 +1058,35 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     def refresh_auth_row() -> None:
         session = get_valid_tokens(config.supabase_url, config.supabase_key)
         signed_in = session is not None
-        auth_label.setText(
-            f"signed in: {session.handle}" if signed_in else "not signed in"
-        )
+        # the name shown is the Bosun handle, read from the account —
+        # never the one the sign-in provider sent, which may be a real
+        # name (066 T31). Until it arrives the line names nobody.
+        known = profile_box.get("profile")
+        if not signed_in or (known is not None and known.user_id != session.user_id):
+            known = profile_box["profile"] = None
+        auth_label.setText(auth_line(known) if signed_in else "not signed in")
         discord_btn.setVisible(not signed_in)
         google_btn.setVisible(not signed_in)
         signout_btn.setVisible(signed_in)
+        if signed_in and known is None:
+            def worker(tokens=session) -> None:
+                try:
+                    bridge.profile_read.emit(
+                        read_profile(config.supabase_url, config.supabase_key, tokens)
+                    )
+                except Exception as e:
+                    log.info("the handle could not be read: %s", str(e)[:200])
+
+            threading.Thread(target=worker, daemon=True, name="bosun-profile").start()
+
+    def on_profile_read(profile) -> None:
+        if profile is None:
+            return
+        session = load_tokens()
+        if session is None or session.user_id != profile.user_id:
+            return  # signed out, or another account, while the read was under way
+        profile_box["profile"] = profile
+        auth_label.setText(auth_line(profile))
 
     def start_login(provider: str) -> None:
         discord_btn.setEnabled(False)
@@ -1082,7 +1107,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         discord_btn.setEnabled(True)
         google_btn.setEnabled(True)
         refresh_auth_row()
-        tray.notify("Bosun — signed in", tokens.handle)
+        tray.notify("Bosun — signed in", "This app is tied to your Bosun account.")
 
     def on_auth_failed(message: str) -> None:
         discord_btn.setEnabled(True)
@@ -1106,6 +1131,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         threading.Thread(target=worker, daemon=True, name="bosun-signout").start()
 
     bridge.auth_done.connect(on_auth_done)
+    bridge.profile_read.connect(on_profile_read)
     bridge.auth_failed.connect(on_auth_failed)
 
     # ---- window -------------------------------------------------------
@@ -1219,7 +1245,8 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     layout.addWidget(captures_label)
 
     auth_row = QHBoxLayout()
-    auth_label = plain_label(QLabel())  # shows the handle the provider gave
+    auth_label = plain_label(QLabel())  # shows the player's Bosun handle
+    profile_box: dict = {}  # the handle read for this sign-in, once
     discord_btn = QPushButton("Sign in with Discord")
     google_btn = QPushButton("Sign in with Google")
     signout_btn = QPushButton("Sign out")

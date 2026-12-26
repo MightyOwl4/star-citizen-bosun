@@ -1,4 +1,5 @@
 import { ReticleIcon } from '@/components/Icons/Icons';
+import { docsUrl } from '@/lib/docs';
 import { MAINTENANCE } from '@/lib/maintenance';
 import styles from './CapturePage.module.scss';
 
@@ -11,7 +12,7 @@ const SOURCE = 'https://github.com/MightyOwl4/star-citizen-bosun';
 // the repository's latest release is always the desktop app's: web
 // releases are created with --latest=false (RELEASING.md)
 const RELEASES = `${SOURCE}/releases/latest`;
-const AI_CHECK = `${SOURCE}/blob/main/docs/check-bosun-with-an-ai.md`;
+const AI_CHECK = docsUrl('privacy/check-bosun-with-an-ai/');
 
 /** The download button — or, while its place is closed, a line
  *  saying it is paused. */

@@ -123,9 +123,13 @@ F-numbers are from `docs/security-audit-2026-12-18.md`.
       return address carries `?state=…` (038), and the exact entry
       had been enough only while the site URL's host was
       `localhost`. Still to see: one fresh desktop sign-in.
-- [ ] T31 Handles, the rest. Done: the ship share dialog, the lens share
-      section and the invite page say which name will be shown. Open:
-      the desktop window shows the handle.
+- [x] T31 Handles, the rest. Done: the ship share dialog, the lens share
+      section and the invite page say which name will be shown. The
+      desktop window shows the Bosun handle, read from the player's
+      own `users` row (`bosun/profile.py`, 2026-12-26), never the
+      sign-in provider's name; "no handle chosen yet" when it is not
+      chosen. In the code, unreleased: goes out with the next desktop
+      release, and has not been seen on Windows.
 - [x] T32 Privacy page, delete dialog, Capture page wording (F-12 to
       F-14) — done 2026-12-20 with T44, the terms step apart.
 - [ ] T33 `sec.env`: renew what is still valid, remove the file (F-35).
@@ -278,16 +282,23 @@ promises and is not yet true or not yet built:
   file names a tracker, advertiser or payment service; an account
   carries no mark of rank. With the two telemetry guards of T49.
 - [ ] T46 The guide for running Bosun yourself (locally through the
-  Docker setup), linked from the operator section.
-- [ ] T47 "Check Bosun without being a developer": a prompt for any
+  Docker setup), linked from the operator section. Written
+  2026-12-26: the docs page "Run Bosun yourself" (code, database,
+  game data, sign-in, the site, the desktop app), linked from the
+  docs' commitment page and the readme. **Open:** nobody has walked
+  it on an empty project; the `uex` function's deployment is not in
+  it; `COMMITMENT.md` still says the guide "comes with 1.0 and will
+  be linked here" — the owner's sentence to change.
+- [x] T47 "Check Bosun without being a developer": a prompt for any
   AI assistant under `docs/`, the readme section that leads to it,
   and a short explanation in the web app. Written 2026-12-19:
   `docs/check-bosun-with-an-ai.md` (the check is pinned to a version:
   the tag of the installed app, and the file matched by its SHA-256)
   and the readme section; the Capture page's "Don't take our word
   for it" says the code is open and leads to the check (2026-12-19,
-  goes out with the next web release). **Open:** the same page on
-  the documentation site, and the link moved there.
+  goes out with the next web release). The same page is on the
+  documentation site (privacy/check-bosun-with-an-ai), and the
+  Capture page links there (2026-12-26, with the next web release).
   The 1.0 desktop release must be tagged here with its bare version
   number and publish its `.sha256`, or the check has nothing to read.
 - [x] T48 With 1.0: the draft mark comes off, the history gets its
@@ -345,10 +356,15 @@ promises and is not yet true or not yet built:
   installer; at 1.0 the Capture page's download comes back
   (`MAINTENANCE` to `null`) and its "early build" wording goes;
   signing (SignPath Foundation, applied for after 1.0 is out).
-- [ ] T50a After that: the writing, page by page, with screenshots;
+- [x] T50a After that: the writing, page by page, with screenshots;
   the public host (docs.sc-bosun.space) and its deployment; the
   "edit this page" link's wording; the help buttons in the app that
-  open a screen's reference page.
+  open a screen's reference page. Live since 2026-12-23 (a Vercel
+  project of its own off `release`, so the docs go out with each web
+  release); the app links it since web 1.0.3 (footer, a help button
+  on every screen); the link under a page reads "Suggest a change to
+  this page (on GitHub)" (2026-12-26). Pages for what came after 1.0
+  (067 to 072) and picture retakes are ordinary docs work from here.
 - [ ] T51 Tested screens (part 5): deferred past 1.0; a research
   turn first, on reading the kept captures in an automated suite
   that does not run on GitHub's runners.
@@ -399,6 +415,10 @@ promises and is not yet true or not yet built:
   reviewer), the backup (its own environment — the AWS trust rule's
   subject changes with it, in the same sitting), the two `announce`
   jobs (an environment limited to release tags). Workflow lines from
-  Claude; moving the values is the owner's.
+  Claude; moving the values is the owner's. Read 2026-12-26: not
+  begun — the seven secrets are still repository secrets, and no
+  such environment exists. The workflow lines must not reach `main`
+  before the environments and their values exist, or the nightly
+  jobs run with empty values.
 - [ ] T39e Fork pull requests: approval for all outside contributors
   (the owner's setting); check Vercel's protection for fork builds.
