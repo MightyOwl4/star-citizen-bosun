@@ -7,6 +7,7 @@ describe('guide topics', () => {
       [
         'crafting', 'market', 'mining', 'qualities', 'start', 'versions',
         'upgrades', 'signatures', 'stealth', 'power', 'shields', 'armor', 'quantum',
+        'quantum_travel',
       ].sort(),
     );
   });
@@ -31,6 +32,9 @@ describe('guide topics', () => {
     expect(GUIDE_TOPICS.shields).toMatch(/45%/);
     expect(GUIDE_TOPICS.quantum).toMatch(/does NOT change spool/);
     expect(GUIDE_TOPICS.stealth).toMatch(/does NOT change a component's signature/);
+    expect(GUIDE_TOPICS.quantum_travel).toMatch(/APPROXIMATE/);
+    expect(GUIDE_TOPICS.quantum_travel).toMatch(/CC BY-SA/);
+    expect(GUIDE_TOPICS.quantum_travel).toMatch(/Ve is NOT in Bosun's data/);
     expect(INSTRUCTIONS).toMatch(/ship_ports/);
   });
 
