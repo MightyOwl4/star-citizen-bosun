@@ -429,8 +429,8 @@ promises and is not yet true or not yet built:
   such environment exists. The workflow lines must not reach `main`
   before the environments and their values exist, or the nightly
   jobs run with empty values.
-- [ ] T39e Fork pull requests: approval for all outside contributors
+- [x] T39e Fork pull requests: approval for all outside contributors
   (the owner's setting); check Vercel's protection for fork builds.
-  2026-12-26: Vercel's Git Fork Protection is on (owner's screen;
-  the site's and the docs' projects each have the switch). GitHub
-  still reads "first-time contributors" through the API — open.
+  Done 2026-12-26 (owner): Vercel's Git Fork Protection is on for
+  both projects, the site's and the docs'; GitHub requires approval
+  for all external contributors (read back through the API).
