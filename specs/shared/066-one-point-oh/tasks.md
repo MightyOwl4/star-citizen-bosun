@@ -434,11 +434,15 @@ promises and is not yet true or not yet built:
   reviewer), the backup (its own environment — the AWS trust rule's
   subject changes with it, in the same sitting), the two `announce`
   jobs (an environment limited to release tags). Workflow lines from
-  Claude; moving the values is the owner's. Read 2026-12-26: not
-  begun — the seven secrets are still repository secrets, and no
-  such environment exists. The workflow lines must not reach `main`
-  before the environments and their values exist, or the nightly
-  jobs run with empty values.
+  Claude; moving the values is the owner's. 2026-12-26: the
+  workflow lines are on `dev`; the owner made the environments
+  `scheduled`, `backup` (both branch `main`) and `announce` (release
+  tags) with their secrets, put the admin string into `production`
+  too, and added the `environment:backup` subject to the AWS trust
+  rule — names and rules read back through the API. Open: the lines
+  reach `main` with the next web release; after one nightly run and
+  one backup pass there, the owner deletes the seven repository
+  secrets and the two old trust subjects, and this closes.
 - [x] T39e Fork pull requests: approval for all outside contributors
   (the owner's setting); check Vercel's protection for fork builds.
   Done 2026-12-26 (owner): Vercel's Git Fork Protection is on for
