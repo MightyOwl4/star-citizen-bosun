@@ -50,7 +50,7 @@ saying so.
 The know-how ships with the server (`src/knowhow.ts`): the `guide`
 tool serves the domain rules by topic (data rules: crafting,
 qualities, market, mining, versions; mechanics: upgrades, signatures,
-stealth, power, shields, armor, quantum — v1, community-sourced lines
+stealth, power, shields, armor, quantum, quantum_travel — v1, community-sourced lines
 are marked as such in the text), the initialize instructions
 teach the tool chain, and three MCP prompts (`craft-plan`,
 `mining-run`, `price-check`) give clients ready-made workflows —
