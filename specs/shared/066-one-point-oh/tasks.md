@@ -85,13 +85,19 @@ F-numbers are from `docs/security-audit-2026-12-18.md`.
       both loopback addresses (F-39). Left: exclusive port bind, a
       warning for a helper endpoint that is not on this machine, and
       DSK-7, -13, -14, -15.
-- [ ] T20a Desktop: one run on Windows with the game — the list is in
+- [x] T20a Desktop: one run on Windows with the game — the list is in
       the audit document, section 6. Nothing above is released before it.
       Confirmed by the owner on the dev build with 5.0 (2026-12-19/20):
       the pasted passphrase is accepted and the balance arrives; the
       stream comes with the old Windows variable removed, the game's
       option alone; box scans go through with the collecting window on
-      top and the game keeping the focus. The rest of the list is open.
+      top and the game keeping the focus. Closed 2026-12-26 on the
+      owner's word: many sessions since, on the dev build and on the
+      released 1.0.0, without the list being walked item by item.
+      Item 9 read on this machine the same day: the 833 lines
+      `bosun.log` has taken since 2026-12-20 hold no request address,
+      no account id, no token and no Windows user name (older lines
+      in the same file still do; the file is never rewritten).
 - [x] T21 Workflows: tag name and ancestry checks, migrate and promote
       as two jobs in two environments, `--ignore-scripts`, the desktop
       release environment, locked uv (F-29, F-30). **Unproven until the
