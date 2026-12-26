@@ -287,8 +287,8 @@ promises and is not yet true or not yet built:
   game data, sign-in, the site, the desktop app), linked from the
   docs' commitment page and the readme. **Open:** nobody has walked
   it on an empty project; the `uex` function's deployment is not in
-  it; `COMMITMENT.md` still says the guide "comes with 1.0 and will
-  be linked here" — the owner's sentence to change.
+  it. `COMMITMENT.md` links the guide (owner, 2026-12-26: the
+  sentence that promised it now points at it).
 - [x] T47 "Check Bosun without being a developer": a prompt for any
   AI assistant under `docs/`, the readme section that leads to it,
   and a short explanation in the web app. Written 2026-12-19:

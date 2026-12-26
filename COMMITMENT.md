@@ -90,8 +90,8 @@ keep these.
    > That said, whoever controls the system has full access to its
    > data. The only way around that is to run Bosun yourself: locally
    > through the Docker setup, or as your own deployed copy, alone or
-   > with a group. Both are possible. A guide for the local setup
-   > comes with 1.0 and will be linked here.
+   > with a group. Both are possible. The steps are in the docs:
+   > [Run Bosun yourself](https://docs.sc-bosun.space/privacy/run-it-yourself/).
 
    What follows from that:
 
@@ -212,3 +212,6 @@ are on is built from this repository's code.
 ## History
 
 - 2026-12-20 — the first version, in force with Bosun 1.0.
+- 2026-12-26 — the guide for running Bosun yourself is written, and
+  the operator's note links it where it used to promise it. No
+  promise changed.
