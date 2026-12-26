@@ -228,7 +228,7 @@ promises and is not yet true or not yet built:
   is `expire-45d` (owner, 2026-12-19); the runbook and the workflow's
   comment say so. The rule runs once a day, so the dumps older than
   45 days go within a day or two.
-- [ ] T42 The deletion log. **Built 2026-12-19, on dev and
+- [x] T42 The deletion log. **Built 2026-12-19, on dev and
   production:** migration `00120_deletion_log.sql` — triggers write
   an account that goes, a share link taken down (lens or ship, by
   its owner or from the admin console, or gone with its lens, ship
@@ -242,10 +242,12 @@ promises and is not yet true or not yet built:
   and its timer copy the whole log hourly to `deletions/prod/` in
   the backup bucket (`latest.json` and one per day); the backup
   runbook has the replay step, tried on a test database.
-  **Open, the owner's:** on the box — an instance role that may
+  **Done on the box 2026-12-26 (owner):** an instance role that may
   write under `deletions/` only, the bucket's name in the box's own
-  file, the timer (HARBOR.md §9); the script itself reaches the box
-  with the next web release. The box was moved onto the new history
+  file, the timer (HARBOR.md §9). Read back the same day: the timer
+  is enabled and active, its first run ended with "copied: 1 rows".
+  Not read back: the object in the bucket itself — the role cannot
+  list or read, by design. The box was moved onto the new history
   by hand the same day (owner): it had stayed on web 0.29.2, because
   the rewritten history is not a descendant of its old checkout and
   the update script will not move sideways. It runs web 0.30.1, and
