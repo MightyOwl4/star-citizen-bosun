@@ -43,8 +43,10 @@ IAM → Identity providers → Add provider:
 
 IAM → Roles → Create role → **Web identity** → the provider above,
 audience `sts.amazonaws.com`, GitHub organization `MightyOwl4`. Create it,
-then replace its **trust policy** with (restricts to this repo's `main` +
-`dev` — `dev` is only for `workflow_dispatch` testing).
+then replace its **trust policy** with the one below. It names the
+`backup` environment, not a branch: since 066 T39d the dump job runs in
+that environment (limited to `main`), and GitHub's token then says
+`environment:backup` where it used to say `ref:refs/heads/main`.
 
 **The `sub` format is ID-pinned** (`owner@id/repo@id`), NOT the plain
 `repo:owner/repo:…` most guides show — GitHub embeds immutable account
@@ -70,8 +72,7 @@ decode a live token's `sub` in a workflow.
         },
         "StringLike": {
           "token.actions.githubusercontent.com:sub": [
-            "repo:MightyOwl4@<OWNER_ID>/star-citizen-bosun@<REPO_ID>:ref:refs/heads/main",
-            "repo:MightyOwl4@<OWNER_ID>/star-citizen-bosun@<REPO_ID>:ref:refs/heads/dev"
+            "repo:MightyOwl4@<OWNER_ID>/star-citizen-bosun@<REPO_ID>:environment:backup"
           ]
         }
       }
