@@ -99,11 +99,14 @@ F-numbers are from `docs/security-audit-2026-12-18.md`.
 - [x] T22 `harbor-update.sh`: only a `web-X.Y.Z` tag on `origin/main`,
       tags pruned (F-31). Reaches the box with the next web release;
       nothing to run there.
-- [ ] T23 Compose (F-32). Done and running locally: each service mounts
+- [x] T23 Compose (F-32). Done and running locally: each service mounts
       its own package and what it imports, never `.git`; secrets files
       inside a mounted package read as empty; the proxy answers for the
-      admin host to this machine only; loopback ports. Open, the
-      owner's: the secrets files themselves still sit in the tree.
+      admin host to this machine only; loopback ports. The secrets
+      files stay in the tree (owner, 2026-12-26): every `.env*` is
+      git-ignored and meant for the local environment, the containers
+      cannot read them, and moving them out would bring no practical
+      benefit.
 - [x] T24 `CODEOWNERS`, `SECURITY.md`, MCP argument caps and one fixed
       failure sentence, `refresh-crafting.ps1` removed (F-33, F-34). The
       MCP change is live: deployed 2026-12-19 on the owner's
