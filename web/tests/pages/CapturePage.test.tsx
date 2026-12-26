@@ -36,7 +36,7 @@ describe('CapturePage', () => {
     );
     expect(screen.getByRole('link', { name: /ready-made prompt/i })).toHaveAttribute(
       'href',
-      'https://github.com/MightyOwl4/star-citizen-bosun/blob/main/docs/check-bosun-with-an-ai.md',
+      'https://docs.sc-bosun.space/privacy/check-bosun-with-an-ai/',
     );
     expect(screen.getByText(/a second opinion, not a proof/i)).toBeInTheDocument();
   });

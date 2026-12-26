@@ -85,13 +85,19 @@ F-numbers are from `docs/security-audit-2026-12-18.md`.
       both loopback addresses (F-39). Left: exclusive port bind, a
       warning for a helper endpoint that is not on this machine, and
       DSK-7, -13, -14, -15.
-- [ ] T20a Desktop: one run on Windows with the game — the list is in
+- [x] T20a Desktop: one run on Windows with the game — the list is in
       the audit document, section 6. Nothing above is released before it.
       Confirmed by the owner on the dev build with 5.0 (2026-12-19/20):
       the pasted passphrase is accepted and the balance arrives; the
       stream comes with the old Windows variable removed, the game's
       option alone; box scans go through with the collecting window on
-      top and the game keeping the focus. The rest of the list is open.
+      top and the game keeping the focus. Closed 2026-12-26 on the
+      owner's word: many sessions since, on the dev build and on the
+      released 1.0.0, without the list being walked item by item.
+      Item 9 read on this machine the same day: the 833 lines
+      `bosun.log` has taken since 2026-12-20 hold no request address,
+      no account id, no token and no Windows user name (older lines
+      in the same file still do; the file is never rewritten).
 - [x] T21 Workflows: tag name and ancestry checks, migrate and promote
       as two jobs in two environments, `--ignore-scripts`, the desktop
       release environment, locked uv (F-29, F-30). **Unproven until the
@@ -99,11 +105,14 @@ F-numbers are from `docs/security-audit-2026-12-18.md`.
 - [x] T22 `harbor-update.sh`: only a `web-X.Y.Z` tag on `origin/main`,
       tags pruned (F-31). Reaches the box with the next web release;
       nothing to run there.
-- [ ] T23 Compose (F-32). Done and running locally: each service mounts
+- [x] T23 Compose (F-32). Done and running locally: each service mounts
       its own package and what it imports, never `.git`; secrets files
       inside a mounted package read as empty; the proxy answers for the
-      admin host to this machine only; loopback ports. Open, the
-      owner's: the secrets files themselves still sit in the tree.
+      admin host to this machine only; loopback ports. The secrets
+      files stay in the tree (owner, 2026-12-26): every `.env*` is
+      git-ignored and meant for the local environment, the containers
+      cannot read them, and moving them out would bring no practical
+      benefit.
 - [x] T24 `CODEOWNERS`, `SECURITY.md`, MCP argument caps and one fixed
       failure sentence, `refresh-crafting.ps1` removed (F-33, F-34). The
       MCP change is live: deployed 2026-12-19 on the owner's
@@ -123,13 +132,21 @@ F-numbers are from `docs/security-audit-2026-12-18.md`.
       return address carries `?state=…` (038), and the exact entry
       had been enough only while the site URL's host was
       `localhost`. Still to see: one fresh desktop sign-in.
-- [ ] T31 Handles, the rest. Done: the ship share dialog, the lens share
-      section and the invite page say which name will be shown. Open:
-      the desktop window shows the handle.
+- [x] T31 Handles, the rest. Done: the ship share dialog, the lens share
+      section and the invite page say which name will be shown. The
+      desktop window shows the Bosun handle, read from the player's
+      own `users` row (`bosun/profile.py`, 2026-12-26), never the
+      sign-in provider's name; "no handle chosen yet" when it is not
+      chosen. In the code, unreleased: goes out with the next desktop
+      release, and has not been seen on Windows.
 - [x] T32 Privacy page, delete dialog, Capture page wording (F-12 to
       F-14) — done 2026-12-20 with T44, the terms step apart.
-- [ ] T33 `sec.env`: renew what is still valid, remove the file (F-35).
-- [ ] T34 Clean tip (Stage B), begun 2026-12-19 with the owner, who
+- [x] T33 `sec.env`: renew what is still valid, remove the file (F-35).
+      The file is gone (owner, 2026-12-26), with the history
+      rewrite's private values list and the old root `scratchpad/`.
+      Renewing whatever in it was still valid: taken by the owner,
+      outside this list (2026-12-26).
+- [x] T34 Clean tip (Stage B), begun 2026-12-19 with the owner, who
       reviews `docs/` in parallel. Done outside `docs/`: `LICENSE` is
       the AGPL-3.0 text, `LICENSE-docs` the CC BY-SA 4.0 text, `NOTICE`
       carries the copyright line (the handle) and says which licence
@@ -145,7 +162,11 @@ F-numbers are from `docs/security-audit-2026-12-18.md`.
       project's own address (owner, 2026-12-19: that address
       everywhere). Open:
       the five screenshots (question 2); the footer line (with the
-      source link, at 1.0); a root readme. `docs/` (owner's review,
+      source link, at 1.0); a root readme. All three closed: the
+      footer's Source link and the root readme came with 1.0, and the
+      five refinery fixtures stay as they are (owner, 2026-12-26: the
+      handle is the project's stated owner everywhere, the pictures
+      are fine). `docs/` (owner's review,
       2026-12-19: the mock pages moved to `docs/design-mocks/`, the
       video scripts removed, the rest stays and is corrected): the
       seller's name, listing ids and word-for-word titles are out of
@@ -218,7 +239,7 @@ promises and is not yet true or not yet built:
   is `expire-45d` (owner, 2026-12-19); the runbook and the workflow's
   comment say so. The rule runs once a day, so the dumps older than
   45 days go within a day or two.
-- [ ] T42 The deletion log. **Built 2026-12-19, on dev and
+- [x] T42 The deletion log. **Built 2026-12-19, on dev and
   production:** migration `00120_deletion_log.sql` — triggers write
   an account that goes, a share link taken down (lens or ship, by
   its owner or from the admin console, or gone with its lens, ship
@@ -232,10 +253,12 @@ promises and is not yet true or not yet built:
   and its timer copy the whole log hourly to `deletions/prod/` in
   the backup bucket (`latest.json` and one per day); the backup
   runbook has the replay step, tried on a test database.
-  **Open, the owner's:** on the box — an instance role that may
+  **Done on the box 2026-12-26 (owner):** an instance role that may
   write under `deletions/` only, the bucket's name in the box's own
-  file, the timer (HARBOR.md §9); the script itself reaches the box
-  with the next web release. The box was moved onto the new history
+  file, the timer (HARBOR.md §9). Read back the same day: the timer
+  is enabled and active, its first run ended with "copied: 1 rows".
+  Not read back: the object in the bucket itself — the role cannot
+  list or read, by design. The box was moved onto the new history
   by hand the same day (owner): it had stayed on web 0.29.2, because
   the rewritten history is not a descendant of its old checkout and
   the update script will not move sideways. It runs web 0.30.1, and
@@ -278,16 +301,23 @@ promises and is not yet true or not yet built:
   file names a tracker, advertiser or payment service; an account
   carries no mark of rank. With the two telemetry guards of T49.
 - [ ] T46 The guide for running Bosun yourself (locally through the
-  Docker setup), linked from the operator section.
-- [ ] T47 "Check Bosun without being a developer": a prompt for any
+  Docker setup), linked from the operator section. Written
+  2026-12-26: the docs page "Run Bosun yourself" (code, database,
+  game data, sign-in, the site, the desktop app), linked from the
+  docs' commitment page and the readme. **Open:** nobody has walked
+  it on an empty project; the `uex` function's deployment is not in
+  it. `COMMITMENT.md` links the guide (owner, 2026-12-26: the
+  sentence that promised it now points at it).
+- [x] T47 "Check Bosun without being a developer": a prompt for any
   AI assistant under `docs/`, the readme section that leads to it,
   and a short explanation in the web app. Written 2026-12-19:
   `docs/check-bosun-with-an-ai.md` (the check is pinned to a version:
   the tag of the installed app, and the file matched by its SHA-256)
   and the readme section; the Capture page's "Don't take our word
   for it" says the code is open and leads to the check (2026-12-19,
-  goes out with the next web release). **Open:** the same page on
-  the documentation site, and the link moved there.
+  goes out with the next web release). The same page is on the
+  documentation site (privacy/check-bosun-with-an-ai), and the
+  Capture page links there (2026-12-26, with the next web release).
   The 1.0 desktop release must be tagged here with its bare version
   number and publish its `.sha256`, or the check has nothing to read.
 - [x] T48 With 1.0: the draft mark comes off, the history gets its
@@ -345,10 +375,15 @@ promises and is not yet true or not yet built:
   installer; at 1.0 the Capture page's download comes back
   (`MAINTENANCE` to `null`) and its "early build" wording goes;
   signing (SignPath Foundation, applied for after 1.0 is out).
-- [ ] T50a After that: the writing, page by page, with screenshots;
+- [x] T50a After that: the writing, page by page, with screenshots;
   the public host (docs.sc-bosun.space) and its deployment; the
   "edit this page" link's wording; the help buttons in the app that
-  open a screen's reference page.
+  open a screen's reference page. Live since 2026-12-23 (a Vercel
+  project of its own off `release`, so the docs go out with each web
+  release); the app links it since web 1.0.3 (footer, a help button
+  on every screen); the link under a page reads "Suggest a change to
+  this page (on GitHub)" (2026-12-26). Pages for what came after 1.0
+  (067 to 072) and picture retakes are ordinary docs work from here.
 - [ ] T51 Tested screens (part 5): deferred past 1.0; a research
   turn first, on reading the kept captures in an automated suite
   that does not run on GitHub's runners.
@@ -399,6 +434,17 @@ promises and is not yet true or not yet built:
   reviewer), the backup (its own environment — the AWS trust rule's
   subject changes with it, in the same sitting), the two `announce`
   jobs (an environment limited to release tags). Workflow lines from
-  Claude; moving the values is the owner's.
-- [ ] T39e Fork pull requests: approval for all outside contributors
+  Claude; moving the values is the owner's. 2026-12-26: the
+  workflow lines are on `dev`; the owner made the environments
+  `scheduled`, `backup` (both branch `main`) and `announce` (release
+  tags) with their secrets, put the admin string into `production`
+  too, and added the `environment:backup` subject to the AWS trust
+  rule — names and rules read back through the API. Open: the lines
+  reach `main` with the next web release; after one nightly run and
+  one backup pass there, the owner deletes the seven repository
+  secrets and the two old trust subjects, and this closes.
+- [x] T39e Fork pull requests: approval for all outside contributors
   (the owner's setting); check Vercel's protection for fork builds.
+  Done 2026-12-26 (owner): Vercel's Git Fork Protection is on for
+  both projects, the site's and the docs'; GitHub requires approval
+  for all external contributors (read back through the API).

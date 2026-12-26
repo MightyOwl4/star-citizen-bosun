@@ -154,6 +154,15 @@ To edit later: `gh api --method PUT "repos/$REPO/rulesets/<id>" --input body.jso
 | `production` | `release-web.yml` → `migrate` (runs npm) | `SUPABASE_DB_URL_ADMIN` |
 | `production-deploy` | `release-web.yml` → `promote` (git and jq only) | `RELEASE_DEPLOY_KEY` |
 | `desktop-release` | `release-win.yml` → `publish` (runs no project code) | none today — it publishes with the workflow's own token; later the signing step |
+| `scheduled` | the four nightly jobs (`data-sync`, `market`, `prices`, `pu-version`) | `SUPABASE_DB_URL` (the sync role), `UEX_API_TOKEN` |
+| `backup` | `db-backup.yml` → `dump` | `SUPABASE_DB_URL_ADMIN`, `SUPABASE_DB_URL_DEV`, `BACKUP_ROLE_ARN`, `BACKUP_BUCKET` |
+| `announce` | the `announce` job of both release workflows | `DISCORD_ANNOUNCE_WEBHOOK` |
+
+The last three (066 T39d) have no reviewer: nobody is awake for a
+nightly job, and an announcement follows a release that was already
+approved. Their rule is the ref alone — `scheduled` and `backup` take
+the branch `main`, `announce` takes the tags `web-*` and `[0-9]*`. No
+secret is left at repository level.
 
 Two environments for one web release, on purpose (audit 2026-12-18,
 F-30): the job that runs third-party code from npm must never be handed

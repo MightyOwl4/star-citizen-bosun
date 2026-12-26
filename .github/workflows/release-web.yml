@@ -157,6 +157,9 @@ jobs:
   announce:
     needs: promote
     runs-on: ubuntu-latest
+    # the webhook lives in this environment, which hands it to release
+    # tags only; no reviewer, so nothing waits here (066 T39d)
+    environment: announce
     continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

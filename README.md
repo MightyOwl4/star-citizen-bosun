@@ -169,7 +169,8 @@ check can and cannot show.
   it: you need a Supabase project of your own, and the free tier is
   enough. Its address and public key go into `web/.env`
   (`web/.env.example` shows which), and the migrations under
-  `supabase/` build the schema. A step-by-step guide is still to be written.
+  `supabase/` build the schema. The steps are in the docs:
+  [Run Bosun yourself](https://docs.sc-bosun.space/privacy/run-it-yourself/).
 - [SECURITY.md](SECURITY.md) — how to report a vulnerability.
   [RELEASING.md](RELEASING.md) — how a release is cut.
 - Bosun's code is written with an AI assistant (Claude) under

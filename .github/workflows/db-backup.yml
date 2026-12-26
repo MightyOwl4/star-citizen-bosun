@@ -20,6 +20,11 @@ permissions:
 jobs:
   dump:
     runs-on: ubuntu-latest
+    # both database strings, the role and the bucket live in this
+    # environment (`main` only). The token GitHub mints for AWS then
+    # names the environment, not the branch: the role's trust rule
+    # must say `…:environment:backup` (066 T39d, docs/backup-runbook.md)
+    environment: backup
     # id-token: write is what lets the runner mint the OIDC token that
     # configure-aws-credentials exchanges for the PutObject-only role —
     # scoped to this job so no future job in the file inherits it

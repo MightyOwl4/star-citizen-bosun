@@ -11,7 +11,7 @@ Tying the desktop app to your Bosun account.
 
 Signing in ties the desktop app to your Bosun account, so that a scan you confirm and the events of your logbook go to that account. Use the same Discord or Google account as on the website.
 
-Press a sign-in button and your browser opens; the app shows "waiting for the browser…". Sign in there and the app reads "signed in:" with your name. You stay signed in when Bosun is closed and started again.
+Press a sign-in button and your browser opens; the app shows "waiting for the browser…". Sign in there and the app reads "signed in:" with your handle: the name you chose on the website, the one other players see. The name your Discord or Google account carries is not shown. If you have not chosen a handle yet, the line reads "signed in — no handle chosen yet"; the website asks for one the next time you open it. You stay signed in when Bosun is closed and started again.
 
 **Sign out** makes this machine forget the sign-in at once and ends that session on the server.
 

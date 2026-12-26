@@ -31,6 +31,9 @@ permissions:
 jobs:
   sync:
     runs-on: ubuntu-latest
+    # the database string and the UEX token live in this environment,
+    # which hands them to runs on `main` only (066 T39d)
+    environment: scheduled
     if: ${{ vars.DATA_SYNC_ENABLED == 'true' }}
     defaults:
       run:
