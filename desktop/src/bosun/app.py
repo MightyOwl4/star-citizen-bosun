@@ -1353,6 +1353,8 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
 
         from bosun.uexmonitor import SITE_TAB
 
+        # Windows may still hold it back (Do not disturb, a full-screen game)
+        log.info("uex monitor: notification handed to Windows")
         tray.notify(notice.title, notice.body[:200], on_click=lambda: webbrowser.open(SITE_TAB))
 
     if config.uex_monitor.enabled:
