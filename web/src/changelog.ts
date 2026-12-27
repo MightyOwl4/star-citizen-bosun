@@ -24,6 +24,31 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.1.2',
+    date: '2026-12-27',
+    sections: [
+      {
+        heading: 'UEX monitor',
+        items: [
+          'With the browser notification switched on, a Bosun tab in the background keeps checking your watches once a minute, so the notification can reach you while you are in the game or in another window. Before, a hidden tab waited until you came back to it. Any open Bosun page will do; a tab the browser has put to sleep to save memory does not check.',
+        ],
+      },
+      {
+        heading: 'Crafting',
+        items: [
+          'Quantum Speed and Quantum Fuel Burn read in the fabrication kiosk’s own units: “273.94 Mm/s” where it used to say “273,936 km/s”, and “20.71 per Km” where it used to say “0.0207”. The values are the same; they now compare with the kiosk at a glance, and a speed range no longer breaks the line.',
+        ],
+      },
+      {
+        heading: 'Docs',
+        items: [
+          'A guide to running Bosun yourself, on your own database: docs.sc-bosun.space → Privacy → Run Bosun yourself. The commitment’s note for operators links it.',
+          'The docs’ start page keeps the list of all pages on the left, and the Capture page’s “check Bosun with an AI” link opens the docs page.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.1.1',
     date: '2026-12-26',
     sections: [
