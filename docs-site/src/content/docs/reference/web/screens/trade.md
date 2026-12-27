@@ -52,7 +52,7 @@ Your watches over the newest listings on the UEX marketplace. A watch is a saved
 
 - The line under the introduction shows your **tier**, how many watches it allows and how many you have. Hover it for what the next tier takes. It also says when UEX was last read, or **UEX is not answering**.
 - **+ New watch** opens the form. It is greyed out when you have as many watches as your tier allows.
-- **🔕 notify in this browser** switches on a browser notification for new finds. The browser asks its own permission question. It works only while a Bosun tab is open.
+- **🔕 notify in this browser** switches on a browser notification for new finds. The browser asks its own permission question. It works while a Bosun tab is open on any page of the site, in front or in the background; with the notification on, a background tab keeps checking once a minute. A tab the browser has put to sleep to save memory does not check.
 
 **The form**
 

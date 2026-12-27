@@ -15,6 +15,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
 import { queryKeys } from '@/lib/query';
 import { currentUserId, isSignedIn } from '@/lib/session';
+import { browserNotifyState } from '@/lib/uexMonitorNotify';
 import { cleanDraft, type TierClaim, type UexWatch, type WatchDraft, type WatchHit } from '@/lib/uexWatch';
 
 const WATCH_COLS =
@@ -44,13 +45,20 @@ export function useUexWatches(enabled = true) {
 
 /** every hit still kept (48 hours, 200 a watch at most), newest first.
  * `live` = the player has a watch that is running: only then is the
- * read repeated, once a minute, while the page is visible. */
+ * read repeated, once a minute. A tab in the background keeps
+ * reading only when the browser notification is on in this browser:
+ * that notification is for the player who is NOT looking at the tab,
+ * and a hidden tab that does not read has nothing to tell (owner's
+ * field test, 2026-12-27: a find sat 17 minutes until the tab was
+ * focused). Without the notification a hidden tab stays silent and
+ * catches up on focus. */
 export function useUexHits(live: boolean, enabled = true) {
   const userId = currentUserId();
   return useQuery({
     queryKey: queryKeys.uexWatchHits(userId),
     enabled: enabled && isSignedIn(),
     refetchInterval: live ? 60_000 : false,
+    refetchIntervalInBackground: live && browserNotifyState() === 'on',
     queryFn: async (): Promise<WatchHit[]> => {
       const rows = unwrap(
         await supabase
