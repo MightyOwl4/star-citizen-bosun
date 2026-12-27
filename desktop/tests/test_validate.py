@@ -122,6 +122,10 @@ def test_repair_and_time_helpers():
     assert parse_time_s("31m 415") == 31 * 60
     assert parse_time_s("est 31m 41s") == 31 * 60 + 41
     assert parse_time_s("415") is None
+    # 2026-12-27: "41m 51s" read as "4lm 5ls" — a 1 beside a digit read as l
+    assert parse_time_s("4lm 5ls") == 41 * 60 + 51
+    assert parse_time_s("1Oh 2Im") == 10 * 3600 + 21 * 60
+    assert parse_time_s("lm") is None  # no digit to lean on: not guessed
 
 
 def test_quality_snaps_across_one_dropped_digit():

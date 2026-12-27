@@ -892,7 +892,7 @@ const GUIDE_TOPIC_NAMES = Object.keys(GUIDE_TOPICS) as [string, ...string[]];
 export function registerTools(server: McpServer, catalog: Catalog): void {
   server.tool(
     'guide',
-    'The know-how behind the data — read before deep reasoning about crafting, qualities, prices, mining, or what ship component numbers mean. Topics: start (orientation + tool chain), crafting, qualities, market, mining, versions, upgrades, signatures, stealth, power, shields, armor, quantum.',
+    'The know-how behind the data — read before deep reasoning about crafting, qualities, prices, mining, or what ship component numbers mean. Topics: start (orientation + tool chain), crafting, qualities, market, mining, versions, upgrades, signatures, stealth, power, shields, armor, quantum, quantum_travel (how long a jump takes).',
     {
       topic: z
         .enum(GUIDE_TOPIC_NAMES)

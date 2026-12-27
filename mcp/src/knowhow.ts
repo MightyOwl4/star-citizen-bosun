@@ -78,7 +78,7 @@ Ships: ship_ports → fitting_candidates → get_component.
 
 Topics: crafting, qualities, market, mining, versions; and for ships
 and components: upgrades, signatures, stealth, power, shields,
-armor, quantum.
+armor, quantum, quantum_travel.
 
 One caveat to pass on to players: Star Citizen wipes player inventories
 on some patches (it varies per patch — even point releases can wipe).
@@ -435,7 +435,86 @@ maintainer; not game data):
   short of it, then jump direct. More jumps, so spool and cooldown
   are paid more often — and a short cooldown is also less time stuck
   after any drop. One more reason they matter to a hauler
-  carrying value, not only cruise speed.`,
+  carrying value, not only cruise speed.
+
+For "how long does this jump take": guide('quantum_travel') has the
+travel-time model and the time each drive needs to reach cruise.`,
+
+  quantum_travel: `Quantum travel time — a community model, not game data.
+
+Source: the Star Citizen Wiki guide "Quantum travel mechanics"
+(starcitizen.tools, CC BY-SA 4.0), fitted by players to in-game
+position-over-time curves in Alpha 4.10.0. Times are APPROXIMATE:
+say so, name the patch, and never promise seconds. The guide covers
+travel time only — nothing on fuel, spool, cooldown or range.
+
+The shape of a jump:
+1. Accelerate from rest to cruise speed, in two stages.
+   - Stage 1: constant acceleration a1 (accel_stage_1) up to an
+     engagement speed Ve.
+   - Stage 2: acceleration climbs evenly from a1 to a2
+     (accel_stage_2) until quantum_speed (Vmax) is reached.
+2. Cruise at Vmax, if the jump is long enough.
+3. Brake: the mirror of the acceleration, same time, same distance.
+The ship and its load do not change any of this; only the drive does.
+
+Formulas (km, s; get_component gives km/s and km/s²; 1 Gm = 1e6 km):
+- T1 = Ve / a1                      D1 = a1 × T1² / 2
+- T2 = 2 × (Vmax − Ve) / (a1 + a2)
+- T  = T1 + T2 — time to reach cruise
+- D  = a1 × (T1² + T2²) / 2 + (a2 − a1) × T2² / 6 + Ve × T2
+- Jump of length L, when L ≥ 2 × D:
+  time = 2 × T + (L − 2 × D) / Vmax
+- When L < 2 × D the drive never cruises: it accelerates to the
+  halfway point and brakes. If L / 2 ≤ D1, time = 2 × √(L / a1).
+  Past that there is no simple formula — interpolate between that
+  figure and 2 × T, and call it an estimate.
+Add spool_up before the jump; the model starts when the ship moves.
+
+Ve is NOT in Bosun's data. Size 1 drives have no stage 1 (Ve = 0,
+T1 = 0). For the others take T1 from the table: Ve = a1 × T1.
+
+Crafting moves only Vmax: a1 and a2 stay stock. Each extra km/s of
+cruise speed adds 2 / (a1 + a2) seconds to T — a faster crafted
+drive takes LONGER to reach cruise and wins only on the cruise leg.
+On a jump shorter than 2 × D, crafted speed buys nothing.
+
+Checked against Bosun's data: the Spicule (a1 6,558, a2 9,449 km/s²,
+Vmax 273,936 km/s) gives T2 = 23.7 s and D1 = 0.5 Gm, as the table
+says. A 20 Gm jump on it: 2 × 36.5 + (20 − 9.2) Gm / Vmax ≈ 112 s.
+
+Time T (s) and distance D (Gm) to reach cruise, with stage 1 time
+T1 (s), stock drives, 4.10.0 — name size T1/T/D:
+S4: Allegro 83.2/170.5/59.8 · Frontline 79.4/146.1/40.4
+S3: Erebos 45.8/134.3/39.5 · Agni 40.6/114.8/32.1 ·
+Impulse 48.7/130.1/34.4 · Kama 44.6/115.3/29.3 ·
+Tyche 54.1/135.6/33.8 · TS-2 37.4/93.4/22.8 ·
+Fissure 53.5/130.8/31.5 · Ranger 51.2/122.5/29.0 ·
+Metis 59.5/136.5/31.0 · Vesta 49.6/115.9/26.5 ·
+Wanderer 56.3/123.3/26.6 · Echo 59.5/131.6/28.6 ·
+Balandin 44.2/94.2/19.5 · Drifter 62.6/124.3/24.2 ·
+Pontes 48.7/94.7/17.8
+S2: SunFire 11.0/36.8/5.6 · Hemera 12.0/39.4/5.9 ·
+Huracan 10.6/33.8/4.8 · SparkFire 12.1/37.0/5.1 ·
+Flash 12.7/38.3/5.2 · Bolon 11.7/34.0/4.4 · Aither 14.1/39.8/5.0 ·
+Spicule 12.8/36.5/4.6 · XL-1 9.8/27.5/3.4 · Torrent 14.0/38.5/4.7 ·
+Sojourn 13.4/36.0/4.3 · Khaos 15.5/40.1/4.6 · Yaluk 13.0/34.2/4.0 ·
+Odyssey 14.7/36.2/4.0 · Cascade 15.5/38.8/4.3 · Bolt 15.1/37.0/4.0 ·
+Yeager 11.6/27.8/2.9 · Quest 16.4/36.6/3.6 · Nova 16.7/37.2/3.7 ·
+Crossfield 12.7/28.0/2.7
+S1 (T1 = 0), T/D: FoxFire 13.4/1.5 · Atlas 14.4/1.6 ·
+Colossus 12.6/1.3 · LightFire 13.4/1.4 · Burst 14.1/1.4 ·
+Goliath 12.6/1.2 · Hyperion 14.4/1.3 · Spectre 13.4/1.3 ·
+VK-00 10.3/0.9 · Rush 14.1/1.3 · Voyage 12.9/1.1 · Eos 14.4/1.2 ·
+Vulcan 12.6/1.1 · Expedition 12.9/1.0 · Flood 14.1/1.1 ·
+Zephyr 13.4/1.1 · Siren 10.3/0.8 · Wayfare 12.9/0.9 ·
+Drift 13.4/1.0 · Beacon 10.3/0.7
+
+Reading the table: a size 1 drive is at cruise within about 1 Gm
+and 13 s; a size 3 needs 20 – 40 Gm and about two minutes, so
+inside one planet's moons a big drive never reaches its top speed.
+If the table and get_component disagree for a drive, the build has
+moved on: trust the stats, recompute, and say the table is older.`,
 };
 
 /** Curated field knowledge the wiki feed doesn't carry. Keyed by a

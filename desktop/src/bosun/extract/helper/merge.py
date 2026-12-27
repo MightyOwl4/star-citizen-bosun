@@ -22,6 +22,7 @@ from bosun.extract.models import (
     RefineryScreen,
     WorkOrderPanel,
 )
+from bosun.extract.validate import parse_time_s
 
 UNCERTAIN = 0.9  # the dialog's threshold; kept in lockstep with ui/confirm.py
 AGREED_CONF = 0.96
@@ -87,7 +88,13 @@ def merge(
             continue
         _merge_field(op.order_no, hp.order_no, report, "order_no")
         _merge_field(op.total_yield_cscu, hp.total_yield_cscu, report, "total")
-        if not op.completed and hp.time_remaining_s.raw and not op.time_remaining_s.raw:
+        # the helper's time stands in when OCR read none — or read one
+        # that is no time at all, while the helper's is
+        if not op.completed and hp.time_remaining_s.raw and (
+            not op.time_remaining_s.raw
+            or (parse_time_s(op.time_remaining_s.raw) is None
+                and parse_time_s(hp.time_remaining_s.raw) is not None)
+        ):
             op.time_remaining_s = hp.time_remaining_s
         op.completed = op.completed or hp.completed
         _merge_rows(op, hp, report, split_fused)

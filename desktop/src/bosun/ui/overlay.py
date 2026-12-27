@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from dataclasses import dataclass
+from datetime import UTC, datetime, tzinfo
 
 # the foreground test is shared with the capture gate (F-37): one test
 from bosun.capture.game_window import GAME_TITLE, game_rect  # noqa: F401 — used and re-exported
@@ -36,7 +37,7 @@ INDENT = "         "  # under the time stamp
 
 @dataclass(frozen=True)
 class Line:
-    at: str  # HH:MM:SS, UTC (the game log's own clock)
+    at: str  # HH:MM:SS on the player's own clock (stored in UTC, the game log's)
     what: str
     mark: str  # sent | waiting | refused | local
     text: str
@@ -113,10 +114,26 @@ def _mark(sent_at: str | None) -> str:
     return "refused" if sent_at == "rejected" else "sent"
 
 
-def lines(conn: sqlite3.Connection, rows: int = ROWS) -> list[Line]:
+def clock(at_utc: str, tz: tzinfo | None = None) -> str:
+    """A stored UTC stamp as HH:MM:SS on the player's clock (`tz` None
+    = this machine's): the overlay sits over the game, read beside the
+    desk clock, not beside the log. A stamp that does not parse is
+    shown as it stands."""
+    try:
+        utc = datetime.fromisoformat(at_utc[:19]).replace(tzinfo=UTC)
+    except ValueError:
+        return at_utc[11:19]
+    return utc.astimezone(tz).strftime("%H:%M:%S")
+
+
+def lines(conn: sqlite3.Connection, rows: int = ROWS, *,
+          extra: list[tuple[str, Line]] | tuple[()] = (),
+          tz: tzinfo | None = None) -> list[Line]:
     """The newest `rows` things Bosun captured, oldest first: logbook
     events (live ones — an import of past sessions would drown the
-    screen) and screen captures."""
+    screen) and screen captures. `extra` = lines from elsewhere (the UEX
+    monitor's last notice), each with its UTC stamp, sorted in by time
+    with the rest. Times are shown on the player's clock."""
     out: list[tuple[str, Line]] = []
     for at, kind, payload, sent_at in conn.execute(
             "SELECT at, kind, payload, sent_at FROM logbook_events WHERE source != 'import' "
@@ -125,7 +142,7 @@ def lines(conn: sqlite3.Connection, rows: int = ROWS) -> list[Line]:
             p = json.loads(payload)
         except ValueError:
             p = {}
-        out.append((at[:19], Line(at[11:19], kind, _mark(sent_at), describe(kind, p))))
+        out.append((at[:19], Line(clock(at, tz), kind, _mark(sent_at), describe(kind, p))))
     for at, source, station, outcome, detail in conn.execute(
             "SELECT at, source, station, outcome, detail FROM scan_events "
             "WHERE outcome != 'payload' ORDER BY id DESC LIMIT ?", (rows,)):
@@ -135,7 +152,8 @@ def lines(conn: sqlite3.Connection, rows: int = ROWS) -> list[Line]:
         # "nothing left this machine" (owner, 2026-12-15).
         mark, word = _SCAN.get(outcome, ("local", outcome))
         text = " · ".join(x for x in (word, station, detail[:70]) if x)
-        out.append((at[:19], Line(at[11:19], what, mark, text)))
+        out.append((at[:19], Line(clock(at, tz), what, mark, text)))
+    out.extend((at[:19], Line(clock(at, tz), ln.what, ln.mark, ln.text)) for at, ln in extra)
     out.sort(key=lambda t: t[0])
     return [line for _at, line in out[-rows:]]
 

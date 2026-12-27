@@ -429,7 +429,7 @@ promises and is not yet true or not yet built:
   allow-list, the first `codeql` run seen through, its badge in the
   readme. Carried on below: section 4 (T39d) and the latest-release
   badge (with 1.0, T48).
-- [ ] T39d The other secrets behind environments (section 4): the
+- [x] T39d The other secrets behind environments (section 4): the
   four scheduled jobs (an environment limited to `main`, no
   reviewer), the backup (its own environment — the AWS trust rule's
   subject changes with it, in the same sitting), the two `announce`
@@ -439,10 +439,14 @@ promises and is not yet true or not yet built:
   `scheduled`, `backup` (both branch `main`) and `announce` (release
   tags) with their secrets, put the admin string into `production`
   too, and added the `environment:backup` subject to the AWS trust
-  rule — names and rules read back through the API. Open: the lines
-  reach `main` with the next web release; after one nightly run and
-  one backup pass there, the owner deletes the seven repository
-  secrets and the two old trust subjects, and this closes.
+  rule — names and rules read back through the API. The lines reached
+  `main` the same day by a pull request with no tag; the owner
+  deleted the seven repository secrets and ran `pu-version`,
+  `prices` and `db-backup` by hand on `main`, all green. Not yet
+  exercised: `announce` and the admin string in `production`, both
+  first used at the next web release. Left for the owner: the two
+  old `ref:` subjects in the AWS trust rule, which match nothing
+  now.
 - [x] T39e Fork pull requests: approval for all outside contributors
   (the owner's setting); check Vercel's protection for fork builds.
   Done 2026-12-26 (owner): Vercel's Git Fork Protection is on for

@@ -1,4 +1,5 @@
 """The event overlay's text side (the window itself needs a display)."""
+from datetime import UTC, timedelta, timezone
 from pathlib import Path
 
 from bosun.ledger.db import connect, log_scan
@@ -43,16 +44,26 @@ def test_lines_mix_live_events_and_scans_newest_last(tmp_path: Path) -> None:
     log_scan(conn, source="sweep", outcome="pushed", station="EVERUS HARBOR", detail="3 boxes")
     conn.execute("UPDATE scan_events SET at = '2026-12-13T09:02:00+00:00'")
     conn.commit()
-    got = overlay.lines(conn)
+    got = overlay.lines(conn, tz=UTC)
     assert [(ln.at, ln.what, ln.mark) for ln in got] == [
         ("09:00:00", "location", "sent"),
         ("09:02:00", "box scan", "sent"),
         ("09:05:00", "balance", "waiting"),
     ]
     assert got[1].text == "sent to Bosun · EVERUS HARBOR · 3 boxes"
-    last_two = overlay.lines(conn, rows=2)
+    last_two = overlay.lines(conn, rows=2, tz=UTC)
     assert len(last_two) == 2 and last_two[-1].at == "09:05:00"
     assert waiting.kind == "balance"
+    # on the player's clock, and a line from elsewhere (the UEX monitor's
+    # notice) sits where its time puts it, not under everything
+    sofia = timezone(timedelta(hours=2))
+    note = overlay.Line("", "uex monitor", "local", "q950 · 4,200 aUEC/scu")
+    got = overlay.lines(conn, extra=[("2026-12-13T09:01:00", note)], tz=sofia)
+    assert [(ln.at, ln.what) for ln in got] == [
+        ("11:00:00", "location"), ("11:01:00", "uex monitor"),
+        ("11:02:00", "box scan"), ("11:05:00", "balance"),
+    ]
+    assert overlay.clock("2026-12-13 later 09:05:00") == "later 09"  # unreadable: as it stands
 
 
 def test_header_and_rendering() -> None:

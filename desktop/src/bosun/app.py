@@ -363,13 +363,14 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         # waiting = what will still be sent (an import leaves old events
         # outside the 90 days unsent for good: they are not "waiting")
         waiting = len(logbook_store.unsent(conn, 500))
-        body = overlay_ui.lines(conn)
+        extra = []
         last = monitor["service"].last if monitor["service"] is not None else None
         if last is not None:
-            # the last thing the UEX monitor said (072), under the captures
+            # the last thing the UEX monitor said (072), in its place by time
             at, notice = last
-            body.append(overlay_ui.Line(at.strftime("%H:%M:%S"), "uex monitor", "local",
-                                        notice.body[:90]))
+            extra.append((at.strftime("%Y-%m-%dT%H:%M:%S"),
+                          overlay_ui.Line("", "uex monitor", "local", notice.body[:90])))
+        body = overlay_ui.lines(conn, extra=extra)
         return overlay_ui.header(status, code, place, waiting), body
 
     def overlay_playing() -> bool:
@@ -1353,6 +1354,8 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
 
         from bosun.uexmonitor import SITE_TAB
 
+        # Windows may still hold it back (Do not disturb, a full-screen game)
+        log.info("uex monitor: notification handed to Windows")
         tray.notify(notice.title, notice.body[:200], on_click=lambda: webbrowser.open(SITE_TAB))
 
     if config.uex_monitor.enabled:

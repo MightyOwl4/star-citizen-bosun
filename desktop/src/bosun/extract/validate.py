@@ -71,6 +71,12 @@ def parse_time_s(raw: str) -> int | None:
     # over one bad glyph ("31m 41s" read as "31m 415" — s→5 — lost a
     # live order's ETA, 2026-07-22). Harvest the valid h/m/s tokens
     # instead; a dropped unit only costs sub-minute ETA precision.
+    # A digit read as its look-alike letter loses the token whole:
+    # "41m 51s" came back as "4lm 5ls" and the order showed no time
+    # (2026-12-27). Beside a digit, l / I / | is a 1 and O is a 0.
+    for _ in range(3):
+        text = re.sub(r"(?<=\d)[lI|]|[lI|](?=\d)", "1", text)
+        text = re.sub(r"(?<=\d)[Oo]|[Oo](?=\d)", "0", text)
     total = 0
     seen = False
     for tok in re.finditer(r"(\d+)\s*([hms])", text, re.IGNORECASE):

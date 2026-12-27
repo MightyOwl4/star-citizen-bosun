@@ -11,6 +11,27 @@ Format: "## <version> — <optional title>", then plain "- " bullets
 for them, not how.
 -->
 
+## 1.0.1
+
+### UEX monitor
+- New option in Settings, group **UEX monitor**: **Notify me when a watch finds a listing**, off by default. With it on, Bosun reads what your watches on the website found once a minute and tells you with one Windows notification; a click opens the monitor on the site. You must be signed in.
+- **Quiet period** (5 minutes unless you change it): finds that arrive soon after a notification are held and said together, so a busy watch does not send one a minute.
+- Windows may hold a notification back while a game fills the screen (Do not disturb). The event overlay shows the monitor's last notice as well, and is not affected by that.
+
+### Event overlay
+- New option in Settings: show the event overlay from the start. Off by default; the tray menu still shows or hides it for the session.
+- Times on the overlay are your computer's clock. They used to be UTC.
+
+### Sign-in
+- The window shows the handle you chose on the website, never the name your sign-in provider has for you. Without a chosen handle it says so.
+
+### Refinery scan
+- A remaining time that OCR read with a letter for a digit ("4lm 5ls" for 41m 51s) is understood, and when OCR's reading is no time at all the AI helper's reading is used. Such an order used to arrive with no time.
+
+### What Bosun newly reads
+- With the UEX monitor option on, the app reads your own watches and their finds from your Bosun account. To show your handle it reads your own profile line. Nothing new is sent.
+- The log now notes how long each refinery read took, when the monitor read new finds and when it handed a notification to Windows. Numbers and plain words only; the log stays on your machine.
+
 ## 1.0.0 — Bosun 1.0
 
 ### 1.0

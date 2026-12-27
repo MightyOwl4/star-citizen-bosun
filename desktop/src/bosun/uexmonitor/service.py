@@ -92,6 +92,8 @@ class Monitor:
         if hits:
             self._last_id = max(int(h["id"]) for h in hits)
             self._pending.extend(hits)
+            # the log's half of "did it tell me?": what was read, then what was shown
+            log.info("uex monitor: %d new hit(s) read", len(hits))
         elif self._last_id is None:
             self._last_id = 0  # nothing waiting: from here on, everything is new
 

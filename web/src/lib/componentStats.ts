@@ -52,12 +52,15 @@ export const COMPONENT_STAT_MAP: Record<string, StatSpec> = {
   shield_maxhealth: { stat: 'base|shieldHealth', label: 'Max. Shield Strength', digits: 0 },
   itemresource_powergeneration: { stat: 'base|powerOutput', label: 'Power Output', digits: 0 },
   itemresource_coolantgeneration: { stat: 'base|coolingRate', label: 'Cooling Rate', digits: 0 },
-  // raw is m/s — nine digits nobody reads; the game's own readouts are km/s
+  // The fabrication kiosk's own units, read in game 2026-12-26 (5.0) on
+  // a Spicule: raw 273,936,000 m/s shows as "273.94 Mm/s", raw 0.0207
+  // as "20.71 per Km" — the kiosk's label, a thousand times the raw.
   quantum_speed: {
-    stat: 'base|driveSpeed', label: 'Quantum Speed', unit: ' km/s', digits: 0, fromStat: (raw) => raw / 1000,
+    stat: 'base|driveSpeed', label: 'Quantum Speed', unit: ' Mm/s', digits: 2, fromStat: (raw) => raw / 1_000_000,
   },
   quantum_fuelrequirement: {
-    stat: 'base|quantumFuelRequirement', label: 'Quantum Fuel Burn', digits: 2, goodDown: true,
+    stat: 'base|quantumFuelRequirement', label: 'Quantum Fuel Burn', unit: ' per Km', digits: 2, goodDown: true,
+    fromStat: (raw) => raw * 1000,
   },
   radar_maxaimassistdistance: { stat: 'base|maxAimAssistRange', label: 'Max. Assist Distance', unit: ' m', digits: 0 },
   radar_minaimassistdistance: {
