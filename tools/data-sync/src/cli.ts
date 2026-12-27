@@ -38,7 +38,10 @@ import {
   measureImages,
 } from './images.ts';
 import { writeSnapshot } from './db.ts';
-import { extractCrafting, fetchScmdbCrafting } from './scmdb.ts';
+import { applyCrafting } from './crafting.ts';
+import { craftingSourceOrder, readCrafting } from './sources/craftingSource.ts';
+import { scmdbCraftingSource } from './sources/scmdbCrafting.ts';
+import { wikiCraftingSource, wikiToCraftingData } from './sources/wikiCrafting.ts';
 
 const { values: args } = parseArgs({
   options: {
@@ -120,6 +123,9 @@ if (args['no-enrich']) {
   // Fast path: base catalog only (no raw-variant expansion, no images)
   applyCommodityCatalog(snapshot, commodityList);
   catalogUuids = commodityList.map((c) => c.uuid);
+  // no crafting source is read here, but the filter list and the
+  // wiki's own word on where blueprints come from still apply
+  applyCrafting(snapshot, wikiToCraftingData(build, records));
 } else {
   console.log(`[sync] expanding commodity details (raw ore variants, links)…`);
   const details = await fetchDetails(
@@ -186,18 +192,31 @@ if (args['no-enrich']) {
       `${storageCount} storage locations`,
   );
 
-  console.log(`[sync] pulling scmdb crafting dumps…`);
-  const scmdb = await fetchScmdbCrafting(channel === 'PTU' ? 'ptu' : 'live');
-  if (!scmdb) scmdbUnavailable = true;
-  if (scmdb) {
-    const dropped = extractCrafting(snapshot, scmdb);
+  // Crafting comes from the first source that answers (073). The wiki's
+  // list is in hand already, so as a source it costs nothing here.
+  const order = craftingSourceOrder();
+  console.log(`[sync] reading crafting (sources in order: ${order.join(', ')})…`);
+  const wiki = wikiCraftingSource({ build, records });
+  const crafting = await readCrafting(
+    channel,
+    order.map((n) => (n === 'scmdb' ? scmdbCraftingSource : wiki)),
+  );
+  // SCMDB was asked first and did not answer: the previous version's
+  // slots and curves are carried forward below, which beats none
+  if (order[0] === 'scmdb' && crafting?.source !== 'scmdb') scmdbUnavailable = true;
+  if (crafting) {
+    const r = applyCrafting(snapshot, crafting);
     console.log(
-      `[sync] crafting (scmdb ${scmdb.blueprints.version}): ` +
+      `[sync] crafting (${r.source} ${r.build}): ${snapshot.blueprints.length} blueprints ` +
+        `(+${r.addedBlueprints.length} the wiki lacks, +${r.addedItems.length} items, ` +
+        `${r.filtered} filtered out), ` +
         `${snapshot.blueprintSlots.length} slots, ${snapshot.slotOptions.length} options, ` +
         `${snapshot.slotModifiers.length} modifiers, ${snapshot.craftingProperties.length} properties, ` +
-        `${snapshot.itemStats.length} item-stat rows, ${snapshot.dismantleBlacklist.length} blacklisted ` +
-        `(dropped: ${dropped.droppedBlueprints} bps, ${dropped.droppedOptions} options, ` +
-        `${dropped.droppedItemStats} item stats, ${dropped.droppedBlacklist} blacklist)`,
+        `${snapshot.itemStats.length} item-stat rows, ${snapshot.dismantleBlacklist.length} blacklisted, ` +
+        `${snapshot.rewardPools.length} pool rows; ` +
+        `given now ${r.states.now}, earlier ${r.states.earlier}, no known source ${r.states.none} ` +
+        `(dropped: ${r.droppedBlueprints} bps, ${r.droppedOptions} options → ${r.incomplete} incomplete, ` +
+        `${r.droppedItemStats} item stats, ${r.droppedBlacklist} blacklist)`,
     );
   }
 }
@@ -248,6 +267,9 @@ if (scmdbUnavailable) {
   );
   if (prev.rows[0] && Number(prev.rows[0].n) > 0) {
     carryForwardCraftingFrom = Number(prev.rows[0].id);
+    // the carried rows bring their own record of what they describe
+    snapshot.craftingMeta = null;
+    snapshot.rewardPools = [];
     console.warn(
       `[sync] WARNING: scmdb unavailable — carrying crafting data forward ` +
         `from version ${prev.rows[0].id} (${prev.rows[0].build})`,

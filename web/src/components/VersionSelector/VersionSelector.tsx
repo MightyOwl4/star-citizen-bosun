@@ -1,23 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
 import { useGameVersion } from '@/app/gameVersion';
+import { useCraftingMeta } from '@/lib/api/crafting';
+import { usePuVersions } from '@/lib/api/patch';
+import { datasetStatus, shortBuild } from '@/lib/datasetParts';
 import styles from './VersionSelector.module.scss';
 
+export { shortBuild };
+
 /**
- * The dataset stamp (FR-005, FR-013; chip form 2026-08-16): Bosun
- * follows the most recent PU snapshot only, so a version DROPDOWN was
- * a false signal — you can't change it and there's never more than
- * one meaningful entry. The chip states the fact; clicking it opens a
- * small note explaining the policy. The chip carries the short version
- * ("PU 4.10.3"); the full build string lives in the note.
+ * The dataset stamp (FR-005, FR-013; chip form 2026-08-16; 073): Bosun
+ * follows the most recent PU only, so there is nothing to switch. The
+ * chip shows the LIVE GAME's version; the bar along its bottom edge
+ * shows how much of Bosun's game data describes that version — three
+ * equal parts: crafting, items and ships, mining. Crafting comes from
+ * a faster source and is usually there within hours of a patch; the
+ * rest follows when the wiki has described the new build. Clicking
+ * opens the drill-down, part by part.
  */
-
-/** "4.10.3-LIVE.13165946" → "4.10.3" */
-export function shortBuild(build: string): string {
-  return build.split('-')[0] || build;
-}
-
 export function VersionSelector() {
   const { selected, isPending } = useGameVersion();
+  const { data: meta } = useCraftingMeta(selected?.id ?? null);
+  const { data: pu } = usePuVersions();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -40,22 +43,59 @@ export function VersionSelector() {
   if (isPending) return <span className={styles.stamp}>loading versions…</span>;
   if (!selected) return <span className={styles.stamp}>no dataset synced</span>;
 
+  const status = datasetStatus({
+    snapshotBuild: selected.build,
+    craftingBuild: meta?.crafting_build ?? null,
+    craftingSource: meta?.crafting_source ?? null,
+    liveVersion: pu?.current?.version ?? null,
+  });
+  const all = status.synced === status.parts.length;
+  const summary = all
+    ? `Bosun's game data describes ${status.live}`
+    : `${status.synced} of ${status.parts.length} parts of Bosun's game data describe ${status.live}`;
+
   return (
     <div className={styles.wrap} ref={rootRef}>
       <button
         className={styles.chip}
         aria-expanded={open}
-        title={`the synced game-data snapshot: ${selected.build}`}
+        title={`the live game is on ${status.live} — ${summary}`}
         onClick={() => setOpen((v) => !v)}
       >
-        PU {shortBuild(selected.build)}
+        PU {status.live}
+        <span
+          className={styles.bar}
+          role="img"
+          aria-label={summary}
+        >
+          {status.parts.map((p) => (
+            <span key={p.key} className={p.current ? styles.segOn : styles.segOff} />
+          ))}
+        </span>
       </button>
       {open && (
         <div className={styles.popup} role="note">
-          Bosun follows the <strong>most recent PU</strong> only — this
-          is the build of the game-data snapshot everything reads from.
-          There&rsquo;s nothing to switch: when CIG ships a new build,
-          this follows on its own.
+          The live game is on <strong>{status.live}</strong>
+          {status.liveKnown ? '' : ' (the newest build Bosun holds)'}.{' '}
+          {all
+            ? 'All of Bosun’s game data describes it.'
+            : 'Bosun’s game data catches up part by part: crafting within hours of a patch, the rest when the new build has been described.'}
+          <ul className={styles.parts}>
+            {status.parts.map((p) => (
+              <li key={p.key} className={styles.part}>
+                <span className={p.current ? styles.dotOn : styles.dotOff} aria-hidden>
+                  {p.current ? '✓' : '…'}
+                </span>
+                <span className={styles.partName}>{p.label}</span>
+                <span className={styles.partBuild} title={`${p.build} — from ${p.from}`}>
+                  {shortBuild(p.build)}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <span className={styles.note}>
+            There&rsquo;s nothing to switch: Bosun follows the most recent PU on its own.
+          </span>
           <span className={styles.build}>{selected.build}</span>
         </div>
       )}

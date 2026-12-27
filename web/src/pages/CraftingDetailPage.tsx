@@ -4,6 +4,7 @@ import { useGameVersion } from '@/app/gameVersion';
 import { useCurrentBuild } from '@/lib/currentBuild';
 import { ElementTile } from '@/components/ElementTile/ElementTile';
 import {
+  useBlueprintRewardPools,
   useBlueprints,
   useBlueprintSlots,
   useCraftingProperties,
@@ -16,6 +17,7 @@ import {
   useSlotOptions,
 } from '@/lib/api/crafting';
 import { useBlueprintFlags, useSetBlueprintFlags } from '@/lib/api/blueprintFlags';
+import { blueprintSourceLine } from '@/lib/blueprintSource';
 import { useAddWishlistEntry, useWishlist } from '@/lib/api/wishlist';
 import { useIntegration } from '@/lib/api/integrations';
 import { useOptionalAuth } from '@/lib/auth';
@@ -88,6 +90,8 @@ export function CraftingDetailPage() {
   const { data: catalogLocations = [] } = useLocations(versionId);
 
   const bp = blueprints.find((b) => b.uuid === blueprintUuid) ?? null;
+  // 073: where the blueprint comes from, from the game's reward pools
+  const { data: rewardPools = [] } = useBlueprintRewardPools(versionId, bp?.uuid ?? null);
   const itemsByUuid = useMemo(() => new Map(items.map((i) => [i.uuid, i])), [items]);
   const materialsByUuid = useMemo(() => new Map(materials.map((m) => [m.uuid, m])), [materials]);
   // gem holdings live under the commodity material's uuid while slots
@@ -671,12 +675,29 @@ export function CraftingDetailPage() {
           </p>
           <p className={styles.meta}>
             craft time {formatCraftTime(bp.craft_time_seconds)} ·{' '}
-            {bp.is_available_by_default
-              ? 'blueprint available by default'
-              : bp.unlocking_missions_count > 0
-                ? `unlocked via ${bp.unlocking_missions_count} mission${bp.unlocking_missions_count === 1 ? '' : 's'}`
-                : 'no known unlock source'}
+            {(() => {
+              const line = blueprintSourceLine(bp, rewardPools);
+              return (
+                <span
+                  className={line.state === 'none' ? styles.noSource : undefined}
+                  title={line.detail}
+                >
+                  {line.text}
+                </span>
+              );
+            })()}
           </p>
+          {bp.incomplete && (
+            <p className={styles.meta}>
+              <span
+                className={styles.pending}
+                title="The game's files name an ingredient the Catalog does not have yet. It appears here once the game data describes it; until then the recipe below is short of it."
+              >
+                an ingredient is pending
+              </span>{' '}
+              — the recipe below is short of it
+            </p>
+          )}
         </div>
         {signedIn && (
         <div className={styles.flagPills}>

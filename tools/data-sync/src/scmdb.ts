@@ -7,7 +7,9 @@
  * Thanks page. GUIDs are CIG entity guids and match the wiki API's.
  */
 import { z } from 'zod';
+import { applyCrafting, type ApplyCraftingResult } from './crafting.ts';
 import type { Snapshot } from './normalize.ts';
+import type { CraftingData, CraftingItem } from './sources/craftingSource.ts';
 
 /**
  * Where the dumps come from, in order of preference. scmdb.net sits
@@ -51,10 +53,21 @@ const slotSchema = z.object({
 
 const blueprintSchema = z.object({
   guid: z.string(),
+  /** the game's own record name, e.g. BP_CRAFT_SHLD_GODI_S01_FR66_SCItem */
+  tag: z.string().nullable().optional().default(null),
+  /** the product's entity guid — the item's uuid in the wiki's data */
+  productEntityClass: z.string().nullable().optional().default(null),
+  productName: z.string().nullable().optional().default(null),
+  isDefault: z.boolean().nullable().optional().default(null),
   type: z.string().nullable().optional().default(null),
   subtype: z.string().nullable().optional().default(null),
   tiers: z
-    .array(z.object({ slots: z.array(slotSchema).optional().default([]) }))
+    .array(
+      z.object({
+        craftTimeSeconds: z.number().nullable().optional().default(null),
+        slots: z.array(slotSchema).optional().default([]),
+      }),
+    )
     .optional()
     .default([]),
 });
@@ -99,9 +112,68 @@ export const scmdbItemsSchema = z.object({
 });
 export type ScmdbItems = z.infer<typeof scmdbItemsSchema>;
 
+/**
+ * The missions file (`merged-<build>.json`), read only for what says
+ * where a blueprint comes from: the reward pools, and which of them a
+ * current contract points at (073).
+ */
+export const scmdbMergedSchema = z.object({
+  version: z.string().optional(),
+  blueprintPools: z
+    .record(
+      z.string(),
+      z.object({
+        name: z.string(),
+        source: z.string().nullable().optional().default(null),
+        blueprints: z
+          .array(z.looseObject({ blueprintRecord: z.string() }))
+          .optional()
+          .default([]),
+      }),
+    )
+    .optional()
+    .default({}),
+  contracts: z
+    .array(
+      z.looseObject({
+        blueprintRewards: z
+          .array(z.looseObject({ blueprintPool: z.string().nullable().optional() }))
+          .nullish(),
+      }),
+    )
+    .optional()
+    .default([]),
+});
+export type ScmdbMerged = z.infer<typeof scmdbMergedSchema>;
+
+export interface ScmdbPool {
+  name: string;
+  source: string | null;
+  /** a current contract points at this pool */
+  current: boolean;
+  blueprintGuids: string[];
+}
+
+/** Pools with the one fact we need of the contracts: is the pool used. */
+export function poolsOf(merged: ScmdbMerged): ScmdbPool[] {
+  const used = new Set<string>();
+  for (const c of merged.contracts) {
+    for (const r of c.blueprintRewards ?? []) if (r.blueprintPool) used.add(r.blueprintPool);
+  }
+  return Object.entries(merged.blueprintPools).map(([id, p]) => ({
+    name: p.name,
+    source: p.source,
+    current: used.has(id),
+    blueprintGuids: p.blueprints.map((b) => b.blueprintRecord),
+  }));
+}
+
 export interface ScmdbCrafting {
   blueprints: ScmdbBlueprints;
   items: ScmdbItems;
+  /** null when the missions file could not be read: crafting is still
+   * usable, but nothing can be said about where blueprints come from */
+  pools?: ScmdbPool[] | null;
 }
 
 /**
@@ -122,6 +194,33 @@ export async function fetchScmdbCrafting(
   return null;
 }
 
+/**
+ * Which build SCMDB's files describe right now, from the manifest alone
+ * (a few hundred bytes) — so a scheduled run can tell there is nothing
+ * new without pulling the files. Null when no source says.
+ */
+export async function fetchScmdbVersion(
+  channel: 'live' | 'ptu' = 'live',
+  sources: readonly string[] = SOURCES,
+): Promise<string | null> {
+  for (const base of sources) {
+    try {
+      const res = await fetch(`${base}/latest.json`, {
+        headers: { accept: 'application/json', 'user-agent': USER_AGENT },
+      });
+      if (!res.ok) throw new Error(`-> ${res.status}`);
+      const manifest = z
+        .object({ channels: z.record(z.string(), z.object({ version: z.string() })) })
+        .parse(await res.json());
+      const v = manifest.channels[channel]?.version;
+      if (v) return v;
+    } catch (e) {
+      console.warn(`[sync] scmdb manifest at ${base} unavailable: ${(e as Error).message}`);
+    }
+  }
+  return null;
+}
+
 async function fetchFrom(base: string, channel: 'live' | 'ptu'): Promise<ScmdbCrafting | null> {
   try {
     const get = async (url: string) => {
@@ -131,7 +230,7 @@ async function fetchFrom(base: string, channel: 'live' | 'ptu'): Promise<ScmdbCr
       if (!res.ok) throw new Error(`GET ${url} -> ${res.status}`);
       return res.json();
     };
-    let files: { blueprints: string; items: string } | null = null;
+    let files: { blueprints: string; items: string; merged?: string } | null = null;
     try {
       const manifest = z
         .object({
@@ -140,13 +239,23 @@ async function fetchFrom(base: string, channel: 'live' | 'ptu'): Promise<ScmdbCr
             z.string(),
             z.object({
               version: z.string(),
-              files: z.object({ crafting_blueprints: z.string(), crafting_items: z.string() }),
+              files: z.object({
+                crafting_blueprints: z.string(),
+                crafting_items: z.string(),
+                merged: z.string().optional(),
+              }),
             }),
           ),
         })
         .parse(await get(`${base}/latest.json`));
       const ch = manifest.channels[channel];
-      if (ch) files = { blueprints: ch.files.crafting_blueprints, items: ch.files.crafting_items };
+      if (ch) {
+        files = {
+          blueprints: ch.files.crafting_blueprints,
+          items: ch.files.crafting_items,
+          merged: ch.files.merged,
+        };
+      }
     } catch (e) {
       console.warn(`[sync] scmdb manifest unavailable, trying legacy index: ${(e as Error).message}`);
     }
@@ -156,12 +265,30 @@ async function fetchFrom(base: string, channel: 'live' | 'ptu'): Promise<ScmdbCr
         .parse(await get(`${base}/game-versions.json`));
       const v = versions[0]?.version;
       if (!v) return null;
-      files = { blueprints: `crafting_blueprints-${v}.json`, items: `crafting_items-${v}.json` };
+      files = {
+        blueprints: `crafting_blueprints-${v}.json`,
+        items: `crafting_items-${v}.json`,
+        merged: `merged-${v}.json`,
+      };
     }
-    const out = {
+    const out: ScmdbCrafting = {
       blueprints: scmdbBlueprintsSchema.parse(await get(`${base}/${files.blueprints}`)),
       items: scmdbItemsSchema.parse(await get(`${base}/${files.items}`)),
+      pools: null,
     };
+    // The missions file is a second, much larger file. Without it the
+    // recipes are still good, so its failure does not fail the source.
+    if (files.merged) {
+      try {
+        const merged = scmdbMergedSchema.parse(await get(`${base}/${files.merged}`));
+        if (merged.version && merged.version !== out.blueprints.version) {
+          throw new Error(`missions file is ${merged.version}, crafting ${out.blueprints.version}`);
+        }
+        out.pools = poolsOf(merged);
+      } catch (e) {
+        console.warn(`[sync] scmdb reward pools unavailable: ${(e as Error).message}`);
+      }
+    }
     console.log(`[sync] scmdb dumps from ${base}`);
     return out;
   } catch (e) {
@@ -171,22 +298,6 @@ async function fetchFrom(base: string, channel: 'live' | 'ptu'): Promise<ScmdbCr
 }
 
 // ---- extraction ----
-
-/** "Agricium (Metal)" / "Raw Ouratite (Nonmetal)" → "agricium" / "ouratite" */
-function baseKey(name: string): string {
-  return name
-    .replace(/\s*\([^)]*\)/g, '')
-    .replace(/^Raw\s+/, '')
-    .trim()
-    .toLowerCase();
-}
-
-export interface ExtractCraftingResult {
-  droppedBlueprints: number;
-  droppedOptions: number;
-  droppedBlacklist: number;
-  droppedItemStats: number;
-}
 
 /**
  * Flatten a stats value tree into (key, num|text) rows. Arrays index
@@ -224,152 +335,97 @@ const POOL_FIELDS: Array<[string, keyof ScmdbItems, string]> = [
 ];
 
 /**
- * scmdb dumps → snapshot rows. Blueprint guids must exist in the
- * snapshot (else dropped + counted); slot options resolve by base name
- * against snapshot materials (preferring refined forms — crafting
- * consumes refined) and items (exact name).
+ * SCMDB's files as source-neutral crafting data (073): every blueprint
+ * with its slots and curves, the products it can describe (pools
+ * resolved and flattened into stat rows), and the reward pools.
  */
-export function extractCrafting(
-  snapshot: Snapshot,
-  scmdb: ScmdbCrafting,
-): ExtractCraftingResult {
-  const result: ExtractCraftingResult = {
-    droppedBlueprints: 0,
-    droppedOptions: 0,
-    droppedBlacklist: 0,
-    droppedItemStats: 0,
-  };
-
-  // resolution maps
-  const materialByBase = new Map<string, { uuid: string; kind: string }>();
-  for (const m of snapshot.materials.values()) {
-    const key = baseKey(m.name);
-    const existing = materialByBase.get(key);
-    if (!existing || (existing.kind !== 'refined' && m.kind === 'refined')) {
-      materialByBase.set(key, { uuid: m.uuid, kind: m.kind });
-    }
-  }
-  const itemByName = new Map<string, string>();
-  for (const i of snapshot.items.values()) itemByName.set(i.name.toLowerCase(), i.uuid);
-  const blueprintByUuid = new Map(snapshot.blueprints.map((b) => [b.uuid, b]));
-
-  // properties vocabulary
-  snapshot.craftingProperties = Object.entries(scmdb.blueprints.properties).map(
-    ([key, p]) => ({ key, name: p.name, unit: p.unit, category: p.category }),
-  );
-
-  // dismantle meta + blacklist (guids are CIG commodity guids == ours)
+export function toCraftingData(scmdb: ScmdbCrafting): CraftingData {
   const dis = scmdb.blueprints.dismantle;
-  snapshot.craftingMeta = {
-    scmdb_version: scmdb.blueprints.version,
-    dismantle_efficiency: dis?.efficiency ?? null,
-    dismantle_time_seconds: dis?.dismantleTimeSeconds ?? null,
-  };
-  snapshot.dismantleBlacklist = [];
-  for (const r of dis?.blacklistedResources ?? []) {
-    if (snapshot.materials.has(r.guid)) snapshot.dismantleBlacklist.push(r.guid);
-    else result.droppedBlacklist += 1;
-  }
-
-  // slots / options / modifiers
-  snapshot.blueprintSlots = [];
-  snapshot.slotOptions = [];
-  snapshot.slotModifiers = [];
-  for (const bp of scmdb.blueprints.blueprints) {
-    const ours = blueprintByUuid.get(bp.guid);
-    if (!ours) {
-      result.droppedBlueprints += 1;
-      continue;
-    }
-    ours.fab_type = bp.type;
-    ours.fab_subtype = bp.subtype;
-    const slots = bp.tiers[0]?.slots ?? [];
-    slots.forEach((slot, slotOrdinal) => {
-      snapshot.blueprintSlots.push({
-        blueprint_uuid: bp.guid,
-        ordinal: slotOrdinal,
+  return {
+    source: 'scmdb',
+    build: scmdb.blueprints.version,
+    hasSlots: true,
+    properties: Object.entries(scmdb.blueprints.properties).map(([key, p]) => ({
+      key,
+      name: p.name,
+      unit: p.unit,
+      category: p.category,
+    })),
+    // guids are CIG commodity guids == ours
+    dismantle: {
+      efficiency: dis?.efficiency ?? null,
+      timeSeconds: dis?.dismantleTimeSeconds ?? null,
+      blacklist: (dis?.blacklistedResources ?? []).map((r) => r.guid),
+    },
+    blueprints: scmdb.blueprints.blueprints.map((bp) => ({
+      uuid: bp.guid,
+      key: bp.tag,
+      productItemUuid: bp.productEntityClass,
+      productName: bp.productName,
+      craftTimeSeconds: bp.tiers[0]?.craftTimeSeconds ?? null,
+      type: bp.type,
+      subtype: bp.subtype,
+      isAvailableByDefault: bp.isDefault,
+      unlockingMissionsCount: null,
+      slots: (bp.tiers[0]?.slots ?? []).map((slot) => ({
         name: slot.name,
-      });
-      slot.options.forEach((o, optOrdinal) => {
-        let material_uuid: string | null = null;
-        let item_uuid: string | null = null;
-        if (o.type === 'resource' && o.resourceName) {
-          material_uuid = materialByBase.get(baseKey(o.resourceName))?.uuid ?? null;
-        } else if (o.itemName) {
-          item_uuid =
-            itemByName.get(o.itemName.toLowerCase()) ??
-            materialByBase.get(baseKey(o.itemName))?.uuid ??
-            null;
-          // organics like Yormandi Eye live in the materials catalog
-          if (item_uuid && !snapshot.items.has(item_uuid)) {
-            material_uuid = item_uuid;
-            item_uuid = null;
-          }
-        }
-        if (material_uuid === null && item_uuid === null) {
-          result.droppedOptions += 1;
-          return;
-        }
-        snapshot.slotOptions.push({
-          blueprint_uuid: bp.guid,
-          slot_ordinal: slotOrdinal,
-          ordinal: optOrdinal,
-          kind: o.type === 'resource' ? 'resource' : 'item',
-          material_uuid,
-          item_uuid,
+        options: slot.options.map((o) => ({
+          kind: o.type === 'resource' ? ('resource' as const) : ('item' as const),
+          name: o.type === 'resource' ? o.resourceName : o.itemName,
           quantity: o.quantity,
-          min_quality: o.minQuality,
-        });
-      });
-      slot.modifiers.forEach((m, modOrdinal) => {
-        if (!m.propertyKey) return;
-        snapshot.slotModifiers.push({
-          blueprint_uuid: bp.guid,
-          slot_ordinal: slotOrdinal,
-          ordinal: modOrdinal,
-          property_key: m.propertyKey,
-          start_quality: m.startQuality,
-          end_quality: m.endQuality,
-          modifier_at_start: m.modifierAtStart,
-          modifier_at_end: m.modifierAtEnd,
-        });
-      });
-    });
-  }
+          minQuality: o.minQuality,
+        })),
+        modifiers: slot.modifiers,
+      })),
+      ingredients: null,
+      dismantleReturns: null,
+    })),
+    items: scmdb.items.items.map((raw) => itemOf(raw, scmdb.items)),
+    pools: scmdb.pools
+      ? scmdb.pools.map((p) => ({
+          name: p.name,
+          source: p.source,
+          current: p.current,
+          blueprintUuids: p.blueprintGuids,
+        }))
+      : null,
+  };
+}
 
-  // per-item product stats, pools resolved and flattened
-  snapshot.itemStats = [];
-  for (const raw of scmdb.items.items) {
-    const uuid = raw.entityClass;
-    if (!snapshot.items.has(uuid)) {
-      result.droppedItemStats += 1;
-      continue;
-    }
-    const rows: Array<{ grp: string; key: string; num: number | null; text: string | null }> =
-      [];
-    const scalars: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(raw)) {
-      if (k === 'entityClass') continue;
-      const pool = POOL_FIELDS.find(([field]) => field === k);
-      if (pool) {
-        const idx = typeof v === 'number' ? v : -1;
-        const resolved = (scmdb.items[pool[1]] as unknown[])[idx];
-        const flat: Array<{ key: string; num: number | null; text: string | null }> = [];
-        flatten(resolved, '', flat);
-        for (const f of flat) rows.push({ grp: pool[2], ...f });
-      } else {
-        scalars[k] = v;
-      }
-    }
-    const flat: Array<{ key: string; num: number | null; text: string | null }> = [];
-    flatten(scalars, '', flat);
-    for (const f of flat) rows.push({ grp: 'base', ...f });
-    // last-wins dedupe on (grp, key) — the table PK must never conflict
-    const byKey = new Map(rows.map((r) => [`${r.grp}|${r.key}`, r]));
-    for (const r of byKey.values()) {
-      snapshot.itemStats.push({ item_uuid: uuid, ...r });
+const text = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null);
+
+function itemOf(raw: ScmdbItems['items'][number], all: ScmdbItems): CraftingItem {
+  const rows: CraftingItem['stats'] = [];
+  const scalars: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (k === 'entityClass') continue;
+    const pool = POOL_FIELDS.find(([field]) => field === k);
+    if (pool) {
+      const idx = typeof v === 'number' ? v : -1;
+      const resolved = (all[pool[1]] as unknown[])[idx];
+      const flat: Array<{ key: string; num: number | null; text: string | null }> = [];
+      flatten(resolved, '', flat);
+      for (const f of flat) rows.push({ grp: pool[2], ...f });
+    } else {
+      scalars[k] = v;
     }
   }
+  const flat: Array<{ key: string; num: number | null; text: string | null }> = [];
+  flatten(scalars, '', flat);
+  for (const f of flat) rows.push({ grp: 'base', ...f });
+  // last-wins dedupe on (grp, key) — the table PK must never conflict
+  const byKey = new Map(rows.map((r) => [`${r.grp}|${r.key}`, r]));
+  return {
+    uuid: raw.entityClass,
+    name: text(raw.name),
+    type: text(raw.attachType),
+    subType: text(raw.attachSubType),
+    size: typeof raw.size === 'number' ? raw.size : null,
+    stats: [...byKey.values()],
+  };
+}
 
-  return result;
+/** SCMDB's files written into a snapshot — see `applyCrafting`. */
+export function extractCrafting(snapshot: Snapshot, scmdb: ScmdbCrafting): ApplyCraftingResult {
+  return applyCrafting(snapshot, toCraftingData(scmdb));
 }

@@ -11,6 +11,8 @@ const bp = (uuid: string, key: string): BlueprintRow => ({
   unlocking_missions_count: 1,
   fab_type: 'armour',
   fab_subtype: null,
+  source_state: 'now',
+  incomplete: false,
 });
 
 // the Morozov-SH family, verified on live data 2026-09-15

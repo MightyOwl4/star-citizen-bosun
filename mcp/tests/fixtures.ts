@@ -123,6 +123,10 @@ export function world(): Dataset {
       { game_version_id: GV, uuid: BP.frame, key: 'frame_bp', output_item_uuid: I.frame, craft_time_seconds: 30, is_available_by_default: true, unlocking_missions_count: 0, fab_type: 'parts', fab_subtype: null },
       ...fittingBlueprints(),
     ],
+    // 073: only the frame sits in a pool, one a current mission uses
+    blueprint_reward_pools: [
+      { game_version_id: GV, blueprint_uuid: BP.frame, pool_name: 'BP_REWARD_frame', pool_source: 'collectorwikelo', current: true },
+    ],
     blueprint_slots: [
       { game_version_id: GV, blueprint_uuid: BP.pistol, ordinal: 1, name: 'Casing' },
       { game_version_id: GV, blueprint_uuid: BP.pistol, ordinal: 2, name: 'Core' },

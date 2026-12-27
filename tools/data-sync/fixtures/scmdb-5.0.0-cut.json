@@ -1,0 +1,780 @@
+{
+ "about": "Cut from SCMDB's 5.0.0-live.13486822 files (KrovaxCode/SCMDB_DATA) for the 073 tests: one blueprint a current contract gives, the FR-66 (in an event pool no contract uses), one in no pool, the Stoic suppressor (no curves, no floors), and a mission item on the filter list (with a Pouchweed option).",
+ "crafting_blueprints": {
+  "version": "5.0.0-live.13486822",
+  "properties": {
+   "weapon_recoil_handling": {
+    "name": "Recoil Handling",
+    "unit": "%+.2f %%",
+    "category": "weapon"
+   },
+   "weapon_reloadspeed": {
+    "name": "Reload Speed",
+    "unit": null,
+    "category": "weapon"
+   },
+   "weapon_recoil_smoothness": {
+    "name": "Recoil Smoothness",
+    "unit": "%+.2f %%",
+    "category": "weapon"
+   },
+   "weapon_tractor_fullstrengthdist": {
+    "name": "Full Strength Dist.",
+    "unit": "%.2f M",
+    "category": "weapon"
+   },
+   "weapon_tractor_maxvolume": {
+    "name": "Max. Volume",
+    "unit": "Rating",
+    "category": "weapon"
+   },
+   "weapon_tractor_maxdist": {
+    "name": "Max. Distance",
+    "unit": "%.2f M",
+    "category": "weapon"
+   },
+   "weapon_hullscraping_speed": {
+    "name": "Speed",
+    "unit": null,
+    "category": "weapon"
+   },
+   "itemresource_coolantgeneration": {
+    "name": "Coolant Rating",
+    "unit": null,
+    "category": "other"
+   },
+   "weapon_firerate": {
+    "name": "Fire Rate",
+    "unit": "%.2f RPM",
+    "category": "weapon"
+   },
+   "armor_radiationdissipation": {
+    "name": "Radiation Dissipation",
+    "unit": "%.2f mRem/s",
+    "category": "armor"
+   },
+   "armor_temperaturemin": {
+    "name": "Min Temp",
+    "unit": "%+.2f \u00baC",
+    "category": "armor"
+   },
+   "armor_temperaturemax": {
+    "name": "Max Temp",
+    "unit": "%+.2f \u00baC",
+    "category": "armor"
+   },
+   "quantum_speed": {
+    "name": "Quantum Speed",
+    "unit": "%.2f Mm/s",
+    "category": "other"
+   },
+   "weapon_spread": {
+    "name": "Spread",
+    "unit": null,
+    "category": "weapon"
+   },
+   "armor_damagemitigation": {
+    "name": "Damage Mitigation",
+    "unit": null,
+    "category": "armor"
+   },
+   "weapon_hullscraping_efficiency": {
+    "name": "Efficiency",
+    "unit": null,
+    "category": "weapon"
+   },
+   "health_maxhealth": {
+    "name": "Integrity",
+    "unit": null,
+    "category": "other"
+   },
+   "weapon_hullscraping_radius": {
+    "name": "Radius",
+    "unit": null,
+    "category": "weapon"
+   },
+   "radar_minaimassistdistance": {
+    "name": "Min. Assist Distance",
+    "unit": "%.2f M",
+    "category": "other"
+   },
+   "weapon_damage": {
+    "name": "Impact Force",
+    "unit": "%+.2f %%",
+    "category": "weapon",
+    "nameOverrides": {
+     "WeaponMining": "Laser Power"
+    }
+   },
+   "itemresource_powergeneration": {
+    "name": "Power Pips",
+    "unit": null,
+    "category": "other"
+   },
+   "shield_maxhealth": {
+    "name": "Max. Shield Strength",
+    "unit": null,
+    "category": "other"
+   },
+   "weapon_tractor_force": {
+    "name": "Beam Force",
+    "unit": null,
+    "category": "weapon"
+   },
+   "quantum_fuelrequirement": {
+    "name": "Quantum Fuel Burn",
+    "unit": "%.2f per Km",
+    "category": "other"
+   },
+   "crafter_crafttime": {
+    "name": "Craft Speed",
+    "unit": null,
+    "category": "crafter"
+   },
+   "radar_maxaimassistdistance": {
+    "name": "Max. Assist Distance",
+    "unit": "%.2f M",
+    "category": "other"
+   },
+   "weapon_recoil_kick": {
+    "name": "Recoil Kick",
+    "unit": "%+.2f %%",
+    "category": "weapon"
+   },
+   "crafter_dismantleefficiency": {
+    "name": "Dismantle Efficiency",
+    "unit": null,
+    "category": "crafter"
+   },
+   "armor_radiationcapacity": {
+    "name": "Radiation Capacity",
+    "unit": "%.2f mRem",
+    "category": "armor"
+   }
+  },
+  "dismantle": {
+   "efficiency": 0.5,
+   "dismantleTimeSeconds": 15,
+   "blacklistedResources": [
+    {
+     "guid": "bde5a2c8-2ef4-46ac-9403-2fcb79e4016c",
+     "name": "Quantainium"
+    },
+    {
+     "guid": "8cd317a3-df9b-4315-8ac3-0f1fca42dfd4",
+     "name": "Stileron"
+    },
+    {
+     "guid": "4a47cad8-0271-4048-b19b-d9b52521fc20",
+     "name": "Savrilium"
+    },
+    {
+     "guid": "392b4dca-449a-4d4d-8fef-beab024d9ee7",
+     "name": "Lindinium"
+    },
+    {
+     "guid": "86d00bd8-08f7-4231-b375-a609803fc46d",
+     "name": "Riccite"
+    },
+    {
+     "guid": "989f9b73-f636-4f35-a81d-579dcbe3f0ab",
+     "name": "Ouratite"
+    }
+   ],
+   "blacklistedEntityClasses": [
+    {
+     "guid": "e954d75e-fb1e-487e-90a8-170f0284b502",
+     "name": "Janalite",
+     "nameKey": "@items_commodities_janalite"
+    },
+    {
+     "guid": "ee704f52-8794-434d-bcd7-47fec365ffbd",
+     "name": "Saldynium (Ore)",
+     "nameKey": "@items_commodities_saldynium_ore"
+    }
+   ]
+  },
+  "blueprints": [
+   {
+    "guid": "db3f4c97-8d40-4b36-b397-452dea1594fc",
+    "tag": "BP_CRAFT_SHLD_GODI_S01_FR66_SCItem",
+    "productEntityClass": "0baaf20a-460e-4668-84f2-d09f9d31b492",
+    "gear": "vehiclegear",
+    "type": "shield",
+    "subtype": "size1",
+    "tiers": [
+     {
+      "craftTimeSeconds": 660,
+      "slots": [
+       {
+        "name": "Shell",
+        "options": [
+         {
+          "type": "resource",
+          "quantity": 0.15,
+          "minQuality": 1,
+          "resourceName": "Stileron"
+         }
+        ],
+        "modifiers": [
+         {
+          "startQuality": 0,
+          "endQuality": 500,
+          "modifierAtStart": 0.8,
+          "modifierAtEnd": 1.0,
+          "propertyName": "Integrity",
+          "propertyKey": "health_maxhealth"
+         },
+         {
+          "startQuality": 501,
+          "endQuality": 1000,
+          "modifierAtStart": 1.0,
+          "modifierAtEnd": 1.2,
+          "propertyName": "Integrity",
+          "propertyKey": "health_maxhealth"
+         }
+        ]
+       },
+       {
+        "name": "Field Array",
+        "options": [
+         {
+          "type": "resource",
+          "quantity": 0.24,
+          "minQuality": 1,
+          "resourceName": "Stileron"
+         }
+        ],
+        "modifiers": [
+         {
+          "startQuality": 0,
+          "endQuality": 500,
+          "modifierAtStart": 0.9,
+          "modifierAtEnd": 1.0,
+          "propertyName": "Max. Shield Strength",
+          "propertyKey": "shield_maxhealth"
+         },
+         {
+          "startQuality": 501,
+          "endQuality": 1000,
+          "modifierAtStart": 1.0,
+          "modifierAtEnd": 1.1,
+          "propertyName": "Max. Shield Strength",
+          "propertyKey": "shield_maxhealth"
+         }
+        ]
+       },
+       {
+        "name": "Frequency Controller",
+        "options": [
+         {
+          "type": "item",
+          "quantity": 20,
+          "minQuality": 1,
+          "modifiers": null,
+          "itemName": "Feynmaline"
+         }
+        ],
+        "modifiers": [
+         {
+          "startQuality": 0,
+          "endQuality": 500,
+          "modifierAtStart": 0.9,
+          "modifierAtEnd": 1.0,
+          "propertyName": "Max. Shield Strength",
+          "propertyKey": "shield_maxhealth"
+         },
+         {
+          "startQuality": 501,
+          "endQuality": 1000,
+          "modifierAtStart": 1.0,
+          "modifierAtEnd": 1.1,
+          "propertyName": "Max. Shield Strength",
+          "propertyKey": "shield_maxhealth"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "productName": "FR-66",
+    "manufacturer": "Gorgon Defender Industries"
+   },
+   {
+    "guid": "bc79d07a-0752-4aae-a4f3-a04763c1e12d",
+    "tag": "BP_CRAFT_arma_barrel_supp_s1_03",
+    "productEntityClass": "003db92d-65ad-496e-baa8-e061ab6f1392",
+    "gear": "fpsgear",
+    "type": "attachments",
+    "subtype": "barrel",
+    "tiers": [
+     {
+      "craftTimeSeconds": 30,
+      "slots": [
+       {
+        "name": "Frame",
+        "options": [
+         {
+          "type": "resource",
+          "quantity": 0.037,
+          "minQuality": 0,
+          "resourceName": "Iron"
+         }
+        ],
+        "modifiers": null
+       },
+       {
+        "name": "Barrel",
+        "options": [
+         {
+          "type": "resource",
+          "quantity": 0.012,
+          "minQuality": 0,
+          "resourceName": "Tungsten"
+         }
+        ],
+        "modifiers": null
+       }
+      ]
+     }
+    ],
+    "productName": "Stoic Suppressor1",
+    "manufacturer": "ArmaMod"
+   },
+   {
+    "guid": "9273312a-6572-4b09-97b7-8d885078bb4d",
+    "tag": "BP_CRAFT_crlf_medgun_vial_01",
+    "productEntityClass": "f10cba0e-bb94-4438-a628-5128913bb995",
+    "gear": "fpsgear",
+    "type": "ammo",
+    "subtype": null,
+    "tiers": [
+     {
+      "craftTimeSeconds": 10,
+      "slots": [
+       {
+        "name": "Case",
+        "options": [
+         {
+          "type": "resource",
+          "quantity": 0.01,
+          "minQuality": 0,
+          "resourceName": "Recycled Material Composite"
+         }
+        ],
+        "modifiers": null
+       },
+       {
+        "name": "Amino Solution",
+        "options": [
+         {
+          "type": "item",
+          "quantity": 1,
+          "minQuality": 0,
+          "modifiers": null,
+          "itemName": "Degnous Root"
+         }
+        ],
+        "modifiers": null
+       }
+      ]
+     }
+    ],
+    "productName": "ParaMed Refill",
+    "manufacturer": "Curelife"
+   },
+   {
+    "guid": "604a5d56-7fc1-4770-969f-5b35a459c32e",
+    "tag": "BP_CRAFT_COOL_ACOM_S01_IcePlunge_SCItem",
+    "productEntityClass": "f59a0b33-5bbe-439e-8bd5-111db00b5ff6",
+    "gear": "vehiclegear",
+    "type": "cooler",
+    "subtype": "size1",
+    "tiers": [
+     {
+      "craftTimeSeconds": 510,
+      "slots": [
+       {
+        "name": "Shell",
+        "options": [
+         {
+          "type": "resource",
+          "quantity": 0.16,
+          "minQuality": 1,
+          "resourceName": "Tungsten"
+         }
+        ],
+        "modifiers": [
+         {
+          "startQuality": 0,
+          "endQuality": 500,
+          "modifierAtStart": 0.8,
+          "modifierAtEnd": 1.0,
+          "propertyName": "Integrity",
+          "propertyKey": "health_maxhealth"
+         },
+         {
+          "startQuality": 501,
+          "endQuality": 1000,
+          "modifierAtStart": 1.0,
+          "modifierAtEnd": 1.2,
+          "propertyName": "Integrity",
+          "propertyKey": "health_maxhealth"
+         }
+        ]
+       },
+       {
+        "name": "Coolant",
+        "options": [
+         {
+          "type": "resource",
+          "quantity": 0.16,
+          "minQuality": 1,
+          "resourceName": "Pressurized Ice"
+         }
+        ],
+        "modifiers": [
+         {
+          "startQuality": 0,
+          "endQuality": 500,
+          "modifierAtStart": 0.85,
+          "modifierAtEnd": 1.0,
+          "propertyName": "Coolant Rating",
+          "propertyKey": "itemresource_coolantgeneration"
+         },
+         {
+          "startQuality": 501,
+          "endQuality": 1000,
+          "modifierAtStart": 1.0,
+          "modifierAtEnd": 1.15,
+          "propertyName": "Coolant Rating",
+          "propertyKey": "itemresource_coolantgeneration"
+         }
+        ]
+       },
+       {
+        "name": "Pump Impeller",
+        "options": [
+         {
+          "type": "resource",
+          "quantity": 0.1,
+          "minQuality": 1,
+          "resourceName": "Tin"
+         }
+        ],
+        "modifiers": [
+         {
+          "startQuality": 0,
+          "endQuality": 500,
+          "modifierAtStart": 0.95,
+          "modifierAtEnd": 1.0,
+          "propertyName": "Coolant Rating",
+          "propertyKey": "itemresource_coolantgeneration"
+         },
+         {
+          "startQuality": 501,
+          "endQuality": 1000,
+          "modifierAtStart": 1.0,
+          "modifierAtEnd": 1.05,
+          "propertyName": "Coolant Rating",
+          "propertyKey": "itemresource_coolantgeneration"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "productName": "IcePlunge",
+    "manufacturer": "ACOM"
+   },
+   {
+    "guid": "8bdcdcfb-105f-40f6-9807-4609be3e31b9",
+    "tag": "BP_CRAFT_Carryable_2H_CY_CollectorMaterial_003",
+    "productEntityClass": "201c173f-902d-48f7-8312-c48d513a1fed",
+    "gear": "missionitems",
+    "type": null,
+    "subtype": null,
+    "tiers": [
+     {
+      "craftTimeSeconds": 70,
+      "slots": [
+       {
+        "name": "Substrate",
+        "options": [
+         {
+          "type": "resource",
+          "quantity": 10.0,
+          "minQuality": 600,
+          "resourceName": "Savrilium"
+         }
+        ],
+        "modifiers": null
+       },
+       {
+        "name": "Lattice",
+        "options": [
+         {
+          "type": "resource",
+          "quantity": 8.0,
+          "minQuality": 0,
+          "resourceName": "WiDoW"
+         }
+        ],
+        "modifiers": null
+       },
+       {
+        "name": "Filament Coating",
+        "options": [
+         {
+          "type": "item",
+          "quantity": 4,
+          "minQuality": 0,
+          "modifiers": null,
+          "itemName": "Pouchweed"
+         }
+        ],
+        "modifiers": null
+       }
+      ]
+     }
+    ],
+    "productName": "Metamaterial Test #173",
+    "manufacturer": null
+   }
+  ]
+ },
+ "crafting_items": {
+  "version": "5.0.0-live.13486822",
+  "items": [
+   {
+    "entityClass": "0baaf20a-460e-4668-84f2-d09f9d31b492",
+    "itemType": "shipcomponent",
+    "attachType": "Shield",
+    "attachSubType": "UNDEFINED",
+    "size": 1,
+    "grade": 1,
+    "tags": "",
+    "manufacturer": "Gorgon Defender Industries",
+    "manufacturerCode": "GODI",
+    "componentClass": "Military",
+    "mass": 120.0,
+    "health": 270.0,
+    "selfRepairTime": 33.3,
+    "emSignature": 1240.0,
+    "powerDraw": 3.0,
+    "shieldHealth": 3707.0,
+    "shieldRegen": 906.1,
+    "downedRegenDelay": 13.4,
+    "damagedRegenDelay": 7.2,
+    "shieldResistance": {
+     "physical": {
+      "min": 0.4,
+      "max": 0.5
+     },
+     "energy": {
+      "min": 0.35,
+      "max": 0.45
+     },
+     "distortion": {
+      "min": 0.75,
+      "max": 0.95
+     },
+     "thermal": {
+      "min": 0.0,
+      "max": 0.0
+     },
+     "biochemical": {
+      "min": 0.0,
+      "max": 0.0
+     },
+     "stun": {
+      "min": 0.0,
+      "max": 0.0
+     }
+    },
+    "shieldAbsorption": {
+     "physical": {
+      "min": 0.0,
+      "max": 0.8
+     },
+     "energy": {
+      "min": 1.0,
+      "max": 1.0
+     },
+     "distortion": {
+      "min": 1.0,
+      "max": 1.0
+     },
+     "thermal": {
+      "min": 1.0,
+      "max": 1.0
+     },
+     "biochemical": {
+      "min": 1.0,
+      "max": 1.0
+     },
+     "stun": {
+      "min": 1.0,
+      "max": 1.0
+     }
+    },
+    "name": "FR-66",
+    "cgItemType": "Shield"
+   },
+   {
+    "entityClass": "f59a0b33-5bbe-439e-8bd5-111db00b5ff6",
+    "itemType": "shipcomponent",
+    "attachType": "Cooler",
+    "attachSubType": "UNDEFINED",
+    "size": 1,
+    "grade": 3,
+    "tags": "",
+    "manufacturer": "ACOM",
+    "manufacturerCode": "ACOM",
+    "componentClass": "Competition",
+    "mass": 61.0,
+    "health": 69.0,
+    "selfRepairTime": 34.0,
+    "emSignature": 818.0,
+    "irSignature": 5890.0,
+    "powerDraw": 2.0,
+    "coolingRate": 34.0,
+    "name": "IcePlunge",
+    "cgItemType": "Cooler"
+   },
+   {
+    "entityClass": "201c173f-902d-48f7-8312-c48d513a1fed",
+    "itemType": "unknown",
+    "attachType": "Misc",
+    "attachSubType": "UNDEFINED",
+    "size": 1,
+    "grade": 1,
+    "tags": "",
+    "manufacturer": null,
+    "manufacturerCode": null,
+    "mass": 1.0,
+    "name": "Metamaterial Test #173",
+    "cgItemType": "Misc"
+   },
+   {
+    "entityClass": "f10cba0e-bb94-4438-a628-5128913bb995",
+    "itemType": "unknown",
+    "attachType": "WeaponAttachment",
+    "attachSubType": "Magazine",
+    "size": 1,
+    "grade": 1,
+    "tags": "crlf_medgun_01",
+    "manufacturer": "Curelife",
+    "manufacturerCode": "CUR",
+    "mass": 0.75,
+    "name": "ParaMed Refill",
+    "cgItemType": "WeaponAttachment"
+   },
+   {
+    "entityClass": "003db92d-65ad-496e-baa8-e061ab6f1392",
+    "itemType": "unknown",
+    "attachType": "WeaponAttachment",
+    "attachSubType": "Barrel",
+    "size": 1,
+    "grade": 1,
+    "tags": "FPS_Barrel ballistic_attach energy_attach",
+    "manufacturer": "ArmaMod",
+    "manufacturerCode": "ARMA",
+    "mass": 0.1,
+    "name": "Stoic Suppressor1",
+    "cgItemType": "WeaponAttachment"
+   }
+  ]
+ },
+ "merged": {
+  "version": "5.0.0-live.13486822",
+  "blueprintPools": {
+   "abb44278-a1f9-43d6-82dd-19837619ea96": {
+    "name": "BP_MISSIONREWARD_NYX_Missionboard_05",
+    "blueprints": [
+     {
+      "blueprintRecord": "9273312a-6572-4b09-97b7-8d885078bb4d",
+      "weight": 1,
+      "entityClass": "f10cba0e-bb94-4438-a628-5128913bb995",
+      "name": "ParaMed Refill"
+     }
+    ],
+    "source": "blueprintmissionpools"
+   },
+   "b2e289c5-2496-4c2b-8d50-490e0462216c": {
+    "name": "BP_MISSIONREWARD_NYX_Missionboard_27",
+    "blueprints": [
+     {
+      "blueprintRecord": "bc79d07a-0752-4aae-a4f3-a04763c1e12d",
+      "weight": 1,
+      "entityClass": "003db92d-65ad-496e-baa8-e061ab6f1392",
+      "name": "Stoic Suppressor1"
+     }
+    ],
+    "source": "blueprintmissionpools"
+   },
+   "40253afb-9762-4bc2-a75d-1ace94166fe3": {
+    "name": "BP_REWARD_CollectorMaterial_003",
+    "blueprints": [
+     {
+      "blueprintRecord": "8bdcdcfb-105f-40f6-9807-4609be3e31b9",
+      "weight": 1,
+      "entityClass": "201c173f-902d-48f7-8312-c48d513a1fed",
+      "name": "Metamaterial Test #173"
+     }
+    ],
+    "source": "collectorwikelo"
+   },
+   "ddb463e6-1bf8-47da-8816-e1eab8347beb": {
+    "name": "BP_REWARDS_Xenothreat2_85_01",
+    "blueprints": [
+     {
+      "blueprintRecord": "db3f4c97-8d40-4b36-b397-452dea1594fc",
+      "weight": 1,
+      "entityClass": "0baaf20a-460e-4668-84f2-d09f9d31b492",
+      "name": "FR-66"
+     }
+    ],
+    "source": "xenothreat2rewards"
+   }
+  },
+  "contracts": [
+   {
+    "id": "39ce1d41-af04-49c9-b58f-c954e8e07e06",
+    "debugName": "CB_MG_G_Hockrow_Sabotage_Generators_Single_H",
+    "blueprintRewards": [
+     {
+      "blueprintPool": "b2e289c5-2496-4c2b-8d50-490e0462216c",
+      "chance": 1,
+      "poolName": "BP_MISSIONREWARD_NYX_Missionboard_27",
+      "trigger": "complete"
+     }
+    ]
+   },
+   {
+    "id": "c62bb3cd-b71a-419f-b660-df7efa850aa4",
+    "debugName": "TheCollector_Vehicle_IroncladAssault",
+    "blueprintRewards": [
+     {
+      "blueprintPool": "40253afb-9762-4bc2-a75d-1ace94166fe3",
+      "chance": 1,
+      "poolName": "BP_REWARD_CollectorMaterial_003",
+      "trigger": "accept"
+     }
+    ]
+   },
+   {
+    "id": "7f35c10a-1e6b-4c15-ac4c-e2bb768102d3",
+    "debugName": "CB_MG_L_Eckhart_Locate-KillHVT_E",
+    "blueprintRewards": [
+     {
+      "blueprintPool": "abb44278-a1f9-43d6-82dd-19837619ea96",
+      "chance": 1,
+      "poolName": "BP_MISSIONREWARD_NYX_Missionboard_05",
+      "trigger": "complete"
+     }
+    ]
+   }
+  ]
+ }
+}

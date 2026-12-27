@@ -4,7 +4,8 @@
  *
  *   patch watch   forum → patch_cycle / pu_versions   10 min (5 near a release)
  *   uex poll      UEX's LIVE version, second opinion  hourly
- *   data sync     the wiki snapshot (`npm run sync`)  every 3 h
+ *   data sync     the wiki snapshot (`npm run sync`)  every 3 h,
+ *                 then crafting on its own if SCMDB has a newer build (073)
  *   logbook prune history older than 90 days (056)    daily
  *   uex feed      UEX's newest listings → the monitor  every minute (072)
  *
@@ -146,11 +147,21 @@ async function feedTick(): Promise<void> {
 // ---- game-data sync -------------------------------------------------
 const SYNC_TIMEOUT_MS = 45 * 60_000;
 let syncFailures = 0;
+let craftingFailures = 0;
 function runSync(): Promise<number> {
+  return runChild(['tsx', 'src/cli.ts', '--channel', 'LIVE', '--trigger', 'schedule']);
+}
+/** Crafting on its own (073): SCMDB has a patch within hours, the wiki
+ * within a week, so crafting moves ahead of the snapshot in between.
+ * `--if-newer` makes the usual run one small request. */
+function runCraftingRefresh(): Promise<number> {
+  return runChild(['tsx', 'scripts/refresh-crafting.mts', '--channel', 'LIVE', '--if-newer']);
+}
+function runChild(argv: string[]): Promise<number> {
   return new Promise((resolve) => {
     // its own process: the sync CLI exits on its own terms and holds
     // far more memory than the watch should ever keep
-    const child = spawn('npx', ['tsx', 'src/cli.ts', '--channel', 'LIVE', '--trigger', 'schedule'], {
+    const child = spawn('npx', argv, {
       stdio: 'inherit',
       env: process.env,
     });
@@ -173,6 +184,13 @@ async function syncTick(): Promise<void> {
   // the sync's own output (and its error) is in the container log
   const f = failingNotice('game-data sync', syncFailures, `exit ${code}`, new Date());
   if (f) await reporter.say(f);
+  // after the snapshot, never instead of it: a new wiki build has just
+  // written its own crafting, and then this finds nothing to do
+  const crafting = await runCraftingRefresh();
+  log(`crafting refresh: exit ${crafting}`);
+  craftingFailures = crafting === 0 ? 0 : craftingFailures + 1;
+  const cf = failingNotice('crafting refresh', craftingFailures, `exit ${crafting}`, new Date());
+  if (cf) await reporter.say(cf);
   later(pace.syncHours * 3_600_000, syncTick);
 }
 

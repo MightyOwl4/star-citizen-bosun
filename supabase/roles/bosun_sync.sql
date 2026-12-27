@@ -62,6 +62,7 @@ grant select, insert, update, delete on table
   blueprints, blueprint_ingredients, blueprint_dismantle_returns,
   blueprint_slots, blueprint_slot_options, blueprint_slot_modifiers,
   crafting_properties, crafting_meta, dismantle_blacklist,
+  blueprint_reward_pools,
   -- market (024)
   market_listings, market_listing_observations, market_listing_snapshots,
   market_sellers, market_daily_stats, market_price_estimates,

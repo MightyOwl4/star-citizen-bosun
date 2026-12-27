@@ -20,7 +20,15 @@ import {
   type Snapshot,
 } from '../src/normalize.ts';
 import { applyMigrations, makePool, mergeCatalogItemsInPlace, noopIfComplete, refreshCrafting, refreshItemPorts, writeSnapshot } from '../src/db.ts';
-import { extractCrafting } from '../src/scmdb.ts';
+import {
+  extractCrafting,
+  poolsOf,
+  scmdbBlueprintsSchema,
+  scmdbItemsSchema,
+  scmdbMergedSchema,
+  toCraftingData,
+} from '../src/scmdb.ts';
+import { FILTERED_UUIDS } from '../src/sources/craftingFilter.ts';
 import { scmdbFixture } from './scmdb.test.ts';
 
 const MIGRATIONS = fileURLToPath(new URL('../../../supabase/migrations', import.meta.url));
@@ -268,10 +276,10 @@ describe('writeSnapshot', () => {
     const latest = await pool.query(
       `select id from game_versions where channel = 'LIVE' and status = 'complete' order by id desc limit 1`,
     );
-    const r = (await refreshCrafting(pool, 'LIVE', dump))!;
+    const r = (await refreshCrafting(pool, 'LIVE', toCraftingData(dump)))!;
     expect(r.versionId).toBe(Number(latest.rows[0].id));
-    expect(r.scmdbBefore).toBe('4.9.0-test');
-    expect(r.scmdbAfter).toBe('4.9.1-test');
+    expect(r.craftingBefore).toBe('4.9.0-test');
+    expect(r.craftingAfter).toBe('4.9.1-test');
     for (const c of Object.values(r.counts)) expect(c.after).toBe(c.before);
     const mod = await pool.query(
       `select modifier_at_end from blueprint_slot_modifiers where game_version_id = $1 and slot_ordinal = 0`,
@@ -283,6 +291,84 @@ describe('writeSnapshot', () => {
       [r.versionId, snap.blueprints[0].uuid],
     );
     expect(fab.rows[0].fab_type).toBe('weapon');
+  });
+
+  it('moves crafting ahead of the snapshot: new blueprints, their products, the pools (073)', async () => {
+    const raw = JSON.parse(
+      await readFile(new URL('../fixtures/scmdb-5.0.0-cut.json', import.meta.url), 'utf8'),
+    );
+    const ahead = toCraftingData({
+      blueprints: scmdbBlueprintsSchema.parse(raw.crafting_blueprints),
+      items: scmdbItemsSchema.parse(raw.crafting_items),
+      pools: poolsOf(scmdbMergedSchema.parse(raw.merged)),
+    });
+    const FR66 = 'db3f4c97-8d40-4b36-b397-452dea1594fc';
+    const r = (await refreshCrafting(pool, 'LIVE', ahead))!;
+    const v = r.versionId;
+
+    // the snapshot keeps its own build; its crafting says which it describes
+    const meta = await pool.query(
+      `select gv.build, m.crafting_build, m.crafting_source, m.refreshed_at
+         from game_versions gv join crafting_meta m on m.game_version_id = gv.id where gv.id = $1`,
+      [v],
+    );
+    expect(meta.rows[0].build).toBe(r.build);
+    expect(meta.rows[0].crafting_build).toBe('5.0.0-live.13486822');
+    expect(meta.rows[0].crafting_source).toBe('scmdb');
+    expect(meta.rows[0].refreshed_at).not.toBeNull();
+
+    // four blueprints the wiki's snapshot lacked, with their products
+    expect(r.applied.addedBlueprints).toHaveLength(4);
+    expect(r.counts.blueprints.after).toBe(r.counts.blueprints.before + 4);
+    const fr66 = await pool.query(
+      `select b.key, b.source, b.source_state, i.name, i.source as item_source
+         from blueprints b join items i on i.game_version_id = b.game_version_id and i.uuid = b.output_item_uuid
+        where b.game_version_id = $1 and b.uuid = $2`,
+      [v, FR66],
+    );
+    expect(fr66.rows[0]).toEqual({
+      key: 'BP_CRAFT_SHLD_GODI_S01_FR66_SCItem',
+      source: 'scmdb',
+      source_state: 'earlier',
+      name: 'FR-66',
+      item_source: 'scmdb',
+    });
+    const pools = await pool.query(
+      `select pool_name, pool_source, current from blueprint_reward_pools
+        where game_version_id = $1 and blueprint_uuid = $2`,
+      [v, FR66],
+    );
+    expect(pools.rows).toEqual([
+      { pool_name: 'BP_REWARDS_Xenothreat2_85_01', pool_source: 'xenothreat2rewards', current: false },
+    ]);
+    // the mission item on the filter list is nowhere
+    const filtered = await pool.query(
+      'select count(*) as n from blueprints where game_version_id = $1 and uuid = any($2::uuid[])',
+      [v, [...FILTERED_UUIDS]],
+    );
+    expect(Number(filtered.rows[0].n)).toBe(0);
+    // the wiki's own blueprints are still there, with the wiki's word on them
+    const wikis = await pool.query(
+      `select count(*) as n from blueprints where game_version_id = $1 and source = 'sc-wiki-api'`,
+      [v],
+    );
+    expect(Number(wikis.rows[0].n)).toBe(r.counts.blueprints.before);
+
+    // a second run changes nothing; a source that drops one takes it out
+    const again = (await refreshCrafting(pool, 'LIVE', ahead))!;
+    for (const c of Object.values(again.counts)) expect(c.after).toBe(c.before);
+    ahead.blueprints = ahead.blueprints.filter((b) => b.uuid !== FR66);
+    const less = (await refreshCrafting(pool, 'LIVE', ahead))!;
+    expect(less.applied.removedBlueprints).toBe(1);
+    expect(less.counts.blueprints.after).toBe(less.counts.blueprints.before - 1);
+    expect(less.counts.blueprint_reward_pools.after).toBeLessThan(less.counts.blueprint_reward_pools.before);
+
+    // back to the fixture's own crafting for the tests that follow
+    const snap = await fixtureSnapshot();
+    const agricium = [...snap.materials.values()].find((m) => m.name.startsWith('Agricium'))!;
+    const back = (await refreshCrafting(pool, 'LIVE', toCraftingData(scmdbFixture(agricium.uuid))))!;
+    expect(back.applied.removedBlueprints).toBe(3);
+    expect(back.counts.blueprint_slots.after).toBeGreaterThan(0);
   });
 
   it('backfills gear ports in place, touching only fetched items', async () => {

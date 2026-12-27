@@ -19,6 +19,8 @@ export interface FilterToggleProps {
   onToggle: () => void;
   /** render non-interactive with an explanatory tooltip */
   disabledReason?: string;
+  /** what the switch does, in a full sentence */
+  title?: string;
 }
 
 /**
@@ -93,7 +95,7 @@ export function FilterBar({
             <button
               key={t.key}
               className={t.active ? styles.pillOn : styles.pill}
-              title={t.disabledReason}
+              title={t.disabledReason ?? t.title}
               disabled={t.disabledReason !== undefined}
               onClick={t.onToggle}
             >
