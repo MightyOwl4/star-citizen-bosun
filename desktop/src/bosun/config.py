@@ -71,10 +71,13 @@ class UexMonitor:
     """Feature 072: a Windows notification when one of the player's
     watches (made on the website) found a listing. Off until switched
     on. `quiet_min`: the least time between two notifications — what
-    arrives meanwhile is said together when it is over."""
+    arrives meanwhile is said together when it is over. `sound`: a
+    bell with the notification — Windows holds the notification back
+    while a game fills the screen, a sound still reaches the player."""
 
     enabled: bool = False
     quiet_min: int = 5
+    sound: bool = True
 
 
 @dataclass(frozen=True)
@@ -242,7 +245,8 @@ def _uex_monitor(raw: object) -> UexMonitor:
         quiet = int(um.get("quiet_min", UexMonitor.quiet_min))
     except (TypeError, ValueError):
         quiet = UexMonitor.quiet_min
-    return UexMonitor(enabled=bool(um.get("enabled", False)), quiet_min=min(120, max(0, quiet)))
+    return UexMonitor(enabled=bool(um.get("enabled", False)), quiet_min=min(120, max(0, quiet)),
+                      sound=bool(um.get("sound", True)))
 
 
 # ---- the settings dialog's contract (feature 049) ----------------------
@@ -272,6 +276,7 @@ SETTINGS: dict[SettingKey, object] = {
     ("overlay", "enabled"): Config.overlay_enabled,
     ("uex_monitor", "enabled"): UexMonitor.enabled,
     ("uex_monitor", "quiet_min"): UexMonitor.quiet_min,
+    ("uex_monitor", "sound"): UexMonitor.sound,
     ("logbook", "consent"): Logbook.consent,
     ("logbook", "location_balance"): Logbook.location_balance,
     ("logbook", "inventory_purchases"): Logbook.inventory_purchases,

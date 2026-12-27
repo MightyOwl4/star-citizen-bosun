@@ -164,6 +164,30 @@ def _shutter() -> list[float]:
     return out
 
 
+def _bell() -> list[float]:
+    """A ship's bell, struck twice (ding-ding, ~1.3 s) — a UEX watch
+    found a listing (072). The notification itself is held back by
+    Windows while a game fills the screen (Do not disturb); a sound is
+    not. Inharmonic partials make it a bell, so it is told apart from
+    every scan cue with the eyes on the game."""
+    n = int(RATE * 1.3)
+    out = [0.0] * n
+    partials = ((1.0, 1.0, 3.2), (2.0, 0.45, 4.5), (2.76, 0.30, 6.0), (5.4, 0.14, 9.0))
+
+    def strike(start_s: float, gain: float) -> None:
+        offset = int(RATE * start_s)
+        for i in range(n - offset):
+            t = i / RATE
+            v = sum(amp * math.exp(-t * decay) * math.sin(2 * math.pi * 784.0 * ratio * t)
+                    for ratio, amp, decay in partials)
+            # a few milliseconds of attack: struck, not clicked
+            out[offset + i] += gain * min(1.0, t / 0.003) * v
+
+    strike(0.0, 0.26)
+    strike(0.30, 0.26)
+    return [v * _fade(i, n, int(RATE * 0.02)) for i, v in enumerate(out)]
+
+
 RECIPES = {
     "scanning": _scanning,
     "scanning_assisted": _scanning_assisted,
@@ -171,6 +195,7 @@ RECIPES = {
     "pushed": _pushed,
     "failed": _failed,
     "shutter": _shutter,
+    "bell": _bell,
 }
 
 
