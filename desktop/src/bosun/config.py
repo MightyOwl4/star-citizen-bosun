@@ -72,7 +72,7 @@ class UexMonitor:
     watches (made on the website) found a listing. Off until switched
     on. `quiet_min`: the least time between two notifications — what
     arrives meanwhile is said together when it is over. `sound`: a
-    bell with the notification — Windows holds the notification back
+    cue with the notification — Windows holds the notification back
     while a game fills the screen, a sound still reaches the player."""
 
     enabled: bool = False

@@ -100,6 +100,20 @@ export function ThanksPage() {
           — the veteran open-source OCR engine Capture consults as an
           optional second opinion on digits, when it&rsquo;s installed.
         </li>
+        <li>
+          <strong>
+            <a
+              href="https://freesound.org/s/881010/"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Retro_UI_Click_42
+            </a>
+          </strong>{' '}
+          — by SignatureSoundsOrg on Freesound, given to the public
+          domain: the sound the desktop app plays when a UEX watch finds
+          a listing.
+        </li>
       </ul>
 
       <p className={styles.disclaimer}>

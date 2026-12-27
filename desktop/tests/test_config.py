@@ -199,7 +199,7 @@ def test_uex_monitor_is_off_until_switched_on_and_its_quiet_period_is_bounded(tm
     _write(path, [])
     cfg = load_config(path)
     assert cfg.uex_monitor.enabled is False and cfg.uex_monitor.quiet_min == 5
-    assert cfg.uex_monitor.sound is True  # the bell comes with the notification
+    assert cfg.uex_monitor.sound is True  # the sound comes with the notification
     assert read_settings(path)[("uex_monitor", "enabled")] is False
 
     data = apply_settings(json.loads(path.read_text(encoding="utf-8")),
@@ -218,7 +218,7 @@ def test_uex_monitor_is_off_until_switched_on_and_its_quiet_period_is_bounded(tm
         assert load_config(path).uex_monitor.quiet_min == want
     path.write_text(json.dumps({**data, "uex_monitor": "yes"}), encoding="utf-8")
     assert load_config(path).uex_monitor.enabled is False
-    # the bell can be switched off on its own, and only then is it written down
+    # the sound can be switched off on its own, and only then is it written down
     silent = apply_settings({}, {("uex_monitor", "enabled"): True, ("uex_monitor", "sound"): False})
     assert silent["uex_monitor"] == {"enabled": True, "sound": False}
     path.write_text(json.dumps({**data, **silent}), encoding="utf-8")

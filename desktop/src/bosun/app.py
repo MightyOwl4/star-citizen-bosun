@@ -1358,7 +1358,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         log.info("uex monitor: notification handed to Windows")
         if config.uex_monitor.sound:
             # heard over a full-screen game, where the notification is not seen
-            cue("bell")
+            cue("watch_hit")
         tray.notify(notice.title, notice.body[:200], on_click=lambda: webbrowser.open(SITE_TAB))
 
     if config.uex_monitor.enabled:

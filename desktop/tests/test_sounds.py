@@ -26,7 +26,7 @@ def test_recipes_render_valid_audible_wavs(tmp_path):
         "ready": (0.5, 1.2),
         "pushed": (0.2, 0.6),
         "failed": (0.3, 0.7),
-        "bell": (1.0, 1.6),
+        "watch_hit": (2.2, 3.0),
     }
     for name, (lo, hi) in expected.items():
         path = ensure_wav(name, tmp_path)

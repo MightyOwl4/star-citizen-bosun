@@ -14,7 +14,7 @@ for them, not how.
 ## 1.0.2
 
 ### UEX monitor
-- A ship's bell, struck twice, rings with the notification. Windows holds a notification back while a game fills the screen (Do not disturb); the bell is heard anyway, and the notification waits in the notification centre for later. It follows the volume and **mute sounds** in Bosun's window. To have the notification without it, untick **Ring a bell as well** in Settings.
+- A sound plays with the notification: three short chirps. Windows holds a notification back while a game fills the screen (Do not disturb); the sound is heard anyway, and the notification waits in the notification centre for later. It follows the volume and **mute sounds** in Bosun's window. To have the notification without it, untick **Play a sound as well** in Settings. The sound is "Retro_UI_Click_42" by SignatureSoundsOrg on Freesound, given to the public domain.
 
 ## 1.0.1
 

@@ -7,8 +7,9 @@ hum while OCR grinds, a sharp radar ping when the confirm dialog is
 ready, a rising confirmation when the push lands, a low descending
 buzz when nothing did.
 
-Everything is generated from code with the stdlib (no binary assets in
-the repo, no new dependencies) into ~/.bosun/sounds/ on first use.
+Everything but one cue (the UEX monitor's, a CC0 recording under
+assets/sounds) is generated from code with the stdlib (no new
+dependencies) into ~/.bosun/sounds/ on first use.
 Playback goes through winsound on the Windows host and degrades to a
 silent no-op anywhere else (tests run in a Linux container) — sound
 must never break a capture.
@@ -164,28 +165,31 @@ def _shutter() -> list[float]:
     return out
 
 
-def _bell() -> list[float]:
-    """A ship's bell, struck twice (ding-ding, ~1.3 s) — a UEX watch
-    found a listing (072). The notification itself is held back by
-    Windows while a game fills the screen (Do not disturb); a sound is
-    not. Inharmonic partials make it a bell, so it is told apart from
-    every scan cue with the eyes on the game."""
-    n = int(RATE * 1.3)
-    out = [0.0] * n
-    partials = ((1.0, 1.0, 3.2), (2.0, 0.45, 4.5), (2.76, 0.30, 6.0), (5.4, 0.14, 9.0))
+def asset_dir() -> Path:
+    """Where the bundled sound files live, in dev and inside a
+    PyInstaller bundle (the build adds desktop/assets as `assets`)."""
+    import sys
 
-    def strike(start_s: float, gain: float) -> None:
-        offset = int(RATE * start_s)
-        for i in range(n - offset):
-            t = i / RATE
-            v = sum(amp * math.exp(-t * decay) * math.sin(2 * math.pi * 784.0 * ratio * t)
-                    for ratio, amp, decay in partials)
-            # a few milliseconds of attack: struck, not clicked
-            out[offset + i] += gain * min(1.0, t / 0.003) * v
+    if getattr(sys, "frozen", False):
+        return Path(getattr(sys, "_MEIPASS", ".")) / "assets" / "sounds"
+    return Path(__file__).resolve().parents[3] / "assets" / "sounds"
 
-    strike(0.0, 0.26)
-    strike(0.30, 0.26)
-    return [v * _fade(i, n, int(RATE * 0.02)) for i, v in enumerate(out)]
+
+def _watch_hit() -> list[float]:
+    """Three quick retro chirps (~2.6 s) — a UEX watch found a listing
+    (072). The notification itself is held back by Windows while a game
+    fills the screen (Do not disturb); a sound is not. The owner chose
+    it by ear over a synthesized bell (2026-12-27), so this is the one
+    cue that is a recording and not a recipe: "Retro_UI_Click_42" by
+    SignatureSoundsOrg, freesound.org/s/881010, CC0 — trimmed to its
+    0.86 s of sound, mono at RATE, played three times back to back."""
+    with wave.open(str(asset_dir() / "watch-hit.wav")) as f:
+        if (f.getframerate(), f.getnchannels(), f.getsampwidth()) != (RATE, 1, 2):
+            raise ValueError("watch-hit.wav must be mono 16-bit at RATE")
+        frames = array("h")
+        frames.frombytes(f.readframes(f.getnframes()))
+    one = [v / 32767 for v in frames]
+    return one * 3
 
 
 RECIPES = {
@@ -195,7 +199,7 @@ RECIPES = {
     "pushed": _pushed,
     "failed": _failed,
     "shutter": _shutter,
-    "bell": _bell,
+    "watch_hit": _watch_hit,
 }
 
 
