@@ -42,7 +42,7 @@ In order; each ends with its own tests green. `[ ]` open, `[x]` done.
 
 ## First run
 
-- [ ] T8 `sync:crafting` against dev, then prod (the owner's go for
+- [x] T8 `sync:crafting` against dev, then prod (the owner's go for
   the run itself: it is a `sync:*` command). Check:
   FR-66 `earlier`, 1,711 blueprints (1,721 less the ten filtered),
   no dropped option. Rehearsed read-only on 2026-12-27 (the real

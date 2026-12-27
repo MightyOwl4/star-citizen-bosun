@@ -24,6 +24,29 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.2.0',
+    date: '2026-12-27',
+    title: 'Where it comes from',
+    sections: [
+      {
+        heading: 'Crafting',
+        items: [
+          'The Crafting list now leaves out blueprints that nothing in the game gives: 858 of 1,711 today, most of them armour. The switch “Hide no known source” above the list shows how many are hidden and brings them back, each marked with a red ✕. A blueprint you have marked as yours is always shown.',
+          'A blueprint’s page says where it comes from: available by default, given now by a number of missions or by Wikelo’s trades, or given earlier — by an event that has ended, like the FR-66 and FR-76 shields — and still good for crafting if you earned it then.',
+          'Ten mission items (Wikelo’s Metamaterial Tests, the Probe and the TH-01 Propulsor) are no longer listed as blueprints. They are made for a contract and are nothing to plan around.',
+        ],
+      },
+      {
+        heading: 'Where the crafting data comes from',
+        items: [
+          'Blueprints, their recipes and their sources are now read from SCMDB first, where they used to come from the SC Wiki with SCMDB filling in the details. SCMDB has a patch’s recipes within hours, the wiki follows in about a week, so on patch day Crafting can be on the new patch while items, ships and mining are still on the last one. The wiki stays as the fallback. Nothing about your own data changes.',
+          'The version in the header now shows the live game’s version, with a small bar under it: three parts for crafting, items and ships, and mining, lit when that part describes the live patch. A click lists each part with its build and its source.',
+          'The Thanks page names SCMDB as the primary source for crafting.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.1.2',
     date: '2026-12-27',
     sections: [
