@@ -9,6 +9,7 @@ import { supabase } from '@/lib/supabase/client';
 import { fetchAllPages } from '@/lib/api/paging';
 import { queryKeys } from '@/lib/query';
 import type {
+  BlueprintRewardPoolRow,
   BlueprintRow,
   CraftingPropertyRow,
   EdgeRow,
@@ -108,7 +109,7 @@ export function useBlueprints(versionId: number | null) {
         supabase
           .from('blueprints')
           .select(
-            'uuid, key, output_item_uuid, craft_time_seconds, is_available_by_default, unlocking_missions_count, fab_type, fab_subtype',
+            'uuid, key, output_item_uuid, craft_time_seconds, is_available_by_default, unlocking_missions_count, fab_type, fab_subtype, source_state, incomplete',
           )
           .eq('game_version_id', versionId)
           .order('uuid')
@@ -264,6 +265,52 @@ export function useCraftingProperties(versionId: number | null) {
           .order('key')
           .range(from, to),
       ),
+  });
+}
+
+/** 073: the reward pools one blueprint sits in — what says where it
+ * comes from (missions, an event, Wikelo). */
+export function useBlueprintRewardPools(versionId: number | null, blueprintUuid: string | null) {
+  return useQuery({
+    // crafting is refreshed in place between builds, so not forever
+    staleTime: 60 * 60_000,
+    queryKey: queryKeys.crafting.rewardPools(versionId ?? -1, blueprintUuid ?? ''),
+    enabled: versionId !== null && blueprintUuid !== null,
+    queryFn: async (): Promise<BlueprintRewardPoolRow[]> =>
+      unwrap<BlueprintRewardPoolRow[]>(
+        await supabase
+          .from('blueprint_reward_pools')
+          .select('blueprint_uuid, pool_name, pool_source, current')
+          .eq('game_version_id', versionId)
+          .eq('blueprint_uuid', blueprintUuid)
+          .order('pool_name'),
+      ),
+  });
+}
+
+export interface CraftingMeta {
+  /** the game build the snapshot's crafting describes — may be newer
+   * than the snapshot's own build (073) */
+  crafting_build: string | null;
+  /** who described it: scmdb, or wiki in the emergency setting */
+  crafting_source: string | null;
+  refreshed_at: string | null;
+}
+
+export function useCraftingMeta(versionId: number | null) {
+  return useQuery({
+    staleTime: 15 * 60_000,
+    queryKey: queryKeys.crafting.meta(versionId ?? -1),
+    enabled: versionId !== null,
+    queryFn: async (): Promise<CraftingMeta | null> => {
+      const { data, error } = await supabase
+        .from('crafting_meta')
+        .select('crafting_build, crafting_source, refreshed_at')
+        .eq('game_version_id', versionId)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      return (data as CraftingMeta | null) ?? null;
+    },
   });
 }
 

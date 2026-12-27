@@ -84,6 +84,18 @@ export interface BlueprintRow {
   unlocking_missions_count: number | null;
   fab_type: string | null;
   fab_subtype: string | null;
+  /** 073: now = a current mission (or the game by default) gives it;
+   * earlier = in a reward pool no current mission uses; none = no
+   * known source */
+  source_state: 'now' | 'earlier' | 'none' | null;
+}
+
+/** 073: a reward pool a blueprint sits in. */
+export interface RewardPoolRow {
+  blueprint_uuid: string;
+  pool_name: string;
+  pool_source: string | null;
+  current: boolean;
 }
 
 export interface SlotRow {
@@ -233,6 +245,9 @@ export interface BuildRef {
   channel: Channel;
   build: string;
   scmdbVersion: string | null;
+  /** 073: the game build the snapshot's crafting describes — can be a
+   * patch ahead of `build` */
+  craftingBuild: string | null;
   dismantleEfficiency: number | null;
   dismantleTimeSeconds: number | null;
   key: string;
@@ -240,6 +255,7 @@ export interface BuildRef {
 
 interface CraftingMetaRow {
   scmdb_version: string | null;
+  crafting_build: string | null;
   dismantle_efficiency: number | null;
   dismantle_time_seconds: number | null;
 }
@@ -278,7 +294,7 @@ export class Catalog {
       const v = versions[0];
       if (!v) throw new PublicError(`no complete snapshot for channel ${channel}`);
       const meta = await this.rest.rows<CraftingMetaRow>('crafting_meta', {
-        select: 'scmdb_version,dismantle_efficiency,dismantle_time_seconds',
+        select: 'scmdb_version,crafting_build,dismantle_efficiency,dismantle_time_seconds',
         game_version_id: `eq.${v.id}`,
       });
       const m = meta[0];
@@ -287,9 +303,10 @@ export class Catalog {
         channel: v.channel,
         build: v.build,
         scmdbVersion: m?.scmdb_version ?? null,
+        craftingBuild: m?.crafting_build ?? m?.scmdb_version ?? null,
         dismantleEfficiency: m?.dismantle_efficiency ?? null,
         dismantleTimeSeconds: m?.dismantle_time_seconds ?? null,
-        key: `${v.id}:${m?.scmdb_version ?? '-'}`,
+        key: `${v.id}:${m?.crafting_build ?? m?.scmdb_version ?? '-'}`,
       };
     });
   }
@@ -345,8 +362,20 @@ export class Catalog {
 
   blueprints(build: BuildRef): Promise<BlueprintRow[]> {
     return this.snap(build, 'blueprints', 'blueprints',
-      'uuid,key,output_item_uuid,craft_time_seconds,is_available_by_default,unlocking_missions_count,fab_type,fab_subtype',
+      'uuid,key,output_item_uuid,craft_time_seconds,is_available_by_default,unlocking_missions_count,fab_type,fab_subtype,source_state',
       'uuid.asc');
+  }
+
+  /** The reward pools one blueprint sits in (073). */
+  rewardPools(build: BuildRef, blueprintUuid: string): Promise<RewardPoolRow[]> {
+    return this.snapshots.getOrLoad(build.key, `blueprint_reward_pools:${blueprintUuid}`, () =>
+      this.rest.all<RewardPoolRow>('blueprint_reward_pools', {
+        select: 'blueprint_uuid,pool_name,pool_source,current',
+        game_version_id: `eq.${build.id}`,
+        blueprint_uuid: `eq.${blueprintUuid}`,
+        order: 'pool_name.asc',
+      }),
+    );
   }
 
   slots(build: BuildRef): Promise<SlotRow[]> {

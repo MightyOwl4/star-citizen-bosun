@@ -131,6 +131,15 @@
   font-size: 0.88rem;
 }
 
+// 073: no known source, and an ingredient the Catalog lacks
+.noSource {
+  color: var(--danger);
+}
+
+.pending {
+  color: var(--warning, var(--accent));
+}
+
 // the dismantle-blacklist mark rides the slot head, right after the
 // material it is about; the click opens the explanation
 .blacklistBadge {

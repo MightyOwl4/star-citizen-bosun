@@ -63,6 +63,9 @@ export interface ItemRow {
    * FPS "Sniper Rifle"/"Ballistic", ship guns "Ballistic Cannon" */
   weapon_type?: string | null;
   weapon_class?: string | null;
+  /** who described this row, when it is not the run's own source (073:
+   * a product item a crafting source added ahead of the wiki) */
+  source?: string;
 }
 
 export interface BlueprintRow {
@@ -75,6 +78,24 @@ export interface BlueprintRow {
   /** fab categories from the scmdb source (004) */
   fab_type: string | null;
   fab_subtype: string | null;
+  /** 073: does anything in the game still give this blueprint */
+  source_state?: SourceState;
+  /** 073: an ingredient is not in the Catalog yet */
+  incomplete?: boolean;
+  /** who listed this blueprint, when it is not the run's own source */
+  source?: string;
+}
+
+/** now = a current mission (or the game by default) gives it;
+ * earlier = it sits in a reward pool no current mission points at;
+ * none = no known source */
+export type SourceState = 'now' | 'earlier' | 'none';
+
+export interface RewardPoolRow {
+  blueprint_uuid: string;
+  pool_name: string;
+  pool_source: string | null;
+  current: boolean;
 }
 
 export interface EdgeRow {
@@ -194,6 +215,9 @@ export interface CraftingMetaRow {
   scmdb_version: string | null;
   dismantle_efficiency: number | null;
   dismantle_time_seconds: number | null;
+  /** 073: the build the crafting describes, and who described it */
+  crafting_build?: string | null;
+  crafting_source?: string | null;
 }
 
 export interface ItemStatRow {
@@ -224,6 +248,8 @@ export interface Snapshot {
   craftingMeta: CraftingMetaRow | null;
   dismantleBlacklist: string[];
   itemStats: ItemStatRow[];
+  /** 073: which reward pools hold each blueprint */
+  rewardPools: RewardPoolRow[];
   vehicles: VehicleRow[];
   vehiclePorts: VehiclePortRow[];
   vehicleStats: VehicleStatRow[];
@@ -380,6 +406,7 @@ export function normalize(build: string, records: SourceBlueprint[]): Snapshot {
     craftingMeta: null,
     dismantleBlacklist: [],
     itemStats: [],
+    rewardPools: [],
     vehicles: [],
     vehiclePorts: [],
     itemPorts: [],

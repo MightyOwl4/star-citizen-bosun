@@ -88,6 +88,9 @@ export const queryKeys = {
     blueprints: (versionId: number) => ['crafting', versionId, 'blueprints'] as const,
     blueprintEdges: (versionId: number, blueprintUuid: string) =>
       ['crafting', versionId, 'blueprint', blueprintUuid, 'edges'] as const,
+    rewardPools: (versionId: number, blueprintUuid: string) =>
+      ['crafting', versionId, 'blueprint', blueprintUuid, 'rewardPools'] as const,
+    meta: (versionId: number) => ['crafting', versionId, 'meta'] as const,
     qualityTiers: (versionId: number, materialUuid: string) =>
       ['crafting', versionId, 'material', materialUuid, 'qualityTiers'] as const,
     allQualityTiers: (versionId: number) => ['crafting', versionId, 'qualityTiers'] as const,

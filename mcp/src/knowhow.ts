@@ -100,9 +100,16 @@ modifier_at_start) to (end_quality, modifier_at_end). Better input →
 better output; this is why "which quality should I feed it" matters.
 
 Blueprints also carry: craft time, fabricator type/subtype (where it
-can be crafted), whether it's available by default or needs unlock
-missions. Some items have several blueprints; tools show the first and
-say how many exist.
+can be crafted), and where the blueprint comes from (source.state):
+- now: given by default, or by a mission, event or trade running today.
+- earlier: the game holds it as a reward, but no current mission gives
+  it (a past event). Whoever earned it can craft it; nobody can earn it
+  today.
+- none: no known source. Not craftable unless the player owns it, and
+  not something to earn.
+Some items have several blueprints; tools show the first and say how
+many exist. A few blueprints are left out on purpose: mission items
+made for one errand (Wikelo's Metamaterial Tests and the like).
 
 Reading the quality math (e.g. "I want a 33%-or-better item"): DO
 NOT guess a formula — use the craft_outcome tool with concrete
@@ -212,6 +219,10 @@ Every snapshot answer carries:
 - crafting_data_version: the scmdb crafting dump inside that snapshot.
   Crafting tables are refreshed IN PLACE between builds, so this can be
   newer than the build string — trust it for crafting specifics.
+- crafting_build: the game build the crafting answers describe. Right
+  after a patch it is AHEAD of build: blueprints, recipes and curves
+  are the new patch's, while item stats, ships and mining are still the
+  previous build's until the rest catches up. Say so when it matters.
 - Market answers carry their own patch tag plus computed_on (prices are
   daily and global, not snapshot-scoped).
 

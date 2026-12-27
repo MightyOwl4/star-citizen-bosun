@@ -54,3 +54,13 @@ jobs:
           --channel ${{ inputs.channel || 'LIVE' }}
           --trigger ${{ github.event_name == 'schedule' && 'schedule' || 'manual' }}
           ${{ inputs.force && '--force' || '' }}
+      # Crafting on its own (073): SCMDB has a patch's recipes within
+      # hours, the wiki's snapshot follows in about a week, so crafting
+      # moves ahead in between. One small request when nothing is new.
+      - name: Refresh crafting
+        env:
+          DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: >
+          npm run sync:crafting --
+          --channel ${{ inputs.channel || 'LIVE' }}
+          --if-newer

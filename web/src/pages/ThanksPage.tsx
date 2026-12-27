@@ -19,12 +19,25 @@ export function ThanksPage() {
       <ul>
         <li>
           <strong>
+            <a href="https://scmdb.net" target="_blank" rel="noreferrer">
+              SCMDB
+            </a>
+          </strong>{' '}
+          — the primary source of everything under Crafting: every
+          blueprint with its recipe, quality curves and product stats,
+          and which missions, events and trades give a blueprint, read
+          from their public data files within hours of a patch. If you
+          want to know which mission exactly, that is their site.
+        </li>
+        <li>
+          <strong>
             <a href="https://starcitizen.tools" target="_blank" rel="noreferrer">
               Star Citizen Wiki
             </a>
           </strong>{' '}
-          — the backbone: game data and images throughout the app come
-          from the wiki&rsquo;s public API, licensed{' '}
+          — the backbone of the rest: items, ships, places, mining data
+          and the images throughout the app come from the wiki&rsquo;s
+          public API, licensed{' '}
           <a
             href="https://creativecommons.org/licenses/by-sa/4.0/"
             target="_blank"
@@ -43,9 +56,7 @@ export function ThanksPage() {
           </strong>{' '}
           — the community scan-code table behind our per-ore scan
           signatures and the rarity-based quantity caps on element
-          cards; scmdb&rsquo;s public crafting data dumps power the
-          entire Crafting library (recipes, quality curves, product
-          stats). A design inspiration too.
+          cards. A design inspiration too.
         </li>
         <li>
           <strong>
@@ -99,6 +110,20 @@ export function ThanksPage() {
           </strong>{' '}
           — the veteran open-source OCR engine Capture consults as an
           optional second opinion on digits, when it&rsquo;s installed.
+        </li>
+        <li>
+          <strong>
+            <a
+              href="https://freesound.org/s/881010/"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Retro_UI_Click_42
+            </a>
+          </strong>{' '}
+          — by SignatureSoundsOrg on Freesound, given to the public
+          domain: the sound the desktop app plays when a UEX watch finds
+          a listing.
         </li>
       </ul>
 

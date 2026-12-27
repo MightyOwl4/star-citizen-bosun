@@ -25,8 +25,18 @@ Find a recipe, see what it needs and which stat each ingredient drives, and work
 
 Click a row to open the blueprint.
 
+**Hide no known source.** A switch at the right of the filter bar, on by default, with the number of blueprints it hides. Bosun reads from the game's files which missions, events and trades give each blueprint. A blueprint that nothing gives has **no known source**: you cannot earn it, so it is hidden, from the table, the pickers and the advanced search alike. Turn the switch off to see them. They then carry a faint red **✕** where the grey **✔** would be. A blueprint you marked as **Owned** is always shown and keeps its tick. The switch only appears when there is something to hide, and its state is kept in the page's address.
+
+A few blueprints are left out of the library altogether: mission items made for one errand, such as Wikelo's Metamaterial Tests. They are not crafting in the usual sense.
+
 ## A blueprint's page
 
+- Under the name, next to the craft time, a line says **where the blueprint comes from**:
+  - "blueprint available by default": every character has it.
+  - "given now by …": a mission, event or trade running today gives it. Bosun names the kind (missions, Wikelo's trades, an event). For the exact mission, see [scmdb.net](https://scmdb.net).
+  - "given earlier by … — no current mission gives it": the game holds it as a reward of a past event, and nothing hands it out today. If you earned it then, you can craft it.
+  - "no known source": nothing in the game's files gives it.
+- "an ingredient is pending" appears when the game's files name an ingredient that Bosun's Catalog does not have yet. The recipe shown is short of that ingredient until the game data describes it.
 - **★ Favorite** and **Owned** mark the blueprint. While the [SCMDB integration](/reference/web/settings/integrations-scmdb/) is on, **Owned** follows SCMDB and cannot be changed here.
 - **⚒ Craft** opens the craft dialog.
 - **slider mode**: **Snap**, **Free**, **Precise** or **Range**, and **Reset**, which returns to the defaults.

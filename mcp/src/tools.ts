@@ -54,6 +54,58 @@ export function buildStamp(build: BuildRef) {
     // Crafting tables are refreshed in place between wiki builds, so the
     // crafting data can be newer than the build string suggests.
     crafting_data_version: build.scmdbVersion,
+    // 073: the game build the crafting answers describe; after a patch
+    // it is ahead of `build` until the rest of the snapshot catches up
+    crafting_build: build.craftingBuild,
+  };
+}
+
+/** The source's own grouping of reward pools → plain words (073). A
+ * grouping not listed is left out, never guessed. */
+const POOL_KINDS: Record<string, string> = {
+  blueprintmissionpools: 'missions',
+  '48blueprints': 'missions',
+  collectorwikelo: "Wikelo's trades",
+  vanduulincursion: 'the Vanduul incursion missions',
+  xenothreat2rewards: 'the XenoThreat event',
+};
+
+/** Where a blueprint comes from: the state, in words, and what to tell
+ * the player about it. */
+export function blueprintSource(
+  bp: Pick<BlueprintRow, 'source_state' | 'is_available_by_default' | 'unlocking_missions_count'>,
+  pools: { pool_source: string | null; current: boolean }[] = [],
+) {
+  const kinds = (rows: typeof pools) =>
+    [...new Set(rows.map((p) => POOL_KINDS[p.pool_source ?? '']).filter(Boolean))].sort();
+  if (bp.is_available_by_default) {
+    return { state: 'now' as const, given_by: ['default'], note: 'Every character has this blueprint from the start.' };
+  }
+  // snapshots written before 073 carry no state: fall back to the count
+  const state = bp.source_state ?? ((bp.unlocking_missions_count ?? 0) > 0 ? 'now' : 'none');
+  if (state === 'now') {
+    const by = kinds(pools.filter((p) => p.current));
+    return {
+      state,
+      given_by: by.length > 0 ? by : ['missions'],
+      note: 'Something in the game gives this blueprint today. Which mission exactly: https://scmdb.net',
+    };
+  }
+  if (state === 'earlier') {
+    return {
+      state,
+      given_by: kinds(pools),
+      note:
+        'The game holds this blueprint as a reward, but NO current mission gives it (a past event or reward). ' +
+        'A player who already earned it can craft it; nobody can earn it today — do not send the player after it.',
+    };
+  }
+  return {
+    state,
+    given_by: [] as string[],
+    note:
+      "NO KNOWN SOURCE: nothing in the game's files gives this blueprint. Unless the player says they own it, " +
+      'it cannot be crafted and is not something to earn — say so plainly; buying the crafted item is the way.',
   };
 }
 
@@ -489,6 +541,7 @@ export const toolImpls = {
       fabricator: { type: bp.fab_type, subtype: bp.fab_subtype },
       available_by_default: bp.is_available_by_default,
       unlocking_missions_count: bp.unlocking_missions_count,
+      source: blueprintSource(bp, await catalog.rewardPools(build, bp.uuid)),
       slots: model.slots.map((s) => ({
         slot: s.name ?? `#${s.ordinal}`,
         inputs: s.options.map((o, idx) => ({

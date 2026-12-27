@@ -7,8 +7,9 @@ hum while OCR grinds, a sharp radar ping when the confirm dialog is
 ready, a rising confirmation when the push lands, a low descending
 buzz when nothing did.
 
-Everything is generated from code with the stdlib (no binary assets in
-the repo, no new dependencies) into ~/.bosun/sounds/ on first use.
+Everything but one cue (the UEX monitor's, a CC0 recording under
+assets/sounds) is generated from code with the stdlib (no new
+dependencies) into ~/.bosun/sounds/ on first use.
 Playback goes through winsound on the Windows host and degrades to a
 silent no-op anywhere else (tests run in a Linux container) — sound
 must never break a capture.
@@ -164,6 +165,33 @@ def _shutter() -> list[float]:
     return out
 
 
+def asset_dir() -> Path:
+    """Where the bundled sound files live, in dev and inside a
+    PyInstaller bundle (the build adds desktop/assets as `assets`)."""
+    import sys
+
+    if getattr(sys, "frozen", False):
+        return Path(getattr(sys, "_MEIPASS", ".")) / "assets" / "sounds"
+    return Path(__file__).resolve().parents[3] / "assets" / "sounds"
+
+
+def _watch_hit() -> list[float]:
+    """Three quick retro chirps (~2.6 s) — a UEX watch found a listing
+    (072). The notification itself is held back by Windows while a game
+    fills the screen (Do not disturb); a sound is not. The owner chose
+    it by ear over a synthesized bell (2026-12-27), so this is the one
+    cue that is a recording and not a recipe: "Retro_UI_Click_42" by
+    SignatureSoundsOrg, freesound.org/s/881010, CC0 — trimmed to its
+    0.86 s of sound, mono at RATE, played three times back to back."""
+    with wave.open(str(asset_dir() / "watch-hit.wav")) as f:
+        if (f.getframerate(), f.getnchannels(), f.getsampwidth()) != (RATE, 1, 2):
+            raise ValueError("watch-hit.wav must be mono 16-bit at RATE")
+        frames = array("h")
+        frames.frombytes(f.readframes(f.getnframes()))
+    one = [v / 32767 for v in frames]
+    return one * 3
+
+
 RECIPES = {
     "scanning": _scanning,
     "scanning_assisted": _scanning_assisted,
@@ -171,6 +199,7 @@ RECIPES = {
     "pushed": _pushed,
     "failed": _failed,
     "shutter": _shutter,
+    "watch_hit": _watch_hit,
 }
 
 

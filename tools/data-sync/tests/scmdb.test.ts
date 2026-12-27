@@ -145,6 +145,8 @@ describe('extractCrafting', () => {
       scmdb_version: '4.9.0-test',
       dismantle_efficiency: 0.5,
       dismantle_time_seconds: 15,
+      crafting_build: '4.9.0-test',
+      crafting_source: 'scmdb',
     });
     expect(snap.dismantleBlacklist).toEqual([agricium.uuid]);
     expect(dropped.droppedBlacklist).toBe(1);

@@ -273,10 +273,21 @@ export const ledgerImpls = {
         ...(have
           ? { because: bp.is_available_by_default ? 'unlocked for everyone by default' : 'marked as owned in Bosun' }
           : {
-              how_to_get:
-                bp.unlocking_missions_count && bp.unlocking_missions_count > 0
-                  ? `${bp.unlocking_missions_count} mission(s) award this blueprint — which ones: ${SCMDB_URL}`
-                  : `no unlocking mission in Bosun's data — look it up on ${SCMDB_URL}`,
+              how_to_get: (() => {
+                // 073: the state from the game's reward pools; a snapshot
+                // written before it has only the mission count
+                const state =
+                  bp.source_state ?? ((bp.unlocking_missions_count ?? 0) > 0 ? 'now' : 'none');
+                if (state === 'now') {
+                  return bp.unlocking_missions_count && bp.unlocking_missions_count > 0
+                    ? `${bp.unlocking_missions_count} mission(s) award this blueprint — which ones: ${SCMDB_URL}`
+                    : `given by something in the game today — which mission or trade: ${SCMDB_URL}`;
+                }
+                if (state === 'earlier') {
+                  return 'given earlier (a past event or reward): no current mission awards it, so it cannot be earned today';
+                }
+                return 'no known source: nothing in the game gives this blueprint, so it is not something to earn';
+              })(),
             }),
       };
     };
@@ -284,7 +295,7 @@ export const ledgerImpls = {
       '"have" means: unlocked for everyone by default, or marked as owned by the player in Bosun (Crafting library; the marks can mirror their scmdb.net selection). Bosun cannot see the game account.',
       ...(owned.size === 0
         ? ['The player has marked NO blueprint as owned, so have: false proves nothing here — ask them which blueprints they own before ruling a craft out.']
-        : ['A blueprint with have: false cannot be crafted by this player today: do not propose it as something to craft now — name it as a blueprint to earn, with how_to_get.']),
+        : ['A blueprint with have: false cannot be crafted by this player today: do not propose it as something to craft now — name it as a blueprint to earn, with how_to_get. When how_to_get says it cannot be earned today or has no known source, it is NOT something to earn either: say that, and that buying the crafted item is the way.']),
     ];
     if (args.items && args.items.length > 0) {
       const checked = args.items.map((q) => {

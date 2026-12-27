@@ -49,6 +49,7 @@
 
 .flagBtn,
 .flagOn,
+.flagNoSource,
 .flagOwned {
   background: none;
   border: none;
@@ -104,6 +105,19 @@
 .flagOwned {
   color: var(--success);
   opacity: 1;
+}
+
+// 073: no known source — a subdued ✕ where the grey tick would be
+.flagNoSource {
+  color: var(--danger);
+  opacity: 0.6;
+}
+
+.noSource {
+  margin-left: var(--space-2);
+  color: var(--danger);
+  opacity: 0.6;
+  font-size: 0.85em;
 }
 
 .narrowCol {

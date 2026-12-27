@@ -106,6 +106,25 @@ export interface BlueprintRow {
   /** fab categories from the scmdb source (00014) */
   fab_type: string | null;
   fab_subtype: string | null;
+  /** 073: does anything in the game still give this blueprint */
+  source_state: BlueprintSourceState;
+  /** 073: an ingredient is not in the Catalog yet (shown as pending) */
+  incomplete: boolean;
+}
+
+/** now = a current mission (or the game by default) gives it; earlier =
+ * it sits in a reward pool no current mission points at; none = no
+ * known source */
+export type BlueprintSourceState = 'now' | 'earlier' | 'none';
+
+/** 073: a reward pool a blueprint sits in */
+export interface BlueprintRewardPoolRow {
+  blueprint_uuid: string;
+  pool_name: string;
+  /** the source's grouping of pools: mission pools, an event, Wikelo */
+  pool_source: string | null;
+  /** a current mission points at this pool */
+  current: boolean;
 }
 
 // ---- crafting workbench rows (00014, scmdb source) ----

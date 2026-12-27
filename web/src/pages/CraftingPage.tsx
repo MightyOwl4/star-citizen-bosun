@@ -73,6 +73,8 @@ interface LibraryRow {
   readout?: PrimaryReadout;
   /** every material any slot option accepts (the material facet) */
   materials: string[];
+  /** 073: nothing in the game is known to give this blueprint */
+  noSource: boolean;
 }
 
 // '—' is the internal missing-value sentinel (kept out of the filter
@@ -153,7 +155,7 @@ export function CraftingPage() {
     [blueprints, items, options, modifiers],
   );
 
-  const rows = useMemo<LibraryRow[]>(() => {
+  const allRows = useMemo<LibraryRow[]>(() => {
     const itemsByUuid = new Map(items.map((i) => [i.uuid, i]));
     const materialsByUuid = new Map(materials.map((m) => [m.uuid, m]));
     const propName = new Map(properties.map((p) => [p.key, p.name ?? p.key]));
@@ -229,6 +231,7 @@ export function CraftingPage() {
           readout: readout ?? undefined,
           materials: [...(matsByBp.get(bp.uuid) ?? [])].sort(),
           uses: usesByBp.get(bp.uuid) ?? [],
+          noSource: bp.source_state === 'none',
         };
       })
       .sort((a, b) => a.name.localeCompare(b.name));
@@ -242,6 +245,17 @@ export function CraftingPage() {
   } = useUrlTableState(FACETS.map((f) => f.key));
   const ownedOnly = flag('owned');
   const favoritesOnly = flag('fav');
+  // 073: blueprints nothing is known to give are hidden unless asked
+  // for (?nosrc=1) — from the list, its facets and the advanced search
+  // alike. One the player owns is never hidden.
+  const showNoSource = flag('nosrc');
+  const { rows, hiddenNoSource } = useMemo(() => {
+    const kept = allRows.filter((r) => !r.noSource || flags?.get(r.bpUuid)?.owned === true);
+    return {
+      rows: showNoSource ? allRows : kept,
+      hiddenNoSource: allRows.length - kept.length,
+    };
+  }, [allRows, flags, showNoSource]);
 
   // ---- 053 advanced search: all of it in the URL (?adv=&src=&m=&rank=
   // &prop=&xprop=&cov=), see specs/web/053
@@ -518,16 +532,29 @@ export function CraftingPage() {
             Advanced {formOpen ? '▴' : '▾'}
           </button>
         }
-        toggles={
-          signedIn
+        toggles={[
+          ...(hiddenNoSource > 0
+            ? [
+                {
+                  key: 'nosrc',
+                  label: `Hide no known source · ${hiddenNoSource}`,
+                  title:
+                    `Hide blueprints with no known source: ${hiddenNoSource} blueprint${hiddenNoSource === 1 ? '' : 's'} ` +
+                    'that no mission, event or trade is known to give. One you mark as owned is always shown.',
+                  active: !showNoSource,
+                  onToggle: toggleParam('nosrc'),
+                },
+              ]
+            : []),
+          ...(signedIn
             ? [
                 { key: 'owned', label: 'Owned', active: ownedOnly, onToggle: toggleParam('owned') },
                 { key: 'fav', label: 'Favorites', active: favoritesOnly, onToggle: toggleParam('fav') },
               ]
-            : []
-        }
+            : []),
+        ]}
         anyActive={anyFilter}
-        onClear={() => clearAll(['adv'])}
+        onClear={() => clearAll(['adv', 'nosrc'])}
         count={{ visible: visible.length, total: rows.length }}
       />
 
@@ -621,21 +648,41 @@ export function CraftingPage() {
                     >
                       ★
                     </button>
-                    <button
-                      className={flags?.get(r.bpUuid)?.owned ? styles.flagOwned : styles.flagBtn}
-                      title={replicated ? replicaTooltip : 'owned'}
-                      disabled={replicated}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleFlag(r.bpUuid, 'owned');
-                      }}
-                    >
-                      ✔
-                    </button>
+                    {(() => {
+                      const owned = flags?.get(r.bpUuid)?.owned === true;
+                      // 073: no known source reads as a ✕ where the grey
+                      // tick would be — unless the player owns it
+                      const unobtainable = r.noSource && !owned;
+                      return (
+                        <button
+                          className={owned ? styles.flagOwned : unobtainable ? styles.flagNoSource : styles.flagBtn}
+                          title={
+                            replicated
+                              ? replicaTooltip
+                              : unobtainable
+                                ? 'no known source — click if you own it anyway'
+                                : 'owned'
+                          }
+                          aria-label={unobtainable ? 'no known source; mark as owned' : 'owned'}
+                          disabled={replicated}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleFlag(r.bpUuid, 'owned');
+                          }}
+                        >
+                          {unobtainable ? '✕' : '✔'}
+                        </button>
+                      );
+                    })()}
                   </td>
                 )}
                 <td className={styles.nameCol}>
                   {r.name}
+                  {!signedIn && r.noSource && (
+                    <span className={styles.noSource} title="no known source">
+                      ✕
+                    </span>
+                  )}
                   {cover && cover.total > 0 && (
                     <span
                       className={cover.crafts !== null ? styles.coverFull : styles.cover}

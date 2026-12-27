@@ -21,10 +21,79 @@
   font-size: 0.8rem;
   font-family: var(--font-mono);
   cursor: pointer;
+  // room for the bar along the bottom edge (073)
+  position: relative;
+  overflow: hidden;
+  padding-bottom: calc(var(--space-1) + 3px);
 
   &:hover {
     border-color: var(--accent);
   }
+}
+
+// 073: three equal parts — crafting, items and ships, mining — lit when
+// that part of the game data describes the live game
+.bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  display: flex;
+  gap: 1px;
+}
+
+.segOn,
+.segOff {
+  flex: 1;
+}
+
+.segOn {
+  background: var(--success);
+}
+
+.segOff {
+  background: color-mix(in srgb, var(--text-secondary) 35%, transparent);
+}
+
+.parts {
+  list-style: none;
+  margin: var(--space-2) 0;
+  padding: 0;
+}
+
+.part {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: 2px 0;
+}
+
+.dotOn,
+.dotOff {
+  width: 1em;
+  text-align: center;
+}
+
+.dotOn {
+  color: var(--success);
+}
+
+.dotOff {
+  color: var(--text-secondary);
+}
+
+.partName {
+  flex: 1;
+  color: var(--text-primary);
+}
+
+.partBuild {
+  font-family: var(--font-mono);
+}
+
+.note {
+  display: block;
 }
 
 .popup {

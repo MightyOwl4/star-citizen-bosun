@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Catalog } from '../../src/catalog.ts';
-import { toolImpls } from '../../src/tools.ts';
+import { blueprintSource, toolImpls } from '../../src/tools.ts';
 import { fixtureFetch } from '../helpers.ts';
 import { GV, I, M, world } from '../fixtures.ts';
 
@@ -130,6 +130,43 @@ describe('get_blueprint', () => {
     const returns = out.dismantle_returns as { name: string; blacklisted?: boolean }[];
     expect(returns.find((r) => r.name === 'Copper')?.blacklisted).toBe(true);
     expect(returns.find((r) => r.name === 'Steel')?.blacklisted).toBeUndefined();
+    // 073: where the blueprint comes from rides the same answer
+    expect(out.source).toMatchObject({ state: 'now', given_by: ['default'] });
+  });
+});
+
+describe('blueprintSource (073)', () => {
+  const bp = (source_state: 'now' | 'earlier' | 'none' | null, missions = 0, byDefault = false) => ({
+    source_state,
+    unlocking_missions_count: missions,
+    is_available_by_default: byDefault,
+  });
+
+  it('names what gives a blueprint today', () => {
+    expect(blueprintSource(bp('now', 2), [{ pool_source: 'blueprintmissionpools', current: true }])).toMatchObject({
+      state: 'now',
+      given_by: ['missions'],
+    });
+    expect(blueprintSource(bp('now'), [{ pool_source: 'collectorwikelo', current: true }]).given_by).toEqual([
+      "Wikelo's trades",
+    ]);
+  });
+
+  it('says plainly that an earlier reward cannot be earned today', () => {
+    const s = blueprintSource(bp('earlier'), [{ pool_source: 'xenothreat2rewards', current: false }]);
+    expect(s.state).toBe('earlier');
+    expect(s.given_by).toEqual(['the XenoThreat event']);
+    expect(s.note).toMatch(/nobody can earn it today/);
+  });
+
+  it('no known source is not something to earn; an unnamed grouping is not guessed', () => {
+    expect(blueprintSource(bp('none')).note).toMatch(/NO KNOWN SOURCE/);
+    expect(blueprintSource(bp('earlier'), [{ pool_source: 'ors', current: false }]).given_by).toEqual([]);
+  });
+
+  it('a snapshot written before the state existed falls back to the mission count', () => {
+    expect(blueprintSource(bp(null, 3)).state).toBe('now');
+    expect(blueprintSource(bp(null, 0)).state).toBe('none');
   });
 });
 

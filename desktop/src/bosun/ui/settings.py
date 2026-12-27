@@ -252,6 +252,9 @@ def show_settings_dialog(parent=None, path: Path | None = None, logbook=None) ->
     right.addWidget(monitor_box)
     check(form, "Notify me when a watch finds a listing", ("uex_monitor", "enabled"),
           tip="a Windows notification from Bosun's tray icon; a click opens the tab")
+    check(form, "Play a sound as well", ("uex_monitor", "sound"),
+          tip="three short chirps, at the volume set in Bosun's window; "
+              "silent while 'mute sounds' is ticked there")
     quiet = QSpinBox()
     quiet.setRange(0, 120)
     quiet.setSuffix(" min")
@@ -262,9 +265,10 @@ def show_settings_dialog(parent=None, path: Path | None = None, logbook=None) ->
     getters[("uex_monitor", "quiet_min")] = quiet.value
     form.addRow(hint(
         "Watches are made on the website: Trade → UEX monitor. Bosun reads what they "
-        "found once a minute and sends nothing. Windows shows no notification while Do "
-        "not disturb is on — it switches itself on for a full-screen game unless you "
-        "change that in Windows' own settings."))
+        "found once a minute and sends nothing. Windows holds a notification back while "
+        "Do not disturb is on, which it switches on by itself for a full-screen game: "
+        "the sound is heard anyway, and the notification waits in the notification "
+        "centre."))
     right.addStretch(1)
     outer.addStretch(1)
 

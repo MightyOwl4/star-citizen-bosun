@@ -30,10 +30,15 @@ mining → refinery → storage → transfer:
   into the DB as immutable per-(channel,build) snapshots. Commands (in
   that dir): `docker compose run --rm tools npm run test:run` / `... npm
   run sync -- --channel LIVE [--no-enrich] [--apply-migrations]`.
-  scmdb crafting dumps are read from Krovax's public mirror
-  (github.com/KrovaxCode/SCMDB_DATA; scmdb.net itself challenges
-  datacenter IPs) — `npm run sync:crafting` refreshes crafting in place
-  between wiki builds.
+  Crafting is SCMDB's (073): every blueprint, its slots and curves and
+  the reward pools that say where it comes from, read from Krovax's
+  public mirror (github.com/KrovaxCode/SCMDB_DATA; scmdb.net itself
+  challenges datacenter IPs). `npm run sync:crafting` writes it into
+  the newest snapshot in place, and can move crafting a patch ahead of
+  the snapshot's own build. One `CraftingSource` per source under
+  `src/sources/`; the wiki is the emergency fallback
+  (`CRAFTING_SOURCES=wiki`), and `craftingFilter.ts` lists blueprints
+  left out of Crafting altogether.
 - `mcp/` — public MCP server exposing the Catalog (game data only,
   read-only, anon-key REST): one transport-agnostic tool core, two
   entries — Cloudflare Worker (stateless Streamable HTTP at /mcp)
