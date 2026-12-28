@@ -35,6 +35,7 @@ export const C = {
   bigCooler: 'eeeeeeee-0000-4000-8000-000000000003',
   genoa: 'eeeeeeee-0000-4000-8000-000000000004',
   ghostPlant: 'eeeeeeee-0000-4000-8000-000000000005',
+  spectre: 'eeeeeeee-0000-4000-8000-000000000006',
 };
 export const BPC = {
   frost: 'bbbbbbbb-0000-4000-8000-0000000000c1',
@@ -240,6 +241,7 @@ export const fittingItems = () => [
   comp(C.bigCooler, 'Algid', 'Cooler', 4),
   comp(C.genoa, 'Genoa', 'PowerPlant', 2),
   comp(C.ghostPlant, 'Whisper', 'PowerPlant', 2),
+  comp(C.spectre, 'Spectre', 'QuantumDrive', 1, 'A'),
 ];
 const stat = (item_uuid: string, key: string, v: number | string) => ({
   game_version_id: GV, item_uuid, grp: 'base', key,
@@ -254,6 +256,9 @@ const fittingStats = () => [
   stat(C.bigCooler, 'coolingRate', 200),
   stat(C.genoa, 'powerOutput', 20), stat(C.genoa, 'emSignature', 5000), stat(C.genoa, 'health', 1000),
   stat(C.ghostPlant, 'powerOutput', 16), stat(C.ghostPlant, 'emSignature', 2000),
+  // the game's own figures for the Spectre, 5.0
+  stat(C.spectre, 'driveSpeed', 217605800), stat(C.spectre, 'quantumFuelRequirement', 0.01862),
+  stat(C.spectre, 'quantumFuelRate', 4),
 ];
 const port = (ordinal: number, name: string, port_type: string, size: number, editable: boolean, item: string | null, itemName: string | null) => ({
   game_version_id: GV, vehicle_uuid: V.cutterBase, ordinal, name, port_type, sub_type: null,

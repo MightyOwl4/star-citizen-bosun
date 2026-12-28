@@ -104,6 +104,16 @@ describe('get_component', () => {
   });
 });
 
+describe('quantum fuel', () => {
+  it('answers what a jump costs in SCU per Gm, and keeps the kiosk figure apart', async () => {
+    const out = await fittingImpls.get_component(catalog, { item: C.spectre });
+    if (!('stats' in out)) throw new Error(JSON.stringify(out));
+    expect(out.stats).toMatchObject({ quantum_fuel_burn: 0.004, fabricator_fuel_figure: 18.62 });
+    expect(out.stat_legend.quantum_fuel_burn).toMatch(/^SCU\/Gm/);
+    expect(out.stat_legend.fabricator_fuel_figure).toMatch(/NOT consumption/);
+  });
+});
+
 describe('ship_ports power and shields', () => {
   it('gives the stock power total, and no shields block at two or fewer', async () => {
     const out = await fittingImpls.ship_ports(catalog, { ship: 'Cutter' });

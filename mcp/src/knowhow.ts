@@ -411,7 +411,22 @@ before the next one.
   acceleration is the stat that counts.
 - spool_up is paid before every jump; cooldown after every jump
   (1.5 – 3 times the spool time in the data).
-- quantum_fuel_burn sets range on a tank and cost per trip.
+- quantum_fuel_burn is what a jump costs, in SCU of quantum fuel
+  per Gm travelled (1 Gm = 1,000,000 km). Tank size / burn = range
+  in Gm. It is set by the drive's size and class, not its model:
+  about 0.005 at size 1 (stealth 0.004), 0.018 – 0.022 at size 2,
+  0.036 – 0.039 at size 3. A bigger drive in the same hull burns
+  several times more per Gm. Measured in game (5.0): a size 1 drive
+  matched its figure; a size 3 drive used 10 – 35% less than its
+  figure, less on a short jump. Treat range as an estimate, and say
+  so. The game's route planner labels its fuel figures SCU but they
+  are thousandths of one.
+- fabricator_fuel_figure is the "Quantum Fuel Burn … per Km" line
+  the fabrication kiosk prints. It is NOT consumption: jumps are not
+  charged by it, and it even ranks drives the other way round (a
+  stealth drive shows a high figure and burns the least). Quote it
+  only so a player can match what the kiosk shows; never compute
+  range or trip cost from it.
 
 Match the drive to the work, and ASK which the player does:
 - Many short hops (moon to moon looking for ore, station to
@@ -421,8 +436,11 @@ Match the drive to the work, and ASK which the player does:
 - Long hauls across a system: cruise speed and fuel burn first;
   spool and cooldown are paid once and vanish in the trip.
 
-Crafting raises quantum_speed, lowers quantum_fuel_burn and adds
-integrity. It does NOT change spool, cooldown or acceleration — for
+Crafting raises quantum_speed, lowers fabricator_fuel_figure and
+adds integrity. Whether the lower figure makes a crafted drive burn
+less fuel is NOT known: the real rate (quantum_fuel_burn) has no
+crafting property, so do not promise fuel savings from a craft.
+Crafting does NOT change spool, cooldown or acceleration — for
 those the choice of model is the only lever.
 
 One community source says spool time is set mostly by the ship since

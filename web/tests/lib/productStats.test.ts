@@ -70,3 +70,17 @@ it('mining lasers list each beam by what it does', () => {
     ],
   });
 });
+
+it('a quantum drive says what a jump costs, and names the kiosk figure for what it is', () => {
+  // the Spectre, 5.0: the kiosk prints 18.62 per Km, a jump costs 0.004 SCU per Gm
+  const spectre = new Map([
+    row('base', 'driveSpeed', 217_605_800), row('base', 'quantumFuelRequirement', 0.01862), row('base', 'quantumFuelRate', 4),
+  ]);
+  expect(productSpecs(spectre, { shown: new Set() }).find((g) => g.title === 'Fuel')?.rows).toEqual([
+    { label: 'Quantum Fuel Use', value: '0.004 SCU/Gm' },
+    { label: 'Fuel Burn (fabricator figure)', value: '18.62 per Km' },
+  ]);
+  // a docking collar carries the same key with a meaning nobody has pinned down
+  const collar = new Map([row('base', 'quantumFuelRate', 0.29)]);
+  expect(productSpecs(collar).find((g) => g.title === 'Fuel')?.rows).toEqual([{ label: 'Quantum Fuel Rate', value: '0.29' }]);
+});
