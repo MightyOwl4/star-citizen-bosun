@@ -25,6 +25,12 @@
   @include mixins.tab-active;
 }
 
+.tabLabel {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
 .tabAction {
   margin-inline-start: auto;
   display: flex;

@@ -405,7 +405,10 @@ function TradeTab({ to, label }: { to: string; label: ReactNode }) {
       className={({ isActive }) => (isActive ? styles.tabActive : styles.tab)}
       data-label={typeof label === 'string' ? label : undefined}
     >
-      {label}
+      {/* one box: the tab stacks its children (the hidden bold copy sits
+          under the label), so a badge beside the text must not be a
+          child of its own */}
+      <span className={styles.tabLabel}>{label}</span>
     </NavLink>
   );
 }
