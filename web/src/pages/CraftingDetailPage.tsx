@@ -670,21 +670,29 @@ export function CraftingDetailPage() {
           </div>
         )}
         <div className={styles.identity}>
-          <h2 className={styles.title}>{output.name}</h2>
+          {/* what it is sits beside the name: the sub-type alone, since
+              it implies the type ("Quantum Drive" says ship component);
+              the type stands in when there is no sub-type */}
+          <h2 className={styles.title}>
+            {output.name}
+            {(output.sub_type_label ?? bp.fab_subtype ?? output.type_label ?? bp.fab_type) && (
+              <span className={styles.titleKind}>
+                {output.sub_type_label ?? bp.fab_subtype ?? output.type_label ?? bp.fab_type}
+              </span>
+            )}
+          </h2>
           <p className={styles.meta}>
             {[
-              output.type_label ?? bp.fab_type,
-              output.sub_type_label ?? bp.fab_subtype,
               output.classifier,
               output.grade && `grade ${output.grade}`,
               output.size !== null && `size ${output.size}`,
               output.rarity,
+              `craft time ${formatCraftTime(bp.craft_time_seconds)}`,
             ]
               .filter(Boolean)
               .join(' · ')}
           </p>
           <p className={styles.meta}>
-            craft time {formatCraftTime(bp.craft_time_seconds)} ·{' '}
             {(() => {
               const line = blueprintSourceLine(bp, rewardPools);
               return (
