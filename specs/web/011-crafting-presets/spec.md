@@ -12,8 +12,12 @@ pricing data (mat cost per preset), which together are the real prize.
 
 ### Layout
 
-- The crafting detail page splits into two columns: ~2/3 for the
-  configurator (everything that exists today), ~1/3 for preset cards.
+- The crafting detail page splits into two columns: ~3/5 for the
+  configurator (everything that exists today), ~2/5 for preset cards.
+  (Amended 2026-12-28: it was 2/3 and 1/3 of a 980px page. The page
+  now takes the app's 1200px measure, and the cards the larger share —
+  a range preset's headline and the unsaved card's buttons did not fit
+  a third.)
 - The header (image, identity, flag pills) stays full width and gets
   styling that visually claims ownership of both columns.
 - Compact screens stack: configurator first, preset cards below.
