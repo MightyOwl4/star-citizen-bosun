@@ -260,6 +260,68 @@
   min-width: 0;
 }
 
+// ---- the page with specifications (amended 2026-12-28): the item's
+// fixed numbers take the second column, one value per line, and the
+// presets run across the full width underneath ----
+.bodySpecs {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(300px, 2fr);
+  grid-template-areas:
+    'main specs'
+    'presets presets';
+  gap: var(--space-4);
+  align-items: start;
+
+  .main {
+    grid-area: main;
+  }
+
+  @media (max-width: mixins.$compact) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'main' 'specs' 'presets';
+  }
+}
+
+.specCol {
+  grid-area: specs;
+  min-width: 0;
+
+  // a narrow column: the group's name sits over its rows, and every
+  // value has the whole line (an acceleration no longer cuts off)
+  .statGroup {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+
+  .statList {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.presetRow {
+  grid-area: presets;
+  display: grid;
+  // two cards a row at the page's full measure: at three a range
+  // preset's headline ("317.96 – 324.77 QUANTUM SPEED · AVG Q …") wraps
+  grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
+  gap: var(--space-3);
+  align-items: start;
+  min-width: 0;
+
+  // the rule, the hints, the sign-in and "save current" span the row;
+  // the cards are the cells
+  > .specRule,
+  > p,
+  > .signIn,
+  > .presetNew {
+    grid-column: 1 / -1;
+  }
+
+  > .specRule {
+    margin-bottom: var(--space-1);
+  }
+}
+
 .linkedBadge,
 .linkedDirty {
   font-family: var(--font-mono);

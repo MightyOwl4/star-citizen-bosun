@@ -558,6 +558,16 @@ export function CraftingDetailPage() {
     }
     return productSpecs(statMap, { shown, general: !hasStatsPanel });
   }, [statMap, componentLines, hasStatsPanel]);
+  // with specifications the page is: configurator | specifications,
+  // presets across the bottom; without them (nothing to list) the
+  // presets keep the second column
+  const hasSpecs = specGroups.length > 0;
+  const presetClass = hasSpecs ? styles.presetRow : styles.presetCol;
+  const presetRule = hasSpecs ? (
+    <div className={styles.specRule}>
+      <h3 className={styles.specLegend}>presets</h3>
+    </div>
+  ) : null;
 
   // 026: a preset card leads with the primary stat at the preset's
   // qualities — "Max. Shield Strength 3,485", not an average quality
@@ -739,11 +749,11 @@ export function CraftingDetailPage() {
           </span>
         )}
         <span className={styles.headerLegend} aria-hidden>
-          presets
+          {hasSpecs ? 'specifications' : 'presets'}
         </span>
       </header>
 
-      <div className={styles.body}>
+      <div className={hasSpecs ? styles.bodySpecs : styles.body}>
       <div className={styles.main}>
       {isWeapon && (
         <WeaponStats
@@ -1043,32 +1053,34 @@ export function CraftingDetailPage() {
         </div>
       )}
 
-      {specGroups.length > 0 && (
-        <div className={styles.specRule}>
-          <h3 className={styles.specLegend}>specifications</h3>
-        </div>
-      )}
-      {specGroups.length > 0 && (
-        <section className={styles.statsPanel}>
-          {specGroups.map((g) => (
-            <div key={g.title} className={styles.statGroup}>
-              <h4 className={styles.statSummary}>{g.title}</h4>
-              <dl className={styles.statList}>
-                {g.rows.map((r) => (
-                  <div key={r.label} className={styles.stat}>
-                    <dt>{r.label}</dt>
-                    <dd title={r.value}>{r.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-          ))}
-        </section>
-      )}
       </div>
 
+      {/* the second column is the item's fixed numbers, so the page has
+          a full face for a visitor with no presets; the presets take
+          the full width underneath (011, amended 2026-12-28) */}
+      {hasSpecs && (
+        <aside className={styles.specCol}>
+          <section className={styles.statsPanel}>
+            {specGroups.map((g) => (
+              <div key={g.title} className={styles.statGroup}>
+                <h4 className={styles.statSummary}>{g.title}</h4>
+                <dl className={styles.statList}>
+                  {g.rows.map((r) => (
+                    <div key={r.label} className={styles.stat}>
+                      <dt>{r.label}</dt>
+                      <dd title={r.value}>{r.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            ))}
+          </section>
+        </aside>
+      )}
+
       {!signedIn && (
-        <aside className={styles.presetCol}>
+        <aside className={presetClass}>
+          {presetRule}
           <p className={styles.hint}>
             The calculator is yours to use. Sign in to save presets, wishlist this item, mark
             the blueprint as owned, or craft it from your own stock.
@@ -1079,7 +1091,8 @@ export function CraftingDetailPage() {
         </aside>
       )}
       {signedIn && (
-      <aside className={styles.presetCol}>
+      <aside className={presetClass}>
+        {presetRule}
         {presets.length === 0 && (
           <>
             <p className={styles.hint}>Only saved presets can be wishlisted.</p>
