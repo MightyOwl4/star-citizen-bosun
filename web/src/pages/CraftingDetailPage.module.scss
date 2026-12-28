@@ -6,7 +6,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  max-width: 980px;
+  max-width: 1200px; // the app's page measure; it was 980px until 2026-12-28
   margin-inline: auto;
 }
 
@@ -126,9 +126,45 @@
   margin-bottom: var(--space-1);
 }
 
+// the kind beside the name, in the meta line's voice
+.titleKind {
+  margin-inline-start: var(--space-2);
+  color: var(--text-secondary);
+  font-family: var(--font-body, inherit);
+  font-size: 0.88rem;
+  font-weight: 400;
+}
+
 .meta {
   color: var(--text-secondary);
   font-size: 0.88rem;
+}
+
+// the craft time: a clock in place of the words
+.metaTime {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+
+  // the drawing leaves a margin inside its box (the circle is 72 of
+  // 100 wide): pull it back to the text's left edge, and down to the
+  // digits' middle — they sit below the line box's centre
+  svg {
+    flex: none;
+    margin-inline-start: -2px;
+    transform: translateY(1px);
+  }
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 // 073: no known source, and an ingredient the Catalog lacks
@@ -239,10 +275,12 @@
   font-weight: 600;
 }
 
-// ---- two-column body (011): configurator 2/3, preset cards 1/3 ----
+// ---- two-column body (011): configurator 3/5, preset cards 2/5 ----
+// The cards were a third of 980px and too tight for a range preset: its
+// headline wrapped and the unsaved card's buttons ran out of the card.
 .body {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
+  grid-template-columns: minmax(0, 3fr) minmax(300px, 2fr);
   gap: var(--space-4);
   align-items: start;
 
@@ -256,6 +294,68 @@
   flex-direction: column;
   gap: var(--space-4);
   min-width: 0;
+}
+
+// ---- the page with specifications (amended 2026-12-28): the item's
+// fixed numbers take the second column, one value per line, and the
+// presets run across the full width underneath ----
+.bodySpecs {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(300px, 2fr);
+  grid-template-areas:
+    'main specs'
+    'presets presets';
+  gap: var(--space-4);
+  align-items: start;
+
+  .main {
+    grid-area: main;
+  }
+
+  @media (max-width: mixins.$compact) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'main' 'specs' 'presets';
+  }
+}
+
+.specCol {
+  grid-area: specs;
+  min-width: 0;
+
+  // a narrow column: the group's name sits over its rows, and every
+  // value has the whole line (an acceleration no longer cuts off)
+  .statGroup {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+
+  .statList {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.presetRow {
+  grid-area: presets;
+  display: grid;
+  // two cards a row at the page's full measure: at three a range
+  // preset's headline ("317.96 – 324.77 QUANTUM SPEED · AVG Q …") wraps
+  grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
+  gap: var(--space-3);
+  align-items: start;
+  min-width: 0;
+
+  // the rule, the hints, the sign-in and "save current" span the row;
+  // the cards are the cells
+  > .specRule,
+  > p,
+  > .signIn,
+  > .presetNew {
+    grid-column: 1 / -1;
+  }
+
+  > .specRule {
+    margin-bottom: var(--space-1);
+  }
 }
 
 .linkedBadge,
@@ -394,6 +494,14 @@
   align-items: center;
   gap: var(--space-2);
   font-size: 0.85rem;
+  // the stats panel's hover wash: it ties the % to its tile
+  padding: 1px var(--space-1);
+  margin-inline: calc(-1 * var(--space-1));
+  border-radius: var(--radius-1);
+
+  &:hover {
+    background: color-mix(in srgb, var(--accent) 7%, transparent);
+  }
 }
 
 .presetMatNoTile {
@@ -416,6 +524,7 @@
 
 .presetActions {
   display: flex;
+  flex-wrap: wrap; // a narrow window: the buttons take a second row, never leave the card
   align-items: center;
   gap: var(--space-2);
   border-top: 1px solid var(--border);
@@ -852,9 +961,11 @@
 .wsLine {
   display: grid;
   // range strings (011) need room: "168.4 – 180.7" in crafted,
-  // "+5.66% – +13.38%" in delta; the label yields the difference
-  grid-template-columns: minmax(0, 1fr) 90px 130px 150px;
-  gap: var(--space-2);
+  // "+5.66% – +13.38%" in delta; the label yields the difference.
+  // 160px: a two-decimal range ("317.96 – 324.77", quantum speed)
+  // filled 130px to the last pixel and sat against the base value
+  grid-template-columns: minmax(0, 1fr) 90px 160px 150px;
+  gap: var(--space-2) var(--space-3);
   padding: 3px 0;
   font-size: 0.9rem;
 

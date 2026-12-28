@@ -31,7 +31,8 @@ A few blueprints are left out of the library altogether: mission items made for 
 
 ## A blueprint's page
 
-- Under the name, next to the craft time, a line says **where the blueprint comes from**:
+- The header reads top to bottom: the name with the kind of item beside it, then its class, grade and size, then where the blueprint comes from, then the craft time beside a clock.
+- The line under the class, grade and size says **where the blueprint comes from**:
   - "blueprint available by default": every character has it.
   - "given now by …": a mission, event or trade running today gives it. Bosun names the kind (missions, Wikelo's trades, an event). For the exact mission, see [scmdb.net](https://scmdb.net).
   - "given earlier by … — no current mission gives it": the game holds it as a reward of a past event, and nothing hands it out today. If you earned it then, you can craft it.
@@ -41,8 +42,8 @@ A few blueprints are left out of the library altogether: mission items made for 
 - **⚒ Craft** opens the craft dialog.
 - **slider mode**: **Snap**, **Free**, **Precise** or **Range**, and **Reset**, which returns to the defaults.
 - One slider per ingredient, labelled **quality**, with what that quality does to each stat. An ingredient that changes nothing says "moves no stat — any quality".
-- **product stats** and **specifications** show the finished item at the qualities you set.
-- **presets**: save the slider positions under a name with **Save as new…**. A name is at most 30 characters; the field counts them and says why a name was refused, and keeps what you typed. A preset has **Load**, rename, set as default, delete, and **+ Wishlist**.
+- **product stats**, above the sliders, shows the finished item at the qualities you set. **specifications**, in the column beside them, lists the numbers crafting does not change.
+- **presets** run across the page under both columns. Save the slider positions under a name with **Save as new…**. A name is at most 30 characters; the field counts them and says why a name was refused, and keeps what you typed. A preset has **Load**, rename, set as default, delete, and **+ Wishlist**.
 
 ![A blueprint's page in Range mode: product stats as ranges, one two-handle slider per ingredient, and a saved range preset with its + Wishlist button](../../../../../assets/screenshots/crafting-blueprint-range-preset.png)
 

@@ -125,9 +125,11 @@ estimates are TTL-cached (5 min / 1 h).
 
 1. Set the real anon key in `wrangler.jsonc` vars (it is public by
    design) — or `wrangler secret put SUPABASE_ANON_KEY` if preferred.
-2. Auth: `CLOUDFLARE_API_TOKEN=<token> docker compose run --rm -e
-   CLOUDFLARE_API_TOKEN mcp npx wrangler deploy` (an API token
-   avoids the browser-login dance inside Docker).
+2. Deploy: `bin/deploy.sh`. It reads `CLOUDFLARE_API_TOKEN` from
+   `mcp/.env` on the host and hands it to that one run (the container
+   itself sees `.env` as empty); extra arguments go to wrangler. A
+   plain `npx wrangler deploy` in the container finds no token and
+   falls back to a browser sign-in that cannot finish there.
 3. Smoke: `POST https://bosun-catalog-mcp.sc-bosun.workers.dev/mcp` via any MCP client,
    then add it to a claude.ai account as a custom connector.
 4. Vanity domain later: move the sc-bosun.space zone to Cloudflare

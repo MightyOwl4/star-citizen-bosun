@@ -53,6 +53,7 @@ import { displayMaterialName, elementCodeFor } from '@/lib/elementCodes';
 import { curatedQualityTiers } from '@/lib/qualityTiersVocab';
 import { DISMANTLE_QUALITY, specialsByMaterial } from '@/lib/specialTiers';
 import type { ItemStatRow, SlotModifierRow, SlotOptionRow } from '@/types/crafting';
+import { ClockIcon } from '@/components/Icons/Icons';
 import styles from './CraftingDetailPage.module.scss';
 
 /**
@@ -558,6 +559,16 @@ export function CraftingDetailPage() {
     }
     return productSpecs(statMap, { shown, general: !hasStatsPanel });
   }, [statMap, componentLines, hasStatsPanel]);
+  // with specifications the page is: configurator | specifications,
+  // presets across the bottom; without them (nothing to list) the
+  // presets keep the second column
+  const hasSpecs = specGroups.length > 0;
+  const presetClass = hasSpecs ? styles.presetRow : styles.presetCol;
+  const presetRule = hasSpecs ? (
+    <div className={styles.specRule}>
+      <h3 className={styles.specLegend}>presets</h3>
+    </div>
+  ) : null;
 
   // 026: a preset card leads with the primary stat at the preset's
   // qualities — "Max. Shield Strength 3,485", not an average quality
@@ -660,11 +671,19 @@ export function CraftingDetailPage() {
           </div>
         )}
         <div className={styles.identity}>
-          <h2 className={styles.title}>{output.name}</h2>
+          {/* what it is sits beside the name: the sub-type alone, since
+              it implies the type ("Quantum Drive" says ship component);
+              the type stands in when there is no sub-type */}
+          <h2 className={styles.title}>
+            {output.name}
+            {(output.sub_type_label ?? bp.fab_subtype ?? output.type_label ?? bp.fab_type) && (
+              <span className={styles.titleKind}>
+                {output.sub_type_label ?? bp.fab_subtype ?? output.type_label ?? bp.fab_type}
+              </span>
+            )}
+          </h2>
           <p className={styles.meta}>
             {[
-              output.type_label ?? bp.fab_type,
-              output.sub_type_label ?? bp.fab_subtype,
               output.classifier,
               output.grade && `grade ${output.grade}`,
               output.size !== null && `size ${output.size}`,
@@ -674,7 +693,6 @@ export function CraftingDetailPage() {
               .join(' · ')}
           </p>
           <p className={styles.meta}>
-            craft time {formatCraftTime(bp.craft_time_seconds)} ·{' '}
             {(() => {
               const line = blueprintSourceLine(bp, rewardPools);
               return (
@@ -686,6 +704,11 @@ export function CraftingDetailPage() {
                 </span>
               );
             })()}
+          </p>
+          <p className={styles.metaTime} title="craft time">
+            <ClockIcon size={14} />
+            <span className={styles.srOnly}>craft time </span>
+            {formatCraftTime(bp.craft_time_seconds)}
           </p>
           {bp.incomplete && (
             <p className={styles.meta}>
@@ -739,11 +762,11 @@ export function CraftingDetailPage() {
           </span>
         )}
         <span className={styles.headerLegend} aria-hidden>
-          presets
+          {hasSpecs ? 'specifications' : 'presets'}
         </span>
       </header>
 
-      <div className={styles.body}>
+      <div className={hasSpecs ? styles.bodySpecs : styles.body}>
       <div className={styles.main}>
       {isWeapon && (
         <WeaponStats
@@ -1043,32 +1066,34 @@ export function CraftingDetailPage() {
         </div>
       )}
 
-      {specGroups.length > 0 && (
-        <div className={styles.specRule}>
-          <h3 className={styles.specLegend}>specifications</h3>
-        </div>
-      )}
-      {specGroups.length > 0 && (
-        <section className={styles.statsPanel}>
-          {specGroups.map((g) => (
-            <div key={g.title} className={styles.statGroup}>
-              <h4 className={styles.statSummary}>{g.title}</h4>
-              <dl className={styles.statList}>
-                {g.rows.map((r) => (
-                  <div key={r.label} className={styles.stat}>
-                    <dt>{r.label}</dt>
-                    <dd title={r.value}>{r.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-          ))}
-        </section>
-      )}
       </div>
 
+      {/* the second column is the item's fixed numbers, so the page has
+          a full face for a visitor with no presets; the presets take
+          the full width underneath (011, amended 2026-12-28) */}
+      {hasSpecs && (
+        <aside className={styles.specCol}>
+          <section className={styles.statsPanel}>
+            {specGroups.map((g) => (
+              <div key={g.title} className={styles.statGroup}>
+                <h4 className={styles.statSummary}>{g.title}</h4>
+                <dl className={styles.statList}>
+                  {g.rows.map((r) => (
+                    <div key={r.label} className={styles.stat}>
+                      <dt>{r.label}</dt>
+                      <dd title={r.value}>{r.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            ))}
+          </section>
+        </aside>
+      )}
+
       {!signedIn && (
-        <aside className={styles.presetCol}>
+        <aside className={presetClass}>
+          {presetRule}
           <p className={styles.hint}>
             The calculator is yours to use. Sign in to save presets, wishlist this item, mark
             the blueprint as owned, or craft it from your own stock.
@@ -1079,7 +1104,8 @@ export function CraftingDetailPage() {
         </aside>
       )}
       {signedIn && (
-      <aside className={styles.presetCol}>
+      <aside className={presetClass}>
+        {presetRule}
         {presets.length === 0 && (
           <>
             <p className={styles.hint}>Only saved presets can be wishlisted.</p>

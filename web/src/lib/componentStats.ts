@@ -16,6 +16,10 @@ export interface StatSpec {
   label: string;
   /** printf-ish suffix after the number */
   unit?: string;
+  /** in the stat lines the unit goes after the label ("Quantum Speed,
+   * Mm/s") and the values stand bare: a long unit repeated in a range
+   * ("257.99 Mm/s – 261.13 Mm/s") overran its column */
+  unitInLabel?: boolean;
   digits?: number;
   /** lower is better: negative deltas paint green */
   goodDown?: boolean;
@@ -56,10 +60,10 @@ export const COMPONENT_STAT_MAP: Record<string, StatSpec> = {
   // a Spicule: raw 273,936,000 m/s shows as "273.94 Mm/s", raw 0.0207
   // as "20.71 per Km" — the kiosk's label, a thousand times the raw.
   quantum_speed: {
-    stat: 'base|driveSpeed', label: 'Quantum Speed', unit: ' Mm/s', digits: 2, fromStat: (raw) => raw / 1_000_000,
+    stat: 'base|driveSpeed', label: 'Quantum Speed', unit: ' Mm/s', unitInLabel: true, digits: 2, fromStat: (raw) => raw / 1_000_000,
   },
   quantum_fuelrequirement: {
-    stat: 'base|quantumFuelRequirement', label: 'Quantum Fuel Burn', unit: ' per Km', digits: 2, goodDown: true,
+    stat: 'base|quantumFuelRequirement', label: 'Quantum Fuel Burn', unit: ' per Km', unitInLabel: true, digits: 2, goodDown: true,
     fromStat: (raw) => raw * 1000,
   },
   radar_maxaimassistdistance: { stat: 'base|maxAimAssistRange', label: 'Max. Assist Distance', unit: ' m', digits: 0 },
@@ -246,7 +250,9 @@ export function componentStatLines(
   for (const key of new Set(propertyKeys)) {
     const spec: StatSpec | undefined = COMPONENT_STAT_MAP[key];
     const d: Delta = { min: deltas.min.get(key) ?? 0, max: deltas.max.get(key) ?? 0 };
-    const label = propName.get(key) ?? spec?.label ?? humanizeKey(key);
+    const inLabel = spec?.unitInLabel === true && !!spec.unit;
+    const name = propName.get(key) ?? spec?.label ?? humanizeKey(key);
+    const label = inLabel ? `${name}, ${spec!.unit!.trim()}` : name;
     const tier = tierOf(itemType, key);
     const base =
       spec && !spec.deltaOnly ? baseOf(spec, statMap.get(spec.stat)?.value_num ?? null) : null;
@@ -254,7 +260,7 @@ export function componentStatLines(
       lines.push({ key, tier, label, base: '—', delta: d, goodDown: spec?.goodDown });
       continue;
     }
-    const f = (v: number) => `${fmtStat(v, spec.digits ?? 1)}${spec.unit ?? ''}`;
+    const f = (v: number) => `${fmtStat(v, spec.digits ?? 1)}${inLabel ? '' : (spec.unit ?? '')}`;
     lines.push({
       key,
       tier,
