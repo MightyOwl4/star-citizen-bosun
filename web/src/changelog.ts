@@ -24,6 +24,27 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.2.1',
+    date: '2026-12-28',
+    sections: [
+      {
+        heading: 'Blueprint page',
+        items: [
+          'The page is as wide as the rest of the app. Specifications sit beside the sliders, one value per line, so nothing is cut off; your presets run across the full width underneath, two cards to a row.',
+          'The header is quicker to scan: the kind of item sits beside its name (“Spicule  Quantum Drive”), then its class, grade and size, where the blueprint comes from, and the craft time beside a clock.',
+          'Quantum Speed and Quantum Fuel Burn carry their unit in the label (“Quantum Speed, Mm/s”), and the values stand alone. A crafted range no longer runs into the column next to it.',
+          'A preset card’s material lines highlight under the pointer, and its buttons stay inside the card.',
+        ],
+      },
+      {
+        heading: 'Trade',
+        items: [
+          'The count of new hits on the UEX monitor tab sits beside the tab’s name again; it had dropped to a line of its own.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.2.0',
     date: '2026-12-27',
     title: 'Where it comes from',
