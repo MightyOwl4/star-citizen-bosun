@@ -53,6 +53,7 @@ import { displayMaterialName, elementCodeFor } from '@/lib/elementCodes';
 import { curatedQualityTiers } from '@/lib/qualityTiersVocab';
 import { DISMANTLE_QUALITY, specialsByMaterial } from '@/lib/specialTiers';
 import type { ItemStatRow, SlotModifierRow, SlotOptionRow } from '@/types/crafting';
+import { ClockIcon } from '@/components/Icons/Icons';
 import styles from './CraftingDetailPage.module.scss';
 
 /**
@@ -691,7 +692,6 @@ export function CraftingDetailPage() {
               .filter(Boolean)
               .join(' · ')}
           </p>
-          <p className={styles.meta}>craft time {formatCraftTime(bp.craft_time_seconds)}</p>
           <p className={styles.meta}>
             {(() => {
               const line = blueprintSourceLine(bp, rewardPools);
@@ -704,6 +704,11 @@ export function CraftingDetailPage() {
                 </span>
               );
             })()}
+          </p>
+          <p className={styles.metaTime} title="craft time">
+            <ClockIcon size={14} />
+            <span className={styles.srOnly}>craft time </span>
+            {formatCraftTime(bp.craft_time_seconds)}
           </p>
           {bp.incomplete && (
             <p className={styles.meta}>
