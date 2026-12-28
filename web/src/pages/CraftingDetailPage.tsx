@@ -687,11 +687,11 @@ export function CraftingDetailPage() {
               output.grade && `grade ${output.grade}`,
               output.size !== null && `size ${output.size}`,
               output.rarity,
-              `craft time ${formatCraftTime(bp.craft_time_seconds)}`,
             ]
               .filter(Boolean)
               .join(' · ')}
           </p>
+          <p className={styles.meta}>craft time {formatCraftTime(bp.craft_time_seconds)}</p>
           <p className={styles.meta}>
             {(() => {
               const line = blueprintSourceLine(bp, rewardPools);
