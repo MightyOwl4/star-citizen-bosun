@@ -25,8 +25,8 @@ describe('componentStatLines', () => {
     const qd = new Map([stat('base', 'driveSpeed', 273_936_000), stat('base', 'quantumFuelRequirement', 0.0207)]);
     const lines = componentStatLines('QuantumDrive', ['quantum_fuelrequirement', 'quantum_speed'], qd,
       deltas({ quantum_speed: [0, 0.1], quantum_fuelrequirement: [-0.05, 0] }), new Map());
-    expect(lines[0]).toMatchObject({ key: 'quantum_speed', label: 'Quantum Speed', base: '273.94 Mm/s', crafted: '273.94 Mm/s – 301.33 Mm/s' });
-    expect(lines[1]).toMatchObject({ key: 'quantum_fuelrequirement', goodDown: true, base: '20.7 per Km', crafted: '19.67 per Km – 20.7 per Km' });
+    expect(lines[0]).toMatchObject({ key: 'quantum_speed', label: 'Quantum Speed, Mm/s', base: '273.94', crafted: '273.94 – 301.33' });
+    expect(lines[1]).toMatchObject({ key: 'quantum_fuelrequirement', goodDown: true, label: 'Quantum Fuel Burn, per Km', base: '20.7', crafted: '19.67 – 20.7' });
   });
   it('armor mitigation reads as resistance (1 − multiplier) and the % scales it; unmapped or missing stats keep a delta-only line', () => {
     const torso = new Map([stat('damage_resistance', 'physical.multiplier', 0.6)]);
@@ -44,7 +44,7 @@ describe('componentStatLines', () => {
     const qd = new Map([stat('base', 'quantumFuelRequirement', 0.0613)]);
     const [fuel] = componentStatLines('QuantumDrive', ['quantum_fuelrequirement'], qd,
       deltas({ quantum_fuelrequirement: [-0.0866, -0.0866] }), new Map());
-    expect([fuel.base, fuel.crafted]).toEqual(['61.3 per Km', '55.99 per Km']);
+    expect([fuel.base, fuel.crafted]).toEqual(['61.3', '55.99']);
   });
   it('craftedText collapses equal bounds', () => {
     expect(craftedText(100, { min: 0.1, max: 0.1 }, (v) => String(v))).toBe('110.00000000000001');
