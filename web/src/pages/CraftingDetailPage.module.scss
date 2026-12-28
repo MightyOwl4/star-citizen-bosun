@@ -147,6 +147,15 @@
   gap: var(--space-1);
   color: var(--text-secondary);
   font-size: 0.88rem;
+
+  // the drawing leaves a margin inside its box (the circle is 72 of
+  // 100 wide): pull it back to the text's left edge, and down to the
+  // digits' middle — they sit below the line box's centre
+  svg {
+    flex: none;
+    margin-inline-start: -2px;
+    transform: translateY(1px);
+  }
 }
 
 .srOnly {
