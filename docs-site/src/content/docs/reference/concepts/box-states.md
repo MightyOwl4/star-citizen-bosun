@@ -9,7 +9,7 @@ The game stores a material in boxes. Bosun keeps two things for a lot: the quant
 
 ## What it means
 
-A box is 1, 2, 4, 8, 16, 24 or 32 SCU and is filled to some amount, for example "3 × 4 SCU · full" or "1 × 1 SCU · 0.722". The quantity is always the total you hold. The boxes describe that total.
+A box is 0.125, 1, 2, 4, 8, 16, 24 or 32 SCU and is filled to some amount, for example "3 × 4 SCU · full" or "1 × 1 SCU · 0.722". The quantity is always the total you hold. The boxes describe that total.
 
 | State | The boxes add up to | What it tells you |
 | --- | --- | --- |
