@@ -129,10 +129,11 @@ function itemFor(port: HandoverPort, key: string): Record<string, unknown> | nul
   const item: Record<string, unknown> = { className: port.itemClass };
   if (port.craft) {
     const qualities = Object.values(port.craft);
-    const craft: Record<string, number> = { ...port.craft };
-    // SPViewer's "all slots" slider: only meaningful when they agree
-    if (qualities.every((q) => q === qualities[0])) craft.globalQuality = qualities[0];
-    item[`craftProperties_${key}`] = craft;
+    // SPViewer keeps the mean of the slots beside them and shows it
+    // as the part's quality badge; without it the badge reads 500
+    // whatever the slots say (seen 2026-12-29)
+    const mean = qualities.reduce((sum, q) => sum + q, 0) / qualities.length;
+    item[`craftProperties_${key}`] = { ...port.craft, globalQuality: mean };
   }
   return item;
 }

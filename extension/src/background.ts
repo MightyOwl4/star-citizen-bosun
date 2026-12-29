@@ -94,8 +94,11 @@ async function takeHandover(m: Extract<ToBackground, { type: 'handover' }>): Pro
   return { answer: 'accepted' };
 }
 
+// the settings page opens in a tab of its own, so it is told by its
+// address: one of the extension's own pages. A content script's
+// sender carries the address of the site it runs on, never this.
 const fromOptions = (sender: chrome.runtime.MessageSender): boolean =>
-  sender.tab === undefined && sender.url !== undefined && sender.url.startsWith(chrome.runtime.getURL(''));
+  sender.id === chrome.runtime.id && sender.url !== undefined && sender.url.startsWith(chrome.runtime.getURL(''));
 const fromOrigin = (sender: chrome.runtime.MessageSender, origins: readonly string[]): boolean => {
   if (sender.tab?.id === undefined || !sender.url) return false;
   try {

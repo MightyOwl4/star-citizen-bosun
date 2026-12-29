@@ -89,13 +89,19 @@ describe('buildEntry', () => {
         '0-hardpoint_cooler_right': { className: 'COOL_A' },
         '1-hardpoint_cooler_left': {
           className: 'COOL_JSPN_S02_FrostStarEX_SCItem',
-          'craftProperties_1-hardpoint_cooler_left': { Shell: 700, Coolant: 850, 'Pump Impeller': 600 },
+          'craftProperties_1-hardpoint_cooler_left': {
+            Shell: 700,
+            Coolant: 850,
+            'Pump Impeller': 600,
+            // the mean of the slots: what SPViewer shows on the part's badge
+            globalQuality: (700 + 850 + 600) / 3,
+          },
         },
       },
     });
   });
 
-  it('sets the all-slots figure only when every slot agrees', () => {
+  it('gives slots that agree their own figure as the badge', () => {
     const { loadoutData } = buildEntry(
       handover([port(['hardpoint_cooler_left'], 'COOL_A', { craft: { Shell: 900, Coolant: 900 } })]),
       PAGE,
