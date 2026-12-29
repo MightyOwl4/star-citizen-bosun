@@ -13,6 +13,9 @@ for them, not how.
 
 ## 1.0.2
 
+### Box scan
+- The small 1/8 SCU crate is read as a box. The kiosk states its capacity as "125.00mSCU"; Bosun took that for loose pieces and could not file it. It is the crate hand-gathered ore comes in, and the review now shows it as a 0.125 box with its fill.
+
 ### UEX monitor
 - A sound plays with the notification: three short chirps. Windows holds a notification back while a game fills the screen (Do not disturb); the sound is heard anyway, and the notification waits in the notification centre for later. It follows the volume and **mute sounds** in Bosun's window. To have the notification without it, untick **Play a sound as well** in Settings. The sound is "Retro_UI_Click_42" by SignatureSoundsOrg on Freesound, given to the public domain.
 
