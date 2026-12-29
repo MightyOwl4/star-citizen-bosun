@@ -37,7 +37,7 @@ One table of all crafting materials, with what you hold in each quality tier, su
 - **Add stock:** **+ Add** opens **Add materials**: one location, then a row per material with quality and quantity, in SCU or cSCU.
 - **See where it is:** the **inventory per location** button on a row opens the same tier grid by location.
 - **See boxes and claims:** click a stocked cell, or a Total, for a list per location with **held**, **boxes**, **locked**, **bound**, **free** and **leaves**. See [box states](/reference/concepts/box-states/).
-- **Correct a holding:** the **edit holdings** button on a row opens a dialog: quantity and quality per location, the **Boxes** of each holding, **Save all**, and delete. Deleting changes only what Bosun believes you hold.
+- **Correct a holding:** the **edit holdings** button on a row opens a dialog: quantity and quality per location, the **Boxes** of each holding, **Save all**, and delete. Rows run best quality first, then by place. A box is 0.125, 1, 2, 4, 8, 16, 24 or 32 SCU; the 0.125 one is the small crate hand-gathered ore comes in. Deleting changes only what Bosun believes you hold.
 - **Move stock:** **⇄ Transfer** opens **New transit**. See [Logistics](/reference/web/screens/logistics/).
 - **Record a buy or a sell:** **Trade**. See [Trade](/reference/web/screens/trade/).
 - **Collect a refinery order:** **Transfer…** on the order, then **to storage** or **to transit**, a destination, and **Confirm**.
