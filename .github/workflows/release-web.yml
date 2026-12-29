@@ -26,6 +26,13 @@
 # Both jobs first refuse a tag that is not named web-X.Y.Z or whose
 # commit is not on main: main moves by a reviewed pull request only, so
 # a tag on any other commit is not a release.
+#
+# The Bosun extension (074) rides on the web release: every web
+# release carries bosun-extension.zip and its checksum, under the same
+# file names, so the site can link the file by its own version. Two
+# more jobs, on the same rule as above and as release-win.yml:
+#   extension-build   — npm, no secret, may write nothing.
+#   extension-attach  — may write to the release, installs nothing.
 name: release-web
 
 on:
@@ -150,6 +157,85 @@ jobs:
           git commit -am "release: web ${VERSION}" || echo "version already ${VERSION}"
       - name: Advance release branch to the stamped commit
         run: git push --force origin "HEAD:refs/heads/release"
+
+  extension-build:
+    runs-on: ubuntu-latest
+    outputs:
+      sha256: ${{ steps.zip.outputs.sha256 }}
+    steps:
+      - name: The tag is a release tag (web-X.Y.Z)
+        run: |
+          if [[ "$GITHUB_REF_TYPE" != tag || ! "$GITHUB_REF_NAME" =~ ^web-[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::not a release tag — expected web-X.Y.Z"
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The tagged commit is on main
+        run: |
+          if ! git rev-parse --verify --quiet "refs/remotes/origin/main^{commit}" >/dev/null; then
+            echo "::error::origin/main was not fetched — the tag cannot be checked"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor HEAD refs/remotes/origin/main; then
+            echo "::error::the tagged commit $(git rev-parse --short HEAD) is not on main — a release is cut from main only (RELEASING.md)"
+            exit 1
+          fi
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Test and build the extension
+        working-directory: extension
+        run: |
+          npm ci
+          npm run typecheck
+          npm run test:run
+          npm run build
+      - name: Zip it, with its checksum
+        id: zip
+        working-directory: extension
+        run: |
+          # one folder inside, so that unzipping gives the folder to load
+          mv dist bosun-extension
+          zip -r -X bosun-extension.zip bosun-extension
+          sha256sum bosun-extension.zip | tee bosun-extension.zip.sha256
+          echo "sha256=$(cut -d' ' -f1 bosun-extension.zip.sha256)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bosun-extension
+          path: |
+            extension/bosun-extension.zip
+            extension/bosun-extension.zip.sha256
+          if-no-files-found: error
+          retention-days: 3
+
+  extension-attach:
+    # `migrate` is the job the owner approves: nothing is attached to
+    # a release the owner has not let through
+    needs: [extension-build, migrate]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # attach the two files to this tag's release
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bosun-extension
+          path: dist
+      - name: The file is the one the build made
+        env:
+          SHA: ${{ needs.extension-build.outputs.sha256 }}
+        run: |
+          cd dist
+          echo "${SHA}  bosun-extension.zip" | sha256sum --check -
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        # assets only: the release's notes, title and "latest" mark
+        # are not touched
+        run: gh release upload "$GITHUB_REF_NAME" dist/bosun-extension.zip dist/bosun-extension.zip.sha256 --clobber
 
   # Tell the Discord #announcements channel what shipped. Best-effort:
   # a Discord hiccup must never fail (or roll back) a release, hence

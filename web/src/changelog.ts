@@ -24,6 +24,32 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.3.0',
+    date: '2026-12-29',
+    title: 'Load in SPViewer',
+    sections: [
+      {
+        heading: 'Fleet',
+        items: [
+          'A ship’s page has a new button, “Load in SPViewer”. It opens the ship in SPViewer, the performance calculator, with every component in place and every crafted part at its exact craft level, slot by slot. No more building the ship a second time by hand.',
+          'It works from a shared ship’s page too.',
+          'What goes over is what the ship page shows: power plants, coolers, shields, drives, radar, guns, mining lasers and their modules. A part without slot qualities (fitted loose, bought at a shop, the hull’s own) goes over uncrafted. Missiles and paints stay as SPViewer has them.',
+          'Hand the same ship over again and its entry in SPViewer’s loadout manager is updated, not copied; what you changed there on missiles and paints is kept. The entry is named “Bosun — ” and your ship’s name; a second ship that would get the same name is numbered.',
+        ],
+      },
+      {
+        heading: 'The Bosun extension',
+        items: [
+          'A website cannot put anything into another website, so the button needs the Bosun extension: a small, optional browser extension, new with this release. Without it the button says what to install. Bosun works as before without it.',
+          'It is loaded from a folder, not from a browser’s store: download bosun-extension.zip from this release, unzip it, open your browser’s extensions page, turn on developer mode, load the folder. Chrome and browsers built on it; not Firefox. The documentation walks through it.',
+          'What it reads, writes and keeps. On Bosun’s site it says that it is installed and takes the loadout when you press the button. On spviewer.eu it does nothing until you turn on “Load in SPViewer” on the extension’s own page and your browser has asked you about that site; then, in the tab it opened, it reads the ship’s list of ports from the page, saves one loadout in SPViewer’s storage in your browser and presses Load on it. It keeps one note per ship on your computer, to find its own entry again.',
+          'It sends nothing to anyone, Bosun included. What goes over is the hull, its components, their craft levels, the ship’s name and Bosun’s id for the ship; nothing about you or your account. The Privacy page says the same, and the source is in Bosun’s repository.',
+          'It does not update itself. When the site needs a newer one, the button says so and links it.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.2.2',
     date: '2026-12-29',
     sections: [

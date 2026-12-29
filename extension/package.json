@@ -1,0 +1,25 @@
+{
+  "name": "@bosun/extension",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "The Bosun extension — hands a ship's loadout from SC Bosun to the sites the player turns on",
+  "license": "AGPL-3.0-or-later",
+  "scripts": {
+    "test": "vitest",
+    "test:run": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "build": "node build.mjs",
+    "build:dev": "node build.mjs --dev"
+  },
+  "dependencies": {
+    "lz-string": "^1.5.0"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.10",
+    "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

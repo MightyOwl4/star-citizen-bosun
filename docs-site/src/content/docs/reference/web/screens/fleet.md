@@ -38,6 +38,7 @@ Each card shows the ship, its fitted components, and **also aboard** for other t
 
 - **Unequip** asks where a part from your stash goes; the item moves to that place.
 - **Add title** or **Edit title**, **Declare lost…** and **Remove ship**. **Declare lost…** writes off the parts aboard and keeps the hull. A ship cannot be removed while your parts are still aboard.
+- **Load in SPViewer** opens the ship in SPViewer with its components and craft levels. It needs the optional [Bosun extension](/reference/extension/); without it, the button says what to install. A shared ship's page has the button too.
 - The share button opens **Share this ship**: **Create public link**, **Copy**, **Update snapshot**, **Stop sharing**, **Share again**. Anyone with the link sees the model, title, base stats and loadout as they were when you shared, and nothing else from your account.
 
 ## Related guides

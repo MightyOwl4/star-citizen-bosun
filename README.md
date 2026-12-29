@@ -160,8 +160,8 @@ check can and cannot show.
   documents behind each feature are committed alongside the code.
 - `web/` the site, `desktop/` the Windows app, `supabase/` the
   database, `tools/data-sync/` the game-data pipeline, `mcp/` the
-  public catalogue server for AI assistants, `admin/` the local
-  moderation console.
+  public catalogue server for AI assistants, `extension/` the
+  optional browser extension, `admin/` the local moderation console.
 - **Running it locally.** A Docker Compose setup at the repository
   root serves the site at `https://bosun.localhost`
   (`certs/generate.sh` once, then `docker compose up`); nothing is

@@ -206,6 +206,27 @@ export function PrivacyPage() {
         and when it was last used.
       </p>
 
+      <h2>The Bosun extension</h2>
+      <p>
+        Optional, and only if you install it: a small browser extension
+        that hands a ship&rsquo;s loadout from Bosun to another site you
+        turn on in it — so far SPViewer. On Bosun&rsquo;s own site it
+        says that it is installed and takes the loadout when you press
+        the button. On the other site it works only after you have
+        switched that integration on and your browser has asked you
+        about the site; there it saves one loadout in that site&rsquo;s
+        storage in your browser. What goes over is the hull, its
+        components, their craft levels, the ship&rsquo;s name and
+        Bosun&rsquo;s id for the ship — nothing about you or your
+        account. The extension sends nothing to anyone, Bosun included,
+        and keeps one note per ship on your computer to find its own
+        entry again.{' '}
+        <a href="https://docs.sc-bosun.space/reference/extension/" target="_blank" rel="noreferrer">
+          What it does, in full
+        </a>
+        .
+      </p>
+
       <h2>Logbook (desktop app)</h2>
       <p>
         Only if you agree to it in the desktop app, which asks once

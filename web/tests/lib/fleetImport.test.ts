@@ -14,7 +14,7 @@ import type { VehicleRow } from '@/types/crafting';
 let n = 0;
 const hull = (name: string, slug: string, status: string | null = 'flight-ready'): VehicleRow => ({
   uuid: `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`,
-  name, slug, production_status: status,
+  name, slug, class_name: null, production_status: status,
   manufacturer_name: null, manufacturer_code: null, role: null, career: null, size_label: null,
   cargo_capacity: null, personal_inventory_scu: null, crew_min: null, crew_max: null, health: null,
   shield_hp: null, speed_scm: null, speed_max: null, mass: null, insurance_claim_time: null,

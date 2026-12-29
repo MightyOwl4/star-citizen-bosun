@@ -66,6 +66,25 @@ jobs:
       - run: npm ci
       - run: npm run test:run
 
+  # the Bosun extension (074): its tests include the two promises
+  # about the built files — no network request, Bosun's site only
+  extension:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: extension
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run test:run
+      - run: npm run build
+
   desktop:
     runs-on: ubuntu-latest
     defaults:

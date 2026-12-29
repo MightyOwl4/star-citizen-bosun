@@ -34,6 +34,7 @@ vi.mock('@/lib/api/crafting', () => ({
   useBlueprints: () => ({
     data: [{ uuid: 'bp-1', output_item_uuid: FR66, craft_time_seconds: 60, is_available_by_default: true, unlocking_missions_count: 0, fab_type: null, fab_subtype: null }],
   }),
+  useBlueprintSlots: () => ({ data: [{ blueprint_uuid: 'bp-1', ordinal: 0, name: 'Emitter' }] }),
   useSlotModifiers: () => ({
     data: [
       { blueprint_uuid: 'bp-1', slot_ordinal: 0, ordinal: 0, property_key: 'shield_maxhealth', start_quality: 0, end_quality: 1000, modifier_at_start: 0.9, modifier_at_end: 1.1 },

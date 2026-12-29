@@ -49,7 +49,7 @@ The file is read in your browser and never uploaded. Only the ships it names are
 
 If a Stash part is already on the port, another Stash pick swaps the two: the old part lands where the new one came from. For a stock or library pick, unequip the old part first.
 
-Bosun shows the hull's base stats only. It is not a loadout calculator, and the ship page links to tools that are.
+Bosun shows the hull's base stats only. It is not a loadout calculator. **Load in SPViewer** on the ship's page opens the ship in one, with every component and craft level in place; it needs the optional [Bosun extension](/reference/extension/).
 
 ## What next
 

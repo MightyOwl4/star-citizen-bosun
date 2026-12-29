@@ -12,6 +12,7 @@ import { Link, useParams } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
 import {
   useBlueprints,
+  useBlueprintSlots,
   useCraftingProperties,
   useItemPortsFor,
   useItems,
@@ -31,6 +32,8 @@ import { shipStatLines } from '@/lib/shipStats';
 import { Loading } from '@/components/Loading/Loading';
 import type { FleetLoadoutRow } from '@/lib/api/fleet';
 import type { ItemPortRow } from '@/types/crafting';
+import { LoadInSpviewer } from '@/components/LoadInSpviewer/LoadInSpviewer';
+import { buildHandover } from '@/lib/handover';
 import { HeroImage, SlotRow } from './ShipPage';
 import styles from './ShipPage.module.scss';
 
@@ -66,6 +69,7 @@ export function SharedShipPage() {
   const { data: blueprints = [] } = useBlueprints(versionId);
   const { data: modifiers = [] } = useSlotModifiers(versionId);
   const { data: properties = [] } = useCraftingProperties(versionId);
+  const { data: blueprintSlots = [] } = useBlueprintSlots(versionId);
 
   const itemsByUuid = useMemo(() => new Map(items.map((i) => [i.uuid, i])), [items]);
   // a crafted (quality-carrying) row wears the stash look; the rest
@@ -178,6 +182,21 @@ export function SharedShipPage() {
           )}
         </div>
         <div className={styles.actions}>
+          <LoadInSpviewer
+            className={styles.ghostBtn}
+            build={() =>
+              buildHandover({
+                // a shared ship has no id of its own here: the link stands for it
+                ship: { id: `share:${slug}`, name: ship.name },
+                vehicle: vehicle ?? null,
+                views,
+                ports,
+                mixBySlotKey: mixByKey,
+                blueprints,
+                blueprintSlots,
+              })
+            }
+          />
           <span className={styles.sharedBy}>
             shared loadout{bundle?.owner ? ` by ${bundle.owner}` : ''}
             {snapshotAt && (

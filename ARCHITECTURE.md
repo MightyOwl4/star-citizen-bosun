@@ -96,6 +96,22 @@ bosun-dev and prime via the runner with the respective git-ignored
 `.env.dev` / `.env.hosted` DATABASE_URLs. OAuth providers carry both
 projects' callback URLs.
 
+### `extension/` — the Bosun extension (TypeScript, Manifest V3; optional)
+
+A website cannot put anything into another website; a browser
+extension can, in the player's own browser. The extension is always on
+for Bosun's own site, where it writes a mark on the page (installed,
+version, which integrations are on) and takes a **hand-over** the page
+posts to its own window. Every other site is an **integration** with
+its own switch, off by default, whose site is asked of the browser
+only when the player turns it on. First integration: Load in SPViewer
+(spec 074) — it reads the open ship's port numbering from SPViewer's
+page, writes one saved loadout into SPViewer's own browser storage and
+presses Load on it. No network request anywhere in it; no code shared
+with `web/` (the hand-over shape is copied on both sides and
+versioned by a protocol number). Sideloaded; the zip rides on every
+web release.
+
 ### `shared/` — contracts (no app code)
 
 Owns: **ledger schema** (item, qty, location, container, pipeline state,
