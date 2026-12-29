@@ -295,3 +295,15 @@ def test_the_tally_says_pieces_for_gems():
     assert tally([gem, more]) == "80 pieces"
     assert tally([box(), gem]) == "1 box, 13 pieces"
     assert tally([]) == "0 boxes"
+
+
+def test_an_eighth_scu_box_pushes_as_a_box_with_its_fill():
+    """Field 2026-12-29: two eighth-SCU boxes, 0.014 and 0.009 SCU."""
+    a, b = box(capacity=0.125, fill=0.014), box(capacity=0.125, fill=0.009)
+    assert not a.pieces and box_total([a, b]) == 0.023
+    assert tally([a, b]) == "2 boxes"
+    [pair] = scan_payload(screen(a, b))
+    assert pair["boxes"] == [{"capacity": 0.125, "fill": 0.014, "count": 1},
+                             {"capacity": 0.125, "fill": 0.009, "count": 1}]
+    assert scan_payload(screen(box(capacity=4, fill=4.0)))[0][
+        "boxes"][0]["capacity"] == 4

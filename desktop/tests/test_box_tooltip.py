@@ -304,3 +304,23 @@ def test_parse_a_gems_tooltip_is_a_piece(vocab):
     m = merge_box(parse_tooltip(words, vocab), helper, report)
     assert m.capacity.value == 0.001 and m.capacity.status is FieldStatus.OK
     assert m.fill.source == "agreed" and report.disagreed == 0
+
+
+def test_parse_an_eighth_scu_box_is_a_box_not_a_piece(vocab):
+    """Field 2026-12-29 (hand-gathered Hephaestanite): `Capacity:
+    125.00mSCU`, `0.014 SCU`. A box of an eighth holding SCU; the
+    helper returns the 125 as it stands."""
+    words = _tooltip_words(fill="0.014 SCU", quality="874")
+    words[1] = word("Capacity: 125.00mSCU", 20, 40, 160, 14)
+    r = parse_tooltip(words, vocab)
+    assert not r.pieces and r.capacity.value == 0.125 and r.capacity.status is FieldStatus.OK
+    assert r.fill.value == 0.014 and r.fill.status is FieldStatus.OK and r.whole()
+    helper = read_from_json(hj("IRON", 874, 125.0, 0.014, False), vocab)
+    assert helper.capacity.value == 0.125
+    report = MergeReport()
+    m = merge_box(r, helper, report)
+    assert m.capacity.value == 0.125 and report.disagreed == 0
+    # a size that is no box stays unmatched, never a piece
+    words[1] = word("Capacity: 500.00mSCU", 20, 40, 160, 14)
+    odd = parse_tooltip(words, vocab)
+    assert odd.capacity.value is None and odd.capacity.status is FieldStatus.UNMATCHED

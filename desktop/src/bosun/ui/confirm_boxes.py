@@ -17,7 +17,12 @@ from dataclasses import dataclass
 
 from bosun.extract.boxes.models import BoxRead, BoxScreen
 from bosun.extract.boxes.pipeline import coverage_warnings
-from bosun.extract.boxes.vocab import CAPACITIES_SCU, snap_capacity
+from bosun.extract.boxes.vocab import (
+    CAPACITIES_SCU,
+    CAPACITY_CHOICES,
+    cap_text,
+    snap_capacity,
+)
 from bosun.extract.models import Field, FieldStatus
 from bosun.extract.validate import match_material, match_station, parse_float, snap_quality
 from bosun.logbook.places import note as place_note
@@ -58,7 +63,7 @@ def describe_box(b: BoxRead) -> str:
             return "? pieces"
         return f"{b.count.value} piece{'s' if b.count.value != 1 else ''}"
     count = b.count.value or 1
-    cap_s = f"{int(cap)} SCU" if cap is not None else "? SCU"
+    cap_s = f"{cap_text(cap)} SCU"
     if fill is None:
         fill_s = "?"
     elif cap is not None and abs(float(fill) - cap) <= FILL_TOL:
@@ -79,13 +84,13 @@ def box_problem(b: BoxRead) -> str | None:
             return "count must be a positive whole number"
         return None
     if b.capacity.value is None or b.capacity.value not in CAPACITIES_SCU:
-        return f"{b.capacity.raw or '?'} is not a box size (1/2/4/8/16/24/32)"
+        return f"{b.capacity.raw or '?'} is not a box size ({CAPACITY_CHOICES})"
     if b.fill.value is None:
         return "fill unread"
     if float(b.fill.value) <= 0:
         return "fill must be positive"
     if float(b.fill.value) > b.capacity.value + FILL_TOL:
-        return f"fill {fmt_qty(float(b.fill.value))} exceeds a {int(b.capacity.value)} SCU box"
+        return f"fill {fmt_qty(float(b.fill.value))} exceeds a {cap_text(b.capacity.value)} SCU box"
     if b.count.value is None or b.count.value <= 0:
         return "count must be a positive whole number"
     return None
@@ -181,7 +186,7 @@ def apply_box_edit(b: BoxRead, column: str, text: str, vocab: Vocab | None = Non
     if column == "capacity":
         cap = snap_capacity(parse_float(t)) if t else None
         if cap is None:
-            return f"{t or '?'} is not a box size (1/2/4/8/16/24/32)"
+            return f"{t or '?'} is not a box size ({CAPACITY_CHOICES})"
         if cap != b.capacity.value:
             b.capacity = Field(cap, t, 1.0, FieldStatus.OK, "user")
         return None
@@ -443,7 +448,8 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
                     top.setBackground(c, caution_bg)
             if row.before_boxes:
                 top.setToolTip(2, "before: " + ", ".join(
-                    f"{b.count} × {b.capacity} SCU · {fmt_qty(b.fill)}" for b in row.before_boxes))
+                    f"{b.count} × {cap_text(b.capacity)} SCU · {fmt_qty(b.fill)}"
+                    for b in row.before_boxes))
             for b in row.boxes:
                 child = QTreeWidgetItem(top)
                 child.setFlags(child.flags() | editable)
@@ -455,7 +461,7 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
                          str(b.count.value) if b.count.value is not None
                          else (b.count.raw or "?"),
                          "piece" if b.pieces
-                         else str(int(b.capacity.value)) if b.capacity.value is not None
+                         else cap_text(b.capacity.value) if b.capacity.value is not None
                          else b.capacity.raw,
                          "1" if b.pieces
                          else fmt_qty(float(b.fill.value)) if b.fill.value is not None
@@ -515,7 +521,7 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
             it.setText(0, name_of.get(m.material, m.material))
             it.setText(1, str(m.quality))
             it.setText(2, fmt_qty(m.quantity))
-            it.setText(3, ", ".join(f"{b.count} × {b.capacity} SCU · {fmt_qty(b.fill)}"
+            it.setText(3, ", ".join(f"{b.count} × {cap_text(b.capacity)} SCU · {fmt_qty(b.fill)}"
                                     for b in m.boxes) or "unboxed")
             gone_items.append((m, it))
         for c in range(len(GONE_COLS)):

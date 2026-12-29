@@ -50,8 +50,9 @@ class BoxRead:
         """Counted in pieces, not SCU: the kiosk shows a gem as a container
         of 1 mSCU holding 0.001 SCU, stacked `X13`; the ledger holds 13
         (quantity means pieces for gems — the web's precedent). The
-        capacity below one SCU is the tell."""
-        return self.capacity.value is not None and 0 < float(self.capacity.value) < 1
+        1 mSCU capacity is the tell — the eighth-SCU box (125 mSCU) is a
+        box, holding SCU."""
+        return self.capacity.value is not None and 0 < float(self.capacity.value) < 0.01
 
     def whole(self) -> bool:
         """A read with everything a box needs: material, quality and

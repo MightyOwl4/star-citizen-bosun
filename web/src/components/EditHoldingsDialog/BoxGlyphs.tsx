@@ -1,7 +1,8 @@
 /**
  * Box glyphs (042): a holding's boxes drawn at letter height instead
  * of spelled out. The square is the 4 SCU footprint: 1 SCU fills one
- * quadrant, 2 SCU the bottom two, 4 SCU the whole square; 8 SCU and up
+ * quadrant (an eighth of an SCU the corner of that quadrant), 2 SCU
+ * the bottom two, 4 SCU the whole square; 8 SCU and up
  * are a longer solid box with the size knocked out of it. The display
  * rule (spec 042 §3) is `{box icon} {qty}`: the glyph is followed by
  * the SCU inside the box, except a full 8+ box whose glyph already
@@ -50,7 +51,12 @@ export function BoxGlyph({ capacity }: { capacity: number }) {
         <>
           <rect x={6} y={6} width={88} height={88} rx={4} fill="none" stroke="currentColor" strokeWidth={STROKE} />
           {capacity >= 2 && <rect x={15} y={52} width={33} height={33} fill="currentColor" />}
-          <rect x={52} y={52} width={33} height={33} fill="currentColor" />
+          {capacity < 1 ? (
+            // the eighth-SCU box: half the 1 SCU box on each side
+            <rect x={68} y={68} width={17} height={17} fill="currentColor" />
+          ) : (
+            <rect x={52} y={52} width={33} height={33} fill="currentColor" />
+          )}
         </>
       )}
     </svg>

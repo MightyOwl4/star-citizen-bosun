@@ -17,8 +17,8 @@ def test_copy_matches_shared_vocab():
     assert tuple(shared["capacities_scu"]) == CAPACITIES_SCU
 
 
-def test_set_is_the_seven_box_sizes():
-    assert CAPACITIES_SCU == (1, 2, 4, 8, 16, 24, 32)
+def test_set_is_the_eight_box_sizes():
+    assert CAPACITIES_SCU == (0.125, 1, 2, 4, 8, 16, 24, 32)
 
 
 def test_is_capacity_accepts_floats_and_rejects_others():
@@ -34,3 +34,11 @@ def test_snap_capacity_tolerates_ocr_noise_but_not_a_wrong_size():
     assert snap_capacity(24.04) == 24
     assert snap_capacity(5) is None
     assert snap_capacity(None) is None
+
+
+def test_the_eighth_snaps_tightly_and_prints_as_a_decimal():
+    from bosun.extract.boxes.vocab import cap_text
+    assert snap_capacity(0.125) == 0.125 and snap_capacity(0.13) == 0.125
+    assert snap_capacity(0.1) is None and snap_capacity(0.2) is None
+    assert is_capacity(0.125)
+    assert cap_text(0.125) == "0.125" and cap_text(4.0) == "4" and cap_text(None) == "?"
