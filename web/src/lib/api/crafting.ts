@@ -146,7 +146,7 @@ export function useVehicles(versionId: number | null) {
         supabase
           .from('vehicles')
           .select(
-            'uuid, name, slug, manufacturer_name, manufacturer_code, role, career, size_label, production_status, cargo_capacity, personal_inventory_scu, crew_min, crew_max, health, shield_hp, speed_scm, speed_max, mass, insurance_claim_time, insurance_expedite_time, insurance_expedite_cost, image_url',
+            'uuid, name, class_name, slug, manufacturer_name, manufacturer_code, role, career, size_label, production_status, cargo_capacity, personal_inventory_scu, crew_min, crew_max, health, shield_hp, speed_scm, speed_max, mass, insurance_claim_time, insurance_expedite_time, insurance_expedite_cost, image_url',
           )
           .eq('game_version_id', versionId)
           .order('name')

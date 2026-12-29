@@ -1,0 +1,13 @@
+name: bosun-extension
+
+services:
+  extension:
+    image: node:24
+    working_dir: /repo/extension
+    environment:
+      NPM_CONFIG_UPDATE_NOTIFIER: "false"
+    # This package and nothing else: it imports nothing from outside
+    # extension/, and `npm install` runs every dependency's code (the
+    # same containment as mcp/, audit 2026-12-18, F-32).
+    volumes:
+      - .:/repo/extension

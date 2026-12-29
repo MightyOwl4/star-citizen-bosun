@@ -187,6 +187,9 @@ export interface LocationRow {
 export interface VehicleRow {
   uuid: string;
   name: string;
+  /** the game's class name for the hull ("ORIG_m80") — how another
+   * site is told which ship (074) */
+  class_name: string | null;
   /** wiki slug `mfr-model` ("anvl-asgard") — the import matcher's second key */
   slug: string | null;
   manufacturer_name: string | null;

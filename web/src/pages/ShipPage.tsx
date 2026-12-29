@@ -10,6 +10,7 @@ import { useNavigate, useParams } from 'react-router';
 import { useGameVersion } from '@/app/gameVersion';
 import {
   useBlueprints,
+  useBlueprintSlots,
   useCraftingProperties,
   useItemPortsFor,
   useItems,
@@ -48,6 +49,8 @@ import type { ItemPortRow } from '@/types/crafting';
 import type { Slot } from '@/lib/loadout';
 import { EquipDialog } from './EquipDialog';
 import { ShareDialog } from './ShareDialog';
+import { LoadInSpviewer } from '@/components/LoadInSpviewer/LoadInSpviewer';
+import { buildHandover } from '@/lib/handover';
 import { UnequipDialog } from './UnequipDialog';
 import base from './AddShipDialog.module.scss';
 import { LostDialog } from '@/components/LostDialog/LostDialog';
@@ -87,6 +90,7 @@ export function ShipPage() {
   const { data: modifiers = [] } = useSlotModifiers(versionId);
   const { data: properties = [] } = useCraftingProperties(versionId);
   const { data: slotQualities = [], isSuccess: slotQOk, isFetching: slotQFetching } = useHoldingSlotQualities();
+  const { data: blueprintSlots = [] } = useBlueprintSlots(versionId);
   const rename = useRenameShip();
   const remove = useRemoveShip();
   const writeOffShip = useWriteOffShip();
@@ -285,6 +289,26 @@ export function ShipPage() {
               <path d="M8.4,13.4 L15.1,17.6" />
             </svg>
           </button>
+          <LoadInSpviewer
+            className={styles.ghostBtn}
+            build={() => {
+              // the craft level of each stash part, by the slot it sits on
+              const mixBySlotKey = new Map<string, ReadonlyMap<number, number>>();
+              for (const v of views) {
+                const mix = v.equipped?.holdingId != null ? slotQByHolding.get(v.equipped.holdingId) : undefined;
+                if (mix) mixBySlotKey.set(v.slot.key, mix);
+              }
+              return buildHandover({
+                ship: { id: ship.id, name: ship.name },
+                vehicle: vehicle ?? null,
+                views,
+                ports,
+                mixBySlotKey,
+                blueprints,
+                blueprintSlots,
+              });
+            }}
+          />
           <button
             className={styles.ghostBtn}
             onClick={() => {
