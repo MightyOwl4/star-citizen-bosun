@@ -24,6 +24,33 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.2.2',
+    date: '2026-12-29',
+    sections: [
+      {
+        heading: 'Materials',
+        items: [
+          'The game has a small crate of an eighth of an SCU: hand-gathered ore lands in one, and the kiosk shows it as “Capacity: 125.00mSCU”. It is a box size now: the box editor offers “0.125 SCU”, and the box strip draws it as a square with a pick in it.',
+          'Edit holdings lists the rows best quality first, then by place. By place first, the qualities were scattered down the list.',
+          'The quality picker in that dialog shows “1000” whole; the arrow used to cut its last digit.',
+        ],
+      },
+      {
+        heading: 'Catalog',
+        items: [
+          'A quantum drive’s specifications say what a jump costs: “Quantum Fuel Use”, in SCU of quantum fuel per Gm. A Spectre uses 0.004, an Atlas 0.005, a size 3 drive around 0.039.',
+          'The figure shown until now is the one the fabrication kiosk prints, and jumps are not charged by it. It stays, named for what it is: “Fuel Burn (fabricator figure)”. On the blueprint page the crafted line still mirrors the kiosk.',
+        ],
+      },
+      {
+        heading: 'Ask your AI',
+        items: [
+          'The Catalog connection answers fuel burn as the real cost per Gm, and keeps the kiosk figure apart with a warning not to work out range from it. An assistant had computed a ship’s range from the kiosk figure and got it several times too short.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.2.1',
     date: '2026-12-28',
     sections: [

@@ -20,6 +20,10 @@ interface Spec {
   from?: (raw: number) => number;
   /** a text stat (value_text) shown as is */
   text?: boolean;
+  /** shown only on an item that has this stat too */
+  onlyWith?: string;
+  /** shown only on an item that lacks this stat */
+  notWith?: string;
 }
 
 export interface SpecRow {
@@ -80,8 +84,20 @@ const GROUPS: ReadonlyArray<{ title: string; specs: readonly Spec[] }> = [
   {
     title: 'Fuel',
     specs: [
-      { stat: 'base|quantumFuelRequirement', label: 'Quantum Fuel Burn', unit: ' per Km', digits: 2, from: (raw) => raw * 1000 },
-      { stat: 'base|quantumFuelRate', label: 'Quantum Fuel Rate', digits: 2 },
+      // What a jump costs: the drive's QuantumFuel rate while travelling,
+      // thousandths of an SCU per Gm in the data. Checked 2026-12-28
+      // (5.0) against a measured Atlas jump (0.005) and SPViewer.
+      {
+        stat: 'base|quantumFuelRate', label: 'Quantum Fuel Use', unit: ' SCU/Gm', digits: 3, from: (raw) => raw / 1000,
+        onlyWith: 'base|driveSpeed',
+      },
+      // docking collars carry the same key (0.29 – 0.7) and what it
+      // means there is not known: shown as the game data has it
+      { stat: 'base|quantumFuelRate', label: 'Quantum Fuel Rate', digits: 2, notWith: 'base|driveSpeed' },
+      // The fabrication kiosk prints this one ("20.71 per Km") and the
+      // craft moves it, but jumps are not charged by it: a Spectre reads
+      // 18.62 here and burns less than an Atlas at 7.55.
+      { stat: 'base|quantumFuelRequirement', label: 'Fuel Burn (fabricator figure)', unit: ' per Km', digits: 2, from: (raw) => raw * 1000 },
       { stat: 'base|fuelRate', label: 'Fuel Rate', digits: 2 },
     ],
   },
@@ -201,6 +217,8 @@ export function productSpecs(
     const rows: SpecRow[] = [];
     for (const spec of g.specs) {
       if (opts.shown?.has(spec.stat)) continue;
+      if (spec.onlyWith && !statMap.has(spec.onlyWith)) continue;
+      if (spec.notWith && statMap.has(spec.notWith)) continue;
       const value = valueOf(spec, statMap.get(spec.stat));
       if (value !== null) rows.push({ label: spec.label, value });
     }

@@ -38,6 +38,7 @@ from bosun.extract.boxes.tiles import (
     tiles_per_quality,
 )
 from bosun.extract.boxes.tooltip import REFERENCE_WIDTH, finder_window
+from bosun.extract.boxes.vocab import cap_text
 from bosun.vocab import Vocab
 
 BOX, EMPTY, OTHER, NONE = "box", "empty", "other", "none"
@@ -152,7 +153,7 @@ class BoxSession:
             # a gem: the stack size is the tile's label, read at review
             # (user 2026-11-14: "0 SCU · full" for a gem confuses)
             return f"{name} · {q} · ?? pcs{tail}"
-        cap = f"{int(r.capacity.value)} SCU" if r.capacity.value is not None else "? SCU"
+        cap = f"{cap_text(r.capacity.value)} SCU"
         if r.fill.value is None:
             fill = "?"
         elif r.capacity.value is not None and abs(float(r.fill.value) - r.capacity.value) < 0.0005:

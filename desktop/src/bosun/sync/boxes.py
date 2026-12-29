@@ -95,7 +95,9 @@ def scan_payload(screen: BoxScreen) -> list[dict]:
             count = b.count.value if b.count.value is not None else 1
             if count <= 0:
                 raise ValueError("count must be positive")
-            rows.append({"capacity": int(b.capacity.value), "fill": min(fill, b.capacity.value),
+            cap = float(b.capacity.value)
+            rows.append({"capacity": int(cap) if cap == int(cap) else cap,
+                         "fill": min(fill, b.capacity.value),
                          "count": int(count)})
         payload.append({"material_uuid": material, "quality": quality, "boxes": rows})
     return payload
@@ -106,7 +108,7 @@ def scan_payload(screen: BoxScreen) -> list[dict]:
 
 @dataclass(frozen=True)
 class BeforeBox:
-    capacity: int
+    capacity: float
     fill: float
     count: int
     source: str
@@ -151,7 +153,7 @@ def fetch_before(client: httpx.Client, user_id: str, location_uuid: str) -> dict
             pair = by_id.get(int(r["holding_id"]))
             if pair is not None:
                 before[pair].boxes.append(BeforeBox(
-                    int(float(r["capacity_scu"])), float(r["fill_scu"]), int(r["count"]),
+                    float(r["capacity_scu"]), float(r["fill_scu"]), int(r["count"]),
                     r.get("source", ""),
                 ))
     return before

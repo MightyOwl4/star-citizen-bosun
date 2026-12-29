@@ -80,7 +80,18 @@ export const STATS: readonly StatSpec[] = [
   { name: 'accel_stage_2', stat: 'stageTwoAccelRate', unit: 'km/s²', from: (r) => r / 1000 },
   { name: 'spool_up', stat: 'spoolUpTime', unit: 's', lowerIsBetter: true },
   { name: 'cooldown', stat: 'cooldownTime', unit: 's', lowerIsBetter: true },
-  { name: 'quantum_fuel_burn', stat: 'quantumFuelRequirement', lowerIsBetter: true, craftedBy: 'quantum_fuelrequirement' },
+  // What a jump costs: the QuantumFuel rate of the drive's travelling
+  // state, thousandths of an SCU per Gm in the data. Set by size and
+  // class, not by model; no crafting property is attached to it.
+  { name: 'quantum_fuel_burn', stat: 'quantumFuelRate', unit: 'SCU/Gm', from: (r) => r / 1000, lowerIsBetter: true },
+  // The number the fabrication kiosk prints as "Quantum Fuel Burn …
+  // per Km". Crafting moves it; jumps are not charged by it (0.0186
+  // was read as SCU/Gm from this field until 2026-12-28).
+  {
+    name: 'fabricator_fuel_figure', stat: 'quantumFuelRequirement', from: (r) => r * 1000, lowerIsBetter: true,
+    unit: 'per Km as the fabricator screen prints it, NOT consumption: never work out range or trip cost from it',
+    craftedBy: 'quantum_fuelrequirement',
+  },
   { name: 'radar_sensitivity', stat: 'sensitivity' },
   { name: 'max_assist_distance', stat: 'maxAimAssistRange', unit: 'm', craftedBy: 'radar_maxaimassistdistance' },
   { name: 'min_assist_distance', stat: 'minAimAssistRange', unit: 'm', lowerIsBetter: true, craftedBy: 'radar_minaimassistdistance' },
@@ -107,7 +118,7 @@ const DEFAULT_SORT: Record<ComponentType, string> = {
   WeaponMining: 'integrity',
 };
 
-/** Fractions keep three significant digits (fuel burn 0.0361), the rest two decimals. */
+/** Fractions keep three significant digits (fuel burn 0.0055), the rest two decimals. */
 const tidy = (x: number): number =>
   x !== 0 && Math.abs(x) < 1 ? Number(x.toPrecision(3)) : Math.round(x * 100) / 100;
 

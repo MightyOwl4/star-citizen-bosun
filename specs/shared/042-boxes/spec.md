@@ -363,6 +363,16 @@ park the reader. Tasks 1 to 3 below do not wait for the spike.
   carry `quantity` and an empty `boxes` — the holding is written, its
   boxes cleared). The helper reads the 1 mSCU as 1 SCU; that is not a
   dispute. The game's box sizes stay the seven; a gem is never a box.
+- **The eighth-SCU box (user, 2026-12-29, Hephaestanite q1000 at
+  Orbituary):** the kiosk shows hand-gathered ore as a container of
+  "Capacity: 125.00mSCU" holding "0.014 SCU", with a rock for its
+  picture; refined ore found as loot is expected in the same
+  container. The gem rule took it for a piece ("?? pcs"). It is a
+  box: 0.125 joins the box sizes, now eight (shared vocabulary,
+  migration 00132, desktop copy, web editor and glyph). Only a
+  capacity of 1 mSCU marks a piece; any other mSCU figure is a box
+  size or a misread. The helper returns the 125 as it stands, which
+  is read as thousandths.
 - **A stack chip the frame misses (user, 2026-11-14 12:57, Dolivine,
   two `X 3` tiles):** whole-frame OCR at 5120 px read the small
   grey-on-grey chips once as `X3`, twice as `EX`, five times not at

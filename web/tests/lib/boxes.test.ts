@@ -22,8 +22,9 @@ const row = (p: Partial<HoldingBoxRow>): HoldingBoxRow => ({
   ...p,
 });
 
-it('the vocabulary is the seven box sizes', () => {
-  expect(CAPACITIES).toEqual([1, 2, 4, 8, 16, 24, 32]);
+it('the vocabulary is the eight box sizes, the eighth-SCU box among them', () => {
+  expect(CAPACITIES).toEqual([0.125, 1, 2, 4, 8, 16, 24, 32]);
+  expect(isCapacity(0.125)).toBe(true);
   expect(isCapacity(4)).toBe(true);
   expect(isCapacity(5)).toBe(false);
 });

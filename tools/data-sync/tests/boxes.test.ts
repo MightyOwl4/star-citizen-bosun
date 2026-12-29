@@ -334,3 +334,36 @@ describe('00082 scanned pieces', () => {
     expect(await quantityOf(gem)).toBe(13);
   });
 });
+
+describe('00132 the eighth-SCU box', () => {
+  it('a manual entry and a scan both take a 0.125 SCU box; 0.25 is still no box', async () => {
+    const LOC = '22222222-2222-4222-8222-222222222249';
+    const id = await insertHolding(ME, COPPER, 1000, 1, LOC);
+    await asUser(ME, (q) =>
+      q('select set_holding_boxes($1, $2::jsonb)', [id, JSON.stringify([{ capacity: 0.125, fill: 0.014, count: 1 }])]));
+    expect(await boxesOf(id)).toEqual([{ capacity: 0.125, fill: 0.014, count: 1, source: 'manual' }]);
+    expect(await quantityOf(id)).toBe(0.014);
+
+    // field 2026-12-29: two of them, 0.014 and 0.009 SCU
+    await asUser(ME, (q) =>
+      q('select replace_scanned_boxes($1, $2, $3::jsonb, $4::jsonb)', [
+        LOC, '5.0.0-TEST',
+        JSON.stringify([{ material_uuid: COPPER, quality: 1000, boxes: [
+          { capacity: 0.125, fill: 0.014, count: 1 }, { capacity: 0.125, fill: 0.009, count: 1 },
+        ] }]),
+        '[]',
+      ]));
+    expect(await quantityOf(id)).toBe(0.023);
+    expect(await boxesOf(id)).toEqual([
+      { capacity: 0.125, fill: 0.009, count: 1, source: 'scan' },
+      { capacity: 0.125, fill: 0.014, count: 1, source: 'scan' },
+    ]);
+
+    await expect(
+      asUser(ME, (q) => q('select set_holding_boxes($1, $2::jsonb)', [id, JSON.stringify([{ capacity: 0.25, fill: 0.1, count: 1 }])])),
+    ).rejects.toThrow(/0.25 SCU is not a box size/);
+    await expect(
+      asUser(ME, (q) => q('select set_holding_boxes($1, $2::jsonb)', [id, JSON.stringify([{ capacity: 0.125, fill: 0.2, count: 1 }])])),
+    ).rejects.toThrow(/exceeds a 0.125 SCU box/);
+  });
+});

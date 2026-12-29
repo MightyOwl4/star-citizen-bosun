@@ -1,7 +1,10 @@
 /**
  * Box glyphs (042): a holding's boxes drawn at letter height instead
  * of spelled out. The square is the 4 SCU footprint: 1 SCU fills one
- * quadrant, 2 SCU the bottom two, 4 SCU the whole square; 8 SCU and up
+ * quadrant, 2 SCU the bottom two, 4 SCU the whole square; the
+ * eighth-SCU box is the square with a pick in it, after the mark the
+ * game paints on that crate (our own drawing; the crate's crystals
+ * were lost at letter height); 8 SCU and up
  * are a longer solid box with the size knocked out of it. The display
  * rule (spec 042 §3) is `{box icon} {qty}`: the glyph is followed by
  * the SCU inside the box, except a full 8+ box whose glyph already
@@ -20,6 +23,15 @@ const STROKE = 9;
 /** one box of the given capacity, 1em tall */
 export function BoxGlyph({ capacity }: { capacity: number }) {
   const id = useId();
+  if (capacity < 1) {
+    return (
+      <svg className={styles.glyph} viewBox="0 0 100 100" aria-hidden>
+        <rect x={6} y={6} width={88} height={88} rx={4} fill="none" stroke="currentColor" strokeWidth={STROKE} />
+        <path d="M30 78 L56 38" stroke="currentColor" strokeWidth={11} strokeLinecap="round" fill="none" />
+        <path d="M28 40 Q54 18 76 50" stroke="currentColor" strokeWidth={11} strokeLinecap="round" fill="none" />
+      </svg>
+    );
+  }
   if (capacity >= 8) {
     // solid, 1.6em wide, the size cut out of it (theme-safe: no second colour)
     return (

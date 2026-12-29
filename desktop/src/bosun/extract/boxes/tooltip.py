@@ -428,9 +428,19 @@ def parse_tooltip(words: list[WordBox], vocab: Vocab) -> BoxRead:
                          if MILLI_CAPACITY_RE.search(_text(ln))), None)) is not None:
         # a gem (field, 2026-11-14, Aphorite): one piece, 1 mSCU — counted in
         # pieces by the tile's `X13`, pushed as a quantity of pieces, no box
+        # the eighth-SCU box says "Capacity: 125.00mSCU" (field, 2026-12-29,
+        # hand-gathered Hephaestanite): a box holding SCU, not a piece
         cap_i = milli[0]
-        capacity = Field(PIECE_SCU, milli[1].group(0), _conf(lines[cap_i]), FieldStatus.OK, OCR,
-                         bbox=_line_quad(lines[cap_i]))
+        m_raw = milli[1].group(0)
+        thousandths = parse_float(milli[1].group(1).replace(",", "."))
+        if thousandths is not None and thousandths >= 2:
+            snapped = snap_capacity(thousandths / 1000)
+            capacity = Field(snapped, m_raw, _conf(lines[cap_i]),
+                             FieldStatus.UNMATCHED if snapped is None else FieldStatus.OK, OCR,
+                             bbox=_line_quad(lines[cap_i]))
+        else:
+            capacity = Field(PIECE_SCU, m_raw, _conf(lines[cap_i]), FieldStatus.OK, OCR,
+                             bbox=_line_quad(lines[cap_i]))
     else:
         # a µSCU capacity is another item's tooltip, never a box: the raw
         # is kept so the dialog can show why it was passed over

@@ -74,7 +74,10 @@ def read_from_json(data: dict, vocab: Vocab) -> BoxRead:
     cap_raw = data.get("capacity_scu")
     capacity = missing_field(SOURCE)
     if cap_raw is not None:
-        snapped = snap_capacity(_num(cap_raw))
+        cap_num = _num(cap_raw)
+        if cap_num is not None and cap_num >= 100:
+            cap_num /= 1000  # "125.00mSCU" comes back as 125
+        snapped = snap_capacity(cap_num)
         status = FieldStatus.LOW_CONF if snapped in CAPACITIES_SCU else FieldStatus.UNMATCHED
         capacity = Field(snapped, str(cap_raw), HELPER_CONF, status, SOURCE)
     fill_raw = data.get("fill_scu")
