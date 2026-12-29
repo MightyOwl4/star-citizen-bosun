@@ -46,6 +46,18 @@ mining → refinery → storage → transfer:
   `docker compose run --rm mcp npm run test:run` / `... npm run
   typecheck`. Deploy is owner-run (`wrangler deploy`), README has
   the runbook.
+- `extension/` — the **Bosun extension** (spec 074): an optional
+  Manifest V3 browser extension, sideloaded, that hands a ship's
+  loadout from the web app's ship page to another site in the
+  player's own browser. Always on for Bosun's site (it only says it
+  is installed); every other site is an **integration** with its own
+  switch, off by default — first one: Load in SPViewer. It makes no
+  network request (a test reads the built files). Shares no code with
+  `web/`: the hand-over shape lives in `extension/src/protocol.ts`
+  and is copied in `web/src/lib/handover.ts` / `extension.ts`.
+  Commands (in that dir): `docker compose run --rm extension npm run
+  test:run` / `... npm run typecheck` / `... npm run build[:dev]`.
+  Released as a zip attached to every web release (`RELEASING.md`).
 - `admin/` — LOCAL-ONLY ops/moderation console (Vite + React ui, tiny
   Express+pg api in one container): user search/stats, share-link
   listings, the moderation-runbook actions as buttons. No auth by

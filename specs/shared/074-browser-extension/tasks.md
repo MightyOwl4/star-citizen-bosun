@@ -75,24 +75,35 @@ In order; each ends with its own tests green. `[ ]` open, `[x]` done.
   in SPViewer; two unnamed ships of one hull; a renamed entry; the
   integration off; an old protocol. What does not match between the
   two sites is written down here.
+  - 2026-12-29, the owner: **M80** passed (components, craft levels,
+    jump drive). **MOLE** passed (three lasers, one with three module
+    ports where the stock laser has two, modules, craft levels).
+  - Found on the way and fixed: the settings page's switch fell back
+    off (the background refused its own settings page); the quality
+    badge read 500 on crafted parts (SPViewer shows the mean of the
+    slots, which the entry did not carry).
+  - Still to try: a turret with guns, a second hand-over after
+    changes in SPViewer, two unnamed ships of one hull, a renamed
+    entry.
 
 ## Releasing
 
-- [ ] T17 `release-web.yml`: `extension-build` and
-  `extension-attach` as planned. Tried with the workflow's manual run
-  as far as that goes without a tag; the attach step is first seen
+- [x] T17 `release-web.yml`: `extension-build` and
+  `extension-attach` as planned. The workflow has no manual run, so
+  neither job has run: the build half is the same commands as the
+  `extension` job of `test.yml`; zipping and attaching are first seen
   for real on the release that carries the extension.
-- [ ] T18 `RELEASING.md`: the two files to look for on a web release;
+- [x] T18 `RELEASING.md`: the two files to look for on a web release;
   bumping the extension's version.
 
 ## Docs and the rest
 
-- [ ] T19 `docs-site`: the reference page **The Bosun extension**;
+- [x] T19 `docs-site`: the reference page **The Bosun extension**;
   **Load in SPViewer** on the fleet guide and the ship screen's
   reference page.
-- [ ] T20 `PrivacyPage` paragraph; `changelog.ts` line for the
-  release that first carries it (written at release time).
-- [ ] T21 `CLAUDE.md`, `ARCHITECTURE.md`, `README.md`: the new
+- [ ] T20 `PrivacyPage` paragraph (done); `changelog.ts` line for
+  the release that first carries it (written at release time).
+- [x] T21 `CLAUDE.md`, `ARCHITECTURE.md`, `README.md`: the new
   package.
 
 ## The owner's

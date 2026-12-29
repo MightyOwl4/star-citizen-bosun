@@ -102,6 +102,7 @@ export default defineConfig({
             group('Web app: settings', 'reference/web/settings', true),
             group('Desktop app: settings', 'reference/desktop/settings', true),
             group('Desktop app: windows', 'reference/desktop/windows', true),
+            { label: 'The Bosun extension', slug: 'reference/extension' },
           ],
         },
         group('Privacy and your data', 'privacy'),

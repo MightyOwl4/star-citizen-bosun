@@ -12,7 +12,7 @@ one release.
 
 | | Tag | Ships | Notes come from |
 |---|---|---|---|
-| Web | `web-X.Y.Z` on `main` | `release-web.yml`: prod migrations, then the `release` branch → Vercel prod, then Discord | `web/src/changelog.ts` |
+| Web | `web-X.Y.Z` on `main` | `release-web.yml`: prod migrations, then the `release` branch → Vercel prod, then Discord; and the Bosun extension's zip, attached to the release | `web/src/changelog.ts` |
 | Desktop | `X.Y.Z` on `main` | `release-win.yml`: the installer and the exe → this repository's release, then Discord | `desktop/CHANGELOG.md` |
 
 Tags are created through a GitHub release (never a bare `git tag`
@@ -77,6 +77,10 @@ rule to the tags it follows.
    - Web: `migrate`, `promote` and `announce` green; sc-bosun.space
      serves a new bundle; new migrations are on prod, and the
      anon-execute query of step 3 answers as expected there.
+     `extension-build` and `extension-attach` green; the release has
+     `bosun-extension.zip` and `bosun-extension.zip.sha256` (the site
+     links the zip under its own version, so a web release without
+     it leaves that link dead).
    - Desktop: `build`, `publish` and `announce` green; the release
      has `bosun-setup-X.Y.Z.exe`, `bosun-X.Y.Z.exe` and a `.sha256`
      for each, and is marked "Latest". The installer can be tried
@@ -88,6 +92,18 @@ rule to the tags it follows.
      Claude never approves it, by the API or otherwise.
 9. **Report** what shipped, what was verified and what was not (the
    Discord rendering and a click-through on prod are the owner's).
+
+## The Bosun extension rides on web releases
+
+The extension (`extension/`, spec 074) has no tag and no release of
+its own. Every web release builds it from the tagged commit and
+attaches the zip. Its version is the one in `extension/package.json`:
+bump it by hand, in the commit that changes the extension, and name
+the change in that web release's notes. A sideloaded extension does
+not update itself; when the hand-over changes shape, raise the
+integration's `protocol` (extension) and `SPVIEWER_PROTOCOL` (web)
+together, and the site tells players with an older one to load the
+new zip.
 
 ## Stop and ask
 
