@@ -184,10 +184,12 @@ export function CraftingMaterialsView({
         <EditHoldingsDialog
           title={displayMaterialName(editRow.material.name)}
           holdings={[...liveRow(editRow).entries]
+            // best quality first, then by place (user, 2026-12-29: by
+            // place first scattered the qualities)
             .sort(
               (a, b) =>
-                (locationsByUuid.get(a.locationUuid)?.name ?? '').localeCompare(locationsByUuid.get(b.locationUuid)?.name ?? '') ||
-                (b.quality ?? -1) - (a.quality ?? -1),
+                (b.quality ?? -1) - (a.quality ?? -1) ||
+                (locationsByUuid.get(a.locationUuid)?.name ?? '').localeCompare(locationsByUuid.get(b.locationUuid)?.name ?? ''),
             )
             .map((e) => ({
               id: e.holdingId,

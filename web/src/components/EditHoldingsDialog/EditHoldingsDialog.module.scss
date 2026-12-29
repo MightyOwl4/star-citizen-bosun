@@ -141,6 +141,11 @@
   width: 4.5em;
 }
 
+// the picker's arrow takes a character's room: "1000" was cut to "100"
+select.fieldQ {
+  width: 5.6em;
+}
+
 .unit,
 .q {
   color: var(--text-secondary);

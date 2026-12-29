@@ -178,7 +178,9 @@ export function CommoditiesView({
       {editRow && (
         <EditHoldingsDialog
           title={displayMaterialName(editRow.material.name)}
-          holdings={(rows.find((r) => r.material.uuid === editRow.material.uuid) ?? editRow).entries.map((e) => ({
+          holdings={[...(rows.find((r) => r.material.uuid === editRow.material.uuid) ?? editRow).entries]
+            .sort((a, b) => (b.quality ?? -1) - (a.quality ?? -1) || name(a.locationUuid).localeCompare(name(b.locationUuid)))
+            .map((e) => ({
             id: e.holdingId,
             item: displayMaterialName(editRow.material.name), place: name(e.locationUuid), quantity: e.quantity, quality: e.quality, unit: editRow.unit,
           }))}
