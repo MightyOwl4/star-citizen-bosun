@@ -1,8 +1,9 @@
 /**
  * Box glyphs (042): a holding's boxes drawn at letter height instead
  * of spelled out. The square is the 4 SCU footprint: 1 SCU fills one
- * quadrant (an eighth of an SCU the corner of that quadrant), 2 SCU
- * the bottom two, 4 SCU the whole square; 8 SCU and up
+ * quadrant, 2 SCU the bottom two, 4 SCU the whole square; the
+ * eighth-SCU box is the square with a pick and crystals in it, after
+ * the mark the game paints on that crate (our own drawing); 8 SCU and up
  * are a longer solid box with the size knocked out of it. The display
  * rule (spec 042 §3) is `{box icon} {qty}`: the glyph is followed by
  * the SCU inside the box, except a full 8+ box whose glyph already
@@ -21,6 +22,19 @@ const STROKE = 9;
 /** one box of the given capacity, 1em tall */
 export function BoxGlyph({ capacity }: { capacity: number }) {
   const id = useId();
+  if (capacity < 1) {
+    return (
+      <svg className={styles.glyph} viewBox="0 0 100 100" aria-hidden>
+        <rect x={6} y={6} width={88} height={88} rx={4} fill="none" stroke="currentColor" strokeWidth={STROKE} />
+        <path d="M22 70 L40 38" stroke="currentColor" strokeWidth={8} strokeLinecap="round" fill="none" />
+        <path d="M24 34 Q40 22 54 38" stroke="currentColor" strokeWidth={8} strokeLinecap="round" fill="none" />
+        <path
+          d="M58 84 L55 60 L63 46 L71 60 L68 84 Z M72 84 L74 70 L82 62 L86 72 L82 84 Z M54 84 L52 72 L44 64 L40 74 L44 84 Z"
+          fill="currentColor"
+        />
+      </svg>
+    );
+  }
   if (capacity >= 8) {
     // solid, 1.6em wide, the size cut out of it (theme-safe: no second colour)
     return (
@@ -51,12 +65,7 @@ export function BoxGlyph({ capacity }: { capacity: number }) {
         <>
           <rect x={6} y={6} width={88} height={88} rx={4} fill="none" stroke="currentColor" strokeWidth={STROKE} />
           {capacity >= 2 && <rect x={15} y={52} width={33} height={33} fill="currentColor" />}
-          {capacity < 1 ? (
-            // the eighth-SCU box: half the 1 SCU box on each side
-            <rect x={68} y={68} width={17} height={17} fill="currentColor" />
-          ) : (
-            <rect x={52} y={52} width={33} height={33} fill="currentColor" />
-          )}
+          <rect x={52} y={52} width={33} height={33} fill="currentColor" />
         </>
       )}
     </svg>
