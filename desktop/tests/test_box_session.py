@@ -172,3 +172,73 @@ def test_a_gems_line_says_pieces_not_scu(vocab):
     s = BoxSession(vocab, frame_reader=tiles, grid_reader=lambda im: GRID)
     a = s.add_shot(img(), A, 0.5)
     assert a.status == BOX and a.line == "IRON · q881 · ?? pcs"
+
+
+# ---- 075: one OCR read per shot ---------------------------------------------
+
+
+def _same_scan(vocab, carried: bool):
+    """Five shots over two pages — a whole read, a torn one retaken, a
+    miss, another tile — collected, then read by the final read with or
+    without what the session read."""
+    from bosun.capture.sweep import Sweep
+    from bosun.extract.boxes.pipeline import read_sweep
+    from test_box_pipeline import FakeHelper
+
+    def tiles():
+        return Tiles({
+            A: lambda n: ocr_read(quality=874, fill=0.5),
+            B: lambda n: ocr_read(quality=None) if n == 1 else ocr_read(quality=874),
+            C: lambda n: ocr_read(quality=970),
+        })
+
+    grid_calls = []
+
+    def grid(im):
+        grid_calls.append(1)
+        return list(GRID)
+
+    session_tiles = tiles()
+    s = BoxSession(vocab, frame_reader=session_tiles, grid_reader=grid)
+    s.add_shot(img(), A, 0.4, stop=1)
+    s.add_shot(img(), B, 0.9, stop=2)   # torn
+    s.add_shot(img(), B, 1.3, stop=2)   # retaken, whole
+    s.add_shot(img(), (10, 10), 1.8, stop=3)  # no tooltip
+    s.flip_page()
+    s.add_shot(img(), C, 2.6, stop=4)
+    sw = s.to_sweep()
+    collected = (dict(session_tiles.visits), len(grid_calls))
+    if not carried:
+        sw = Sweep(frames=sw.frames, mode=sw.mode, ended_by=sw.ended_by, duration_s=sw.duration_s)
+    final_tiles = tiles()
+    out = read_sweep(sw, vocab, FakeHelper(vocab), frame_reader=final_tiles, grid_reader=grid)
+    return out, final_tiles, len(grid_calls) - collected[1], s
+
+
+def _comparable(out) -> tuple:
+    ocr = {k: v for k, v in out.ocr.items() if k != "frame_reads"}
+    reads = [{k: v for k, v in e.items() if k != "ocr_ms"} for e in out.ocr["frame_reads"]]
+    return out.screen.to_dict(), ocr, reads, out.helper, sorted(out.crops)
+
+
+def test_the_final_read_takes_the_sessions_reads_and_gives_the_same_review(vocab):
+    with_reads, tiles_a, grids_a, session = _same_scan(vocab, carried=True)
+    without, tiles_b, grids_b, _ = _same_scan(vocab, carried=False)
+    assert _comparable(with_reads) == _comparable(without)
+    assert len(with_reads.screen.boxes) == 3
+    # no shot's tooltip was read a second time…
+    assert tiles_a.visits == {} and with_reads.tooltips_reused == 5
+    assert tiles_b.visits == {A: 1, B: 2, C: 1} and without.tooltips_reused == 0
+    # …and no grid frame the session had read
+    assert grids_a == len(with_reads.grid_frames) - with_reads.grids_reused
+    assert with_reads.grids_reused >= 2 and grids_b == len(without.grid_frames)
+    # the session's own reads are untouched by the final read's merge
+    assert session.shots[0].read.quality.source == "rapidocr"
+    assert with_reads.screen.boxes[0].quality.source == "agreed"
+
+
+def test_each_shot_carries_how_long_its_read_took(vocab):
+    out, _tiles, _grids, session = _same_scan(vocab, carried=True)
+    assert sorted(session.to_sweep().read_ms) == [0, 1, 2, 3, 4]
+    assert all(isinstance(e["ocr_ms"], int) for e in out.ocr["frame_reads"])
+    assert out.tooltip_ms <= out.ocr_ms and out.grid_ms == out.ocr_ms - out.tooltip_ms

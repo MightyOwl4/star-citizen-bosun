@@ -57,6 +57,14 @@ class Sweep:
     #: "release" | "toggle" | "cap" | "stopped"
     ended_by: str = "stopped"
     duration_s: float = 0.0
+    # What a collecting session already read (075): the final read takes
+    # these and reads no shot a second time. None for a sweep nobody read
+    # yet (hold mode, a fixture). By frame index; the values are the
+    # pipeline's own (a TooltipRead or None for "no tooltip"; a frame's
+    # grid words; the milliseconds a shot's read took).
+    tooltip_reads: dict[int, object] | None = None
+    grid_words: dict[int, list] | None = None
+    read_ms: dict[int, int] | None = None
 
 
 SWEEP_INDEX = "frames.json"

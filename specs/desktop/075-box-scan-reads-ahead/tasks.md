@@ -16,14 +16,14 @@ In order. Every task ends with `make test` and `make lint` green in
 
 ## Part 2 — One OCR read per shot, and the timing
 
-- [ ] T5 `Shot` keeps the `TooltipRead`; the session keeps its grid
+- [x] T5 `Shot` keeps the `TooltipRead`; the session keeps its grid
       words by frame; `Sweep` carries both; `to_sweep()` fills them.
-- [ ] T6 `read_sweep` takes carried reads (deep copies) and skips
+- [x] T6 `read_sweep` takes carried reads (deep copies) and skips
       `frame_reader` / `grid_reader` for them.
-- [ ] T7 Equivalence test: same screen and sidecar with and without
+- [x] T7 Equivalence test: same screen and sidecar with and without
       carried reads; no second read (counting fake). Golden and replay
       tests unchanged.
-- [ ] T8 Timing: per-shot `ocr_ms`; the sweep's tooltips / grid /
+- [x] T8 Timing: per-shot `ocr_ms`; the sweep's tooltips / grid /
       helper split; one log line per sweep; evidence sidecar fields.
 - [ ] T9 **Owner's field test**: a scan on the dev build; read the new
       log line together. Decides nothing about Part 3 but gives the

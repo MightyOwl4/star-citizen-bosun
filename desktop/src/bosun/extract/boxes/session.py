@@ -13,6 +13,7 @@ read re-reads the same crops with the helper and the votes.
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -72,6 +73,10 @@ class BoxSession:
     pitch: float | None = None
     page: int = 1
     _grid_frames: dict[int, list] = field(default_factory=dict)  # page → [(words, exclude)]
+    # what was read, by frame index, for the final read to take (075)
+    _tooltip_reads: dict[int, object] = field(default_factory=dict)
+    _grid_words: dict[int, list] = field(default_factory=dict)
+    _read_ms: dict[int, int] = field(default_factory=dict)
 
     @property
     def cells_by_page(self) -> dict[int, list[tuple[float, float]]]:
@@ -97,10 +102,13 @@ class BoxSession:
         it); without one each shot is its own stop."""
         frame = SweepFrame(img, cursor_xy, t, page=self.page)
         self.frames.append(frame)
-        tr = self.frame_reader(img, cursor_xy, self.vocab, self.scale)
-        if len(self._grid_frames.get(self.page, ())) < GRID_READS:
-            self._read_grid(img, [tr.quad] if tr is not None else [])
         index = len(self.shots)
+        t0 = time.perf_counter()
+        tr = self.frame_reader(img, cursor_xy, self.vocab, self.scale)
+        self._read_ms[index] = int((time.perf_counter() - t0) * 1000)
+        self._tooltip_reads[index] = tr
+        if len(self._grid_frames.get(self.page, ())) < GRID_READS:
+            self._read_grid(img, [tr.quad] if tr is not None else [], index)
         stop = stop if stop is not None else index + 1
         if tr is None:
             shot = Shot(index, frame, NONE, "no tooltip — hover a tile and hold still", stop=stop)
@@ -129,11 +137,13 @@ class BoxSession:
         self.shots.append(shot)
         return shot
 
-    def _read_grid(self, img: np.ndarray, exclude: list) -> None:
+    def _read_grid(self, img: np.ndarray, exclude: list, index: int | None = None) -> None:
         """One more whole-frame read of this page's grid; the page's tiles
         are the union of its reads (a label under the tooltip in one shot
         shows in the next; a chip misread upward in one cannot inflate)."""
         words = self.grid_reader(img)
+        if index is not None:
+            self._grid_words[index] = words
         reads = self._grid_frames.setdefault(self.page, [])
         reads.append((words, list(exclude)))
         all_words = [w for ws, _ex in reads for w in ws]
@@ -228,7 +238,8 @@ class BoxSession:
         feed the grid read)."""
         duration = self.frames[-1].t if self.frames else 0.0
         return Sweep(frames=list(self.frames), mode="dwell", ended_by="done",
-                     duration_s=duration)
+                     duration_s=duration, tooltip_reads=dict(self._tooltip_reads),
+                     grid_words=dict(self._grid_words), read_ms=dict(self._read_ms))
 
     def evidence(self) -> tuple[np.ndarray | None, dict[int, np.ndarray], dict]:
         """What to keep when a session ends with no box: the first frame

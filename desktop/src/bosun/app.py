@@ -705,6 +705,14 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
             try:
                 outcome = read_sweep(sweep, vocab, box_helper, remembered=remembered,
                                      helper_timeout_s=config.helper.timeout_s)
+                # how long the final read took and what it did not have to
+                # read again (075; numbers only, no content)
+                log.info("sweep read: %d shots · ocr %.1f s (tooltips %.1f s, %d of %d "
+                         "reused · grid %.1f s, %d of %d reused) · helper %.1f s",
+                         outcome.frames, outcome.ocr_ms / 1000, outcome.tooltip_ms / 1000,
+                         outcome.tooltips_reused, outcome.frames, outcome.grid_ms / 1000,
+                         outcome.grids_reused, len(outcome.grid_frames),
+                         outcome.helper_ms / 1000)
                 if sweep.frames:
                     frame = sweep.frames[max(0, outcome.sharpest_index)].img
                     capture_path = retain_image(frame, "sweep", keep=config.captures_keep,

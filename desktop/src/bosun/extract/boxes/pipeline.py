@@ -108,6 +108,12 @@ class SweepOutcome:
     report: MergeReport | None = None
     ocr_ms: int = 0
     helper_ms: int = 0
+    #: the OCR's time split (075): the shots' tooltips and the grid's
+    #: whole frames, and how many of each came read from the session
+    tooltip_ms: int = 0
+    grid_ms: int = 0
+    tooltips_reused: int = 0
+    grids_reused: int = 0
     helper_error: str = ""
     helper_tag: str = ""
     engaged: bool = False
@@ -239,9 +245,22 @@ def read_sweep(
             into[i] = fr.img[y0:y1, x0:x1]
             entry["window"] = [x0, y0, x1, y1]
 
+    # a shot the collecting session already read is not read again (075):
+    # a copy of that read, since the vote and the merge write into it
+    carried = sweep.tooltip_reads or {}
+    carried_ms = sweep.read_ms or {}
+    tooltips_reused = 0
     for i, fr in enumerate(frames):
-        tr = frame_reader(fr.img, fr.cursor_xy, vocab, scale)
         entry = {"frame": i, "page": fr.page, "cursor": list(fr.cursor_xy), "t": round(fr.t, 3)}
+        if i in carried:
+            tr = copy.deepcopy(carried[i])
+            tooltips_reused += 1
+            if i in carried_ms:
+                entry["ocr_ms"] = carried_ms[i]
+        else:
+            t_read = time.perf_counter()
+            tr = frame_reader(fr.img, fr.cursor_xy, vocab, scale)
+            entry["ocr_ms"] = int((time.perf_counter() - t_read) * 1000)
         if tr is None:
             window_of(i, fr, misses, entry)
             entry["found"] = False
@@ -264,6 +283,7 @@ def read_sweep(
                      empty=r.empty)
         frame_log.append(entry)
     crops = {tr.frame_index: tr.crop for tr in reads}
+    tooltip_ms = int((time.perf_counter() - t0) * 1000)
 
     # the grid, per page (042 T15): labels and chips off three frames of
     # each page (its sharpest, first and last), counts by max within a
@@ -277,7 +297,10 @@ def read_sweep(
     for p, idx in by_page.items():
         sharp_by_page[p] = idx[sharpest([frames[i].img for i in idx])]
         grid_frames |= {sharp_by_page[p], idx[0], idx[-1]}
-    grid_words = {i: grid_reader(frames[i].img) for i in sorted(grid_frames)}
+    carried_grid = sweep.grid_words or {}
+    grid_words = {i: (copy.deepcopy(carried_grid[i]) if i in carried_grid
+                      else grid_reader(frames[i].img)) for i in sorted(grid_frames)}
+    grids_reused = sum(1 for i in grid_frames if i in carried_grid)
     all_words = [w for ws in grid_words.values() for w in ws]
     width = frames[0].img.shape[1]
     fallback = PITCH_AT_5120 * (scale or width / REFERENCE_WIDTH)
@@ -352,7 +375,9 @@ def read_sweep(
     outcome = SweepOutcome(
         screen=BoxScreen(None, "none", []),
         ocr=_ocr_sidecar(voted, len(frames), len(reads), si, frames[si].cursor_xy, pitch, tiles),
-        ocr_ms=ocr_ms, frames=len(frames), tooltips=len(reads), sharpest_index=si,
+        ocr_ms=ocr_ms, tooltip_ms=tooltip_ms, grid_ms=max(0, ocr_ms - tooltip_ms),
+        tooltips_reused=tooltips_reused, grids_reused=grids_reused,
+        frames=len(frames), tooltips=len(reads), sharpest_index=si,
         crops={r.frame_index: crops[r.frame_index] for r in voted if r.frame_index in crops},
         misses=misses, torn=torn, grid_frames=sorted(grid_frames),
     )
