@@ -161,6 +161,11 @@ class SweepOutcome:
         return " · ".join(parts)
 
 
+# how far right a torn finder quad is widened for a second read: the
+# panel was seen to run ~80 px (of 5120) past the scrollbar that cut it
+WIDEN_RIGHT = 140
+
+
 def read_frame(frame: np.ndarray, cursor_xy: tuple[int, int], vocab: Vocab,
                scale: float | None = None) -> TooltipRead | None:
     """Find, crop and OCR the tooltip beside the cursor, or None. When
@@ -168,7 +173,11 @@ def read_frame(frame: np.ndarray, cursor_xy: tuple[int, int], vocab: Vocab,
     material, quality or fill missing), the panel is read where the
     cursor says it must be (`guess_tooltip`) and that read stands if
     it is whole; a torn finder read stays, a torn guess is nothing (the
-    guess exists for any cursor — only a whole box proves a tooltip)."""
+    guess exists for any cursor — only a whole box proves a tooltip).
+    Between the two, a finder quad that reads torn is tried once more
+    with its right edge moved out: in the rightmost column the panel
+    lies over the kiosk's scrollbar, whose bright line ends the border
+    runs early and leaves the fill chip outside the quad."""
     quad = find_tooltip(frame, cursor_xy, scale)
     found = None
     if quad is not None:
@@ -176,6 +185,15 @@ def read_frame(frame: np.ndarray, cursor_xy: tuple[int, int], vocab: Vocab,
         found = TooltipRead(-1, quad, crop, read_tooltip(crop, vocab))
         if found.read.whole():
             return found
+        s = scale if scale is not None else frame.shape[1] / REFERENCE_WIDTH
+        (x0, y0), (x1, _), (_, y1), _ = quad
+        wx1 = min(frame.shape[1], x1 + int(WIDEN_RIGHT * s))
+        if wx1 > x1:
+            wide = ((x0, y0), (wx1, y0), (wx1, y1), (x0, y1))
+            crop = crop_tooltip(frame, wide)
+            read = read_tooltip(crop, vocab)
+            if read.whole():
+                return TooltipRead(-1, wide, crop, read)
     guess = guess_tooltip(frame, cursor_xy, scale)
     if guess is not None:
         crop = crop_tooltip(frame, guess)

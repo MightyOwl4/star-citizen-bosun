@@ -155,8 +155,12 @@ def _rapidocr():
                     intra_op_num_threads=ocr_threads(), inter_op_num_threads=1)
 
 
-def run_rapidocr(img_bgr: np.ndarray) -> list[WordBox]:
-    result, _elapse = _rapidocr()(img_bgr)
+def run_rapidocr(img_bgr: np.ndarray, upright: bool = False) -> list[WordBox]:
+    """`upright` says the text is known to stand the right way up: the
+    direction classifier is skipped, so it cannot turn a short word over
+    (field, 2026-12-29: a quality chip `681` came back as `189`, the
+    stack chip `X1` as `LX`)."""
+    result, _elapse = _rapidocr()(img_bgr, use_cls=not upright)
     words: list[WordBox] = []
     for entry in result or []:
         box, text, score = entry
