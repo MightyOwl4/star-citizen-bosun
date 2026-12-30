@@ -41,11 +41,13 @@ Dependency notes: `opencv-python-headless` on purpose (no cv2 GUI — PyQt6
 owns all windows); `pynput` for global hotkeys (swap for `keyboard` if
 elevation issues appear). OCR load is capped (RESEARCH.md §Decisions):
 rapidocr's onnxruntime sessions run on 2 threads (`BOSUN_OCR_THREADS`
-overrides), and tesseract is a child process started at below-normal
-priority with `OMP_THREAD_LIMIT=1`. The in-process rapidocr worker
-itself still runs at normal priority — lowering a Python thread that
-shares the GIL with the keyboard hook can stall key delivery; moving
-OCR to its own below-normal process is the open follow-up.
+overrides), and tesseract is a child process with `OMP_THREAD_LIMIT=1`.
+Priority is the player's setting (**OCR priority**, `ocr.priority` in
+the config: low, normal — the default — or high): for as long as a
+read runs the whole Bosun process moves to below or above normal and
+goes back after, and the tesseract child starts at the same level.
+The whole process, not the worker thread: a lone low thread that
+shares the GIL with the keyboard hook can stall key delivery.
 
 ## If it does not start, or misbehaves: `~/.bosun/bosun.log`
 
@@ -217,8 +219,8 @@ website (Settings → Logbook).
 `tesseract` is looked for on the PATH and then in
 `C:\Program Files\Tesseract-OCR` (the UB Mannheim installer and
 `winget install UB-Mannheim.TesseractOCR` both put it there and
-neither edits PATH). It is always started by its full path, at
-below-normal priority and on one thread; the folder Bosun runs from,
+neither edits PATH). It is always started by its full path, on one
+thread and at the priority set in Settings; the folder Bosun runs from,
 the folder of `bosun.exe` and relative PATH entries are never searched,
 so a `tesseract.exe` dropped beside the app is not run.
 The window's `extractor:` line, the tray menu and the startup log say
@@ -415,7 +417,7 @@ every cell editable, amber when a reader was unsure, red when it
 cannot be pushed. Below them, **the qualities of the scanned ores
 the ledger holds at that location that the scan did not see** — a
 ghost, a box moved on — each ticked: ticked rows are deleted on
-Confirm, and *Delete inventory not in the scan* is on by default.
+Confirm, and *Delete inventory not in the scan* is off until you tick it.
 Only the scanned ores qualify: a scan of iron says something about
 iron there and nothing about the rest (a kiosk filtered to one ore
 hides the others). **Confirm REPLACES exactly the scanned pairs at

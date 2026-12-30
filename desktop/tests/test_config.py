@@ -141,6 +141,17 @@ def test_sweep_settings_default_and_read_from_the_sweep_block(tmp_path):
     assert load_config(path).sweep_mode == "snap"
 
 
+def test_ocr_priority_defaults_to_normal_and_reads_from_the_ocr_block(tmp_path):
+    path = tmp_path / "config.json"
+    _write(path, [])
+    assert load_config(path).ocr_priority == "normal"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    for written, held in (("high", "high"), ("low", "low"), ("realtime", "normal"), (3, "normal")):
+        data["ocr"] = {"priority": written}
+        path.write_text(json.dumps(data), encoding="utf-8")
+        assert load_config(path).ocr_priority == held
+
+
 def test_server_defaults_env_over_file_over_build(tmp_path, monkeypatch):
     """A release build carries the catalog URL + anon key; config.json
     overrides it, the environment overrides both. A fresh machine with

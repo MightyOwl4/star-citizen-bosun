@@ -35,6 +35,7 @@ def show_settings_dialog(parent=None, path: Path | None = None, logbook=None) ->
 
     from bosun.capture.dwell import VK
     from bosun.config import (
+        OCR_PRIORITIES,
         SWEEP_MODES,
         config_path,
         env_overrides,
@@ -177,6 +178,21 @@ def show_settings_dialog(parent=None, path: Path | None = None, logbook=None) ->
     choice(form, "Snapshot key", ("sweep", "snap_key"), keys)
     choice(form, "Page key", ("sweep", "page_key"), keys,
            tip="press it after scrolling the warehouse: the collection turns a page")
+
+    # ---- reading ---------------------------------------------------------
+    form = group("Reading")
+    priority_words = {
+        "low": "low — the game goes first",
+        "normal": "normal",
+        "high": "high — the read goes first",
+    }
+    choice(form, "OCR priority", ("ocr", "priority"),
+           [(priority_words[p], p) for p in OCR_PRIORITIES],
+           tip="how a read stands against everything else running, the game included")
+    form.addRow(hint(
+        "Only while a screenshot is being read. High gets the result sooner and can cost "
+        "the game a few frames meanwhile; low spares the game, and a read under load "
+        "takes longer and hotkeys may answer late."))
 
     # ---- captures --------------------------------------------------------
     form = group("Captures")

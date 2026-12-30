@@ -24,6 +24,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.3.1',
+    date: '2026-12-30',
+    sections: [
+      {
+        items: [
+          'Nothing changes on the site itself. The documentation gains a page for the desktop app’s new option, OCR priority (desktop 1.0.3), and the Settings window page lists it.',
+          'Game data: the scheduled sync no longer gives up when its source answers a page with nothing for a moment; it asks again. One run on 30 December failed that way. No data was lost or changed.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.3.0',
     date: '2026-12-29',
     title: 'Load in SPViewer',

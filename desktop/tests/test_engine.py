@@ -89,11 +89,68 @@ def test_tesseract_is_started_by_full_path_low_and_on_one_thread(monkeypatch, tm
     assert kwargs["cwd"] == str(exe.parent)
     assert kwargs["env"]["OMP_THREAD_LIMIT"] == "1"  # F-38: capped threads
     assert kwargs["timeout"] == engine.TESSERACT_TIMEOUT_S
-    # F-38: below-normal priority (and no console window) where Windows is
+    # no console window where Windows is, and the priority the player set
+    monkeypatch.setattr(engine, "_priority", "low")
     flags = engine._background_spawn(windows=True)["creationflags"]
     assert flags & engine.BELOW_NORMAL_PRIORITY_CLASS and flags & engine.CREATE_NO_WINDOW
     assert engine.BELOW_NORMAL_PRIORITY_CLASS == 0x4000
     assert "creationflags" not in engine._background_spawn(windows=False)
+
+
+def test_tesseract_starts_at_the_priority_the_player_set(monkeypatch):
+    for name, cls in (("low", 0x4000), ("normal", 0x20), ("high", 0x8000)):
+        monkeypatch.setattr(engine, "_priority", name)
+        flags = engine._background_spawn(windows=True)["creationflags"]
+        assert flags == cls | engine.CREATE_NO_WINDOW
+
+
+def test_an_unknown_priority_is_normal(monkeypatch):
+    monkeypatch.setattr(engine, "_priority", "high")
+    assert engine.set_priority("realtime") == "normal"
+    assert engine.set_priority("high") == "high"
+    engine.set_priority("normal")
+
+
+def test_a_read_moves_the_process_and_puts_it_back(monkeypatch):
+    moves = []
+    monkeypatch.setattr(engine, "_set_process_class", moves.append)
+    monkeypatch.setattr(engine, "_priority", "high")
+    with engine.read_burst():
+        with engine.read_burst():  # a second read overlapping the first
+            assert moves == [engine.ABOVE_NORMAL_PRIORITY_CLASS]
+        assert moves == [engine.ABOVE_NORMAL_PRIORITY_CLASS]  # the first still runs
+    assert moves == [engine.ABOVE_NORMAL_PRIORITY_CLASS, engine.NORMAL_PRIORITY_CLASS]
+
+    moves.clear()
+    monkeypatch.setattr(engine, "_priority", "low")
+    try:
+        with engine.read_burst():
+            raise RuntimeError("the read failed")
+    except RuntimeError:
+        pass
+    assert moves == [engine.BELOW_NORMAL_PRIORITY_CLASS, engine.NORMAL_PRIORITY_CLASS]
+
+    moves.clear()
+    monkeypatch.setattr(engine, "_priority", "normal")
+    with engine.read_burst():
+        pass
+    assert moves == []  # normal: nothing is touched at all
+
+
+def test_rapidocr_reads_inside_the_burst(monkeypatch):
+    moves = []
+    monkeypatch.setattr(engine, "_set_process_class", moves.append)
+    monkeypatch.setattr(engine, "_priority", "high")
+    seen = []
+
+    def fake(img, use_cls=True):
+        seen.append(list(moves))
+        return [], None
+
+    monkeypatch.setattr(engine, "_rapidocr", lambda: fake)
+    assert engine.run_rapidocr(np.zeros((4, 4, 3), dtype=np.uint8)) == []
+    assert seen == [[engine.ABOVE_NORMAL_PRIORITY_CLASS]]
+    assert moves[-1] == engine.NORMAL_PRIORITY_CLASS
 
 
 def test_without_a_resolved_tesseract_nothing_is_started(monkeypatch, tmp_path):

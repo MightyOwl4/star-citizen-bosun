@@ -6,6 +6,8 @@ import logging
 import os
 import subprocess
 import sys
+import threading
+from contextlib import contextmanager
 from functools import lru_cache
 from pathlib import Path
 
@@ -25,7 +27,71 @@ TESSERACT_THREADS = 1
 TESSERACT_TIMEOUT_S = 20.0  # a read that hangs is given up, with tesseract, for the session
 # Win32 process creation flags (subprocess names them on Windows only)
 BELOW_NORMAL_PRIORITY_CLASS = 0x00004000
+NORMAL_PRIORITY_CLASS = 0x00000020
+ABOVE_NORMAL_PRIORITY_CLASS = 0x00008000
 CREATE_NO_WINDOW = 0x08000000
+
+# The player's setting "OCR priority" (config `ocr.priority`): how a read
+# stands against everything else on the machine, the game included.
+# "high" is above normal, not Windows' own "high" class — that one can
+# starve the mouse and keyboard, and above normal already goes first
+# against a game running at normal.
+PRIORITY_CLASS = {
+    "low": BELOW_NORMAL_PRIORITY_CLASS,
+    "normal": NORMAL_PRIORITY_CLASS,
+    "high": ABOVE_NORMAL_PRIORITY_CLASS,
+}
+_priority = "normal"
+_burst_lock = threading.Lock()
+_bursts = 0
+
+
+def set_priority(name: str) -> str:
+    """Take the setting (an unknown word is "normal"); returns what holds."""
+    global _priority
+    _priority = name if name in PRIORITY_CLASS else "normal"
+    return _priority
+
+
+def _set_process_class(cls: int) -> None:
+    """Bosun's own priority class. Windows only; a refusal is not an error —
+    the read then runs as it always did."""
+    if os.name != "nt":
+        return
+    try:
+        import ctypes
+
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.GetCurrentProcess.restype = ctypes.c_void_p
+        k32.SetPriorityClass.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+        k32.SetPriorityClass(k32.GetCurrentProcess(), cls)
+    except (OSError, AttributeError):
+        pass
+
+
+@contextmanager
+def read_burst():
+    """The priority setting, for as long as a read runs and no longer: the
+    whole process moves (onnxruntime's threads are not ours to move one by
+    one, and a lone low thread holding the interpreter lock would stall
+    the keyboard hook), and goes back to normal when the last read that
+    is running ends. Two reads may overlap — a refinery read and a box."""
+    global _bursts
+    cls = PRIORITY_CLASS[_priority]
+    if cls == NORMAL_PRIORITY_CLASS:
+        yield
+        return
+    with _burst_lock:
+        _bursts += 1
+        if _bursts == 1:
+            _set_process_class(cls)
+    try:
+        yield
+    finally:
+        with _burst_lock:
+            _bursts -= 1
+            if _bursts == 0:
+                _set_process_class(NORMAL_PRIORITY_CLASS)
 
 
 def _norm(folder: str) -> str:
@@ -89,10 +155,10 @@ def tesseract_path() -> str | None:
 
 def _background_spawn(windows: bool) -> dict:
     """How the tesseract child is started: one thread, and on Windows at
-    below-normal priority without a console window."""
+    the priority the player set, without a console window."""
     kwargs: dict = {"env": {**os.environ, "OMP_THREAD_LIMIT": str(TESSERACT_THREADS)}}
     if windows:
-        kwargs["creationflags"] = BELOW_NORMAL_PRIORITY_CLASS | CREATE_NO_WINDOW
+        kwargs["creationflags"] = PRIORITY_CLASS[_priority] | CREATE_NO_WINDOW
     return kwargs
 
 
@@ -155,8 +221,13 @@ def _rapidocr():
                     intra_op_num_threads=ocr_threads(), inter_op_num_threads=1)
 
 
-def run_rapidocr(img_bgr: np.ndarray) -> list[WordBox]:
-    result, _elapse = _rapidocr()(img_bgr)
+def run_rapidocr(img_bgr: np.ndarray, upright: bool = False) -> list[WordBox]:
+    """`upright` says the text is known to stand the right way up: the
+    direction classifier is skipped, so it cannot turn a short word over
+    (field, 2026-12-29: a quality chip `681` came back as `189`, the
+    stack chip `X1` as `LX`)."""
+    with read_burst():
+        result, _elapse = _rapidocr()(img_bgr, use_cls=not upright)
     words: list[WordBox] = []
     for entry in result or []:
         box, text, score = entry

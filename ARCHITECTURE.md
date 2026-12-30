@@ -137,7 +137,8 @@ lives here and changes only via a `specs/shared/` feature.
    modification. No input automation.
 2. Capture is externally triggered by explicit user action (hotkey), not
    continuous.
-3. OCR: CPU-only, short bursts, capped threads, below-normal priority,
+3. OCR: CPU-only, short bursts, capped threads, at the priority the
+   player sets (low, normal or high; normal unless changed),
    model weights in system RAM (GPU/VRAM are the game's).
 4. Overlay is a separate topmost window; game runs Borderless/Windowed.
 

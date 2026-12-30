@@ -99,6 +99,7 @@ def test_problems_are_said_in_words():
         (None, "hotkey"): "<ctrl>+<alt>+",
         ("sweep", "hotkey"): "",
         ("sweep", "mode"): "burst",
+        ("ocr", "priority"): "realtime",
         ("sweep", "snap_key"): "enter",
         ("helper", "base_url"): "127.0.0.1:11434",
         ("helper", "model"): " ",
@@ -106,8 +107,9 @@ def test_problems_are_said_in_words():
         ("captures", "keep"): -1,
     }
     text = "\n".join(settings_problems(bad))
-    for needle in ("refinery hotkey", "box-scan chord", "scan mode", "snapshot key: enter",
-                   "http://", "model name is empty", "helper timeout", "captures kept"):
+    for needle in ("refinery hotkey", "box-scan chord", "scan mode", "OCR priority",
+                   "snapshot key: enter", "http://", "model name is empty", "helper timeout",
+                   "captures kept"):
         assert needle in text
 
 

@@ -278,7 +278,7 @@ def find_tooltip(frame: np.ndarray, cursor_xy: tuple[int, int],
 
     min_w, max_w = 220 * s, 1400 * s
     min_h, max_h = 50 * s, 450 * s
-    best: tuple[float, float, Box] | None = None
+    best: tuple[int, float, float, Box] | None = None
     for tx, ty, tw, th in hruns:
         if not (min_w <= tw <= max_w):
             continue
@@ -330,12 +330,18 @@ def find_tooltip(frame: np.ndarray, cursor_xy: tuple[int, int],
                 continue
             dx, dy = x0 + wx0 - cx, y0 + wy0 - cy
             off = abs(dx - CORNER_EXPECTED * s) + abs(dy - CORNER_EXPECTED * s)
-            cand = (-score, off, b)
-            if best is None or cand[:2] < best[:2]:
+            # a panel whose top edge is where the cursor puts it goes before
+            # any other, whatever the scores: the hovered tile's highlight
+            # frame, closed underneath by the tooltip's own top edge, is a
+            # brighter and more complete rectangle than the tooltip (field,
+            # 2026-12-29, Pyro kiosks: the rightmost column took 4-6 tries)
+            placed = 0 if abs(dy - CORNER_EXPECTED * s) <= TIP_SLACK * s else 1
+            cand = (placed, -score, off, b)
+            if best is None or cand[:3] < best[:3]:
                 best = cand
     if best is None:
         return None
-    b = best[2]
+    b = best[3]
     return Box(b.x0 + wx0, b.y0 + wy0, b.x1 + wx0, b.y1 + wy0).quad
 
 
@@ -361,7 +367,8 @@ def _enhance(img: np.ndarray) -> np.ndarray:
 def ocr_tooltip(crop: np.ndarray, zoom: float = CROP_ZOOM) -> list[WordBox]:
     """OCR words of a tooltip crop, in CROP pixel coordinates."""
     work = cv2.resize(_enhance(crop), None, fx=zoom, fy=zoom, interpolation=cv2.INTER_CUBIC)
-    words = engine.run_rapidocr(work)
+    # a tooltip is screen-space UI, never turned: no direction guess
+    words = engine.run_rapidocr(work, upright=True)
     out = []
     for w in words:
         quad: Quad = tuple((p[0] / zoom, p[1] / zoom) for p in w.quad)  # type: ignore[assignment]
@@ -395,12 +402,15 @@ def _conf(line: list[WordBox]) -> float:
 
 _O_IN_NUMBER = re.compile(r"(?<=[\d.,])[Oo]|[Oo](?=[.,]\d)")
 _I_IN_NUMBER = re.compile(r"(?<=[\d.,])[Il|]|[Il|](?=[.,]\d)")
+# a full 1 SCU box's lone `1` read as a letter: `I SCU`, `ISCU`, `LSCU`
+_I_BEFORE_SCU = re.compile(r"(?<![A-Za-z\d.,])[IlL|]\s*(?=" + SCU + r"\b)")
 
 
 def _numfix(text: str) -> str:
     """OCR lookalikes next to digits: `1.0OSCU` → `1.00SCU`, `O.624` →
-    `0.624`, `1.I` → `1.1` (field, 2026-11-14: a capacity lost to one O)."""
-    return _I_IN_NUMBER.sub("1", _O_IN_NUMBER.sub("0", text))
+    `0.624`, `1.I` → `1.1` (field, 2026-11-14: a capacity lost to one O);
+    `I SCU` → `1 SCU` (field, 2026-12-29)."""
+    return _I_BEFORE_SCU.sub("1 ", _I_IN_NUMBER.sub("1", _O_IN_NUMBER.sub("0", text)))
 
 
 def parse_tooltip(words: list[WordBox], vocab: Vocab) -> BoxRead:

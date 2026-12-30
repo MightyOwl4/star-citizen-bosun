@@ -324,3 +324,76 @@ def test_parse_an_eighth_scu_box_is_a_box_not_a_piece(vocab):
     words[1] = word("Capacity: 500.00mSCU", 20, 40, 160, 14)
     odd = parse_tooltip(words, vocab)
     assert odd.capacity.value is None and odd.capacity.status is FieldStatus.UNMATCHED
+
+
+# ---- the rightmost column (field, 2026-12-29, Pyro kiosks) -------------------
+
+def test_find_tooltip_prefers_the_panel_under_the_cursor_to_the_tile_frame():
+    """In the rightmost column the panel is pushed left over the hovered
+    tile: the tile's bright highlight frame, closed underneath by the
+    panel's own top edge, is a better rectangle than the panel. The one
+    whose top edge is where the cursor puts it is the tooltip."""
+    rng = np.random.default_rng(0)
+    noise = rng.integers(-12, 12, (1080, 2560, 1))
+    frame = np.clip(np.full((1080, 2560, 3), (30, 45, 70)) + noise, 0, 255).astype(np.uint8)
+    cv2.rectangle(frame, (1180, 400), (1525, 620), (215, 225, 215), 2)  # the hovered tile
+    x0, y0, x1, y1 = 1090, 500, 1600, 640  # the panel, pushed left
+    cv2.rectangle(frame, (x0, y0), (x1, y1), (28, 26, 24), -1)
+    cv2.rectangle(frame, (x0, y0), (x1, y1), (150, 160, 150), 1)
+    # its far end lies over the kiosk's frame, where the border is lost
+    cv2.line(frame, (x1, y0 + 8), (x1, y1 - 8), (28, 26, 24), 3)
+    cv2.line(frame, (x1 - 60, y1), (x1, y1), (28, 26, 24), 3)
+    _put(frame, "Stileron", (x0 + 10, y0 + 30), 0.6, (210, 210, 210), 1)
+    quad = find_tooltip(frame, (1270, 489))
+    assert quad is not None
+    ys = [p[1] for p in quad]
+    assert abs(min(ys) - 500) <= 4 and abs(max(ys) - 640) <= 4
+    assert abs(min(p[0] for p in quad) - 1090) <= 4
+
+
+def test_parse_a_full_box_whose_one_reads_as_a_letter(vocab):
+    for fill in ("I SCU", "ISCU", "LSCU", "l SCU"):
+        r = parse_tooltip(_tooltip_words(fill=fill), vocab)
+        assert r.fill.value == 1.0, fill
+        assert r.quality.value == 970, fill
+
+
+def test_a_torn_finder_read_is_tried_again_wider(vocab, monkeypatch):
+    """The scrollbar ends the border runs early and the fill chip is left
+    outside the quad: one more read with the right edge moved out."""
+    from bosun.extract.boxes import pipeline
+
+    narrow = ((100, 100), (300, 100), (300, 170), (100, 170))
+    monkeypatch.setattr(pipeline, "find_tooltip", lambda *a, **k: narrow)
+    monkeypatch.setattr(pipeline, "guess_tooltip", lambda *a, **k: None)
+    whole = parse_tooltip(_tooltip_words(), vocab)
+    torn = parse_tooltip(_tooltip_words(fill="--"), vocab)
+    assert whole.whole() and not torn.whole()
+    monkeypatch.setattr(pipeline, "read_tooltip",
+                        lambda crop, v: whole if crop.shape[1] > 260 else torn)
+    frame = np.zeros((400, 5120, 3), np.uint8)
+    tr = pipeline.read_frame(frame, (90, 90), vocab)
+    assert tr is not None and tr.read.whole()
+    assert max(p[0] for p in tr.quad) == 300 + pipeline.WIDEN_RIGHT
+    # a quad that reads whole is left as the finder drew it
+    monkeypatch.setattr(pipeline, "read_tooltip", lambda crop, v: whole)
+    assert pipeline.read_frame(frame, (90, 90), vocab).quad == narrow
+
+
+def test_a_tooltip_is_read_without_the_direction_guess(monkeypatch):
+    """The direction classifier turned short words over (`681` → `189`)."""
+    from bosun.extract.boxes import tooltip
+    from bosun.extract.local_ocr import engine
+
+    seen = {}
+
+    def fake(img, **kw):
+        seen.update(kw)
+        return [], None
+
+    monkeypatch.setattr(engine, "_rapidocr", lambda: fake)
+    tooltip.ocr_tooltip(np.zeros((60, 200, 3), np.uint8))
+    assert seen == {"use_cls": False}
+    seen.clear()
+    engine.run_rapidocr(np.zeros((60, 200, 3), np.uint8))
+    assert seen == {"use_cls": True}
