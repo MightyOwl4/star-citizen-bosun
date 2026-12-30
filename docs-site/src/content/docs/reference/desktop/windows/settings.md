@@ -15,7 +15,7 @@ The Settings window, titled "Bosun settings", holds the options of the desktop a
 
 ![The Bosun settings window: Startup, Vision helper, Hotkeys & box scan and Captures on the left, Logbook on the right](../../../../../assets/screenshots/desktop-settings.png)
 
-The window has two columns. On the left are four groups, on the right the logbook and the event overlay.
+The window has two columns. On the left are five groups, on the right the logbook and the event overlay.
 
 **Startup**
 
@@ -35,6 +35,10 @@ The window has two columns. On the left are four groups, on the right the logboo
 - [Scan mode](/reference/desktop/settings/scan-mode/)
 - [Snapshot key](/reference/desktop/settings/snapshot-key/)
 - [Page key](/reference/desktop/settings/page-key/)
+
+**Reading**
+
+- [OCR priority](/reference/desktop/settings/ocr-priority/)
 
 **Captures**
 

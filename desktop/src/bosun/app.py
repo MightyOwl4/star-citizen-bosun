@@ -49,7 +49,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     from bosun.extract.boxes.session import BOX, NONE, BoxSession
     from bosun.extract.helper.health import HelperState, HelperStatus, start_helper
     from bosun.extract.helper.pipeline import read_capture
-    from bosun.extract.local_ocr.engine import extractor_status, tesseract_path
+    from bosun.extract.local_ocr.engine import extractor_status, set_priority, tesseract_path
     from bosun.failure import failure_text
     from bosun.ledger.captures import (
         default_captures_dir,
@@ -98,6 +98,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
              config.extractor, config.hotkey, config.sweep_hotkey, config.sweep_mode,
              "on" if config.helper.enabled else "off")
     log.info("tesseract %s", tesseract_path() or "not found (PATH and the default folder)")
+    log.info("ocr priority %s", set_priority(config.ocr_priority))
     if config.supabase_url and bosun_server.problem(config.supabase_url):
         # F-39: an edited config.json (or environment) must not be able to
         # point the app, and with it the sign-in, at a plain-http server

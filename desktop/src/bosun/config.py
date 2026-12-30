@@ -105,6 +105,9 @@ class Config:
     # a collecting session with no shot for this long ends by itself
     # (F-37: a forgotten one grabbed on every tap of the snapshot key); 0 = never
     sweep_idle_s: float = 300.0
+    # how a read stands against the rest of the machine, the game included
+    # (`"ocr": {"priority": …}`): low | normal | high, for the read only
+    ocr_priority: str = "normal"
     providers: tuple[Provider, ...] = field(default_factory=tuple)
     helper: Helper = field(default_factory=Helper)
     startup: Startup = field(default_factory=Startup)
@@ -186,6 +189,7 @@ def load_config(path: Path | None = None) -> Config:
     )
     captures = data.get("captures", {}) or {}
     sweep = data.get("sweep", {}) or {}
+    ocr = data.get("ocr", {}) or {}
     st = data.get("startup", {}) or {}
     startup = Startup(command=str(st.get("command") or "").strip(),
                       wait_s=max(1.0, float(st.get("wait_s", Startup.wait_s))))
@@ -224,6 +228,8 @@ def load_config(path: Path | None = None) -> Config:
         page_key=((str(sweep["page_key"]).lower() or None) if sweep.get("page_key") else None)
         if "page_key" in sweep else Config.page_key,
         sweep_idle_s=max(0.0, float(sweep.get("idle_s", Config.sweep_idle_s))),
+        ocr_priority=(ocr.get("priority") if ocr.get("priority") in OCR_PRIORITIES
+                      else Config.ocr_priority),
         providers=tuple(providers),
         helper=helper,
         startup=startup,
@@ -270,6 +276,7 @@ SETTINGS: dict[SettingKey, object] = {
     ("sweep", "mode"): Config.sweep_mode,
     ("sweep", "snap_key"): Config.snap_key,
     ("sweep", "page_key"): Config.page_key,
+    ("ocr", "priority"): Config.ocr_priority,
     ("captures", "keep"): Config.captures_keep,
     ("captures", "max_age_days"): Config.captures_max_age_days,
     ("captures", "evidence"): Config.captures_evidence,
@@ -284,6 +291,7 @@ SETTINGS: dict[SettingKey, object] = {
 }
 
 SWEEP_MODES = ("snap", "dwell", "hold")
+OCR_PRIORITIES = ("low", "normal", "high")
 
 # settings an environment variable wins over (the dialog greys them)
 _ENV_OVERRIDES: dict[SettingKey, str] = {
@@ -387,6 +395,8 @@ def settings_problems(values: dict[SettingKey, object]) -> list[str]:
         problems.append("the refinery hotkey and the box-scan chord are the same")
     if values.get(("sweep", "mode")) not in SWEEP_MODES:
         problems.append(f"scan mode must be one of {', '.join(SWEEP_MODES)}")
+    if values.get(("ocr", "priority")) not in OCR_PRIORITIES:
+        problems.append(f"OCR priority must be one of {', '.join(OCR_PRIORITIES)}")
     for label, k in (("snapshot key", ("sweep", "snap_key")), ("page key", ("sweep", "page_key"))):
         v = values.get(k)
         if v is not None and str(v).lower() not in VK:
