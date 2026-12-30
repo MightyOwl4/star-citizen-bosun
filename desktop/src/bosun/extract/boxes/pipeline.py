@@ -116,6 +116,10 @@ class SweepOutcome:
     grids_reused: int = 0
     helper_error: str = ""
     helper_tag: str = ""
+    #: helper reads the collecting session had read ahead (075), of
+    #: `helper_wanted` the final read needed
+    helper_reused: int = 0
+    helper_wanted: int = 0
     engaged: bool = False
     frames: int = 0
     tooltips: int = 0  # frames a tooltip was found in
@@ -221,10 +225,12 @@ def read_sweep(
     frame_reader: FrameReader = read_frame,
     grid_reader: GridReader = tile_words,
     chip_reader: ChipReader | None = None,
+    on_helper_read: Callable[[int, int], None] | None = None,
 ) -> SweepOutcome:
     """Read a sweep. `remembered` is (name, uuid) of the last confirmed
     location, used when the header names none. Helper failure is a
-    warning, never an error."""
+    warning, never an error. `on_helper_read(done, wanted)` is called
+    as the helper's reads come in (the collecting window's bar)."""
     frames = sweep.frames
     if not frames:
         location, source = _location([], vocab, remembered)
@@ -402,8 +408,14 @@ def read_sweep(
         outcome.engaged = True
         outcome.helper_tag = getattr(helper, "tag", "helper")
         t1 = time.perf_counter()
-        helper_reads = _helper_reads(helper, outcome.crops, helper_timeout_s, outcome)
+        helper_reads = _helper_reads(helper, outcome.crops, helper_timeout_s, outcome,
+                                     have=sweep.helper_reads, dead=sweep.helper_error,
+                                     on_read=on_helper_read)
         outcome.helper_ms = int((time.perf_counter() - t1) * 1000)
+        ahead_ms = sweep.helper_ms or {}
+        for entry in frame_log:
+            if entry["frame"] in ahead_ms and entry["frame"] in helper_reads:
+                entry["helper_ms"] = ahead_ms[entry["frame"]]
         if outcome.helper_error:
             warnings.append(f"helper {outcome.helper_error} — OCR only")
         if helper_reads:
@@ -460,19 +472,34 @@ def _is_other_item(r: BoxRead) -> bool:
 
 
 def _helper_reads(helper: BoxHelper, crops: dict[int, np.ndarray], timeout_s: float,
-                  outcome: SweepOutcome) -> dict[int, BoxRead]:
+                  outcome: SweepOutcome, *, have: dict | None = None, dead: str = "",
+                  on_read: Callable[[int, int], None] | None = None) -> dict[int, BoxRead]:
     """One read per crop on a single worker, each waited for `timeout_s`;
     the first failure stops the asking (a hung endpoint must not hold
-    the sweep for tiles × timeout) and OCR stands for the rest."""
-    reads: dict[int, BoxRead] = {}
-    if not crops:
+    the sweep for tiles × timeout) and OCR stands for the rest.
+
+    `have` is what the collecting session read ahead (075), by frame
+    index: those crops are not asked about again (a copy is taken, the
+    merge reads from it). `dead` says the helper stopped answering
+    during the session: nothing more is asked."""
+    reads: dict[int, BoxRead] = {i: copy.deepcopy(have[i]) for i in crops if have and i in have}
+    outcome.helper_reused, outcome.helper_wanted = len(reads), len(crops)
+    if dead:
+        outcome.helper_error = dead
         return reads
+    todo = {i: crop for i, crop in crops.items() if i not in reads}
+    if on_read is not None:
+        on_read(len(reads), len(crops))
+    if not todo:
+        return {i: reads[i] for i in crops}
     pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="bosun-helper")
-    futures = {i: pool.submit(helper.read, crop) for i, crop in crops.items()}
+    futures = {i: pool.submit(helper.read, crop) for i, crop in todo.items()}
     pool.shutdown(wait=False)
     for i, fut in futures.items():
         try:
             reads[i] = fut.result(timeout=timeout_s)
+            if on_read is not None:
+                on_read(len(reads), len(crops))
         except FutureTimeout:
             outcome.helper_error = f"timed out after {timeout_s:.0f} s"
         except Exception as e:  # transport, HTTP, JSON — all non-fatal
@@ -481,7 +508,9 @@ def _helper_reads(helper: BoxHelper, crops: dict[int, np.ndarray], timeout_s: fl
             for other in futures.values():
                 other.cancel()
             break
-    return reads
+    # in the tiles' order whatever was read when: the sidecar and the
+    # merge do not depend on what was read ahead
+    return {i: reads[i] for i in crops if i in reads}
 
 
 def _tiebreaker(crop: np.ndarray) -> Callable[[Quad], str | None]:

@@ -37,6 +37,7 @@ The window has four tabs, and opens on the one you last closed it on. The groups
 - [Scan mode](/reference/desktop/settings/scan-mode/)
 - [Snapshot key](/reference/desktop/settings/snapshot-key/)
 - [Page key](/reference/desktop/settings/page-key/)
+- [Read ahead while collecting](/reference/desktop/settings/read-ahead/)
 
 **Reading**
 

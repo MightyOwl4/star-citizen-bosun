@@ -177,6 +177,9 @@ def show_settings_dialog(parent=None, path: Path | None = None, logbook=None) ->
     choice(form, "Snapshot key", ("sweep", "snap_key"), keys)
     choice(form, "Page key", ("sweep", "page_key"), keys,
            tip="press it after scrolling the warehouse: the collection turns a page")
+    check(form, "Read ahead while collecting", ("sweep", "read_ahead"),
+          tip="the vision helper reads each shot a moment after you move on, so Done has "
+              "little left to wait for; off = it is asked only at Done")
 
     # ---- reading ---------------------------------------------------------
     form = group("Reading", "Scanning")

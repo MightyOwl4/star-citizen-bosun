@@ -31,23 +31,26 @@ In order. Every task ends with `make test` and `make lint` green in
 
 ## Part 3 — Reading ahead
 
-- [ ] T10 `extract/boxes/ahead.py`: the scheduler, with unit tests for
+- [x] T10 `extract/boxes/ahead.py`: the scheduler, with unit tests for
       every rule (2 s after shown, a retake drops the answer, torn
       before whole, order taken, one at a time, stop after a failure,
       progress).
-- [ ] T11 `read_sweep(helper_reads=…)`: ask only for what is missing;
+- [x] T11 `read_sweep(helper_reads=…)`: ask only for what is missing;
       equivalence test with all, some and no reads supplied.
-- [ ] T12 `config.py`: `sweep.read_ahead`, default on; the checkbox on
+- [x] T12 `config.py`: `sweep.read_ahead`, default on; the checkbox on
       Scanning → Box scan; tests.
-- [ ] T13 `app.py`: the per-session worker, the timer, the two bridge
+- [x] T13 `app.py`: the per-session worker, the timer, the two bridge
       signals, the live merge on a copy; no `Ahead` without a helper
       that answers. Done waits for the read in flight.
-- [ ] T14 `ui/collect_boxes.py`: the marks, the PENDING row, the bar,
+- [x] T14 `ui/collect_boxes.py`: the marks, the PENDING row, the bar,
       the "helper not answering" line; window tests.
-- [ ] T15 Degrading: helper off, helper failing on the first read,
+- [x] T15 Degrading: helper off, helper failing on the first read,
       helper failing mid-session (pending rows turn red, supplied
-      values stay), setting off — each a test.
-- [ ] T16 Docs: new option page, Collect window page, the Scan your
+      values stay), setting off — each a test. Tested in the scheduler,
+      the window and the final read; the glue in `app.py` (no `Ahead`
+      without a helper or with the setting off) has no test of its own
+      and is the field test's to see.
+- [x] T16 Docs: new option page, Collect window page, the Scan your
       boxes guide.
 - [ ] T17 **Owner's field test** at a kiosk, helper on and off.
 

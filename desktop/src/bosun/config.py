@@ -105,6 +105,9 @@ class Config:
     # a collecting session with no shot for this long ends by itself
     # (F-37: a forgotten one grabbed on every tap of the snapshot key); 0 = never
     sweep_idle_s: float = 300.0
+    # the vision helper reads settled shots while the player is still
+    # collecting (075); off = it is asked only at Done, as before
+    read_ahead: bool = True
     # how a read stands against the rest of the machine, the game included
     # (`"ocr": {"priority": …}`): low | normal | high, for the read only
     ocr_priority: str = "normal"
@@ -228,6 +231,7 @@ def load_config(path: Path | None = None) -> Config:
         page_key=((str(sweep["page_key"]).lower() or None) if sweep.get("page_key") else None)
         if "page_key" in sweep else Config.page_key,
         sweep_idle_s=max(0.0, float(sweep.get("idle_s", Config.sweep_idle_s))),
+        read_ahead=bool(sweep.get("read_ahead", Config.read_ahead)),
         ocr_priority=(ocr.get("priority") if ocr.get("priority") in OCR_PRIORITIES
                       else Config.ocr_priority),
         providers=tuple(providers),
@@ -276,6 +280,7 @@ SETTINGS: dict[SettingKey, object] = {
     ("sweep", "mode"): Config.sweep_mode,
     ("sweep", "snap_key"): Config.snap_key,
     ("sweep", "page_key"): Config.page_key,
+    ("sweep", "read_ahead"): Config.read_ahead,
     ("ocr", "priority"): Config.ocr_priority,
     ("captures", "keep"): Config.captures_keep,
     ("captures", "max_age_days"): Config.captures_max_age_days,

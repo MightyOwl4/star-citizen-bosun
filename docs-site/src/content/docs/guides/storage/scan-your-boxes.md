@@ -48,8 +48,9 @@ a red line that says what is missing.
   some materials behind the tooltip can confuse the reader, so move the
   pointer a little on the tile first.
 - With the [vision helper](/reference/desktop/settings/vision-helper/)
-  on, the helper reads the same picture as well, and often fills in the
-  values the built-in reading missed.
+  on, the line is amber, not red: the helper reads the same picture a
+  moment later and usually fills in the value. You can go on to the
+  next tile. Take the shot again only if the line turns red.
 
 Go on to the next tile. The window counts the tiles you hovered against
 the labels on the grid, for example `q874: 1 of 4 tiles`.

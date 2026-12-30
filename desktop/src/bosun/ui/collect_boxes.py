@@ -10,18 +10,26 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from bosun.extract.boxes.session import BOX, EMPTY, NONE, OTHER
+from bosun.extract.boxes.ahead import READ, READING, WAITING
+from bosun.extract.boxes.session import BOX, EMPTY, HELPED, NONE, OTHER, PENDING
 from bosun.ui.geometry import Geometry, load_geometry, save_geometry
 
-STATUS_GLYPH = {BOX: "✓", EMPTY: "∅", OTHER: "–", NONE: "?"}
+STATUS_GLYPH = {BOX: "✓", EMPTY: "∅", OTHER: "–", NONE: "?", PENDING: "…", HELPED: "✓"}
+#: the vision helper's mark on a line while it reads ahead (075):
+#: waiting for it, being read by it, read by it
+HELPER_MARK = {WAITING: "·", READING: "👁", READ: "+"}
+HELPER_GONE = "Vision helper not answering — OCR only."
 
 
-def shot_text(stop: int, status: str, line: str) -> str:
-    """The list row for a stop: '3 ✓ IRON · q970 · 1 SCU · full'."""
-    return f"{stop:>2} {STATUS_GLYPH.get(status, '?')} {line}"
+def shot_text(stop: int, status: str, line: str, mark: str | None = None) -> str:
+    """The list row for a stop: '3 ✓ IRON · q970 · 1 SCU · full'; with
+    the helper reading ahead its mark follows the glyph: '3 ✓+ IRON …'."""
+    return f"{stop:>2} {STATUS_GLYPH.get(status, '?')}{HELPER_MARK.get(mark, '')} {line}"
 
 
-RANK = {NONE: 0, OTHER: 1, EMPTY: 2, BOX: 3}
+# a torn line waiting for the helper ranks just above a miss, one the
+# helper completed just below a box: a whole OCR read replaces both
+RANK = {NONE: 0, PENDING: 0.5, OTHER: 1, EMPTY: 2, HELPED: 2.5, BOX: 3}
 
 
 REFUSED_NOTE = ("Not taken — Star Citizen is not the window in front. "
@@ -41,6 +49,7 @@ class CollectWindow:
             QHBoxLayout,
             QLabel,
             QListWidget,
+            QProgressBar,
             QPushButton,
             QVBoxLayout,
         )
@@ -68,7 +77,21 @@ class CollectWindow:
         self._list = QListWidget()
         self._rows: dict[int, int] = {}  # stop number → list row
         self._status: dict[int, str] = {}
+        self._line: dict[int, str] = {}
+        self._mark: dict[int, str | None] = {}
         layout.addWidget(self._list, 1)
+        # the vision helper's share of the work done so far (075): shown
+        # only while it reads ahead, and through the final read
+        self._bar = QProgressBar()
+        self._bar.setRange(0, 1)
+        self._bar.setValue(0)
+        self._bar.setFormat("vision helper %p%")
+        self._bar.setMaximumHeight(14)
+        self._bar.setVisible(False)
+        layout.addWidget(self._bar)
+        self._helper_note = QLabel(HELPER_GONE)
+        self._helper_note.setVisible(False)
+        layout.addWidget(self._helper_note)
         self._progress = QLabel("no tiles read yet")
         self._progress.setWordWrap(True)
         layout.addWidget(self._progress)
@@ -102,7 +125,11 @@ class CollectWindow:
             EMPTY: QColor(120, 120, 120, 60),
             OTHER: QColor(120, 120, 120, 60),
             NONE: QColor(214, 60, 46, 90),
+            # amber: one reader's word, or a value still waited for
+            PENDING: QColor(230, 160, 30, 90),
+            HELPED: QColor(230, 160, 30, 90),
         }
+        self._buttons = (page, cancel, done)
         self._done_btn = done
         self._dialog = dialog
         remembered = load_geometry("collect")
@@ -122,24 +149,72 @@ class CollectWindow:
 
     # ---- driven by the app -------------------------------------------
 
-    def set_shot(self, stop: int, status: str, line: str) -> None:
+    def set_shot(self, stop: int, status: str, line: str, mark: str | None = None) -> bool:
         """One row per cursor rest: a retry's read replaces the row, and a
-        row that read something never falls back to 'no tooltip'."""
+        row that read something never falls back to 'no tooltip'. A torn
+        retake does take over a line the helper had completed: that
+        answer was for the older shot. False when the row kept what it
+        had."""
         from PyQt6.QtWidgets import QListWidgetItem
 
         row = self._rows.get(stop)
         if row is not None:
-            item = self._list.item(row)
-            if RANK.get(status, 0) < RANK.get(self._status.get(stop, NONE), 0):
-                return
+            was = self._status.get(stop, NONE)
+            if RANK.get(status, 0) < RANK.get(was, 0) and (was, status) != (HELPED, PENDING):
+                return False
         else:
-            item = QListWidgetItem()
-            self._list.addItem(item)
+            self._list.addItem(QListWidgetItem())
             self._rows[stop] = self._list.count() - 1
-        self._status[stop] = status
-        item.setText(shot_text(stop, status, line))
-        item.setBackground(self._colours.get(status, self._colours[NONE]))
+        self._paint(stop, status, line, mark)
         self._list.scrollToBottom()
+        return True
+
+    def set_helper(self, stop: int, mark: str | None, status: str | None = None,
+                   line: str | None = None) -> None:
+        """The vision helper's side of a row (075): its mark, and what
+        its read made of the line. Unlike a shot's result this may turn
+        a waiting line into a miss — the helper could not complete it."""
+        if stop not in self._rows:
+            return
+        self._paint(stop, status or self._status[stop], line or self._line[stop], mark)
+
+    def _paint(self, stop: int, status: str, line: str, mark: str | None) -> None:
+        item = self._list.item(self._rows[stop])
+        self._status[stop], self._line[stop], self._mark[stop] = status, line, mark
+        item.setText(shot_text(stop, status, line, mark))
+        item.setBackground(self._colours.get(status, self._colours[NONE]))
+
+    def set_ahead(self, done: int, wanted: int) -> None:
+        """The footer bar: the helper's reads done of those wanted for
+        the shots taken so far. It moves back when shots are added."""
+        if wanted <= 0:
+            return
+        self._bar.setRange(0, wanted)
+        self._bar.setValue(min(done, wanted))
+        self._bar.setVisible(True)
+
+    def helper_gone(self, lines: dict[int, str] | None = None) -> None:
+        """The helper stopped answering: say so once, take the bar and
+        the marks of what it had not read away, and turn every torn line
+        still waiting into the miss it would have been (`lines`: stop →
+        the miss's own words). What it already read stays."""
+        self._bar.setVisible(False)
+        self._helper_note.setVisible(True)
+        for stop in list(self._rows):
+            status, mark = self._status[stop], self._mark.get(stop)
+            if status == PENDING:
+                self._paint(stop, NONE, (lines or {}).get(stop, self._line[stop]), None)
+            elif mark in (WAITING, READING):
+                self._paint(stop, status, self._line[stop], None)
+
+    def set_finishing(self) -> None:
+        """Done was pressed and reads are outstanding: the window stays
+        with its bar until the review opens, its buttons spent."""
+        self._closing_for = "done"  # the X no longer cancels: the read is on its way
+        for b in self._buttons:
+            b.setEnabled(False)
+        self._summary.setText(self._summary.text().split("  ·  reading")[0]
+                              + "  ·  reading what is left…")
 
     def set_page(self, page: int) -> None:
         """A new page: a rule in the list and the page in the title."""

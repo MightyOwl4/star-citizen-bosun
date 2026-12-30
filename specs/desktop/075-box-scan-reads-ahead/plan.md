@@ -126,6 +126,14 @@ that one is then asked at Done. Wasted read, never a wrong result.
 - Equivalence test for this part: the same shots with every helper
   read supplied ahead, with some, and with none give the same screen.
 
+As built (2026-12-30): the reads made ahead ride on the `Sweep`
+(`helper_reads`, `helper_ms`, `helper_error`) like the OCR reads of
+part 2, not as a `read_sweep` argument; `helper_error` set means the
+helper stopped answering during the session and the final read asks
+for nothing more. `read_sweep(on_helper_read=…)` reports the final
+read's helper progress for the window's bar. No hum while collecting:
+the shutter and the ping would cut it; it runs from Done as before.
+
 ### The collecting window (`ui/collect_boxes.py`)
 
 - A row's text gains a mark after the glyph: waiting `·`, being read

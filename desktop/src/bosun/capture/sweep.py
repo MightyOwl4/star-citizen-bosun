@@ -65,6 +65,13 @@ class Sweep:
     tooltip_reads: dict[int, object] | None = None
     grid_words: dict[int, list] | None = None
     read_ms: dict[int, int] | None = None
+    # What the vision helper read ahead while collecting (075), by frame
+    # index: the final read asks only for what is missing here. With
+    # `helper_error` set the helper stopped answering during the session:
+    # the final read asks for nothing more and OCR stands for the rest.
+    helper_reads: dict[int, object] | None = None
+    helper_ms: dict[int, int] | None = None
+    helper_error: str = ""
 
 
 SWEEP_INDEX = "frames.json"
