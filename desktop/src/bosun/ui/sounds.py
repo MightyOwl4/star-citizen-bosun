@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 import math
 import random
+import time
 import wave
 from array import array
 from dataclasses import dataclass
@@ -201,6 +202,66 @@ RECIPES = {
     "shutter": _shutter,
     "watch_hit": _watch_hit,
 }
+
+
+# how long each short cue holds the one sound channel winsound has
+# (a test keeps these in step with the recipes)
+LENGTH_S = {"ready": 0.8, "pushed": 0.35, "failed": 0.45, "shutter": 0.11,
+            "watch_hit": 2.6}
+
+
+def cue_seconds(name: str) -> float:
+    return LENGTH_S.get(name, 0.5)
+
+
+class Hum:
+    """A looping hum that shares the one sound channel with short cues
+    (075: the vision helper reading ahead while the player collects).
+    winsound plays one sound at a time, so every shutter and ping cuts
+    the loop; the hum steps aside for a cue's length and comes back
+    while it is still wanted. Pure: ``play`` starts the loop, ``stop``
+    silences the channel, ``later(seconds)`` asks for ``wake`` to be
+    called after that long."""
+
+    def __init__(self, play, stop, later, clock=time.monotonic) -> None:
+        self._play, self._stop, self._later, self._clock = play, stop, later, clock
+        self.on = False
+        self.playing = False
+        self._quiet_until = 0.0
+
+    def start(self) -> None:
+        if not self.on:
+            self.on = True
+            self._go()
+
+    def stop(self) -> None:
+        """No longer wanted. A cue that holds the channel is left to end."""
+        if self.on and self.playing:
+            self._stop()
+        self.on = self.playing = False
+
+    def cut(self, seconds: float) -> None:
+        """A cue of this length just took the channel."""
+        self._quiet_until = max(self._quiet_until, self._clock() + seconds)
+        self.playing = False
+        if self.on:
+            self._later(seconds)
+
+    def taken(self) -> None:
+        """Another loop took the channel; the next cue's end brings the hum back."""
+        self.playing = False
+
+    def wake(self) -> None:
+        if self.on and not self.playing:
+            self._go()
+
+    def _go(self) -> None:
+        wait = self._quiet_until - self._clock()
+        if wait > 0:
+            self._later(wait)
+        else:
+            self._play()
+            self.playing = True
 
 
 def default_sound_dir() -> Path:

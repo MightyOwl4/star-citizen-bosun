@@ -45,7 +45,7 @@ If the helper cannot complete a line, the line turns red and you hover the tile 
 
 ## What you can do here
 
-- **Take shots.** Hover a box tile and tap the snapshot key, or hold still in the dwell [scan mode](/reference/desktop/settings/scan-mode/). A shutter click means the shot was taken, a ping that a box was read, a buzz that nothing was.
+- **Take shots.** Hover a box tile and tap the snapshot key, or hold still in the dwell [scan mode](/reference/desktop/settings/scan-mode/). A shutter click means the shot was taken, a ping that a box was read, a buzz that nothing was. While the vision helper is reading ahead you hear its hum with the slow sonar sweep between those sounds; no hum at all means the helper is not reading.
 - **Turn a page** after scrolling the warehouse: **Next page**, or the [page key](/reference/desktop/settings/page-key/). The list shows "— page 2 —". Never hover the same tile on two pages; it would be counted twice.
 - **Finish.** **Done**, or the chord again, ends the collection and opens the [Confirm: boxes](/reference/desktop/windows/confirm-boxes/) window. While the helper reads ahead, the collecting window stays, its buttons greyed and its bar running, until the helper's last reads are in.
 - **Give up.** **Cancel**, or closing the window, discards the shots. Nothing is written.

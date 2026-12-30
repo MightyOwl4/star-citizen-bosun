@@ -85,6 +85,8 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     from bosun.ui.settings import show_settings_dialog
     from bosun.ui.sounds import (
         AudioPrefs,
+        Hum,
+        cue_seconds,
         load_audio_prefs,
         play_sound,
         save_audio_prefs,
@@ -521,6 +523,27 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     def cue(name: str, *, loop: bool = False) -> None:
         if not audio_prefs.muted and audio_prefs.volume > 0:
             play_sound(name, volume=audio_prefs.volume, loop=loop)
+        # one sound at a time: a cue cuts the helper's hum, which comes
+        # back after it (GUI thread only; the shutter, played from the
+        # poller, is told to the hum when its shot arrives)
+        if threading.current_thread() is threading.main_thread():
+            if loop:
+                helper_hum.taken()
+            else:
+                helper_hum.cut(cue_seconds(name))
+
+    # 075: the vision helper hums whenever it reads ahead, so a helper
+    # that never started is heard as silence
+    hum_timer = QTimer()
+    hum_timer.setSingleShot(True)
+
+    def play_helper_hum() -> None:
+        if not audio_prefs.muted and audio_prefs.volume > 0:
+            play_sound("scanning_assisted", volume=audio_prefs.volume, loop=True)
+
+    helper_hum = Hum(play=play_helper_hum, stop=stop_sound,
+                     later=lambda s: hum_timer.start(int(s * 1000) + 30))
+    hum_timer.timeout.connect(helper_hum.wake)
 
     def push_and_notify(s, source: str) -> None:
         tokens = get_valid_tokens(config.supabase_url, config.supabase_key)
@@ -899,6 +922,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         if crop is None:
             return
         ahead.started(frame)
+        helper_hum.start()
         paint_ahead(ahead.stop_of(frame))
 
         def work() -> None:
@@ -920,6 +944,9 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
                 finish_collecting()
         else:
             pump_ahead()
+        ahead = collect["ahead"]
+        if ahead is None or ahead.reading is None:
+            helper_hum.stop()  # nothing being read: the hum says so
 
     def on_ahead_read(ahead, frame: int, read, ms: int) -> None:
         if ahead is not collect["ahead"]:
@@ -967,6 +994,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         bridge.dwell_shot.emit(img, xy, t, stop)
 
     def on_dwell_shot_gui(img, xy, t, stop) -> None:
+        helper_hum.cut(cue_seconds("shutter"))  # the shutter just played
         session = collect["session"]
         if session is None:
             return
@@ -1101,6 +1129,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
                 window.set_finishing()
             return
         ahead_timer.stop()
+        helper_hum.stop()  # the final read starts its own
         stop_collecting()
         collect.update(session=None, window=None, finish_when_idle=False,
                        ahead=None, box_helper=None)
@@ -1145,6 +1174,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         if session is None:
             return
         ahead_timer.stop()
+        helper_hum.stop()
         stop_collecting()
         window = collect["window"]
         collect.update(session=None, window=None, finish_when_idle=False,

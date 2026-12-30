@@ -131,8 +131,11 @@ As built (2026-12-30): the reads made ahead ride on the `Sweep`
 part 2, not as a `read_sweep` argument; `helper_error` set means the
 helper stopped answering during the session and the final read asks
 for nothing more. `read_sweep(on_helper_read=…)` reports the final
-read's helper progress for the window's bar. No hum while collecting:
-the shutter and the ping would cut it; it runs from Done as before.
+read's helper progress for the window's bar. The helper hums whenever
+it reads ahead (owner's ask after the first field scan: a helper that
+never started should be heard as silence): `ui/sounds.Hum` steps aside
+for the shutter, the ping and the buzz, which share winsound's one
+channel, and comes back after each while a read is in flight.
 
 ### The collecting window (`ui/collect_boxes.py`)
 

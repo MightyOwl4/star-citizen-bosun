@@ -19,6 +19,8 @@ With this setting on, the helper does not wait for **Done**. It reads a shot two
 
 The review you get is the same as with the setting off. Only the moment of the work changes.
 
+While the helper is reading you hear its hum, the one with the slow sonar sweep. It pauses for the shutter and the ping and stops when the helper has caught up.
+
 The setting does nothing without the vision helper. If the helper stops answering during a scan, the collecting window says so and the scan goes on with the built-in reading alone.
 
 ## Default
