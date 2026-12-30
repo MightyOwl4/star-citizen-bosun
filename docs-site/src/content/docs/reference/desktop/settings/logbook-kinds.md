@@ -33,7 +33,7 @@ Both ticked.
 
 ## Where to find it
 
-Settings window, group **Logbook**, tick boxes **Location, balance and ships** and **Inventory movements, purchases and transfers**.
+Settings window, tab **Logbook**, tick boxes **Location, balance and ships** and **Inventory movements, purchases and transfers**.
 
 ## When to change it
 

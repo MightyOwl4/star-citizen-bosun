@@ -5,13 +5,13 @@ In order. Every task ends with `make test` and `make lint` green in
 
 ## Part 1 — Settings in tabs
 
-- [ ] T1 `ui/settings.py`: four tabs (General, Scanning, Logbook,
+- [x] T1 `ui/settings.py`: four tabs (General, Scanning, Logbook,
       Notifications), groups moved as in the plan; one getters map,
       one Save.
-- [ ] T2 `problem_tab()` (pure) and Save bringing the first problem's
+- [x] T2 `problem_tab()` (pure) and Save bringing the first problem's
       tab to the front; tests.
-- [ ] T3 The last tab remembered in `ui.json`; test.
-- [ ] T4 Docs: Settings window page and every option page's "Where to
+- [x] T3 The last tab remembered in `ui.json`; test.
+- [x] T4 Docs: Settings window page and every option page's "Where to
       find it".
 
 ## Part 2 — One OCR read per shot, and the timing

@@ -23,7 +23,7 @@ Off.
 
 ## Where to find it
 
-Settings window, group **Captures**, tick box **Extended box-scan evidence**.
+Settings window, tab **Scanning**, group **Captures**, tick box **Extended box-scan evidence**.
 
 ## When to change it
 

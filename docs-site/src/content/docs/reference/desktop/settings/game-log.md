@@ -19,7 +19,7 @@ Empty: Bosun finds the file. It looks on every drive in the usual install folder
 
 ## Where to find it
 
-Settings window, group **Logbook**, field **Game log**. The **Now** lines below it show which file is followed and when the last event came from it.
+Settings window, tab **Logbook**, field **Game log**. The **Now** lines below it show which file is followed and when the last event came from it.
 
 ## When to change it
 

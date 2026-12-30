@@ -21,7 +21,7 @@ Bosun only reads whether the key is down. The key press still reaches the game a
 
 ## Where to find it
 
-Settings window, group **Hotkeys & box scan**, list **Snapshot key**. The list offers `none`, `lshift`, `rshift`, `lctrl`, `rctrl`, `lalt`, `ralt`, `space`, `capslock` and `tab`.
+Settings window, tab **Scanning**, group **Box scan**, list **Snapshot key**. The list offers `none`, `lshift`, `rshift`, `lctrl`, `rctrl`, `lalt`, `ralt`, `space`, `capslock` and `tab`.
 
 ## When to change it
 

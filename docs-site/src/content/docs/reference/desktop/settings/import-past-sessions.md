@@ -19,7 +19,7 @@ Not done. Bosun asks once, right after you agree to the logbook, and the answer 
 
 ## Where to find it
 
-Settings window, group **Logbook**, button **Import past sessions**. Bosun asks "Import past sessions now?" before it starts. The button is greyed while the logbook is off or not running.
+Settings window, tab **Logbook**, button **Import past sessions**. Bosun asks "Import past sessions now?" before it starts. The button is greyed while the logbook is off or not running.
 
 An import can take minutes. The **Now** lines in Settings and a line with a progress bar in the main window show how far it is ("Importing past sessions — 12 of 40 logs"), and a tray note says when it is done and how many new events it found. While it runs, the button reads **Cancel import**.
 

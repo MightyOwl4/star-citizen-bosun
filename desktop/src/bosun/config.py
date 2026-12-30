@@ -291,6 +291,26 @@ SETTINGS: dict[SettingKey, object] = {
 }
 
 SWEEP_MODES = ("snap", "dwell", "hold")
+# the Settings window's tabs (075), in order
+SETTINGS_TABS = ("General", "Scanning", "Logbook", "Notifications")
+# what a problem's sentence starts with → the tab its field is on
+_PROBLEM_TABS = (
+    ("refinery hotkey", "General"), ("box-scan chord", "General"),
+    ("the refinery hotkey", "General"), ("startup wait", "General"),
+    ("scan mode", "Scanning"), ("OCR priority", "Scanning"),
+    ("snapshot key", "Scanning"), ("page key", "Scanning"),
+    ("the snapshot key", "Scanning"), ("helper", "Scanning"),
+    ("captures", "Scanning"), ("game log", "Logbook"),
+)
+
+
+def problem_tab(problem: str) -> str | None:
+    """The tab a problem from `settings_problems` belongs to; None when
+    it is about no field (the file could not be written)."""
+    for start, tab in _PROBLEM_TABS:
+        if problem.startswith(start):
+            return tab
+    return None
 OCR_PRIORITIES = ("low", "normal", "high")
 
 # settings an environment variable wins over (the dialog greys them)

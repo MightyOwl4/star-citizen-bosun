@@ -19,7 +19,7 @@ Off.
 
 ## Where to find it
 
-Settings window, group **Event overlay**, tick box **Show the event overlay when Bosun starts**. The option arrives with desktop 1.0.1; an older Bosun has only the tray menu.
+Settings window, tab **Notifications**, group **Event overlay**, tick box **Show the event overlay when Bosun starts**. The option arrives with desktop 1.0.1; an older Bosun has only the tray menu.
 
 ## When to change it
 

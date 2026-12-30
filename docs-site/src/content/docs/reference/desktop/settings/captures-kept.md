@@ -19,7 +19,7 @@ The last **200** captures. `0` keeps none.
 
 ## Where to find it
 
-Settings window, group **Captures**, field **Keep the last**. The line below it shows how many captures are in the folder now. The main window shows the limit in use.
+Settings window, tab **Scanning**, group **Captures**, field **Keep the last**. The line below it shows how many captures are in the folder now. The main window shows the limit in use.
 
 ## When to change it
 

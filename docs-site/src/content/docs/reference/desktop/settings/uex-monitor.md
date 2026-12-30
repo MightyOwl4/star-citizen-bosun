@@ -25,7 +25,7 @@ Off. With it on: the sound plays, and the quiet period is 5 minutes.
 
 ## Where to find it
 
-Settings window, group **UEX monitor**: tick boxes **Notify me when a watch finds a listing** and **Play a sound as well**, and **Quiet period**. You must be signed in. The option arrives with desktop 1.0.1; an older Bosun does not have it.
+Settings window, tab **Notifications**, group **UEX monitor**: tick boxes **Notify me when a watch finds a listing** and **Play a sound as well**, and **Quiet period**. You must be signed in. The option arrives with desktop 1.0.1; an older Bosun does not have it.
 
 ## When to change it
 

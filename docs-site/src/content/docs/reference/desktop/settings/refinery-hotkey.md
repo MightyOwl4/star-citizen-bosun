@@ -19,7 +19,7 @@ A screen is captured only while Star Citizen is the window in front. Press the h
 
 ## Where to find it
 
-Settings window, group **Hotkeys & box scan**, field **Refinery hotkey**. The main window and the tray menu show the hotkey that is in use.
+Settings window, tab **General**, group **Hotkeys**, field **Refinery hotkey**. The main window and the tray menu show the hotkey that is in use.
 
 ## When to change it
 

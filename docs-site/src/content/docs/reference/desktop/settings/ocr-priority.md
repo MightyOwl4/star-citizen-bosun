@@ -25,7 +25,7 @@ It changes the priority of Bosun's own program and nothing else. The game is not
 
 ## Where to find it
 
-Settings window, group **Reading**, list **OCR priority**.
+Settings window, tab **Scanning**, group **Reading**, list **OCR priority**.
 
 ## When to change it
 

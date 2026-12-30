@@ -135,3 +135,20 @@ def test_the_captures_age_limit_is_a_setting(tmp_path):
     bad = dict(read_settings(p))
     bad[key] = -1
     assert any("age limit" in problem for problem in settings_problems(bad))
+
+
+def test_every_problem_knows_its_tab():
+    from bosun.config import SETTINGS_TABS, problem_tab
+
+    bad = dict(SETTINGS) | {
+        (None, "hotkey"): "", ("sweep", "hotkey"): "", ("sweep", "mode"): "burst",
+        ("ocr", "priority"): "realtime", ("sweep", "snap_key"): "enter",
+        ("sweep", "page_key"): "enter", ("helper", "base_url"): "x", ("helper", "model"): "",
+        ("helper", "timeout_s"): 0, ("startup", "wait_s"): 0, ("captures", "keep"): -1,
+        ("captures", "max_age_days"): -1, ("logbook", "game_log_path"): "Z:/no/such/Game.log",
+    }
+    problems = settings_problems(bad)
+    assert len(problems) >= 12
+    for p in problems:
+        assert problem_tab(p) in SETTINGS_TABS, p
+    assert problem_tab("could not write the file") is None

@@ -17,7 +17,7 @@ This is the longest Bosun waits for the [vision helper](/reference/desktop/setti
 
 ## Where to find it
 
-Settings window, group **Vision helper**, field **Timeout per read**.
+Settings window, tab **Scanning**, group **Vision helper**, field **Timeout per read**.
 
 ## When to change it
 

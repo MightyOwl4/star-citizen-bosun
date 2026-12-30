@@ -24,7 +24,7 @@ A model server started this way does not keep every scan it has read in memory: 
 
 ## Where to find it
 
-Settings window, group **Startup**, fields **Startup command** and **Wait for the helper**.
+Settings window, tab **General**, group **Startup**, fields **Startup command** and **Wait for the helper**.
 
 ## When to change it
 

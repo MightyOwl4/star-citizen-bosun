@@ -38,7 +38,7 @@ Off. Without an answer nothing is read.
 
 ## Where to find it
 
-Settings window, group **Logbook**, first line. It reads "Off — nothing is read." with the button **Turn on…**, or "On — Bosun reads the game's log and telemetry and keeps your logbook." with the button **Turn off**.
+Settings window, tab **Logbook**, first line. It reads "Off — nothing is read." with the button **Turn on…**, or "On — Bosun reads the game's log and telemetry and keeps your logbook." with the button **Turn off**.
 
 ## When to change it
 

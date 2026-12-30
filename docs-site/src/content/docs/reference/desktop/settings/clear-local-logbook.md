@@ -17,7 +17,7 @@ It happens at once. You do not need to press Save. The logbook stays on: if it i
 
 ## Where to find it
 
-Settings window, group **Logbook**, button **Clear local logbook**. The **Now** lines above it show how many events are kept on the machine, how many wait to be sent, and how many are older than 90 days and kept here only.
+Settings window, tab **Logbook**, button **Clear local logbook**. The **Now** lines above it show how many events are kept on the machine, how many wait to be sent, and how many are older than 90 days and kept here only.
 
 ## When to use it
 

@@ -19,7 +19,7 @@ A frame of the game can show other players' names and chat. The limit is there s
 
 ## Where to find it
 
-Settings window, group **Captures**, field **…and none older than**.
+Settings window, tab **Scanning**, group **Captures**, field **…and none older than**.
 
 ## When to change it
 
