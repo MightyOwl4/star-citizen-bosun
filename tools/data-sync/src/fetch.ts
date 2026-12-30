@@ -52,6 +52,25 @@ async function getJson(url: string): Promise<unknown | null> {
   }
 }
 
+/**
+ * One page of a LIST. A list always exists, so "not found" or an empty
+ * body is the source being mid-deploy, not an answer (2026-12-30: the
+ * scheduled sync died in the schema check on `null` for
+ * /blueprints?page=N, and the next request an hour later was fine).
+ * Retried like a 5xx, then failed in words.
+ */
+async function getPage(url: string): Promise<unknown> {
+  for (let attempt = 0; ; attempt++) {
+    const raw = await getJson(url);
+    if (raw !== null && raw !== undefined) return raw;
+    if (attempt >= RETRIES) {
+      throw new Error(`source answered nothing for ${url} (not found or an empty body) — retry later`);
+    }
+    await sleep(1000 * 2 ** attempt);
+    console.warn(`[fetch] nothing on ${url} — retry ${attempt + 1}/${RETRIES}`);
+  }
+}
+
 export class MixedBuildError extends Error {
   constructor(a: string, b: string) {
     super(`source switched game version mid-pull: ${a} vs ${b} — retry later`);
@@ -66,7 +85,7 @@ export async function fetchAllBlueprints(
   let page = 1;
   let lastPage = 1;
   do {
-    const raw = await getJson(`${base}/blueprints?page=${page}`);
+    const raw = await getPage(`${base}/blueprints?page=${page}`);
     const parsed = blueprintPageSchema.parse(raw);
     lastPage = parsed.meta.last_page;
     for (const rec of parsed.data) {
@@ -94,7 +113,7 @@ export async function fetchAllLocations(
   let page = 1;
   let lastPage = 1;
   do {
-    const raw = await getJson(`${base}/locations?page=${page}`);
+    const raw = await getPage(`${base}/locations?page=${page}`);
     const parsed = locationPageSchema.parse(raw);
     lastPage = parsed.meta.last_page;
     for (const rec of parsed.data) {
@@ -122,7 +141,7 @@ export async function fetchAllVehicles(
   let page = 1;
   let lastPage = 1;
   do {
-    const raw = await getJson(`${base}/vehicles?page=${page}&limit=100`);
+    const raw = await getPage(`${base}/vehicles?page=${page}&limit=100`);
     const parsed = vehiclePageSchema.parse(raw);
     lastPage = parsed.meta.last_page;
     for (const rec of parsed.data) {
@@ -151,7 +170,7 @@ export async function fetchCatalogItems(
     let page = 1;
     let lastPage = 1;
     do {
-      const raw = await getJson(
+      const raw = await getPage(
         `${base}/items?filter%5Btype%5D=${encodeURIComponent(type)}&limit=100&page=${page}`,
       );
       const parsed = itemPageSchema.parse(raw);
@@ -171,7 +190,7 @@ export async function fetchAllCommodities(base = BASE): Promise<SourceCommodity[
   let page = 1;
   let lastPage = 1;
   do {
-    const raw = await getJson(`${base}/commodities?page=${page}`);
+    const raw = await getPage(`${base}/commodities?page=${page}`);
     const parsed = commodityPageSchema.parse(raw);
     lastPage = parsed.meta.last_page;
     records.push(...parsed.data);
