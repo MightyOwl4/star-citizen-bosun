@@ -745,16 +745,12 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
                          outcome.grids_reused, len(outcome.grid_frames),
                          outcome.helper_ms / 1000, outcome.helper_reused,
                          outcome.helper_wanted)
+                t_keep = time.perf_counter()
                 if sweep.frames:
                     frame = sweep.frames[max(0, outcome.sharpest_index)].img
                     capture_path = retain_image(frame, "sweep", keep=config.captures_keep,
                                                 max_age_days=captures_age)
                     retain_crops(capture_path, outcome.crops)
-                    if config.captures_evidence:
-                        retain_crops(capture_path, outcome.misses, kind="miss")
-                        retain_crops(capture_path, outcome.torn, kind="torn")
-                        retain_crops(capture_path, {i: sweep.frames[i].img
-                                                    for i in outcome.grid_frames}, kind="grid")
                 if not config.captures_evidence:
                     outcome.ocr.pop("frame_reads", None)
                     outcome.ocr.pop("grid_words", None)
@@ -772,6 +768,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
                     screen.location, screen.location_source = from_log, "logbook"
                 before_known = False
                 before = None
+                t_ledger = time.perf_counter()
                 tokens = get_valid_tokens(config.supabase_url, config.supabase_key)
                 if tokens is not None and screen.location is not None \
                         and screen.location.value is not None:
@@ -784,10 +781,27 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
                         screen.warnings.append(f"ledger unreachable: {str(e)[:80]}")
                 rows = diff(before, screen)
                 missing = missing_rows(before, screen)
+                t_done = time.perf_counter()
                 bridge.sweep_read_done.emit(outcome, capture_path, rows, before_known, missing)
             except Exception as e:  # log, never crash the tray app
                 log.exception("sweep read failed")
                 bridge.sweep_read_failed.emit(failure_text(e), capture_path)
+                return
+            # the evidence a finder miss is replayed from (whole frames,
+            # lossless: seconds of writing) is kept once the review is up,
+            # not before it
+            t_ev = time.perf_counter()
+            try:
+                if sweep.frames and capture_path is not None and config.captures_evidence:
+                    retain_crops(capture_path, outcome.misses, kind="miss")
+                    retain_crops(capture_path, outcome.torn, kind="torn")
+                    retain_crops(capture_path, {i: sweep.frames[i].img
+                                                for i in outcome.grid_frames}, kind="grid")
+            except Exception:
+                log.exception("sweep evidence not kept")
+            log.info("sweep after the read: kept %.1f s · ledger %.1f s · "
+                     "evidence %.1f s (after the review opened)",
+                     (t_ledger - t_keep), (t_done - t_ledger), time.perf_counter() - t_ev)
 
         threading.Thread(target=worker, daemon=True, name="bosun-sweep-read").start()
 
