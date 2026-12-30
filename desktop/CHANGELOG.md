@@ -11,6 +11,17 @@ Format: "## <version> — <optional title>", then plain "- " bullets
 for them, not how.
 -->
 
+## 1.0.3
+
+### Box scan
+- Boxes in the kiosk's rightmost column read on the first try again. At some kiosks Bosun took the highlighted tile's frame for the tooltip and read a stack chip instead ("X1"), so those boxes needed four to six tries.
+- Short numbers are no longer turned upside down: a quality of 681 could come back as 189.
+- A tooltip cut short by the kiosk's scrollbar is read once more, wider, before it counts as a miss. A box of exactly 1 SCU whose "1" was read as a letter is understood.
+
+### Settings
+- New option, group **Reading**: **OCR priority** — low, normal or high. It decides whether a read or the game goes first while Bosun reads a screenshot, and only for that long. **normal** is the default and is how Bosun ran before. Choose **high** if you wait for a scan before doing anything else in the game and reads feel slow; the game can lose a few frames during a read. Choose **low** to spare the game. It changes the priority of Bosun's own program; the game is not touched.
+- Tesseract, where installed, now starts at the same priority. It used to start below normal always.
+
 ## 1.0.2
 
 ### Box scan
