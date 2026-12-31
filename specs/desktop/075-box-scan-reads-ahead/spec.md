@@ -1,7 +1,8 @@
 # 075 — The box scan reads ahead, the review checks again, and Settings gets tabs
 
-Asked for by the owner on 2026-12-30. Status: **draft, all questions answered**
-(2026-12-30); ready for a plan.
+Asked for by the owner on 2026-12-30. Status: **built, on dev**
+(2026-12-31; field-tested by the owner with the helper on); rides the
+next desktop release.
 Scope: desktop — the box scan's session, pipeline, collecting window
 and review; the Settings window; the docs pages of all three.
 

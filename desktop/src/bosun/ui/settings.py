@@ -30,25 +30,30 @@ def show_settings_dialog(parent=None, path: Path | None = None, logbook=None) ->
         QMessageBox,
         QPushButton,
         QSpinBox,
+        QTabWidget,
         QVBoxLayout,
+        QWidget,
     )
 
     from bosun.capture.dwell import VK
     from bosun.config import (
         OCR_PRIORITIES,
+        SETTINGS_TABS,
         SWEEP_MODES,
         config_path,
         env_overrides,
+        problem_tab,
         read_settings,
         save_settings,
         settings_problems,
     )
     from bosun.ledger import captures as kept_captures
+    from bosun.ui.geometry import load_choice, save_choice
 
     path = path or config_path()
     dialog = QDialog(parent)
     dialog.setWindowTitle("Bosun settings")
-    dialog.setMinimumWidth(1080)
+    dialog.setMinimumWidth(680)
     outer = QVBoxLayout(dialog)
 
     try:
@@ -68,15 +73,19 @@ def show_settings_dialog(parent=None, path: Path | None = None, logbook=None) ->
         dialog.exec()
         return False
 
-    # two columns: the long-standing groups left, the logbook right —
-    # one column no longer fits a 1080p screen
+    # tabs (075): one page had outgrown a 1080p screen, then two columns
+    # did. One getters map, one Save, whatever tab is showing
     root = outer
-    columns = QHBoxLayout()
-    root.addLayout(columns)
-    outer = QVBoxLayout()
-    right = QVBoxLayout()
-    columns.addLayout(outer, 1)
-    columns.addLayout(right, 1)
+    tabs = QTabWidget()
+    root.addWidget(tabs)
+    pages: dict[str, QVBoxLayout] = {}
+    for name in SETTINGS_TABS:
+        page = QWidget()
+        pages[name] = QVBoxLayout(page)
+        tabs.addTab(page, name)
+    remembered_tab = load_choice("settings_tab")
+    if remembered_tab in SETTINGS_TABS:
+        tabs.setCurrentIndex(SETTINGS_TABS.index(remembered_tab))
 
     from bosun.ui.muted import muted_style
 
@@ -134,14 +143,14 @@ def show_settings_dialog(parent=None, path: Path | None = None, logbook=None) ->
         form.addRow(label, combo)
         getters[key] = combo.currentData
 
-    def group(title: str) -> QFormLayout:
+    def group(title: str, tab: str) -> QFormLayout:
         box = QGroupBox(title)
         form = QFormLayout(box)
-        outer.addWidget(box)
+        pages[tab].addWidget(box)
         return form
 
     # ---- startup ---------------------------------------------------------
-    form = group("Startup")
+    form = group("Startup", "General")
     text(form, "Startup command", ("startup", "command"),
          placeholder="e.g. ollama serve   (empty = none)",
          tip="one command line, run as if typed in a terminal")
@@ -152,22 +161,12 @@ def show_settings_dialog(parent=None, path: Path | None = None, logbook=None) ->
         "nothing answers its endpoint yet. Bosun stops what it started when it quits. "
         "If the command fails you get an alert and Bosun carries on with OCR only."))
 
-    # ---- vision helper ---------------------------------------------------
-    form = group("Vision helper")
-    check(form, "Use the vision helper", ("helper", "enabled"))
-    text(form, "Endpoint", ("helper", "base_url"), placeholder="http://127.0.0.1:11434")
-    text(form, "Model name", ("helper", "model"),
-         tip="the name the endpoint lists the model under — Bosun asks for it by this name")
-    seconds(form, "Timeout per read", ("helper", "timeout_s"), 1, 600)
-    form.addRow(hint(
-        "The model is yours to choose and run; Bosun only needs the endpoint and the "
-        "name that endpoint knows the model by."))
-
-    # ---- hotkeys & box scan ----------------------------------------------
-    form = group("Hotkeys && box scan")
+    # ---- hotkeys, then the box scan ----------------------------------------
+    form = group("Hotkeys", "General")
     chord_tip = "written like <ctrl>+<alt>+r"
     text(form, "Refinery hotkey", (None, "hotkey"), tip=chord_tip)
     text(form, "Box-scan chord", ("sweep", "hotkey"), tip=chord_tip)
+    form = group("Box scan", "Scanning")
     mode_words = {
         "snap": "snap — a shot per tap of the snapshot key",
         "dwell": "dwell — also a shot when the cursor rests on a tile",
@@ -178,9 +177,12 @@ def show_settings_dialog(parent=None, path: Path | None = None, logbook=None) ->
     choice(form, "Snapshot key", ("sweep", "snap_key"), keys)
     choice(form, "Page key", ("sweep", "page_key"), keys,
            tip="press it after scrolling the warehouse: the collection turns a page")
+    check(form, "Read ahead while collecting", ("sweep", "read_ahead"),
+          tip="the vision helper reads each shot a moment after you move on, so Done has "
+              "little left to wait for; off = it is asked only at Done")
 
     # ---- reading ---------------------------------------------------------
-    form = group("Reading")
+    form = group("Reading", "Scanning")
     priority_words = {
         "low": "low — the game goes first",
         "normal": "normal",
@@ -194,8 +196,19 @@ def show_settings_dialog(parent=None, path: Path | None = None, logbook=None) ->
         "the game a few frames meanwhile; low spares the game, and a read under load "
         "takes longer and hotkeys may answer late."))
 
+    # ---- vision helper ---------------------------------------------------
+    form = group("Vision helper", "Scanning")
+    check(form, "Use the vision helper", ("helper", "enabled"))
+    text(form, "Endpoint", ("helper", "base_url"), placeholder="http://127.0.0.1:11434")
+    text(form, "Model name", ("helper", "model"),
+         tip="the name the endpoint lists the model under — Bosun asks for it by this name")
+    seconds(form, "Timeout per read", ("helper", "timeout_s"), 1, 600)
+    form.addRow(hint(
+        "The model is yours to choose and run; Bosun only needs the endpoint and the "
+        "name that endpoint knows the model by."))
+
     # ---- captures --------------------------------------------------------
-    form = group("Captures")
+    form = group("Captures", "Scanning")
     keep = QSpinBox()
     keep.setRange(0, 100000)
     keep.setValue(int(values[("captures", "keep")]))  # type: ignore[call-overload]
@@ -251,12 +264,11 @@ def show_settings_dialog(parent=None, path: Path | None = None, logbook=None) ->
     # ---- logbook (feature 056) ---------------------------------------------
     from bosun.ui.logbook import add_logbook_group
 
-    logbook_result = add_logbook_group(right, values, getters, hint, logbook, path)
+    logbook_result = add_logbook_group(pages["Logbook"], values, getters, hint, logbook, path)
 
     # ---- event overlay -----------------------------------------------------
     overlay_box = QGroupBox("Event overlay")
     form = QFormLayout(overlay_box)
-    right.addWidget(overlay_box)
     check(form, "Show the event overlay when Bosun starts", ("overlay", "enabled"),
           tip="the readout of the last captures over the game's window")
     form.addRow(hint(
@@ -265,7 +277,8 @@ def show_settings_dialog(parent=None, path: Path | None = None, logbook=None) ->
     # ---- UEX monitor (072) -------------------------------------------------
     monitor_box = QGroupBox("UEX monitor")
     form = QFormLayout(monitor_box)
-    right.addWidget(monitor_box)
+    pages["Notifications"].addWidget(monitor_box)
+    pages["Notifications"].addWidget(overlay_box)
     check(form, "Notify me when a watch finds a listing", ("uex_monitor", "enabled"),
           tip="a Windows notification from Bosun's tray icon; a click opens the tab")
     check(form, "Play a sound as well", ("uex_monitor", "sound"),
@@ -285,8 +298,8 @@ def show_settings_dialog(parent=None, path: Path | None = None, logbook=None) ->
         "Do not disturb is on, which it switches on by itself for a full-screen game: "
         "the sound is heard anyway, and the notification waits in the notification "
         "centre."))
-    right.addStretch(1)
-    outer.addStretch(1)
+    for layout in pages.values():
+        layout.addStretch(1)
 
     problems_label = QLabel()
     problems_label.setWordWrap(True)
@@ -311,6 +324,9 @@ def show_settings_dialog(parent=None, path: Path | None = None, logbook=None) ->
         if problems:
             problems_label.setText("\n".join(f"• {p}" for p in problems))
             problems_label.setVisible(True)
+            where = problem_tab(problems[0])  # the first problem's tab comes to the front
+            if where is not None:
+                tabs.setCurrentIndex(SETTINGS_TABS.index(where))
             return
         dialog.accept()
 
@@ -319,4 +335,6 @@ def show_settings_dialog(parent=None, path: Path | None = None, logbook=None) ->
     # Cancel after it still means "restart to apply"
     buttons.rejected.connect(
         lambda: dialog.accept() if logbook_result["changed"] else dialog.reject())
+    dialog.finished.connect(
+        lambda _code: save_choice("settings_tab", tabs.tabText(tabs.currentIndex())))
     return dialog.exec() == QDialog.DialogCode.Accepted

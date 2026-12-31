@@ -49,6 +49,25 @@ def load_geometry(name: str, path: Path | None = None) -> Geometry | None:
     return Geometry(w, h, x if pos_ok else None, y if pos_ok else None)
 
 
+def load_choice(name: str, path: Path | None = None) -> str | None:
+    """A remembered choice that is one word (the Settings window's last
+    tab), or None. Never raises."""
+    value = _read(path or ui_prefs_path()).get(name)
+    return value if isinstance(value, str) else None
+
+
+def save_choice(name: str, value: str, path: Path | None = None) -> None:
+    """Best effort; everything else in the file is kept."""
+    path = path or ui_prefs_path()
+    data = _read(path)
+    data[name] = value
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data, indent=1), encoding="utf-8")
+    except OSError:
+        pass
+
+
 def save_geometry(name: str, geom: Geometry, path: Path | None = None) -> None:
     """Best effort; other windows' entries are kept."""
     path = path or ui_prefs_path()

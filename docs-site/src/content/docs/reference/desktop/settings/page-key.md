@@ -19,7 +19,7 @@ Bosun does not know how far you scrolled. Never hover the same tile on two pages
 
 ## Where to find it
 
-Settings window, group **Hotkeys & box scan**, list **Page key**. The list offers the same key names as the [snapshot key](/reference/desktop/settings/snapshot-key/), and `none`.
+Settings window, tab **Scanning**, group **Box scan**, list **Page key**. The list offers the same key names as the [snapshot key](/reference/desktop/settings/snapshot-key/), and `none`.
 
 ## When to change it
 

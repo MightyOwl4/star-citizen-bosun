@@ -31,6 +31,7 @@ When you end a box collection, Bosun reads all the shots together and shows the 
 - **Use the other reading.** Right-click a cell, **Use other reading: …**, or Ctrl+Space.
 - **Drop a box** that should not be there, such as a tile read twice: select it and press Del, or right-click, **Drop this box from the scan**.
 - **Pick another location.** Before, Δ and the list below are fetched again for that place.
+- **Check again.** Asks what your account holds at this place once more and compares the scan against it, keeping your edits, dropped boxes and ticks. Use it when you changed your inventory after the scan was read, for example by collecting an order you had forgotten: Before, Δ and the list below follow, and you do not have to scan again. If the question cannot be asked, the review stays as it was and the line beside Location says why.
 - **Confirm**, or Ctrl+Enter, replaces exactly the scanned material and quality pairs at that place and deletes the ticked ones. Everything else there stays. A tray note reads "Bosun — boxes replaced".
 - **Cancel** writes nothing.
 

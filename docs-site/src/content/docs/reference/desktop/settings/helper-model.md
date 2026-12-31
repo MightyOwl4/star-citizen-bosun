@@ -17,7 +17,7 @@ Bosun asks the [helper endpoint](/reference/desktop/settings/helper-endpoint/) f
 
 ## Where to find it
 
-Settings window, group **Vision helper**, field **Model name**.
+Settings window, tab **Scanning**, group **Vision helper**, field **Model name**.
 
 ## When to change it
 

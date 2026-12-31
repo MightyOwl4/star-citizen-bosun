@@ -394,8 +394,12 @@ while the mouse travels. The window counts hovered tiles against the
 grid's labels ("q874: 1 of 4 tiles"). A warehouse taller than the
 screen is scanned in pages: scroll, tap the page key (Right Shift by
 default) or *Next page*, hover on. Press the chord again, or
-*Done*, to end the collection: the shots are re-read together (the
-vision helper joins here) and the *review* dialog opens. Cancel or
+*Done*, to end the collection: the shots are put together and the
+*review* dialog opens. With the vision helper running it reads each
+shot while you collect (075: a moment after you moved on, marks per
+line, a bar in the footer, its hum; *Read ahead while collecting* in
+Settings switches that off), and a page's grid is read when you turn
+it, so little is left for Done. Cancel or
 the X discards the shots. Still a passive screenshot anchored by the
 OS cursor position; nothing is sent to the game.
 
@@ -418,6 +422,8 @@ cannot be pushed. Below them, **the qualities of the scanned ores
 the ledger holds at that location that the scan did not see** — a
 ghost, a box moved on — each ticked: ticked rows are deleted on
 Confirm, and *Delete inventory not in the scan* is off until you tick it.
+*Check again* asks the ledger for that place once more and compares
+the scan as edited against it (an order collected after the scan).
 Only the scanned ores qualify: a scan of iron says something about
 iron there and nothing about the rest (a kiosk filtered to one ore
 hides the others). **Confirm REPLACES exactly the scanned pairs at

@@ -234,3 +234,10 @@ def test_uex_monitor_is_off_until_switched_on_and_its_quiet_period_is_bounded(tm
     assert silent["uex_monitor"] == {"enabled": True, "sound": False}
     path.write_text(json.dumps({**data, **silent}), encoding="utf-8")
     assert load_config(path).uex_monitor.sound is False
+
+
+def test_reading_ahead_is_on_unless_switched_off(tmp_path):
+    path = tmp_path / "config.json"
+    assert load_config(path).read_ahead is True
+    path.write_text(json.dumps({"sweep": {"read_ahead": False}}))
+    assert load_config(path).read_ahead is False

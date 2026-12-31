@@ -13,13 +13,35 @@ The Settings window, titled "Bosun settings", holds the options of the desktop a
 
 ## The parts of the screen
 
-![The Bosun settings window: Startup, Vision helper, Hotkeys & box scan and Captures on the left, Logbook on the right](../../../../../assets/screenshots/desktop-settings.png)
+![The Bosun settings window as it looked before it had tabs: all groups on one page, in two columns](../../../../../assets/screenshots/desktop-settings.png)
 
-The window has two columns. On the left are five groups, on the right the logbook and the event overlay.
+The picture shows the window before it had tabs; the options are the same.
+
+The window has four tabs, and opens on the one you last closed it on. The groups on each:
+
+### General
 
 **Startup**
 
 - [Startup command](/reference/desktop/settings/startup-command/), with **Wait for the helper**
+
+**Hotkeys**
+
+- [Refinery hotkey](/reference/desktop/settings/refinery-hotkey/)
+- [Box-scan chord](/reference/desktop/settings/box-scan-chord/)
+
+### Scanning
+
+**Box scan**
+
+- [Scan mode](/reference/desktop/settings/scan-mode/)
+- [Snapshot key](/reference/desktop/settings/snapshot-key/)
+- [Page key](/reference/desktop/settings/page-key/)
+- [Read ahead while collecting](/reference/desktop/settings/read-ahead/)
+
+**Reading**
+
+- [OCR priority](/reference/desktop/settings/ocr-priority/)
 
 **Vision helper**
 
@@ -28,18 +50,6 @@ The window has two columns. On the left are five groups, on the right the logboo
 - [Model name](/reference/desktop/settings/helper-model/)
 - [Timeout per read](/reference/desktop/settings/helper-timeout/)
 
-**Hotkeys & box scan**
-
-- [Refinery hotkey](/reference/desktop/settings/refinery-hotkey/)
-- [Box-scan chord](/reference/desktop/settings/box-scan-chord/)
-- [Scan mode](/reference/desktop/settings/scan-mode/)
-- [Snapshot key](/reference/desktop/settings/snapshot-key/)
-- [Page key](/reference/desktop/settings/page-key/)
-
-**Reading**
-
-- [OCR priority](/reference/desktop/settings/ocr-priority/)
-
 **Captures**
 
 - [Keep the last](/reference/desktop/settings/captures-kept/)
@@ -47,7 +57,7 @@ The window has two columns. On the left are five groups, on the right the logboo
 - [Extended box-scan evidence](/reference/desktop/settings/capture-evidence/)
 - [Delete captures…](/reference/desktop/settings/delete-captures/)
 
-**Logbook**
+### Logbook
 
 - [Turn on… / Turn off](/reference/desktop/settings/logbook-on-off/)
 - [Location, balance and ships; Inventory movements, purchases and transfers](/reference/desktop/settings/logbook-kinds/)
@@ -56,6 +66,12 @@ The window has two columns. On the left are five groups, on the right the logboo
 - [Telemetry passphrase](/reference/desktop/settings/telemetry-passphrase/)
 - [Import past sessions](/reference/desktop/settings/import-past-sessions/)
 - [Clear local logbook](/reference/desktop/settings/clear-local-logbook/)
+
+### Notifications
+
+**UEX monitor**
+
+- [Notify me when a watch finds a listing](/reference/desktop/settings/uex-monitor/), with **Play a sound as well** and **Quiet period**
 
 **Event overlay**
 
@@ -67,7 +83,7 @@ Signing in is not here; it is in the main window. See [Sign in and out](/referen
 
 **Save** writes your changes. Bosun reads its settings when it starts, so it then asks "Restart Bosun now?". Answer Yes and it restarts by itself. **Cancel** drops the changes.
 
-If a value cannot be used, Bosun does not save. It lists what is wrong in red above the buttons, for example a hotkey it cannot use or two keys that are the same.
+If a value cannot be used, Bosun does not save. It lists what is wrong in red above the buttons, for example a hotkey it cannot use or two keys that are the same, and brings the tab of the first problem to the front. Save and Cancel are for the whole window, whichever tab is showing.
 
 A few things act at once and do not wait for Save: turning the logbook on or off, **Use it** and **Forget** for the telemetry passphrase, **Import past sessions**, **Clear local logbook** and **Delete captures…**.
 

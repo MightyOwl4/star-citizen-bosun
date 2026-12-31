@@ -58,13 +58,19 @@ const numOrNull = (text: string): number | null => {
 };
 
 export function UexMonitorView({ goods }: { goods: WatchGood[] }) {
-  const { data: watches = [], isLoading } = useUexWatches();
+  const { data: watches = [], isLoading, dataUpdatedAt } = useUexWatches();
   const [now, setNow] = useState(() => Date.now());
   // the clock the "time left" and "ago" texts read; a minute is enough
   useEffect(() => {
     const t = window.setInterval(() => setNow(Date.now()), 60_000);
     return () => window.clearInterval(t);
   }, []);
+  // a watch just paused lapses "now", which the minute clock above has
+  // not reached yet: fresh watches bring a fresh clock, or the card
+  // would read as running until the next tick
+  useEffect(() => {
+    if (dataUpdatedAt) setNow(Date.now());
+  }, [dataUpdatedAt]);
   const running = watches.some((w) => timeLeft(w.expires_at, now).active);
   const { data: hits = [] } = useUexHits(running);
   const { data: claim } = useUexTier();

@@ -19,7 +19,7 @@ Bosun ships no model, and the pictures go only to the address you set as the [he
 
 ## Where to find it
 
-Settings window, group **Vision helper**, tick box **Use the vision helper**.
+Settings window, tab **Scanning**, group **Vision helper**, tick box **Use the vision helper**.
 
 ## Setting it up
 

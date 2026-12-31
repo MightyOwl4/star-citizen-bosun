@@ -15,7 +15,7 @@ It happens at once. You do not need to press Save.
 
 ## Where to find it
 
-Settings window, group **Captures**, button **Delete captures…**. The line beside it reads, for example, "37 captures in C:\Users\you\.bosun\captures". The button is greyed when the folder is empty.
+Settings window, tab **Scanning**, group **Captures**, button **Delete captures…**. The line beside it reads, for example, "37 captures in C:\Users\you\.bosun\captures". The button is greyed when the folder is empty.
 
 ## When to use it
 

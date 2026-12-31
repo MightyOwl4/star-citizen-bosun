@@ -19,7 +19,7 @@ In the **hold** [scan mode](/reference/desktop/settings/scan-mode/) the chord wo
 
 ## Where to find it
 
-Settings window, group **Hotkeys & box scan**, field **Box-scan chord**.
+Settings window, tab **General**, group **Hotkeys**, field **Box-scan chord**.
 
 ## When to change it
 

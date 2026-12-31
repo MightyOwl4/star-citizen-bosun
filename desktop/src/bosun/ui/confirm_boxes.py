@@ -334,11 +334,23 @@ def refetch_pairs(fetch: FetchBefore, screen: BoxScreen,
     return diff(before, screen), missing_rows(before, screen), True
 
 
+def recheck_pairs(fetch: FetchBefore, screen: BoxScreen,
+                  location_uuid: str) -> tuple[list[DiffRow], list[MissingRow], bool]:
+    """Check again (075): the same place's ledger asked afresh, against
+    the scan AS EDITED — the player collected an order or moved a box
+    after the scan was read. Unlike a move to another place, a ledger
+    that cannot be asked RAISES: the review then stays as it was, with
+    the Before it already had."""
+    before = fetch(location_uuid)
+    return diff(before, screen), missing_rows(before, screen), True
+
+
 def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
                               vocab: Vocab | None = None, header: str | None = None,
                               before_known: bool = True,
                               missing: Sequence[MissingRow] = (),
-                              fetch_before: FetchBefore | None = None) -> bool:
+                              fetch_before: FetchBefore | None = None,
+                              on_recheck: Callable[[], None] | None = None) -> bool:
     """Returns True when the user confirmed (on_submit ran without
     raising), False when dismissed. `rows` is the diff for the location
     the sweep was read against and `missing` that location's pairs the
@@ -357,6 +369,7 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
         QHBoxLayout,
         QLabel,
         QMenu,
+        QPushButton,
         QTreeWidget,
         QTreeWidgetItem,
         QVBoxLayout,
@@ -719,23 +732,60 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
     if initial_uuid is not None:
         ledger[initial_uuid] = (list(rows), list(missing), before_known)
 
-    def relocate(uuid: str) -> None:
-        """The Before column and the deletions for the picked place."""
+    def relocate(uuid: str, keep: bool = False) -> None:
+        """The Before column and the deletions for the picked place
+        (`keep`: the same place checked again, the ticks stay)."""
         nonlocal before_known
         if uuid not in ledger:
             loc_note.setText("asking the ledger …")
             loc_note.repaint()
             ledger[uuid] = refetch_pairs(fetch_before, screen, uuid)
-        fresh_rows, fresh_missing, known = ledger[uuid]
-        before_known = known
+        fresh_rows, fresh_missing, reached = ledger[uuid]
+        before_known = reached
         known.clear()
         known.update(known_befores(fresh_rows, fresh_missing))
         rows[:], missing[:] = pairs_now(known, screen)
-        fill_gone(missing)
+        fill_gone(missing, keep=keep)
         regroup()
         gone_box.setEnabled(True)
-        if not known:
+        if not reached:
             paint_location("caution", "ledger unreachable — Before unknown, nothing deleted")
+
+    def current_uuid() -> str | None:
+        if vocab is None or not location_ok():
+            return None
+        return vocab.stations.get(canonical[loc_box.currentText().strip().upper()])
+
+    # 075: the same place asked again — an order collected or a box moved
+    # after the scan was read no longer means scanning it all again
+    recheck_btn = QPushButton("Check again")
+    recheck_btn.setAutoDefault(False)
+    recheck_btn.setToolTip("Ask what your account holds at this place again and "
+                           "compare the scan, as you edited it, against that")
+    recheck_btn.setVisible(fetch_before is not None)
+
+    def check_again() -> None:
+        uuid = current_uuid()
+        if uuid is None:
+            return
+        recheck_btn.setEnabled(False)
+        recheck_btn.setText("checking…")
+        recheck_btn.repaint()
+        try:
+            ledger[uuid] = recheck_pairs(fetch_before, screen, uuid)
+        except Exception as e:  # the review stays as it was
+            paint_location("caution", f"not checked again: {str(e)[:80]} — review unchanged")
+        else:
+            relocate(uuid, keep=True)
+            paint_location("ok", "checked again")
+            if on_recheck is not None:
+                on_recheck()
+        finally:
+            recheck_btn.setText("Check again")
+            recheck_btn.setEnabled(current_uuid() is not None)
+
+    recheck_btn.clicked.connect(check_again)
+    recheck_btn.setEnabled(current_uuid() is not None)
 
     def on_location_text(t: str) -> None:
         if location_ok():
@@ -758,6 +808,7 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
         else:
             paint_location("error", "⚠ pick the location from the list")
         ok_btn.setEnabled(location_ok() and bool(rows))
+        recheck_btn.setEnabled(current_uuid() is not None)
 
     loc_box.currentTextChanged.connect(on_location_text)
     ok_btn.setEnabled(location_ok() and bool(rows))
@@ -791,6 +842,7 @@ def show_confirm_boxes_dialog(screen: BoxScreen, rows: list[DiffRow], on_submit,
         b.setDefault(False)
     QShortcut(QKeySequence("Ctrl+Return"), dialog, activated=buttons.accepted.emit)
     bottom = QHBoxLayout()
+    bottom.addWidget(recheck_btn)
     bottom.addStretch(1)
     bottom.addWidget(buttons)
     layout.addLayout(bottom)

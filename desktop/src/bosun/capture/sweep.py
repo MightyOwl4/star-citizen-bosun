@@ -57,6 +57,21 @@ class Sweep:
     #: "release" | "toggle" | "cap" | "stopped"
     ended_by: str = "stopped"
     duration_s: float = 0.0
+    # What a collecting session already read (075): the final read takes
+    # these and reads no shot a second time. None for a sweep nobody read
+    # yet (hold mode, a fixture). By frame index; the values are the
+    # pipeline's own (a TooltipRead or None for "no tooltip"; a frame's
+    # grid words; the milliseconds a shot's read took).
+    tooltip_reads: dict[int, object] | None = None
+    grid_words: dict[int, list] | None = None
+    read_ms: dict[int, int] | None = None
+    # What the vision helper read ahead while collecting (075), by frame
+    # index: the final read asks only for what is missing here. With
+    # `helper_error` set the helper stopped answering during the session:
+    # the final read asks for nothing more and OCR stands for the rest.
+    helper_reads: dict[int, object] | None = None
+    helper_ms: dict[int, int] | None = None
+    helper_error: str = ""
 
 
 SWEEP_INDEX = "frames.json"

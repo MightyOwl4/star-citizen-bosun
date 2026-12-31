@@ -11,6 +11,27 @@ Format: "## <version> — <optional title>", then plain "- " bullets
 for them, not how.
 -->
 
+## 1.1.0 — The box scan reads ahead
+
+### Box scan
+- With the vision helper on, it no longer waits for **Done**. It reads each shot about two seconds after its result shows in the collecting window, so most of the wait after Done is gone: on a scan of 53 boxes the review opened about 6 seconds after Done, with the helper having nothing left to read.
+- The collecting window shows how far the helper is. A second sign on each line: `·` waiting, an eye while it is read, `+` read. A bar in the footer, "vision helper N%", shows the whole scan and steps back when you add shots.
+- A shot that was read only in part is no longer red at once. It turns amber and goes to the front of the helper's queue; when the helper fills in the missing value the line stays amber, "read by the vision helper", and counts as a box. It turns red, with the buzz, only if the helper cannot complete it either. Retake a shot only when it is red.
+- You hear the helper work: its hum, the one with the slow sonar sweep, runs while it reads and pauses for the shutter and the ping. No hum during a scan means the helper is not reading.
+- If the helper stops answering in the middle of a scan, the window says "Vision helper not answering — OCR only" and the scan goes on with the built-in reading. Without a helper nothing changes.
+- Turning the page also reads the tile counts of the page you left, so that is not left for Done either.
+- After Done the collecting window stays, its buttons greyed, until the last reads are in; then the review opens.
+- New option, tab **Scanning**, group **Box scan**: **Read ahead while collecting**, on by default. Switch it off if the game stutters while you collect; the helper then works only after Done, as before.
+
+### Box review
+- New button **Check again**: asks what your account holds at the place once more and compares the scan against it, keeping your edits, dropped boxes and ticks. For when you change your inventory after the scan was read, for example by collecting an order you had forgotten. You no longer have to scan again.
+- Fixed: picking another location in the review failed instead of fetching that place's inventory.
+
+### Settings
+- The Settings window has four tabs instead of one long page. The options are the same; it opens on the tab you last used, and a value that cannot be saved brings its tab to the front.
+
+Nothing changes in what Bosun reads, keeps or sends: the helper gets the same pictures of the tooltips as before, at the address you set, only sooner.
+
 ## 1.0.3
 
 ### Box scan

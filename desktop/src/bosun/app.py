@@ -16,6 +16,7 @@ from __future__ import annotations
 def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     import logging
     import threading
+    import time
     from collections import deque
     from pathlib import Path
 
@@ -45,8 +46,9 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     from bosun.capture.sweep import SweepController, start_sweep_listener
     from bosun.config import config_path, load_config
     from bosun.extract.base import make_extractor
+    from bosun.extract.boxes.ahead import Ahead
     from bosun.extract.boxes.pipeline import BoxHelper, read_sweep
-    from bosun.extract.boxes.session import BOX, NONE, BoxSession
+    from bosun.extract.boxes.session import BOX, NONE, PENDING, BoxSession
     from bosun.extract.helper.health import HelperState, HelperStatus, start_helper
     from bosun.extract.helper.pipeline import read_capture
     from bosun.extract.local_ocr.engine import extractor_status, set_priority, tesseract_path
@@ -83,6 +85,8 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     from bosun.ui.settings import show_settings_dialog
     from bosun.ui.sounds import (
         AudioPrefs,
+        Hum,
+        cue_seconds,
         load_audio_prefs,
         play_sound,
         save_audio_prefs,
@@ -191,9 +195,14 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         # dwell collecting (042): shots on the poller thread, reads on a session worker
         dwell_shot = pyqtSignal(object, object, float, int)  # image, cursor, t, stop
         page_flip = pyqtSignal()  # the page key (poller thread) → the GUI
+        page_grid_read = pyqtSignal(object)  # the session whose left page was read (075)
         shot_refused = pyqtSignal()  # the snapshot key, with the game not in front
         shot_read = pyqtSignal(object)  # Shot
         shot_failed = pyqtSignal(str, int)  # message, stop
+        # reading ahead (075): the helper's answers while collecting
+        ahead_read = pyqtSignal(object, int, object, int)  # Ahead, frame, BoxRead, ms
+        ahead_failed = pyqtSignal(object, str)  # Ahead, message
+        sweep_helper_read = pyqtSignal(int, int)  # the final read: done, wanted
         toggle_collect = pyqtSignal()
         monitor_notice = pyqtSignal(object)  # uexmonitor Notice (072)
 
@@ -515,6 +524,27 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     def cue(name: str, *, loop: bool = False) -> None:
         if not audio_prefs.muted and audio_prefs.volume > 0:
             play_sound(name, volume=audio_prefs.volume, loop=loop)
+        # one sound at a time: a cue cuts the helper's hum, which comes
+        # back after it (GUI thread only; the shutter, played from the
+        # poller, is told to the hum when its shot arrives)
+        if threading.current_thread() is threading.main_thread():
+            if loop:
+                helper_hum.taken()
+            else:
+                helper_hum.cut(cue_seconds(name))
+
+    # 075: the vision helper hums whenever it reads ahead, so a helper
+    # that never started is heard as silence
+    hum_timer = QTimer()
+    hum_timer.setSingleShot(True)
+
+    def play_helper_hum() -> None:
+        if not audio_prefs.muted and audio_prefs.volume > 0:
+            play_sound("scanning_assisted", volume=audio_prefs.volume, loop=True)
+
+    helper_hum = Hum(play=play_helper_hum, stop=stop_sound,
+                     later=lambda s: hum_timer.start(int(s * 1000) + 30))
+    hum_timer.timeout.connect(helper_hum.wake)
 
     def push_and_notify(s, source: str) -> None:
         tokens = get_valid_tokens(config.supabase_url, config.supabase_key)
@@ -704,17 +734,24 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
             capture_path = None
             try:
                 outcome = read_sweep(sweep, vocab, box_helper, remembered=remembered,
-                                     helper_timeout_s=config.helper.timeout_s)
+                                     helper_timeout_s=config.helper.timeout_s,
+                                     on_helper_read=bridge.sweep_helper_read.emit)
+                # how long the final read took and what it did not have to
+                # read again (075; numbers only, no content)
+                log.info("sweep read: %d shots · ocr %.1f s (tooltips %.1f s, %d of %d "
+                         "reused · grid %.1f s, %d of %d reused) · helper %.1f s "
+                         "(%d of %d read ahead)",
+                         outcome.frames, outcome.ocr_ms / 1000, outcome.tooltip_ms / 1000,
+                         outcome.tooltips_reused, outcome.frames, outcome.grid_ms / 1000,
+                         outcome.grids_reused, len(outcome.grid_frames),
+                         outcome.helper_ms / 1000, outcome.helper_reused,
+                         outcome.helper_wanted)
+                t_keep = time.perf_counter()
                 if sweep.frames:
                     frame = sweep.frames[max(0, outcome.sharpest_index)].img
                     capture_path = retain_image(frame, "sweep", keep=config.captures_keep,
                                                 max_age_days=captures_age)
                     retain_crops(capture_path, outcome.crops)
-                    if config.captures_evidence:
-                        retain_crops(capture_path, outcome.misses, kind="miss")
-                        retain_crops(capture_path, outcome.torn, kind="torn")
-                        retain_crops(capture_path, {i: sweep.frames[i].img
-                                                    for i in outcome.grid_frames}, kind="grid")
                 if not config.captures_evidence:
                     outcome.ocr.pop("frame_reads", None)
                     outcome.ocr.pop("grid_words", None)
@@ -732,6 +769,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
                     screen.location, screen.location_source = from_log, "logbook"
                 before_known = False
                 before = None
+                t_ledger = time.perf_counter()
                 tokens = get_valid_tokens(config.supabase_url, config.supabase_key)
                 if tokens is not None and screen.location is not None \
                         and screen.location.value is not None:
@@ -744,10 +782,27 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
                         screen.warnings.append(f"ledger unreachable: {str(e)[:80]}")
                 rows = diff(before, screen)
                 missing = missing_rows(before, screen)
+                t_done = time.perf_counter()
                 bridge.sweep_read_done.emit(outcome, capture_path, rows, before_known, missing)
             except Exception as e:  # log, never crash the tray app
                 log.exception("sweep read failed")
                 bridge.sweep_read_failed.emit(failure_text(e), capture_path)
+                return
+            # the evidence a finder miss is replayed from (whole frames,
+            # lossless: seconds of writing) is kept once the review is up,
+            # not before it
+            t_ev = time.perf_counter()
+            try:
+                if sweep.frames and capture_path is not None and config.captures_evidence:
+                    retain_crops(capture_path, outcome.misses, kind="miss")
+                    retain_crops(capture_path, outcome.torn, kind="torn")
+                    retain_crops(capture_path, {i: sweep.frames[i].img
+                                                for i in outcome.grid_frames}, kind="grid")
+            except Exception:
+                log.exception("sweep evidence not kept")
+            log.info("sweep after the read: kept %.1f s · ledger %.1f s · "
+                     "evidence %.1f s (after the review opened)",
+                     (t_ledger - t_keep), (t_done - t_ledger), time.perf_counter() - t_ev)
 
         threading.Thread(target=worker, daemon=True, name="bosun-sweep-read").start()
 
@@ -786,6 +841,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
             return fetch_before(c, tokens.user_id, location_uuid)
 
     def on_sweep_read_done(outcome, capture_path, rows, before_known: bool, missing) -> None:
+        close_finishing_window()
         path_str = str(capture_path) if capture_path else ""
         screen = outcome.screen
         station = screen.location.raw if screen.location is not None else ""
@@ -805,6 +861,9 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
                 screen, rows, on_submit=push_boxes_and_notify, vocab=vocab,
                 header=outcome.header_line(), before_known=before_known, missing=missing,
                 fetch_before=fetch_before_for,
+                # the history says why the review's numbers moved
+                on_recheck=lambda: record("sweep", "rechecked", station=station,
+                                          capture_path=path_str),
             )
             retain_result(capture_path, "confirmed" if submitted else "dismissed",
                           screen.to_dict())
@@ -818,6 +877,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
             read_finished()
 
     def on_sweep_read_failed(message: str, capture_path) -> None:
+        close_finishing_window()
         cue("failed")
         record("sweep", "error", detail=message, capture_path=str(capture_path or ""))
         tray.notify("Bosun — sweep failed", message[:120])
@@ -832,16 +892,127 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
     # a frame is taken each time the cursor stops on a tile, read at once
     # for the collecting window; Done hands the shots to the sweep pipeline
     collect: dict = {"session": None, "window": None, "watcher": None, "reading": 0,
-                     "finish_when_idle": False}
+                     "finish_when_idle": False, "ahead": None, "box_helper": None}
     from concurrent.futures import ThreadPoolExecutor
 
     session_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="bosun-session")
+
+    # ---- reading ahead (075): while the player collects, the vision
+    # helper reads each stop a moment after they moved on from it, one at
+    # a time on its own worker. It exists only with a helper that answers
+    # and the setting on; without it every path below is the OCR-only one.
+    ahead_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="bosun-helper-ahead")
+    ahead_timer = QTimer()
+    ahead_timer.setSingleShot(True)
+    # the collecting window of a session whose final read is running: it
+    # stays, its bar running, until the review opens
+    finishing: dict = {"window": None}
+
+    def close_finishing_window() -> None:
+        window, finishing["window"] = finishing["window"], None
+        if window is not None:
+            window.close()
+
+    def paint_ahead(stop: int | None = None) -> None:
+        """The helper's mark on a stop's line, and the footer bar."""
+        ahead, window = collect["ahead"], collect["window"]
+        if ahead is None or window is None or not ahead.alive:
+            return
+        if stop is not None:
+            window.set_helper(stop, ahead.state(stop))
+        window.set_ahead(*ahead.progress())
+
+    def pump_ahead() -> None:
+        """Ask the helper about the next settled stop, or wake when one
+        settles. Nothing here waits: the read runs on its worker and
+        answers over the bridge."""
+        ahead, session = collect["ahead"], collect["session"]
+        if ahead is None or session is None or collect["finish_when_idle"]:
+            return
+        now = time.monotonic()
+        frame = ahead.next(now)
+        if frame is None:
+            wait = ahead.due(now)
+            if wait is not None:
+                ahead_timer.start(int(wait * 1000) + 20)
+            return
+        crop, helper = session.crop(frame), collect["box_helper"]
+        if crop is None:
+            return
+        ahead.started(frame)
+        helper_hum.start()
+        paint_ahead(ahead.stop_of(frame))
+
+        def work() -> None:
+            t0 = time.perf_counter()
+            try:
+                read = helper.read(crop)
+            except Exception as e:  # transport, timeout, JSON: the asking stops
+                bridge.ahead_failed.emit(ahead, f"{type(e).__name__}: {str(e)[:100]}")
+                return
+            bridge.ahead_read.emit(ahead, frame, read, int((time.perf_counter() - t0) * 1000))
+
+        ahead_pool.submit(work)
+
+    def ahead_settled() -> None:
+        """A helper read came back (or failed): Done, if it was waiting
+        for it, goes on; else the next stop is asked about."""
+        if collect["finish_when_idle"]:
+            if collect["reading"] == 0:
+                finish_collecting()
+        else:
+            pump_ahead()
+        ahead = collect["ahead"]
+        if ahead is None or ahead.reading is None:
+            helper_hum.stop()  # nothing being read: the hum says so
+
+    def on_ahead_read(ahead, frame: int, read, ms: int) -> None:
+        if ahead is not collect["ahead"]:
+            return  # an earlier session's answer
+        stop = ahead.answered(frame, read, ms)
+        session, window = collect["session"], collect["window"]
+        if stop is not None and session is not None:
+            try:
+                _stop, status, line = session.helper_read(frame, read)
+            except Exception:  # the live line is a courtesy: the final read merges anyway
+                log.exception("reading ahead: the live merge failed")
+            else:
+                if window is not None:
+                    window.set_helper(stop, ahead.state(stop), status, line)
+                    window.set_progress(session.progress_lines(), session.summary(),
+                                        session.boxes)
+                    window.set_busy(collect["reading"])
+        paint_ahead()
+        ahead_settled()
+
+    def on_ahead_failed(ahead, message: str) -> None:
+        if ahead is not collect["ahead"]:
+            return
+        ahead.failed(message)
+        log.info("reading ahead stopped: %s — OCR only from here", message)
+        session, window = collect["session"], collect["window"]
+        if window is not None and session is not None:
+            # every torn line still waiting is the miss it would have been
+            lines = {sh.stop: sh.line for sh in session.shots if sh.status == NONE}
+            window.helper_gone(lines)
+        ahead_settled()
+
+    ahead_timer.timeout.connect(pump_ahead)
+    bridge.ahead_read.connect(on_ahead_read)
+    bridge.ahead_failed.connect(on_ahead_failed)
+
+    def on_sweep_helper_read(done: int, wanted: int) -> None:
+        if finishing["window"] is not None:
+            finishing["window"].set_ahead(done, wanted)
+
+    bridge.sweep_helper_read.connect(on_sweep_helper_read)
 
     def on_dwell_shot(img, xy, t, stop) -> None:  # the poller thread
         cue("shutter")
         bridge.dwell_shot.emit(img, xy, t, stop)
 
     def on_dwell_shot_gui(img, xy, t, stop) -> None:
+        helper_hum.cut(cue_seconds("shutter"))  # the shutter just played
         session = collect["session"]
         if session is None:
             return
@@ -867,18 +1038,38 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
             finish_collecting()
 
     def on_shot_read(shot) -> None:
-        window = collect["window"]
+        window, session, ahead = collect["window"], collect["session"], collect["ahead"]
+        status, line, mark, waiting = shot.status, shot.line, None, False
+        if ahead is not None and session is not None and ahead.alive:
+            # the clock of "moved on" starts here, at the result the player sees
+            if ahead.shown(shot.stop, shot.index, session.kind(shot), time.monotonic()):
+                session.retaken(shot.stop)
+                mark = ahead.state(shot.stop)
+                if shot.status == NONE:
+                    # torn, and the helper has yet to look: amber, not the
+                    # red that sends the hand back to the tile
+                    status, line, waiting = PENDING, session.pending_line(shot), True
         if window is not None:
-            window.set_shot(shot.stop, shot.status, shot.line)
+            window.set_shot(shot.stop, status, line, mark)
+            if ahead is not None and ahead.alive:
+                window.set_ahead(*ahead.progress())
         if shot.status == BOX:
             cue("ready")
         elif shot.status == NONE:
             # the tooltip may not have been drawn yet: the watcher shoots the
-            # same rest again while the cursor stays; the buzz only when it won't
+            # same rest again while the cursor stays; the buzz only when it
+            # won't — and not for a torn read the helper is about to look at
             watcher = collect["watcher"]
-            if watcher is None or not watcher.miss(shot.stop):
+            if (watcher is None or not watcher.miss(shot.stop)) and not waiting:
                 cue("failed")
         shot_settled()
+        pump_ahead()
+
+    def on_page_grid_read(session) -> None:
+        if session is collect["session"]:
+            shot_settled()
+
+    bridge.page_grid_read.connect(on_page_grid_read)
 
     def on_shot_failed(message: str, stop: int) -> None:
         cue("failed")
@@ -894,6 +1085,19 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         if session is None:
             return
         page = session.flip_page()
+        # the page just left is complete: its grid frames the final read
+        # will want are read now, behind any shot still waiting, and not
+        # at Done (075)
+        collect["reading"] += 1
+
+        def left_page() -> None:
+            try:
+                session.read_page_grid(page - 1)
+            except Exception:  # the final read reads them itself
+                log.exception("the left page's grid was not read ahead")
+            bridge.page_grid_read.emit(session)
+
+        session_pool.submit(left_page)
         if collect["watcher"] is not None:
             collect["watcher"].rearm()
         if window is not None:
@@ -906,7 +1110,11 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
             finish_collecting()
             return
         session = BoxSession(vocab)
-        collect.update(session=session, reading=0, finish_when_idle=False)
+        collect.update(session=session, reading=0, finish_when_idle=False,
+                       ahead=None, box_helper=None)
+        helper = helper_state["reader"]
+        if helper is not None and config.read_ahead:
+            collect.update(ahead=Ahead(), box_helper=BoxHelper(helper.client, vocab))
         collect["window"] = CollectWindow(hotkey=config.sweep_hotkey,
                                           on_done=finish_collecting,
                                           on_cancel=cancel_collecting,
@@ -949,12 +1157,35 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         if collect["reading"] > 0:  # a shot is still being read: finish after it
             collect["finish_when_idle"] = True
             return
+        ahead, window = collect["ahead"], collect["window"]
+        if ahead is not None and ahead.reading is not None:
+            # the helper is on a shot: its answer is a few seconds away and
+            # the final read would only ask for it again
+            collect["finish_when_idle"] = True
+            if window is not None:
+                window.set_finishing()
+            return
+        ahead_timer.stop()
+        helper_hum.stop()  # the final read starts its own
         stop_collecting()
-        window = collect["window"]
-        collect.update(session=None, window=None, finish_when_idle=False)
-        if window is not None:
-            window.close()
+        collect.update(session=None, window=None, finish_when_idle=False,
+                       ahead=None, box_helper=None)
         sweep = session.to_sweep()
+        if ahead is not None:
+            sweep.helper_reads = dict(ahead.reads)
+            sweep.helper_ms = dict(ahead.read_ms)
+            sweep.helper_error = ahead.error
+        # with the helper reading ahead the window stays through the final
+        # read, its bar running; otherwise it goes now, as it always did
+        stays = (ahead is not None and ahead.alive and bool(sweep.frames)
+                 and bool(session.boxes))
+        if window is not None:
+            if stays:
+                close_finishing_window()
+                window.set_finishing()
+                finishing["window"] = window
+            else:
+                window.close()
         if not sweep.frames or not session.boxes:
             cue("failed")
             tray.notify("Bosun — nothing collected",
@@ -979,9 +1210,12 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         session = collect["session"]
         if session is None:
             return
+        ahead_timer.stop()
+        helper_hum.stop()
         stop_collecting()
         window = collect["window"]
-        collect.update(session=None, window=None, finish_when_idle=False)
+        collect.update(session=None, window=None, finish_when_idle=False,
+                       ahead=None, box_helper=None)
         if window is not None:
             window.close()
         record("sweep", "dismissed", detail=f"collecting cancelled: {session.summary()}")

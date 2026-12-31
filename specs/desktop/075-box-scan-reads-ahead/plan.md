@@ -126,6 +126,27 @@ that one is then asked at Done. Wasted read, never a wrong result.
 - Equivalence test for this part: the same shots with every helper
   read supplied ahead, with some, and with none give the same screen.
 
+As built (2026-12-30): the reads made ahead ride on the `Sweep`
+(`helper_reads`, `helper_ms`, `helper_error`) like the OCR reads of
+part 2, not as a `read_sweep` argument; `helper_error` set means the
+helper stopped answering during the session and the final read asks
+for nothing more. `read_sweep(on_helper_read=…)` reports the final
+read's helper progress for the window's bar. The helper hums whenever
+it reads ahead (owner's ask after the first field scan: a helper that
+never started should be heard as silence): `ui/sounds.Hum` steps aside
+for the shutter, the ping and the buzz, which share winsound's one
+channel, and comes back after each while a read is in flight.
+
+Added 2026-12-31 after the first big field scan (48 shots, helper all
+read ahead, yet 13.6 s of grid OCR at Done): turning the page says the
+page left is complete, so `BoxSession.read_page_grid` reads its grid
+frames the final read will want (first, last, sharpest) on the session
+worker, behind any shot still waiting. Only the last page's are left
+for Done. Kept simple on the owner's word: no reading in pauses, no
+guessing when a page is done. The whole-frame evidence pictures are
+written after the review opens, and a second log line splits the time
+after the read.
+
 ### The collecting window (`ui/collect_boxes.py`)
 
 - A row's text gains a mark after the glyph: waiting `·`, being read

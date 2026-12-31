@@ -19,7 +19,7 @@ None. Without a passphrase the telemetry is not read; the rest of the logbook wo
 
 ## Where to find it
 
-Settings window, group **Logbook**, field **Telemetry passphrase**, with the buttons **Show**, **Use it** and **Forget**.
+Settings window, tab **Logbook**, field **Telemetry passphrase**, with the buttons **Show**, **Use it** and **Forget**.
 
 To get the passphrase:
 

@@ -19,7 +19,7 @@ The pictures go to this address and nowhere else. With the default it is a progr
 
 ## Where to find it
 
-Settings window, group **Vision helper**, field **Endpoint**.
+Settings window, tab **Scanning**, group **Vision helper**, field **Endpoint**.
 
 ## When to change it
 

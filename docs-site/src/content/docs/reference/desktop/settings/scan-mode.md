@@ -23,7 +23,7 @@ In snap and dwell a shot that reads no tooltip is taken again by itself while th
 
 ## Where to find it
 
-Settings window, group **Hotkeys & box scan**, list **Scan mode**.
+Settings window, tab **Scanning**, group **Box scan**, list **Scan mode**.
 
 ## When to change it
 

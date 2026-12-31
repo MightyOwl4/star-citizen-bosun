@@ -17,6 +17,7 @@ from bosun.ui.confirm_boxes import (
     fmt_qty,
     location_state,
     pair_total,
+    recheck_pairs,
     refetch_pairs,
     screen_problems,
 )
@@ -287,3 +288,45 @@ def test_a_pair_dropped_from_the_scan_is_offered_like_any_the_kiosk_did_not_show
     k2 = known_befores([DiffRow(IRON, 517, 1.0, 1.0, []), DiffRow(IRON, 999, None, 1.0, [])], [])
     drop_box(s2, fresh)
     assert pairs_now(k2, s2)[1] == []
+
+
+def test_check_again_keeps_the_edits_and_follows_the_ledger(vocab):
+    """075: an order collected after the scan was read. The review is
+    checked against the ledger again; what the player edited and
+    dropped in the meantime stays."""
+    import pytest
+
+    from bosun.sync.boxes import diff, missing_rows
+    from bosun.ui.confirm_boxes import drop_box, known_befores, pairs_now
+
+    edited, stray = box(quality=970, fill=0.5), box(quality=330)
+    s = screen(edited, box(quality=874), stray, location=fld(RUIN, raw="Ruin Station"))
+    first = {(IRON, 970): Before(7, 2.0, [BeforeBox(1, 1.0, 2, "scan")]),
+             (IRON, 330): Before(9, 1.0, [BeforeBox(1, 1.0, 1, "scan")])}
+    known = known_befores(diff(first, s), missing_rows(first, s))
+    assert apply_box_edit(edited, "quality", "947", vocab) is None  # a misread quality
+    drop_box(s, stray)  # scanned by mistake
+    # meanwhile the order was collected: the edited quality is now held, q874 too
+    now = dict(first)
+    q = edited.quality.value
+    now[(IRON, q)] = Before(11, 3.0, [BeforeBox(1, 1.0, 3, "scan")])
+    now[(IRON, 874)] = Before(12, 1.0, [BeforeBox(1, 1.0, 1, "scan")])
+    asked = []
+    fresh_rows, fresh_missing, reached = recheck_pairs(
+        lambda uuid: asked.append(uuid) or now, s, RUIN)
+    assert reached and asked == [RUIN]
+    known.clear()
+    known.update(known_befores(fresh_rows, fresh_missing))
+    rows, missing = pairs_now(known, s)
+    # the edit stayed (half a box, its new quality) and has its new Before; so has q874
+    assert [(r.quality, r.before, r.scanned) for r in rows] == [(q, 3.0, 0.5), (874, 1.0, 1.0)]
+    # the dropped box did not come back: its pair is offered like any not scanned
+    assert sorted((m.quality, m.quantity) for m in missing) == [(330, 1.0), (970, 2.0)]
+    assert len(s.boxes) == 2
+
+    # the ledger cannot be asked: it raises, and the caller keeps the review
+    def down(_uuid):
+        raise OSError("offline")
+
+    with pytest.raises(OSError):
+        recheck_pairs(down, s, RUIN)

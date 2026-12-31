@@ -13,12 +13,16 @@ read re-reads the same crops with the helper and the votes.
 
 from __future__ import annotations
 
+import copy
+import time
 from dataclasses import dataclass, field
 
 import numpy as np
 
 from bosun.capture.sweep import Sweep, SweepFrame
+from bosun.extract.boxes import ahead as ahead_kinds
 from bosun.extract.boxes.dedupe import cluster
+from bosun.extract.boxes.merge import merge_box, settle_quality
 from bosun.extract.boxes.models import BoxRead
 from bosun.extract.boxes.pipeline import (
     CLUSTER_RADIUS_PITCHES,
@@ -32,6 +36,7 @@ from bosun.extract.boxes.tiles import (
     PITCH_AT_5120,
     GridTile,
     grid_tiles,
+    sharpest,
     tile_at,
     tile_pitch,
     tile_words,
@@ -42,6 +47,10 @@ from bosun.extract.boxes.vocab import cap_text
 from bosun.vocab import Vocab
 
 BOX, EMPTY, OTHER, NONE = "box", "empty", "other", "none"
+#: what the collecting window shows for a torn line while the vision
+#: helper reads ahead (075): waiting for it, and completed by it. Never
+#: a `Shot.status` — the session's own reads stay what OCR made them.
+PENDING, HELPED = "pending", "helped"
 #: whole-frame grid reads per page: enough to see past one tooltip and
 #: one misread chip, few enough to stay cheap (each is a full-frame OCR)
 GRID_READS = 3
@@ -72,6 +81,14 @@ class BoxSession:
     pitch: float | None = None
     page: int = 1
     _grid_frames: dict[int, list] = field(default_factory=dict)  # page → [(words, exclude)]
+    # what was read, by frame index, for the final read to take (075)
+    _tooltip_reads: dict[int, object] = field(default_factory=dict)
+    _grid_words: dict[int, list] = field(default_factory=dict)
+    _read_ms: dict[int, int] = field(default_factory=dict)
+    #: torn stops the vision helper completed while collecting (075):
+    #: stop → the merged read, a copy. They count as boxes for the
+    #: window's progress and for Done; the final read does not use them.
+    completed: dict[int, BoxRead] = field(default_factory=dict)
 
     @property
     def cells_by_page(self) -> dict[int, list[tuple[float, float]]]:
@@ -97,10 +114,13 @@ class BoxSession:
         it); without one each shot is its own stop."""
         frame = SweepFrame(img, cursor_xy, t, page=self.page)
         self.frames.append(frame)
-        tr = self.frame_reader(img, cursor_xy, self.vocab, self.scale)
-        if len(self._grid_frames.get(self.page, ())) < GRID_READS:
-            self._read_grid(img, [tr.quad] if tr is not None else [])
         index = len(self.shots)
+        t0 = time.perf_counter()
+        tr = self.frame_reader(img, cursor_xy, self.vocab, self.scale)
+        self._read_ms[index] = int((time.perf_counter() - t0) * 1000)
+        self._tooltip_reads[index] = tr
+        if len(self._grid_frames.get(self.page, ())) < GRID_READS:
+            self._read_grid(img, [tr.quad] if tr is not None else [], index)
         stop = stop if stop is not None else index + 1
         if tr is None:
             shot = Shot(index, frame, NONE, "no tooltip — hover a tile and hold still", stop=stop)
@@ -129,11 +149,13 @@ class BoxSession:
         self.shots.append(shot)
         return shot
 
-    def _read_grid(self, img: np.ndarray, exclude: list) -> None:
+    def _read_grid(self, img: np.ndarray, exclude: list, index: int | None = None) -> None:
         """One more whole-frame read of this page's grid; the page's tiles
         are the union of its reads (a label under the tooltip in one shot
         shows in the next; a chip misread upward in one cannot inflate)."""
         words = self.grid_reader(img)
+        if index is not None:
+            self._grid_words[index] = words
         reads = self._grid_frames.setdefault(self.page, [])
         reads.append((words, list(exclude)))
         all_words = [w for ws, _ex in reads for w in ws]
@@ -142,13 +164,80 @@ class BoxSession:
         self.grid_by_page[self.page] = grid_tiles(reads, self.pitch)
         self.tiles_by_page[self.page] = tiles_per_quality(self.grid_by_page[self.page])
 
-    def _describe(self, r: BoxRead) -> str:
+    # ---- reading ahead (075) -------------------------------------------
+
+    def read_page_grid(self, page: int) -> int:
+        """Read the grid frames of a page the player has left that the
+        final read will ask for and nobody has read yet: the page's
+        first, last and sharpest shot (the collecting itself reads the
+        first few). Kept for the final read only; the window's counts
+        stay as they were. Returns how many were read."""
+        idx = [i for i, fr in enumerate(self.frames) if fr.page == page]
+        if not idx:
+            return 0
+        wanted = {idx[0], idx[-1], idx[sharpest([self.frames[i].img for i in idx])]}
+        todo = sorted(i for i in wanted if i not in self._grid_words)
+        for i in todo:
+            self._grid_words[i] = self.grid_reader(self.frames[i].img)
+        return len(todo)
+
+    def kind(self, shot: Shot) -> str:
+        """What a shot is to the reading-ahead scheduler."""
+        if shot.read is None:
+            return ahead_kinds.SKIP
+        if shot.status == BOX:
+            return ahead_kinds.WHOLE
+        return ahead_kinds.TORN if shot.status == NONE else ahead_kinds.REST
+
+    def crop(self, index: int) -> np.ndarray | None:
+        """The tooltip crop of a shot: what the helper is asked about,
+        the same pixels the final read would send it."""
+        tr = self._tooltip_reads.get(index)
+        return None if tr is None else tr.crop
+
+    def pending_line(self, shot: Shot) -> str:
+        """A torn shot's line while the helper has yet to look at it:
+        what was read, and what is waited for."""
+        unread = [n for n in ("material", "quality", "fill")
+                  if getattr(shot.read, n).value is None]
+        return self._describe(shot.read, tail=f" · {', '.join(unread)}: vision helper…")
+
+    def retaken(self, stop: int) -> None:
+        """A newer shot took the stop over: what the helper completed
+        for the older one no longer counts."""
+        self.completed.pop(stop, None)
+
+    def helper_read(self, index: int, helper: BoxRead) -> tuple[int, str, str]:
+        """The helper's read of a shot, for the window: (stop, status,
+        line). Merged as the final read merges — on a COPY, so the final
+        read starts from the reads OCR made. A whole shot stays a box
+        (its line says when the two readers differ); a torn one the
+        helper completed is HELPED and counts as a box; one it could not
+        complete is the miss it was."""
+        shot = self.shots[index]
+        merged = merge_box(copy.deepcopy(shot.read), helper)
+        settle_quality(merged.quality, self.vocab.tiers.get(merged.material.value, ()),
+                       self.tiles_by_page.get(merged.page))
+        differs = any(f.alt is not None for n, f in merged.fields() if n != "count")
+        if shot.status == BOX:
+            return shot.stop, BOX, self._describe(merged) + (" · ≠ helper" if differs else "")
+        if shot.status != NONE:
+            return shot.stop, shot.status, shot.line
+        if merged.whole() and not merged.empty and not _is_other_item(merged):
+            self.completed[shot.stop] = merged
+            return shot.stop, HELPED, self._describe(merged) + " · read by the vision helper"
+        unread = [n for n in ("material", "quality", "fill") if getattr(merged, n).value is None]
+        return shot.stop, NONE, (f"half a tooltip — {', '.join(unread) or 'a value'} unread, by "
+                                 "the vision helper too; hover the tile again")
+
+    def _describe(self, r: BoxRead, tail: str | None = None) -> str:
         name_of = {u: n for n, u in self.vocab.materials.items()}
         name = name_of.get(r.material.value, r.material.raw or "?") if r.material.value \
             else (r.material.raw or "?")
         q = f"q{r.quality.value}" if r.quality.value is not None else "q?"
         flags = [n for n, f in r.fields() if n != "count" and f.value is None]
-        tail = f" · ⚠ {', '.join(flags)} unread" if flags else ""
+        if tail is None:
+            tail = f" · ⚠ {', '.join(flags)} unread" if flags else ""
         if r.pieces:
             # a gem: the stack size is the tile's label, read at review
             # (user 2026-11-14: "0 SCU · full" for a gem confuses)
@@ -168,6 +257,7 @@ class BoxSession:
         """Boxes per quality among the shots, one per cursor cluster (a
         revisit of a tile counts once)."""
         reads = [s.read for s in self.shots if s.status == BOX and s.read is not None]
+        reads += list(self.completed.values())
         pitch = self.pitch or PITCH_AT_5120
         radius = CLUSTER_RADIUS_PITCHES * pitch
 
@@ -199,6 +289,9 @@ class BoxSession:
         for sh in self.shots:
             if rank[sh.status] >= rank.get(out.get(sh.stop, NONE), 0):
                 out[sh.stop] = sh.status
+        for stop in self.completed:  # the helper completed a torn read (075)
+            if rank[out.get(stop, NONE)] < rank[BOX]:
+                out[stop] = BOX
         return out
 
     def summary(self) -> str:
@@ -228,7 +321,8 @@ class BoxSession:
         feed the grid read)."""
         duration = self.frames[-1].t if self.frames else 0.0
         return Sweep(frames=list(self.frames), mode="dwell", ended_by="done",
-                     duration_s=duration)
+                     duration_s=duration, tooltip_reads=dict(self._tooltip_reads),
+                     grid_words=dict(self._grid_words), read_ms=dict(self._read_ms))
 
     def evidence(self) -> tuple[np.ndarray | None, dict[int, np.ndarray], dict]:
         """What to keep when a session ends with no box: the first frame

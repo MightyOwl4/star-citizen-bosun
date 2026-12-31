@@ -2,8 +2,11 @@ import wave
 from array import array
 
 from bosun.ui.sounds import (
+    LENGTH_S,
     RATE,
+    RECIPES,
     AudioPrefs,
+    Hum,
     ensure_wav,
     load_audio_prefs,
     play_sound,
@@ -120,3 +123,66 @@ def test_scanning_hum_can_loop_until_the_next_cue(tmp_path, monkeypatch):
 
 def test_stop_sound_is_a_quiet_no_op_without_winsound():
     stop_sound()  # no raise in the container
+
+
+def test_cue_lengths_match_the_recipes():
+    for name, seconds in LENGTH_S.items():
+        real = len(RECIPES[name]()) / RATE
+        assert real <= seconds + 0.01 and seconds - real < 0.2, name
+
+
+class _Channel:
+    def __init__(self):
+        self.now, self.log, self.wakes = 0.0, [], []
+
+    def hum(self) -> Hum:
+        return Hum(play=lambda: self.log.append("hum"), stop=lambda: self.log.append("stop"),
+                   later=self.wakes.append, clock=lambda: self.now)
+
+
+def test_hum_plays_while_wanted_and_stops_once():
+    ch = _Channel()
+    hum = ch.hum()
+    hum.start()
+    hum.start()  # already humming: the loop is not restarted
+    assert ch.log == ["hum"]
+    hum.stop()
+    hum.stop()
+    assert ch.log == ["hum", "stop"]
+
+
+def test_hum_steps_aside_for_a_cue_and_comes_back():
+    ch = _Channel()
+    hum = ch.hum()
+    hum.start()
+    hum.cut(0.8)  # the ping took the channel
+    assert ch.wakes == [0.8]
+    ch.now = 0.3
+    hum.wake()  # too early (an older timer): waits for the rest
+    assert ch.log == ["hum"] and abs(ch.wakes[-1] - 0.5) < 1e-9
+    ch.now = 0.85
+    hum.wake()
+    assert ch.log == ["hum", "hum"]
+
+
+def test_hum_wanted_during_a_cue_starts_after_it():
+    ch = _Channel()
+    hum = ch.hum()
+    hum.cut(0.8)  # nothing wanted: nothing scheduled
+    assert ch.wakes == []
+    hum.start()  # the helper starts right after the ping began
+    assert ch.log == [] and ch.wakes == [0.8]
+    ch.now = 0.9
+    hum.wake()
+    assert ch.log == ["hum"]
+
+
+def test_hum_stopped_during_a_cue_leaves_the_cue_alone():
+    ch = _Channel()
+    hum = ch.hum()
+    hum.start()
+    hum.cut(0.8)
+    hum.stop()  # the ping is playing: no silence call
+    ch.now = 1.0
+    hum.wake()
+    assert ch.log == ["hum"]
