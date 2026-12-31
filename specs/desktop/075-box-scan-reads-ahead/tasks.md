@@ -25,9 +25,10 @@ In order. Every task ends with `make test` and `make lint` green in
       tests unchanged.
 - [x] T8 Timing: per-shot `ocr_ms`; the sweep's tooltips / grid /
       helper split; one log line per sweep; evidence sidecar fields.
-- [ ] T9 **Owner's field test**: a scan on the dev build; read the new
+- [x] T9 **Owner's field test**: a scan on the dev build; read the new
       log line together. Decides nothing about Part 3 but gives the
-      baseline.
+      baseline. 2026-12-31, 48 shots: 13.6 s of grid OCR at Done, the
+      helper all read ahead.
 
 ## Part 3 — Reading ahead
 
@@ -52,7 +53,10 @@ In order. Every task ends with `make test` and `make lint` green in
       and is the field test's to see.
 - [x] T16 Docs: new option page, Collect window page, the Scan your
       boxes guide.
-- [ ] T17 **Owner's field test** at a kiosk, helper on and off.
+- [x] T17 **Owner's field test** at a kiosk, helper on and off.
+      2026-12-31, helper on, 53 shots over pages: 53 of 53 read ahead,
+      5.5 s left at Done (one grid frame), review up 1 s after; Check
+      again used twice, then pushed. Helper off not field-tested.
 
 ## Part 4 — Check again
 
@@ -63,7 +67,7 @@ In order. Every task ends with `make test` and `make lint` green in
 
 ## Closing
 
-- [ ] T21 `desktop/README.md`, `ARCHITECTURE.md` if a sentence there
+- [x] T21 `desktop/README.md`, `ARCHITECTURE.md` if a sentence there
       went stale; the spec's status line.
 - [ ] T22 Release notes for the desktop release this rides on (the
       owner asks for the release).
