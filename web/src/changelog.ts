@@ -24,6 +24,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.3.2',
+    date: '2026-12-31',
+    sections: [
+      {
+        items: [
+          'UEX monitor: a watch you pause shows as “lapsed — not watching” at once. It used to look as if it were still running until the page was reloaded.',
+          'The docs: new pages for the desktop app’s 1.1.0 — the Settings window in tabs, Read ahead while collecting, the vision helper’s marks in the collecting window, and Check again in the box review.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.3.1',
     date: '2026-12-30',
     sections: [
