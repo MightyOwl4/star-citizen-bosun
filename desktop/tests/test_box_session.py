@@ -365,3 +365,39 @@ def test_what_the_scheduler_is_told_about_each_kind_of_shot(vocab):
     assert s.kind(s.add_shot(img(), A, 0.0)) == ahead.REST
     miss = s.add_shot(img(), (10, 10), 0.5)
     assert s.kind(miss) == ahead.SKIP and s.crop(miss.index) is None
+
+
+def test_a_left_pages_grid_is_read_at_the_page_turn_not_at_done(vocab):
+    tiles = Tiles({A: ocr_read(quality=874, fill=0.5), B: ocr_read(quality=874, fill=0.4),
+                   C: ocr_read(quality=970)})
+    calls = []
+
+    def grid(im):
+        calls.append(1)
+        return list(GRID)
+
+    def scan(read_at_turn: bool):
+        from bosun.extract.boxes.pipeline import read_sweep
+
+        calls.clear()
+        s = BoxSession(vocab, frame_reader=tiles, grid_reader=grid)
+        # five shots on the page: the collecting reads the grid off the first three
+        for n, xy in enumerate((A, B, A, B, A)):
+            s.add_shot(img(), xy, 0.4 * (n + 1), stop=n + 1)
+        assert len(calls) == 3
+        s.flip_page()
+        read = s.read_page_grid(1) if read_at_turn else 0
+        s.add_shot(img(), C, 3.0, stop=6)
+        before = len(calls)
+        out = read_sweep(s.to_sweep(), vocab, None, frame_reader=tiles, grid_reader=grid)
+        return read, len(calls) - before, out
+
+    read, at_done, ahead = scan(True)
+    _none, at_done_before, plain = scan(False)
+    assert read == 1 and at_done == 0  # the last shot of page 1; nothing left for Done
+    assert at_done_before == 1
+    assert ahead.grids_reused == len(ahead.grid_frames)
+    assert ahead.screen.to_dict() == plain.screen.to_dict()
+    # a page with no shot, and a page read twice, read nothing
+    s = BoxSession(vocab, frame_reader=tiles, grid_reader=grid)
+    assert s.read_page_grid(1) == 0

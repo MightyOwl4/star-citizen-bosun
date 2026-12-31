@@ -137,6 +137,16 @@ never started should be heard as silence): `ui/sounds.Hum` steps aside
 for the shutter, the ping and the buzz, which share winsound's one
 channel, and comes back after each while a read is in flight.
 
+Added 2026-12-31 after the first big field scan (48 shots, helper all
+read ahead, yet 13.6 s of grid OCR at Done): turning the page says the
+page left is complete, so `BoxSession.read_page_grid` reads its grid
+frames the final read will want (first, last, sharpest) on the session
+worker, behind any shot still waiting. Only the last page's are left
+for Done. Kept simple on the owner's word: no reading in pauses, no
+guessing when a page is done. The whole-frame evidence pictures are
+written after the review opens, and a second log line splits the time
+after the read.
+
 ### The collecting window (`ui/collect_boxes.py`)
 
 - A row's text gains a mark after the glyph: waiting `·`, being read

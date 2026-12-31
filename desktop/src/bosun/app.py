@@ -195,6 +195,7 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         # dwell collecting (042): shots on the poller thread, reads on a session worker
         dwell_shot = pyqtSignal(object, object, float, int)  # image, cursor, t, stop
         page_flip = pyqtSignal()  # the page key (poller thread) → the GUI
+        page_grid_read = pyqtSignal(object)  # the session whose left page was read (075)
         shot_refused = pyqtSignal()  # the snapshot key, with the game not in front
         shot_read = pyqtSignal(object)  # Shot
         shot_failed = pyqtSignal(str, int)  # message, stop
@@ -1061,6 +1062,12 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         shot_settled()
         pump_ahead()
 
+    def on_page_grid_read(session) -> None:
+        if session is collect["session"]:
+            shot_settled()
+
+    bridge.page_grid_read.connect(on_page_grid_read)
+
     def on_shot_failed(message: str, stop: int) -> None:
         cue("failed")
         window = collect["window"]
@@ -1075,6 +1082,19 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
         if session is None:
             return
         page = session.flip_page()
+        # the page just left is complete: its grid frames the final read
+        # will want are read now, behind any shot still waiting, and not
+        # at Done (075)
+        collect["reading"] += 1
+
+        def left_page() -> None:
+            try:
+                session.read_page_grid(page - 1)
+            except Exception:  # the final read reads them itself
+                log.exception("the left page's grid was not read ahead")
+            bridge.page_grid_read.emit(session)
+
+        session_pool.submit(left_page)
         if collect["watcher"] is not None:
             collect["watcher"].rearm()
         if window is not None:

@@ -36,6 +36,7 @@ from bosun.extract.boxes.tiles import (
     PITCH_AT_5120,
     GridTile,
     grid_tiles,
+    sharpest,
     tile_at,
     tile_pitch,
     tile_words,
@@ -164,6 +165,21 @@ class BoxSession:
         self.tiles_by_page[self.page] = tiles_per_quality(self.grid_by_page[self.page])
 
     # ---- reading ahead (075) -------------------------------------------
+
+    def read_page_grid(self, page: int) -> int:
+        """Read the grid frames of a page the player has left that the
+        final read will ask for and nobody has read yet: the page's
+        first, last and sharpest shot (the collecting itself reads the
+        first few). Kept for the final read only; the window's counts
+        stay as they were. Returns how many were read."""
+        idx = [i for i, fr in enumerate(self.frames) if fr.page == page]
+        if not idx:
+            return 0
+        wanted = {idx[0], idx[-1], idx[sharpest([self.frames[i].img for i in idx])]}
+        todo = sorted(i for i in wanted if i not in self._grid_words)
+        for i in todo:
+            self._grid_words[i] = self.grid_reader(self.frames[i].img)
+        return len(todo)
 
     def kind(self, shot: Shot) -> str:
         """What a shot is to the reading-ahead scheduler."""
