@@ -56,10 +56,10 @@ In order. Every task ends with `make test` and `make lint` green in
 
 ## Part 4 — Check again
 
-- [ ] T18 The button, the refetch through `relocate`, "checking…", the
+- [x] T18 The button, the refetch through `relocate`, "checking…", the
       failure note; test that edits and dropped rows survive.
-- [ ] T19 The scan log's `rechecked` entry.
-- [ ] T20 Docs: Confirm boxes page.
+- [x] T19 The scan log's `rechecked` entry.
+- [x] T20 Docs: Confirm boxes page.
 
 ## Closing
 

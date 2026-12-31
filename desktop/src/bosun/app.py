@@ -861,6 +861,9 @@ def main() -> int:  # noqa: PLR0915 (wiring function: declarative, not branchy)
                 screen, rows, on_submit=push_boxes_and_notify, vocab=vocab,
                 header=outcome.header_line(), before_known=before_known, missing=missing,
                 fetch_before=fetch_before_for,
+                # the history says why the review's numbers moved
+                on_recheck=lambda: record("sweep", "rechecked", station=station,
+                                          capture_path=path_str),
             )
             retain_result(capture_path, "confirmed" if submitted else "dismissed",
                           screen.to_dict())
