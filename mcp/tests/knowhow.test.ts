@@ -27,6 +27,11 @@ describe('guide topics', () => {
     expect(GUIDE_TOPICS.upgrades).toMatch(/no formula/i);
     expect(GUIDE_TOPICS.upgrades).toMatch(/Ask what the ship does/);
     expect(GUIDE_TOPICS.signatures).toMatch(/never quote one/i); // no invented detection range
+    // the 4.7 model: the formula with its source, CS on ping, power is assist range
+    expect(GUIDE_TOPICS.signatures).toMatch(/\(emission - ambient x \(1 - piercing\)\) x sensitivity/);
+    expect(GUIDE_TOPICS.signatures).toMatch(/spviewer\.eu/);
+    expect(GUIDE_TOPICS.signatures).toMatch(/only to an active PING/);
+    expect(GUIDE_TOPICS.signatures).toMatch(/does NOT change how far it detects/);
     expect(GUIDE_TOPICS.armor).toMatch(/NO hull armor thresholds/);
     expect(GUIDE_TOPICS.power).toMatch(/WHOLE NUMBER ADDED/);
     expect(GUIDE_TOPICS.shields).toMatch(/45%/);

@@ -265,21 +265,52 @@ recommend; if they already said, rank on what that job needs.
 
 A ship is detected by what it emits, on three channels: EM (powered
 systems), IR (heat), CS (cross-section: the hull's physical profile,
-fixed by the ship). By community accounts the observer's radar reads
-the target's STRONGEST channel, scaled by the radar's sensitivity to
-it, against the background noise where the target sits. Quieter on
-the loudest channel = seen from closer.
+fixed by the ship, larger from the side and top than head-on). The
+observer's radar reads the target's STRONGEST channel only, scaled
+by the radar's sensitivity to it, against the background noise where
+the target sits. Quieter on the loudest channel = seen from closer.
 
-The exact formula is not published and Bosun does NOT compute a
-detection range — never quote one.
+The community's working formula (as printed by SPViewer's Radar
+Detection Calculator, spviewer.eu; CIG publishes none):
+  distance in m = (emission - ambient x (1 - piercing)) x sensitivity
+taken for the loudest channel. Sensitivity and piercing belong to the
+OBSERVER's radar; bigger radars are more sensitive (about 0.8 at
+size 1, 0.9 at size 2, more above). Worked: EM 24,000, no ambient
+noise, a size 1 radar at 0.8 -> seen from about 19,200 m.
+
+Since Alpha 4.7 (as of 5.0, by community testing and guides):
+- EM and IR are read passively. CS is NOT: a cross-section shows
+  only to an active PING. A ship that is dark on EM and IR is found
+  by pinging, and the one who pings gives itself away.
+- Power given to the radar does NOT change how far it detects. It
+  sets the aim-assist range (where the lead pips appear): about
+  900 m at low power to 1,100-1,300 m at full on a size 1 radar —
+  the min/max assist distances in the data. No source shows power
+  changing resource (mining) detection either; that one is
+  unconfirmed, say so.
+- Resource signatures (RS) are what a mining scan reads: a rock
+  cluster shows a multiple of its ore's base value, which names the
+  ore, not its quality. Radars carry their own resource sensitivity.
+  Bosun holds no RS table — published ones disagree; do not quote
+  one as fact.
+- 5.0 fixes, no change to the model: a disabled ship's EM drops to
+  zero; passive radar no longer marks every crate on a cargo grid.
+
+Bosun does NOT compute a detection range — never quote one as
+Bosun's. It does not hold a ship's total signature. When the player
+gives the numbers (the HUD shows own emission and ambient noise),
+the formula above may be applied, named as a community estimate.
 
 What the data holds:
 - em_signature on power plants, shields, quantum drives, radars and
   coolers: that component's contribution while running.
 - ir_signature on coolers only.
 - radar_sensitivity (0.75 – 0.95) and aim-assist distances on radars.
+- ONE em_signature per component, and one power_draw: not how EM
+  changes with the pips given to it.
 - NOT held: a hull's cross-section, a ship's total signature, the
-  thrusters' and weapons' share.
+  thrusters' and weapons' share, a radar's piercing or its
+  per-channel and resource sensitivities.
 
 What moves a signature in play (community, not verified by Bosun):
 which systems are installed and switched on; engines and thrusters
@@ -301,6 +332,9 @@ delivered, signature per cooling delivered — not in isolation.`,
   Civilian sits in the middle. That is a starting guess — the actual
   numbers are in fitting_candidates, and they are what counts.
 - Running fewer systems, at lower power, is free stealth.
+- Since 4.7 the hull's cross-section is seen only by a ping, so a
+  ship quiet on EM and IR is not given away by its size alone —
+  until somebody pings.
 - Crafting does NOT change a component's signature: no recipe moves
   EM or IR. The indirect route is crafting a power plant for more
   pips at the same EM.

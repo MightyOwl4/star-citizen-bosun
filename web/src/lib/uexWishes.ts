@@ -19,6 +19,7 @@ import { round3 } from '@/lib/quantity';
 import { lineKeyOf, setByLine, setQuality, type SetStanding } from '@/lib/stashSets';
 import { wantedLineKey } from '@/lib/uex';
 import type { AllocEntry, AllocSlot, EntryAllocation } from '@/lib/wishlistAllocation';
+import { slotAverage } from '@/lib/wishlistAllocation';
 
 export interface UexWish {
   entryId: number;
@@ -78,7 +79,7 @@ export function craftableOf(
       sum += take * r.quality;
       need = round3(need - take);
     }
-    return Math.round(sum / total);
+    return slotAverage(sum / total);
   });
   return {
     units,

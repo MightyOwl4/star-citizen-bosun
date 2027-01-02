@@ -153,11 +153,19 @@ export function makeStockPool(stock: StockRow[]): StockPool {
 
 const isRange = (s: AllocSlot) => s.max > s.min;
 
+/**
+ * A slot's average quality as the fabricator states it: rounded DOWN
+ * (field-checked 2027-01-02 on a Spicule: 898.9 reads 898, 964.5
+ * reads 964, and the stats follow the whole number). The epsilon
+ * keeps an exact average from dropping one on float noise.
+ */
+export const slotAverage = (q: number): number => Math.floor(q + 1e-6);
+
 function blend(reserved: Reservation[], missing: number, target: number, required: number): number {
   if (required <= 0) return target;
   const sum =
     reserved.reduce((acc, r) => acc + r.quality * r.qty, 0) + missing * target;
-  return Math.round(sum / required);
+  return slotAverage(sum / required);
 }
 
 /** The slot's snap stops inside [min, max]; synthesized endpoints when
@@ -252,7 +260,7 @@ export function dynamicStep(def: AllocSlot, alloc: SlotAllocation): DynamicStep 
   // reservation must read coverage 1, not 0.99999 (amber "100%" bug)
   const total = round3(mix.reduce((acc, m) => acc + m.qty, 0));
   return {
-    quality: Math.round(mix.reduce((acc, m) => acc + m.quality * m.qty, 0) / total),
+    quality: slotAverage(mix.reduce((acc, m) => acc + m.quality * m.qty, 0) / total),
     mix,
     coverage: Math.min(1, total / alloc.required),
   };
