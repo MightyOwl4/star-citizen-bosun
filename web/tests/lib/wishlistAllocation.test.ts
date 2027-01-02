@@ -199,8 +199,9 @@ describe('allocateWishlist — range claims', () => {
     expect(s.reserved[0]).toMatchObject({ quality: 1000, qty: 0.01 });
     expect(s.reserved[1]).toMatchObject({ quality: 907, qty: 0.99 });
     expect(s.missing).toBe(0);
-    // blend nudges just above 907: (0.01·1000 + 0.99·907) / 1
-    expect(s.blendedQuality).toBe(Math.round(0.01 * 1000 + 0.99 * 907));
+    // (0.01·1000 + 0.99·907) / 1 = 907.93, and the fabricator rounds
+    // a slot's average DOWN
+    expect(s.blendedQuality).toBe(907);
   });
 
   it('the range min is a real filter: below-range stock is never counted', () => {
@@ -394,7 +395,7 @@ describe('per-click projections', () => {
     const [c907, c1000] = a.clicks!;
     // hitting 907: everything reserved is usable, nothing missing
     expect(c907.slots[0]).toMatchObject({ quality: 907, usable: 1, missing: 0 });
-    expect(c907.productQuality).toBe(Math.round(0.01 * 1000 + 0.99 * 907));
+    expect(c907.productQuality).toBe(907); // 907.93, rounded down
     // stretching to 1000: only the q1000 sliver counts, the rest is a purchase
     expect(c1000.slots[0]).toMatchObject({ quality: 1000, usable: 0.01, missing: 0.99 });
     expect(c1000.slots[0].blendedQuality).toBe(1000);
@@ -462,7 +463,10 @@ describe('planCraftBatch — the fabricator batch model', () => {
   it('fills best-first across the batch and blends — crumbs top up the mix', () => {
     // the A03 kiosk, field data 2026-08-11: a 0.04 SCU q957 crumb over
     // q925 stock, 0.06/unit — a ×2 batch takes 0.04 + 0.08 and the
-    // kiosk showed exactly 936 Avg. Q ((0.04·957 + 0.08·925) / 0.12)
+    // kiosk showed 936 Avg. Q then ((0.04·957 + 0.08·925) / 0.12 =
+    // 935.67). Since 5.0 the fabricator rounds the average DOWN
+    // (Spicule, 2027-01-02: 898.9 read 898 and 964.5 read 964, and
+    // the stats followed the whole number), so this mix reads 935
     const taranite = slot({
       subjectUuid: TIN, min: 925, max: 1000, qtyPerUnit: 0.06, stops: [853, 925, 957, 1000],
     });
@@ -473,7 +477,7 @@ describe('planCraftBatch — the fabricator batch model', () => {
     const stock = [row(TIN, 957, 0.04), row(TIN, 925, 0.14), row(HADANITE, 959, 3)];
     const units = planCraftBatch(e, stock, 2);
     expect(units).toHaveLength(2);
-    expect(units.every((u) => u.slots[0].quality === 936)).toBe(true);
+    expect(units.every((u) => u.slots[0].quality === 935)).toBe(true);
     expect(units.every((u) => u.slots[1].quality === 959)).toBe(true);
   });
 
@@ -497,10 +501,11 @@ describe('planCraftBatch — the fabricator batch model', () => {
       [row(IRON, 1000, 1), row(IRON, 907, 1), row(TIN, 800, 2)],
       2,
     );
-    // iron blends (1000+907)/2 → q954, tin sits at q800; both products
-    // record the same (954+800)/2 → q877 — no better-first unit
+    // iron blends (1000+907)/2 = 953.5 → q953 (rounded down), tin sits
+    // at q800; both products record the same (953+800)/2 → q877 — no
+    // better-first unit
     expect(units.map((u) => u.productQuality)).toEqual([877, 877]);
-    expect(units.every((u) => u.slots[0].quality === 954)).toBe(true);
+    expect(units.every((u) => u.slots[0].quality === 953)).toBe(true);
   });
 
   it('unit takes chunk the batch fill sequentially across rows', () => {
