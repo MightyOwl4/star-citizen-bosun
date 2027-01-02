@@ -24,6 +24,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.3.3',
+    date: '2027-01-02',
+    sections: [
+      {
+        items: [
+          'Crafting: a slot filled from boxes of different quality now shows the same average as the fabricator, which rounds it down. Bosun rounded to the nearest and could read one point high (899 where the game says 898).',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.3.2',
     date: '2026-12-31',
     sections: [
